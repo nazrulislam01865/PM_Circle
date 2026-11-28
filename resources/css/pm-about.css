@@ -105,3 +105,6 @@
 
 .pm-about-content > section:first-child { margin-top: 0; }
 .pm-about-content p { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Public intro and company copy use the full shared content rail. */
+.pm-guest-public-shell .pm-about-content p { max-width: none; }

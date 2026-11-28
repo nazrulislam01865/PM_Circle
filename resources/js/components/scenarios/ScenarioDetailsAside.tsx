@@ -36,13 +36,13 @@ export function ScenarioDetailsAside({ scenario, isGuest }: { scenario: Scenario
             <a href="#assessment-criteria" className="pm-text-link">View assessment criteria →</a>
         </section>
 
-        <section className="pm-cta-guest-card pm-scenario-detail-aside-card pm-scenario-detail-join" aria-labelledby="scenario-join-heading">
+        {isGuest && <section className="pm-cta-guest-card pm-scenario-detail-aside-card pm-scenario-detail-join" aria-labelledby="scenario-join-heading">
             <Users size={30} className="pm-cta-guest-icon" aria-hidden="true" />
             <h3 id="scenario-join-heading">Your perspective belongs here.</h3>
             <p>Respond, learn from feedback and track your progress.</p>
             <Link href="/register" className="pm-button pm-btn-full">Join the community — free</Link>
             <small>Member photos and full profiles are visible after sign-in.</small>
-            {isGuest && <span className="pm-cta-guest-login">Already a member? <Link href="/login">Log in</Link></span>}
-        </section>
+            <span className="pm-cta-guest-login">Already a member? <Link href="/login">Log in</Link></span>
+        </section>}
     </>;
 }

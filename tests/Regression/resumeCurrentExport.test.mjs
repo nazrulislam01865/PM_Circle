@@ -36,23 +36,21 @@ test('editor footer owns actions and aligns them to the right',()=>{
     assert.match(editor,/>Save draft</);assert.match(editor,/Submit profile/);
     assert.doesNotMatch(aside,/Save draft|Submit profile/);
     assert.match(css,/\.pm-resume-editor-footer \.pm-resume-builder-actions \{[^}]*justify-content: flex-end/);
-    assert.match(aside,/ResumeQuality/);assert.match(aside,/ResumeDraftPreview/);
+    assert.doesNotMatch(aside,/ResumeQuality/);assert.match(aside,/ResumeDraftPreview/);
+    assert.doesNotMatch(page, /ResumeQualityDetails/);
 });
-test('sticky rail accounts for actual profile tabs and editor bottom, and never shrinks document pages',()=>{
-    assert.match(page,/builder.querySelector<HTMLElement>\('\.pm-profile-section-jump'\)/);
+test('sticky rail follows the page and clears measured profile tabs without a nested scroll container',()=>{
     assert.match(read('resources/js/components/profile/ProfileSectionJump.tsx'),/panel.getBoundingClientRect\(\).height/);
-    assert.match(page,/grid.getBoundingClientRect\(\).bottom/);
-    assert.match(page,/requestAnimationFrame\(sync\)/);
-    assert.match(page,/removeEventListener\('scroll',schedule\)/);
-    assert.match(page,/<aside[^>]*tabIndex=\{0\}/);
-    assert.match(css,/\.pm-resume-builder-aside \{\s*position: sticky;[^}]*grid-auto-rows: max-content;[^}]*overflow-y: auto/);
-    assert.match(css,/@container pm-resume-builder \(max-width: 52rem\) \{\s*\.pm-resume-builder-aside \{ position: static[^}]*overflow: visible/);
+    assert.match(css,/--pm-resume-rail-top: var\(--pm-profile-editor-offset\)/);
+    assert.doesNotMatch(page,/bindResumeRail|pm-resume-grid-space|builderRef/);
+    assert.match(css,/\.pm-resume-builder-aside \{\s*position: sticky;[^}]*grid-auto-rows: max-content/);
+    assert.doesNotMatch(css,/\.pm-resume-builder-aside \{[^}]*overflow-y: auto/);
+    assert.match(css,/@container pm-resume-builder \(max-width: 52rem\) \{\s*\.pm-resume-builder-aside \{ position: static/);
     assert.doesNotMatch(css,/pm-resume-aside-content/);
 });
 
-test('stacked résumé rail shows the live preview before quality and full-preview actions only at the shared breakpoint',()=>{
+test('stacked résumé rail shows the live preview before preview actions at the shared breakpoint',()=>{
     const aside=page.split('<aside className="pm-resume-builder-aside"')[1].split('</aside>')[0];
-    assert.ok(aside.indexOf('<ResumeQuality') < aside.indexOf('View full résumé'));
     assert.ok(aside.indexOf('View full résumé') < aside.indexOf('<ResumeDraftPreview'));
     assert.match(css,/@container pm-resume-builder \(max-width: 52rem\) \{\s*\.pm-resume-builder-aside \{ position: static[^}]*\}\s*\/\*[^*]*\*\/\s*\.pm-resume-builder-aside > \.pm-resume-preview-card \{ order: -1; \}\s*\}/);
     assert.equal([...css.matchAll(/\.pm-resume-builder-aside > \.pm-resume-preview-card\s*\{/g)].length,1);

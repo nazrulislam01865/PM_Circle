@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import { Eye, Pencil } from 'lucide-react';
 
@@ -17,6 +18,17 @@ const tabs: { id: ProfileTab; label: string }[] = [
 export function ProfileWorkspaceHeader({ tab, memberId, canUseAssistant, onTab }: { tab: ProfileTab; memberId: number; canUseAssistant: boolean; onTab: (tab: ProfileTab) => void }) {
     const { profileResumeImportsVisible } = usePage<{ profileResumeImportsVisible?: boolean }>().props;
     const isEditor = tab === 'edit' || tab === 'assistant';
+    const tabsRef = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const nav = tabsRef.current;
+        const workspace = nav?.closest<HTMLElement>('.pm-profile-page--overview');
+        if (tab !== 'overview' || !nav || !workspace) return;
+        const measure = () => workspace.style.setProperty('--pm-profile-overview-nav-height', `${nav.getBoundingClientRect().height}px`);
+        measure();
+        const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+        observer?.observe(nav);
+        return () => { observer?.disconnect(); workspace.style.removeProperty('--pm-profile-overview-nav-height'); };
+    }, [tab]);
     return <>
         <header className="pm-profile-top-bar pm-profile-workspace-header">
             <div className="pm-profile-top-titles"><h1>My profile</h1><p>{descriptions[tab]}</p></div>
@@ -25,7 +37,7 @@ export function ProfileWorkspaceHeader({ tab, memberId, canUseAssistant, onTab }
                 {(tab === 'overview' || tab === 'assistant') && <button type="button" className="pm-btn pm-btn-primary" onClick={()=>onTab('edit')}><Pencil size={17}/> Edit profile</button>}
             </div>
         </header>
-        <nav className={isEditor ? 'pm-profile-nav-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky'} aria-label="Profile tabs">
+        <nav ref={tabsRef} className={isEditor ? 'pm-profile-nav-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky'} aria-label="Profile tabs">
             {tabs.filter(item => (item.id !== 'assistant' || canUseAssistant) && (item.id !== 'imports' || profileResumeImportsVisible === true)).map(item=><button key={item.id} type="button" onClick={()=>onTab(item.id)} className={`pm-profile-tab-item ${tab===item.id?'is-active':''}`} aria-current={tab===item.id?'page':undefined}>{item.label}</button>)}
         </nav>
     </>;

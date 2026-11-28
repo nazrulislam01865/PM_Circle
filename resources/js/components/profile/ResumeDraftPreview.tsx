@@ -1,24 +1,11 @@
 import { memo, useLayoutEffect, useRef, useState, useMemo, type ReactNode } from 'react';
-import { FileText, Sparkles, Phone, Mail, House, Github, Linkedin } from 'lucide-react';
+import { FileText, Phone, Mail, House, Github, Linkedin } from 'lucide-react';
 import { resumeSections, type ResumeDocument } from './ResumeDocumentFields';
-import { qualityChecks } from './resumeQuality';
-import { ProgressBar } from '@/components/pm/ProgressBar';
 
 export type ResumeFields = Record<'name' | 'email' | 'role' | 'company' | 'location' | 'summary' | 'period' | 'responsibilities' | 'skills' | 'degree' | 'institution' | 'certification', string>;
 export type ResumeExtra = { primaryExperience?: { role: string; company: string } | null; primaryEducationYear?: string | null; experiences: { role: string; company: string; period: string; responsibilities: string | null }[]; educations: { degree: string; institution: string; year?: string | null }[]; certifications: string[] };
 export const emptyExtra: ResumeExtra = { experiences: [], educations: [], certifications: [] };
 export const sampleResume: ResumeFields = { name: 'Samira Rahman', email: 'samira.rahman@example.com', role: 'Project Coordinator', company: 'Meghna Digital Services', location: 'Dhaka, Bangladesh', summary: 'Project coordinator supporting project planning, reporting and stakeholder communication.', period: '2023-01 – Present', responsibilities: 'Maintain delivery schedules and issue logs. Prepare weekly project status updates and coordinate stakeholder meetings.', skills: 'Project coordination\nStakeholder communication\nReporting', degree: 'Bachelor of Business Administration', institution: 'Example University', certification: 'Project management fundamentals' };
-
-export const ResumeQuality = memo(function ResumeQuality({ data, document }: { data: ResumeFields; document: ResumeDocument }) {
-    const checks = qualityChecks(data, document);
-    const score = checks.reduce((total, check) => total + check.points, 0);
-    return <section className="pm-resume-builder-card pm-resume-quality" aria-labelledby="resume-quality-title">
-        <div className="pm-resume-builder-row"><h3 id="resume-quality-title"><Sparkles aria-hidden="true"/> Résumé quality</h3><strong className="pm-resume-quality-score">{score}/10</strong></div>
-        <ProgressBar value={score} max={10} label="Résumé completeness"/>
-        <p className="pm-resume-builder-meta">{checks.find(check => !check.points)?.tip ?? 'All ten template completeness checks are satisfied.'}</p>
-        <details><summary>How the score is calculated</summary><p className="pm-resume-builder-meta">Each satisfied check earns one point. Optional sections do not reduce the score when omitted. This is a template completeness assessment, not an AI or ATS score.</p><ul>{checks.map(check => <li key={check.label}>{check.label}: {check.points}</li>)}</ul></details>
-    </section>;
-});
 
 type PaperBlock = { content: ReactNode; keepNext?: boolean };
 function buildBlocks(data: ResumeFields, document: ResumeDocument): PaperBlock[] {

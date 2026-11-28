@@ -31,7 +31,7 @@
 .pm-members-tabs a { display: inline-flex; align-items: center; min-height: var(--control-height); padding: var(--s2) var(--s3); border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--ink); font: var(--medium) var(--text-ui)/var(--line-ui) var(--font-ui); text-decoration: none; }
 .pm-members-tabs a:hover { color: var(--blue); }
 .pm-members-tabs a.is-active { border-color: var(--blue); color: var(--blue); font-weight: var(--semibold); }
-.pm-members-subheading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; min-height: var(--control-height); gap: var(--s3); color: var(--muted); font-size: var(--text-sm); }
+.pm-members-subheading { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; min-height: var(--control-height); gap: var(--s3); margin-block: var(--s4); color: var(--muted); font-size: var(--text-sm); }
 .pm-members-sort { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; }
 /* Inherit the shared dropdown height, border, typography and interaction states. */
 .pm-members-sort .pm-dropdown-trigger { width: 12rem; }

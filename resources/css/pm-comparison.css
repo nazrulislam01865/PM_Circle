@@ -170,3 +170,48 @@
 .pm-public-compare-dialog { max-height: calc(100dvh - var(--pm-guide-s6)); overflow-y: auto; overflow-wrap: anywhere; font-family: var(--pm-guide-font); color: var(--pm-guide-body-color); border-color: var(--pm-guide-line); border-radius: var(--pm-guide-radius-feature); padding: var(--pm-guide-s6); }
 .pm-public-compare-dialog [data-slot="dialog-title"] { padding-inline-end: var(--pm-guide-s6); color: var(--pm-guide-ink); font-size: var(--pm-guide-text-dialog-title); line-height: var(--pm-guide-line-h3); }
 .pm-public-compare-dialog [data-slot="dialog-description"] { color: var(--pm-guide-muted); font-size: var(--pm-guide-text-body); line-height: var(--pm-guide-line-body); }
+
+/* Public comparison: more balanced plan columns and readable feature labels.
+   Keep table semantics, plan values and the authenticated membership layout. */
+.pm-guest-public-shell .pm-public-compare .pm-compare-table col.pm-compare-feature-col { width: var(--pm-compare-feature-width); }
+.pm-guest-public-shell .pm-public-compare .pm-compare-table col:not(.pm-compare-feature-col) { width: 22%; }
+.pm-guest-public-shell .pm-public-compare .pm-compare-table thead .pm-compare-header-feature {
+    padding: var(--pm-guide-s4);
+    vertical-align: middle;
+    text-align: center;
+}
+.pm-guest-public-shell .pm-public-compare .pm-compare-header-feature > span {
+    margin-top: var(--pm-guide-s2);
+    font-weight: var(--regular);
+    line-height: var(--pm-guide-line-body);
+}
+.pm-guest-public-shell .pm-public-compare .pm-compare-table tbody tr:not(.pm-compare-group) th {
+    padding: var(--pm-guide-s3) var(--pm-guide-s4);
+    background: var(--pm-guide-white);
+    text-align: center;
+}
+.pm-guest-public-shell .pm-public-compare .pm-compare-row-label { align-items: center; justify-content: center; gap: var(--pm-guide-s2); }
+.pm-guest-public-shell .pm-public-compare .pm-compare-row-label span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--pm-guide-text-body);
+    font-weight: var(--medium);
+    line-height: var(--pm-guide-line-body);
+}
+.pm-guest-public-shell .pm-public-compare .pm-compare-row-label svg { margin-top: 0; color: var(--pm-guide-muted); }
+.pm-guest-public-shell .pm-public-compare .pm-compare-table tbody tr.pm-compare-group th {
+    padding: var(--pm-guide-s3) 0;
+    font-weight: var(--pm-guide-weight-h2);
+    letter-spacing: normal;
+}
+/* Keep the full-width category band, but center its title over Features. */
+.pm-guest-public-shell .pm-public-compare .pm-compare-group-label {
+    display: block;
+    width: var(--pm-compare-feature-width);
+    box-sizing: border-box;
+    padding-inline: var(--pm-guide-s4);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.pm-guest-public-shell .pm-public-compare .pm-compare-table tfoot th { text-align: center; }
+.pm-guest-public-shell .pm-public-compare .pm-compare-table tbody td { overflow-wrap: anywhere; }

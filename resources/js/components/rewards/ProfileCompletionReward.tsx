@@ -3,47 +3,50 @@ import { ArrowRight, Check, Clock3, Copy, Gift } from 'lucide-react';
 import { useState } from 'react';
 import type { ProfileRewardData, RewardPromotionData } from '@/types/reward';
 
-/** Identical reward states on both profile and member-dashboard sidebars. */
-export function ProfileCompletionReward({ reward, variant = 'dashboard' }: { reward: ProfileRewardData | null; variant?: 'dashboard' | 'profile' }) {
-    const [copied, setCopied] = useState(false);
+/** One member reward card, shared without page-specific presentation. */
+export function ProfileCompletionReward({ reward }: { reward: ProfileRewardData | null }) {
+    const [copiedCode, setCopiedCode] = useState<string | null>(null);
     const [copyError, setCopyError] = useState('');
     if (!reward) return null;
 
     const ready = reward.status === 'ready' && Boolean(reward.code);
-    const title = ready ? 'Your profile reward is ready' : reward.status === 'expired' ? 'Your profile reward has expired' : reward.status === 'redeemed' ? 'Your profile reward was used' : 'Profile reward';
+    const copied = ready && copiedCode === reward.code;
+    const title = ready ? 'Your profile reward is ready'
+        : reward.status === 'expired' ? 'Your profile reward has expired'
+        : reward.status === 'redeemed' ? 'Your profile reward was used'
+        : reward.status === 'issued_once' ? 'Profile reward already issued' : 'Profile reward';
 
     async function copyCode() {
         if (!ready || !reward?.code) return;
         try {
             await navigator.clipboard.writeText(reward.code);
-            setCopied(true);
+            setCopiedCode(reward.code);
             setCopyError('');
         } catch {
-            setCopied(false);
+            setCopiedCode(null);
             setCopyError('Unable to copy automatically. Select and copy your code.');
         }
     }
 
-    return <section className={`pm-profile-reward-card pm-profile-reward-${variant}`} aria-label="Profile completion reward">
-        <div className="pm-profile-reward-content">
+    return <section className="pm-profile-reward-card" aria-label="Profile completion reward">
+        <div className="pm-profile-reward-heading">
             <span className="pm-profile-reward-icon" aria-hidden="true"><Gift size={20} strokeWidth={1.7} /></span>
-            <div className="pm-profile-reward-main">
-                {variant === 'profile' ? <div className="pm-profile-reward-heading">
-                    <h2>{title}</h2>
-                    {reward.status === 'pending' && <span className="pm-profile-reward-locked">Locked</span>}
-                </div> : <h2>{title}</h2>}
-                <p>{ready ? `Use your code for ${reward.discountLabel} your next eligible purchase.`
-                    : reward.status === 'pending' ? (variant === 'profile' ? `Get ${reward.discountLabel} an eligible Exam Simulator when all required reward profile fields are complete.` : `Complete the required profile fields to get ${reward.discountLabel} your next eligible purchase.`)
-                    : reward.status === 'redeemed' ? 'Your one-time reward has already been redeemed.'
-                    : 'Your one-time reward is no longer valid.'}</p>
-                {variant === 'profile' && reward.status === 'pending' && <p className="pm-profile-reward-availability">Available when required fields are complete</p>}
-                {variant === 'dashboard' && reward.status === 'pending' && <Link className="pm-profile-reward-complete" href="/settings/profile?tab=edit">Complete profile <ArrowRight size={15} aria-hidden="true" /></Link>}
-                {ready && <>
-                    <div className="pm-profile-reward-code-row"><span className="pm-profile-reward-code" aria-label="Coupon code">{reward.code}</span><button type="button" className="pm-profile-reward-copy" onClick={copyCode} aria-label={copied ? 'Coupon code copied' : 'Copy coupon code'}>{copied ? <Check size={15} aria-hidden="true"/> : <Copy size={15} aria-hidden="true"/>}{copied ? 'Copied' : 'Copy code'}</button></div>
-                    {copyError && <p className="pm-profile-reward-error" role="alert">{copyError}</p>}
-                    {reward.expiresAt && <p className="pm-profile-reward-expiry" title={`Expires ${new Date(reward.expiresAt).toLocaleString()}`}><Clock3 size={14} aria-hidden="true"/>Valid for {reward.validityDays} days</p>}
-                </>}
-            </div>
+            <h2>{title}</h2>
+            {reward.status === 'pending' && <span className="pm-profile-reward-locked">Locked</span>}
+        </div>
+        <div className="pm-profile-reward-main">
+            <p className={ready || reward.status === 'pending' ? undefined : 'pm-profile-reward-note'}>{ready ? `Use your code for ${reward.discountLabel} an eligible Exam Simulator.`
+                : reward.status === 'pending' ? `Complete your profile to earn ${reward.discountLabel} an eligible Exam Simulator.`
+                : reward.status === 'redeemed' ? 'Your reward has already been redeemed. Profile rewards are generated only once.'
+                : reward.status === 'expired' ? 'Your reward has expired. Profile rewards are generated only once.'
+                : 'Profile rewards are generated only once. Completing your profile again will not generate or restore a coupon code.'}</p>
+            {reward.status === 'pending' && <Link className="pm-profile-reward-complete" href="/settings/profile?tab=edit">Complete profile <ArrowRight size={16} aria-hidden="true" /></Link>}
+            {ready && <>
+                <div className="pm-profile-reward-code-row"><span className="pm-profile-reward-code" aria-label="Coupon code">{reward.code}</span><button type="button" className="pm-profile-reward-copy" onClick={copyCode} aria-label={copied ? 'Coupon code copied' : 'Copy coupon code'}>{copied ? <Check size={16} aria-hidden="true"/> : <Copy size={16} aria-hidden="true"/>}{copied ? 'Copied' : 'Copy code'}</button></div>
+                {copyError && <p className="pm-profile-reward-error" role="alert">{copyError}</p>}
+                {reward.expiresAt && <p className="pm-profile-reward-expiry"><Clock3 size={16} aria-hidden="true"/>Expires {new Date(reward.expiresAt).toLocaleDateString()}</p>}
+                <p className="pm-profile-reward-note">Generated only once. Your profile must remain complete.</p>
+            </>}
         </div>
     </section>;
 }

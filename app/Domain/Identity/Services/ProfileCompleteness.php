@@ -4,10 +4,10 @@ namespace App\Domain\Identity\Services;
 
 use App\Models\User;
 
-/** Current saved profile coverage, with the original ten reward criteria kept intact. */
+/** Current saved profile coverage, with the original ten badge criteria kept intact. */
 final class ProfileCompleteness
 {
-    /** Original eligibility score for the existing reward and badge contracts. */
+    /** Original eligibility score for the existing badge contract. */
     public function percentage(User $user): int
     {
         $user->loadMissing('profile');

@@ -13,8 +13,17 @@ test('administrator public views share the guest design shell, not member naviga
     assert.match(layout, /isPublicView \? ' pm-guest-public-shell'/);
     assert.match(read('resources/js/components/home/v2/HomeHeader.tsx'), /is_admin \? <Link href="\/admin"/);
 });
-test('only Browse courses uses the shared banner; detail restores the inline title', () => {
-    assert.match(catalog, /<PublicLayout[^\n]*memberBanner[^\n]*banner=/);
+test('public Browse courses uses the shared banner while member course pages use inline titles', () => {
+    assert.match(catalog, /<PublicLayout[^\n]*banner=/);
+    assert.doesNotMatch(catalog, /<PublicLayout[^\n]*memberBanner/);
+    assert.match(catalog, /<LegacyPageHeading><section className="pm-learn-v3-banner"/);
+    const saved = read('resources/js/pages/learning/SavedCourses.tsx');
+    assert.doesNotMatch(saved, /<PublicLayout[^\n]*memberBanner/);
+    assert.match(saved, /<LegacyPageHeading><header className="pm-learn-v3-banner"/);
+    assert.match(saved, /<h1 id="pm-saved-courses-title">Saved courses<\/h1>/);
+    const memberCss = read('resources/css/pm-member-body.css');
+    assert.match(memberCss, /\.pm-learn-v3-banner \{ background: transparent; border: 0; padding: 0; \}/);
+    assert.match(memberCss, /\.pm-learn-v3-banner h1 \{ margin-block-start: 0; \}/);
     assert.doesNotMatch(detail, /<PublicLayout[^\n]*(?:memberBanner|banner=)/);
     assert.match(layout, /memberBanner && banner && <PublicPageBanner/);
     assert.match(layout, /homeHref="\/dashboard"/);

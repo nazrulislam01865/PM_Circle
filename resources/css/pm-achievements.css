@@ -84,7 +84,6 @@
 .pm-ach-profile-card { background: var(--surface); }
 .pm-ach-foot { border-top: 1px solid var(--border); padding-top: var(--s3); font-size: var(--text-sm); color: var(--muted); }
 .pm-ach-empty { padding-block: var(--s3); color: var(--muted); font-size: var(--text-sm); }
-.pm-ach-sample, .pm-ach-notice { margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--blue-soft); color: var(--ink); }
 .pm-ach-dialog { width: min(30rem,calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; margin: auto; padding: var(--s5); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--ink); font-family: var(--font-ui); font-size: var(--text-body); line-height: var(--line-body); }
 .pm-ach-dialog::backdrop { background: var(--pm-guide-dialog-backdrop); }
 .pm-ach-dialog h2 { font-size: var(--pm-guide-text-dialog-title); }

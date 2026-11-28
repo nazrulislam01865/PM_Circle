@@ -11,7 +11,7 @@ class ProfileCompletionReward extends Model
 
     protected function casts(): array
     {
-        return ['discount_value' => 'decimal:2', 'validity_days' => 'integer', 'expires_at' => 'immutable_datetime', 'redeemed_at' => 'immutable_datetime'];
+        return ['discount_value' => 'decimal:2', 'validity_days' => 'integer', 'expires_at' => 'immutable_datetime', 'redeemed_at' => 'immutable_datetime', 'invalidated_at' => 'immutable_datetime'];
     }
 
     public function user(): BelongsTo

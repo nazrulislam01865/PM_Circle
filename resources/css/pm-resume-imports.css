@@ -23,7 +23,7 @@
 .pm-resume-panel-heading .pm-resume-muted { font-size: var(--type-caption); }
 .pm-resume-visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap; border: none !important; }
 .pm-resume-dropzone { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: var(--space-2); width: 100%; min-height: 126px; padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius); background: var(--canvas); color: var(--muted); font-size: var(--type-small); }
-.pm-resume-dropzone:hover, .pm-resume-dropzone:focus-visible { border-color: var(--primary); background: var(--primary-soft); }
+.pm-resume-dropzone:not(:disabled):hover, .pm-resume-dropzone:focus-visible, .pm-resume-dropzone.is-dragging { border-color: var(--primary); background: var(--primary-soft); }
 .pm-resume-dropzone > svg { color: var(--muted); }
 .pm-resume-choose { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-height); color: var(--primary); background: var(--surface); border: 1px solid var(--primary); border-radius: var(--radius); font-size: var(--type-small); font-weight: var(--type-weight-bold); padding: var(--space-2) var(--space-3); }
 .pm-resume-file-row { border: 1px solid var(--divider); border-radius: var(--radius); margin-top: var(--space-2); padding: var(--space-2); display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }

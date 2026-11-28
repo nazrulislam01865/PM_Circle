@@ -300,15 +300,18 @@
     width: 100%; height: 100%; border: var(--s1) solid var(--surface);
     box-shadow: var(--pm-guide-shadow);
 }
+/* A compact visible camera with the full accessible touch target. */
 .pm-profile-page--overview .pm-profile-overview-hero .pm-hero-avatar-camera {
     width: var(--control-touch); height: var(--control-touch);
-    right: 0; bottom: 0;
+    right: calc(-1 * var(--s1)); bottom: calc(-1 * var(--s1));
+    background: transparent; border: 0; box-shadow: none; opacity: 1;
 }
-@media (hover: hover) and (pointer: fine) {
-    .pm-profile-page--overview .pm-profile-overview-hero .pm-hero-avatar-camera { opacity: 0; }
-    .pm-profile-page--overview .pm-profile-overview-hero .pm-hero-avatar-wrap:hover .pm-hero-avatar-camera,
-    .pm-profile-page--overview .pm-profile-overview-hero .pm-hero-avatar-camera:focus-visible { opacity: 1; }
+.pm-hero-avatar-camera-icon {
+    display: grid; place-items: center; width: var(--control-compact); height: var(--control-compact);
+    background: var(--pm-action-blue); color: var(--pm-on-solid); border: 2px solid var(--surface);
+    border-radius: var(--radius-pill); box-shadow: var(--pm-guide-shadow);
 }
+.pm-profile-page--overview .pm-hero-avatar-camera:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pm-profile-page--overview .pm-profile-overview-hero .pm-hero-name-row { gap: var(--s2); margin: 0 0 var(--s1); }
 .pm-profile-page--overview .pm-profile-overview-hero .pm-hero-name {
     font: var(--pm-guide-weight-h2) var(--pm-guide-profile-identity-title)/var(--line-h2) var(--font-ui);
@@ -316,7 +319,7 @@
     letter-spacing: var(--pm-guide-tracking-h2);
 }
 .pm-profile-page--overview .pm-profile-overview-hero .pm-member-plan-badge {
-    font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui);
+    font: var(--pm-guide-weight-control) var(--pm-guide-profile-plan-tag-text)/var(--line-ui) var(--font-ui);
     background: var(--blue-soft); color: var(--blue); border: 0;
     border-radius: var(--radius-pill); padding: calc(var(--s1) / 2) var(--s2); gap: var(--s1);
 }
@@ -435,3 +438,12 @@
     gap: var(--s2);
 }
 .pm-profile-latest-badges .pm-profile-latest-badges-action:hover { border-color: var(--blue); }
+
+/* Owner overview rail follows the main page, below the header and sticky tabs. */
+@container member-workspace (width > 53.125rem) {
+    .pm-profile-page--overview .pm-profile-side-col {
+        position: sticky;
+        top: calc(var(--pm-profile-editor-header-top) + var(--pm-profile-overview-nav-height, var(--control-touch)) + var(--s4));
+        align-self: start;
+    }
+}

@@ -11,7 +11,7 @@ final class ProfileCoverageTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_display_progress_drops_after_deleting_current_profile_data_without_changing_reward_rules(): void
+    public function test_display_progress_drops_after_deleting_current_profile_data_and_uses_current_reward_coverage(): void
     {
         $member = User::factory()->create(['onboarding_step' => 3]);
         $member->profile()->create([

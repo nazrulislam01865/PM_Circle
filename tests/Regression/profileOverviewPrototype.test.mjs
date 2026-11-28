@@ -23,9 +23,9 @@ test('completeness uses server percentage, accessible horizontal progress and ex
 });
 test('profile reward retains real state, dynamic discount and existing copy behavior',()=>{
     assert.match(reward,/reward.status === 'pending' && <span className="pm-profile-reward-locked">Locked/);
-    assert.match(reward,/Get \$\{reward.discountLabel\} an eligible Exam Simulator/);
+    assert.match(reward,/Complete your profile to earn \$\{reward.discountLabel\} an eligible Exam Simulator/);
     assert.match(reward,/navigator.clipboard.writeText\(reward.code\)/);
-    assert.match(reward,/variant === 'dashboard' && reward.status === 'pending' && <Link/);
+    assert.match(reward,/reward.status === 'pending' && <Link/);
     assert.match(rewardCss,/background: var\(--pm-guide-amber-bg\)/);
 });
 test('overview typography uses centralized semantic roles and scoped selectors',()=>{
@@ -58,6 +58,6 @@ test('cover upload reuses authenticated profile endpoint and banner crop proport
     assert.ok(hero.includes('pm-hero-name'));
     assert.match(hero,/overviewLocation &&/);
     assert.doesNotMatch(hero,/open_to_opportunities|pm-status-pill|status_label|Briefcase/);
-    assert.match(page,/open_to_opportunities: profileData\?\.open_to_opportunities \?\? true/);
+    assert.match(read('app/Http/Controllers/Settings/ProfileController.php'), /'open_to_opportunities' => \$profile->open_to_opportunities \?\? true/);
     assert.match(hero,/coverInputRef.current\?\.click\(\)/);
  });

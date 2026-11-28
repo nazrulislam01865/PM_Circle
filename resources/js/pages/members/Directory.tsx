@@ -32,6 +32,7 @@ export default function Directory({ members, search, filters, filterOptions }: P
     const [followStates, setFollowStates] = useState<Record<number, { following: boolean; followers: number }>>({});
     const [followError, setFollowError] = useState('');
     useEffect(() => { setFollowStates({}); setFollowError(''); }, [members.data]);
+    useEffect(() => setTerm(search), [search]);
     const viewer = usePage<{ auth?: { user?: { id: number } | null } }>().props.auth?.user;
 
     const visit = (next: Partial<Filters> & { search?: string }) => {
@@ -73,9 +74,9 @@ export default function Directory({ members, search, filters, filterOptions }: P
             setFollowError(reason instanceof Error ? reason.message : 'Could not update following.');
         } finally { setSubmittingMember(null); }
     };
-    const isFiltered = Boolean(search || filters.role || filters.industry || filters.location || filters.tab === 'following');
+    const hasFieldFilters = Boolean(search || filters.role || filters.industry || filters.location);
+    const isFiltered = hasFieldFilters || filters.tab === 'following';
     const displayed = filters.tab === 'following' ? members.data.filter(member => (followStates[member.id]?.following ?? member.is_following)) : members.data;
-    const visibleTotal = filters.tab === 'following' ? Math.max(0, members.total - members.data.filter(member => member.is_following && followStates[member.id]?.following === false).length) : members.total;
 
     return <PublicLayout banner={{title: 'Members', description: 'Find and follow project professionals in PM Circle.'}}>
         <Head title="Members" />
@@ -113,9 +114,8 @@ export default function Directory({ members, search, filters, filterOptions }: P
             </nav>
 
             <div className="pm-members-subheading">
-                <span>{visibleTotal.toLocaleString()} {visibleTotal === 1 ? 'member' : 'members'}</span>
                 <div className="pm-members-sort"><span>Sort:</span>
-                    <PMDropdown id="members-sort" aria-label="Sort members" placeholder="Recently joined" value={filters.sort}
+                    <PMDropdown id="members-sort" aria-label="Sort members" placeholder="Recently joined" required value={filters.sort}
                         onValueChange={(sort) => visit({ sort: sort as Filters['sort'] })}
                         options={[{ value: 'recent', label: 'Recently joined' }, { value: 'name', label: 'Name A–Z' }, { value: 'followers', label: 'Most followers' }]}/>
                 </div>
@@ -152,9 +152,9 @@ export default function Directory({ members, search, filters, filterOptions }: P
                     </div>
                 </article>)}
             </div> : <section className="pm-members-empty" role="status">
-                <strong>{filters.tab === 'following' ? 'No followed members yet' : 'No public members found'}</strong>
-                <p>{filters.tab === 'following' ? 'Follow members to see them here.' : 'Try clearing the search or selecting different filters.'}</p>
-                {isFiltered && <Link href="/members" className="pm-members-profile-button">View all members</Link>}
+                <strong>{hasFieldFilters ? 'No matching members' : filters.tab === 'following' ? 'No followed members yet' : 'No public members found'}</strong>
+                <p>{hasFieldFilters ? 'Try clearing the search or selecting different filters.' : filters.tab === 'following' ? 'Follow members to see them here.' : 'No members are available in this directory yet.'}</p>
+                {isFiltered && <Link href="/members" className="pm-members-profile-button" onClick={() => setTerm('')}>View all members</Link>}
             </section>}
 
             <LinkedPagination links={members.links} label="Member pages"/>

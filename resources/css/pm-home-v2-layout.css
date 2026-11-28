@@ -45,9 +45,11 @@
 .pm-home-v2 .pm-v2-button-primary { background: var(--pm-action-blue); border-color: var(--blue); color: var(--pm-on-solid); }
 .pm-home-v2 .pm-v2-button-primary:hover { background: var(--pm-action-hover); color: var(--pm-on-solid); }
 .pm-v2-hero-tabs { background: var(--pm-v2-tabs-bg); color: var(--pm-on-solid); }
-.pm-v2-hero-tabs-inner { display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: clamp(52px, 3.52vw, 72px); }
-.pm-v2-hero-tabs button { border: 1px solid transparent; border-radius: var(--radius-card); background: transparent; color: var(--pm-on-solid); padding: var(--s3) var(--s4); cursor: pointer; font-size: var(--pm-v2-font-body); font-weight: var(--semibold); }
-.pm-v2-hero-tabs button.is-active { background: var(--pm-v2-tab-active); border-color: var(--pm-v2-tab-border); box-shadow: none; }
+.pm-v2-hero-tabs-inner { display: flex; align-items: center; justify-content: center; gap: var(--s4); min-height: var(--control-touch); padding-block: var(--s2); }
+.pm-v2-hero-tabs button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-touch); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--pm-on-solid); padding: var(--s2) var(--s4); cursor: pointer; font-size: var(--pm-guide-text-control); line-height: var(--pm-guide-line-control); font-weight: var(--regular); opacity: .8; }
+.pm-v2-hero-tabs button.is-active { font-weight: var(--bold); opacity: 1; }
+.pm-v2-hero-tabs button:hover, .pm-v2-hero-tabs button:focus-visible { opacity: 1; }
+.pm-v2-hero-tabs button:is(:first-child,:last-child) { width: var(--control-touch); padding-inline: 0; opacity: 1; }
 .pm-v2-hero-tabs button svg { width: 18px; height: 18px; }
 .pm-v2-quick-links { border-bottom: 1px solid var(--border); background: var(--surface); }
 .pm-v2-quick-links > div { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--s3); }
@@ -76,7 +78,8 @@
 .pm-v2-card-track > * { scroll-snap-align: start; min-width: 0; }
 .pm-v2-image-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--border); background: var(--surface); border-radius: var(--pm-v2-card-radius); color: var(--ink); text-decoration: none; }
 .pm-v2-card-image { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; background: var(--canvas); }
-/* Reference: three equal exam cards, each with 2:1 photography. */
+/* Four certification cards on desktop, preserving their existing design. */
+.pm-v2-exam-track { grid-auto-columns: calc((100% - 3 * var(--pm-v2-gap)) / 4); }
 .pm-v2-exam-card .pm-v2-card-image { aspect-ratio: 2 / 1; }
 .pm-v2-exam-card .pm-v2-card-content { min-height: 205px; }
 .pm-v2-card-content { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-height: 150px; padding: var(--s4); }
@@ -85,10 +88,7 @@
 .pm-v2-card-content p { margin: 0; flex: 1; color: var(--muted); font-size: var(--pm-v2-font-body); line-height: var(--pm-guide-line-body); }
 .pm-v2-card-content .pm-v2-button { margin-top: var(--s3); }
 .pm-v2-course-section { padding-top: 3.375rem; padding-bottom: 4rem !important; }
-.pm-v2-course-section .pm-v2-card-track { grid-auto-columns: calc((100% - 3 * var(--pm-v2-gap)) / 4); }
-.pm-v2-course-card .pm-v2-card-image { aspect-ratio: 2 / 1; }
-.pm-v2-course-card .pm-v2-card-content { min-height: 290px; }
-.pm-v2-course-card .pm-v2-card-content small { color: var(--muted); margin-top: var(--s2); font-size: var(--pm-v2-font-caption); }
+.pm-v2-course-section .pm-v2-course-track { grid-auto-columns: calc((100% - 4 * var(--pm-guide-card-gap)) / 5); gap: var(--pm-guide-card-gap); background: transparent; }
 .pm-v2-filter-row { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s5) 0; }
 .pm-v2-filter-row button { min-height: var(--pm-v2-button-height); padding: var(--s2) var(--s5); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--pm-v2-font-body); cursor: pointer; }
 .pm-v2-filter-row button.is-active { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }

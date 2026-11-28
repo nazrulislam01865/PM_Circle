@@ -12,7 +12,6 @@ use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -42,9 +41,17 @@ final class MemberDirectoryController extends Controller
             ->where('users.is_admin', false)
             ->where('users.status', 'active')
             ->whereHas('profile', fn ($profile) => $profile->where('visibility', 'public')
-                ->when($role !== '', fn ($profile) => $profile->where('role', $role))
-                ->when($industry !== '', fn ($profile) => $profile->where('industry', $industry))
-                ->when($location !== '', function ($profile) use ($location): void {
+                ->when($role !== '', function ($profile) use ($role, $viewer): void {
+                    ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'current_job_title', $viewer);
+                    $profile->where('role', $role);
+                })
+                ->when($industry !== '', function ($profile) use ($industry, $viewer): void {
+                    ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'industry', $viewer);
+                    $profile->where('industry', $industry);
+                })
+                ->when($location !== '', function ($profile) use ($location, $viewer): void {
+                    ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'city', $viewer);
+                    ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'country', $viewer);
                     [$city, $country] = array_pad(explode('|', $location, 2), 2, '');
                     if ($city === '') {
                         $profile->where(fn ($query) => $query->whereNull('city')->orWhere('city', ''));
@@ -58,11 +65,18 @@ final class MemberDirectoryController extends Controller
                     }
                 }))
             ->when(config('pm-circle.email_verification_required'), fn ($query) => $query->whereNotNull('users.email_verified_at'))
-            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
+            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search, $viewer): void {
                 $term = '%'.mb_strtolower(addcslashes($search, '%_\\')).'%';
-                $query->whereRaw('LOWER(users.name) LIKE ?', [$term])
-                    ->orWhereHas('profile', fn ($profile) => $profile->where('visibility', 'public')
-                        ->whereRaw('LOWER(role) LIKE ?', [$term]));
+                $query->where(function ($name) use ($term, $viewer): void {
+                    $name->whereRaw('LOWER(users.name) LIKE ?', [$term])
+                        ->whereHas('profile', function ($profile) use ($viewer): void {
+                            $profile->where('visibility', 'public');
+                            ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'full_name', $viewer);
+                        });
+                })->orWhereHas('profile', function ($profile) use ($term, $viewer): void {
+                    $profile->where('visibility', 'public')->whereRaw('LOWER(role) LIKE ?', [$term]);
+                    ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'current_job_title', $viewer);
+                });
             }))
             ->when($tab === 'following', fn ($query) => $viewerId
                 ? $query->whereIn('users.id', DB::table('member_follows')->where('follower_id', $viewerId)->select('followed_id'))
@@ -124,33 +138,36 @@ final class MemberDirectoryController extends Controller
             'members' => $members,
             'search' => $search,
             'filters' => compact('role', 'industry', 'location', 'tab', 'sort'),
-            'filterOptions' => $this->filterOptions(),
+            'filterOptions' => $this->filterOptions($viewer),
         ]);
     }
 
-    /** Bounded distinct choices, cached briefly: no per-member queries or full-table hydration. */
-    private function filterOptions(): array
+    /** Bounded, audience-filtered options. Never cache values after visibility changes. */
+    private function filterOptions(?User $viewer): array
     {
-        $getOptions = static function (): array {
-            $base = Profile::query()->where('visibility', 'public')
-                ->whereHas('user', fn ($query) => $query->where('is_admin', false)->where('status', 'active')
-                    ->when(config('pm-circle.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at')));
+        $base = Profile::query()->where('visibility', 'public')
+            ->whereHas('user', fn ($query) => $query->where('is_admin', false)->where('status', 'active')
+                ->when(config('pm-circle.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at')));
 
-            $roles = (clone $base)->whereNotNull('role')->where('role', '<>', '')
-                ->distinct()->orderBy('role')->limit(100)->pluck('role')->all();
-            $industries = (clone $base)->whereNotNull('industry')->where('industry', '<>', '')
-                ->distinct()->orderBy('industry')->limit(100)->pluck('industry')->all();
-            $locations = (clone $base)->where(fn ($query) => $query->whereNotNull('city')->orWhereNotNull('country'))
-                ->select(['city', 'country'])->distinct()->orderBy('country')->orderBy('city')->limit(150)->get()
-                ->map(fn (Profile $profile) => [
-                    'value' => ($profile->city ?? '').'|'.($profile->country ?? ''),
-                    'label' => implode(', ', array_filter([$profile->city, $profile->country])),
-                ])->values()->all();
+        $roleQuery = clone $base;
+        ProfileFieldPrivacy::restrictPublicDirectoryField($roleQuery, 'current_job_title', $viewer);
+        $roles = $roleQuery->whereNotNull('role')->whereRaw("TRIM(role) <> ''")
+            ->distinct()->orderBy('role')->limit(100)->pluck('role')->all();
+        $industryQuery = clone $base;
+        ProfileFieldPrivacy::restrictPublicDirectoryField($industryQuery, 'industry', $viewer);
+        $industries = $industryQuery->whereNotNull('industry')->whereRaw("TRIM(industry) <> ''")
+            ->distinct()->orderBy('industry')->limit(100)->pluck('industry')->all();
+        $locationQuery = clone $base;
+        ProfileFieldPrivacy::restrictPublicDirectoryField($locationQuery, 'city', $viewer);
+        ProfileFieldPrivacy::restrictPublicDirectoryField($locationQuery, 'country', $viewer);
+        $locations = $locationQuery->where(fn ($query) => $query->whereRaw("TRIM(COALESCE(city, '')) <> ''")->orWhereRaw("TRIM(COALESCE(country, '')) <> ''"))
+            ->select(['city', 'country'])->distinct()->orderBy('country')->orderBy('city')->limit(150)->get()
+            ->map(fn (Profile $profile) => [
+                'value' => ($profile->city ?? '').'|'.($profile->country ?? ''),
+                'label' => implode(', ', array_filter([$profile->city, $profile->country])),
+            ])->values()->all();
 
-            return ['roles' => $roles, 'industries' => $industries, 'locations' => $locations];
-        };
-
-        return app()->environment('testing') ? $getOptions() : Cache::remember('pm_circle_public_member_filter_options_v1', 60, $getOptions);
+        return ['roles' => $roles, 'industries' => $industries, 'locations' => $locations];
     }
 
     public function show(Request $request, string $member, FeedQuery $feed, MemberProfileOverview $overview): Response|HttpResponse

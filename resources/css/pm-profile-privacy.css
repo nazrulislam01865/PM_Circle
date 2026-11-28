@@ -2,12 +2,12 @@
    typography, controls, borders, and colors reuse the approved shared tokens. */
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s5);
     align-items: start;
 }
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-main {
-    padding: var(--s5);
+    padding: var(--pm-guide-card-padding);
     min-width: 0;
     overflow: visible;
     border-radius: var(--radius-card);
@@ -66,7 +66,7 @@
     background-color: var(--surface);
 }
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-confidential { margin-top: var(--s4); }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-save { margin-top: var(--s3); }
+:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-save { margin-top: 0; }
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-error,
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-success {
     margin-top: var(--s3);
@@ -76,66 +76,13 @@
 }
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-error { color: var(--red); background: var(--red-soft); }
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-success { color: var(--green); background: var(--green-soft); }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-aside { display: grid; align-content: start; gap: var(--s4); min-width: 0; }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-side-card { padding: var(--s5); box-shadow: none; }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-side-card h3 {
-    margin: 0 0 var(--s3);
-    font: var(--semibold) var(--text-h3)/var(--line-h3) var(--font-ui);
-    color: var(--ink);
-}
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-definitions { display: grid; gap: var(--s3); margin: 0; }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-definitions dt { font: var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui); }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-definitions dd,
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-side-card > p,
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-details p {
-    margin: 0;
-    color: var(--muted);
-    font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui);
-}
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-buttons {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--s2);
-    margin-top: var(--s3);
-}
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-btn.pm-btn { min-height: var(--control-compact); padding: var(--s1) var(--s3); }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-btn.is-selected { background: var(--blue-soft); border-color: var(--blue); }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-details {
-    border-top: 1px solid var(--border);
-    padding-top: var(--s3);
-    margin-top: var(--s3);
-    color: var(--ink);
-    font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui);
-}
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-details > strong { display: block; font-weight: var(--semibold); }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-details ul { padding-left: var(--s5); margin: var(--s2) 0; max-height: 220px; overflow: auto; }
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-details .pm-privacy-preview-note { margin-top: var(--s2); }
-@media (max-width: 900px) {
-    :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-layout { grid-template-columns: minmax(0, 1fr); }
-    :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 600px) {
-    :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-main, :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-side-card { padding: var(--s4); }
-    :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-aside { grid-template-columns: minmax(0, 1fr); }
+    :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-main { padding: var(--s4); }
     :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-field-row { grid-template-columns: minmax(0, 1fr); gap: var(--s1); padding-block: var(--s2); }
     :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-field-row .pm-privacy-select { min-height: var(--control-touch); height: var(--control-touch); }
 }
-@media (pointer: coarse) {
-    :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-preview-btn.pm-btn { min-height: var(--control-touch); }
-}
-
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s2); margin-top: var(--s4); }
 :is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-audience-note { margin: var(--s2); }
-@container pm-account (max-width: 60rem) {
-    .pm-settings-workspace .pm-privacy-layout { grid-template-columns: minmax(0, 1fr); }
-    .pm-settings-workspace .pm-privacy-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @container pm-account (max-width: 36rem) {
-    .pm-settings-workspace .pm-privacy-aside, .pm-settings-workspace .pm-privacy-field-row { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* Embedded account privacy editor has no informational rail. */
-:is(.pm-profile-page, .pm-settings-workspace) .pm-privacy-layout.pm-privacy-layout--full {
-    grid-template-columns: minmax(0, 1fr);
+    .pm-settings-workspace .pm-privacy-field-row { grid-template-columns: minmax(0, 1fr); }
 }

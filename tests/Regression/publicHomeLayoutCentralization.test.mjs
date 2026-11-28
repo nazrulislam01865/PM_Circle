@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('previous homepage rail is restored while other public-page dimensions remain unchanged', () => {
+test('public rail matches reference proportions with centralized gutters while non-public geometry remains unchanged', () => {
     const tokens = read('resources/css/pm-design-tokens.css');
     const global = read('resources/css/pm-prototype.css');
     const layout = read('resources/css/pm-home-v2-layout.css');
@@ -12,6 +12,7 @@ test('previous homepage rail is restored while other public-page dimensions rema
     const responsive = read('resources/css/pm-home-v2-responsive.css');
     assert.match(tokens, /--pm-public-layout-max-width: var\(--pm-guide-container\)/);
     assert.match(tokens, /--pm-v2-width: var\(--pm-guide-container\)/);
+    assert.match(tokens, /\.pm-app\.pm-page-shell\.pm-guest-public-shell,\s*\.pm-app\.pm-auth-shell\s*\{[^}]*--pm-v2-container-width: var\(--pm-public-reference-rail\)/s);
     assert.match(tokens, /--pm-v2-prototype-rail: min\(70\.2vw, var\(--pm-v2-width\)\)/);
     assert.match(global, /width: min\(var\(--pm-public-layout-max-width\)/);
     assert.match(layout, /\.pm-home-v2 \.pm-v2-container \{ width: var\(--pm-v2-container-width\)/);
@@ -26,9 +27,11 @@ test('previous homepage rail is restored while other public-page dimensions rema
 
 test('discussion composer uses the pencil icon with unchanged click behavior', () => {
     const community = read('resources/js/components/home/v2/HomeCommunity.tsx');
-    assert.match(community, /import \{[^}]*\bPencil\b[^}]*\} from 'lucide-react'/);
-    assert.match(community, /<Pencil aria-hidden="true"\/> \{content.community.compose_label\}/);
-    assert.match(community, /onClick=\{\(\) => onJoin\('start a discussion'\)\}/);
+    const composer = read('resources/js/components/community/GuestDiscussionComposer.tsx');
+    assert.match(community, /<GuestDiscussionComposer onJoin=\{onJoin\} label=\{content.community.compose_label\}\/>/);
+    assert.match(composer, /import \{[^}]*\bPencil\b[^}]*\} from 'lucide-react'/);
+    assert.match(composer, /<Pencil aria-hidden="true"\/> \{label\}/);
+    assert.match(composer, /onClick=\{\(\) => onJoin\('start a discussion'\)\}/);
     assert.doesNotMatch(community, /<Plus /);
 });
 

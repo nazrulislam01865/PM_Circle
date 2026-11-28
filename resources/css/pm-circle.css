@@ -1267,12 +1267,16 @@
 }
 
 .pm-auth-main {
-    max-width: 620px;
+    width: var(--pm-public-reference-rail);
+    min-width: 0;
     margin: 47px auto 20px;
-    padding: 0 12px;
+    padding: 0;
 }
 
 .pm-auth-card {
+    width: 100%;
+    max-width: var(--pm-auth-card-width);
+    margin-inline: auto;
     background: var(--surface);
     border: 1px solid var(--divider);
     border-radius: var(--card-radius);
@@ -2408,7 +2412,7 @@
     text-decoration: underline;
 }
 
-/* Inline guest response box (under first card) */
+/* Guest discussion composer, before the virtualized feed. */
 .pm-inline-guest-prompt {
     background: var(--primary-soft);
     border: 1px solid var(--border);
@@ -3323,3 +3327,7 @@
 .pm-community-discussions-page .pm-sidebar-card .pm-community-topic-intro { margin: 0; }
 .pm-community-discussions-page .pm-community-cta-heading { margin: 0 0 var(--s2); font-size: var(--text-h3); line-height: var(--line-h3); font-weight: var(--bold); color: var(--ink); }
 .pm-community-discussions-page .pm-community-cta-copy { margin: 0 0 var(--s4); font-size: var(--text-body); line-height: var(--line-body); color: var(--muted); }
+
+/* Public discussion label and composer: separate the search from the label. */
+.pm-community-discussions-page > .pm-badge-public { margin-block-end: var(--s3); }
+.pm-community-discussions-page .pm-community-guest-composer { margin-block-end: var(--pm-guide-card-gap); }

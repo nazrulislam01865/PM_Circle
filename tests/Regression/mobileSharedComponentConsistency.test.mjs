@@ -42,7 +42,8 @@ test('scenario mobile menu keeps the original share and save handlers, without a
     assert.match(page,/scenarioShare\.share\(\)/);
     assert.match(page,/pm-scenario-engagement-row/);
     assert.doesNotMatch(page,/PostReactionSummary/);
-    assert.match(js('components/home/v2/HomeCommunity.tsx'),/<EngagementOverflowMenu/);
+    assert.doesNotMatch(js('components/home/v2/HomeCommunity.tsx'), /DailyScenarioCard/);
+    assert.match(js('components/community/PostCardV2.tsx'), /<PostActionMenu/);
 });
 test('home and event catalog share mobile date/content/action grid and signup banner stacks', () => {
     for (const file of ['components/home/v2/HomeEvents.tsx','components/events/EventComponents.tsx']) {

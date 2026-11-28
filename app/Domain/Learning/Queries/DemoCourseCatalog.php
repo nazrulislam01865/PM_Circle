@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\DB;
 /** Database-backed catalog, retaining existing routes and member enrollment keys. */
 final class DemoCourseCatalog
 {
-    public function all(?User $user): array
+    public function all(?User $user, ?int $limit = null): array
     {
         $enrolled = $user ? DB::table('learning_demo_course_enrollments')
             ->where('user_id', $user->id)->pluck('course_slug')->flip() : collect();
         $saved = $user ? DB::table('learning_demo_course_saves')
             ->where('user_id', $user->id)->pluck('course_slug')->flip() : collect();
 
-        return $this->catalogQuery()->get()->map(fn (LearningCourse $course) => [
+        return $this->catalogQuery()->when($limit !== null, fn ($query) => $query->limit($limit))->get()->map(fn (LearningCourse $course) => [
             ...$course->catalogData(),
             'learnerCount' => (int) $course->getAttribute('learner_count'),
             'enrolled' => $enrolled->has($course->slug),

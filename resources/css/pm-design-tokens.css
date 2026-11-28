@@ -44,6 +44,7 @@
     --line-xs: var(--pm-guide-line-body);
     --text-sm: var(--pm-guide-text-meta);
     --line-sm: var(--pm-guide-line-body);
+    --pm-guide-text-file-hint: .75rem; /* Compact upload format/size hint, explicitly requested. */
     --text-ui: .875rem;
     --line-ui: 1.35;
     --text-body: 1rem; /* Approved HTML guide: 400 1rem/1.6 Inter. */
@@ -223,6 +224,7 @@
     --pm-member-workspace-title: var(--pm-guide-text-h2);
     /* Compact profile identity heading within the approved 24–32px H2 range. */
     --pm-guide-profile-identity-title: clamp(1.5rem, 3.5cqw, 1.75rem);
+    --pm-guide-profile-plan-tag-text: .75rem; /* Compact membership tag beside the owner name. */
     --pm-guide-profile-cover-ratio: 1590 / 300;
     --pm-member-workspace-title-line: var(--pm-guide-line-h2);
     /* About Us prototype uses the guide's responsive type bounds but its section
@@ -256,6 +258,7 @@
     --pm-guide-feature-pad: clamp(1rem, 3vw, 2rem);
     --pm-guide-catalog-image-ratio: 2.48 / 1;
     --pm-guide-course-cover-ratio: 2 / 1;
+    --pm-compare-feature-width: 34%;
     /* Events: semantic variants, dimensions and on-dark text centralized here. */
     --pm-event-sponsor-border: #e7bf74;
     --pm-event-sponsor-surface: #fff6e2;
@@ -1334,6 +1337,21 @@
 
 :root {
     --pm-avatar-initial-min: .6875rem;
+}
+
+/* Reference public canvas: 5% side margins, with a minimum responsive gutter.
+   Authentication shares the outer rail; member and admin geometry is independent. */
+:root {
+    --pm-public-reference-width: 90%;
+    --pm-public-reference-rail: min(var(--pm-public-reference-width), calc(100% - 2 * var(--pm-guide-gutter)));
+    --pm-auth-card-width: 37.25rem;
+    --pm-signup-card-width: 41rem;
+    --pm-signup-details-card-width: 47.875rem;
+    --pm-signup-plan-card-width: 54.75rem;
+}
+.pm-app.pm-page-shell.pm-guest-public-shell,
+.pm-app.pm-auth-shell {
+    --pm-v2-container-width: var(--pm-public-reference-rail);
 }
 
 /* One responsive rail for all public headers, main content and footers. */

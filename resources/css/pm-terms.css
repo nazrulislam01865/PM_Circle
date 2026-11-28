@@ -101,3 +101,11 @@
 
 /* A document with no contents links uses the same rail without an empty column. */
 .pm-terms-page .pm-terms-grid.pm-terms-grid-no-toc { grid-template-columns: minmax(0, 1fr); }
+
+/* The public reference rail has expanded: fill its remaining article column.
+   Keep the member reading-width exception and the mobile TOC layout intact. */
+.pm-guest-public-shell .pm-terms-page .pm-terms-article { max-width: none; width: 100%; }
+.pm-guest-public-shell .pm-terms-grid { gap: var(--pm-guide-s6); }
+@media (max-width: 40.625rem) {
+    .pm-guest-public-shell .pm-terms-grid { gap: var(--pm-guide-s5); }
+}

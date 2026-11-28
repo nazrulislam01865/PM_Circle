@@ -1,7 +1,7 @@
 import { LatestBadgeCards } from '@/components/achievements/AchievementCards';
 import type { AchievementBadge } from '@/components/achievements/types';
 import { useEffect, useState, useRef } from 'react';
-import { rememberProfileCompletion } from '@/components/dashboard/profileCompletionSnapshot';
+import { hasFinalizedProfileReward, rememberProfileCompletion } from '@/components/dashboard/profileCompletionSnapshot';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import { ProfileEditorPrototype, type ProfileEditorDetails } from '@/components/profile/ProfileEditorPrototype';
@@ -17,7 +17,6 @@ import {
     MapPin,
     ImagePlus,
     Sparkle,
-    Plus,
     Sparkles,
     UserRound,
 } from 'lucide-react';
@@ -107,9 +106,18 @@ type ProfilePageProps = {
 export default function Profile({ activeTab: initialTab = 'overview', profileData, profileReward, privacyFieldGroups = [], canUseAssistant }: ProfilePageProps) {
     const { memberShell, profileResumeImportsVisible } = usePage<{ memberShell?: DashboardShellData; profileResumeImportsVisible?: boolean }>().props;
 
+    const staleReward = hasFinalizedProfileReward(profileData.id, profileReward?.status ?? null);
+    const rewardRefreshAttempted = useRef(false);
     useEffect(() => {
-        rememberProfileCompletion(profileData.id, profileData.completeness);
-    }, [profileData.id, profileData.completeness]);
+        if (staleReward) {
+            if (!rewardRefreshAttempted.current) {
+                rewardRefreshAttempted.current = true;
+                router.reload({ only: ['profileReward', 'profileData'] });
+            }
+            return;
+        }
+        rememberProfileCompletion(profileData.id, profileData.completeness, profileReward?.status ?? null);
+    }, [profileData.id, profileData.completeness, profileReward?.status, staleReward]);
 
     const dashboardShell: DashboardShellData = memberShell || {
         plan: 'free',
@@ -133,25 +141,6 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
 
     const [currentTab, setCurrentTab] = useState<'overview' | 'edit' | 'imports' | 'privacy'>(initialTab);
 
-    // Edit Form State
-    const [formData, setFormData] = useState({
-        name: profileData?.name || '',
-        headline: profileData?.headline || '',
-        phone: profileData?.phone || '',
-        role: profileData?.role || '',
-        industry: profileData?.industry || '',
-        country: profileData?.country || '',
-        city: profileData?.city || '',
-        about: profileData?.about || '',
-        open_to_opportunities: profileData?.open_to_opportunities ?? true,
-        visibility: profileData?.visibility || 'members_only',
-        resume_employer_visibility: profileData?.resume_employer_visibility ?? true,
-        contact_visibility: profileData?.contact_visibility || 'private',
-        linkedin_url: profileData?.linkedin_url || '',
-        languages: profileData?.languages || [],
-    });
-
-    const [allowEmployerResume, setAllowEmployerResume] = useState(profileData?.resume_employer_visibility ?? false);
     const [photoSaving, setPhotoSaving] = useState(false);
     const [photoError, setPhotoError] = useState('');
     const [pendingPhoto, setPendingPhoto] = useState<{ file: File; kind: 'avatar' | 'cover' } | null>(null);
@@ -260,13 +249,13 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
                                             disabled={photoSaving}
                                             aria-label="Update profile picture"
                                         >
-                                            <Camera size={16} />
+                                            <span className="pm-hero-avatar-camera-icon"><Camera size={14} aria-hidden="true" /></span>
                                         </button>
                                     </div>
 
                                     <div className="pm-hero-name-row">
                                         <h2 className="pm-hero-name">{profileData.name}</h2>
-                                        <span className="pm-member-plan-badge">{dashboardShell.plan !== 'free' && <Sparkle size={14} fill="currentColor" aria-hidden="true" />}{dashboardShell.plan === 'free' ? 'Free member' : dashboardShell.plan === 'pro' ? 'Pro member' : 'Plus member'}</span>
+                                        <span className="pm-member-plan-badge">{dashboardShell.plan !== 'free' && <Sparkle size={12} fill="currentColor" aria-hidden="true" />}{dashboardShell.plan === 'free' ? 'Free member' : dashboardShell.plan === 'pro' ? 'Pro' : 'Plus'}</span>
                                     </div>
 
                                     {overviewHeadline && <p className="pm-hero-headline">{overviewHeadline}</p>}
@@ -342,70 +331,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
 
                             <LatestBadgeCards badges={profileData.latest_badges ?? []} variant="profile-rail"/>
 
-                            <ProfileCompletionReward reward={profileReward} variant="profile" />
-
-                            {/* Visibility Widget */}
-                            <div className="pm-card">
-                                <div className="pm-card-body">
-                                    <div className="pm-card-header-row mb-3">
-                                        <h4 className="pm-card-title">Profile visibility</h4>
-                                    </div>
-
-                                    <div className="space-y-4">
-                                        <div>
-                                            <label className="text-(length:--text-ui) font-semibold text-(color:--muted) uppercase block mb-1">
-                                                Who can see your profile
-                                            </label>
-                                            <select
-                                                className="pm-select py-2"
-                                                value={formData.visibility}
-                                                onChange={(e) => {
-                                                    setFormData({ ...formData, visibility: e.target.value });
-                                                    router.patch(ProfileController.update.url(), {
-                                                        visibility: e.target.value,
-                                                    });
-                                                }}
-                                            >
-                                                <option value="members_only">Members only (Recommended)</option>
-                                                <option value="public">Public to web</option>
-                                                <option value="private">Private (Only you)</option>
-                                            </select>
-                                        </div>
-
-                                        <div className="flex items-center justify-between pt-2 border-t border-(color:--pm-tone-f1f5f9)">
-                                            <span className="text-(length:--text-body) text-(color:--ink)">
-                                                Show resume to employers
-                                            </span>
-                                            <label className="pm-switch">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={allowEmployerResume}
-                                                    onChange={(e) => {
-                                                        setAllowEmployerResume(e.target.checked);
-                                                        router.patch(ProfileController.update.url(), {
-                                                            resume_employer_visibility: e.target.checked,
-                                                        });
-                                                    }}
-                                                />
-                                                <span className="pm-slider"></span>
-                                            </label>
-                                        </div>
-
-                                        <div className="flex items-center justify-between pt-2 border-t border-(color:--pm-tone-f1f5f9)">
-                                            <span className="text-(length:--text-body) text-(color:--ink)">Contact details</span>
-                                            <span className="text-(length:--text-sm) text-(color:--muted) font-semibold">Private</span>
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            className="text-(length:--text-ui) text-(color:--blue) font-semibold hover:underline block pt-1"
-                                            onClick={() => changeTab('privacy')}
-                                        >
-                                            Manage granular privacy settings →
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
+                            <ProfileCompletionReward reward={staleReward ? null : profileReward} />
 
                             {/* Resume Card */}
                             <div className="pm-card">
@@ -461,14 +387,14 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
                                         Recorded profile views in the last 30 days.
                                     </p>
 
-                                    <div className="p-3 bg-(color:--pm-tone-eff6ff) border border-(color:--pm-tone-bfdbfe) rounded-lg">
+                                    {dashboardShell.plan === 'free' && <div className="p-3 bg-(color:--pm-tone-eff6ff) border border-(color:--pm-tone-bfdbfe) rounded-lg">
                                         <div className="text-(length:--text-ui) font-semibold text-(color:--pm-tone-1e40af) mb-1 flex items-center gap-1.5">
                                             <Sparkles size={14} /> Pro member insight
                                         </div>
                                         <p className="text-(length:--text-body) text-(color:--pm-tone-1e3a8a) m-0">
                                             Upgrade to Pro to see the companies, hiring leads, and roles looking at your profile.
                                         </p>
-                                    </div>
+                                    </div>}
                                 </div>
                             </div>
                         </aside>

@@ -11,8 +11,15 @@
 .pm-resume-editor-section { padding: var(--s4); border-bottom: 1px solid var(--border); display: grid; gap: var(--s3); scroll-margin-top: var(--s12, 3rem); }
 .pm-resume-builder .pm-resume-editor-section h3 { margin: 0; }
 .pm-resume-editor-section:last-child,.pm-resume-editor-section:has(+ .pm-resume-editor-footer) { border-bottom: 0; }
-.pm-resume-import-head { background: var(--canvas); }
-.pm-resume-import-actions { padding: var(--s3); border: 1px dashed var(--control-border); border-radius: var(--radius-control); background: var(--surface); display: grid; gap: var(--s2); }
+.pm-resume-import-head { background: var(--surface); gap: var(--s2); }
+.pm-resume-upload-field { display: grid; gap: var(--s1); min-width: 0; }
+.pm-resume-upload-hint { color: var(--muted); font: var(--regular) var(--pm-guide-text-file-hint)/var(--line-body) var(--font-ui); }
+.pm-resume-upload-field .pm-resume-dropzone:disabled { cursor: not-allowed; opacity: var(--pm-disabled-opacity, .6); }
+.pm-resume-import-head > .pm-resume-import-actions { margin-top: var(--s1); gap: var(--s2); }
+.pm-resume-editor .pm-resume-import-actions > .pm-resume-suggest { margin-top: 0; }
+@container pm-resume-builder (max-width: 33.75rem) {
+    .pm-resume-import-actions > :is(.pm-button,.pm-resume-suggest) { flex: 1 1 100%; justify-content: center; }
+}
 .pm-resume-builder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .pm-resume-builder .pm-button,.pm-resume-builder-dialog .pm-button { gap: var(--s2); }
 .pm-resume-suggest { display: inline-flex; align-items: center; gap: var(--s2); justify-self: start; min-height: var(--control-touch); padding: 0 var(--s1); color: var(--blue); background: transparent; border: 0; font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); cursor: pointer; }
@@ -28,12 +35,7 @@
 .pm-resume-editor-footer > div:first-child { flex: 1 1 auto; min-width: 0; }
 .pm-resume-editor-footer .pm-resume-builder-actions { margin-inline-start: auto; justify-content: flex-end; }
 .pm-resume-builder-aside { min-width: 0; display: grid; gap: var(--s4); align-content: start; }
-.pm-resume-quality { padding: var(--s4); display: grid; gap: var(--s2); }
-.pm-resume-builder .pm-resume-quality h3,.pm-resume-builder .pm-resume-preview-card h3 { margin: 0; }
-.pm-resume-quality-score { font: var(--bold) var(--text-stat)/var(--line-stat) var(--font-ui); color: var(--blue); font-variant-numeric: tabular-nums; }
-.pm-resume-quality details { font: var(--regular) var(--text-ui)/var(--line-body) var(--font-ui); }
-.pm-resume-quality summary { color: var(--ink); font-weight: var(--pm-guide-weight-control); cursor: pointer; }
-.pm-resume-quality details ul { padding-inline-start: var(--s5); margin-block: var(--s2); }
+.pm-resume-builder .pm-resume-preview-card h3 { margin: 0; }
 .pm-resume-preview-card > header { padding: var(--s4); }
 /* A4 document uses its own centrally defined template roles, not application headings. */
 .pm-resume-paper-frame { background: var(--track); padding: var(--s3); container-type: inline-size; position: relative; display: grid; gap: var(--s3); }
@@ -97,28 +99,23 @@
 .pm-resume-extract-summary > div { min-width: 0; }
 .pm-resume-extract-summary dt { color: var(--ink); font-weight: var(--pm-guide-weight-control); }
 .pm-resume-extract-summary dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-/* One scroll container for the entire rail. Intrinsic rows keep every A4 page
-   reachable instead of shrinking a preview card into a clipped grid track. */
+/* Native sticky positioning below the measured jump panel; all A4 pages
+   remain in document flow and the rail releases at the end of the editor grid. */
 .pm-resume-builder { --pm-resume-rail-top: var(--pm-profile-editor-offset); }
 .pm-resume-builder-aside {
     position: sticky;
     top: var(--pm-resume-rail-top);
-    max-height: min(calc(100dvh - var(--pm-resume-rail-top) - var(--s4)), var(--pm-resume-grid-space, 100dvh));
     align-self: start;
     grid-auto-rows: max-content;
-    min-height: 0;
-    overflow-y: auto;
-    scrollbar-gutter: stable;
 }
-.pm-resume-builder-aside:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pm-resume-builder :is(.pm-resume-editor-section,.pm-resume-preview-only) { scroll-margin-top: var(--pm-resume-rail-top); }
 @container pm-resume-builder (max-width: 52rem) {
-    .pm-resume-builder-aside { position: static; max-height: none; overflow: visible; scrollbar-gutter: auto; }
-    /* Keep the live document ahead of quality and preview actions in the stacked layout. */
+    .pm-resume-builder-aside { position: static; }
+    /* Keep the live document ahead of preview actions in the stacked layout. */
     .pm-resume-builder-aside > .pm-resume-preview-card { order: -1; }
 }
 @media (max-height: 36rem) {
-    .pm-resume-builder-aside { position: static; max-height: none; overflow: visible; scrollbar-gutter: auto; }
+    .pm-resume-builder-aside { position: static; }
 }
 
 /* Hidden overflow on the editor card would trap the viewport-sticky footer. */

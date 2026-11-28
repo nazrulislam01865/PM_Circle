@@ -14,8 +14,8 @@ return [
                 ['key' => 'industry', 'label' => 'Industry'],
                 ['key' => 'country', 'label' => 'Country'],
                 ['key' => 'city', 'label' => 'City'],
-                ['key' => 'profile_photo_url', 'label' => 'Profile photo URL'],
-                ['key' => 'cover_photo_url', 'label' => 'Cover photo URL'],
+                ['key' => 'profile_photo_url', 'label' => 'Profile photo'],
+                ['key' => 'cover_photo_url', 'label' => 'Cover photo'],
             ],
         ],
         [
@@ -24,7 +24,7 @@ return [
                 ['key' => 'professional_summary', 'label' => 'Professional summary'],
                 ['key' => 'core_skills', 'label' => 'Core skills & skill categories'],
                 ['key' => 'tools_and_software', 'label' => 'Tools and software'],
-                ['key' => 'delivery_methods', 'label' => 'Delivery methods'],
+                ['key' => 'delivery_methods', 'label' => 'Project delivery approaches'],
             ],
         ],
         [

@@ -5,6 +5,7 @@ use App\Http\Controllers\Settings\AccountSettingsController;
 use App\Http\Controllers\Settings\ProfileEntryController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
+use App\Http\Middleware\SyncProfileCompletionReward;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'pm.member'])->group(function () {
@@ -15,15 +16,15 @@ Route::middleware(['auth', 'pm.member'])->group(function () {
     Route::post('settings/account/revoke-sessions', [AccountSettingsController::class, 'revokeOtherSessions'])->middleware(['verified', 'pm.onboarded', 'throttle:5,1'])->name('account-settings.revoke-sessions');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::post('settings/profile/experiences', [ProfileController::class, 'saveExperience'])->name('profile.experiences.save');
-    Route::post('settings/profile/projects', [ProfileEntryController::class, 'saveProject'])->name('profile.projects.save');
-    Route::delete('settings/profile/projects/{project}', [ProfileEntryController::class, 'deleteProject'])->name('profile.projects.delete');
-    Route::post('settings/profile/educations', [ProfileEntryController::class, 'saveEducation'])->name('profile.educations.save');
-    Route::delete('settings/profile/educations/{education}', [ProfileEntryController::class, 'deleteEducation'])->name('profile.educations.delete');
-    Route::post('settings/profile/certifications', [ProfileEntryController::class, 'saveCertification'])->name('profile.certifications.save');
-    Route::delete('settings/profile/certifications/{certification}', [ProfileEntryController::class, 'deleteCertification'])->name('profile.certifications.delete');
-    Route::delete('settings/profile/experiences/{experience}', [ProfileController::class, 'deleteExperience'])->name('profile.experiences.delete');
+    Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware(SyncProfileCompletionReward::class)->name('profile.update');
+    Route::post('settings/profile/experiences', [ProfileController::class, 'saveExperience'])->middleware(SyncProfileCompletionReward::class)->name('profile.experiences.save');
+    Route::post('settings/profile/projects', [ProfileEntryController::class, 'saveProject'])->middleware(SyncProfileCompletionReward::class)->name('profile.projects.save');
+    Route::delete('settings/profile/projects/{project}', [ProfileEntryController::class, 'deleteProject'])->middleware(SyncProfileCompletionReward::class)->name('profile.projects.delete');
+    Route::post('settings/profile/educations', [ProfileEntryController::class, 'saveEducation'])->middleware(SyncProfileCompletionReward::class)->name('profile.educations.save');
+    Route::delete('settings/profile/educations/{education}', [ProfileEntryController::class, 'deleteEducation'])->middleware(SyncProfileCompletionReward::class)->name('profile.educations.delete');
+    Route::post('settings/profile/certifications', [ProfileEntryController::class, 'saveCertification'])->middleware(SyncProfileCompletionReward::class)->name('profile.certifications.save');
+    Route::delete('settings/profile/certifications/{certification}', [ProfileEntryController::class, 'deleteCertification'])->middleware(SyncProfileCompletionReward::class)->name('profile.certifications.delete');
+    Route::delete('settings/profile/experiences/{experience}', [ProfileController::class, 'deleteExperience'])->middleware(SyncProfileCompletionReward::class)->name('profile.experiences.delete');
     Route::post('settings/profile/cover', [ProfileController::class, 'uploadCover'])->name('profile.cover.upload');
     Route::post('settings/profile/avatar', [ProfileController::class, 'uploadAvatar'])->name('profile.avatar.upload');
     Route::delete('settings/profile/avatar', [ProfileController::class, 'removeAvatar'])->name('profile.avatar.delete');
@@ -38,7 +39,7 @@ Route::middleware(['auth', 'pm.member'])->group(function () {
     Route::get('settings/profile/import/{import}/status', [ProfileController::class, 'importStatus'])->name('profile.import.status');
     Route::post('settings/profile/import/{import}/retry', [ProfileController::class, 'retryImport'])
         ->middleware('throttle:3,10')->name('profile.import.retry');
-    Route::post('settings/profile/import/apply', [ProfileController::class, 'applyImport'])->name('profile.import.apply');
+    Route::post('settings/profile/import/apply', [ProfileController::class, 'applyImport'])->middleware(SyncProfileCompletionReward::class)->name('profile.import.apply');
     Route::post('settings/profile/import/cancel', [ProfileController::class, 'cancelImport'])->name('profile.import.cancel');
 });
 

@@ -57,7 +57,7 @@ test('membership import dialog always uses approved roles, even without stored c
 
 test('account settings descriptions use body role without increasing control labels or errors', () => {
     const source = css('pm-account-settings');
-    for (const selector of ['pm-settings-banner', 'pm-settings-intro p', 'pm-settings-copy p', 'pm-settings-balance p']) {
+    for (const selector of ['pm-settings-intro p', 'pm-settings-copy p', 'pm-settings-balance p']) {
         assert.match(source, new RegExp(`\\.${selector} \\{[^}]*font-size: var\\(--text-body\\)`));
     }
     assert.match(source, /\.pm-settings-error \{[^}]*font-size: var\(--text-ui\)/);
@@ -86,4 +86,10 @@ test('achievements distinguish section headings and card headings without changi
     assert.match(source, /\.pm-ach-workspace \.pm-ach-panel h2[^{}]*\{ font-size: var\(--text-h2\); line-height: var\(--line-h2\)/);
     assert.match(source, /\.pm-ach-workspace \.pm-ach-panel h3[^{}]*\{ font: var\(--bold\) var\(--text-h3\)\/var\(--line-h3\)/);
     assert.match(source, /\.pm-ach-panel h2 \{ font-size: var\(--text-h3\)/);
+});
+
+test('account settings omit the redundant preferences banner', () => {
+    assert.doesNotMatch(page('settings/account'), /pm-settings-banner|Saved to your account; appearance is stored in this browser/);
+    assert.doesNotMatch(css('pm-account-settings'), /\.pm-settings-banner\b/);
+    assert.match(page('settings/account'), /<header className="pm-settings-intro">/);
 });

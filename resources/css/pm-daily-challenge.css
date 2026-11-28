@@ -531,3 +531,11 @@
 .pm-scenario-detail-page .pm-response-card-header .pm-author-info-wrap { min-width: 0; }
 .pm-scenario-detail-page .pm-response-card-header .pm-author-meta { min-width: 0; overflow-wrap: anywhere; }
 .pm-scenario-detail-page .pm-response-textarea:disabled { cursor: not-allowed; color: var(--muted); background: var(--pm-guide-white); }
+
+/* Empty discussion uses the existing response card and semantic body style. */
+.pm-scenario-detail-page .pm-scenario-responses-empty {
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+    font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
+}

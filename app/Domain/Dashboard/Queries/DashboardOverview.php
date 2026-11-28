@@ -29,7 +29,7 @@ final class DashboardOverview
             'featureAccess' => app(MemberFeatureAccess::class)->forPlan($actualPlan),
             'member' => ['id' => $user->getKey(), 'name' => $user->name, 'role' => $profile?->role,
                 'avatar_path' => $profile?->avatar_path, 'completion' => $scores['profile']],
-            'reward' => app(ProfileCompletionRewardService::class)->forMember($user, $scores['core']),
+            'reward' => app(ProfileCompletionRewardService::class)->forMember($user, $scores['profile']),
             'scenario' => null,
             'virtualFeedEnabled' => (bool) config('pm-circle.virtual_feed_enabled', true),
             'boundedFeedEnabled' => (bool) config('community.bounded_feed_enabled'),

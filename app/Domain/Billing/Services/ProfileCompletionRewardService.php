@@ -45,35 +45,54 @@ final class ProfileCompletionRewardService
 
     public function forMember(User $user, ?int $completion = null): ?array
     {
-        if ($user->is_admin || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()) {
+        if ($user->is_admin || $user->onboarding_step < 3) {
             return null;
         }
 
-        $completion ??= $this->completeness->percentage($user);
+        $completion ??= $this->completeness->profilePercentage($user);
+        $reward = ProfileCompletionReward::query()->where('user_id', $user->getKey())->first();
         $settings = $this->settings();
-        // Incomplete members must never receive a usable code (even if previously earned).
-        if ($completion < 100) {
-            return $settings->enabled ? ['status' => 'pending', 'discountLabel' => $this->label($settings->discount_type, $settings->discount_value, $settings->currency)] : null;
+
+        // Lock only on lifecycle transitions. Re-read saved coverage under the same
+        // member lock used by profile mutations; a stale page cannot issue a code.
+        if ((! $reward && $completion === 100 && $settings->enabled && $user->hasVerifiedEmail())
+            || ($reward && $completion < 100 && ! $reward->invalidated_at && ! $reward->redeemed_at && ! $reward->expires_at->isPast())) {
+            [$reward, $completion] = DB::transaction(function () use ($user, $settings): array {
+                $member = User::query()->lockForUpdate()->findOrFail($user->getKey());
+                $completion = $this->completeness->profilePercentage($member);
+                $reward = ProfileCompletionReward::query()->where('user_id', $member->getKey())->lockForUpdate()->first();
+
+                if ($reward && $completion < 100 && ! $reward->invalidated_at && ! $reward->redeemed_at && ! $reward->expires_at->isPast()) {
+                    $reward->forceFill(['invalidated_at' => now()])->save();
+                } elseif (! $reward && $completion === 100 && $settings->enabled && $member->hasVerifiedEmail() && ! $member->is_admin && $member->onboarding_step >= 3) {
+                    $reward = ProfileCompletionReward::query()->createOrFirst(['user_id' => $member->getKey()], [
+                        'code' => $this->generateCode($settings),
+                        'discount_type' => $settings->discount_type,
+                        'discount_value' => $settings->discount_value,
+                        'currency' => $settings->currency,
+                        'validity_days' => $settings->validity_days,
+                        'expires_at' => now()->addDays($settings->validity_days),
+                    ]);
+                }
+
+                return [$reward, $completion];
+            });
         }
 
-        $reward = ProfileCompletionReward::query()->where('user_id', $user->getKey())->first();
-        if (! $reward && $settings->enabled) {
-            // createOrFirst resolves concurrent first visits through the unique user_id constraint.
-            $reward = ProfileCompletionReward::query()->createOrFirst(['user_id' => $user->getKey()], [
-                'code' => $this->generateCode($settings),
-                'discount_type' => $settings->discount_type,
-                'discount_value' => $settings->discount_value,
-                'currency' => $settings->currency,
-                'validity_days' => $settings->validity_days,
-                'expires_at' => now()->addDays($settings->validity_days),
-            ]);
+        if (! $user->hasVerifiedEmail()) {
+            return null;
         }
 
         if (! $reward) {
-            return null;
+            return $settings->enabled && $completion < 100
+                ? ['status' => 'pending', 'discountLabel' => $this->label($settings->discount_type, $settings->discount_value, $settings->currency)]
+                : null;
         }
 
-        $status = $reward->redeemed_at ? 'redeemed' : ($reward->expires_at->isPast() ? 'expired' : 'ready');
+        // Never hide the issuance history behind a pending state. Existing codes
+        // keep their original terms, but cannot be restored after invalidation.
+        $status = $reward->redeemed_at ? 'redeemed'
+            : ($reward->invalidated_at ? 'issued_once' : ($reward->expires_at->isPast() ? 'expired' : ($completion < 100 ? 'issued_once' : 'ready')));
 
         return [
             'status' => $status,
@@ -90,9 +109,9 @@ final class ProfileCompletionRewardService
         $reward = ProfileCompletionReward::query()->where('user_id', $user->getKey())
             ->where('code', $code)->first();
 
-        if (! $reward || $user->is_admin || $this->completeness->percentage($user) !== 100
+        if (! $reward || $user->is_admin || $this->completeness->profilePercentage($user->fresh()) !== 100
             || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()
-            || $reward->redeemed_at || $reward->expires_at->isPast()
+            || $reward->redeemed_at || $reward->invalidated_at || $reward->expires_at->isPast()
             || $productScope !== 'simulator'
             || ($reward->discount_type === 'fixed' && $reward->currency !== strtoupper($currency)) || $subtotalMinor <= 0) {
             throw ValidationException::withMessages(['coupon' => 'This reward is not valid for the selected purchase.']);
@@ -111,6 +130,7 @@ final class ProfileCompletionRewardService
     public function markRedeemedAfterVerifiedPayment(User $user, string $code, string $paymentReference, int $subtotalMinor, string $currency, string $productScope): void
     {
         DB::transaction(function () use ($user, $code, $paymentReference, $subtotalMinor, $currency, $productScope): void {
+            $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
             $reward = ProfileCompletionReward::query()->where('user_id', $user->getKey())
                 ->where('code', $code)->lockForUpdate()->first();
 
@@ -118,8 +138,8 @@ final class ProfileCompletionRewardService
                 return; // The same verified callback can safely be retried.
             }
 
-            if (! $reward || $reward->redeemed_at || $reward->expires_at->isPast()
-                || $user->is_admin || $this->completeness->percentage($user) !== 100
+            if (! $reward || $reward->redeemed_at || $reward->invalidated_at || $reward->expires_at->isPast()
+                || $user->is_admin || $this->completeness->profilePercentage($user->fresh()) !== 100
                 || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()
                 || trim($paymentReference) === '') {
                 throw ValidationException::withMessages(['coupon' => 'This reward can no longer be redeemed.']);

@@ -102,6 +102,7 @@ type Props = {
         data: ScenarioResponseItem[];
         total?: number;
         next_page_url: string | null;
+        prev_page_url: string | null;
     };
     related: {
         id: number;
@@ -125,6 +126,7 @@ export default function Show({ scenario, responses, related }: Props) {
         };
     }>();
     const { auth } = page.props;
+    const responseCount = responses.total ?? responses.data.length;
 
     const ownQueued = responses.data.filter(item => item.ai_review_status === 'queued'
         && item.user.id === auth?.user?.id).map(item => item.id).join(',');
@@ -259,7 +261,7 @@ export default function Show({ scenario, responses, related }: Props) {
                                         total={scenario.reactions_count ?? 0} canInteract={canReact} onJoin={setJoinAction} label="scenario" />
                                     <button type="button" className="pm-home-action" onClick={() => {
                                         document.getElementById('scenario-responses')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                    }}><MessageCircle size={19} aria-hidden="true"/> {responses.total ?? responses.data.length} {(responses.total ?? responses.data.length) === 1 ? 'response' : 'responses'}</button>
+                                    }}><MessageCircle size={19} aria-hidden="true"/> {responseCount} {responseCount === 1 ? 'response' : 'responses'}</button>
                                     <button type="button" className="pm-home-action pm-post-desktop-action" onClick={() => { void scenarioShare.share(); }}><Share2 size={19} aria-hidden="true"/>{scenarioShare.copied ? 'Copied' : 'Share'}</button>
                                     <button type="button" className="pm-home-action pm-post-desktop-action" disabled={bookmarkBusy}
                                         aria-pressed={bookmarked} onClick={toggleBookmark}>
@@ -332,15 +334,13 @@ export default function Show({ scenario, responses, related }: Props) {
                                 <div>
                                     <h2>Community responses</h2>
                                     <span className="pm-community-responses-count">
-                                        {responses.total ?? '128'} responses
+                                        {responseCount} {responseCount === 1 ? 'response' : 'responses'}
                                     </span>
                                 </div>
 
-                                <button type="button" className="pm-sort-dropdown">
-                                    Most helpful <ChevronDown size={14} />
-                                </button>
                             </div>
 
+                            {responseCount === 0 && <p className="pm-response-card pm-scenario-responses-empty">No responses yet.</p>}
                             <div className="pm-responses-list">
                                 {responses.data.map((resp) => {
                                     const isExpanded = Boolean(expandedFeedback[resp.id]);
@@ -540,12 +540,13 @@ export default function Show({ scenario, responses, related }: Props) {
                                 })}
                             </div>
 
-                            {/* Load more responses button */}
-                            <div className="pm-load-more-center">
-                                <button type="button" className="pm-btn-load-more">
-                                    Load more responses
-                                </button>
-                            </div>
+                            {/* Reuse the server paginator; no request until a page link is selected. */}
+                            {responseCount > 0 && (responses.prev_page_url || responses.next_page_url) && (
+                                <nav className="pm-pagination" aria-label="Response pages">
+                                    {responses.prev_page_url && <Link href={`${responses.prev_page_url}#scenario-responses`} className="pm-button pm-button-outline">Previous responses</Link>}
+                                    {responses.next_page_url && <Link href={`${responses.next_page_url}#scenario-responses`} className="pm-button pm-button-outline">Load more responses</Link>}
+                                </nav>
+                            )}
                         </section>
                     </div>
 

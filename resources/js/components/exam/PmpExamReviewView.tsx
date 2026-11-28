@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ExamOptionList, ExamStatus, type ExamQuestion, type ExamResponses } from './ExamShared';
 import { PmpReviewExplanation } from './PmpReviewExplanation';
@@ -21,6 +21,15 @@ export function PmpExamReviewView({ questions, responses, total, correct, initia
         matchesReviewFilter(question, responses[question.id], filter)
     ), [questions, responses, filter]);
     const question = filtered[position] ?? null;
+    const selectFilter = (next: Filter) => { setFilter(next); setPosition(0); };
+    const emptyCopy = questions.length === 0
+        ? { title: 'No questions available', description: 'There are no reviewable questions for this attempt.' }
+        : {
+            all: { title: 'No questions available', description: 'There are no reviewable questions for this attempt.' },
+            missed: { title: 'No incorrect answers', description: 'None of your submitted answers are incorrect. Unanswered questions are listed separately.' },
+            unanswered: { title: 'No unanswered questions', description: 'You answered every question in this attempt.' },
+            flagged: { title: 'No flagged questions', description: 'You did not flag any questions for review in this attempt.' },
+        }[filter];
     const metadata = question ? reviewQuestionMetadata(question) : null;
 
     return <>
@@ -32,11 +41,11 @@ export function PmpExamReviewView({ questions, responses, total, correct, initia
             <section className="pm-exam-panel pm-exam-review-filter"><h2>Filter Questions</h2>
                 <div className="pm-pmp-review-filter-actions" role="group" aria-label="Review question filters">
                     {filters.map(item => <button key={item.value} type="button" className={filter === item.value ? 'is-active' : undefined}
-                        aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setPosition(0); }}>
+                        aria-pressed={filter === item.value} onClick={() => selectFilter(item.value)}>
                         {item.label}
                     </button>)}
                 </div>
-                <p className="pm-review-filter-count" aria-live="polite">{filtered.length} question{filtered.length === 1 ? '' : 's'} match this filter.</p>
+                <p className="pm-review-filter-count" aria-live="polite">{filtered.length} question{filtered.length === 1 ? ' matches' : 's match'} this filter.</p>
             </section>
         </aside>
         {question ? <section key={question.id} className="pm-exam-panel pm-exam-review-question" aria-label="Question review">
@@ -57,7 +66,12 @@ export function PmpExamReviewView({ questions, responses, total, correct, initia
                 <ReviewRationales key={question.id} question={question} initiallyOpen={showRationales}/>
                 {renderQuestionFooter?.(question, [question.code, metadata?.industry, 'Single Select'].filter(Boolean).join(' · '))}
             </div>
-        </section> : <section className="pm-exam-panel pm-exam-review-question"><p className="pm-pmp-empty">No questions match this filter. Choose another status.</p></section>}
+        </section> : <section className="pm-exam-panel pm-exam-review-question pm-review-empty-state" aria-labelledby="pm-review-empty-title">
+            <div className="pm-review-empty-icon" aria-hidden="true"><SearchX size={24}/></div>
+            <h2 id="pm-review-empty-title">{emptyCopy.title}</h2>
+            <p>{emptyCopy.description}</p>
+            {questions.length > 0 && filter !== 'all' && <button type="button" className="btn small" onClick={() => selectFilter('all')}>View all questions</button>}
+        </section>}
         </div>
     </>;
 }

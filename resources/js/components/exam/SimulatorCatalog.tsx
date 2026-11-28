@@ -1,6 +1,7 @@
+import { PMDropdown } from '@/components/pm/PMDropdown';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, Gift, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Gift } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import type { RewardPromotionData } from '@/types/reward';
 import { useRewardOfferDialog } from '@/components/rewards/RewardOfferDialog';
@@ -19,9 +20,6 @@ type Simulator = {
     topics: string;
     image: string;
     href: string;
-    rating?: string;
-    ratings?: number;
-    learners?: string;
 };
 
 // The supplied prototype contains five catalog examples. These are deliberately
@@ -32,13 +30,13 @@ export const prototypeSimulators: readonly Simulator[] = [
         code: 'PMP', title: 'PMP Exam Simulator', area: 'Project Management', availability: 'Available',
         access: ['Paid'], image: '/images/home/prototype/exam.webp', href: '/exam-simulator/pmp/details',
         summary: 'Timed practice, question review, and performance by topic.',
-        topics: 'Timed practice · Answer explanations', rating: '4.8', ratings: 126, learners: '1,240',
+        topics: 'Timed practice · Answer explanations',
     },
     {
         code: 'CSM', title: 'CSM Exam Simulator', area: 'Agile & Scrum', availability: 'Available',
         access: ['Paid'], image: '/images/home/prototype/scrum.webp', href: '/simulators/scrum',
         summary: 'Practise Scrum concepts and review explanations after each attempt.',
-        topics: 'Scrum scenarios · Answer explanations', rating: '4.7', ratings: 64, learners: '680',
+        topics: 'Scrum scenarios · Answer explanations',
     },
     {
         code: 'PMI-PBA', title: 'Business Analysis Exam Simulator', area: 'Business Analysis', availability: 'Preview',
@@ -91,7 +89,6 @@ function SimulatorCard({ simulator }: { simulator: Simulator }) {
             <h3>{simulator.title}</h3>
             <p>{simulator.summary}</p>
             <p className="pm-sim-topics">{simulator.topics}</p>
-            {simulator.rating ? <p className="pm-sim-rating"><Star aria-hidden="true" size={15} fill="currentColor" /> <strong>{simulator.rating}/5</strong> ({simulator.ratings} ratings) <span>{simulator.learners} learners</span></p> : <p className="pm-sim-rating">No ratings yet</p>}
             <CatalogAction href={simulator.href}>View details</CatalogAction>
         </div>
     </article>;
@@ -99,31 +96,28 @@ function SimulatorCard({ simulator }: { simulator: Simulator }) {
 
 function SimulatorFilters({ filters, onChange }: { filters: Filters; onChange: (next: Filters) => void }) {
     return <div className="pm-sim-filters" role="search" aria-label="Filter exam simulators">
-        <label>Search simulators
-            <input type="search" value={filters.query} onChange={event => onChange({ ...filters, query: event.target.value })} placeholder="Search by certification or topic" />
-        </label>
-        <label>Certification area
-            <select value={filters.area} onChange={event => onChange({ ...filters, area: event.target.value })}>
-                <option value="">All areas</option>
-                <option value="Project Management">Project Management</option>
-                <option value="Agile & Scrum">Agile &amp; Scrum</option>
-                <option value="Business Analysis">Business Analysis</option>
-            </select>
-        </label>
-        <label>Availability
-            <select value={filters.availability} onChange={event => onChange({ ...filters, availability: event.target.value })}>
-                <option value="">All statuses</option>
-                <option value="Available">Available</option>
-                <option value="Preview">Preview</option>
-            </select>
-        </label>
-        <label>Access
-            <select value={filters.access} onChange={event => onChange({ ...filters, access: event.target.value })}>
-                <option value="">Free or paid</option>
-                <option value="Free">Free</option>
-                <option value="Paid">Paid</option>
-            </select>
-        </label>
+        <div className="pm-sim-filter-field">
+            <label htmlFor="pm-sim-search">Search simulators</label>
+            <input id="pm-sim-search" type="search" value={filters.query} onChange={event => onChange({ ...filters, query: event.target.value })} placeholder="Search by certification or topic" />
+        </div>
+        <div className="pm-sim-filter-field">
+            <label htmlFor="pm-sim-area">Certification area</label>
+            <PMDropdown id="pm-sim-area" value={filters.area || 'all'} required placeholder="All areas"
+                onValueChange={value => onChange({ ...filters, area: value === 'all' ? '' : value })}
+                options={[{value: 'all', label: 'All areas'}, {value: 'Project Management', label: 'Project Management'}, {value: 'Agile & Scrum', label: 'Agile & Scrum'}, {value: 'Business Analysis', label: 'Business Analysis'}]} />
+        </div>
+        <div className="pm-sim-filter-field">
+            <label htmlFor="pm-sim-availability">Availability</label>
+            <PMDropdown id="pm-sim-availability" value={filters.availability || 'all'} required placeholder="All statuses"
+                onValueChange={value => onChange({ ...filters, availability: value === 'all' ? '' : value })}
+                options={[{value: 'all', label: 'All statuses'}, {value: 'Available', label: 'Available'}, {value: 'Preview', label: 'Preview'}]} />
+        </div>
+        <div className="pm-sim-filter-field">
+            <label htmlFor="pm-sim-access">Access</label>
+            <PMDropdown id="pm-sim-access" value={filters.access || 'all'} required placeholder="Free or paid"
+                onValueChange={value => onChange({ ...filters, access: value === 'all' ? '' : value })}
+                options={[{value: 'all', label: 'Free or paid'}, {value: 'Free', label: 'Free'}, {value: 'Paid', label: 'Paid'}]} />
+        </div>
     </div>;
 }
 
@@ -193,10 +187,7 @@ export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData
             </aside>}
             <div className="pm-sim-section-row pm-sim-catalog-heading"><h2>Exam simulators</h2><Link href="/pricing">Compare plans</Link></div>
             <SimulatorFilters filters={filters} onChange={setFilters}/>
-            <div className="pm-sim-count-row"><span role="status" aria-live="polite">{filtered.length} {filtered.length === 1 ? 'simulator' : 'simulators'}</span>
-                {Object.values(filters).some(Boolean) && <button type="button" onClick={() => setFilters(emptyFilters)}>Clear filters</button>}
-            </div>
-            <p className="pm-sim-sample-note">Access labels, ratings and learner counts are sample data for this prototype.</p>
+            {Object.values(filters).some(Boolean) && <div className="pm-sim-clear-row"><button type="button" className="pm-sim-action" onClick={() => setFilters(emptyFilters)}>Clear filters</button></div>}
             {filtered.length ? <>
                 <div className="pm-sim-card-grid">{filtered.slice(0, 3).map(simulator => <SimulatorCard key={simulator.code} simulator={simulator}/>)}</div>
                 {showSpotlight && <PmpSpotlight/>}

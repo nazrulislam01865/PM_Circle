@@ -14,11 +14,15 @@ const migration = read('database/migrations/2026_11_18_000004_add_profile_field_
 const directories = read('app/Http/Controllers/Members/MemberDirectoryController.php');
 const homepage = read('app/Http/Controllers/PublicSite/HomeController.php');
 
-test('the four prototype groups preserve all existing labels and add research and interests', () => {
+test('the four prototype groups preserve stored keys and clarify photo and delivery labels', () => {
   const groups = [...config.matchAll(/'title' => '([^']+)'/g)].map((x) => x[1]);
   assert.deepEqual(groups, ['Basic details', 'About & skills', 'Professional sections', 'Career preferences']);
   const labels = [...config.matchAll(/\['key' => '([^']+)', 'label' => '([^']+)'\]/g)].map((x) => x[2]);
   assert.equal(labels.length, 33);
+  assert.ok(labels.includes('Profile photo'));
+  assert.ok(labels.includes('Cover photo'));
+  assert.ok(labels.includes('Project delivery approaches'));
+  assert.doesNotMatch(config, /'Profile photo URL'|'Cover photo URL'|'Delivery methods'/);
   assert.deepEqual(labels.slice(0, 4), ['Full name','Professional headline','Current job title','Current organisation']);
   assert.ok(labels.includes('Certifications & licences'));
   assert.ok(labels.includes('Research work'));
@@ -34,7 +38,7 @@ test('privacy stays inside the existing profile page, member header and footer',
   assert.match(read('resources/js/components/profile/ProfileWorkspaceHeader.tsx'), /Resume & imports/);
 });
 test('design controls exclusively reuse approved guide tokens', () => {
-  for (const value of ['--s3','--s4','--s5','--border','--radius-control','--radius-card','--control-height','--control-touch','--text-h2','--text-h3','--text-ui','--line-ui','--font-ui','--ink','--muted']) {
+  for (const value of ['--s3','--s4','--s5','--border','--radius-control','--radius-card','--control-height','--control-touch','--text-h2','--text-ui','--line-ui','--font-ui','--ink','--muted']) {
     assert.ok(css.includes(`var(${value})`), `missing ${value}`);
   }
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|\bfont-size:\s*\d+(?:px|rem)\b/);
@@ -43,13 +47,11 @@ test('design controls exclusively reuse approved guide tokens', () => {
   assert.match(appCss, /@import '\.\/pm-profile-privacy\.css';/);
 });
 test('responsive page preserves rows, field labels and accessible controls', () => {
-  assert.match(css, /@media \(max-width: 900px\)/);
   assert.match(css, /@media \(max-width: 600px\)/);
-  assert.match(css, /@media \(pointer: coarse\)/);
   assert.match(jsx, /<fieldset/);
   assert.match(jsx, /htmlFor={`privacy-/);
   assert.match(jsx, /disabled={saving}/);
-  assert.match(jsx, /aria-pressed={selected === option.value}/);
+  assert.match(jsx, /aria-label=\{field.label\}/);
 });
 test('privacy choices save for the authenticated user with server validation', () => {
   assert.match(jsx, /router\.patch\('\/settings\/profile'/);
@@ -60,4 +62,23 @@ test('privacy choices save for the authenticated user with server validation', (
   assert.match(directories, /ProfileFieldPrivacy::visible/);
   assert.match(homepage, /ProfileFieldPrivacy::visible/);
   assert.match(controller, /'privacy' => \['profile'\]/);
+});
+
+test('privacy editor is full width, with short right-aligned actions and no obsolete sidebar', () => {
+  assert.doesNotMatch(jsx, /VisibilityExplanation|SavedVisibilityPreview|Your account contact details and uploaded CV|Save privacy settings/);
+  assert.match(jsx, /className="pm-privacy-layout pm-privacy-layout--full"/);
+  assert.match(css, /\.pm-privacy-layout\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /\.pm-privacy-actions\s*\{[^}]*justify-content: flex-end/);
+  assert.match(jsx, /saving \? 'Saving\.\.\.' : 'Save'/);
+  assert.match(jsx, /setChoices\(\{ \.\.\.savedChoices \}\); setAudience\(savedAudience\)/);
+});
+
+test('directory filters and filter choices respect the same privacy keys', () => {
+  const privacy = read('app/Domain/Identity/Services/ProfileFieldPrivacy.php');
+  assert.match(privacy, /restrictPublicDirectoryField[\s\S]*?whereNull\(\$column\)->orWhereIn\(\$column, \$allowed\)/);
+  for (const key of ['full_name','current_job_title','industry','city','country']) assert.ok(directories.includes(`'${key}', $viewer`));
+  assert.match(directories, /filterOptions\(\$viewer\)/);
+  assert.doesNotMatch(directories, /Cache::remember/);
+  const projection = read('app/Domain/Identity/Services/MemberProfileOverview.php');
+  for (const [,key] of config.matchAll(/'key' => '([^']+)'/g)) assert.ok(projection.includes(`'${key}'`), `missing visibility mapping ${key}`);
 });

@@ -40,7 +40,8 @@ test('both workspaces reuse one token-based jump panel with actual scroll offset
     assert.match(jump, /scrollIntoView/);
     assert.match(jump, /prefers-reduced-motion/);
     assert.match(jump, /scrollMarginTop/);
-    assert.match(jump, /<progress aria-label="Profile completion"/);
+    assert.match(jump, /completionLabel = 'Profile completion'/);
+    assert.match(jump, /<progress aria-label=\{completionLabel\} max=\{completionMax\}/);
     assert.match(css, /\.pm-profile-section-jump-nav\s*\{\s*display: flex; flex-wrap: wrap/);
     assert.match(css, /font: var\(--pm-guide-weight-control\) var\(--text-sm\)\/var\(--line-ui\) var\(--font-ui\)/);
 });

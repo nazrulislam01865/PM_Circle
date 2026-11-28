@@ -25,8 +25,10 @@ export function HomeCarouselControls({ label, previous, next }: {
 export function moveCard(scroller: RefObject<HTMLDivElement | null>, direction: number): void {
     const node = scroller.current;
     if (!node) return;
-    const card = node.querySelector<HTMLElement>('[data-home-card]');
-    const step = (card?.getBoundingClientRect().width ?? 260) + 14;
+    const card = node.firstElementChild;
+    if (!card) return;
+    const gap = Number.parseFloat(getComputedStyle(node).columnGap) || 0;
+    const step = card.getBoundingClientRect().width + gap;
     const max = node.scrollWidth - node.clientWidth;
     const target = direction > 0 && node.scrollLeft >= max - 4 ? 0 :
         direction < 0 && node.scrollLeft <= 4 ? max : node.scrollLeft + direction * step;

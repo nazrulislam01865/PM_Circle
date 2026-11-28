@@ -47,7 +47,9 @@ test('sample remains local, scroll-started, unrestricted, and retains single and
 test('review and result are single shared views with result-first sample actions and registration-only public AI prompt', () => {
     for (const consumer of [review, realReview]) assert.match(consumer, /<PmpExamReviewView/);
     for (const name of ['ExamStatus', 'ExamOptionList', 'PmpReviewExplanation']) assert.ok(reviewView.includes(`<${name}`));
-    assert.match(reviewView, /setFilter\(item.value\); setPosition\(0\);/);
+    assert.match(reviewView, /setFilter\(next\); setPosition\(0\);/);
+    assert.match(reviewView, /onClick=\{\(\) => selectFilter\(item.value\)\}/);
+    assert.match(reviewView, /onClick=\{\(\) => selectFilter\('all'\)\}/);
     assert.match(realReview, /<PmpQuestionAiChat/);
     assert.match(review, /useState<'review' \| 'result'>\('result'\)/);
     for (const consumer of [review, result]) assert.match(consumer, /<PmpExamResultReport/);

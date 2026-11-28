@@ -9,7 +9,7 @@ const fields = Object.fromEntries(sections.slice(0,4).flatMap(s => s[3].flatMap(
 test('account settings use shared dropdowns and save privacy changes only', () => {
     const page = read('resources/js/pages/settings/account.tsx');
     assert.match(page, /data\.field_visibility_patch = Object\.fromEntries\(privacyPatch\.map/);
-    assert.match(page, /<ProfilePrivacyEditor showSidebar=\{false\} centralized/);
+    assert.match(page, /<ProfilePrivacyEditor centralized/);
     assert.match(read('resources/js/components/settings/SettingsCard.tsx'), /<PMDropdown/);
     assert.match(read('resources/js/components/profile/ProfilePrivacyTab.tsx'), /centralized \? <PMDropdown/);
     assert.match(page, /updateAppearance\(mode\)/);

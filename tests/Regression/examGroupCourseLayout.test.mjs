@@ -26,7 +26,7 @@ test('member simulator routes use the same server plan rule and public Scrum lin
 test('authenticated guide-layout pages retain the same shared button and field scope', () => {
     assert.match(read('resources/js/layouts/pm/PublicLayout.tsx'), /pm-member-public-content\$\{guideLayout \? ' pm-guide-public-shell'/);
     const css = read('resources/css/pm-learning-public.css');
-    assert.match(css, /\.pm-learn-v3-sidebar \{ display: grid; grid-template-columns: minmax\(0,1fr\)/);
+    assert.match(css, /\.pm-learn-v3-sidebar \{ display: grid; grid-template-columns: minmax\(0,1\.6fr\)/);
     assert.match(css, /container: learning-catalog \/ inline-size/);
     assert.match(css, /@container learning-catalog \(max-width: 43\.75rem\)/);
     assert.doesNotMatch(css, /\.pm-learn-v3-detail-link \{[^}]*min-height/);

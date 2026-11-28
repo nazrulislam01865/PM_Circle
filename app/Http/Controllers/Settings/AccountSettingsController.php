@@ -131,6 +131,9 @@ final class AccountSettingsController extends Controller
                     }
                     if ($profile->isDirty() || ! $profile->exists) $profile->save();
                 }
+                if (array_key_exists('name', $data) || array_key_exists('phone', $data)) {
+                    app(\App\Domain\Billing\Services\ProfileCompletionRewardService::class)->forMember($user->fresh());
+                }
             }, 3);
         }
 

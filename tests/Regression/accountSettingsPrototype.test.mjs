@@ -58,13 +58,12 @@ test('interview preferences initialize only active catalog options without new q
 });
 
 
-test('account privacy omits the informational rail and uses the full available width without changing My Profile', () => {
+test('both privacy editors omit the informational rail and use full available width', () => {
     const page = read('resources/js/pages/settings/account.tsx');
     const component = read('resources/js/components/profile/ProfilePrivacyTab.tsx');
     const css = read('resources/css/pm-profile-privacy.css');
-    assert.match(page, /<ProfilePrivacyEditor showSidebar=\{false\}/);
-    assert.match(component, /showSidebar = true/);
-    assert.match(component, /\{showSidebar && <aside[\s\S]*?<VisibilityExplanation \/>[\s\S]*?<SavedVisibilityPreview[\s\S]*?<\/aside>\}/);
+    assert.match(page, /<ProfilePrivacyEditor centralized/);
+    assert.doesNotMatch(component, /showSidebar|VisibilityExplanation|SavedVisibilityPreview/);
     assert.match(component, /<ProfilePrivacyEditor groups=\{groups\}/);
-    assert.match(css, /\.pm-privacy-layout\.pm-privacy-layout--full\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+    assert.match(css, /\.pm-privacy-layout\s*\{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
 });

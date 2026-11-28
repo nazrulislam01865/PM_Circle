@@ -61,3 +61,18 @@
         overflow: visible;
     }
 }
+
+/* Member discussions reuse the homepage sticky control container and header offset. */
+.pm-member-discussions .pm-community-sticky-tabs {
+    margin-bottom: var(--pm-guide-card-gap);
+    background: var(--canvas);
+}
+.pm-member-discussions .pm-community-sticky-tabs .pm-dash-feed-tabs {
+    margin-top: 0;
+}
+.pm-member-discussions .pm-community-sticky-tabs .pm-feed-scope-tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+.pm-member-discussions .pm-community-sticky-tabs .pm-feed-scope-tab { flex: none; }

@@ -15,14 +15,14 @@ test('the live profile editor and overview use the same server-provided progress
     assert.match(read('app/Domain/Dashboard/Queries/MemberShell.php'), /profilePercentage\(\$user\)/);
 });
 
-test('Home and My Profile use coverage for their progress and the original core score for rewards', () => {
+test('Home and My Profile use the same coverage for progress and rewards', () => {
     for (const path of ['app/Domain/Dashboard/Queries/DashboardOverview.php', 'app/Http/Controllers/Settings/ProfileController.php']) {
         const source = read(path);
         assert.match(source, /\$scores = app\(ProfileCompleteness::class\)->scores\(\$user\)/);
         assert.match(source, /=> \$scores\['profile'\]/);
-        assert.match(source, /forMember\(\$user, \$scores\['core'\]\)/);
+        assert.match(source, /forMember\(\$user, \$scores\['profile'\]\)/);
     }
-    assert.match(read('app/Domain/Billing/Services/ProfileCompletionRewardService.php'), /\$this->completeness->percentage\(\$user\)/);
+    assert.match(read('app/Domain/Billing/Services/ProfileCompletionRewardService.php'), /\$this->completeness->profilePercentage\(\$user\)/);
     assert.match(read('app/Domain/Achievements/Queries/MemberAchievements.php'), /ProfileCompleteness::class\)->percentage\(\$user\)/);
 });
 

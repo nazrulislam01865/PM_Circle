@@ -274,6 +274,7 @@
    in member mode and retain its starting-point panel and actual course rows. */
 .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-learn-v3 { background: transparent; }
 .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-learn-v3-banner { background: transparent; border: 0; padding: 0; }
+.pm-app.pm-member-sidebar-layout .pm-dash-body[data-member-breadcrumb="shared"] .pm-learn-v3-banner h1 { margin-block-start: 0; }
 .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-learn-v3-main { padding-block: var(--s4); }
 .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-learn-v3-content { gap: var(--pm-guide-card-gap); }
 @container member-workspace (max-width: 53.125rem) {

@@ -12,7 +12,7 @@ test('settings share the dropdown layout and preserve the far-edge chevron', () 
     assert.doesNotMatch(row, /display:\s*block/);
     assert.match(read('resources/css/pm-dropdown.css'), /\.pm-dropdown-chevron\s*\{[^}]*margin-inline-start:\s*auto/);
     assert.match(read('resources/js/pages/settings/account.tsx'), /<SettingsRow key=\{field.id\} centralized field=/);
-    assert.match(read('resources/js/components/profile/ProfilePrivacyTab.tsx'), /showSidebar = true, centralized = true/);
+    assert.match(read('resources/js/components/profile/ProfilePrivacyTab.tsx'), /centralized = true/);
 });
 
 test('learning preferences have actual consumers and interview options are validated against master data', () => {

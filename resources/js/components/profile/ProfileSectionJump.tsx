@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** Shared horizontal section navigation; each editor owns its section IDs and data. */
-export function ProfileSectionJump<T extends string>({ sections, targetPrefix, label, completion }: {
+export function ProfileSectionJump<T extends string>({ sections, targetPrefix, label, completion, completionMax = 100, completionLabel = 'Profile completion' }: {
     sections: readonly { id: T; label: string }[];
     targetPrefix: string;
     label: string;
     completion?: number;
+    completionMax?: number;
+    completionLabel?: string;
 }) {
     const panelRef = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
@@ -70,14 +72,14 @@ export function ProfileSectionJump<T extends string>({ sections, targetPrefix, l
             block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
         });
     };
-    const score = Math.max(0, Math.min(100, completion ?? 0));
+    const score = Math.max(0, Math.min(completionMax, completion ?? 0));
     return <div ref={panelRef} className="pm-profile-section-jump pm-member-tertiary-sticky">
         <nav className="pm-profile-section-jump-nav" aria-label={label}>
             {sections.map(item => <button key={item.id} type="button" className="pm-profile-section-jump-button"
                 aria-current={active === item.id ? 'location' : undefined} onClick={() => jump(item.id)}>{item.label}</button>)}
         </nav>
         {completion !== undefined && <div className="pm-compact-progress">
-            <span>Profile completion</span><progress aria-label="Profile completion" max={100} value={score}/><strong>{score}%</strong>
+            <span>{completionLabel}</span><progress aria-label={completionLabel} max={completionMax} value={score}/><strong>{completionMax === 100 ? `${score}%` : `${score}/${completionMax}`}</strong>
         </div>}
     </div>;
 }

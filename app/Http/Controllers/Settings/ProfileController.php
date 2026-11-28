@@ -111,7 +111,7 @@ class ProfileController extends Controller
             'activeTab' => $activeTab,
             'canUseAssistant' => $user->hasVerifiedEmail() && $user->onboarding_step >= 3,
             'privacyFieldGroups' => $activeTab === 'privacy' ? ProfileFieldPrivacy::groups() : [],
-            'profileReward' => app(ProfileCompletionRewardService::class)->forMember($user, $scores['core']),
+            'profileReward' => app(ProfileCompletionRewardService::class)->forMember($user, $scores['profile']),
             'profileData' => [
                 'id' => $user->id,
                 'name' => $user->name,

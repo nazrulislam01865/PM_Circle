@@ -27,7 +27,7 @@
 .pm-learn-v3-chip:hover, .pm-learn-v3-chip.is-active { border-color: var(--pm-guide-blue); background: var(--pm-guide-pale); color: var(--pm-guide-blue); }
 .pm-learn-v3-chip.is-active { font-weight: var(--pm-guide-weight-control); }
 .pm-learn-v3-content { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--pm-guide-s3); }
-.pm-learn-v3-sidebar { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(0,.85fr) minmax(0,1.6fr) minmax(0,1fr) auto; align-items: end; gap: var(--pm-guide-s2); min-width: 0; border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-card); padding: var(--pm-guide-s3); background: var(--pm-guide-white); }
+.pm-learn-v3-sidebar { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,.85fr) minmax(0,1fr) auto; align-items: end; gap: var(--pm-guide-s2); min-width: 0; border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-card); padding: var(--pm-guide-s3); background: var(--pm-guide-white); }
 .pm-learn-v3-sidebar :is(.pm-guide-field-label, .pm-admin-choice-field) { display: grid; min-width: 0; gap: var(--pm-guide-s1); }
 .pm-learn-v3-sidebar .pm-admin-choice-field > label { font: var(--pm-guide-weight-control) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--pm-guide-font); color: var(--pm-guide-ink); }
 .pm-learn-v3-sidebar .pm-guide-control { min-width: 0; width: 100%; }
@@ -79,6 +79,10 @@
 .pm-learn-v3-dialog-result h3 { font-size: var(--pm-guide-text-h3); font-weight: var(--pm-guide-weight-h2); line-height: var(--pm-guide-line-h3); }
 /* Size to the available content rail, not the browser viewport: member sidebar
    expansion and public shell therefore adapt without measuring in JavaScript. */
+/* Five public cards on wide content rails; preserve the member and saved-course grids. */
+@container learning-catalog (min-width: 70rem) {
+    .pm-learn-v3-results--public .pm-learn-v3-rows { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
 @container learning-catalog (max-width: 60rem) {
     .pm-learn-v3-sidebar { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }

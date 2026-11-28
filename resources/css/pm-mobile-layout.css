@@ -237,9 +237,12 @@
     .pm-members-list .pm-members-follow-placeholder { display: none; }
     .pm-members-list .pm-members-actions:has(.pm-members-follow-placeholder) .pm-members-profile-button { grid-column: 1/-1; }
     .pm-members-list :is(.pm-members-role,.pm-members-meta,.pm-members-name) { white-space: normal; overflow-wrap: anywhere; }
-    .pm-member-home .pm-dash-feed-tabs { display: block; min-width: 0; }
-    .pm-member-home .pm-dash-feed-tabs .pm-feed-scope-tabs { flex-wrap: nowrap; overflow-x: auto; gap: var(--s1); }
-    .pm-member-home .pm-dash-feed-tabs .pm-feed-scope-tab { flex: none; padding-inline: var(--s2); }
+    .pm-member-home .pm-dash-feed-tabs,
+    .pm-member-discussions .pm-community-sticky-tabs .pm-dash-feed-tabs { display: block; min-width: 0; }
+    .pm-member-home .pm-dash-feed-tabs .pm-feed-scope-tabs,
+    .pm-member-discussions .pm-community-sticky-tabs .pm-feed-scope-tabs { flex-wrap: nowrap; overflow-x: auto; gap: var(--s1); }
+    .pm-member-home .pm-dash-feed-tabs .pm-feed-scope-tab,
+    .pm-member-discussions .pm-community-sticky-tabs .pm-feed-scope-tab { flex: none; padding-inline: var(--s2); }
     .pm-member-home .pm-dash-posts { gap: var(--pm-guide-card-gap); }
     .pm-member-home .pm-dash-posts .pm-unified-post-card { margin-bottom: 0; }
     .pm-virtual-feed.pm-dash-posts > .pm-virtual-feed-item { padding-bottom: var(--pm-guide-card-gap); }

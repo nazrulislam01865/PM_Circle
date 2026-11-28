@@ -92,6 +92,32 @@ final class CourseDynamicManagementTest extends TestCase
         $this->assertArrayNotHasKey('user_id', $result);
     }
 
+    public function test_homepage_reuses_bounded_public_catalog_card_data_and_label(): void
+    {
+        $course = $this->createCourse();
+        $course->update(['sort_order' => 0]);
+        $learner = $this->member();
+        $this->enroll($learner, $course);
+        $course->reviews()->create(['user_id' => $learner->id, 'rating' => 5, 'body' => 'Published review', 'is_published' => true]);
+        $hidden = $this->member();
+        $course->reviews()->create(['user_id' => $hidden->id, 'rating' => 1, 'body' => 'Pending review', 'is_published' => false]);
+        $content = \App\Models\HomePageContent::query()->firstOrCreate(['key' => 'home'], ['content' => []]);
+        $presentation = \App\Support\Home\HomepagePresentation::resolve($content->content ?? []);
+        $presentation['courses']['enabled'] = true;
+        $presentation['courses']['limit'] = 1;
+        $content->update(['content' => [...($content->content ?? []), 'homepage_v2' => $presentation]]);
+        $settings = app(\App\Services\Learning\CatalogSettings::class);
+        $settings->save([...$settings->get(), 'detail_button' => 'Explore course']);
+        auth()->logout();
+
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->component('public/Home')
+            ->has('courses', 1)->where('courseCardButton', 'Explore course')
+            ->where('courses.0.slug', $course->slug)->where('courses.0.learnerCount', 1)
+            ->where('courses.0.reviewCount', 1)->where('courses.0.rating', 5)
+            ->where('courses.0.saved', false)->where('courses.0.enrolled', false)
+            ->missing('courses.0.lessons')->missing('courses.0.user_id'));
+    }
+
     public function test_admin_creates_course_and_public_metadata_without_leaking_private_lessons(): void
     {
         $course = $this->createCourse();

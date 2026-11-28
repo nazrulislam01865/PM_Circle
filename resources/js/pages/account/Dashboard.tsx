@@ -22,22 +22,30 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
         feedScopeCounts: feedScopeCounts ?? dashboard.feedScopeCounts! } as DashboardFeedProps;
     const summary = statistics ?? (dashboard.learning && dashboard.overview ? { learning: dashboard.learning, overview: dashboard.overview } : undefined);
     const completionRefreshAttempted = useRef(false);
+    const [identityRefreshed, setIdentityRefreshed] = useState(false);
     const [submittingPost, setSubmittingPost] = useState<PostCheckPreview | null>(null);
 
     const { id: memberId, completion } = dashboard.member;
+    const rewardStatus = dashboard.reward?.status ?? null;
+    const staleIdentity = !identityRefreshed && needsProfileCompletionRefresh(memberId, completion, rewardStatus);
     useEffect(() => {
-        if (completionRefreshAttempted.current || !needsProfileCompletionRefresh(memberId, completion)) return;
+        if (!staleIdentity) {
+            rememberProfileCompletion(memberId, completion, rewardStatus);
+            return;
+        }
+        if (completionRefreshAttempted.current) return;
         completionRefreshAttempted.current = true;
         router.reload({
             only: ['dashboard'],
             onSuccess: page => {
                 const identity = page.props.dashboard as DashboardIdentity | undefined;
                 if (identity?.member.id === memberId) {
-                    rememberProfileCompletion(memberId, identity.member.completion);
+                    rememberProfileCompletion(memberId, identity.member.completion, identity.reward?.status ?? null);
+                    setIdentityRefreshed(true);
                 }
             },
         });
-    }, [memberId, completion]);
+    }, [memberId, completion, rewardStatus, staleIdentity]);
 
     return <MemberDashboardLayout dashboard={dashboard} variant="member-home"><Head title="Home" />
         <div className="pm-dash-columns"><div className="pm-dash-center">
@@ -46,7 +54,7 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
             <DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} onSubmissionStateChange={setSubmittingPost} blockedUntil={feedData.postChecks.blocked_until} />
             <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} submittingPost={submittingPost} />
         </div><aside className="pm-dash-right" aria-label="Member overview">
-            <MemberHomeOverview dashboard={dashboard} statistics={summary} planUsage={planUsage ?? dashboard.planUsage}/>
+            <MemberHomeOverview dashboard={staleIdentity ? { ...dashboard, reward: null } : dashboard} statistics={summary} planUsage={planUsage ?? dashboard.planUsage}/>
         </aside></div>
     </MemberDashboardLayout>;
 }

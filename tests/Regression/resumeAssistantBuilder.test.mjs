@@ -11,7 +11,7 @@ const validation=read('app/Http/Requests/Settings/ResumeAssistantRequest.php');
 test('builder uses shared member shell and central UI control roles',()=>{
     assert.match(page,/<MemberDashboardLayout dashboard=\{memberShell\}>/);
     assert.match(page,/<FormField (?:key=\{key\} )?label=/);
-    assert.match(preview,/<ProgressBar value=\{score\}/);
+    assert.match(page, /<ProfileSectionJump[^>]*completion=\{qualityScore\} completionMax=\{checks.length\}/);
     assert.match(page,/<ProfileWorkspaceHeader tab="assistant"/);
     assert.match(css,/var\(--text-h3\)/);
     assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i);
@@ -19,7 +19,8 @@ test('builder uses shared member shell and central UI control roles',()=>{
     assert.match(css,/@container pm-resume-builder \(max-width: 52rem\)/);
 });
 test('draft quality and A4 preview are local, preserve additional records and do not truncate text',()=>{
-    assert.match(preview,/qualityChecks\(data, document\)/);
+    assert.match(page,/qualityChecks\(data, cv\)/);
+    assert.match(page, /checks.reduce\(\(total, check\) => total \+ check.points, 0\)/);
     assert.match(preview,/document\[section.id\]/);
     assert.match(page,/<ResumeRepeatableSection/);
     assert.match(service,/private_resume_document/);

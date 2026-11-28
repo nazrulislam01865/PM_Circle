@@ -29,18 +29,16 @@ test('footer social icons stay horizontal, round and homepage-ordered in the can
     assert.match(homeFooter, /<FooterSocial content=\{content\} compact\/>/);
 });
 
-test('community cards retain live content but match prototype typography, height and fallback icon appearance', () => {
+test('community post cards retain live content and shared typography without a daily scenario preview', () => {
     const tokens = read('resources/css/pm-design-tokens.css');
     const styles = read('resources/css/pm-home-v2-sections.css');
     const component = read('resources/js/components/home/v2/HomeCommunity.tsx');
     const picker = read('resources/js/components/home/HomeEngagement.tsx');
     assert.match(tokens, /--pm-v2-font-body: var\(--pm-guide-text-body\)/);
     assert.match(tokens, /--pm-v2-font-ui: var\(--pm-guide-text-control\)/);
-    assert.match(styles, /\.pm-v2-scenario-card \{[^}]*min-height: 314px/);
-    assert.match(styles, /\.pm-v2-scenario-card \.pm-v2-post-content > p \{[^}]*-webkit-line-clamp: 2/);
-    assert.match(component, /scenario\?\.title/);
-    assert.match(component, /scenario\?\.summary/);
-    assert.match(component, /<span className="pm-v2-official-avatar"/);
+    assert.match(styles, /\.pm-v2-post-card \{[^}]*border-radius: var\(--pm-v2-card-border-radius\)/);
+    assert.match(component, /<PostCardV2/);
+    assert.doesNotMatch(component, /DailyScenarioCard|pm-v2-scenario-card/);
     assert.match(picker, /prototypeLikeIcon && type === 'like' \? Heart/);
     assert.match(picker, /url && failedUrl !== url/);
 });

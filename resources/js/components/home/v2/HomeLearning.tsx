@@ -5,7 +5,9 @@ import type { RewardPromotionData } from '@/types/reward';
 import { useRewardOfferDialog } from '@/components/rewards/RewardOfferDialog';
 import { HomePhoto } from './HomePhoto';
 import { HomeAction, HomeCarouselControls, HomeSectionTitle, moveCard } from './HomeUi';
-import { sampleCourses, type HomeCourseCard } from './reference';
+import { CatalogCourseTile } from '@/components/learning/PublicCourseCatalog';
+import { demoCourseHref, type DemoCourseData } from '@/types/learning';
+import { sampleCourses, referencePhotos } from './reference';
 
 export function HomeCertification({ content, promotion }: { content: HomepagePresentation['certification']; promotion: RewardPromotionData | null }) {
     const scroller = useRef<HTMLDivElement>(null);
@@ -27,15 +29,16 @@ export function HomeCertification({ content, promotion }: { content: HomepagePre
     </section>;
 }
 
-function formatCourseTime(minutes: number): string {
-    return minutes > 0 && minutes % 60 === 0 ? `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}` : `${minutes} minutes`;
-}
-
-export function HomeCourses({ courses, content, isDemo }: { courses: HomeCourseCard[]; content: HomepagePresentation['courses']; isDemo: boolean }) {
+export function HomeCourses({ courses, content, buttonLabel, isDemo }: { courses: DemoCourseData[]; content: HomepagePresentation['courses']; buttonLabel: string; isDemo: boolean }) {
     const [level, setLevel] = useState('All levels');
     const scroller = useRef<HTMLDivElement>(null);
     const isSample = isDemo && courses.length === 0;
-    const entries = isSample ? sampleCourses.slice(0, content.limit) : courses;
+    const entries = useMemo<DemoCourseData[]>(() => isSample ? sampleCourses.slice(0, content.limit).map((course, index) => ({
+        slug: '', title: course.title, summary: course.summary, level: course.level,
+        category: 'Sample course', minutes: course.minutes, thumbnail: index + 1,
+        coverUrl: course.photo ? `/images/home/prototype/${referencePhotos[course.photo]}` : null,
+        accessTier: 'free', enrolled: false, saved: false,
+    })) : courses, [isSample, content.limit, courses]);
     const levels = ['All levels', 'Beginner', 'Intermediate', 'Advanced'];
     for (const course of entries) {
         if (course.level && !levels.some(item => item.toLowerCase() === course.level.toLowerCase())) levels.push(course.level);
@@ -51,15 +54,11 @@ export function HomeCourses({ courses, content, isDemo }: { courses: HomeCourseC
         </div>
         <HomeCarouselControls label="courses" previous={() => moveCard(scroller, -1)} next={() => moveCard(scroller, 1)}/>
         {isSample && <p className="sr-only">Sample course previews. See the course library for currently available courses.</p>}
-        <div className="pm-v2-card-track pm-v2-course-track" ref={scroller} tabIndex={0} role="region" aria-label="Courses">
-            {filtered.map((course, index) => <article className="pm-v2-image-card pm-v2-course-card" data-home-card key={course.slug || `${course.title}-${index}`}>
-                {course.coverUrl ? <img className="pm-v2-card-image" src={course.coverUrl} loading="lazy" decoding="async" alt="" />
-                    : <HomePhoto photo={course.photo || sampleCourses[index % sampleCourses.length].photo!} alt="" className="pm-v2-card-image"/>}
-                <div className="pm-v2-card-content"><span className="pm-v2-category">{course.level || 'All levels'}</span><h3>{course.title}</h3>
-                    <p>{course.summary}</p><small>{course.lessons ? `${course.lessons} lessons · ` : ''}{formatCourseTime(course.minutes)}</small>
-                    <HomeAction href={course.slug ? `/learning/courses/${encodeURIComponent(course.slug)}` : '/learning'}>{content.card_button}</HomeAction>
-                </div>
-            </article>)}
+        <div className="pm-guide-public-shell">
+            <div className="pm-v2-card-track pm-v2-course-track pm-learn-v3" ref={scroller} tabIndex={0} role="region" aria-label="Courses">
+                {filtered.map((course, index) => <CatalogCourseTile key={course.slug || `${course.title}-${index}`} course={course}
+                    href={course.slug ? demoCourseHref(course.slug) : '/learning'} buttonLabel={buttonLabel}/>)}
+            </div>
         </div>
         {filtered.length === 0 && <p className="pm-v2-empty">{content.empty_message}</p>}
     </section>;

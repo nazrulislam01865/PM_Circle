@@ -5,6 +5,7 @@ namespace App\Domain\Identity\Services;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Validation\Rule;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Per-field restrictions can narrow existing profile visibility, never expand it.
@@ -74,6 +75,16 @@ final class ProfileFieldPrivacy
         return $viewer && ! $viewer->is_admin && $viewer->status === 'active'
             && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail()
             ? ['public', 'members_only'] : ['public'];
+    }
+
+    /** Restrict directory queries already scoped to public profiles. Unset choices
+     * inherit the public profile audience, just as choices() does. */
+    public static function restrictPublicDirectoryField(Builder $query, string $key, ?User $viewer): void
+    {
+        $allowed = in_array('members_only', self::profileAudiences($viewer), true)
+            ? ['public', 'community'] : ['public'];
+        $column = 'field_visibility->'.$key;
+        $query->where(fn ($visibility) => $visibility->whereNull($column)->orWhereIn($column, $allowed));
     }
 
     /** Preserve the post's published identity, but apply privacy to its profile preview. */

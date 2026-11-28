@@ -1,4 +1,4 @@
-/* All guest-accessible pages use the homepage's established outer rail.
+/* All guest-accessible pages use the shared 90% reference public rail.
    This selector intentionally outranks the legacy .pm-app:not(.pm-auth-shell)
    .pm-container rule (including its mobile override), which otherwise makes
    old content pages wider than the homepage header and approved footer. */
@@ -29,6 +29,8 @@
 }
 
 /* Public feature pages keep their inner composition but not a second rail. */
+.pm-app.pm-page-shell.pm-guest-public-shell > main .pm-terms-wrap,
+.pm-app.pm-page-shell.pm-guest-public-shell > main .pm-about-wrap,
 .pm-app.pm-page-shell.pm-guest-public-shell > main .pm-event-wrap,
 .pm-app.pm-page-shell.pm-guest-public-shell > main .pm-pmp-public-container,
 .pm-app.pm-page-shell.pm-guest-public-shell > main .pm-sim-banner > .pm-v2-container,
@@ -36,4 +38,27 @@
     width: var(--pm-v2-container-width);
     max-width: 100%;
     margin-inline: auto;
+}
+
+/* Compare plans previously imposed a separate maximum width. */
+.pm-app.pm-page-shell.pm-guest-public-shell > main .pm-public-compare {
+    width: var(--pm-v2-container-width);
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+/* Authentication uses the same outer alignment, including signed-in onboarding.
+   Compact form widths remain independent of the page/header/footer rail. */
+.pm-app.pm-auth-shell > .pm-v2-header .pm-v2-header-inner,
+.pm-app.pm-auth-shell > .pm-member-home-header .pm-member-home-header-inner,
+.pm-app.pm-auth-shell > .pm-v2-site-footer .pm-v2-container,
+.pm-app.pm-auth-shell > .pm-auth-main {
+    width: var(--pm-v2-container-width);
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+/* Fortify's compact brand-only header follows the same edge alignment. */
+.pm-app.pm-auth-shell > .pm-auth-header {
+    padding-inline: calc((100% - var(--pm-v2-container-width)) / 2);
 }

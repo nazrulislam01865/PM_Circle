@@ -9,7 +9,7 @@ test('public-home prototype composition respects administrator visibility and sh
     for (const component of ['HomeHero', 'HomeCertification', 'HomeCourses', 'HomeCommunity', 'HomeAiPractice', 'HomeResume', 'HomeEvents']) {
         assert.match(page, new RegExp(`<${component}\\b`), component);
     }
-    for (const section of ['hero', 'quick_links', 'certification', 'courses', 'ai_features', 'scenario', 'community', 'members', 'skills', 'resume', 'trends', 'events', 'join']) {
+    for (const section of ['hero', 'quick_links', 'certification', 'courses', 'ai_features', 'community', 'members', 'skills', 'resume', 'trends', 'events', 'join']) {
         assert.ok(page.includes(`visible('${section}')`), section);
     }
     assert.match(page, /<PublicLayout siteLayout homePrototype/);
@@ -32,9 +32,11 @@ test('the V2 post card reuses existing moderation-safe display and engagement se
 
 test('homepage reads only bounded published catalog and upcoming event data', () => {
     const controller = read('app/Http/Controllers/PublicSite/HomeController.php');
-    assert.match(controller, /LearningCourse::query\(\)->where\('is_published', true\)/);
-    assert.match(controller, /->limit\(\(int\) \$presentation\['courses'\]\['limit'\]\)/);
-    assert.match(controller, /->catalogData\(\)/);
+    const catalog = read('app/Domain/Learning/Queries/DemoCourseCatalog.php');
+    assert.match(controller, /app\(DemoCourseCatalog::class\)->all\(null, \(int\) \$presentation\['courses'\]\['limit'\]\)/);
+    assert.match(catalog, /LearningCourse::query\(\)->where\('is_published', true\)/);
+    assert.match(catalog, /->when\(\$limit !== null, fn \(\$query\) => \$query->limit\(\$limit\)\)->get\(\)/);
+    assert.match(catalog, /->catalogData\(\)/);
     const events = read('resources/js/components/home/v2/HomeEvents.tsx');
     assert.match(controller, /CommunityEvent::query\(\)->published\(\)->upcoming\(\).*->limit\(\(int\) \$presentation\['events'\]\['limit'\]\)/);
     assert.match(events, /eventHref\(item.slug\)/);
@@ -56,20 +58,20 @@ test('source files, local fallback media and centrally selected prototype typefa
     const layout = read('resources/css/pm-home-v2-layout.css');
     assert.match(layout, /pm-v2-section-heading-font/);
     assert.match(layout, /pm-v2-exam-card\s+\.pm-v2-card-image/);
-    assert.match(layout, /pm-v2-course-card\s+\.pm-v2-card-content/);
+    assert.match(read('resources/js/components/home/v2/HomeLearning.tsx'), /<CatalogCourseTile/);
     assert.match(read('resources/css/app.css'), /@import '\.\/pm-home-v2-layout\.css';/);
 });
 
 
-test('public-home proportions match the supplied desktop section references', () => {
+test('public-home proportions use reference public rail and preserve internal card styling', () => {
     const tokens = read('resources/css/pm-design-tokens.css');
     const responsive = read('resources/css/pm-home-v2-responsive.css');
     const layout = read('resources/css/pm-home-v2-layout.css');
     const sections = read('resources/css/pm-home-v2-sections.css');
-    assert.match(tokens, /--pm-v2-prototype-rail:\s*min\(70\.2vw, var\(--pm-v2-width\)\)/);
+    assert.match(tokens, /\.pm-app\.pm-page-shell\.pm-guest-public-shell,\s*\.pm-app\.pm-auth-shell\s*\{[^}]*--pm-v2-container-width: var\(--pm-public-reference-rail\)/s);
     assert.doesNotMatch(responsive, /--pm-v2-container-width\s*:/);
     assert.match(layout, /pm-v2-exam-card \.pm-v2-card-content \{ min-height: 205px/);
-    assert.match(layout, /pm-v2-course-card \.pm-v2-card-content \{ min-height: 290px/);
+    assert.match(layout, /pm-v2-course-section \.pm-v2-course-track \{ grid-auto-columns: calc\(\(100% - 4 \* var\(--pm-guide-card-gap\)\) \/ 5\)/);
     assert.match(read('resources/css/pm-unified-engagement.css'), /\.pm-v2-post-actions[^\n]*\.pm-engagement-actions\.pm-post-engagement-row \.pm-home-action/);
     assert.match(sections, /pm-v2-scenario-card, \.pm-v2-post-card[^}]*overflow: visible/);
     assert.match(tokens, /--pm-v2-font-section-heading: var\(--pm-guide-text-h2\)/);
@@ -88,14 +90,14 @@ test('search control delegates to existing filtered routes without new database 
     assert.doesNotMatch(search, /fetch\(/);
 });
 
-test('prototype post and scenario preview actions are not fake mutation endpoints', () => {
+test('prototype post preview actions are not fake mutation endpoints', () => {
     const preview = read('resources/js/components/home/v2/PreviewEngagementActions.tsx');
-    const community = read('resources/js/components/home/v2/HomeCommunity.tsx');
+    const post = read('resources/js/components/community/PostCardV2.tsx');
     assert.match(preview, /EngagementActionBar/);
     assert.match(preview, /<ReactionPicker/);
     assert.match(preview, /canInteract=\{false\}/);
     assert.match(preview, /onJoin\('save a post'\)/);
     assert.doesNotMatch(preview, /fetch\(|router\.(post|delete|put)/);
-    assert.match(community, /<PreviewEngagementActions/);
-    assert.match(community, /<ReactionPicker/);
+    assert.match(post, /<PreviewEngagementActions/);
+    assert.match(post, /<PostEngagementActions/);
 });

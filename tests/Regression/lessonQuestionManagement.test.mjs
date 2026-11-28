@@ -43,7 +43,7 @@ test('catalog controls all reach the actual shared catalog and are administrator
     }
     assert.match(read('app/Http/Controllers/Admin/LearningCatalogSettingsController.php'),/abort_unless\(\$request->user\(\)\?->is_admin, 403\)/);
     assert.match(read('resources/js/layouts/admin/AdminLayout.tsx'),/Browse Courses control/);
-    assert.match(catalog,/const PAGE_SIZE = 4/);
+    assert.match(catalog,/const PUBLIC_PAGE_SIZE = 5/);
 });
 test('lesson Q&A is staff authored and controls use the existing admin design',()=>{
     assert.match(editor,/Manage lesson questions/);

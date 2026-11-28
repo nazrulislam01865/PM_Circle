@@ -25,7 +25,9 @@ $checks = [
         && str_contains($content, "filter === 'unanswered'")
         && str_contains($content, "Boolean(response?.choice) && response?.choice !== question.correct"),
     'Question switch replaces the entire previous review card' => str_contains($page, '<section key={question.id} className="pm-exam-panel pm-exam-review-question"'),
-    'Question navigation resets when status filter changes' => str_contains($page, 'setFilter(item.value); setPosition(0);'),
+    'Question navigation resets when status filter changes' => str_contains($page, 'setFilter(next); setPosition(0);')
+        && str_contains($page, 'onClick={() => selectFilter(item.value)}')
+        && str_contains($page, "onClick={() => selectFilter('all')}"),
 ];
 foreach ($checks as $name => $success) {
     echo ($success ? 'PASS: ' : 'FAIL: ').$name.PHP_EOL;

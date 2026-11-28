@@ -57,3 +57,13 @@ test('shared card artwork, central styles, member-scoped read-only source and ex
     assert.match(read('resources/js/components/dashboard/MemberHomeOverview.tsx'), /<BadgeMedal badge=\{badge\}/);
     assert.match(read('resources/js/pages/settings/profile.tsx'), /<LatestBadgeCards badges=/);
 });
+
+test('member achievements only displays actual activity and has no sample entry point', () => {
+    const page = read('resources/js/pages/account/Achievements.tsx');
+    assert.match(page, /const data = snapshot;/);
+    assert.doesNotMatch(page, /sampleActions|sampleSnapshot|tryActivity|setSample|Try a sample activity|Exit sample preview/);
+    assert.match(page, /const views = \[\['overview', 'Overview'\], \['collection', 'Badge collection'\], \['record', 'Learning record'\], \['profile', 'Profile Overview'\]\]/);
+    assert.match(page, /<BadgeDetails badge=\{modal\} badges=\{data.badges\}/);
+    assert.match(page, /<RecordPanel records=\{data.records\}/);
+    assert.match(page, /<AchievementPanel title="Course certificates"/);
+});

@@ -66,4 +66,56 @@ final class ProfileFieldPrivacyTest extends TestCase
         $this->actingAs($viewer)->get(route('members.show', ['member' => $owner->id]))
             ->assertOk()->assertInertia(fn ($page) => $page->where('member.profile.headline', 'Member headline'));
     }
+    public function test_saved_privacy_controls_profile_audience_and_photo_and_delivery_fields(): void
+    {
+        $owner = User::factory()->create(['onboarding_step' => 3]);
+        $viewer = User::factory()->create(['onboarding_step' => 3]);
+        $owner->profile()->create([
+            'visibility' => 'public', 'avatar_path' => '/demo/avatar.png', 'cover_photo_path' => '/demo/cover.png',
+            'editor_details' => ['delivery_methods' => 'Hybrid'],
+        ]);
+        $choices = array_fill_keys(ProfileFieldPrivacy::keys(), 'public');
+        $choices['profile_photo_url'] = 'private';
+        $choices['cover_photo_url'] = 'community';
+        $choices['delivery_methods'] = 'private';
+        $this->actingAs($owner)->patch(route('profile.update'), [
+            'tab' => 'privacy', 'visibility' => 'public', 'field_visibility' => $choices,
+        ])->assertSessionHasNoErrors();
+        $this->get(route('profile.edit', ['tab' => 'privacy']))->assertInertia(fn ($page) => $page
+            ->where('profileData.field_visibility.profile_photo_url', 'private')
+            ->where('profileData.field_visibility.cover_photo_url', 'community'));
+        $this->app['auth']->guard()->logout();
+        $url = route('members.show', ['member' => $owner->id]);
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('overview.profile.avatar_path', null)->where('overview.profile.cover_photo_path', null)
+            ->missing('overview.profile.editor_details.delivery_methods'));
+        $this->actingAs($viewer)->get($url)->assertOk()->assertInertia(fn ($page) => $page
+            ->where('overview.profile.avatar_path', null)->where('overview.profile.cover_photo_path', '/demo/cover.png')
+            ->missing('overview.profile.editor_details.delivery_methods'));
+        $this->actingAs($owner)->patch(route('profile.update'), [
+            'tab' => 'privacy', 'visibility' => 'private', 'field_visibility' => $choices,
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($viewer)->get($url)->assertNotFound();
+    }
+
+    public function test_private_directory_fields_do_not_leak_through_search_or_filter_options(): void
+    {
+        $owner = User::factory()->create(['onboarding_step' => 3, 'name' => 'HiddenDirectoryName']);
+        $owner->profile()->create([
+            'visibility' => 'public', 'role' => 'HiddenRole', 'industry' => 'HiddenIndustry',
+            'city' => 'HiddenCity', 'country' => 'HiddenCountry',
+            'field_visibility' => array_fill_keys(['full_name', 'current_job_title', 'industry', 'city', 'country'], 'private'),
+        ]);
+        $this->get(route('members.index'))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('filterOptions.roles', [])->where('filterOptions.industries', [])->where('filterOptions.locations', []));
+        foreach ([['search' => 'HiddenDirectoryName'], ['search' => 'HiddenRole'], ['role' => 'HiddenRole'],
+            ['industry' => 'HiddenIndustry'], ['location' => 'HiddenCity|HiddenCountry']] as $filter) {
+            $this->get(route('members.index', $filter))->assertOk()->assertInertia(fn ($page) => $page->where('members.total', 0));
+        }
+        $owner->profile()->update(['field_visibility' => ['current_job_title' => 'community']]);
+        $this->get(route('members.index', ['role' => 'HiddenRole']))->assertOk()->assertInertia(fn ($page) => $page->where('members.total', 0));
+        $viewer = User::factory()->create(['onboarding_step' => 3]);
+        $this->actingAs($viewer)->get(route('members.index', ['role' => 'HiddenRole']))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('members.total', 1)->where('filterOptions.roles.0', 'HiddenRole'));
+    }
 }

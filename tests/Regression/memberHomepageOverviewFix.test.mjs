@@ -32,9 +32,9 @@ test('profile score refresh is required only for a mismatching score of the same
 test('Home and My Profile keep the server score authoritative and refresh only the identity when stale', () => {
     for (const file of ['app/Domain/Dashboard/Queries/DashboardOverview.php', 'app/Http/Controllers/Settings/ProfileController.php']) assert.match(read(file), /app\(ProfileCompleteness::class\)->scores\(\$user\)/);
     assert.match(read('app/Domain/Identity/Services/ProfileCompleteness.php'), /is_string\(\$skill\) && filled\(\$skill\)/);
-    assert.match(read('resources/js/pages/settings/profile.tsx'), /rememberProfileCompletion\(profileData.id, profileData.completeness\)/);
+    assert.match(read('resources/js/pages/settings/profile.tsx'), /rememberProfileCompletion\(profileData.id, profileData.completeness, profileReward\?\.status \?\? null\)/);
     const home = read('resources/js/pages/account/Dashboard.tsx');
-    assert.match(home, /needsProfileCompletionRefresh\(memberId, completion\)/);
+    assert.match(home, /needsProfileCompletionRefresh\(memberId, completion, rewardStatus\)/);
     assert.match(home, /only: \['dashboard'\]/);
     assert.match(home, /completionRefreshAttempted.current = true/);
     assert.match(read('resources/js/components/dashboard/MemberHomeOverview.tsx'), /aria-valuenow=\{member.completion\}/);

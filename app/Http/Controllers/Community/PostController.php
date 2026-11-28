@@ -29,7 +29,7 @@ class PostController extends Controller
         $validated = $request->validate([
             'topic' => ['nullable', 'in:All,Questions,I learned,From my project,Ask the community'],
             'search' => ['nullable', 'string', 'max:80'],
-            'tab' => ['nullable', 'in:all,following,mine,saved,hidden'],
+            'tab' => ['nullable', 'in:all,following,mine,saved,hidden,restricted'],
         ]);
         $topic = $validated['topic'] ?? 'All';
         $tab = $validated['tab'] ?? 'all';
@@ -42,10 +42,15 @@ class PostController extends Controller
         $canCompose = $viewer && $viewer->status === 'active' && ! $viewer->is_admin
             && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail();
 
+        // Restricted posts are an owner-only moderation list, never a published feed.
+        abort_if($tab === 'restricted' && ! $canCompose, 403);
+
         return Inertia::render('community/Feed', [
             'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
-            'posts' => $feed->page($tab, $topic, $search, $request->user()),
+            'posts' => $tab === 'restricted'
+                ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false]
+                : $feed->page($tab, $topic, $search, $request->user()),
             'activeTopic' => $topic,
             'feedTab' => $tab,
             'feedScopeCounts' => app(FeedTabAvailability::class)->forViewer($request->user()),

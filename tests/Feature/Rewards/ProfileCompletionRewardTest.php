@@ -32,7 +32,9 @@ final class ProfileCompletionRewardTest extends TestCase
             'country' => 'Bangladesh',
             'city' => 'Dhaka',
             'about' => 'I work with project teams.',
-            'avatar_path' => $complete ? 'demo.png' : null,
+            'avatar_path' => 'demo.png',
+            'phone' => '+8801712345678',
+            'languages' => ['Bangla'],
             'skills' => ['Agile'],
         ]);
         $user->experiences()->create([
@@ -42,6 +44,12 @@ final class ProfileCompletionRewardTest extends TestCase
             'start_date' => '2020-01-01',
         ]);
 
+        $user->profileProjects()->create(['title' => 'Project', 'summary' => 'Scope', 'role' => 'Lead', 'team_size' => 1, 'delivery_months' => 1]);
+        $user->certifications()->create(['name' => 'Certification']);
+        if ($complete) {
+            $user->educations()->create(['degree' => 'BSc', 'institution' => 'University']);
+        }
+
         return $user->fresh();
     }
 
@@ -50,7 +58,7 @@ final class ProfileCompletionRewardTest extends TestCase
         $user = $this->member(false);
         $service = app(ProfileCompletionRewardService::class);
 
-        $this->assertSame(90, app(ProfileCompleteness::class)->percentage($user));
+        $this->assertSame(92, app(ProfileCompleteness::class)->profilePercentage($user));
         $this->assertSame('pending', $service->forMember($user)['status']);
         $this->assertDatabaseCount('profile_completion_rewards', 0);
     }
@@ -64,7 +72,7 @@ final class ProfileCompletionRewardTest extends TestCase
         $this->assertSame(100, app(ProfileCompleteness::class)->percentage($user->fresh()));
     }
 
-    public function test_complete_profile_gets_a_unique_reusable_code_only_once(): void
+    public function test_complete_profile_gets_a_unique_code_only_once_while_complete(): void
     {
         $user = $this->member();
         $service = app(ProfileCompletionRewardService::class);
@@ -159,6 +167,52 @@ final class ProfileCompletionRewardTest extends TestCase
 
         $this->expectException(ValidationException::class);
         $service->discountMinor($user, $code, 10000, 'BDT', 'simulator');
+    }
+
+    public function test_delete_and_restore_through_saved_profile_routes_never_reactivate_the_code(): void
+    {
+        $user = $this->member();
+        $service = app(ProfileCompletionRewardService::class);
+        $first = $service->forMember($user);
+        $education = $user->educations()->firstOrFail();
+        $this->actingAs($user)->delete(route('profile.educations.delete', $education))->assertRedirect();
+        // No GET between deletion and restoration: the write itself must persist invalidation.
+        $this->assertNotNull(ProfileCompletionReward::query()->where('user_id', $user->id)->firstOrFail()->invalidated_at);
+        $this->post(route('profile.educations.save'), ['degree' => 'BSc', 'institution' => 'University'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(100, app(ProfileCompleteness::class)->profilePercentage($user->fresh()));
+        $this->assertSame('issued_once', $service->forMember($user->fresh())['status']);
+        $this->assertNull($service->forMember($user->fresh())['code']);
+        $this->assertDatabaseCount('profile_completion_rewards', 1);
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn ($page) => $page->where('profileReward.status', 'issued_once')->where('profileReward.code', null));
+        $this->get(route('dashboard'))->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.reward.status', 'issued_once')->where('dashboard.reward.code', null));
+        $this->expectException(ValidationException::class);
+        $service->discountMinor($user->fresh(), $first['code'], 10000, 'BDT', 'simulator');
+    }
+
+    public function test_first_completion_issues_from_the_save_even_without_a_page_visit(): void
+    {
+        $user = $this->member(false);
+        $this->actingAs($user)->post(route('profile.educations.save'), ['degree' => 'BSc', 'institution' => 'University'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseCount('profile_completion_rewards', 1);
+        $service = app(ProfileCompletionRewardService::class);
+        $first = $service->forMember($user->fresh());
+        $this->assertSame('ready', $first['status']);
+        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn ($page) => $page->where('profileReward.code', $first['code']));
+        $this->get(route('dashboard'))->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.reward.code', $first['code']));
+    }
+
+    public function test_expired_reward_does_not_reappear_after_recompletion(): void
+    {
+        $user = $this->member();
+        $service = app(ProfileCompletionRewardService::class);
+        $service->forMember($user);
+        ProfileCompletionReward::query()->where('user_id', $user->id)->update(['expires_at' => now()->subSecond()]);
+        $user->profile()->update(['about' => null]);
+        $this->assertSame('expired', $service->forMember($user->fresh())['status']);
+        $user->profile()->update(['about' => 'Restored summary']);
+        $this->assertSame('expired', $service->forMember($user->fresh())['status']);
+        $this->assertNull($service->forMember($user->fresh())['code']);
+        $this->assertDatabaseCount('profile_completion_rewards', 1);
     }
 
     public function test_admin_routes_require_admin_and_validate_discount_values(): void

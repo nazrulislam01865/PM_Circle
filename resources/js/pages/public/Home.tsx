@@ -8,30 +8,29 @@ import { HomeCommunity } from '@/components/home/v2/HomeCommunity';
 import { HomeAiPractice, HomeResume } from '@/components/home/v2/HomeAiResume';
 import { HomeTrends } from '@/components/home/v2/HomeTrends';
 import { HomeEvents, HomeJoin } from '@/components/home/v2/HomeEvents';
-import type { ScenarioSummary } from '@/components/home/ScenarioPreview';
 import type { HomePost } from '@/components/home/HomePostPreview';
 import type { HomeMember } from '@/types/home';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
-import type { HomeCourseCard } from '@/components/home/v2/reference';
+import type { DemoCourseData } from '@/types/learning';
 import type { EventPreview } from '@/components/events/eventTypes';
 import type { RewardPromotionData } from '@/types/reward';
 
 type Props = {
     content: HomepagePresentation; isDemo?: boolean; rewardPromotion: RewardPromotionData | null;
-    scenario: ScenarioSummary | null; posts: HomePost[]; members: HomeMember[];
-    courses?: HomeCourseCard[]; events?: EventPreview[];
+    posts: HomePost[]; members: HomeMember[];
+    courses?: DemoCourseData[]; courseCardButton?: string | null; events?: EventPreview[];
 };
 
 type User = { onboarding_step: number; email_verified_at: string | null; is_admin?: boolean };
 
 /** Homepage V2 only. Admin sections, public data, auth checks and shared footer remain centralized. */
-export default function Home({ content, scenario, posts, members, rewardPromotion, courses = [], events = [], isDemo = false }: Props) {
+export default function Home({ content, posts, members, rewardPromotion, courses = [], courseCardButton, events = [], isDemo = false }: Props) {
     const { auth, emailVerificationRequired } = usePage<{ auth: { user: User | null }; emailVerificationRequired?: boolean }>().props;
     const [joinAction, setJoinAction] = useState<string | null>(null);
     const user = auth?.user;
     const canInteract = Boolean(user && !user.is_admin && user.onboarding_step >= 3 && (!emailVerificationRequired || user.email_verified_at));
     const visible = (section: keyof HomepagePresentation) => content[section].enabled;
-    const showCommunity = ['scenario', 'community', 'members', 'skills'].some(section => visible(section as keyof HomepagePresentation));
+    const showCommunity = ['community', 'members', 'skills'].some(section => visible(section as keyof HomepagePresentation));
 
     return <PublicLayout siteLayout homePrototype homeOfferLabel={rewardPromotion?.discountLabel}>
         <Head title="Learn, practise and connect | PM Circle"/>
@@ -39,10 +38,10 @@ export default function Home({ content, scenario, posts, members, rewardPromotio
             {visible('hero') && <HomeHero hero={content.hero}/>}
             {visible('quick_links') && <HomeQuickLinks content={content.quick_links}/>}
             {visible('certification') && <HomeCertification content={content.certification} promotion={rewardPromotion}/>}
-            {visible('courses') && <HomeCourses courses={courses} content={content.courses} isDemo={isDemo}/>}
-            {showCommunity && <HomeCommunity scenario={scenario} posts={posts} members={members} content={content}
+            {visible('courses') && <HomeCourses courses={courses} content={content.courses} buttonLabel={courseCardButton ?? 'View details'} isDemo={isDemo}/>}
+            {showCommunity && <HomeCommunity posts={posts} members={members} content={content}
                 canInteract={canInteract} onJoin={setJoinAction} isDemo={isDemo}
-                visibility={{ scenario: visible('scenario'), community: visible('community'), members: visible('members'), skills: visible('skills') }}/>}
+                visibility={{ community: visible('community'), members: visible('members'), skills: visible('skills') }}/>}
             {visible('ai_features') && <HomeAiPractice content={content.ai_features}/>}
             {visible('resume') && <HomeResume content={content.resume}/>}
             {visible('trends') && <HomeTrends content={content.trends}/>}

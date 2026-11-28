@@ -11,7 +11,8 @@ import type { DemoCourseData } from '@/types/learning';
 import { demoCourseHref } from '@/types/learning';
 import type { RewardPromotionData } from '@/types/reward';
 
-const PAGE_SIZE = 4;
+const MEMBER_PAGE_SIZE = 4;
+const PUBLIC_PAGE_SIZE = 5;
 type Topic = string;
 type Access = 'all' | 'free' | 'paid';
 const categories = (courses: DemoCourseData[]) => [...new Set(courses.map(course => course.category).filter(Boolean))].sort((a,b) => a.localeCompare(b));
@@ -141,11 +142,12 @@ export function PublicCourseCatalog({ courses, memberView = false, settings }: {
         if (sort === 'longest') result.sort((a, b) => b.minutes - a.minutes);
         return result;
     }, [courses, search, topic, level, access, sort, interest]);
-    const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const pageSize = memberView ? MEMBER_PAGE_SIZE : PUBLIC_PAGE_SIZE;
+    const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
     const currentPage = Math.min(page, pageCount);
-    const shown = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    const shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-    return <PublicLayout siteLayout homePrototype guideLayout homeOfferLabel={rewardPromotion?.discountLabel} memberBanner banner={{title: settings.title, currentLabel: 'Browse courses', parents: [{label: 'Learn & Practice', href: memberView ? '/dashboard/learning' : '/learning'}], description: settings.description, titleId: 'pm-learn-v3-heading'}}>
+    return <PublicLayout siteLayout homePrototype guideLayout homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: settings.title, currentLabel: 'Browse courses', parents: [{label: 'Learn & Practice', href: memberView ? '/dashboard/learning' : '/learning'}], description: settings.description, titleId: 'pm-learn-v3-heading'}}>
         <Head title={`${settings.title} | PM Circle`}><meta name="description" content={settings.description} /></Head>
         <div className="pm-learn-v3">
             <LegacyPageHeading><section className="pm-learn-v3-banner" aria-labelledby="pm-learn-v3-heading"><div className="pm-learn-v3-wrap">
@@ -158,15 +160,15 @@ export function PublicCourseCatalog({ courses, memberView = false, settings }: {
                 {settings.topics_enabled && <nav className="pm-learn-v3-topics" aria-label="Filter by course topic">{topicLabels.map(label => <button type="button" key={label} aria-pressed={topic === label} className={`pm-learn-v3-chip${topic === label ? ' is-active' : ''}`} onClick={() => changeTopic(label)}>{label}</button>)}</nav>}
                 <div className="pm-learn-v3-content">
                     <MobileFilterPanel className="pm-learn-v3-sidebar" label="Filters" activeCount={Number(level !== 'all') + Number(topic !== 'All topics') + Number(access !== 'all') + Number(!!search.trim()) + Number(sort !== 'recommended')}>
+                        <label className="pm-guide-field-label" htmlFor="pm-learn-search">Search courses
+                            <input id="pm-learn-search" className="pm-guide-control" type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder={settings.search_placeholder} /></label>
                         <AdminChoice id="pm-learn-level" label="Career level" value={level} options={[{value: 'all', label: 'All levels'}, ...levels.map(value => ({value, label: value}))]} onChange={value => { setLevel(value); setPage(1); }} />
                         <AdminChoice id="pm-learn-topic" label="Topic" value={topic} options={topicLabels.map(value => ({value, label: value}))} onChange={value => changeTopic(value as Topic)} />
                         <AdminChoice id="pm-learn-access" label="Access" value={access} options={[{value: 'all', label: 'All courses'}, {value: 'free', label: 'Free'}, {value: 'paid', label: 'Paid'}]} onChange={value => { setAccess(value as Access); setPage(1); }} />
-                        <label className="pm-guide-field-label" htmlFor="pm-learn-search">Search courses
-                            <input id="pm-learn-search" className="pm-guide-control" type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder={settings.search_placeholder} /></label>
                         <AdminChoice id="pm-learn-sort" label="Sort by" value={sort} options={[{value: 'recommended', label: 'Recommended'}, {value: 'title', label: 'Title A–Z'}, {value: 'shortest', label: 'Shortest first'}, {value: 'longest', label: 'Longest first'}]} onChange={value => { setSort(value); setPage(1); }} />
                         <button className="pm-learn-v3-clear" type="button" onClick={clear}>Clear all</button>
                     </MobileFilterPanel>
-                    <section className="pm-learn-v3-results" aria-label="Available learning courses">
+                    <section className={`pm-learn-v3-results${memberView ? '' : ' pm-learn-v3-results--public'}`} aria-label="Available learning courses">
                         {shown.length ? <div className="pm-learn-v3-rows">{shown.map(course => <CatalogCourseTile key={course.slug} course={course} href={courseHref(course.slug)} buttonLabel={settings.detail_button}/>)}</div>
                             : <div className="pm-learn-v3-empty"><h3>{settings.empty_title}</h3><p>{settings.empty_description}</p><button className="pm-guide-button is-outline" type="button" onClick={clear}>Clear filters</button></div>}
                         <Pagination current={currentPage} last={pageCount} label="Course pages" onPageChange={setPage}/>

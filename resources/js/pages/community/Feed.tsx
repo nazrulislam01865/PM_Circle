@@ -5,7 +5,6 @@ import {
     ChevronDown,
     ChevronRight,
     FileText,
-    Lock,
     RefreshCw,
     Search,
     Users,
@@ -15,6 +14,7 @@ import { PostCard, type PostPreview } from '@/components/community/PostCard';
 import { VirtualizedFeed } from '@/components/community/VirtualizedFeed';
 import { useSlidingFeed, type FeedPage } from '@/hooks/community/useSlidingFeed';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
+import { GuestDiscussionComposer } from '@/components/community/GuestDiscussionComposer';
 import { FeedScopeTabs, type FeedScope, type FeedScopeCounts } from '@/components/community/FeedScopeTabs';
 import { useFeedScopeCounts } from '@/hooks/community/useFeedScopeCounts';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -22,6 +22,11 @@ import { DashboardComposer } from '@/components/dashboard/DashboardComposer';
 import { PostCheckCard, type PostCheckFeedData } from '@/components/community/PostCheckCard';
 import { usePostCheckFeed } from '@/hooks/community/usePostCheckFeed';
 import type { DashboardShellData } from '@/types/dashboard';
+
+const emptyChecks: PostCheckFeedData = {
+    posts: [], restricted_count: 0, violation_count: 0, blocked_until: null,
+    restriction_policy: { threshold: 0, window_days: 0, duration_days: 0 },
+};
 
 type Props = {
     posts: FeedPage<PostPreview>;
@@ -85,6 +90,14 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
     }, [isGuest]);
     const feed = useSlidingFeed(posts, { tab: feedTab, topic: activeTopic, search, context: 'community', viewerId: auth?.user?.id ?? 0 });
     const { counts, updateSaved, updateHidden } = useFeedScopeCounts(feedScopeCounts);
+    const [newPostsAvailable, setNewPostsAvailable] = useState(false);
+    const onCheckCompleted = useCallback(() => setNewPostsAvailable(true), []);
+    const initialChecks = !isGuest && postChecks ? postChecks : emptyChecks;
+    const { postChecks: checks, refreshCheckFeed } = usePostCheckFeed(initialChecks, onCheckCompleted);
+    const restricted = feedTab === 'restricted';
+    const visibleChecking = checks.posts.filter(post => restricted ? post.status === 'restricted'
+        : (feedTab === 'all' || feedTab === 'mine') && activeTopic === 'All' && !search && post.status !== 'restricted');
+    const hrefFor = (tab: FeedScope) => `/community?${new URLSearchParams({ tab, ...(tab !== 'restricted' && activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(tab !== 'restricted' && search ? { search } : {}) })}`;
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -100,24 +113,23 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
             <Head title="Discussions · PM Circle" />
 
             <div className={`pm-container pm-page pm-community-discussions-page${isGuest ? '' : ' pm-member-discussions'}`}>
-                {isGuest ? <>
-                <span className="pm-badge-public"><Users size={14}/> Public discussions · Read freely</span>
-
-                </> : <>
+                {isGuest ? <span className="pm-badge-public">Public discussions · Read freely</span> : <>
                     <header className="pm-member-workspace-heading">
                         <h1>Discussions</h1>
                         <p>Explore real project challenges, practical lessons and ideas from the PM community.</p>
                     </header>
-                    <div className="pm-community-feed-tabs pm-member-workspace-tabs">
-                        <FeedScopeTabs active={feedTab} counts={counts} hrefFor={(tab) => `/community?${new URLSearchParams({ tab, ...(activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(search ? { search } : {}) })}`} />
-                    </div>
                 </>}
 
                 {/* Main Two Column Grid */}
                 <div className="pm-two-column">
                     <div className="pm-feed-main-col">
-                        {/* Search & Sort Bar */}
-                        <div className="pm-feed-toolbar">
+                        {!isGuest && <div className="pm-dash-feed-sticky-controls pm-community-sticky-tabs">
+                            <div className="pm-dash-feed-tabs">
+                                <FeedScopeTabs active={feedTab} counts={{ ...counts, restricted: checks.restricted_count }} showRestricted hrefFor={hrefFor} />
+                            </div>
+                        </div>}
+                        {/* Search is for published discussions, not the private moderation list. */}
+                        {!restricted && <div className="pm-feed-toolbar">
                             <form className="pm-feed-search-wrap" role="search" onSubmit={handleSearchSubmit}>
                                 <label className="sr-only" htmlFor="pm-community-search">Search discussions or topics</label>
                                 <input
@@ -132,7 +144,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                     <Search size={18} aria-hidden="true" />
                                 </button>
                             </form>
-                        </div>
+                        </div>}
 
                         {isGuest && <div className="pm-community-feed-tabs">
                             <nav className="pm-feed-scope-tabs" aria-label="Filter community posts">
@@ -142,34 +154,29 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                             </nav>
                         </div>}
 
-                        {/* Guest Join Callout Banner */}
-                        {isGuest && (
-                            <section className="pm-guest-banner-card">
-                                <div className="pm-guest-banner-left">
-                                    <div className="pm-guest-lock-icon">
-                                        <Lock size={20} />
-                                    </div>
-                                    <div className="pm-guest-banner-text">
-                                        <strong>Have a question or an experience to share?</strong>
-                                        <p>Join free to post, like, clap and comment.</p>
-                                    </div>
-                                </div>
-                                <Link href="/register" className="pm-button pm-button-sm">
-                                    Join the conversation
-                                </Link>
-                            </section>
-                        )}
+                        {/* Guests can start a discussion through the same join flow as Home. */}
+                        {isGuest && <div className="pm-community-guest-composer">
+                            <GuestDiscussionComposer onJoin={setJoinAction}/>
+                        </div>}
 
                         {!isGuest && memberShell && postChecks && (
-                            <CommunityComposer key={memberShell.member.id} member={memberShell} initialChecks={postChecks}
-                                flashStatus={flashStatus} showChecks={(feedTab === 'all' || feedTab === 'mine') && activeTopic === 'All' && !search} />
+                            <CommunityComposer key={memberShell.member.id} member={memberShell} postChecks={checks}
+                                flashStatus={flashStatus} restricted={restricted} />
                         )}
 
-                        {/* Server-hydrated, measured sliding window. Cards and guest prompt remain unchanged. */}
-                        {feed.items.length ? (
+                        {!isGuest && !restricted && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
+                            router.reload({ only: ['posts', 'feedScopeCounts', 'postChecks', 'flashStatus'], onSuccess: () => setNewPostsAvailable(false) });
+                        }}>Refresh discussions</button></div>}
+                        {!isGuest && memberShell && visibleChecking.length > 0 && <div className="pm-dash-posts pm-community-post-checks">
+                            {visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
+                                owner={memberShell.member} blockedUntil={checks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
+                        </div>}
+                        {restricted && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>No restricted posts to review.</p><Link href={hrefFor('all')} className="pm-button pm-button-sm">View all discussions</Link></div>}
+                        {/* Server-hydrated, measured sliding window. */}
+                        {!restricted && (feed.items.length ? (
                             <VirtualizedFeed items={feed.items} onNearEnd={feed.loadMore}
                                 className="pm-feed-posts-list" enabled={virtualFeedEnabled}
-                                renderItem={(post, index) => <>
+                                renderItem={post => <>
                                     <PostCard post={post} isGuest={isGuest} onJoin={setJoinAction}
                                         onReactionChange={(reaction, count, counts, version) => feed.updateItem(post.id, current => version != null && current.engagement_version != null && version < current.engagement_version ? {} : { viewer_reaction: reaction, reactions_count: count, reaction_breakdown: counts, engagement_version: version ?? current.engagement_version })}
                                         onCommentAdded={count => feed.updateItem(post.id, current => ({ comments_count: count ?? current.comments_count + 1 }))}
@@ -185,29 +192,21 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                             feed.removeItem(post.id);
                                             if (feedTab === 'hidden' && !hidden && counts.hidden <= 1) router.get('/community', { tab: 'all', ...(activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(search ? { search } : {}) }, { preserveScroll: true });
                                         }}
-                                        onUpdated={updated => updated.status && updated.status !== 'published' ? feed.removeItem(post.id) : feed.updateItem(post.id, { body: updated.body, image_path: updated.image_path })}
+                                        onUpdated={updated => {
+                                            if (updated.status && updated.status !== 'published') { feed.removeItem(post.id); void refreshCheckFeed(); }
+                                            else feed.updateItem(post.id, { body: updated.body, image_path: updated.image_path });
+                                        }}
                                         onMuteChange={muted => feed.updateItem(post.id, { viewer_muted: muted })} onVoteChanged={(choice, options) => feed.updateItem(post.id, { viewer_vote: choice, poll_options: options })}
                                         onRemoved={() => {
                                             if (post.viewer_hidden) updateHidden(true, false, Boolean(post.viewer_saved));
                                             else if (post.viewer_saved) updateSaved(true, false, false);
                                             feed.removeItem(post.id);
                                         }} />
-                                    {index === 0 && isGuest && (
-                                        <div className="pm-inline-guest-prompt">
-                                            <div className="pm-inline-guest-header"><Lock size={16} /> Join the community to add your response</div>
-                                            <input type="text" className="pm-inline-guest-textarea"
-                                                placeholder="Share your thoughts, experience or advice..." disabled />
-                                            <div className="pm-inline-guest-actions">
-                                                <Link href="/register" className="pm-button pm-button-sm">Create free account</Link>
-                                                <span className="pm-inline-guest-login">Already a member? <Link href="/login">Log in</Link></span>
-                                            </div>
-                                        </div>
-                                    )}
                                 </>} />
-                        ) : (
+                        ) : visibleChecking.length === 0 ? (
                             <div className="pm-panel pm-empty"><p>{feedTab === 'saved' ? 'No saved posts yet. Use Save on a discussion to find it here.' : feedTab === 'hidden' ? 'No hidden posts. Posts you hide will appear here until you unhide them.' : 'No discussions found in this topic. Try another search or category.'}</p></div>
-                        )}
-                        {(feed.hasMore || feed.loading || feed.error) && (
+                        ) : null)}
+                        {!restricted && (feed.hasMore || feed.loading || feed.error) && (
                             <div className="pm-load-more-center" aria-live="polite">
                                 {feed.error ? (
                                     <button type="button" className="pm-btn-load-more" onClick={feed.retry}>
@@ -298,7 +297,6 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
 
                         {/* 3. Your experience can help someone */}
                         {isGuest && <section className="pm-cta-guest-card">
-                            <Users size={32} className="pm-cta-guest-icon" />
                             <h3 className="pm-community-cta-heading">
                                 Your experience can help someone.
                             </h3>
@@ -320,35 +318,26 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
     );
 }
 
-/** The same homepage composer and private moderation status cards, in the discussion feed. */
-function CommunityComposer({ member, initialChecks, flashStatus, showChecks }: {
+/** Reuse the homepage composer and retain the existing posting restriction policy. */
+function CommunityComposer({ member, postChecks, flashStatus, restricted }: {
     member: DashboardShellData;
-    initialChecks: PostCheckFeedData;
+    postChecks: PostCheckFeedData;
     flashStatus?: string | null;
-    showChecks: boolean;
+    restricted: boolean;
 }) {
-    const [newPostsAvailable, setNewPostsAvailable] = useState(false);
-    // Like the progressive home feed, refresh on demand instead of resetting a
-    // reader's scroll position or interrupting another post submission.
-    const onCheckCompleted = useCallback(() => setNewPostsAvailable(true), []);
-    const { postChecks, refreshCheckFeed } = usePostCheckFeed(initialChecks, onCheckCompleted);
     const blocked = Boolean(postChecks.blocked_until && new Date(postChecks.blocked_until).getTime() > Date.now());
+    const policy = postChecks.restriction_policy;
 
     return <>
         {flashStatus && <p role="status" className="pm-dashboard-flash">{flashStatus}</p>}
-        <DashboardComposer name={member.member.name} plan={member.plan} demo={member.isDemo}
-            blockedUntil={postChecks.blocked_until} returnTo="community" />
-        {blocked && <div className="pm-post-check-policy" role="status"><AlertTriangle size={22} aria-hidden="true"/><div>
-            <strong>Your community posting is temporarily restricted</strong>
-            <p>Posting, commenting and replying are paused while a restriction is active.</p>
-            <small>Restriction ends {new Date(postChecks.blocked_until!).toLocaleString()}.</small>
+        {!restricted && <DashboardComposer name={member.member.name} plan={member.plan} demo={member.isDemo}
+            blockedUntil={postChecks.blocked_until} returnTo="community" />}
+        {(restricted || blocked) && <div className="pm-post-check-policy" role="status"><AlertTriangle size={22} aria-hidden="true"/><div>
+            <strong>{blocked ? 'Your community posting is temporarily restricted' : 'Posting restriction policy'}</strong>
+            <p>{policy.threshold} confirmed violations within {policy.window_days} days trigger a {policy.duration_days}-day posting restriction.</p>
+            <small>Confirmed violations in the last {policy.window_days} days: {postChecks.violation_count}.</small>
+            <small>Posting, commenting and replying are paused while a restriction is active.</small>
+            {blocked && <small>Restriction ends {new Date(postChecks.blocked_until!).toLocaleString()}.</small>}
         </div></div>}
-        {showChecks && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
-            router.reload({ only: ['posts', 'feedScopeCounts', 'postChecks', 'flashStatus'], onSuccess: () => setNewPostsAvailable(false) });
-        }}>Refresh discussions</button></div>}
-        {showChecks && postChecks.posts.length > 0 && <div className="pm-dash-posts pm-community-post-checks">
-            {postChecks.posts.map(post => <PostCheckCard key={post.id} post={post}
-                owner={member.member} blockedUntil={postChecks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
-        </div>}
     </>;
 }

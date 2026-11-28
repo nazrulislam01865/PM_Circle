@@ -22,7 +22,7 @@ test('public and member Browse courses share the prototype; other member tabs re
 });
 
 test('filters, pagination, three-question result, and empty state are functional', () => {
-    assert.match(publicPage, /const PAGE_SIZE = 4/);
+    assert.match(publicPage, /const PUBLIC_PAGE_SIZE = 5/);
     assert.match(publicPage, /const startingQuestions = useMemo\(\(\) => \[/);
     assert.equal((publicPage.match(/prompt: '/g) ?? []).length, 3);
     for (const token of ['Search courses', 'Career level', 'All courses', 'Sort by', 'Clear filters', 'settings.empty_title', 'See recommendation']) assert.ok(publicPage.includes(token), token);

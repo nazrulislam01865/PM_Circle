@@ -324,7 +324,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::get('/dashboard/resume-assistant', \App\Http\Controllers\Account\ResumeAssistantController::class)->name('member.resume-assistant');
     Route::post('/dashboard/resume-assistant/export', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'export'])->middleware('throttle:resume-assistant-export')->name('member.resume-assistant.export');
     Route::post('/dashboard/resume-assistant/extract', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extract'])->middleware('throttle:resume-assistant-extract')->name('member.resume-assistant.extract');
-    Route::post('/dashboard/resume-assistant', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'save'])->middleware('throttle:15,1')->name('member.resume-assistant.save');
+    Route::post('/dashboard/resume-assistant', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'save'])->middleware(['throttle:15,1', \App\Http\Middleware\SyncProfileCompletionReward::class])->name('member.resume-assistant.save');
     Route::get('/help-center/guides', [\App\Http\Controllers\Account\SupportController::class, 'guides'])->name('support.guides');
     Route::get('/help-center/contact', [\App\Http\Controllers\Account\SupportController::class, 'create'])->name('support.create');
     Route::post('/help-center/requests', [\App\Http\Controllers\Account\SupportController::class, 'store'])->middleware('throttle:support-submit')->name('support.store');

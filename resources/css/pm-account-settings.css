@@ -6,7 +6,6 @@
 .pm-settings-menu .pm-btn { flex: none; white-space: nowrap; color: var(--muted); border-color: var(--border); padding: var(--s2) var(--s3); }
 .pm-settings-menu .pm-btn[aria-current=page], .pm-settings-menu .pm-btn:hover { color: var(--blue); background: var(--blue-soft); border-color: var(--blue); }
 .pm-settings-panel { min-width: 0; }
-.pm-settings-banner { padding: var(--s3) var(--s4); margin-bottom: var(--s4); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--ink); background: var(--blue-soft); font-size: var(--text-body); }
 .pm-settings-intro { margin-bottom: var(--s3); }
 .pm-settings-intro h2 { margin-bottom: var(--s1); }
 .pm-settings-workspace .pm-settings-intro p { color: var(--muted); font-size: var(--text-body); margin: 0; }

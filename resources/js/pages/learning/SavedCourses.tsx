@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { CatalogCourseTile } from '@/components/learning/PublicCourseCatalog';
 import { courseActionError } from '@/components/learning/CourseDetail';
+import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { AdjacentPagination } from '@/components/pm/Pagination';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { demoCourseHref, type DemoCourseData } from '@/types/learning';
@@ -25,9 +26,14 @@ export default function SavedCourses({ courses }: { courses: SavedCoursesPage })
             onFinish: () => { lock.current = false; setBusy(false); },
         });
     };
-    return <PublicLayout siteLayout guideLayout memberBanner banner={{ title: 'Saved courses', description: 'Courses you bookmarked to revisit later.' }}>
+    return <PublicLayout siteLayout guideLayout banner={{ title: 'Saved courses', description: 'Courses you bookmarked to revisit later.', titleId: 'pm-saved-courses-title' }}>
         <Head title="Saved courses" />
-        <div className="pm-learn-v3 pm-saved-courses"><div className="pm-learn-v3-wrap pm-learn-v3-main">
+        <div className="pm-learn-v3 pm-saved-courses">
+            <LegacyPageHeading><header className="pm-learn-v3-banner" aria-labelledby="pm-saved-courses-title"><div className="pm-learn-v3-wrap">
+                <h1 id="pm-saved-courses-title">Saved courses</h1>
+                <p>Courses you bookmarked to revisit later.</p>
+            </div></header></LegacyPageHeading>
+            <div className="pm-learn-v3-wrap pm-learn-v3-main">
             <p className="pm-saved-courses-privacy">Saved courses are visible only to you.</p>
             {error && <p role="alert" className="pm-validation-error">{error}</p>}
             {courses.data.length ? <div className="pm-learn-v3-rows">{courses.data.map(course => <CatalogCourseTile key={course.slug} course={course} href={demoCourseHref(course.slug)} buttonLabel="View details" onRemove={() => remove(course)} busy={busy} />)}</div> : <div className="pm-learn-v3-empty"><h3>{courses.prev_page_url ? 'No saved courses on this page' : 'No saved courses yet'}</h3><p>Save a course from its details page to find it here.</p><Link href="/learning" className="pm-guide-button">Browse courses</Link></div>}

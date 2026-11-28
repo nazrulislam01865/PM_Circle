@@ -49,7 +49,7 @@ function OverallPerformance({ correct, total, thresholds }: { correct: number; t
             <div><h3>{status}</h3><p>Your practice attempt is complete.</p></div>
         </div>
         <div className="pm-exam-report-scale" aria-label={`Your result: ${percent}% — ${status}`}>
-            <div className="pm-exam-report-pointer" style={{ left: `clamp(32px, ${Math.max(0, Math.min(100, percent))}%, calc(100% - 32px))` }} aria-hidden="true">
+            <div className="pm-exam-report-pointer" style={{ left: `clamp(3rem, ${Math.max(0, Math.min(100, percent))}%, calc(100% - 3rem))` }} aria-hidden="true">
                 <span>Your result</span><i/>
             </div>
             <div className="pm-exam-report-bands">

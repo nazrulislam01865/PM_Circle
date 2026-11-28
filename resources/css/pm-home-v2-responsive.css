@@ -1,4 +1,11 @@
 /* Responsive refinements for exactly the same public-home composition. */
+@media (max-width: 1279px) {
+    .pm-home-v2 .pm-v2-course-track { grid-auto-columns: calc((100% - 3 * var(--pm-guide-card-gap)) / 4); }
+}
+@media (max-width: 1050px) {
+    .pm-home-v2 .pm-v2-exam-track { grid-auto-columns: calc((100% - 2 * var(--pm-v2-gap)) / 3); }
+    .pm-home-v2 .pm-v2-course-track { grid-auto-columns: calc((100% - 2 * var(--pm-guide-card-gap)) / 3); }
+}
 @media (max-width: 1050px) {
     .pm-home-v2-shell .pm-member-home-nav-link .pm-nav-icon,
     .pm-home-v2-shell .pm-member-home-nav-group > summary .pm-nav-icon { display: none; }
@@ -9,7 +16,8 @@
 @media (max-width: 900px) {
     .pm-v2-community-columns { grid-template-columns: minmax(0, 1.7fr) minmax(205px, .85fr); gap: var(--s3); }
     .pm-home-v2 .pm-v2-ai-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-    .pm-home-v2 .pm-v2-course-track { grid-auto-columns: calc((100% - var(--pm-v2-gap)) / 2); }
+    .pm-home-v2 .pm-v2-course-track { grid-auto-columns: calc((100% - var(--pm-guide-card-gap)) / 2); }
+    .pm-home-v2 .pm-v2-exam-track { grid-auto-columns: calc((100% - var(--pm-v2-gap)) / 2); }
     .pm-v2-hero, .pm-v2-hero-inner { min-height: 350px; }
 }
 @media (max-width: 700px) {
@@ -26,7 +34,7 @@
     .pm-v2-quick-links > div { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0; }
     .pm-v2-quick-links a { min-height: 46px; font-size: var(--text-xs); }
     .pm-v2-card-track { grid-auto-columns: calc((100% - var(--pm-v2-gap)) / 2); }
-    .pm-v2-exam-card .pm-v2-card-content, .pm-v2-course-card .pm-v2-card-content { min-height: 235px; }
+    .pm-v2-exam-card .pm-v2-card-content { min-height: 235px; }
     .pm-home-v2 .pm-v2-section { padding-top: var(--s8); }
     .pm-v2-community-columns { grid-template-columns: minmax(0, 1fr); }
     /* On small screens the scenario remains readable instead of enforcing the desktop card height. */
@@ -53,8 +61,8 @@
     .pm-v2-reward { align-items: start; flex-wrap: wrap; }
     .pm-v2-reward .pm-v2-button { margin-left: 0; }
     .pm-home-v2 .pm-v2-card-track,
+    .pm-home-v2 .pm-v2-exam-track,
     .pm-home-v2 .pm-v2-course-track { grid-auto-columns: 100%; }
-    .pm-v2-course-card .pm-v2-card-content { min-height: 205px; }
     .pm-v2-exam-card .pm-v2-card-content { min-height: 190px; }
     .pm-v2-community-sidebar { grid-template-columns: minmax(0,1fr); }
     .pm-v2-resume-steps { grid-template-columns: minmax(0,1fr); }
@@ -132,8 +140,8 @@
     .pm-home-v2-shell .pm-v2-header .pm-brand-icon { width: var(--s8); height: var(--s8); }
     .pm-home-v2-shell .pm-v2-header .pm-brand-copy strong { font-size: var(--text-h4); }
     .pm-home-v2-shell .pm-v2-header-utilities .pm-v2-button { min-height: var(--control-touch); padding-inline: var(--s3); }
-    .pm-home-v2 .pm-v2-card-track, .pm-home-v2 .pm-v2-course-track { grid-auto-columns: 100%; }
-    .pm-v2-exam-card .pm-v2-card-content, .pm-v2-course-card .pm-v2-card-content { min-height: 0; }
+    .pm-home-v2 .pm-v2-card-track, .pm-home-v2 .pm-v2-exam-track, .pm-home-v2 .pm-v2-course-track { grid-auto-columns: 100%; }
+    .pm-v2-exam-card .pm-v2-card-content { min-height: 0; }
     .pm-v2-card-content h3, .pm-v2-card-content p { overflow-wrap: anywhere; }
     .pm-v2-card-content .pm-v2-button { max-width: 100%; white-space: normal; }
     .pm-v2-filter-row button { padding-inline: var(--s3); font-size: var(--text-ui); }

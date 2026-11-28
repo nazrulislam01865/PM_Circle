@@ -13,7 +13,7 @@ function Cell({ value }: { value: string }) {
 export function PlanComparisonRows({ sections }: { sections: ComparisonGroup[] }) {
     return <>
         {sections.filter(group => group.enabled).map((group, index) => <tbody key={index}>
-            <tr className="pm-compare-group"><th colSpan={4} scope="rowgroup">{group.title}</th></tr>
+            <tr className="pm-compare-group"><th colSpan={4} scope="rowgroup"><span className="pm-compare-group-label">{group.title}</span></th></tr>
             {group.rows.map((row, rowIndex) => { const Icon = icons[row.icon as keyof typeof icons] ?? FileText; return <tr key={rowIndex}>
                 <th scope="row"><span className="pm-compare-row-label"><Icon size={18} strokeWidth={1.8} aria-hidden="true"/><span title={row.description}>{row.label}</span></span></th>
                 <td><Cell value={row.free}/></td><td className="pm-compare-plus"><Cell value={row.plus}/></td><td><Cell value={row.pro}/></td>

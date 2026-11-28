@@ -167,8 +167,10 @@
 .pm-member-home .pm-dash-feed-heading { gap: var(--s2); }
 .pm-member-home .pm-member-home-scenario-shortcut { display: flex; align-items: center; gap: var(--s1); margin-left: auto; font: var(--semibold) var(--text-sm)/var(--line-sm) var(--font-ui); color: var(--blue); }
 .pm-member-home .pm-dash-feed-tabs { margin-top: 0; }
-.pm-member-home .pm-feed-scope-tabs { gap: var(--s4); }
-.pm-member-home .pm-feed-scope-tab { min-height: var(--control-height); padding: var(--s2) var(--s4); font: var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui); }
+.pm-member-home .pm-feed-scope-tabs,
+.pm-member-discussions .pm-community-sticky-tabs .pm-feed-scope-tabs { gap: var(--s4); }
+.pm-member-home .pm-feed-scope-tab,
+.pm-member-discussions .pm-community-sticky-tabs .pm-feed-scope-tab { min-height: var(--control-height); padding: var(--s2) var(--s4); font: var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui); }
 .pm-member-home .pm-dash-posts { gap: var(--s3); margin-top: var(--s2); }
 .pm-member-home .pm-dash-feed-card { padding: var(--s3) var(--s4); }
 .pm-member-home .pm-dash-feed-author { gap: var(--s3); align-items: center; }

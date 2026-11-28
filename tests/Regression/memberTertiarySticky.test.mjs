@@ -21,7 +21,7 @@ for (const [name, file, baseClass] of pages) {
 test('profile tabs use sticky navigation only outside the editors', () => {
     const source = read('resources/js/components/profile/ProfileWorkspaceHeader.tsx');
     assert.match(source, /const isEditor = tab === 'edit' \|\| tab === 'assistant'/);
-    assert.match(source, /<nav className=\{isEditor \? 'pm-profile-nav-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky'\}/);
+    assert.match(source, /<nav ref=\{tabsRef\} className=\{isEditor \? 'pm-profile-nav-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky'\}/);
 });
 
 test('member tabs remain below the existing primary and secondary navigation', () => {

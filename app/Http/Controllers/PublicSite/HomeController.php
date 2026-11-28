@@ -12,10 +12,9 @@ use App\Domain\Community\Services\EngagementStats;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Domain\Identity\Services\MemberProfileAccess;
 use App\Domain\Community\Queries\PostReactionSummary;
-use App\Models\LearningCourse;
+use App\Domain\Learning\Queries\DemoCourseCatalog;
+use App\Services\Learning\CatalogSettings;
 use App\Models\Post;
-use App\Models\Scenario;
-use App\Support\Community\ReactionIconCatalog;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\RedirectResponse;
@@ -39,33 +38,9 @@ class HomeController extends Controller
         $presentation = HomepagePresentation::resolve($content);
         $demo = app()->environment(['local', 'testing']) && config('pm-circle.demo_content_enabled');
         $visible = fn (string $section): bool => $presentation[$section]['enabled'];
-        $scenarioId = $presentation['scenario']['featured_id'];
-        $dailySettings = $visible('scenario') ? DB::table('daily_challenge_settings')->where('id', 1)->first() : null;
-        $dailyToday = $dailySettings?->enabled && $dailySettings?->auto_publish
-            ? Scenario::query()->where('status', 'published')->where('ai_generated', true)
-                ->where('daily_slot', now('Asia/Dhaka')->toDateString())
-                ->where('published_at', '<=', now())
-                ->where('expires_at', '>', now())->value('id') : null;
-        $scenarioId = $dailyToday ?: $scenarioId;
         $featuredMembers = $presentation['members']['featured_ids'];
         $viewerId = auth()->user()?->is_admin === true ? null : auth()->id();
 
-        $scenario = $visible('scenario') ? Scenario::query()->where('status', 'published')
-            ->when($scenarioId, fn ($query) => $query->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$scenarioId]))
-            ->where('published_at', '<=', now())
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->select(['id', 'slug', 'title', 'summary', 'topics'])
-            ->withCount(['reactions as reactions_count' => fn ($query) => $query
-                ->whereIn('type', ReactionIconCatalog::allTypes())])
-            ->when($viewerId, fn ($query) => $query->addSelect([
-                'viewer_reaction' => DB::table('scenario_reactions')->select('type')
-                    ->whereColumn('scenario_id', 'scenarios.id')
-                    ->where('user_id', $viewerId)
-                    ->whereIn('type', ReactionIconCatalog::allTypes())
-                    ->limit(1),
-            ]))->latest('published_at')->first() : null;
-
-        // The reference homepage shows the scenario summary; response previews are no longer queried here.
         $posts = $visible('community') ? Post::query()->where('status', 'published')->where('visibility', 'public')
             ->when($viewerId, fn ($query) => $query->whereNotExists(fn ($hidden) => $hidden->selectRaw('1')
                 ->from('post_hides')->whereColumn('post_hides.post_id', 'posts.id')
@@ -119,17 +94,15 @@ class HomeController extends Controller
 
         // The prototype uses a resume panel rather than a jobs list. Avoid an unused jobs query.
         // Published catalog previews only; one bounded query and no restricted lesson data.
-        $courses = $visible('courses') ? LearningCourse::query()->where('is_published', true)
-            ->orderBy('sort_order')->orderBy('id')->limit((int) $presentation['courses']['limit'])
-            ->get(['slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier'])
-            ->map(fn (LearningCourse $course) => $course->catalogData())->values() : collect();
+        $courses = $visible('courses') ? app(DemoCourseCatalog::class)->all(null, (int) $presentation['courses']['limit']) : [];
+        $courseCardButton = $visible('courses') ? app(CatalogSettings::class)->get()['detail_button'] : null;
 
         return Inertia::render('public/Home', [
             'courses' => $courses,
+            'courseCardButton' => $courseCardButton,
             'events' => $visible('events') ? CommunityEvent::query()->published()->upcoming()->orderBy('starts_at')->orderBy('id')->limit((int) $presentation['events']['limit'])->get(CommunityEvent::listingColumns())->map(fn (CommunityEvent $event) => $event->listingData()) : [],
             'content' => $presentation,
             'isDemo' => $demo,
-            'scenario' => $scenario,
             'posts' => $posts,
             'members' => $members->map(fn (User $member) => [
                 'id' => $member->id,

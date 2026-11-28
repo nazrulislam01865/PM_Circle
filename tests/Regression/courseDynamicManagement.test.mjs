@@ -22,7 +22,7 @@ test('catalog filters use published categories and no sample reviews', () => {
     assert.match(catalog, /course\.category === topic/);
     assert.match(catalog, /answers\[2\]/);
     assert.doesNotMatch(catalog + detail, /sampleMetrics|sample learner|Farhana R\./);
-    assert.match(catalog, /const PAGE_SIZE = 4/);
+    assert.match(catalog, /const PUBLIC_PAGE_SIZE = 5/);
 });
 test('lecture document assignment uses stable ids, course-scoped validation and private downloads', () => {
     assert.match(migration, /uuid\('lesson_uid'\)->nullable/);

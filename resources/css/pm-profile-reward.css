@@ -1,57 +1,46 @@
 /* Reused across the dashboard, profile suite, homepage and admin.
    Visual metrics/colors/type are centrally defined in pm-design-tokens.css. */
 .pm-profile-reward-card {
-    min-width: 0;
+    display: grid; gap: var(--s3); min-width: 0;
     border: 1px solid var(--reward-border);
     border-radius: var(--radius-card);
-    background: linear-gradient(115deg, var(--reward-surface), var(--reward-surface-bright));
-    padding: var(--s3);
+    background: var(--reward-surface);
+    padding: var(--pm-guide-card-padding);
     color: var(--ink);
 }
-.pm-profile-reward-content { display: flex; align-items: flex-start; gap: var(--s3); min-width: 0; }
-.pm-profile-reward-icon {
-    width: var(--control-touch); height: var(--control-touch); flex: none;
-    border: 1px solid var(--reward-border); border-radius: var(--radius-control);
-    background: var(--reward-icon-bg); color: var(--reward-icon-ink);
-    display: grid; place-items: center;
-}
-.pm-profile-reward-main { flex: 1 1 0; min-width: 0; }
-.pm-profile-reward-main h2 {
-    margin: 0 0 var(--s1); font: var(--bold) var(--text-ui)/var(--line-ui) var(--font-ui); color: var(--ink);
-}
-.pm-profile-reward-main > p { margin: 0; font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); color: var(--ink); }
+.pm-profile-reward-heading { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; min-width: 0; }
+.pm-profile-reward-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--reward-icon-ink); }
+.pm-profile-reward-heading h2 { flex: 1 1 0; min-width: 0; margin: 0; font: var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
+.pm-profile-reward-locked { border-radius: var(--radius-control); background: var(--pm-guide-amber-bg); color: var(--pm-guide-amber); font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); padding: var(--s1) var(--s2); }
+.pm-profile-reward-main { display: grid; gap: var(--s2); min-width: 0; }
+.pm-profile-reward-main > p { margin: 0; font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); color: var(--text); }
 .pm-profile-reward-complete {
-    display: inline-flex; align-items: center; gap: var(--s1); margin-top: var(--s2);
-    color: var(--blue); font: var(--semibold) var(--text-sm)/var(--line-sm) var(--font-ui);
+    display: inline-flex; align-items: center; gap: var(--s1); justify-self: start;
+    min-height: var(--control-touch); color: var(--blue);
+    font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui);
 }
 .pm-profile-reward-code-row {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--s1);
-    background: var(--track); border-radius: var(--radius-control);
-    margin-top: var(--s2); min-height: var(--control-compact); overflow: hidden;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2);
+    background: var(--surface); border: 1px solid var(--reward-border); border-radius: var(--radius-control);
+    padding: var(--s2); min-width: 0;
 }
 .pm-profile-reward-code {
     font: var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);
     letter-spacing: var(--pm-tracking-p03em); font-variant-numeric: tabular-nums;
-    padding: var(--s1) var(--s2); min-width: 0; overflow-wrap: anywhere;
+    min-width: 0; overflow-wrap: anywhere;
 }
 .pm-profile-reward-copy {
     flex: none; display: inline-flex; align-items: center; justify-content: center;
-    gap: var(--s1); border: 0; border-radius: var(--radius-control);
-    padding: var(--s2); min-height: var(--control-compact); cursor: pointer;
-    color: var(--blue); background: var(--blue-soft);
-    font: var(--semibold) var(--text-xs)/var(--line-xs) var(--font-ui);
+    gap: var(--s1); border: 1px solid var(--blue); border-radius: var(--radius-control);
+    padding: var(--s2) var(--s3); min-height: var(--control-touch); cursor: pointer;
+    color: var(--blue); background: var(--surface);
+    font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui);
 }
-.pm-profile-reward-copy:hover { background: var(--track); }
-.pm-profile-reward-main > .pm-profile-reward-expiry {
-    display: flex; align-items: center; gap: var(--s1); color: var(--muted);
-    margin-top: var(--s2); font: var(--regular) var(--text-xs)/var(--line-xs) var(--font-ui);
-}
-.pm-profile-reward-main > .pm-profile-reward-error { color: var(--red); margin-top: var(--s1); }
-.pm-member-home .pm-dash-right .pm-profile-reward-card { padding: var(--s3); }
-.pm-profile-reward-dashboard:has(.pm-profile-reward-complete) .pm-profile-reward-content { align-items: center; }
-.pm-profile-reward-dashboard:has(.pm-profile-reward-complete) .pm-profile-reward-main h2 { margin-bottom: var(--s1); }
-.pm-profile-reward-profile { margin-bottom: var(--s3); }
-.pm-profile-reward-profile .pm-profile-reward-icon { width: var(--control-touch); height: var(--control-touch); }
+.pm-profile-reward-copy:hover { background: var(--blue-soft); }
+.pm-profile-reward-main > .pm-profile-reward-expiry { display: flex; align-items: center; gap: var(--s1); }
+.pm-profile-reward-main > :is(.pm-profile-reward-expiry, .pm-profile-reward-note, .pm-profile-reward-error) { font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui); color: var(--muted); }
+.pm-profile-reward-main > .pm-profile-reward-error { color: var(--red); }
+.pm-profile-reward-card :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pm-profile-reward-promotion {
     display: flex; align-items: center; gap: var(--s3); min-height: var(--control-height);
     margin: var(--s3) 27px 0; padding: var(--s2) var(--s4);
@@ -124,25 +113,3 @@
 
 .pm-member-overview-completion-label strong { display: inline-flex; align-items: center; gap: var(--s1); }
 
-/* Profile Overview reward presentation; dashboard variant remains unchanged. */
-.pm-profile-reward-profile {
-    margin-bottom: 0;
-    padding: var(--pm-guide-card-padding);
-    border-radius: var(--radius-card);
-    background: var(--reward-surface);
-}
-.pm-profile-reward-profile .pm-profile-reward-content {
-    display: grid; grid-template-columns: var(--icon) minmax(0, 1fr); gap: var(--s3) var(--s2); align-items: start;
-}
-.pm-profile-reward-profile .pm-profile-reward-icon {
-    width: var(--icon); height: var(--icon); margin-top: var(--s1);
-    background: transparent; border: 0; border-radius: 0;
-}
-.pm-profile-reward-profile .pm-profile-reward-main { display: contents; }
-.pm-profile-reward-profile .pm-profile-reward-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; }
-.pm-profile-reward-profile .pm-profile-reward-heading h2 { margin: 0; font: var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
-.pm-profile-reward-locked { border-radius: var(--radius-control); background: var(--pm-guide-amber-bg); color: var(--pm-guide-amber); font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); padding: var(--s1) var(--s2); }
-.pm-profile-reward-profile .pm-profile-reward-main > :not(.pm-profile-reward-heading) { grid-column: 1 / -1; min-width: 0; }
-.pm-profile-reward-profile .pm-profile-reward-main > p { color: var(--muted); }
-.pm-profile-reward-profile .pm-profile-reward-main > .pm-profile-reward-availability { font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui); }
-.pm-profile-reward-profile .pm-profile-reward-complete { margin-top: 0; justify-self: start; }

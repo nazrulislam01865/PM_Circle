@@ -13,7 +13,7 @@
 .pm-profile-reward-heading h2 { flex: 1 1 0; min-width: 0; margin: 0; font: var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui); color: var(--ink); overflow-wrap: anywhere; }
 .pm-profile-reward-locked { border-radius: var(--radius-control); background: var(--pm-guide-amber-bg); color: var(--pm-guide-amber); font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); padding: var(--s1) var(--s2); }
 .pm-profile-reward-main { display: grid; gap: var(--s2); min-width: 0; }
-.pm-profile-reward-main > p { margin: 0; font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); color: var(--text); }
+.pm-profile-reward-main > p { margin: 0; font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui); color: var(--text); }
 .pm-profile-reward-complete {
     display: inline-flex; align-items: center; gap: var(--s1); justify-self: start;
     min-height: var(--control-touch); color: var(--blue);

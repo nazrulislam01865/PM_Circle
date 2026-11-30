@@ -19,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Payment callbacks use cryptographic gateway verification, not a browser CSRF session.
         $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
+        // The destructive confirmation must match exactly, including whitespace.
+        $middleware->trimStrings(except: [fn (Request $request) => $request->is('activity-log/history')]);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->alias([
             'pm.onboarded' => \App\Http\Middleware\EnsureOnboarded::class,
@@ -81,6 +83,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (! $request->isMethod('POST')) {
                 return $response;
+            }
+
+            if ($request->route()?->getName() === 'posts.store') {
+                $destination = $request->input('return_to') === 'community' ? 'community.index' : 'dashboard';
+
+                return redirect()->route($destination, [], 303)
+                    ->withErrors(['body' => "Too many post requests. Try again in {$retryAfter} seconds."])
+                    ->header('Retry-After', (string) $retryAfter);
             }
 
             if ($request->is('membership/temporary')) {

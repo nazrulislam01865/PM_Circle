@@ -19,14 +19,12 @@ test('outline lesson states use the actual progress and active position', () => 
     assert.match(rule('.pm-course-lesson-item.is-completed.is-active'), /border-color: var\(--pm-guide-blue\)/);
 });
 
-test('active lesson topics are borderless, conditional and retain their jump targets', () => {
-    assert.match(lesson, /item\.position === lesson\.position && <ul className="pm-course-lesson-topics"/);
-    assert.match(lesson, /jump\('lesson-reading'\)/);
-    assert.match(lesson, /knowledgeChecks\.length > 0 && <li><button[^>]+.*jump\('lesson-check'\)/);
-    assert.match(lesson, /!!lesson\.faq\?\.length && <li><button[^>]+.*jump\('lesson-qa'\)/);
-    assert.match(rule('.pm-course-lesson-topics button'), /border: 0; background: transparent/);
-    assert.match(rule('.pm-course-lesson-topics button'), /min-height: var\(--control-height\)/);
-    assert.match(rule('.pm-course-lesson-topics li::before'), /border-radius: var\(--radius-pill\)/);
+test('lesson shortcuts now live above reading, with conditional Q&A retained', () => {
+    assert.match(lesson, /\['lesson-reading','Read'\]/);
+    assert.match(lesson, /\['lesson-check','Knowledge check'\]/);
+    assert.match(lesson, /!!lesson\.faq\?\.length/);
+    assert.match(lesson, /<LessonReading/);
+    assert.match(lesson, /<KnowledgeCheck/);
 });
 
 test('panel spacing and lesson geometry use central tokens without changing responsive flow', () => {

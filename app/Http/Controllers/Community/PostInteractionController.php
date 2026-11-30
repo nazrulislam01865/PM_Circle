@@ -75,6 +75,7 @@ class PostInteractionController extends Controller
         $serialize = function (Comment $comment) use (&$serialize, $liked, $viewer): array {
             return [
                 'id' => $comment->id,
+                'viewer_is_author' => $viewer?->id === $comment->author_id,
                 'body' => $comment->body,
                 'media_url' => $comment->media_url,
                 'created_at' => $comment->created_at?->toIso8601String(),
@@ -171,7 +172,7 @@ class PostInteractionController extends Controller
                         'model' => \App\Domain\AI\Services\PostContentCheckService::selectedModel(),
                         'created_at' => now(), 'updated_at' => now(),
                     ]);
-                    DB::afterCommit(fn () => CheckCommunityComment::dispatch($comment->id, (int) $comment->check_version)->onQueue(config('pm-ai.post_check_queue', 'ai-editorial')));
+                    DB::afterCommit(fn () => $this->dispatchCommentCheck($comment));
                 }
                 return $comment;
             }, 3);
@@ -182,6 +183,7 @@ class PostInteractionController extends Controller
         }
         if (! $replayed && ! $checking && $path) app(CommunityImageVariants::class)->queue('local', $path);
         if ($request->expectsJson()) {
+            $comment->refresh();
             $status = $comment->check_status;
             if (EngagementStats::locallyVisible($comment) && ! $comment->isVisible()) $status = 'restricted';
             return response()->json(['comment' => $this->commentResult($comment, $request),
@@ -222,10 +224,51 @@ class PostInteractionController extends Controller
             DB::table('comment_check_runs')->where('comment_id', $locked->id)->update([
                 'status' => 'queued', 'error_code' => null, 'updated_at' => now(),
             ]);
-            DB::afterCommit(fn () => CheckCommunityComment::dispatch($locked->id, (int) $locked->check_version)
-                ->onQueue(config('pm-ai.post_check_queue', 'ai-editorial')));
+            DB::afterCommit(fn () => $this->dispatchCommentCheck($locked));
         }, 3);
         return response()->json(['status' => 'pending_check'], 202);
+    }
+
+    private function dispatchCommentCheck(Comment $comment): void
+    {
+        $job = (new CheckCommunityComment($comment->id, (int) $comment->check_version))->onQueue(config('pm-ai.post_check_queue', 'ai-editorial'));
+        try {
+            \Illuminate\Support\Facades\Bus::dispatch($job);
+        } catch (\Throwable $exception) {
+            DB::table('comment_check_runs')->where('comment_id', $comment->id)->whereIn('status', ['queued', 'running'])
+                ->update(['status' => 'failed', 'error_code' => 'POST_CHECK_DISPATCH_FAILED', 'updated_at' => now()]);
+            $job->failed($exception);
+            \Illuminate\Support\Facades\Log::warning('Community comment check dispatch failed.', ['comment_id' => $comment->id, 'exception_type' => $exception::class]);
+        }
+    }
+
+    public function reportComment(Request $request, Post $post, Comment $comment): JsonResponse
+    {
+        $this->ensurePublic($post, $request);
+        abort_unless($comment->post_id === $post->id && $comment->isVisible(), 404);
+        abort_if($comment->author_id === $request->user()->id, 403);
+        $data = $request->validate(['reason' => ['required', Rule::in(['spam', 'harassment', 'hate', 'privacy', 'other'])], 'details' => ['nullable', 'string', 'max:1000']]);
+        DB::transaction(function () use ($request, $post, $comment, $data): void {
+            EngagementStats::lockAccessiblePost($post->id, $request->user());
+            $locked = Comment::query()->whereKey($comment->id)->lockForUpdate()->firstOrFail();
+            abort_unless($locked->isVisible(), 404);
+            DB::table('post_reports')->insertOrIgnore([
+                'post_id' => $post->id, 'comment_id' => $locked->id, 'reporter_id' => $request->user()->id,
+                'reason' => $data['reason'], 'details' => $data['details'] ?? null, 'status' => 'pending',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 3);
+        return response()->json(['reported' => true], 201);
+    }
+
+    public function destroyComment(Request $request, Post $post, Comment $comment): JsonResponse
+    {
+        $this->ensureWritesOpen();
+        abort_unless($comment->post_id === $post->id && $comment->author_id === $request->user()->id, 403);
+        app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($comment, (int) $request->user()->id);
+        $count = EngagementStats::readsEnabled() ? DB::table('post_engagement_stats')->where('post_id', $post->id)->value('comments_count') : null;
+        $count ??= Comment::query()->where('post_id', $post->id)->visible()->count();
+        return response()->json(['deleted' => true, 'post_comments_count' => (int) $count]);
     }
 
     /** Use the already loaded profile; never expose a field outside its audience. */
@@ -254,7 +297,7 @@ class PostInteractionController extends Controller
         }
 
         return [
-            'id' => $comment->id, 'body' => $comment->body,
+            'id' => $comment->id, 'viewer_is_author' => $request->user()->id === $comment->author_id, 'body' => $comment->body,
             'media_url' => $comment->isVisible() ? $comment->media_url : null,
             'check_status' => $comment->check_status,
             'created_at' => $comment->created_at?->toIso8601String(),
@@ -398,7 +441,7 @@ class PostInteractionController extends Controller
 
         return response()->json([
             'data' => $rows->map(fn (Comment $reply) => [
-                'id' => $reply->id, 'body' => $reply->body, 'media_url' => $reply->media_url,
+                'id' => $reply->id, 'viewer_is_author' => $viewer?->id === $reply->author_id, 'body' => $reply->body, 'media_url' => $reply->media_url,
                 'created_at' => $reply->created_at?->toIso8601String(),
                 'likes_count' => (int) $reply->likes_count,
                 'version' => $reply->engagement_version === null ? null : (int) $reply->engagement_version,

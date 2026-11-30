@@ -1,3 +1,4 @@
+import { ContentActionMenu } from './ContentActionMenu';
 import { PostAuthorLink } from './PostAuthorLinks';
 import { CommunityResponsiveImage } from './CommunityResponsiveImage';
 import { router } from '@inertiajs/react';
@@ -9,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
 
 export type CommunityCommentData = {
-    id: number; body: string; media_url?: string | null; created_at: string; likes_count: number;
+    id: number; viewer_is_author?: boolean; body: string; media_url?: string | null; created_at: string; likes_count: number;
     author: { name: string; id?: number; profile_url?: string | null; profile?: { avatar_path?: string | null } | null }; replies: CommunityCommentData[];
     replies_count?: number; root_replies_count?: number | null; engagement_version?: number | null; version?: number | null; viewer_reaction?: ReactionType | null;
 };
@@ -34,6 +35,7 @@ export function CommunityComment({ comment, postId, postAuthor, canInteract, lik
     viewer: { name: string; avatar_path?: string | null };
     onCommentAdded?: (count?: number) => void; onCreatedReply?: (comment: CommunityCommentData) => void;
 }) {
+    const [deleted, setDeleted] = useState(false);
     const [replying, setReplying] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const [newReplies, setNewReplies] = useState<CommunityCommentData[]>([]);
@@ -85,10 +87,11 @@ export function CommunityComment({ comment, postId, postAuthor, canInteract, lik
 
     // Both initial and paginated comments receive a server-authorized URL.
     const authorHref = comment.author.profile_url;
+    if (deleted) return null;
     return <div className={nested ? 'pm-thread-reply' : 'pm-thread-comment'}>
         <div className="pm-thread-portrait"><PostAuthorLink href={authorHref} name={comment.author.name} avatar><Avatar name={comment.author.name} src={comment.author.profile?.avatar_path} size={nested ? 32 : 38}/></PostAuthorLink></div>
         <div className="pm-thread-body">
-            <div className="pm-thread-author"><strong><PostAuthorLink href={authorHref} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong>{comment.author.name === postAuthor && <span className="pm-author-chip">Author</span>}<span>· {relativeTime(comment.created_at)}</span></div>
+            <div className="pm-thread-author"><strong><PostAuthorLink href={authorHref} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong>{comment.author.name === postAuthor && <span className="pm-author-chip">Author</span>}<span>· {relativeTime(comment.created_at)}</span>{canInteract && <ContentActionMenu endpoint={`/posts/${postId}/comments/${comment.id}`} kind="comment" isOwner={Boolean(comment.viewer_is_author)} onDeleted={count => { setDeleted(true); onCommentAdded?.(count); }}/>}</div>
             {comment.body && <p>{comment.body}</p>}
             {comment.media_url && <CommunityResponsiveImage className="pm-comment-attachment" src={comment.media_url} alt="Comment attachment" sizes="(max-width: 640px) 85vw, 480px"/>}
             <div className="pm-thread-actions"><CommentEngagementActions postId={postId} commentId={comment.id}

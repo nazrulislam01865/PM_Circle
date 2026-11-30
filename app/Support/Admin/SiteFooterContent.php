@@ -9,6 +9,20 @@ final class SiteFooterContent
 
     public const SOCIAL_ICONS = ['facebook', 'instagram', 'youtube', 'linkedin', 'globe', 'mail', 'link', 'message-circle', 'github', 'twitter'];
 
+    /** Resolve the former purchase-guide placeholder in saved footer configurations. */
+    public static function resolvePurchaseGuide(array $footer): array
+    {
+        foreach ($footer['columns'] ?? [] as $columnIndex => $column) {
+            foreach ($column['links'] ?? [] as $linkIndex => $link) {
+                if (($link['label'] ?? null) === 'How to Purchase' && ($link['href'] ?? null) === '/pricing') {
+                    $footer['columns'][$columnIndex]['links'][$linkIndex]['href'] = '/how-to-purchase';
+                }
+            }
+        }
+
+        return $footer;
+    }
+
     public static function fromLegacy(array $legacy): array
     {
         $link = static fn (string $label, string $href): array => compact('label', 'href');
@@ -23,7 +37,7 @@ final class SiteFooterContent
             ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('AI Tools', '/#pm-v2-ai')] : []],
             ['title' => 'Community', 'visible' => true, 'links' => $explore ? [$link('Community Feed', '/community'), $link('Daily Challenge', '/daily-challenge'), $link('Events', '/events'), $link('Community Guidelines', '/terms#community')] : []],
             ['title' => 'Plans & Policies', 'visible' => true, 'links' => [
-                ...($legacy['show_membership'] !== false ? [$link('Compare Plans', '/pricing'), $link('How to Purchase', '/pricing')] : []),
+                ...($legacy['show_membership'] !== false ? [$link('Compare Plans', '/pricing'), $link('How to Purchase', '/how-to-purchase')] : []),
                 ...($legal ? [$link('Privacy Policy', '/privacy'), $link('Terms and Conditions', '/terms'), $link('Refund Policy', '/refund-policy')] : []),
             ]],
         ];

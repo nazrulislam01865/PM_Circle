@@ -259,14 +259,8 @@ final class PostOmniModerationTest extends TestCase
             'error' => ['type' => 'permission_denied'],
         ], 403)]);
         $post = $this->post();
-        $job = new CheckCommunityPost($post->id, $post->check_version);
-        try {
-            $this->process($post);
-            $this->fail('A denied key must never publish.');
-        } catch (\RuntimeException $exception) {
-            $this->assertSame('POST_CHECK_KEY_DENIED', $exception->getMessage());
-        }
-        $job->failed(new \RuntimeException('Retries exhausted'));
+        $this->process($post);
+        $this->assertSame('POST_CHECK_KEY_DENIED', DB::table('post_check_runs')->where('post_id', $post->id)->value('error_code'));
         $this->assertSame('check_error', $post->fresh()->status);
     }
 

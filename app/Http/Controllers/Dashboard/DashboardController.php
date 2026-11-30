@@ -19,11 +19,14 @@ final class DashboardController extends Controller
 
         $validated = $request->validate([
             'demo_plan' => ['nullable', 'in:free,premium,pro'],
-            'tab' => ['nullable', 'in:all,for-you,following,mine,saved,hidden,restricted'],
+            'tab' => ['nullable', 'in:all,for-you,following,mine,saved,hidden,private,restricted'],
+            'private_before' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $user = $request->user();
-        $tab = ($validated['tab'] ?? 'all') === 'for-you' ? 'all' : ($validated['tab'] ?? 'all');
+        $rawTab = ($validated['tab'] ?? 'all') === 'for-you' ? 'all' : ($validated['tab'] ?? 'all');
+        $tab = $rawTab === 'restricted' ? 'private' : $rawTab;
+        $before = $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null;
         if (config('community.progressive_dashboard_enabled')) {
             // Memoize the plan only within this request, and only if needed.
             $actualPlan = null;
@@ -33,7 +36,7 @@ final class DashboardController extends Controller
             return Inertia::render('account/Dashboard', [
                 'dashboard' => fn () => $overview->identity($user, $validated['demo_plan'] ?? null, $plan()),
                 'feed' => fn () => $overview->feed($user, $tab),
-                'postChecks' => fn () => $overview->checks($user),
+                'postChecks' => fn () => $overview->checks($user, $before),
                 'feedScopeCounts' => fn () => $overview->scopeCounts($user),
                 'statistics' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->statistics($user, $plan())), 'dashboard-summary'),
                 'planUsage' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->planUsage($user, $plan())), 'dashboard-summary'),
@@ -45,7 +48,8 @@ final class DashboardController extends Controller
             ...$overview->forMember(
                 $request->user(),
                 $validated['demo_plan'] ?? null,
-                ($validated['tab'] ?? 'all') === 'for-you' ? 'all' : ($validated['tab'] ?? 'all'),
+                $tab,
+                privateBefore: $before,
             ),
             'flashStatus' => $request->session()->get('status'),
         ]);

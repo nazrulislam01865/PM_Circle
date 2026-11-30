@@ -1,3 +1,4 @@
+import { reportSubmitted } from './ContentActionMenu';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { router } from '@inertiajs/react';
 import type { PostSecondaryActions } from './usePostSecondaryActions';
@@ -101,7 +102,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
                         });
                     })}><EyeOff size={17}/>{hidden ? 'Unhide post' : 'Hide post'}</DropdownMenuItem>
                     <DropdownMenuSeparator className="pm-post-menu-separator" />
-                    <DropdownMenuItem className="pm-post-menu-item is-danger" disabled={busy} onSelect={() => checkAccess('report a post', () => { setError(''); setReportOpen(true); })}><Flag size={17}/>Report post</DropdownMenuItem>
+                    <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => checkAccess('report a post', () => { setError(''); setReportOpen(true); })}><Flag size={17}/>Report post</DropdownMenuItem>
                 </>}
                 </>}
             </DropdownMenuContent>
@@ -111,7 +112,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
         {editOpen && <PostComposerDialog open={editOpen} onClose={() => setEditOpen(false)} editPost={post} onUpdated={onUpdated}/>}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}><DialogContent className="pm-post-report-dialog" aria-describedby="pm-report-description">
             <DialogTitle className="pm-post-report-title">Report post</DialogTitle>
-            <form onSubmit={event => { event.preventDefault(); void action('report', 'POST', { reason, details }).then(result => { if (result) { setReportOpen(false); setDetails(''); if (hidden) setNotice('Report submitted.'); else if (onHiddenChange) onHiddenChange(true); else onRemoved?.(); } }); }}>
+            <form onSubmit={event => { event.preventDefault(); void action('report', 'POST', { reason, details }).then(result => { if (result) { setReportOpen(false); setDetails(''); reportSubmitted(); if (hidden) return; else if (onHiddenChange) onHiddenChange(true); else onRemoved?.(); } }); }}>
                 <div className="pm-post-report-content"><h3>Why are you reporting this post?</h3><p id="pm-report-description">Post by {authorName}</p>
                     <div className="pm-post-report-reasons" role="radiogroup" aria-label="Report reason">{reasons.map(item => <label className="pm-post-report-choice" key={item.value}><input type="radio" name={`reason-${post.id}`} value={item.value} checked={reason === item.value} onChange={() => setReason(item.value)}/>{item.label}</label>)}</div>
                     <label className="pm-post-report-detail-label" htmlFor={`pm-report-details-${post.id}`}>Additional details (optional)</label>

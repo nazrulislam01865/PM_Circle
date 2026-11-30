@@ -19,3 +19,17 @@
     padding-inline: var(--pm-guide-card-padding);
     border-radius: var(--pm-guide-radius-card);
 }
+
+/* Optional banner composition for pages with actions and a secondary panel. */
+.pm-public-banner-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--pm-guide-s12); align-items: center; }
+.pm-public-banner-split > * { min-width: 0; }
+.pm-app .pm-public-page-banner .pm-public-banner-split p.pm-public-banner-eyebrow,
+.pm-app .pm-public-page-banner > .pm-v2-container > p.pm-public-banner-eyebrow { margin-top: var(--pm-guide-s3); color: var(--pm-guide-blue); font: var(--bold) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); text-transform: uppercase; letter-spacing: .12em; }
+.pm-public-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pm-guide-s2); margin-top: var(--pm-guide-s4); }
+.pm-public-banner-actions .pm-guide-button { gap: var(--pm-guide-s2); max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+    .pm-public-banner-split { grid-template-columns: minmax(0, 1fr); gap: var(--pm-guide-s4); }
+}
+@container member-workspace (max-width: 48rem) {
+    .pm-public-banner-split { grid-template-columns: minmax(0, 1fr); gap: var(--pm-guide-s4); }
+}

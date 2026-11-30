@@ -91,6 +91,22 @@ final class ActivityNotifier
         $this->send($userId, null, 'ai-limit:'.$code.':'.now('UTC')->toDateString(), 'ai_usage', $message, route('membership.index', [], false));
     }
 
+    public function forReportDecision(int $recipientId, int $reportId, string $kind, bool $removed, string $reason): void
+    {
+        $title = 'Reported '.$kind.($removed ? ' removed' : ' kept');
+        $inserted = DB::table('notifications')->insertOrIgnore([
+            'id' => (string) Str::uuid(), 'type' => $removed ? 'report_removed' : 'report_kept',
+            'notifiable_type' => User::class, 'notifiable_id' => $recipientId,
+            'event_key' => 'report-decision:'.$reportId,
+            'data' => json_encode(['title' => $title, 'message' => $reason, 'url' => '/dashboard/features/notifications'], JSON_THROW_ON_ERROR),
+            'in_app' => true, 'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        if ($inserted) DB::afterCommit(static function () use ($recipientId): void {
+            try { BroadcastNotificationUpdate::dispatch($recipientId)->onQueue('default'); }
+            catch (Throwable $exception) { Log::warning('Report notification broadcast unavailable.', ['exception_type' => $exception::class]); }
+        });
+    }
+
     private function send(int $recipientId, ?int $actorId, string $eventKey, string $type, string $message, string $url): void
     {
         if ($recipientId <= 0 || $recipientId === $actorId) return;

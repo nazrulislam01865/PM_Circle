@@ -19,12 +19,12 @@ import { FeedScopeTabs, type FeedScope, type FeedScopeCounts } from '@/component
 import { useFeedScopeCounts } from '@/hooks/community/useFeedScopeCounts';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { DashboardComposer } from '@/components/dashboard/DashboardComposer';
-import { PostCheckCard, type PostCheckFeedData } from '@/components/community/PostCheckCard';
+import { PostCheckCard, PrivatePostPagination, type PostCheckFeedData } from '@/components/community/PostCheckCard';
 import { usePostCheckFeed } from '@/hooks/community/usePostCheckFeed';
 import type { DashboardShellData } from '@/types/dashboard';
 
 const emptyChecks: PostCheckFeedData = {
-    posts: [], restricted_count: 0, violation_count: 0, blocked_until: null,
+    posts: [], restricted_count: 0, private_count: 0, violation_count: 0, blocked_until: null,
     restriction_policy: { threshold: 0, window_days: 0, duration_days: 0 },
 };
 
@@ -94,10 +94,11 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
     const onCheckCompleted = useCallback(() => setNewPostsAvailable(true), []);
     const initialChecks = !isGuest && postChecks ? postChecks : emptyChecks;
     const { postChecks: checks, refreshCheckFeed } = usePostCheckFeed(initialChecks, onCheckCompleted);
-    const restricted = feedTab === 'restricted';
-    const visibleChecking = checks.posts.filter(post => restricted ? post.status === 'restricted'
-        : (feedTab === 'all' || feedTab === 'mine') && activeTopic === 'All' && !search && post.status !== 'restricted');
-    const hrefFor = (tab: FeedScope) => `/community?${new URLSearchParams({ tab, ...(tab !== 'restricted' && activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(tab !== 'restricted' && search ? { search } : {}) })}`;
+    const privateTab = feedTab === 'private';
+    const visibleChecking = checks.posts.filter(post => privateTab
+        ? true
+        : (feedTab === 'all' || feedTab === 'mine') && activeTopic === 'All' && !search && post.status !== 'restricted' && post.status !== 'rejected');
+    const hrefFor = (tab: FeedScope) => `/community?${new URLSearchParams({ tab, ...(tab !== 'private' && activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(tab !== 'private' && search ? { search } : {}) })}`;
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -125,11 +126,11 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                     <div className="pm-feed-main-col">
                         {!isGuest && <div className="pm-dash-feed-sticky-controls pm-community-sticky-tabs">
                             <div className="pm-dash-feed-tabs">
-                                <FeedScopeTabs active={feedTab} counts={{ ...counts, restricted: checks.restricted_count }} showRestricted hrefFor={hrefFor} />
+                                <FeedScopeTabs active={feedTab} counts={{ ...counts, private: checks.private_count }} showPrivate hrefFor={hrefFor} />
                             </div>
                         </div>}
                         {/* Search is for published discussions, not the private moderation list. */}
-                        {!restricted && <div className="pm-feed-toolbar">
+                        {!privateTab && <div className="pm-feed-toolbar">
                             <form className="pm-feed-search-wrap" role="search" onSubmit={handleSearchSubmit}>
                                 <label className="sr-only" htmlFor="pm-community-search">Search discussions or topics</label>
                                 <input
@@ -161,19 +162,20 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
 
                         {!isGuest && memberShell && postChecks && (
                             <CommunityComposer key={memberShell.member.id} member={memberShell} postChecks={checks}
-                                flashStatus={flashStatus} restricted={restricted} />
+                                flashStatus={flashStatus} privateTab={privateTab} />
                         )}
 
-                        {!isGuest && !restricted && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
+                        {!isGuest && !privateTab && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
                             router.reload({ only: ['posts', 'feedScopeCounts', 'postChecks', 'flashStatus'], onSuccess: () => setNewPostsAvailable(false) });
                         }}>Refresh discussions</button></div>}
                         {!isGuest && memberShell && visibleChecking.length > 0 && <div className="pm-dash-posts pm-community-post-checks">
                             {visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
                                 owner={memberShell.member} blockedUntil={checks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
                         </div>}
-                        {restricted && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>No restricted posts to review.</p><Link href={hrefFor('all')} className="pm-button pm-button-sm">View all discussions</Link></div>}
+                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>No private posts yet. Posts waiting for review or retry will appear here.</p><Link href={hrefFor('all')} className="pm-button pm-button-sm">View all discussions</Link></div>}
+                        {privateTab && <PrivatePostPagination checks={checks} href={hrefFor('private')}/>}
                         {/* Server-hydrated, measured sliding window. */}
-                        {!restricted && (feed.items.length ? (
+                        {!privateTab && (feed.items.length ? (
                             <VirtualizedFeed items={feed.items} onNearEnd={feed.loadMore}
                                 className="pm-feed-posts-list" enabled={virtualFeedEnabled}
                                 renderItem={post => <>
@@ -206,7 +208,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                         ) : visibleChecking.length === 0 ? (
                             <div className="pm-panel pm-empty"><p>{feedTab === 'saved' ? 'No saved posts yet. Use Save on a discussion to find it here.' : feedTab === 'hidden' ? 'No hidden posts. Posts you hide will appear here until you unhide them.' : 'No discussions found in this topic. Try another search or category.'}</p></div>
                         ) : null)}
-                        {!restricted && (feed.hasMore || feed.loading || feed.error) && (
+                        {!privateTab && (feed.hasMore || feed.loading || feed.error) && (
                             <div className="pm-load-more-center" aria-live="polite">
                                 {feed.error ? (
                                     <button type="button" className="pm-btn-load-more" onClick={feed.retry}>
@@ -319,20 +321,20 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
 }
 
 /** Reuse the homepage composer and retain the existing posting restriction policy. */
-function CommunityComposer({ member, postChecks, flashStatus, restricted }: {
+function CommunityComposer({ member, postChecks, flashStatus, privateTab }: {
     member: DashboardShellData;
     postChecks: PostCheckFeedData;
     flashStatus?: string | null;
-    restricted: boolean;
+    privateTab: boolean;
 }) {
     const blocked = Boolean(postChecks.blocked_until && new Date(postChecks.blocked_until).getTime() > Date.now());
     const policy = postChecks.restriction_policy;
 
     return <>
         {flashStatus && <p role="status" className="pm-dashboard-flash">{flashStatus}</p>}
-        {!restricted && <DashboardComposer name={member.member.name} plan={member.plan} demo={member.isDemo}
+        {!privateTab && <DashboardComposer name={member.member.name} plan={member.plan} demo={member.isDemo}
             blockedUntil={postChecks.blocked_until} returnTo="community" />}
-        {(restricted || blocked) && <div className="pm-post-check-policy" role="status"><AlertTriangle size={22} aria-hidden="true"/><div>
+        {(blocked || (privateTab && postChecks.restricted_count > 0)) && <div className="pm-post-check-policy" role="status"><AlertTriangle size={22} aria-hidden="true"/><div>
             <strong>{blocked ? 'Your community posting is temporarily restricted' : 'Posting restriction policy'}</strong>
             <p>{policy.threshold} confirmed violations within {policy.window_days} days trigger a {policy.duration_days}-day posting restriction.</p>
             <small>Confirmed violations in the last {policy.window_days} days: {postChecks.violation_count}.</small>

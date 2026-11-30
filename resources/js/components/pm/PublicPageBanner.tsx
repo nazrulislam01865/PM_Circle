@@ -8,6 +8,10 @@ export type PublicPageBannerData = {
     currentLabel?: string;
     titleId?: string;
     homeHref?: string;
+    eyebrow?: string;
+    actions?: ReactNode;
+    aside?: ReactNode;
+    showBreadcrumb?: boolean;
 };
 
 export const PublicPageBannerContext = createContext(false);
@@ -19,16 +23,21 @@ export function LegacyPageHeading({ children }: { children: ReactNode }) {
 }
 
 /** The approved Browse Exam Simulators banner, shared by public content pages. */
-export function PublicPageBanner({ title, description, parents = [], currentLabel, titleId = 'pm-public-page-title', homeHref = '/' }: PublicPageBannerData) {
+export function PublicPageBanner({ title, description, parents = [], currentLabel, titleId = 'pm-public-page-title', homeHref = '/', eyebrow, actions, aside, showBreadcrumb = true }: PublicPageBannerData) {
+    const heading = <>
+        {eyebrow && <p className="pm-public-banner-eyebrow">{eyebrow}</p>}
+        <h1 id={titleId}>{title}</h1>
+        {description && <p>{description}</p>}
+        {actions && <div className="pm-public-banner-actions">{actions}</div>}
+    </>;
     return <section className="pm-sim-banner pm-public-page-banner" aria-labelledby={titleId}>
         <div className="pm-v2-container">
-            <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb">
+            {showBreadcrumb && <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb">
                 <Link href={homeHref}>Home</Link>
                 {parents.map(parent => <span className="pm-public-breadcrumb-parent" key={parent.href}><span aria-hidden="true">/</span><Link href={parent.href}>{parent.label}</Link></span>)}
                 <span aria-hidden="true">/</span><span aria-current="page">{currentLabel ?? title}</span>
-            </nav>
-            <h1 id={titleId}>{title}</h1>
-            {description && <p>{description}</p>}
+            </nav>}
+            {aside ? <div className="pm-public-banner-split"><div>{heading}</div><div>{aside}</div></div> : heading}
         </div>
     </section>;
 }

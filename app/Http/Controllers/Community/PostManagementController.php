@@ -134,7 +134,8 @@ private function updateLegacy(UpdatePostRequest $request, Post $post): RedirectR
     {
         $viewer = $request->user();
         abort_unless($viewer && $viewer->onboarding_step >= 3, 403);
-        return response()->json($feed->forMember($viewer->id))
+        $data = $request->validate(['before' => ['nullable', 'integer', 'min:1']]);
+        return response()->json($feed->forMember($viewer->id, isset($data['before']) ? (int) $data['before'] : null))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -211,8 +212,8 @@ private function updateLegacy(UpdatePostRequest $request, Post $post): RedirectR
 
     public function destroy(Request $request, Post $post): RedirectResponse|JsonResponse
     {
-        $this->own($request, $post);
-        $post->delete(); // Soft-delete: preserve audit evidence and avoid orphaned relations.
+        abort_unless($post->author_id === $request->user()->id, 403);
+        app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($post, (int) $request->user()->id);
 
         return $request->expectsJson()
             ? response()->json(['deleted' => true])
@@ -257,6 +258,8 @@ private function updateLegacy(UpdatePostRequest $request, Post $post): RedirectR
             'details' => ['nullable', 'string', 'max:1000'],
         ]);
         DB::transaction(function () use ($request, $post, $data): void {
+            $locked = Post::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $this->visible($request, $locked);
             DB::table('post_reports')->insertOrIgnore([
                 'post_id' => $post->id, 'reporter_id' => $request->user()->id,
                 'reason' => $data['reason'], 'details' => $data['details'] ?? null,

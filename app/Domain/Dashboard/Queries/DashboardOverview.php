@@ -39,7 +39,7 @@ final class DashboardOverview
     public function feed(User $user, string $tab, ?FeedQuery $feed = null): array
     {
         $feed ??= app(FeedQuery::class);
-        $page = $feed->page($tab, 'All', null, $user, null, true);
+        $page = $tab === 'private' ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false] : $feed->page($tab, 'All', null, $user, null, true);
         return [
             'posts' => $feed->dashboardPosts($page['data']),
             'feedPage' => ['next_cursor' => $page['next_cursor'], 'previous_cursor' => $page['previous_cursor'], 'has_more' => $page['has_more']],
@@ -47,9 +47,9 @@ final class DashboardOverview
         ];
     }
 
-    public function checks(User $user): array
+    public function checks(User $user, ?int $before = null): array
     {
-        return app(PostCheckFeed::class)->forMember($user->id);
+        return app(PostCheckFeed::class)->forMember($user->id, $before);
     }
 
     public function scopeCounts(User $user): array
@@ -71,17 +71,17 @@ final class DashboardOverview
     }
 
     /** Compatibility path for phased rollout and existing callers. */
-    public function forMember(User $user, ?string $previewPlan = null, string $feedTab = 'all', ?FeedQuery $feed = null): array
+    public function forMember(User $user, ?string $previewPlan = null, string $feedTab = 'all', ?FeedQuery $feed = null, ?int $privateBefore = null): array
     {
         $actualPlan = app(CurrentMemberPlan::class)->code($user);
-        $checks = $this->checks($user);
+        $checks = $this->checks($user, $privateBefore);
         return ['dashboard' => [
             ...$this->identity($user, $previewPlan, $actualPlan),
             ...$this->feed($user, $feedTab, $feed),
             ...$this->statistics($user, $actualPlan),
             'planUsage' => $this->planUsage($user, $actualPlan),
             'postChecks' => $checks,
-            'feedScopeCounts' => [...$this->scopeCounts($user), 'restricted' => $checks['restricted_count']],
+            'feedScopeCounts' => [...$this->scopeCounts($user), 'private' => $checks['private_count']],
         ]];
     }
 }

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Bell, ChevronRight } from 'lucide-react';
+import { Bell, ChevronRight, Trash2, MessageCircle } from 'lucide-react';
 import { useNotificationCenter, type Notification } from './NotificationCenter';
 
 function safeUrl(value: string): string {
@@ -12,19 +12,20 @@ export function NotificationItem({ item, onSelect }: { item: Notification; onSel
     const settings = auth?.user?.settings;
     return <Link href={safeUrl(item.url)} className={`pm-notification-item${item.read_at ? '' : ' is-unread'}`}
         onClick={() => { void markRead(item.id); onSelect?.(); }}>
-        <span className="pm-notification-icon" aria-hidden="true"><Bell size={17}/></span>
-        <span className="pm-notification-copy"><span>{item.message}</span><small>{new Date(item.created_at).toLocaleString(settings?.notification_locale ?? 'en-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: settings?.notification_timezone ?? 'Asia/Dhaka', hour12: settings?.notification_clock !== '24-hour' })}</small></span>
+        <span className="pm-notification-icon" aria-hidden="true">{item.type === 'report_removed' ? <Trash2 size={19}/> : item.type === 'report_kept' ? <MessageCircle size={19}/> : <Bell size={17}/>}</span>
+        <span className="pm-notification-copy">{item.title && <strong>{item.title}</strong>}<span>{item.message}</span><small>{new Date(item.created_at).toLocaleString(settings?.notification_locale ?? 'en-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: settings?.notification_timezone ?? 'Asia/Dhaka', hour12: settings?.notification_clock !== '24-hour' })}</small></span>
         {!item.read_at && <span className="pm-notification-unread-dot" aria-label="Unread"/>}
         <ChevronRight size={16} aria-hidden="true"/>
     </Link>;
 }
 
-export function NotificationList({ compact = false, onSelect }: { compact?: boolean; onSelect?: () => void }) {
+export function NotificationList({ compact = false, onSelect, unreadOnly = false }: { compact?: boolean; onSelect?: () => void; unreadOnly?: boolean }) {
     const { items, loading, error, hasMore, loadMore, refresh } = useNotificationCenter();
-    const displayed = compact ? items.slice(0, 5) : items;
+    const filtered = unreadOnly ? items.filter(item => !item.read_at) : items;
+    const displayed = compact ? filtered.slice(0, 5) : filtered;
     if (loading && !items.length) return <p className="pm-notification-message" role="status">Loading notifications…</p>;
     if (error && !displayed.length) return <div className="pm-notification-message" role="alert">Notifications are temporarily unavailable. <button type="button" onClick={() => void refresh()}>Try again</button></div>;
-    if (!displayed.length) return <p className="pm-notification-message">No notifications yet. New activity will appear here.</p>;
+    if (!displayed.length && !hasMore) return <p className="pm-notification-message">{unreadOnly ? "No unread notifications." : "No notifications yet. New activity will appear here."}</p>;
     return <div className="pm-notification-list">
         {displayed.map(item => <NotificationItem key={item.id} item={item} onSelect={onSelect}/>)}
         {!compact && hasMore && <button type="button" className="pm-notification-more" onClick={() => void loadMore()}>Load older notifications</button>}

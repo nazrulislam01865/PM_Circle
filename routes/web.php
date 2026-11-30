@@ -70,6 +70,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::post('/support-requests/{ticket}', [\App\Http\Controllers\Account\SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1')->name('support.reply');
     Route::get('/support-requests/{ticket}/screenshot', [\App\Http\Controllers\Account\SupportController::class, 'screenshot'])->whereNumber('ticket')->name('support.screenshot');
 
+    Route::get('/audit-log', \App\Http\Controllers\Admin\ActivityAuditController::class)->name('audit-log.index');
     Route::get('/post-reports', [PostModerationController::class, 'index'])->name('post-reports.index');
     Route::get('/reaction-icons', [ReactionIconController::class, 'index'])->name('reaction-icons.index');
     Route::post('/reaction-icons', [ReactionIconController::class, 'create'])->middleware('throttle:10,1')->name('reaction-icons.create');
@@ -80,6 +81,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/post-reviews/{post}/media', [PostModerationController::class, 'reviewPostMedia'])->middleware('throttle:60,1')->name('post-reviews.media');
     Route::post('/comment-reviews/{comment}', [PostModerationController::class, 'reviewComment'])->middleware('throttle:30,1')->name('comment-reviews.update');
     Route::get('/comment-reviews/{comment}/media', [PostModerationController::class, 'reviewCommentMedia'])->middleware('throttle:60,1')->name('comment-reviews.media');
+    Route::get('/post-reports/{report}/media', [PostModerationController::class, 'reportMedia'])->middleware('throttle:60,1')->whereNumber('report')->name('post-reports.media');
     Route::patch('/post-reports/{report}', [PostModerationController::class, 'update'])->middleware('throttle:30,1')->whereNumber('report')->name('post-reports.update');
     Route::get('/achievements', [\App\Http\Controllers\Admin\AchievementBadgeController::class, 'index'])->name('achievements.index');
     Route::post('/achievements/badges/{badge?}', [\App\Http\Controllers\Admin\AchievementBadgeController::class, 'save'])->middleware('throttle:20,1')->name('achievements.save');
@@ -171,8 +173,10 @@ Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesControlle
 Route::get('/pm-trends/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')->name('pm-trends.show');
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
+Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
 Route::get('/community', [PostController::class, 'index'])->name('community.index');
-Route::get('/community/feed-page', [PostController::class, 'feedPage'])->middleware(['throttle:90,1', \App\Http\Middleware\FeedPerformanceTiming::class])->name('community.feed-page');
+// Numeric throttles use explicit prefixes so background reads do not consume write quotas.
+Route::get('/community/feed-page', [PostController::class, 'feedPage'])->middleware(['throttle:90,1,community-feed-read:', \App\Http\Middleware\FeedPerformanceTiming::class])->name('community.feed-page');
 Route::get('/learning', [LearningController::class, 'index'])->name('learning.index');
 Route::get('/learning/courses/{course}', [DemoCourseController::class, 'show'])->name('learning.courses.show');
 Route::get('/learning/my-learning', [\App\Http\Controllers\Learning\CourseLearningController::class, 'index'])->name('learning.my-learning');
@@ -185,15 +189,15 @@ Route::get('/posts/{post}/check-media/{filename}', [PostController::class, 'chec
 Route::get('/posts/{post}/media/{filename}', [PostController::class, 'privateMedia'])->where('filename', '[a-zA-Z0-9._-]+')->name('posts.private-media');
 // Exact private review endpoint must precede the public /posts/{post} binding.
 Route::get('/posts/check-feed', [PostManagementController::class, 'checkFeed'])
-    ->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:30,1'])->name('posts.check-feed');
+    ->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:30,1,community-post-check-read:'])->name('posts.check-feed');
 Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
-Route::get('/posts/{post}/reactions/users', [PostInteractionController::class, 'reactionUsers'])->middleware('throttle:60,1')->name('posts.reactions.users');
-Route::get('/posts/{post}/comments/preview', [PostInteractionController::class, 'previewComments'])->middleware('throttle:60,1')->name('posts.comments.preview');
-Route::get('/posts/{post}/comments/{comment}/check-status', [PostInteractionController::class, 'commentCheckStatus'])->middleware(['auth', 'pm.member', 'throttle:60,1'])->name('posts.comments.check-status');
-Route::post('/posts/{post}/comments/{comment}/recheck', [PostInteractionController::class, 'recheckComment'])->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:6,1'])->name('posts.comments.recheck');
-Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1')->name('posts.comments.replies');
+Route::get('/posts/{post}/reactions/users', [PostInteractionController::class, 'reactionUsers'])->middleware('throttle:60,1,community-reaction-roster:')->name('posts.reactions.users');
+Route::get('/posts/{post}/comments/preview', [PostInteractionController::class, 'previewComments'])->middleware('throttle:60,1,community-comment-read:')->name('posts.comments.preview');
+Route::get('/posts/{post}/comments/{comment}/check-status', [PostInteractionController::class, 'commentCheckStatus'])->middleware(['auth', 'pm.member', 'throttle:60,1,community-comment-check-read:'])->name('posts.comments.check-status');
+Route::post('/posts/{post}/comments/{comment}/recheck', [PostInteractionController::class, 'recheckComment'])->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:6,1,community-comment-recheck:'])->name('posts.comments.recheck');
+Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1,community-comment-read:')->name('posts.comments.replies');
 Route::get('/posts/{post}/comments/{comment}/media/{filename}', [PostInteractionController::class, 'commentMedia'])
-    ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1')->name('posts.comments.media');
+    ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->name('posts.comments.media');
 Route::get('/daily-challenge', [ScenarioController::class, 'index'])->name('scenarios.index');
 Route::get('/scenarios/{scenario:slug}', [ScenarioController::class, 'show'])->name('scenarios.show');
 Route::redirect('/join/step/1', '/register')->name('join.account');
@@ -257,8 +261,8 @@ Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
     Route::get('/dashboard/features/{feature}', AccountFeatureController::class)->name('dashboard.features');
 });
 
-// Authenticated, member-scoped notification feed and read-state operations.
-Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60,1'])
+// Authenticated, member-scoped notifications have their own rate-limit bucket.
+Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60,1,member-notifications:'])
     ->prefix('notifications')->name('notifications.')->group(function (): void {
         $controller = \App\Http\Controllers\Account\NotificationController::class;
         Route::get('/feed', [$controller, 'index'])->name('feed');
@@ -310,12 +314,13 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::post('/learning/courses/{course}/lessons/{lesson}/complete', [\App\Http\Controllers\Learning\CourseLearningController::class, 'complete'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.complete');
     Route::post('/learning/courses/{course}/lessons/{lesson}/notes', [\App\Http\Controllers\Learning\CourseLearningController::class, 'notes'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.notes');
     Route::post('/learning/courses/{course}/lessons/{lesson}/check', [\App\Http\Controllers\Learning\CourseLearningController::class, 'check'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.check');
+    Route::post('/learning/courses/{course}/lessons/{lesson}/interact', [\App\Http\Controllers\Learning\CourseLearningController::class, 'interact'])->whereNumber('lesson')->middleware('throttle:course-lesson-interaction')->name('learning.courses.lesson.interact');
     Route::post('/dashboard/learning/courses/{course}/enroll', [DemoCourseController::class, 'enroll'])->middleware('throttle:20,1')->name('dashboard.learning.courses.enroll');
     Route::get('/dashboard/daily-challenge', [ScenarioController::class, 'index'])->name('dashboard.scenarios.index');
     Route::get('/dashboard/daily-challenge/{scenario:slug}', [ScenarioController::class, 'show'])->name('dashboard.scenarios.show');
     Route::get('/activity-log', [\App\Http\Controllers\Account\ActivityLogController::class, 'index'])->name('activity-log.index');
-    Route::get('/activity-log/entries', [\App\Http\Controllers\Account\ActivityLogController::class, 'entries'])->middleware('throttle:30,1')->name('activity-log.entries');
-    Route::delete('/activity-log/history', [\App\Http\Controllers\Account\ActivityLogController::class, 'clear'])->middleware('throttle:5,1')->name('activity-log.clear');
+    Route::get('/activity-log/entries', [\App\Http\Controllers\Account\ActivityLogController::class, 'entries'])->middleware('throttle:30,1,member-activity-entries:')->name('activity-log.entries');
+    Route::delete('/activity-log/history', [\App\Http\Controllers\Account\ActivityLogController::class, 'clear'])->middleware('throttle:5,1,member-activity-clear:')->name('activity-log.clear');
     Route::get('/saved-posts', SavedPostsController::class)->name('saved-posts.index');
     Route::get('/saved-courses', [DemoCourseController::class, 'saved'])->name('saved-courses.index');
     Route::post('/members/{member}/follow', [MemberDirectoryController::class, 'follow'])->middleware('throttle:30,1')->whereNumber('member')->name('members.follow');
@@ -352,22 +357,24 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::post('/learning/{path}/modules/{module}/activities/{activity}/check', [LearningController::class, 'check'])->middleware('throttle:30,1')->name('learning.check');
     Route::post('/learning/{path}/modules/{module}/activities/{activity}/complete', [LearningController::class, 'complete'])->middleware('throttle:30,1')->name('learning.complete');
 
-    Route::post('/posts/{post}/recheck', [PostManagementController::class, 'recheck'])->middleware('throttle:5,1')->name('posts.recheck');
-    Route::post('/posts/{post}/repost', [PostManagementController::class, 'repost'])->middleware('throttle:10,1')->name('posts.repost');
-    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1')->name('posts.store');
-    Route::patch('/posts/{post}', [PostManagementController::class, 'update'])->middleware('throttle:20,1')->name('posts.update');
-    Route::delete('/posts/{post}', [PostManagementController::class, 'destroy'])->middleware('throttle:20,1')->name('posts.destroy');
-    Route::post('/posts/{post}/mute', [PostManagementController::class, 'mute'])->middleware('throttle:30,1')->name('posts.mute');
-    Route::post('/posts/{post}/hide', [PostManagementController::class, 'hide'])->middleware('throttle:30,1')->name('posts.hide');
-    Route::delete('/posts/{post}/hide', [PostManagementController::class, 'unhide'])->middleware('throttle:30,1')->name('posts.unhide');
-    Route::post('/posts/{post}/report', [PostManagementController::class, 'report'])->middleware('throttle:10,1')->name('posts.report');
-    Route::post('/posts/{post}/poll-votes', [PostPollController::class, 'vote'])->middleware('throttle:30,1')->name('posts.poll-vote');
-    Route::post('/posts/{post}/comments', [PostInteractionController::class, 'comment'])->middleware('throttle:20,1')->name('posts.comments');
-    Route::post('/posts/{post}/comments/{comment}/like', [PostInteractionController::class, 'toggleCommentLike'])->middleware('throttle:60,1')->name('comments.like');
-    Route::post('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'reactToComment'])->middleware('throttle:60,1')->name('comments.reactions');
-    Route::delete('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'unreactToComment'])->middleware('throttle:60,1')->name('comments.reactions.remove');
-    Route::post('/posts/{post}/reactions', [PostInteractionController::class, 'react'])->middleware('throttle:60,1')->name('posts.reactions');
-    Route::delete('/posts/{post}/reactions', [PostInteractionController::class, 'unreact'])->middleware('throttle:60,1')->name('posts.reactions.remove');
+    Route::post('/posts/{post}/recheck', [PostManagementController::class, 'recheck'])->middleware('throttle:5,1,community-post-recheck:')->name('posts.recheck');
+    Route::post('/posts/{post}/repost', [PostManagementController::class, 'repost'])->middleware('throttle:10,1,community-post-submit:')->name('posts.repost');
+    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1,community-post-submit:')->name('posts.store');
+    Route::patch('/posts/{post}', [PostManagementController::class, 'update'])->middleware('throttle:20,1,community-post-edit:')->name('posts.update');
+    Route::delete('/posts/{post}', [PostManagementController::class, 'destroy'])->middleware('throttle:20,1,community-post-delete:')->name('posts.destroy');
+    Route::post('/posts/{post}/mute', [PostManagementController::class, 'mute'])->middleware('throttle:30,1,community-post-mute:')->name('posts.mute');
+    Route::post('/posts/{post}/hide', [PostManagementController::class, 'hide'])->middleware('throttle:30,1,community-post-hide:')->name('posts.hide');
+    Route::delete('/posts/{post}/hide', [PostManagementController::class, 'unhide'])->middleware('throttle:30,1,community-post-hide:')->name('posts.unhide');
+    Route::post('/posts/{post}/report', [PostManagementController::class, 'report'])->middleware('throttle:10,1,community-report:')->name('posts.report');
+    Route::post('/posts/{post}/poll-votes', [PostPollController::class, 'vote'])->middleware('throttle:30,1,community-poll-vote:')->name('posts.poll-vote');
+    Route::post('/posts/{post}/comments', [PostInteractionController::class, 'comment'])->middleware('throttle:20,1,community-comment-write:')->name('posts.comments');
+    Route::post('/posts/{post}/comments/{comment}/report', [PostInteractionController::class, 'reportComment'])->middleware('throttle:10,1,community-report:')->name('comments.report');
+    Route::delete('/posts/{post}/comments/{comment}', [PostInteractionController::class, 'destroyComment'])->middleware('throttle:20,1,community-comment-delete:')->name('comments.destroy');
+    Route::post('/posts/{post}/comments/{comment}/like', [PostInteractionController::class, 'toggleCommentLike'])->middleware('throttle:60,1,community-comment-reaction:')->name('comments.like');
+    Route::post('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'reactToComment'])->middleware('throttle:60,1,community-comment-reaction:')->name('comments.reactions');
+    Route::delete('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'unreactToComment'])->middleware('throttle:60,1,community-comment-reaction:')->name('comments.reactions.remove');
+    Route::post('/posts/{post}/reactions', [PostInteractionController::class, 'react'])->middleware('throttle:60,1,community-post-reaction:')->name('posts.reactions');
+    Route::delete('/posts/{post}/reactions', [PostInteractionController::class, 'unreact'])->middleware('throttle:60,1,community-post-reaction:')->name('posts.reactions.remove');
     Route::post('/posts/{post}/save', [PostInteractionController::class, 'save'])->name('posts.save');
     Route::delete('/posts/{post}/save', [PostInteractionController::class, 'unsave'])->name('posts.unsave');
     Route::post('/scenarios/{scenario}/responses', [ScenarioController::class, 'respond'])->middleware('throttle:10,1')->name('scenarios.responses');

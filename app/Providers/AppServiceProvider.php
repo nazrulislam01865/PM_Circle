@@ -48,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Keep demo membership switching independent of unrelated member requests.
         RateLimiter::for('course-lesson-write', fn (Request $request) => Limit::perMinute(30)->by('course-lesson:'.$request->user()->getAuthIdentifier()));
+        RateLimiter::for('course-lesson-interaction', fn (Request $request) => Limit::perMinute(in_array($request->input('action'), ['comment', 'review', 'retry'], true) ? 8 : 60)->by('lesson-interaction:'.(in_array($request->input('action'), ['comment', 'review', 'retry'], true) ? 'contribution:' : 'practice:').$request->user()->getAuthIdentifier()));
 
         RateLimiter::for('support-submit', fn ($request) => Limit::perMinute(5)->by('support-submit:'.$request->user()->getAuthIdentifier()));
 

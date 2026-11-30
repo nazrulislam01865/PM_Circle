@@ -84,7 +84,7 @@ final class CheckCommunityPost implements ShouldQueue
             DB::table('post_check_runs')->where('id', $run->id)->update([
                 'status' => 'failed', 'error_code' => mb_substr($exception->getMessage(), 0, 40), 'updated_at' => now(),
             ]);
-            if (in_array($exception->getMessage(), ['POST_CHECK_OUTCOME_UNKNOWN', 'PROVIDER_STATUS_UNKNOWN', 'POST_CHECK_INVALID_RESULT', 'POST_CHECK_REVIEW_INCOMPLETE'], true)) { $this->fail($exception); return; }
+            if (in_array($exception->getMessage(), ['POST_CHECK_KEY_DENIED', 'POST_CHECK_MODERATION_DENIED', 'POST_CHECK_NOT_CONFIGURED', 'POST_CHECK_OUTCOME_UNKNOWN', 'PROVIDER_STATUS_UNKNOWN', 'POST_CHECK_INVALID_RESULT', 'POST_CHECK_REVIEW_INCOMPLETE'], true)) { if ($this->job) $this->fail($exception); else $this->failed($exception); return; }
             throw $exception;
         }
     }

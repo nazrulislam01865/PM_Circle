@@ -43,7 +43,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
     if (course) {
         const title = text(field(props.course, 'title'), 'Course details');
         const detail = { label: title, href: `/learning/courses/${course[1]}` };
-        if (course[2] === 'lessons') return trail(learn, myLearning, detail, current(text(field(props.lesson, 'title'), 'Lesson')));
+        if (course[2] === 'lessons') return props.canRead === true ? [myLearning, current(title)] : trail(learn, myLearning, detail, current(text(field(props.lesson, 'title'), 'Lesson')));
         if (course[2] === 'practice') return trail(learn, browse, detail, current(course[3] ? 'Practice result' : 'Course practice'));
         return trail(learn, browse, detail);
     }

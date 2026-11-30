@@ -88,7 +88,7 @@ final class AdminDashboardOverview
         $pendingPosts = DB::table('posts')->where('status', 'pending_review')->whereNull('deleted_at')->count();
         $pendingComments = DB::table('comments')->where('check_status', 'pending_review')->whereNull('deleted_at')->count();
         $pending = [];
-        foreach ([['title' => 'Review reported posts', 'count' => $pendingReports, 'severity' => 'high'],
+        foreach ([['title' => 'Review reported content', 'count' => $pendingReports, 'severity' => 'high'],
             ['title' => 'Review pending posts', 'count' => $pendingPosts, 'severity' => 'medium'],
             ['title' => 'Review pending comments', 'count' => $pendingComments, 'severity' => 'medium']] as $item) {
             if ($item['count'] > 0) {
@@ -196,7 +196,7 @@ final class AdminDashboardOverview
         $reports = DB::table('post_reports')->whereNotNull('reviewed_at')->orderByDesc('reviewed_at')->limit(3)
             ->get(['reviewed_at', 'status']);
         foreach ($reports as $item) {
-            $events[] = ['title' => 'Post report '.($item->status === 'dismissed' ? 'dismissed' : 'reviewed'),
+            $events[] = ['title' => 'Content report '.($item->status === 'dismissed' ? 'dismissed' : 'reviewed'),
                 'detail' => 'Community moderation', 'at' => $item->reviewed_at,
                 'href' => '/admin/post-reports', 'kind' => 'moderation'];
         }

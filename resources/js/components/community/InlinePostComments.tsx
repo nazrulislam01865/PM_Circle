@@ -1,3 +1,4 @@
+import { ContentActionMenu } from './ContentActionMenu';
 import { PostAuthorLink } from './PostAuthorLinks';
 import { CommunityResponsiveImage } from './CommunityResponsiveImage';
 import { Link, usePage } from '@inertiajs/react';
@@ -16,13 +17,15 @@ const elapsedLabel = (createdAt: string) => {
     return minutes < 60 ? `${minutes}m` : minutes < 1440 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
 };
 
-function CommentEntry({ comment, postId, rootId, nested = false, canInteract, onJoin, activeReply, onToggleReply, onCreatedReply, viewer }: {
+function CommentEntry({ comment, postId, rootId, nested = false, canInteract, onJoin, activeReply, onToggleReply, onCreatedReply, onDeleted, viewer }: {
     comment: SavedComment; postId: number; rootId: number; nested?: boolean;
     canInteract: boolean; onJoin: RequestToJoin;
     activeReply: number | null; onToggleReply: (id: number) => void;
     onCreatedReply: (rootId: number, reply: SavedComment) => void;
+    onDeleted: (id: number, count?: number) => void;
     viewer: { name: string; avatar_path?: string | null };
 }) {
+    const [deleted, setDeleted] = useState(false);
     const [expanded, setExpanded] = useState(false);
     const [initialServerReplies] = useState(() => comment.replies);
     const [moreReplies, setMoreReplies] = useState<SavedComment[]>([]);
@@ -58,10 +61,11 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
             if (!request.signal.aborted) setLoadingReplies(false);
         }
     };
+    if (deleted) return null;
     return <div className={`pm-inline-comment-item${nested ? ' pm-inline-comment-item--nested' : ''}`}>
         <PostAuthorLink href={comment.author.profile_url} name={comment.author.name} avatar><Avatar name={comment.author.name} src={comment.author.avatar_path} size={nested ? 32 : 36}/></PostAuthorLink>
         <div className="pm-inline-comment-content">
-            <div className="pm-inline-comment-author"><strong><PostAuthorLink href={comment.author.profile_url} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong><span>{elapsedLabel(comment.created_at)}</span></div>
+            <div className="pm-inline-comment-author"><strong><PostAuthorLink href={comment.author.profile_url} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong><span>{elapsedLabel(comment.created_at)}</span>{canInteract && <ContentActionMenu endpoint={`/posts/${postId}/comments/${comment.id}`} kind="comment" isOwner={Boolean(comment.viewer_is_author)} onDeleted={count => { setDeleted(true); onDeleted(comment.id, count); }}/>}</div>
             {comment.body && <p className="pm-inline-comment-text">{comment.body}</p>}
             {comment.media_url && <CommunityResponsiveImage className="pm-comment-attachment" src={comment.media_url} alt="Comment attachment" sizes="(max-width: 640px) 85vw, 480px"/>}
             <div className="pm-inline-comment-actions">
@@ -81,7 +85,7 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
                 </button>
                 {expanded && displayedReplies.map(reply => <CommentEntry key={reply.id} comment={reply} postId={postId}
                     rootId={rootId} nested viewer={viewer} canInteract={canInteract} onJoin={onJoin}
-                    activeReply={activeReply} onToggleReply={onToggleReply} onCreatedReply={onCreatedReply}/>)}
+                    activeReply={activeReply} onToggleReply={onToggleReply} onCreatedReply={onCreatedReply} onDeleted={onDeleted}/>)}
                 {expanded && hasMoreReplies && <button type="button" className="pm-inline-comment-replies-toggle" disabled={loadingReplies} onClick={() => { void loadMoreReplies(); }}>{loadingReplies ? 'Loading replies...' : 'Load more replies'}</button>}
                 {expanded && replyError && <p role="alert">{replyError}</p>}
             </div>}
@@ -135,7 +139,7 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
             {comments.map(comment => <CommentEntry key={`${sort}-${comment.id}`} comment={comment} postId={postId} rootId={comment.id}
                 viewer={viewer} canInteract={canInteract} onJoin={onJoin} activeReply={activeReply}
                 onToggleReply={id => setActiveReply(previous => previous === id ? null : id)}
-                onCreatedReply={addReply}/>)}
+                onCreatedReply={addReply} onDeleted={(id, count) => { setComments(previous => previous.filter(item => item.id !== id).map(item => ({ ...item, replies: item.replies.filter(reply => reply.id !== id) }))); onPosted(count); }}/>)}
         </div>}
         {hasMore && <Link className="pm-inline-comments-more" href={`/posts/${postId}#post-comments`}>View all comments</Link>}
     </section>;

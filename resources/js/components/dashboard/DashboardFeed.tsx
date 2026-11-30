@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { AlertCircle, Heart } from 'lucide-react';
-import { PostCheckCard, type PostCheckPreview } from '@/components/community/PostCheckCard';
+import { PostCheckCard, PrivatePostPagination, type PostCheckPreview } from '@/components/community/PostCheckCard';
 import { PostCard, type PostPreview } from '@/components/community/PostCard';
 import { FeedScopeTabs } from '@/components/community/FeedScopeTabs';
 import type { DashboardFeedProps, DashboardPost, DashboardTab } from '@/types/dashboard';
@@ -49,22 +49,23 @@ export function DashboardFeed({ dashboard, progressive = false, submittingPost =
         else router.reload({ only: ['dashboard'] });
     }, [progressive]);
     const { postChecks, refreshCheckFeed } = usePostCheckFeed(dashboard.postChecks, onCheckCompleted);
-    const restricted = dashboard.feedTab === 'restricted';
+    const privateTab = dashboard.feedTab === 'private';
     const blocked = Boolean(postChecks.blocked_until && new Date(postChecks.blocked_until).getTime() > Date.now());
     const restrictionPolicy = postChecks.restriction_policy;
-    const ownPending = postChecks.posts.filter(post => restricted ? post.status === 'restricted'
-        : (dashboard.feedTab === 'all' || dashboard.feedTab === 'mine') && post.status !== 'restricted');
-    const visibleChecking = submittingPost && !restricted ? [submittingPost, ...ownPending] : ownPending;
-    const visibleCounts = { ...counts, restricted: postChecks.restricted_count };
+    const ownPending = postChecks.posts.filter(post => privateTab
+        ? true
+        : (dashboard.feedTab === 'all' || dashboard.feedTab === 'mine') && post.status !== 'restricted' && post.status !== 'rejected');
+    const visibleChecking = submittingPost && !privateTab ? [submittingPost, ...ownPending] : ownPending;
+    const visibleCounts = { ...counts, private: postChecks.private_count };
     return <section id="community-feed" className="pm-dash-feed-section" aria-label="Community feed"><div className="pm-dash-feed-sticky-controls">
         <div className="pm-dash-feed-heading"><h2>Community feed</h2></div>
-        <div className="pm-dash-feed-tabs"><FeedScopeTabs active={dashboard.feedTab} counts={visibleCounts} showRestricted hrefFor={urlFor} only={progressive ? ['feed', 'postChecks', 'feedScopeCounts'] : undefined}/></div>
+        <div className="pm-dash-feed-tabs"><FeedScopeTabs active={dashboard.feedTab} counts={visibleCounts} showPrivate hrefFor={urlFor} only={progressive ? ['feed', 'postChecks', 'feedScopeCounts'] : undefined}/></div>
         {dashboard.boundedFeedEnabled && feed.error && <div className="pm-load-more-center" role="status"><span>{feed.error}</span><button type="button" className="pm-btn-load-more" onClick={feed.retry}>{feed.restart ? 'Refresh feed' : 'Retry loading posts'}</button></div>}
         </div>
         {progressive && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
             router.reload({ only: ['feed', 'postChecks', 'feedScopeCounts'], onSuccess: () => setNewPostsAvailable(false) });
         }}>Refresh discussions</button></div>}
-        {(restricted || blocked) && <div className="pm-post-check-policy" role="status"><AlertCircle size={22}/><div>
+        {(blocked || (privateTab && postChecks.restricted_count > 0)) && <div className="pm-post-check-policy" role="status"><AlertCircle size={22}/><div>
             <strong>{blocked ? 'Your community posting is temporarily restricted' : 'Posting restriction policy'}</strong>
             <p>{restrictionPolicy.threshold} confirmed violations within {restrictionPolicy.window_days} days trigger a {restrictionPolicy.duration_days}-day posting restriction.</p>
             <small>Confirmed violations in the last {restrictionPolicy.window_days} days: {postChecks.violation_count}.</small>
@@ -73,8 +74,9 @@ export function DashboardFeed({ dashboard, progressive = false, submittingPost =
         </div></div>}
         {visibleChecking.length > 0 && <div className="pm-dash-posts">{visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
             owner={dashboard.member} blockedUntil={postChecks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }} />)}</div>}
-        {!restricted && feed.hasPrevious && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" disabled={feed.loading || Boolean(feed.error)} onClick={feed.loadPrevious}>Load earlier discussions</button></div>}
-        {!restricted && feed.items.length ? <VirtualizedFeed items={feed.items} className="pm-dash-posts"
+        {privateTab && <PrivatePostPagination checks={postChecks} href={urlFor('private')}/>}
+        {!privateTab && feed.hasPrevious && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" disabled={feed.loading || Boolean(feed.error)} onClick={feed.loadPrevious}>Load earlier discussions</button></div>}
+        {!privateTab && feed.items.length ? <VirtualizedFeed items={feed.items} className="pm-dash-posts"
             estimateHeight={280} onNearEnd={feed.loadMore} onNearStart={feed.hasPrevious ? feed.loadPrevious : undefined}
             topPx={feed.topPx} bottomPx={feed.bottomPx} anchor={feed.anchor} viewport={dashboard.boundedFeedEnabled && dashboard.virtualFeedEnabled ? feed.viewport : undefined} enabled={dashboard.virtualFeedEnabled}
             renderItem={post => <FeedItem post={post} demo={dashboard.isDemo}
@@ -101,8 +103,8 @@ export function DashboardFeed({ dashboard, progressive = false, submittingPost =
                     else feed.updateItem(post.id, { body: updated.body, image_path: updated.image_path });
                 }}
                 onMuteChange={muted => feed.updateItem(post.id, { isMuted: muted })} onVoteChanged={(choice, options) => feed.updateItem(post.id, { viewerVote: choice, pollOptions: options })} />} />
-            : !restricted && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>{dashboard.feedTab === 'following' ? 'No posts from your connections yet' : dashboard.feedTab === 'mine' ? 'You have not posted yet' : dashboard.feedTab === 'saved' ? 'No saved posts yet' : dashboard.feedTab === 'hidden' ? 'No hidden posts' : 'No discussions yet'}</h3><p>{dashboard.feedTab === 'following' ? 'Follow members or connect with your followers to see their posts.' : dashboard.feedTab === 'mine' ? 'Share something with the community to see it here.' : dashboard.feedTab === 'saved' ? 'Save a post to revisit it here.' : dashboard.feedTab === 'hidden' ? 'Hidden posts can be restored using their post menu.' : 'Share an update or question using the composer above.'}</p></div></div> : null}
-        {!restricted && (feed.hasMore || feed.loading || feed.error) && <div className="pm-load-more-center" aria-live="polite">
+            : !privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>{dashboard.feedTab === 'following' ? 'No posts from your connections yet' : dashboard.feedTab === 'mine' ? 'You have not posted yet' : dashboard.feedTab === 'saved' ? 'No saved posts yet' : dashboard.feedTab === 'hidden' ? 'No hidden posts' : 'No discussions yet'}</h3><p>{dashboard.feedTab === 'following' ? 'Follow members or connect with your followers to see their posts.' : dashboard.feedTab === 'mine' ? 'Share something with the community to see it here.' : dashboard.feedTab === 'saved' ? 'Save a post to revisit it here.' : dashboard.feedTab === 'hidden' ? 'Hidden posts can be restored using their post menu.' : 'Share an update or question using the composer above.'}</p></div></div> : privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>No private posts</h3><p>Posts waiting for a check, awaiting admin review, restricted, or needing a retry will appear here.</p></div></div> : null}
+        {!privateTab && (feed.hasMore || feed.loading || feed.error) && <div className="pm-load-more-center" aria-live="polite">
             {feed.error ? dashboard.boundedFeedEnabled ? null : <><span role="status">{feed.error}</span><button type="button" className="pm-btn-load-more" onClick={feed.retry}>{feed.restart ? "Refresh feed" : "Retry loading posts"}</button></>
                 : feed.loading ? <span className="helper" role="status">Loading discussions…</span>
                     : <button type="button" className="pm-btn-load-more" onClick={feed.loadMore}>Load more discussions</button>}

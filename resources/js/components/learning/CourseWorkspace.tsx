@@ -5,12 +5,12 @@ import type { ReactNode } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { courseLearningRoot, courseLessonHref, type EnrolledCourse, type CourseCertificate } from '@/types/learning';
 
-export function CourseWorkspace({ title, description, children, lesson = false }: { title: string; description: string; children: ReactNode; lesson?: boolean }) {
+export function CourseWorkspace({ title, description, children, lesson = false, lessonCourse }: { title: string; description: string; children: ReactNode; lesson?: boolean; lessonCourse?: {title:string;href:string} }) {
     const root = courseLearningRoot(usePage().url);
-    return <PublicLayout active="/learning" guideLayout banner={{title, description, parents: lesson ? [{label: 'My Learning', href: '/learning/my-learning'}] : [{label: 'Learn & Practice', href: '/learning'}], currentLabel: lesson ? 'Lesson' : title}}>
+    return <PublicLayout active="/learning" guideLayout banner={{title, description, parents: lesson ? [{label: 'My Learning', href: `${root}/my-learning`}, ...(lessonCourse ? [{label: lessonCourse.title,href:lessonCourse.href}] : [])] : [{label: 'Learn & Practice', href: '/learning'}], currentLabel: lesson && !lessonCourse ? 'Lesson' : title}}>
         <div className="pm-learn-v3 pm-course-workspace"><div className="pm-learn-v3-wrap">
             <LegacyPageHeading><header className={`pm-course-workspace-heading${lesson ? ' is-lesson-heading' : ''}`}>
-                <nav className="pm-learn-v3-crumb" aria-label="Breadcrumb">{lesson ? <><Link href={`${root}/my-learning`}>My Learning</Link><span>/</span><span aria-current="page">Lesson</span></> : <><Link href={root.startsWith('/dashboard') ? '/dashboard' : '/'}>Home</Link><span>/</span><Link href={root}>Learn &amp; Practice</Link><span>/</span><span aria-current="page">{title}</span></>}</nav>
+                <nav className="pm-learn-v3-crumb" aria-label="Breadcrumb">{lesson ? <><Link href={`${root}/my-learning`}>My Learning</Link><span>/</span><span aria-current="page">{lessonCourse?.title ?? 'Lesson'}</span></> : <><Link href={root.startsWith('/dashboard') ? '/dashboard' : '/'}>Home</Link><span>/</span><Link href={root}>Learn &amp; Practice</Link><span>/</span><span aria-current="page">{title}</span></>}</nav>
                 <h1 className={lesson ? 'is-lesson-title' : undefined}>{title}</h1><p>{description}</p>
             </header></LegacyPageHeading>
             {children}
@@ -18,8 +18,8 @@ export function CourseWorkspace({ title, description, children, lesson = false }
     </PublicLayout>;
 }
 
-export function CourseProgress({ completed, total, percent }: { completed: number; total: number; percent: number }) {
-    return <div className="pm-course-workspace-progress"><div><strong>{percent}% complete</strong><span>{completed} of {total} lessons</span></div><progress className="pm-progress" value={percent} max={100} aria-label="Course completion"/></div>;
+export function CourseProgress({ completed, total, percent, lesson = false }: { completed: number; total: number; percent: number; lesson?: boolean }) {
+    return <div className="pm-course-workspace-progress"><div>{lesson ? <span>{completed} of {total} lessons complete</span> : <><strong>{percent}% complete</strong><span>{completed} of {total} lessons</span></>}</div><progress className="pm-progress" value={percent} max={100} aria-label="Course completion"/></div>;
 }
 
 export function CourseWorkspacePanel({ children, className = '' }: { children: ReactNode; className?: string }) {

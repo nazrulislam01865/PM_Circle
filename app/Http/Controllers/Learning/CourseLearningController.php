@@ -10,6 +10,9 @@ use App\Models\LearningCourseQuestion;
 use App\Models\LearningCourseResource;
 use App\Services\Learning\CourseAccess;
 use App\Services\Learning\CourseLessonProgress;
+use App\Services\Learning\LessonInteractions;
+use App\Http\Requests\Learning\LessonInteractionRequest;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +70,8 @@ final class CourseLearningController extends Controller
         }
         $records = $progress->records($request->user(), $record->id);
         $summary = $progress->summary($lessons, $records);
-        $questions = $this->question($record, $current)->get(['id', 'prompt', 'options', 'scenario_text', 'scenario_video_url'])->map(fn ($question) => [
+        $questionRecords = $this->question($record, $current)->get(['id', 'prompt', 'options', 'scenario_text', 'scenario_video_url', 'correct_option', 'explanation']);
+        $questions = $questionRecords->map(fn ($question) => [
             'id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options,
             'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url,
         ])->all();
@@ -90,13 +94,20 @@ final class CourseLearningController extends Controller
             'progress' => $summary, 'notes' => $records->get($current['key'])?->notes ?? '',
             'question' => $questions[0] ?? null, 'questions' => $questions,
             'resources' => $resources, 'canRead' => true,
+            'workspace' => app(LessonInteractions::class)->snapshot($request->user(), $record, $current, $questionRecords),
         ]);
     }
 
     public function complete(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): JsonResponse
     {
         [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
-        return response()->json($progress->complete($request->user(), $record, $current['key']));
+        return response()->json($progress->complete($request->user(), $record, $current['key'], function (LearningCourse $lockedCourse, array $lockedLesson) use ($request): void {
+            $questions = $this->question($lockedCourse, $lockedLesson)->get();
+            $checked = app(LessonInteractions::class)->checked($request->user(), $lockedCourse, $lockedLesson, $questions);
+            if (count($checked) !== $questions->count()) {
+                throw ValidationException::withMessages(['questions' => 'Check your answer to every question before completing the lesson.']);
+            }
+        }));
     }
 
     public function notes(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): JsonResponse
@@ -112,8 +123,16 @@ final class CourseLearningController extends Controller
         [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
         $data = $request->validate(['question' => ['required', 'integer'], 'option' => ['required', 'in:A,B,C,D']]);
         $question = $this->question($record, $current)->whereKey($data['question'])->firstOrFail();
-        return response()->json(['correct' => $question->correct_option === $data['option'], 'correctOption' => $question->correct_option,
-            'explanation' => $question->explanation]);
+        if (! array_key_exists($data['option'], $question->options ?? [])) {
+            throw ValidationException::withMessages(['option' => 'Choose an available answer.']);
+        }
+        return response()->json(app(LessonInteractions::class)->recordCheck($request->user(), $record, $current, $question, $data['option']));
+    }
+
+    public function interact(LessonInteractionRequest $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress, LessonInteractions $interactions): JsonResponse
+    {
+        [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
+        return response()->json($interactions->act($request->user(), $record, $current, $request->validated()));
     }
 
     private function member(Request $request): ?\App\Models\User

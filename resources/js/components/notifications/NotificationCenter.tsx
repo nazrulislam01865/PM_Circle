@@ -5,6 +5,7 @@ import type Pusher from 'pusher-js';
 type Notification = {
     id: string;
     type: string;
+    title?: string;
     message: string;
     url: string;
     read_at: string | null;

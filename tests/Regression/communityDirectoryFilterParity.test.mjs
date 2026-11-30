@@ -9,15 +9,15 @@ const directoryController = read('app/Http/Controllers/Members/MemberDirectoryCo
 
 test('community uses the homepage sticky tab shell and live moderation count', () => {
     assert.match(feed, /pm-dash-feed-sticky-controls pm-community-sticky-tabs/);
-    assert.match(feed, /<FeedScopeTabs active=\{feedTab\} counts=\{\{ \.\.\.counts, restricted: checks\.restricted_count \}\} showRestricted/);
+    assert.match(feed, /<FeedScopeTabs active=\{feedTab\} counts=\{\{ \.\.\.counts, private: checks\.private_count \}\} showPrivate/);
     assert.match(read('resources/css/pm-member-sidebar-restore.css'), /\.pm-member-sidebar-layout \.pm-dash-feed-sticky-controls,[\s\S]*?top: calc\(var\(--header-height\) \+ var\(--pm-member-offer-top\)\)/);
 });
 test('restricted cards are isolated from ordinary published and pending feed cards', () => {
-    assert.match(feed, /checks\.posts\.filter\(post => restricted \? post\.status === 'restricted'[\s\S]*?post\.status !== 'restricted'\)/);
-    assert.match(feed, /!restricted && \(feed\.items\.length/);
-    assert.match(feed, /restricted && visibleChecking\.length === 0/);
-    assert.match(controller, /abort_if\(\$tab === 'restricted' && ! \$canCompose, 403\)/);
-    assert.match(controller, /'posts' => \$tab === 'restricted'[\s\S]*?\['data' => \[\], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false\]/);
+    assert.match(feed, /checks\.posts\.filter\(post => privateTab[\s\S]*?post\.status !== 'restricted'/);
+    assert.match(feed, /!privateTab && \(feed\.items\.length/);
+    assert.match(feed, /privateTab && visibleChecking\.length === 0/);
+    assert.match(controller, /abort_if\(\$tab === 'private' && ! \$canCompose, 403\)/);
+    assert.match(controller, /'posts' => \$tab === 'private'[\s\S]*?\['data' => \[\], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false\]/);
     assert.match(read('app/Domain/Community/Queries/PostCheckFeed.php'), /where\('author_id', \$userId\)/);
     assert.match(read('app/Models/Post.php'), /where\('posts.status', 'published'\)[\s\S]*?whereNotExists/);
 });

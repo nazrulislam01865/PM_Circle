@@ -1,0 +1,14 @@
+export type LessonQuestion = { id: number; prompt: string; options: Record<string, string>; scenarioText?: string | null; scenarioVideoUrl?: string | null };
+export type LessonFeedback = { selected: string; correct: boolean; correctOption: string; explanation: string | null };
+export type Cue = { key: string; question: string; answer: string };
+export type CueState = Record<string, { dueAt: string | null }>;
+export type Annotation = { id: number; kind: 'highlight' | 'note' | 'discussion'; start: number | null; quote: string; body: string | null; commentId: number | null };
+export type ContributionStatus = 'approved' | 'pending' | 'checking' | 'restricted' | 'error';
+export type LessonComment = { id: number; parent: number | null; author: string; own: boolean; body: string; status: ContributionStatus; createdAt: string };
+export type Recommendation = { recommended: boolean; recommendCount: number; recommenders: string[] };
+export type Discussion = Recommendation & { items: LessonComment[]; count: number; next: number | null };
+export type LessonReview = { id: number; rating: number; body: string | null; status: ContributionStatus; author: string; own: boolean };
+export type Reviews = { items: LessonReview[]; count: number; average: number | null; own: Pick<LessonReview, 'id' | 'rating' | 'body' | 'status'> | null; next: number | null };
+export type LessonWorkspaceData = { cards: Cue[]; cueState: CueState; checked: Record<number, LessonFeedback>; annotations: Annotation[]; discussion: Discussion; reviews: Reviews };
+export type LessonAction = <T>(action: string, data: Record<string, unknown>, success: (result: T) => void) => Promise<void>;
+export const emptyWorkspace: LessonWorkspaceData = {cards:[],cueState:{},checked:{},annotations:[],discussion:{items:[],count:0,next:null,recommended:false,recommendCount:0,recommenders:[]},reviews:{items:[],count:0,average:null,own:null,next:null}};

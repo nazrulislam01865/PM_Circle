@@ -1,0 +1,488 @@
+[
+  {
+    "slug": "workspace-demo-project-foundations",
+    "title": "Project Management Foundations (Workspace Demo)",
+    "category": "Project Management",
+    "thumbnail": 1,
+    "summary": "Video and reading-based examples of selecting a delivery approach and engaging stakeholders.",
+    "lessons": [
+      {
+        "title": "Project management foundations",
+        "reading_heading": "Choosing a delivery approach",
+        "learning_outcome": "Choose a delivery approach based on project constraints and the need for feedback.",
+        "body": "Use a predictive approach when requirements are stable and the work can be planned upfront. For example, replacing equipment to a defined specification may benefit from a detailed schedule and acceptance criteria.\n\nUse an adaptive approach when the team needs frequent feedback to refine the solution. A team building a new service portal can deliver a small working feature, collect feedback and adjust the next increment.\n\nA hybrid approach combines elements of both. For example, a team may plan around a fixed launch date while testing features in short cycles. Identify what is fixed, what can change and who is responsible for decisions.",
+        "takeaway": "A delivery approach describes how project work is planned and carried out.",
+        "example": "Plan around a fixed launch date while testing features in short cycles.",
+        "application": "Identify what is fixed and where feedback can still change the plan.",
+        "read_minutes": 2,
+        "cue_cards": [
+          {
+            "question": "When is a hybrid approach useful?",
+            "answer": "When fixed constraints must be combined with iterative discovery and feedback."
+          },
+          {
+            "question": "When would you choose predictive delivery?",
+            "answer": "When requirements are stable and the work can be planned in advance."
+          },
+          {
+            "question": "What makes delivery adaptive?",
+            "answer": "Regular inspection, feedback and adjustment of upcoming work."
+          },
+          {
+            "question": "What is an increment?",
+            "answer": "A usable piece of the solution that adds value."
+          },
+          {
+            "question": "What should be fixed in a hybrid plan?",
+            "answer": "Only constraints that are genuinely non-negotiable, such as a regulatory date."
+          },
+          {
+            "question": "How can a team choose an approach?",
+            "answer": "Consider uncertainty, constraints, stakeholder feedback and risk."
+          }
+        ],
+        "questions": [
+          {
+            "prompt": "The requirements are approved and stable. Which approach fits best?",
+            "options": {
+              "A": "Predictive",
+              "B": "Adaptive",
+              "C": "Hybrid"
+            },
+            "correct_option": "A",
+            "explanation": "Stable requirements support detailed upfront planning."
+          },
+          {
+            "prompt": "A product team needs regular customer feedback before choosing its next features. Which approach fits best?",
+            "options": {
+              "A": "Predictive",
+              "B": "Adaptive",
+              "C": "No planning"
+            },
+            "correct_option": "B",
+            "explanation": "Adaptive delivery uses frequent feedback to guide subsequent increments."
+          },
+          {
+            "prompt": "A launch date is fixed, but feature priorities may change. Which approach fits best?",
+            "options": {
+              "A": "Predictive only",
+              "B": "No schedule",
+              "C": "Hybrid"
+            },
+            "correct_option": "C",
+            "explanation": "Hybrid delivery combines fixed constraints with iterative choices."
+          }
+        ],
+        "resource": {
+          "title": "Project Management Institute (PMI)",
+          "url": "https://www.pmi.org/",
+          "description": "Further learning and project management resources"
+        },
+        "discussion": [
+          "We kept the release date fixed but tested the onboarding flow with five customers each week. That made the hybrid example click for me.",
+          "What did you do when feedback changed the release scope?",
+          "We agreed upfront which features could move to a later release."
+        ],
+        "review": [
+          "The three approaches are easy to compare.",
+          "The hybrid example helped me connect the concept to daily work."
+        ],
+        "video_url": "/demo/learning/delivery-approaches.mp4",
+        "video_seconds": 15,
+        "transcript": "0:00–0:05 — Predictive: Plan upfront when requirements are stable.\n0:05–0:10 — Adaptive: Deliver in small increments and use feedback to refine the plan.\n0:10–0:15 — Hybrid: Combine fixed constraints with iterative delivery."
+      },
+      {
+        "title": "Stakeholder scenarios",
+        "reading_heading": "Build a stakeholder engagement plan",
+        "learning_outcome": "Identify stakeholder needs and choose a suitable engagement approach.",
+        "body": "A stakeholder is a person or group who can affect or be affected by the project. Start by identifying the sponsor, delivery team, end users and operational owners.\n\nConsider each stakeholder’s influence, interest and information needs. A sponsor may need milestone decisions; an end user may need a demonstration and a feedback channel.\n\nDocument the audience, message, channel, cadence and owner. Revisit the plan whenever roles, priorities or project risks change.",
+        "takeaway": "Stakeholder engagement is the ongoing process of understanding needs and working with affected people.",
+        "example": "Use a monthly decision meeting with the sponsor and weekly demonstrations for end users.",
+        "application": "Update the engagement plan when stakeholder needs change.",
+        "read_minutes": 2,
+        "cue_cards": [
+          {
+            "question": "Who is a stakeholder?",
+            "answer": "Anyone who can affect or be affected by the project."
+          },
+          {
+            "question": "What should an engagement plan include?",
+            "answer": "Audience, message, channel, cadence and owner."
+          },
+          {
+            "question": "When should the plan be updated?",
+            "answer": "When responsibilities, needs or project risks change."
+          }
+        ],
+        "questions": [
+          {
+            "prompt": "What should you do first when creating an engagement plan?",
+            "options": {
+              "A": "Identify stakeholders and needs",
+              "B": "Schedule every meeting",
+              "C": "Send identical reports"
+            },
+            "correct_option": "A",
+            "explanation": "Identify the audience and their needs before selecting communication methods."
+          },
+          {
+            "prompt": "A sponsor needs a funding decision. What is the most useful update?",
+            "options": {
+              "A": "A full raw task list",
+              "B": "A decision brief with options and impacts",
+              "C": "A generic greeting"
+            },
+            "correct_option": "B",
+            "explanation": "A decision brief supports the sponsor’s responsibility."
+          },
+          {
+            "prompt": "When should the engagement plan be revisited?",
+            "options": {
+              "A": "Only at closure",
+              "B": "Never after approval",
+              "C": "When needs or risks change"
+            },
+            "correct_option": "C",
+            "explanation": "Engagement is a continuous activity."
+          }
+        ],
+        "resource": {
+          "title": "Project Management Institute (PMI)",
+          "url": "https://www.pmi.org/",
+          "description": "Further learning and project management resources"
+        },
+        "discussion": [
+          "Our sponsor prefers a one-page decision brief.",
+          "How do you keep end users informed?",
+          "We use a short demonstration and record feedback."
+        ],
+        "review": [
+          "Useful communication example.",
+          "Clear explanation of stakeholder needs."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "workspace-demo-agile-scrum",
+    "title": "Agile & Scrum Fundamentals (Workspace Demo)",
+    "category": "Agile & Scrum",
+    "thumbnail": 2,
+    "summary": "Reading-only lessons on incremental delivery and the Scrum Team.",
+    "lessons": [
+      {
+        "title": "Agile values and principles",
+        "reading_heading": "Deliver value in small increments",
+        "learning_outcome": "Explain how incremental delivery and feedback help a team adapt.",
+        "body": "Agile thinking emphasizes collaboration, usable outcomes and responsiveness to change. Instead of waiting for the entire solution, a team can deliver a small valuable increment and inspect the result.\n\nImagine a request portal. First, let users submit a request and see its status. Observe where they struggle before investing in advanced reports. Feedback is useful when it changes a decision, not merely when it is collected.\n\nKeep the work visible, agree what a usable outcome means and make adjustments based on evidence.",
+        "takeaway": "Incremental delivery creates usable portions of a solution that can be inspected and improved.",
+        "example": "Release a request submission flow before adding dashboards.",
+        "application": "Choose a small outcome users can test and decide what feedback will guide the next increment.",
+        "read_minutes": 2,
+        "cue_cards": [
+          {
+            "question": "What is an increment?",
+            "answer": "A usable addition to the product that contributes to value."
+          },
+          {
+            "question": "Why deliver small increments?",
+            "answer": "To obtain useful feedback and reduce uncertainty sooner."
+          },
+          {
+            "question": "What makes feedback actionable?",
+            "answer": "It informs a specific decision about the next work."
+          },
+          {
+            "question": "Does agile mean no planning?",
+            "answer": "No. Plans evolve as the team learns."
+          },
+          {
+            "question": "What is a useful first release?",
+            "answer": "A small outcome that users can actually test."
+          },
+          {
+            "question": "How do you reduce uncertainty?",
+            "answer": "Inspect results frequently and adapt based on evidence."
+          }
+        ],
+        "questions": [
+          {
+            "prompt": "Which first release best supports feedback?",
+            "options": {
+              "A": "All features at once",
+              "B": "A usable request submission flow",
+              "C": "Only a list of future features"
+            },
+            "correct_option": "B",
+            "explanation": "A usable flow lets users inspect a real outcome."
+          },
+          {
+            "prompt": "What should a team do when feedback changes priorities?",
+            "options": {
+              "A": "Adapt the plan",
+              "B": "Ignore the evidence",
+              "C": "Stop communicating"
+            },
+            "correct_option": "A",
+            "explanation": "Adjust the plan based on evidence and shared goals."
+          },
+          {
+            "prompt": "What is the purpose of working in increments?",
+            "options": {
+              "A": "Avoid decisions",
+              "B": "Increase unfinished work",
+              "C": "Learn while delivering value"
+            },
+            "correct_option": "C",
+            "explanation": "Small increments reduce uncertainty while delivering useful results."
+          }
+        ],
+        "resource": {
+          "title": "Manifesto for Agile Software Development",
+          "url": "https://agilemanifesto.org/",
+          "description": "Agile values and principles"
+        },
+        "discussion": [
+          "We shipped a simple request flow first and learned that status notifications mattered most.",
+          "How did you choose the next increment?",
+          "We reviewed user feedback together and agreed on the next outcome."
+        ],
+        "review": [
+          "A practical introduction to agile thinking.",
+          "The portal example was especially helpful."
+        ]
+      },
+      {
+        "title": "Scrum team and events",
+        "reading_heading": "Inspect and adapt in Scrum",
+        "learning_outcome": "Distinguish Scrum accountabilities and understand the purpose of its events.",
+        "body": "The Scrum Team is accountable for creating a valuable, useful Increment every Sprint. The Product Owner is accountable for effective Product Backlog management. Developers create a plan for the Sprint and deliver the work. The Scrum Master helps establish Scrum and improve team effectiveness.\n\nSprint Planning establishes why the Sprint is valuable, what can be done and how the work will be approached. The Daily Scrum supports inspection of progress toward the Sprint Goal.\n\nThe Sprint Review inspects the outcome with stakeholders and explores future adaptations. The Sprint Retrospective identifies changes that can improve quality and effectiveness.",
+        "takeaway": "Scrum uses accountabilities, events and artifacts to support transparency, inspection and adaptation.",
+        "example": "Review a usable increment with stakeholders and adapt the Product Backlog.",
+        "application": "Use each event for its purpose instead of treating it as a status meeting.",
+        "read_minutes": 2,
+        "cue_cards": [
+          {
+            "question": "Who is accountable for effective Product Backlog management?",
+            "answer": "The Product Owner."
+          },
+          {
+            "question": "What is the purpose of the Sprint Review?",
+            "answer": "Inspect the outcome and determine future adaptations with stakeholders."
+          },
+          {
+            "question": "What does a Sprint Retrospective improve?",
+            "answer": "Quality and team effectiveness."
+          }
+        ],
+        "questions": [
+          {
+            "prompt": "Who is accountable for effective Product Backlog management?",
+            "options": {
+              "A": "Product Owner",
+              "B": "Scrum Master",
+              "C": "Sponsor"
+            },
+            "correct_option": "A",
+            "explanation": "The Product Owner is accountable for effective Product Backlog management."
+          },
+          {
+            "prompt": "Which event inspects the Sprint outcome with stakeholders?",
+            "options": {
+              "A": "Daily Scrum",
+              "B": "Sprint Review",
+              "C": "Retrospective"
+            },
+            "correct_option": "B",
+            "explanation": "The Sprint Review is a working session to inspect the outcome and adapt."
+          },
+          {
+            "prompt": "Which event plans improvements to quality and effectiveness?",
+            "options": {
+              "A": "Sprint Planning",
+              "B": "Sprint Review",
+              "C": "Sprint Retrospective"
+            },
+            "correct_option": "C",
+            "explanation": "The Retrospective focuses on improving how the Scrum Team works."
+          }
+        ],
+        "resource": {
+          "title": "The Scrum Guide",
+          "url": "https://scrumguides.org/",
+          "description": "Official guide to Scrum"
+        },
+        "discussion": [
+          "Our Sprint Review became more useful once we demonstrated a working increment.",
+          "What changed in your Retrospective?",
+          "We picked one improvement and tracked whether it helped."
+        ],
+        "review": [
+          "The event distinctions are clear.",
+          "Useful for new Scrum team members."
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "workspace-demo-risk-management",
+    "title": "Risk Management in Projects (Workspace Demo)",
+    "category": "Risk & Change",
+    "thumbnail": 4,
+    "summary": "Reading-only lessons on identifying uncertainty and planning risk responses.",
+    "lessons": [
+      {
+        "title": "Identify and assess risk",
+        "reading_heading": "Create a useful risk register",
+        "learning_outcome": "Identify uncertain events and prioritize them using probability and impact.",
+        "body": "A project risk is an uncertain event or condition that could affect project objectives. Describe the cause, uncertain event and possible effect rather than writing a vague concern.\n\nCapture each risk in a register with a responsible owner, probability, impact and proposed response. For a supplier delivery, consider how a delay could affect a critical installation milestone.\n\nPrioritize the risks that need action. Review them regularly and update their status when circumstances change.",
+        "takeaway": "A risk register records identified uncertainty, assessment, ownership and planned responses.",
+        "example": "If a supplier misses its shipment date, installation may be delayed by one week.",
+        "application": "Assign an owner and agree when the risk must be reviewed.",
+        "read_minutes": 2,
+        "cue_cards": [
+          {
+            "question": "What is a project risk?",
+            "answer": "An uncertain event or condition that can affect project objectives."
+          },
+          {
+            "question": "What belongs in a risk register?",
+            "answer": "Cause, event, effect, probability, impact, owner and response."
+          },
+          {
+            "question": "Why assign a risk owner?",
+            "answer": "So someone monitors it and coordinates agreed actions."
+          },
+          {
+            "question": "What is an issue?",
+            "answer": "An event or condition that has already occurred and needs action."
+          },
+          {
+            "question": "How do you prioritize risks?",
+            "answer": "Assess probability and impact against the project’s agreed criteria."
+          },
+          {
+            "question": "When should risks be reviewed?",
+            "answer": "Regularly and when circumstances change."
+          }
+        ],
+        "questions": [
+          {
+            "prompt": "Which is a useful risk statement?",
+            "options": {
+              "A": "If a shipment is late, installation may be delayed",
+              "B": "The project is hard",
+              "C": "We have a team"
+            },
+            "correct_option": "A",
+            "explanation": "It identifies an uncertain event and its possible effect."
+          },
+          {
+            "prompt": "A supplier risk is high impact. What is the next useful action?",
+            "options": {
+              "A": "Ignore it",
+              "B": "Assign an owner and plan a response",
+              "C": "Close the register"
+            },
+            "correct_option": "B",
+            "explanation": "Ownership and planned responses enable follow-up."
+          },
+          {
+            "prompt": "A risk has already occurred. What should it be treated as?",
+            "options": {
+              "A": "An assumption",
+              "B": "A future opportunity",
+              "C": "An issue"
+            },
+            "correct_option": "C",
+            "explanation": "An occurred event should be managed as an issue."
+          }
+        ],
+        "resource": {
+          "title": "Project Management Institute (PMI)",
+          "url": "https://www.pmi.org/",
+          "description": "Further learning and project management resources"
+        },
+        "discussion": [
+          "We review our top risks before each milestone decision.",
+          "What makes a risk owner effective?",
+          "They can monitor triggers and coordinate an agreed response."
+        ],
+        "review": [
+          "The supplier example makes the register concrete.",
+          "Good introduction to risk assessment."
+        ]
+      },
+      {
+        "title": "Plan risk responses",
+        "reading_heading": "Choose an appropriate response",
+        "learning_outcome": "Select a response to a threat based on its likelihood, impact and cost.",
+        "body": "Risk responses should match the significance of the risk and the project’s constraints. Avoidance removes the threat by changing the plan. Mitigation reduces its probability or impact. Transfer shifts some financial consequences or responsibility through an agreement. Acceptance acknowledges the risk without proactive change, often with a contingency plan.\n\nSuppose a specialist may be unavailable during testing. Cross-training another team member can reduce the impact. Compare the cost of preparation with the possible consequences.\n\nAssign a response owner, identify triggers and review residual risk after applying the response.",
+        "takeaway": "A risk response is an agreed action or decision that addresses an identified risk.",
+        "example": "Cross-train a backup tester to reduce the effect of specialist absence.",
+        "application": "Choose a proportionate response, assign an owner and monitor residual risk.",
+        "read_minutes": 2,
+        "cue_cards": [
+          {
+            "question": "What is mitigation?",
+            "answer": "Reducing the probability or impact of a threat."
+          },
+          {
+            "question": "What is avoidance?",
+            "answer": "Changing the plan to remove a threat."
+          },
+          {
+            "question": "What is residual risk?",
+            "answer": "Risk that remains after the response is implemented."
+          }
+        ],
+        "questions": [
+          {
+            "prompt": "Cross-training a backup reduces the impact of absence. Which response is this?",
+            "options": {
+              "A": "Mitigation",
+              "B": "Avoidance",
+              "C": "Transfer"
+            },
+            "correct_option": "A",
+            "explanation": "Cross-training reduces the potential impact."
+          },
+          {
+            "prompt": "Changing the design to eliminate a threat is what?",
+            "options": {
+              "A": "Acceptance",
+              "B": "Avoidance",
+              "C": "Escalation"
+            },
+            "correct_option": "B",
+            "explanation": "Avoidance removes the threat by changing the plan."
+          },
+          {
+            "prompt": "What should you assess after implementing a response?",
+            "options": {
+              "A": "Only team size",
+              "B": "The original title",
+              "C": "Residual risk"
+            },
+            "correct_option": "C",
+            "explanation": "Residual risk is the uncertainty that remains."
+          }
+        ],
+        "resource": {
+          "title": "Project Management Institute (PMI)",
+          "url": "https://www.pmi.org/",
+          "description": "Further learning and project management resources"
+        },
+        "discussion": [
+          "Cross-training reduced our dependence on one specialist.",
+          "Did the original risk disappear completely?",
+          "No, we kept monitoring the remaining exposure."
+        ],
+        "review": [
+          "The mitigation example is practical.",
+          "Clear distinction between the response types."
+        ]
+      }
+    ]
+  }
+]

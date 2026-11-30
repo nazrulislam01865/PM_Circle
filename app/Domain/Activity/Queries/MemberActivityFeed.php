@@ -14,21 +14,22 @@ final class MemberActivityFeed
 {
     private const PAGE_SIZE = 12;
 
-    public const TYPES = ['all', 'exam', 'post', 'reply', 'scenario', 'save', 'reaction', 'lesson', 'quiz'];
+    public const TYPES = ['all', 'exam', 'post', 'reply', 'scenario', 'save', 'reaction', 'lesson', 'quiz', 'clear'];
 
     public const RANGES = ['all', 'today', '7days', '30days', '90days'];
 
     public function __construct(private readonly PmpExamSettings $examSettings) {}
 
     /** @return array{items: array<int, array<string, mixed>>, nextCursor: ?string} */
-    public function page(int $userId, string $type = 'all', string $range = 'all', string $sort = 'newest', ?string $cursor = null): array
+    public function page(int $userId, string $type = 'all', string $range = 'all', string $sort = 'newest', ?string $cursor = null, bool $audit = false): array
     {
         if (! in_array($type, self::TYPES, true) || ! in_array($range, self::RANGES, true)
             || ! in_array($sort, ['newest', 'oldest'], true)) {
             throw new InvalidArgumentException('Invalid activity filters.');
         }
 
-        $hiddenBefore = DB::table('member_activity_visibility')->where('user_id', $userId)->value('hidden_before');
+        $visibility = $audit ? null : DB::table('member_activity_visibility')->where('user_id', $userId)->first(['hidden_before', 'boundary_ids']);
+        $hiddenBefore = $visibility?->hidden_before;
         $start = match ($range) {
             'today' => CarbonImmutable::today('UTC'),
             '7days' => CarbonImmutable::now('UTC')->subDays(7),
@@ -40,12 +41,23 @@ final class MemberActivityFeed
         if ($hiddenBefore !== null && ($cutoff === null || CarbonImmutable::parse($hiddenBefore)->greaterThan($cutoff))) {
             $cutoff = CarbonImmutable::parse($hiddenBefore);
         }
-        $sources = $this->sources($userId, $type, $cutoff);
-        $union = array_shift($sources);
-        foreach ($sources as $source) {
-            $union->unionAll($source);
+        // Existing timestamps have second precision. A clear captures only the IDs
+        // already visible in that second, so new same-second activity is not lost.
+        $boundary = $hiddenBefore !== null && $visibility->boundary_ids !== null
+            && $cutoff?->equalTo(CarbonImmutable::parse($hiddenBefore))
+            ? json_decode($visibility->boundary_ids, true, flags: JSON_THROW_ON_ERROR) : null;
+        $query = $this->union($this->sources($userId, $type, $cutoff, $audit, $boundary !== null));
+        if ($boundary) {
+            $query->where(function (Builder $query) use ($boundary, $cutoff): void {
+                $time = $cutoff->toDateTimeString();
+                $query->where('occurred_at', '>', $time)->orWhere(function (Builder $query) use ($boundary, $time): void {
+                    $query->where('occurred_at', '=', $time);
+                    foreach ($boundary as $kind => $ids) {
+                        $query->where(fn (Builder $part) => $part->where('kind', '!=', $kind)->orWhereNotIn('id', $ids));
+                    }
+                });
+            });
         }
-        $query = DB::query()->fromSub($union, 'activity');
         $descending = $sort === 'newest';
         if ($cursor !== null) {
             $position = $this->decodeCursor($cursor);
@@ -75,16 +87,35 @@ final class MemberActivityFeed
         ];
     }
 
+    /** Capture only the existing entries in the cutoff second; no history copy. */
+    public function boundaryIds(int $userId, CarbonImmutable $time): array
+    {
+        return $this->union($this->sources($userId, 'all', $time, false, true))
+            ->where('occurred_at', $time->toDateTimeString())->where('kind', '!=', 'clear')
+            ->get(['kind', 'id'])->groupBy('kind')
+            ->map(fn ($rows) => $rows->pluck('id')->map(fn ($id) => (int) $id)->all())->all();
+    }
+
+    /** @param array<int, Builder> $sources */
+    private function union(array $sources): Builder
+    {
+        $union = array_shift($sources);
+        foreach ($sources as $source) {
+            $union->unionAll($source);
+        }
+        return DB::query()->fromSub($union, 'activity');
+    }
+
     /** @return array<int, Builder> */
-    private function sources(int $userId, string $type, ?CarbonImmutable $cutoff): array
+    private function sources(int $userId, string $type, ?CarbonImmutable $cutoff, bool $audit, bool $includeBoundary = false): array
     {
         $sources = [];
-        $add = static function (string $kind, Builder $builder, string $timeColumn) use (&$sources, $cutoff, $type): void {
+        $add = static function (string $kind, Builder $builder, string $timeColumn, bool $inclusive = false) use (&$sources, $cutoff, $type, $includeBoundary): void {
             if ($type !== 'all' && $type !== $kind) {
                 return;
             }
             if ($cutoff !== null) {
-                $builder->whereRaw($timeColumn.' > ?', [$cutoff->toDateTimeString()]);
+                $builder->whereRaw($timeColumn.($inclusive || $includeBoundary ? ' >= ?' : ' > ?'), [$cutoff->toDateTimeString()]);
             }
             $sources[] = $builder;
         };
@@ -93,12 +124,12 @@ final class MemberActivityFeed
         $postLabel = "COALESCE(NULLIF(posts.title, ''), SUBSTRING(posts.body, 1, 120))";
 
         $add('post', DB::table('posts')->where('posts.author_id', $userId)
-            ->where('posts.status', 'published')->whereNull('posts.deleted_at')
+            ->where('posts.status', 'published')->when(! $audit, fn ($q) => $q->whereNull('posts.deleted_at'))
             ->selectRaw("posts.id AS id, 'post' AS kind, {$postLabel} AS detail, COALESCE(posts.published_at, posts.created_at) AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, posts.id AS ref_id, NULL AS ref_slug"), 'COALESCE(posts.published_at, posts.created_at)');
 
         $add('reply', DB::table('comments')->join('posts', 'posts.id', '=', 'comments.post_id')
-            ->where('comments.author_id', $userId)->whereNull('comments.deleted_at')
-            ->whereNull('posts.deleted_at')->where('posts.status', 'published')->where('posts.visibility', 'public')
+            ->where('comments.author_id', $userId)->when(! $audit, fn ($q) => $q->whereNull('comments.deleted_at'))
+            ->when(! $audit, fn ($q) => $q->whereNull('posts.deleted_at'))->where('posts.status', 'published')->where('posts.visibility', 'public')
             ->selectRaw("comments.id AS id, 'reply' AS kind, {$postLabel} AS detail, comments.created_at AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, posts.id AS ref_id, NULL AS ref_slug"), 'comments.created_at');
 
         $add('scenario', DB::table('scenario_responses')->join('scenarios', 'scenarios.id', '=', 'scenario_responses.scenario_id')
@@ -106,12 +137,12 @@ final class MemberActivityFeed
             ->selectRaw("scenario_responses.id AS id, 'scenario' AS kind, scenarios.title AS detail, scenario_responses.created_at AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, scenarios.id AS ref_id, scenarios.slug AS ref_slug"), 'scenario_responses.created_at');
 
         $add('save', DB::table('post_saves')->join('posts', 'posts.id', '=', 'post_saves.post_id')
-            ->where('post_saves.user_id', $userId)->whereNull('posts.deleted_at')
+            ->where('post_saves.user_id', $userId)->when(! $audit, fn ($q) => $q->whereNull('posts.deleted_at'))
             ->where('posts.status', 'published')->where('posts.visibility', 'public')
             ->selectRaw("post_saves.id AS id, 'save' AS kind, {$postLabel} AS detail, post_saves.created_at AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, posts.id AS ref_id, NULL AS ref_slug"), 'post_saves.created_at');
 
         $add('reaction', DB::table('post_reactions')->join('posts', 'posts.id', '=', 'post_reactions.post_id')
-            ->where('post_reactions.user_id', $userId)->whereNull('posts.deleted_at')
+            ->where('post_reactions.user_id', $userId)->when(! $audit, fn ($q) => $q->whereNull('posts.deleted_at'))
             ->where('posts.status', 'published')->where('posts.visibility', 'public')
             ->selectRaw("post_reactions.id AS id, 'reaction' AS kind, {$postLabel} AS detail, post_reactions.created_at AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, posts.id AS ref_id, NULL AS ref_slug"), 'post_reactions.created_at');
 
@@ -132,6 +163,13 @@ final class MemberActivityFeed
         $add('exam', DB::table('pmp_exam_attempts')->where('user_id', $userId)
             ->where('status', 'completed')->whereNotNull('finished_at')
             ->selectRaw("id AS id, 'exam' AS kind, CAST(mode AS TEXT) AS detail, finished_at AS occurred_at, CAST(correct_count AS INTEGER) AS correct_count, CAST(total_questions AS INTEGER) AS total_questions, id AS ref_id, NULL AS ref_slug"), 'finished_at');
+
+        $clears = DB::table('activity_audit_events')->where('member_id', $userId)->where('event', 'history_cleared');
+        if (! $audit) {
+            $clears->where('id', '=', DB::table('activity_audit_events')->where('member_id', $userId)
+                ->where('event', 'history_cleared')->selectRaw('MAX(id)'));
+        }
+        $add('clear', $clears->selectRaw("id AS id, 'clear' AS kind, 'Past entries hidden from your Activity Log.' AS detail, occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, id AS ref_id, NULL AS ref_slug"), 'occurred_at', true);
 
         return $sources;
     }
@@ -155,6 +193,7 @@ final class MemberActivityFeed
             'scenario' => route('scenarios.show', ['scenario' => $entry->ref_slug], false),
             'lesson', 'quiz' => route('learning.path', ['path' => $entry->ref_slug], false),
             'exam' => route('exams.pmp.result', ['attempt' => $entry->ref_id], false),
+            'clear' => '',
         };
 
         return [

@@ -166,7 +166,7 @@
     color: var(--ink);
     font: var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui);
 }
-.pm-activity-title:hover { text-decoration: underline; color: var(--blue); }
+a.pm-activity-title:hover { text-decoration: underline; color: var(--blue); }
 .pm-activity-row-copy p {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -259,4 +259,50 @@
     .pm-activity-title { white-space: normal; }
     .pm-activity-privacy-note { align-items: flex-start; }
     .pm-activity-note-break { display: none; }
+}
+
+/* Clear-history dialog uses the shared portal and guideline controls. */
+.pm-activity-clear-dialog[data-slot="dialog-content"] {
+    max-width: var(--pm-guide-reward-dialog-width);
+    gap: var(--s4); padding: var(--s6);
+    background: var(--surface); color: var(--pm-guide-body-color);
+    border: 1px solid var(--border); border-radius: var(--pm-guide-radius-feature);
+    box-shadow: var(--pm-guide-dialog-shadow);
+    font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
+}
+.pm-activity-clear-dialog .pm-activity-clear-dialog-title {
+    display: flex; align-items: center; gap: var(--s3); color: var(--ink);
+    font: var(--bold) var(--pm-guide-text-dialog-title)/var(--line-h2) var(--font-ui);
+}
+.pm-activity-clear-icon { display: grid; place-items: center; flex: none; width: var(--control-height); height: var(--control-height); border-radius: var(--radius-control); color: var(--red); background: var(--red-soft); }
+.pm-activity-clear-icon svg { width: var(--icon); height: var(--icon); }
+.pm-activity-clear-dialog .pm-activity-clear-description { color: var(--muted); font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); }
+.pm-activity-clear-form { display: grid; gap: var(--s4); min-width: 0; }
+.pm-activity-clear-field { display: grid; gap: var(--s1); min-width: 0; }
+.pm-activity-clear-hint { color: var(--muted); font-size: var(--text-sm); }
+.pm-activity-clear-error { color: var(--red); font-size: var(--text-sm); }
+.pm-activity-clear-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); padding-top: var(--s2); }
+.pm-guide-public-shell.pm-activity-clear-dialog .pm-activity-clear-cancel:not(:disabled) { color: var(--ink); border-color: var(--control-border); }
+.pm-guide-public-shell.pm-activity-clear-dialog .pm-activity-clear-submit:not(:disabled) { color: var(--pm-on-solid); background: var(--pm-solid-red); border-color: var(--pm-solid-red); }
+.pm-guide-public-shell.pm-activity-clear-dialog .pm-activity-clear-submit:not(:disabled):hover { filter: brightness(.9); }
+@media (max-width: 33.75rem) {
+    .pm-activity-clear-dialog[data-slot="dialog-content"] { padding: var(--s4); }
+}
+
+/* Read-only admin audit list, using the existing admin layout and controls. */
+.pm-activity-audit-panel { display: grid; gap: var(--s4); }
+.pm-activity-audit-panel h2 { color: var(--ink); font: var(--bold) var(--text-h2)/var(--line-h2) var(--font-ui); }
+.pm-activity-audit-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2); }
+.pm-activity-audit-filter .pm-admin-field { flex: 1 1 12rem; }
+.pm-activity-audit-list { display: grid; gap: var(--s3); }
+.pm-activity-audit-event { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); border: 1px solid var(--border); border-radius: var(--radius-control); padding: var(--s3); overflow-wrap: anywhere; }
+.pm-activity-audit-event strong { color: var(--ink); }
+.pm-activity-audit-event time, .pm-activity-audit-meta { color: var(--muted); font-size: var(--text-sm); }
+.pm-activity-audit-meta a { color: var(--blue); text-decoration: underline; }
+.pm-activity-audit-pagination { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: flex-end; }
+@media (max-width: 42rem) {
+    .pm-activity-audit-event { grid-template-columns: minmax(0, 1fr); }
+    .pm-activity-audit-panel .pm-activity-row { grid-template-columns: var(--control-height) minmax(0, 1fr); }
+    .pm-activity-audit-panel .pm-activity-time { grid-column: 2; grid-row: 2; justify-self: start; white-space: normal; }
+    .pm-activity-audit-panel .pm-activity-score { grid-row: 3; grid-column: 2; }
 }

@@ -4,9 +4,11 @@ namespace Tests\Feature\Activity;
 
 use App\Domain\Activity\Queries\MemberActivityFeed;
 use App\Models\Post;
+use App\Models\Comment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -151,19 +153,79 @@ final class MemberActivityLogTest extends TestCase
         $this->assertSame('PMP exam attempt', $rows[0]['detail']);
     }
 
-    public function test_clear_is_private_idempotent_and_does_not_delete_source_records(): void
+    public function test_clear_requires_exact_confirmation_and_is_private_idempotent(): void
     {
+        $this->travelTo(now()->startOfSecond());
         $member = $this->member();
         $other = $this->member();
         $post = $this->post($member);
         $otherPost = $this->post($other);
-        $this->actingAs($member)->deleteJson('/activity-log/history')->assertOk();
-        $this->actingAs($member)->deleteJson('/activity-log/history')->assertOk();
-        $this->assertDatabaseHas('posts', ['id' => $post->id]);
-        $this->assertDatabaseHas('posts', ['id' => $otherPost->id]);
+        $comment = Comment::create(['post_id' => $otherPost->id, 'author_id' => $member->id, 'body' => 'Member reply', 'check_status' => 'approved']);
+        $attemptId = DB::table('pmp_exam_attempts')->insertGetId([
+            'user_id' => $member->id, 'status' => 'completed', 'mode' => 'focused',
+            'question_ids' => json_encode([]), 'total_questions' => 10, 'correct_count' => 8,
+            'started_at' => now()->subHour(), 'expires_at' => now()->addHour(), 'finished_at' => now()->subMinute(),
+            'created_at' => now()->subHour(), 'updated_at' => now(),
+        ]);
+        $requestId = (string) Str::uuid();
+        $this->deleteJson('/activity-log/history', ['confirmation' => 'CLEAR', 'request_id' => $requestId])->assertUnauthorized();
+        $this->actingAs($member)->deleteJson('/activity-log/history', ['request_id' => $requestId])->assertUnprocessable();
+        $this->deleteJson('/activity-log/history', ['confirmation' => 'clear', 'request_id' => $requestId])->assertUnprocessable();
+        $this->deleteJson('/activity-log/history', ['confirmation' => ' CLEAR ', 'request_id' => $requestId])->assertUnprocessable();
+        $this->assertDatabaseCount('activity_audit_events', 0);
+        $this->assertDatabaseCount('member_activity_visibility', 0);
+        $payload = ['confirmation' => 'CLEAR', 'request_id' => $requestId, 'user_id' => $other->id];
+        $this->deleteJson('/activity-log/history', $payload)->assertOk()->assertJsonPath('activity.items.0.type', 'clear');
+        // Even a record created in the same second as clear must remain visible.
+        $new = $this->post($member, 'New activity after clear');
+        $this->deleteJson('/activity-log/history', $payload)->assertOk();
+        $this->assertDatabaseHas('posts', ['id' => $post->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('posts', ['id' => $otherPost->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('comments', ['id' => $comment->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('pmp_exam_attempts', ['id' => $attemptId, 'status' => 'completed']);
         $this->assertDatabaseCount('member_activity_visibility', 1);
-        $this->assertSame([], app(MemberActivityFeed::class)->page($member->id)['items']);
-        $this->assertCount(1, app(MemberActivityFeed::class)->page($other->id)['items']);
+        $this->assertDatabaseCount('activity_audit_events', 1);
+        $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $member->id, 'member_id' => $member->id, 'event' => 'history_cleared']);
+        $feed = app(MemberActivityFeed::class);
+        $this->assertSame(['post:'.$new->id, 'clear:'.DB::table('activity_audit_events')->value('id')], array_column($feed->page($member->id)['items'], 'id'));
+        $this->assertCount(1, $feed->page($other->id)['items']);
+        $this->assertCount(5, $feed->page($member->id, audit: true)['items']);
+        $this->assertCount(1, $feed->page($member->id, 'clear')['items']);
+    }
+
+    public function test_admin_audit_retains_original_activity_and_deletion_actor(): void
+    {
+        $member = $this->member();
+        $other = $this->member();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
+        $post = $this->post($member);
+        $comment = Comment::create(['post_id' => $post->id, 'author_id' => $member->id, 'body' => 'Original comment', 'check_status' => 'approved']);
+        $this->actingAs($other)->deleteJson('/posts/'.$post->id)->assertForbidden();
+        $this->deleteJson('/posts/'.$post->id.'/comments/'.$comment->id)->assertForbidden();
+        $this->get('/admin/audit-log')->assertForbidden();
+        $this->actingAs($member)->deleteJson('/activity-log/history', ['confirmation' => 'CLEAR', 'request_id' => (string) Str::uuid()])->assertOk();
+        $this->deleteJson('/posts/'.$post->id.'/comments/'.$comment->id)->assertOk();
+        $this->deleteJson('/posts/'.$post->id)->assertOk();
+        $this->assertSoftDeleted('comments', ['id' => $comment->id]);
+        $this->assertSoftDeleted('posts', ['id' => $post->id]);
+        $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $member->id, 'member_id' => $member->id, 'event' => 'comment_deleted', 'subject_id' => $comment->id]);
+        $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $member->id, 'member_id' => $member->id, 'event' => 'post_deleted', 'subject_id' => $post->id]);
+        $this->actingAs($admin)->get('/admin/audit-log?member='.$member->id)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/ActivityAuditLog')
+                ->where('memberId', $member->id)->has('events.data', 3)->has('activity.items', 3)->etc());
+        $ids = array_column(app(MemberActivityFeed::class)->page($member->id, audit: true)['items'], 'id');
+        $this->assertContains('post:'.$post->id, $ids);
+        $this->assertContains('reply:'.$comment->id, $ids);
+    }
+
+    public function test_separate_clear_requests_are_audited_but_only_latest_is_visible_to_member(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member)->deleteJson('/activity-log/history', ['confirmation' => 'CLEAR', 'request_id' => (string) Str::uuid()])->assertOk();
+        $this->deleteJson('/activity-log/history', ['confirmation' => 'CLEAR', 'request_id' => (string) Str::uuid()])->assertOk();
+        $this->assertDatabaseCount('activity_audit_events', 2);
+        $this->assertCount(1, app(MemberActivityFeed::class)->page($member->id)['items']);
+        $this->assertCount(2, app(MemberActivityFeed::class)->page($member->id, audit: true)['items']);
     }
 
     public function test_invalid_filters_and_cursor_are_rejected(): void

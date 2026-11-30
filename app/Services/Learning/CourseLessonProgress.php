@@ -15,7 +15,7 @@ final class CourseLessonProgress
     {
         $occurrences = [];
         return array_map(function (array $lesson) use (&$occurrences): array {
-            $placement = array_intersect_key($lesson, array_flip(['uid', 'section_title', 'topic_title', 'faq']));
+            $placement = array_intersect_key($lesson, array_flip(['uid', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript']));
             $lesson = array_filter(array_replace(['title' => '', 'body' => ''], array_intersect_key($lesson, array_flip([
                 'title', 'body', 'video_url', 'takeaway', 'when_to_apply', 'example', 'application', 'references',
             ]))), fn ($value) => is_string($value) && trim($value) !== '');
@@ -52,9 +52,9 @@ final class CourseLessonProgress
     }
 
     /** A member can receive only one certificate per course; repeated writes are safe. */
-    public function complete(User $user, LearningCourse $course, string $key): array
+    public function complete(User $user, LearningCourse $course, string $key, ?\Closure $validate = null): array
     {
-        return DB::transaction(function () use ($user, $course, $key): array {
+        return DB::transaction(function () use ($user, $course, $key, $validate): array {
             // Serialize completion for the same enrollment; also protect against concurrent course edits.
             $expectedTier = $course->access_tier;
             $course = LearningCourse::query()->whereKey($course->id)->sharedLock()->firstOrFail();
@@ -67,6 +67,9 @@ final class CourseLessonProgress
             abort_unless(in_array($key, array_column($lessons, 'key'), true), 409, 'This lesson has changed. Reload and review the updated content.');
             $identity = ['user_id' => $user->id, 'course_id' => $course->id, 'lesson_key' => $key];
             DB::table('learning_course_lesson_progress')->insertOrIgnore([...$identity, 'created_at' => now(), 'updated_at' => now()]);
+            if ($validate && ! DB::table('learning_course_lesson_progress')->where($identity)->whereNotNull('completed_at')->exists()) {
+                $validate($course, collect($lessons)->firstWhere('key', $key));
+            }
             $completedNow = DB::table('learning_course_lesson_progress')->where($identity)->whereNull('completed_at')
                 ->update(['completed_at' => now(), 'updated_at' => now()]);
             $summary = $this->summary($lessons, $this->records($user, $course->id));

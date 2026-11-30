@@ -5,6 +5,8 @@ import {
     ActivityGroup, ActivityInfo, ActivityRow, ActivitySelect, activityDateKey,
     type ActivityEntry, type ActivityFilters, type ActivityPage,
 } from '@/components/activity/ActivityLogParts';
+import { ClearHistoryDialog } from '@/components/activity/ClearHistoryDialog';
+import { requestKey } from '@/lib/request-key';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 
 const typeOptions: ReadonlyArray<{ value: ActivityFilters['type']; label: string }> = [
@@ -17,6 +19,7 @@ const typeOptions: ReadonlyArray<{ value: ActivityFilters['type']; label: string
     { value: 'reaction', label: 'Post reactions' },
     { value: 'lesson', label: 'Completed lessons' },
     { value: 'quiz', label: 'Practice quizzes' },
+    { value: 'clear', label: 'History cleared' },
 ];
 const dateOptions: ReadonlyArray<{ value: ActivityFilters['range']; label: string }> = [
     { value: 'all', label: 'All dates' },
@@ -39,6 +42,11 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const requestId = useRef(0);
+    const [clearOpen, setClearOpen] = useState(false);
+    const [clearError, setClearError] = useState<string | null>(null);
+    const clearTrigger = useRef<HTMLButtonElement>(null);
+    const clearRequest = useRef<string | null>(null);
+    const clearing = useRef(false);
 
     const groups = useMemo(() => entries.reduce<Group[]>((result, entry) => {
         const dateKey = activityDateKey(entry.occurredAt);
@@ -91,26 +99,50 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
         }
     }
 
-    async function clearHistory() {
-        if (busy || !entries.length) return;
-        if (!window.confirm('Clear your activity history? Previous activity will be hidden only from your view. This cannot be undone.')) return;
+    function clearHistory() {
+        if (busy) return;
+        setClearError(null);
+        setClearOpen(true);
+    }
+
+    async function confirmClear(confirmation: string) {
+        if (confirmation !== 'CLEAR' || busy || clearing.current) return;
+        clearing.current = true;
         setBusy('clear');
+        setClearError(null);
         setError(null);
         setNotice(null);
         try {
+            clearRequest.current ??= requestKey();
             const response = await fetch('/activity-log/history', {
                 method: 'DELETE', credentials: 'same-origin', headers: {
-                    Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest',
+                    Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
                 },
+                body: JSON.stringify({ confirmation, request_id: clearRequest.current }),
             });
-            if (!response.ok) throw new Error('Could not clear activity history.');
-            setEntries([]);
-            setCursor(null);
-            setNotice('Activity history cleared from your view.');
-        } catch {
-            setError('Could not clear history. Please try again.');
+            if (!response.ok) {
+                const retry = Number(response.headers.get('Retry-After')) || 60;
+                if (response.status === 429) throw new Error(`Too many attempts. Try again in ${retry} seconds.`);
+                if (response.status === 401 || response.status === 419) throw new Error('Your session has expired. Refresh the page and try again.');
+                if (response.status === 403) throw new Error('You no longer have access to clear this activity history.');
+                if (response.status === 422) throw new Error('Confirmation was not accepted. Close the dialog and try again.');
+                throw new Error('Could not clear history. Please try again.');
+            }
+            const result: { activity: ActivityPage; message: string } = await response.json();
+            clearRequest.current = null;
+            setEntries(result.activity.items);
+            setCursor(result.activity.nextCursor);
+            setClearOpen(false);
+            setNotice(result.message);
+            const defaults: ActivityFilters = { type: 'all', range: 'all', sort: 'newest' };
+            // Replace cached Inertia props as well as local state, so Back cannot restore cleared rows.
+            router.replace({ url: '/activity-log', props: previous => ({ ...previous, activity: result.activity, filters: defaults }), preserveScroll: true, preserveState: true });
+            setCurrentFilters(defaults);
+        } catch (cause) {
+            setClearError(cause instanceof Error ? cause.message : 'Could not clear history. Please try again.');
         } finally {
+            clearing.current = false;
             setBusy(null);
         }
     }
@@ -123,7 +155,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
                     <h1>Activity Log</h1>
                     <p>Review your activity across PM Circle.</p>
                 </div>
-                <button type="button" className="pm-button pm-button-outline pm-activity-clear" onClick={clearHistory} disabled={busy !== null || !entries.length}>
+                <button type="button" className="pm-button pm-button-outline pm-activity-clear" ref={clearTrigger} onClick={clearHistory} disabled={busy !== null}>
                     <Trash2 aria-hidden="true" />{busy === 'clear' ? 'Clearing...' : 'Clear history'}
                 </button>
             </div>
@@ -152,5 +184,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
                 <ActivityInfo />
             </div>
         </div>
+        <ClearHistoryDialog open={clearOpen} busy={busy === 'clear'} error={clearError} trigger={clearTrigger}
+            onClose={() => { setClearOpen(false); setClearError(null); }} onConfirm={confirmClear}/>
     </PublicLayout>;
 }

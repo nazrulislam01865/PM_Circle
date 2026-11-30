@@ -37,7 +37,9 @@ final class PmpPublicContent
     public static function withDefaults(array $content): array
     {
         $legacy = self::merge(config('pmp-public'), $content);
-        $legacy['footer'] = $content[\App\Support\Admin\SiteFooterContent::KEY] ?? \App\Support\Admin\SiteFooterContent::fromLegacy($legacy['footer']);
+        $legacy['footer'] = \App\Support\Admin\SiteFooterContent::resolvePurchaseGuide(
+            $content[\App\Support\Admin\SiteFooterContent::KEY] ?? \App\Support\Admin\SiteFooterContent::fromLegacy($legacy['footer'])
+        );
         unset($legacy[\App\Support\Admin\SiteFooterContent::KEY]);
 
         return $legacy;

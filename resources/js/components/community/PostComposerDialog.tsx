@@ -106,6 +106,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
     };
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (busy) return;
         const text = editor.current ? editorText(editor.current) : body;
         if (!text && !hasMedia) { setError('Write a post or attach an image.'); return; }
         if (Array.from(text).length > 5000) { setError('Post text cannot exceed 5,000 characters.'); return; }
@@ -122,6 +123,10 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
             }).then(async response => {
                 if (!response.ok) {
+                    if (response.status === 429) {
+                        const seconds = Math.max(1, Number(response.headers.get('Retry-After')) || 60);
+                        throw new Error(`Too many edits. Try again in ${seconds} seconds.`);
+                    }
                     const result = await response.json().catch(() => null) as { errors?: Record<string, string[]> } | null;
                     throw new Error(result?.errors ? Object.values(result.errors)[0]?.[0] : response.status === 419 ? 'Session expired. Refresh and try again.' : 'Unable to update your post.');
                 }

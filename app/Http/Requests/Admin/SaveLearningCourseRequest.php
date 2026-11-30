@@ -100,13 +100,21 @@ final class SaveLearningCourseRequest extends FormRequest
             'outline.*.topics' => ['required', 'array', 'list', 'min:1', 'max:40'],
             'outline.*.topics.*' => ['required', 'string', 'max:200'],
             'lessons' => ['required', 'array', 'list', 'min:1', 'max:100'],
-            'lessons.*' => ['array:uid,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq'],
+            'lessons.*' => ['array:uid,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript'],
             'lessons.*.uid' => ['nullable', 'uuid', 'distinct'],
             'lessons.*.section_title' => ['nullable', 'string', 'max:200'],
             'lessons.*.topic_title' => ['nullable', 'string', 'max:200'],
             'lessons.*.title' => ['required', 'string', 'max:200'],
             'lessons.*.body' => ['required', 'string', 'max:20000'],
-            'lessons.*.video_url' => ['nullable', 'url:https', 'max:2000'],
+            'lessons.*.video_url' => ['nullable', 'string', 'max:2000', function ($attribute, $value, $fail) use ($course): void {
+                // Only the bundled, non-sensitive preview clip is permitted as a relative URL.
+                if (app()->environment(['local', 'testing']) && $course?->slug === 'workspace-demo-project-foundations' && $value === '/demo/learning/delivery-approaches.mp4') {
+                    return;
+                }
+                if (\Illuminate\Support\Facades\Validator::make(['video' => $value], ['video' => 'url:https'])->fails()) {
+                    $fail('Enter a valid HTTPS video URL.');
+                }
+            }],
             'lessons.*.takeaway' => ['nullable', 'string', 'max:5000'],
             'lessons.*.when_to_apply' => ['nullable', 'string', 'max:5000'],
             'lessons.*.example' => ['nullable', 'string', 'max:5000'],
@@ -115,6 +123,15 @@ final class SaveLearningCourseRequest extends FormRequest
             'lessons.*.faq.*' => ['array:question,answer'],
             'lessons.*.faq.*.question' => ['required', 'string', 'max:300'],
             'lessons.*.faq.*.answer' => ['required', 'string', 'max:3000'],
+            'lessons.*.learning_outcome' => ['nullable', 'string', 'max:1000'],
+            'lessons.*.reading_heading' => ['nullable', 'string', 'max:200'],
+            'lessons.*.read_minutes' => ['nullable', 'integer', 'between:1,600'],
+            'lessons.*.video_seconds' => ['nullable', 'integer', 'between:1,86400'],
+            'lessons.*.transcript' => ['nullable', 'string', 'max:20000'],
+            'lessons.*.cue_cards' => ['sometimes', 'array', 'list', 'max:60'],
+            'lessons.*.cue_cards.*' => ['array:question,answer'],
+            'lessons.*.cue_cards.*.question' => ['required', 'string', 'max:300'],
+            'lessons.*.cue_cards.*.answer' => ['required', 'string', 'max:3000'],
             'lessons.*.references' => ['nullable', 'string', 'max:5000'],
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ];

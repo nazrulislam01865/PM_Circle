@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Account;
 
 use App\Domain\Activity\Queries\MemberActivityFeed;
+use App\Domain\Activity\Services\ActivityAudit;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,20 +37,20 @@ final class ActivityLogController extends Controller
         return response()->json($result);
     }
 
-    public function clear(Request $request): JsonResponse
+    public function clear(Request $request, ActivityAudit $audit, MemberActivityFeed $feed): JsonResponse
     {
         abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
-        // Hide items in this user's timeline only. Do not delete immutable exam,
-        // moderation, achievement, billing, or other source-of-truth records.
-        $now = now();
-        DB::table('member_activity_visibility')->upsert([[
-            'user_id' => (int) $request->user()->id,
-            'hidden_before' => $now,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]], ['user_id'], ['hidden_before', 'updated_at']);
+        $data = $request->validate([
+            'confirmation' => ['required', 'string', Rule::in(['CLEAR'])],
+            'request_id' => ['required', 'uuid'],
+        ]);
+        $memberId = (int) $request->user()->id;
+        $audit->clear($memberId, $data['request_id']);
 
-        return response()->json(['message' => 'Activity history cleared from your view.']);
+        return response()->json([
+            'message' => 'Activity history cleared from your view.',
+            'activity' => $feed->page($memberId),
+        ]);
     }
 
     private function filters(Request $request): array

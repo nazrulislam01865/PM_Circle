@@ -8,6 +8,7 @@ import type { RequestToJoin } from '@/components/home/HomeEngagement';
 
 export type SavedComment = {
     id: number;
+    viewer_is_author?: boolean;
     body: string;
     media_url?: string | null;
     created_at: string;
@@ -223,6 +224,9 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
             if (result.check_status === 'pending_check') {
                 setPendingReview({ id: result.comment.id, submittedBody: body.trim() });
                 setReviewNotice(isReply ? 'Checking your reply...' : 'Checking your comment...');
+            } else if (result.check_status === 'check_error') {
+                setFailedComment(result.comment.id);
+                setReviewNotice('Your comment was saved privately. The safety check is unavailable. Retry the check below.');
             } else if (!result.check_status || result.check_status === 'approved') {
                 onCreated?.(result.comment);
             } else {

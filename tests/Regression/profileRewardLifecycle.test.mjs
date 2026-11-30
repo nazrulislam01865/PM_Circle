@@ -12,7 +12,7 @@ test('both sidebars use a single reward card with central heading, body and cont
     assert.match(read('resources/js/pages/settings/profile.tsx'), /<ProfileCompletionReward reward=\{staleReward \? null : profileReward\} \/>/);
     assert.doesNotMatch(card, /variant/);
     assert.doesNotMatch(css, /\.pm-profile-reward-(?:profile|dashboard)\b/);
-    for (const token of ['--text-h3', '--text-body', '--text-ui', '--control-touch', '--pm-guide-card-padding', '--radius-card', '--radius-control']) assert.ok(css.includes(`var(${token})`));
+    for (const token of ['--text-h3', '--text-sm', '--text-ui', '--control-touch', '--pm-guide-card-padding', '--radius-card', '--radius-control']) assert.ok(css.includes(`var(${token})`));
 });
 
 test('persisted invalidation blocks coupon presentation and both redemption paths', () => {
@@ -54,10 +54,11 @@ test('restoring an older 100% Home payload cannot bypass a changed reward state'
     assert.match(read('resources/js/pages/account/Dashboard.tsx'), /staleIdentity \? \{ \.\.\.dashboard, reward: null \}/);
 });
 
-test('shared reward description uses body colour and concise wording while metadata remains muted', () => {
+test('all reward descriptions use supporting typography and body colour while metadata remains muted', () => {
     assert.match(card, /Complete your profile to earn \$\{reward.discountLabel\} an eligible Exam Simulator\./);
     assert.doesNotMatch(card, /Available when required fields are complete|Get .*off an eligible Exam Simulator when all required reward profile fields are complete/);
-    assert.match(css, /\.pm-profile-reward-main > p \{[^}]*var\(--text-body\)[^}]*color: var\(--text\)/);
+    assert.match(css, /\.pm-profile-reward-main > p \{[^}]*var\(--text-sm\)\/var\(--line-sm\)[^}]*color: var\(--text\)/);
+    assert.doesNotMatch(css, /\.pm-profile-reward-main > p \{[^}]*var\(--text-body\)/);
     assert.match(css, /\.pm-profile-reward-main > :is\(\.pm-profile-reward-expiry, \.pm-profile-reward-note, \.pm-profile-reward-error\) \{[^}]*var\(--text-sm\)[^}]*color: var\(--muted\)/);
     assert.match(css, /\.pm-profile-reward-main > \.pm-profile-reward-error \{ color: var\(--red\)/);
 });

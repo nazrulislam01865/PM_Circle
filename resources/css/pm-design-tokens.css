@@ -178,6 +178,20 @@
     --pm-guide-radius-card: .875rem;
     --pm-guide-card-padding: var(--pm-guide-s4);
     --pm-guide-card-gap: var(--pm-guide-s4);
+    /* Lesson cue-card roles from the approved study prototype. Opt-in only. */
+    --pm-lesson-cue-ratio: 3 / 4;
+    --pm-lesson-cue-perspective: 60rem;
+    --pm-lesson-cue-flip-duration: 450ms;
+    --pm-lesson-cue-countdown-duration: 5s;
+    --pm-lesson-cue-answer-start: color-mix(in srgb, var(--pm-solid-navy) 80%, var(--pm-action-blue));
+    --pm-lesson-cue-answer-end: var(--pm-solid-navy);
+    --pm-lesson-cue-answer-muted: color-mix(in srgb, var(--pm-on-solid) 76%, var(--pm-action-blue));
+    --pm-lesson-cue-answer-track: color-mix(in srgb, var(--pm-on-solid) 22%, var(--pm-solid-navy));
+    --pm-lesson-cue-answer-fill: var(--pm-lesson-cue-answer-muted);
+    --pm-lesson-cue-label-tracking: .08em;
+    --pm-lesson-note-dialog-width: 32rem;
+    --pm-lesson-note-quote-max-height: 12rem;
+
     --pm-guide-radius-feature: 1.125rem;
     --pm-guide-radius-pill: .375rem;
     --pm-guide-container: 73.75rem;

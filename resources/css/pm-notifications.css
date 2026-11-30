@@ -23,3 +23,11 @@
 .pm-notification-page-list { overflow: hidden; }
 .pm-notification-page-list .pm-notification-item { padding: 17px 20px; }
 @media (max-width: 600px) { .pm-notification-dropdown { right: -40px; } .pm-notification-page-list .pm-notification-item { padding: 12px; } }
+.pm-notification-copy strong{font:var(--semibold) var(--text-body)/var(--line-body) var(--font-ui);color:var(--ink)}
+.pm-notification-page-list .pm-notification-copy{overflow-wrap:anywhere}
+.pm-notification-page-list .pm-notification-list{gap:var(--s3)}
+.pm-notification-page-list .pm-notification-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);align-items:flex-start;gap:var(--s3)}
+.pm-notification-page-list .pm-notification-item.is-unread{border-color:var(--control-border)}
+.pm-notification-page-list .pm-notification-icon{background:var(--blue-soft);border-radius:var(--radius-control);flex-basis:40px;height:40px}
+.pm-notification-page-list .pm-notification-title{padding-inline:0;border:0}
+.pm-notification-page-list .pm-notification-copy strong{font:var(--semibold) var(--text-h3)/var(--line-h3) var(--font-ui)}

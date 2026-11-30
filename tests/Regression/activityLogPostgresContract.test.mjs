@@ -12,7 +12,7 @@ const routes = read('routes/web.php');
 test('all activity UNION sources provide compatible numeric score columns on PostgreSQL', () => {
     // PostgreSQL resolves untyped NULLs to TEXT in nested UNIONs. A late exam
     // branch with SMALLINT correct_count / total_questions must not conflict.
-    assert.equal((feed.match(/CAST\(NULL AS INTEGER\) AS correct_count, CAST\(NULL AS INTEGER\) AS total_questions/g) ?? []).length, 6);
+    assert.equal((feed.match(/CAST\(NULL AS INTEGER\) AS correct_count, CAST\(NULL AS INTEGER\) AS total_questions/g) ?? []).length, 7);
     assert.match(feed, /CAST\(correct_count AS INTEGER\) AS correct_count, CAST\(total_questions AS INTEGER\) AS total_questions/);
     assert.match(feed, /CAST\(mode AS TEXT\) AS detail/);
     assert.doesNotMatch(feed, /(?<!\))NULL AS correct_count, NULL AS total_questions/);

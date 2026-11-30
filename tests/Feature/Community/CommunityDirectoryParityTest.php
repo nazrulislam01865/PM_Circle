@@ -33,7 +33,7 @@ final class CommunityDirectoryParityTest extends TestCase
         DB::table('post_hides')->insert(['post_id' => $hidden->id, 'user_id' => $owner->id, 'created_at' => now()]);
         $this->get('/community?tab=restricted')->assertForbidden();
         $this->actingAs($owner)->get('/community?tab=restricted')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('feedTab', 'restricted')->where('posts.data', [])->where('posts.has_more', false)
+            ->where('feedTab', 'private')->where('posts.data', [])->where('posts.has_more', false)
             ->where('postChecks.restricted_count', 1)->has('postChecks.posts', 1)->where('postChecks.posts.0.id', $restricted->id));
         $this->get('/community?tab=all')->assertOk()->assertInertia(fn ($page) => $page->where('posts.data', []));
         $this->get('/community?tab=hidden')->assertOk()->assertInertia(fn ($page) => $page->has('posts.data', 1)->where('posts.data.0.id', $hidden->id));

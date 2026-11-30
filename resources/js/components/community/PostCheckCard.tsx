@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+import { ContentActionMenu } from './ContentActionMenu';
 import { useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Bookmark, ImageIcon, MessageCircle, Pencil, RefreshCw, Repeat2, Share2, ShieldAlert, Trash2 } from 'lucide-react';
 import { Avatar } from '@/components/pm/Avatar';
@@ -10,7 +12,7 @@ export type PostCheckPreview = {
     body: string;
     image_path: string | null;
     topic: string;
-    status: 'pending_check' | 'check_error' | 'restricted' | 'pending_review';
+    status: 'pending_check' | 'check_error' | 'restricted' | 'pending_review' | 'rejected';
     is_anonymous: boolean;
     check_reason: string | null;
     check_target: string | null;
@@ -20,6 +22,9 @@ export type PostCheckPreview = {
 export type PostCheckFeedData = {
     posts: PostCheckPreview[];
     restricted_count: number;
+    private_count: number;
+    before?: number | null;
+    next_before?: number | null;
     violation_count: number;
     blocked_until: string | null;
     restriction_policy: { threshold: number; window_days: number; duration_days: number };
@@ -29,7 +34,10 @@ type Owner = { name: string; avatar_path?: string | null };
 
 const failureMessage = (response: Response, value: { message?: string; errors?: Record<string, string[]> } | null) => {
     if (response.status === 419) return 'Your session expired. Please refresh and try again.';
-    if (response.status === 429) return 'Too many attempts. Please try again later.';
+    if (response.status === 429) {
+        const seconds = Math.max(1, Number(response.headers.get('Retry-After')) || 60);
+        return `Too many attempts. Try again in ${seconds} seconds.`;
+    }
     return (value?.errors && Object.values(value.errors)[0]?.[0]) || value?.message || 'Unable to submit the post. Please try again.';
 };
 
@@ -101,9 +109,11 @@ function RestrictedPostDialog({ post, open, onClose, onSubmitted }: { post: Post
                     {error && <p className="pm-post-action-error" role="alert">{error}</p>}
                     <p className="pm-post-check-edit-hint">Your changes will be checked before the post appears in the feed.</p>
                 </div>
-                <div className="pm-post-check-edit-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={onClose}>Cancel</button>
-                    <div><button className="pm-button" type="submit" disabled={!canSubmit}>{busy ? 'Checking…' : 'Post again'}</button>
-                        {!canSubmit && !busy && <small>{imageFlagged && !changedImage ? 'Remove or replace the image to continue.' : textFlagged && !changedText ? 'Edit the flagged text to continue.' : 'Edit before reposting'}</small>}
+                <div className="pm-post-check-edit-footer">
+                    {!canSubmit && !busy && <small id={`pm-restricted-submit-help-${post.id}`}>{imageFlagged && !changedImage ? 'Remove or replace the image to continue.' : textFlagged && !changedText ? 'Edit the flagged text to continue.' : 'Edit before reposting'}</small>}
+                    <div className="pm-post-check-edit-buttons">
+                        <button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={onClose}>Cancel</button>
+                        <button className="pm-button" type="submit" disabled={!canSubmit} aria-describedby={!canSubmit && !busy ? `pm-restricted-submit-help-${post.id}` : undefined}>{busy ? 'Checking…' : 'Post again'}</button>
                     </div>
                 </div>
             </form>
@@ -138,7 +148,7 @@ export function PostCheckCard({ post, owner, onRefresh, blockedUntil = null }: {
             <Avatar name={displayName} src={post.is_anonymous ? null : owner.avatar_path} size={40} />
             <div className="pm-author-meta"><strong>{displayName}<span className="pm-post-check-time"> · {Date.now() - new Date(post.created_at).getTime() < 5 * 60 * 1000 ? 'Just now' : new Date(post.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></strong>
                 {restricted && <span className="pm-post-check-restricted-label"><ShieldAlert size={13}/>Restricted</span>}
-            </div></div></header>
+            </div></div>{post.id > 0 && <ContentActionMenu endpoint={`/posts/${post.id}`} kind="post" isOwner onDeleted={onRefresh}/>}</header>
         <div className="pm-post-card-main pm-post-aligned-content">
             {restricted && post.check_target && ['text', 'both'].includes(post.check_target)
                 ? <p className="pm-post-check-hidden-text">{post.check_category === 'harassment' ? '[Personal insult hidden]' : '[Restricted text hidden]'}</p>
@@ -146,12 +156,22 @@ export function PostCheckCard({ post, owner, onRefresh, blockedUntil = null }: {
             {restricted && post.image_path && <div className="pm-post-check-image-hidden"><ImageIcon size={18}/> Image hidden</div>}
             {checking && <div className="pm-post-check-progress" role="status" aria-live="polite"><strong>Checking your post...</strong><p>Your post will appear in the feed once it passes the check.</p><div className="pm-post-check-track"><div/></div></div>}
             {restricted && <div className="pm-post-check-reason"><strong>Why it was restricted</strong><p>{post.check_reason || 'This post did not meet the community posting policy.'}</p></div>}
+            {post.status === 'rejected' && <div className="pm-post-check-error" role="status"><AlertCircle size={18}/><span>This post was not approved for publication.</span></div>}
             {post.status === 'pending_review' && <div className="pm-post-check-progress" role="status"><strong>Waiting for admin review</strong><p>Your post is awaiting an administrator review before publication.</p></div>}
-            {post.status === 'check_error' && <div className="pm-post-check-error" role="alert"><AlertCircle size={18}/><span>We couldn't check your post. It remains private.</span><button type="button" disabled={retrying || contributionBlocked} onClick={() => void retry()}><RefreshCw size={15}/>{retrying ? 'Retrying…' : 'Retry'}</button></div>}
+            {post.status === 'check_error' && <div className="pm-post-check-error" role="alert"><AlertCircle size={18}/><span>We couldn't check your post. It stays private until you retry.</span><button type="button" disabled={retrying || contributionBlocked} onClick={() => void retry()}><RefreshCw size={15}/>{retrying ? 'Retrying…' : 'Retry'}</button></div>}
             {error && <p className="pm-post-action-error" role="alert">{error}</p>}
         </div>
         {restricted ? <div className="pm-post-check-restricted-actions"><button type="button" className="pm-button pm-button-outline" disabled={contributionBlocked} onClick={() => setEditOpen(true)}><Pencil size={16}/> Edit post</button><button type="button" className="pm-button pm-post-check-post-again" disabled>Post again</button><small>{contributionBlocked ? 'Reposting is available when your restriction ends.' : 'Edit before reposting'}</small></div>
             : <footer className="pm-post-check-quiet-actions" aria-label="Engagement is available after publication"><span><ReactionGlyph type="love" size={18}/> Love</span><span><MessageCircle size={18}/> Comments</span><span><Share2 size={18}/> Share</span><span><Bookmark size={18}/> Save</span></footer>}
         {editOpen && <RestrictedPostDialog post={post} open={editOpen} onClose={() => setEditOpen(false)} onSubmitted={onRefresh}/>}
     </article>;
+}
+
+/** Private lists remain bounded; links work on both member feed surfaces. */
+export function PrivatePostPagination({ checks, href }: { checks: PostCheckFeedData; href: string }) {
+    if (!checks.before && !checks.next_before) return null;
+    return <nav className="pm-pagination" aria-label="Private post pages">
+        {Boolean(checks.before) && <Link className="pm-button pm-button-outline" href={href}>Newest private posts</Link>}
+        {Boolean(checks.next_before) && <Link className="pm-button pm-button-outline" href={`${href}&private_before=${checks.next_before}`}>Older private posts</Link>}
+    </nav>;
 }

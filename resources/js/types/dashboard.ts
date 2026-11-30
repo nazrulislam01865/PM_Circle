@@ -1,7 +1,7 @@
 import type { ProfileRewardData } from '@/types/reward';
 
 export type DashboardPlan = 'free' | 'premium' | 'pro';
-export type DashboardTab = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'restricted';
+export type DashboardTab = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'private';
 export type DashboardPost = {
     id: number; title: string | null; body: string; image_path?: string | null; topic: string;
     is_anonymous?: boolean; visibility?: string; author: string; authorId?: number | null; authorHasPublicProfile?: boolean; authorProfileUrl?: string | null; authorRole: string | null; authorAvatar?: string | null; publishedAt: string | null;

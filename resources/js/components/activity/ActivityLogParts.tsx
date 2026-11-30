@@ -1,12 +1,12 @@
 import { Link } from '@inertiajs/react';
 import {
     Bookmark, BookOpen, ChevronDown, ClipboardCheck,
-    Info, ListFilter, MessageCircle, Reply, Target, ThumbsUp, type LucideIcon,
+    Info, ListFilter, MessageCircle, Reply, Target, ThumbsUp, History, type LucideIcon,
 } from 'lucide-react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { ReactionGlyph } from '@/components/home/HomeEngagement';
 
-export type ActivityType = 'exam' | 'post' | 'reply' | 'scenario' | 'save' | 'reaction' | 'lesson' | 'quiz';
+export type ActivityType = 'exam' | 'post' | 'reply' | 'scenario' | 'save' | 'reaction' | 'lesson' | 'quiz' | 'clear';
 export type ActivityFilters = { type: 'all' | ActivityType; range: 'all' | 'today' | '7days' | '30days' | '90days'; sort: 'newest' | 'oldest' };
 export type ActivityEntry = {
     id: string; type: ActivityType; detail: string; occurredAt: string; href: string;
@@ -15,6 +15,7 @@ export type ActivityEntry = {
 export type ActivityPage = { items: ActivityEntry[]; nextCursor: string | null };
 
 const activityMeta: Record<ActivityType, { title: string; icon: LucideIcon; tone: string }> = {
+    clear: { title: 'Activity history cleared', icon: History, tone: 'blue' },
     exam: { title: 'Completed PMP mock exam', icon: ClipboardCheck, tone: 'success' },
     post: { title: 'Published a post', icon: MessageCircle, tone: 'blue' },
     reply: { title: 'Replied to a discussion', icon: Reply, tone: 'blue' },
@@ -57,19 +58,19 @@ export function activityDateLabel(key: string) {
     return key === activityDateKey(new Date().toISOString()) ? `Today, ${formatted}` : formatted;
 }
 
-export function ActivityRow({ entry }: { entry: ActivityEntry }) {
+export function ActivityRow({ entry, readOnly = false }: { entry: ActivityEntry; readOnly?: boolean }) {
     const { title, icon: Icon, tone } = activityMeta[entry.type];
     const isFocused = entry.type === 'exam' && entry.detail === 'Focused PMP practice';
     return <div className="pm-activity-row">
         <div className={`pm-activity-icon is-${tone}`} aria-hidden="true">{entry.type === 'reaction' ? <ReactionGlyph type="like" size={20}/> : <Icon strokeWidth={2} />}</div>
         <div className="pm-activity-row-copy">
-            <Link href={entry.href} className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</Link>
+            {entry.href && !readOnly ? <Link href={entry.href} className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</Link> : <span className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</span>}
             <p title={entry.detail}>{entry.detail}</p>
         </div>
         {entry.score !== null && entry.target && <span className={`pm-activity-score is-${entry.target}`}>
             {entry.target === 'above' ? 'Above Target' : entry.target === 'below' ? 'Below Target' : 'Target'} · {entry.score}%
         </span>}
-        <time className="pm-activity-time" dateTime={entry.occurredAt}>{formatTime(entry.occurredAt)}</time>
+        <time className="pm-activity-time" dateTime={entry.occurredAt}>{readOnly ? new Date(entry.occurredAt).toLocaleString() : formatTime(entry.occurredAt)}</time>
     </div>;
 }
 

@@ -53,7 +53,7 @@ final class FeedQuery
                 && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail() ? $viewer->getKey() : null)
             ->whereNotNull('posts.published_at')
             ->when($authorId !== null, fn ($query) => $query->where('posts.author_id', $authorId)->where('posts.is_anonymous', false))
-            ->when($tab === 'restricted', fn ($query) => $query->whereRaw('1 = 0'))
+            ->when(in_array($tab, ['restricted', 'private'], true), fn ($query) => $query->whereRaw('1 = 0'))
             ->when($topic !== 'All', function ($query) use ($topic): void {
                 if ($topic === 'Questions') {
                     $query->whereIn('posts.topic', ['Questions', 'Ask the community']);

@@ -29,10 +29,11 @@ class PostController extends Controller
         $validated = $request->validate([
             'topic' => ['nullable', 'in:All,Questions,I learned,From my project,Ask the community'],
             'search' => ['nullable', 'string', 'max:80'],
-            'tab' => ['nullable', 'in:all,following,mine,saved,hidden,restricted'],
+            'tab' => ['nullable', 'in:all,following,mine,saved,hidden,private,restricted'],
+            'private_before' => ['nullable', 'integer', 'min:1'],
         ]);
         $topic = $validated['topic'] ?? 'All';
-        $tab = $validated['tab'] ?? 'all';
+        $tab = ($validated['tab'] ?? 'all') === 'restricted' ? 'private' : ($validated['tab'] ?? 'all');
         $search = $validated['search'] ?? null;
 
         $todayScenario = Scenario::query()->where('status', 'published')
@@ -43,12 +44,12 @@ class PostController extends Controller
             && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail();
 
         // Restricted posts are an owner-only moderation list, never a published feed.
-        abort_if($tab === 'restricted' && ! $canCompose, 403);
+        abort_if($tab === 'private' && ! $canCompose, 403);
 
         return Inertia::render('community/Feed', [
-            'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id) : null,
+            'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id, $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
-            'posts' => $tab === 'restricted'
+            'posts' => $tab === 'private'
                 ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false]
                 : $feed->page($tab, $topic, $search, $request->user()),
             'activeTopic' => $topic,
@@ -157,8 +158,10 @@ class PostController extends Controller
         $post->anonymizeForPublic();
 
         foreach ($commentRows as $comment) {
+            $comment->setAttribute('viewer_is_author', $request->user()?->id === $comment->author_id);
             MemberProfileAccess::decorateAuthor($comment->author, $request->user());
             foreach ($comment->replies as $reply) {
+                $reply->setAttribute('viewer_is_author', $request->user()?->id === $reply->author_id);
                 MemberProfileAccess::decorateAuthor($reply->author, $request->user());
             }
         }
@@ -203,7 +206,7 @@ class PostController extends Controller
     public function checkMedia(Request $request, Post $post, string $filename): BinaryFileResponse
     {
         abort_unless($request->user() && $request->user()->id === $post->author_id
-            && in_array($post->status, ['pending_check', 'restricted', 'check_error'], true)
+            && in_array($post->status, ['pending_check', 'restricted', 'check_error', 'pending_review', 'rejected'], true)
             && preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $filename)
             && $post->getRawOriginal('image_path') === '/posts/'.$post->id.'/check-media/'.$filename, 404);
         $disk = Storage::disk('local');
@@ -247,7 +250,10 @@ class PostController extends Controller
             app(PostCheckPolicy::class)->assertOperational();
         }
         $post = $action->execute($request->user(), $request->validated());
+        $post->refresh();
         $message = match ($post->status) {
+            'check_error' => 'Your post was saved privately. The safety check is unavailable; retry from Private posts.',
+            'restricted' => 'Your post is restricted. Review it from Private posts.',
             'pending_check' => 'Checking your post. It will appear in the feed once it passes the check.',
             'pending_review' => 'Your post is awaiting an additional safety review.',
             default => 'Your post has been published.',

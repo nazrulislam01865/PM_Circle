@@ -1,0 +1,60 @@
+/* Purchase guide composition only; shell, banner, rail and panels are shared. */
+.pm-purchase-page { color: var(--pm-guide-body-color); font: var(--regular) var(--pm-guide-text-body)/var(--pm-guide-line-body) var(--pm-guide-font); min-width: 0; }
+.pm-purchase-page :is(h2, h3, h4, p) { margin: 0; overflow-wrap: anywhere; }
+.pm-purchase-page :is(h2, h3, h4, strong), .pm-purchase-choice strong { color: var(--pm-guide-ink); }
+.pm-purchase-page h2 { font: var(--pm-guide-weight-h2) var(--pm-guide-text-h2)/var(--pm-guide-line-h2) var(--pm-guide-font); }
+.pm-purchase-page h3 { font: var(--pm-guide-weight-h2) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); }
+.pm-purchase-page h4 { font: var(--pm-guide-weight-control) var(--pm-guide-text-h4)/var(--pm-guide-line-h4) var(--pm-guide-font); }
+.pm-purchase-page p { font-size: var(--pm-guide-text-body); line-height: var(--pm-guide-line-body); }
+.pm-purchase-page .pm-purchase-steps p { font-size: var(--pm-guide-text-meta); }
+.pm-purchase-page .pm-guide-button { gap: var(--s2); max-width: 100%; }
+.pm-purchase-page .pm-guide-button svg, .pm-public-banner-actions .pm-guide-button svg { flex-shrink: 0; }
+.pm-purchase-choice:focus-visible, .pm-purchase-faq-list summary:focus-visible { outline: 3px solid var(--pm-guide-focus); outline-offset: 3px; }
+.pm-purchase-page .pm-container.pm-purchase-wrap { min-width: 0; padding-block: 0; }
+.pm-purchase-page .pm-container.pm-purchase-support { padding: var(--pm-guide-card-padding); }
+.pm-guest-public-shell .pm-purchase-page { background: var(--pm-guide-white); }
+.pm-member-sidebar-layout .pm-purchase-page .pm-purchase-faq-section { padding-inline: var(--pm-guide-card-padding); border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-card); }
+.pm-purchase-choice-list { display: grid; gap: var(--s2); padding: var(--s3); background: var(--pm-guide-soft); }
+.pm-purchase-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s3); min-height: var(--control-touch); padding: var(--s3); border: 1px solid var(--pm-guide-line); border-radius: var(--radius-control); background: var(--pm-guide-white); text-align: left; color: var(--pm-guide-body-color); }
+.pm-purchase-choice:hover, .pm-purchase-choice:focus-visible, .pm-purchase-choice[aria-pressed='true'] { border-color: var(--pm-guide-hover-border); }
+.pm-purchase-choice strong, .pm-purchase-choice small { display: block; overflow-wrap: anywhere; }
+.pm-purchase-choice strong { font-size: var(--pm-guide-text-control); font-weight: var(--bold); }
+.pm-purchase-choice small { font-size: var(--pm-guide-text-meta); line-height: var(--pm-guide-line-control); }
+.pm-purchase-choice-arrow { color: var(--pm-guide-blue); }
+.pm-purchase-icon { display: inline-grid; place-items: center; width: var(--s8); height: var(--s8); flex: none; border-radius: var(--radius-control); background: var(--pm-guide-pale); color: var(--pm-guide-blue); }
+.pm-purchase-section { padding-block: clamp(var(--s6), 3vw, var(--pm-guide-s12)); scroll-margin-top: calc(var(--header-height) + var(--pm-member-offer-top, 0px) + var(--s4)); }
+.pm-purchase-tabs { display: inline-flex; flex-wrap: wrap; gap: var(--s1); padding: var(--s1); margin-block: var(--s4); background: var(--pm-guide-pale); border: 1px solid var(--pm-guide-line); border-radius: var(--radius-control); }
+.pm-guide-public-shell .pm-purchase-tabs .pm-guide-button { background: transparent; border-color: transparent; color: var(--pm-guide-body-color); }
+.pm-guide-public-shell .pm-purchase-tabs .pm-guide-button[aria-selected='true'] { background: var(--pm-guide-white); color: var(--pm-guide-blue); box-shadow: var(--pm-guide-shadow); }
+.pm-purchase-card { padding: var(--pm-guide-card-padding); border-radius: var(--pm-guide-radius-card); min-width: 0; }
+.pm-purchase-guide-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12.5rem, 27%); gap: var(--s6); align-items: start; }
+.pm-purchase-guide-grid[hidden] { display: none; }
+.pm-purchase-guide-grid > div, .pm-purchase-aside { min-width: 0; }
+.pm-purchase-page .pm-purchase-guide-description { margin-top: var(--s2); }
+.pm-purchase-steps { display: grid; gap: var(--s3); margin: var(--s4) 0 0; padding: 0; list-style: none; }
+.pm-purchase-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); position: relative; }
+.pm-purchase-steps li:not(:last-child)::before { content: ''; position: absolute; left: calc(var(--s8) / 2); top: var(--s8); bottom: calc(-1 * var(--s3)); border-left: 1px solid var(--pm-guide-line); }
+.pm-purchase-step-number { display: grid; place-items: center; width: var(--s8); height: var(--s8); border-radius: var(--radius-pill); background: var(--pm-guide-pale); color: var(--pm-guide-blue); border: 1px solid var(--pm-guide-line); font-size: var(--pm-guide-text-control); font-weight: var(--bold); }
+.pm-purchase-page .pm-purchase-steps p { margin-top: var(--s1); }
+.pm-purchase-aside { display: grid; justify-items: start; gap: var(--s2); background: var(--pm-guide-pale); padding: var(--pm-guide-card-padding); }
+.pm-purchase-aside .pm-guide-button { margin-top: var(--s2); }
+.pm-purchase-faq-section { background: var(--pm-guide-soft); border-block: 1px solid var(--pm-guide-line); }
+.pm-purchase-faq-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s6); align-items: start; }
+.pm-purchase-page .pm-purchase-faq-grid > div > p { margin-top: var(--s3); }
+.pm-purchase-faq-list { display: grid; gap: var(--s2); }
+.pm-purchase-faq-list details { border-radius: var(--radius-control); min-width: 0; }
+.pm-purchase-faq-list summary { cursor: pointer; padding: var(--s3); color: var(--pm-guide-ink); font-size: var(--pm-guide-text-control); line-height: var(--pm-guide-line-control); font-weight: var(--bold); overflow-wrap: anywhere; min-height: var(--control-touch); }
+.pm-purchase-faq-list details p { padding: 0 var(--s3) var(--s3); }
+.pm-purchase-support { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s4); background: var(--pm-guide-pale); }
+.pm-purchase-page .pm-purchase-support p { margin-top: var(--s2); }
+@media (max-width: 48rem) {
+    .pm-purchase-guide-grid, .pm-purchase-faq-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+}
+@container member-workspace (max-width: 48rem) {
+    .pm-purchase-guide-grid, .pm-purchase-faq-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+}
+@media (max-width: 33.75rem) {
+    .pm-purchase-support > .pm-guide-button { width: 100%; }
+}
+
+.pm-app.pm-member-sidebar-layout .pm-dash-body .pm-member-public-content .pm-purchase-support.pm-container { padding: var(--pm-guide-card-padding); }

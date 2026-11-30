@@ -1,15 +1,17 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowRight, Check, FileText } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { QuestionScenario } from '@/components/learning/QuestionScenario';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { BookOpen, Check, Clock3, FileText, MessageCircle, NotebookPen } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { CourseProgress, CourseWorkspace, CourseWorkspacePanel } from '@/components/learning/CourseWorkspace';
+import { CueCards, isCueDue, KnowledgeCheck } from '@/components/learning/LessonStudyCards';
+import { LessonReading } from '@/components/learning/LessonReading';
+import { LessonDiscussion, LessonNotes, LessonReviews } from '@/components/learning/LessonCommunityPanels';
+import { emptyWorkspace, type Annotation, type CueState, type Discussion, type LessonFeedback, type LessonQuestion, type LessonWorkspaceData, type Recommendation, type Reviews } from '@/components/learning/LessonWorkspaceTypes';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { courseLearningRoot, courseLessonHref, demoCourseHref, type CourseLesson, type CourseLessonSummary, type CourseLessonProgress, type DemoCourseDetailData, type CourseResourceData } from '@/types/learning';
 
-type Question = { id: number; prompt: string; options: Record<string, string>; scenarioText?: string | null; scenarioVideoUrl?: string | null };
-type Feedback = { correct: boolean; correctOption: string; explanation: string | null };
-type Props = { course: Omit<DemoCourseDetailData, 'lessons'>; lesson: CourseLesson; progress: CourseLessonProgress; notes: string; question: Question | null; questions?: Question[]; resources: (CourseResourceData & { isPdf: boolean })[]; canRead: boolean };
-const sections = [['lesson-reading', 'Lesson'], ['lesson-overview', 'Overview'], ['lesson-notes', 'My notes'], ['lesson-qa', 'Lesson Q&A'], ['lesson-pdfs', 'Lesson documents']] as const;
-
+type Props = { course: Omit<DemoCourseDetailData, 'lessons'>; lesson: CourseLesson; progress: CourseLessonProgress; notes: string; question: LessonQuestion | null; questions?: LessonQuestion[]; resources: (CourseResourceData & { isPdf: boolean })[]; canRead: boolean; workspace?: LessonWorkspaceData };
+type Tab = 'lesson'|'discussion'|'notes'|'review'|'transcript';
+type Panel = 'content'|'due';
 async function lessonRequest<T>(url: string, body: Record<string, unknown>): Promise<T> {
     const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
     const response = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
@@ -31,94 +33,90 @@ function CourseContentLessonLink({ item, current, href }: { item: CourseLessonSu
     </Link>;
 }
 
-function LessonContent({ course, lesson, progress, notes, question: legacyQuestion, questions, resources }: Props) {
-    const page = usePage<{ auth?: { user?: { settings?: { playback_speed?: string; show_captions?: boolean } } } }>();
-    const root = courseLearningRoot(page.url);
-    const videoPreferences = page.props.auth?.user?.settings;
-    const base = `${demoCourseHref(course.slug)}/lessons/${lesson.position}`;
-    const detail = `${root}/courses/${encodeURIComponent(course.slug)}`;
-    const [active, setActive] = useState<string>('lesson-reading');
-    const knowledgeChecks = questions ?? (legacyQuestion ? [legacyQuestion] : []);
-    const [choices, setChoices] = useState<Record<number,string>>({});
-    const [feedback, setFeedback] = useState<Record<number,Feedback>>({});
-    const [note, setNote] = useState(notes);
-    const [savedNote, setSavedNote] = useState(notes);
-    const [message, setMessage] = useState('');
-    const [error, setError] = useState('');
-    const [errorAction, setErrorAction] = useState('');
-    const [busy, setBusy] = useState<string | null>(null);
-    const lock = useRef(false);
-    const [videoFailed, setVideoFailed] = useState(false);
-    const [status, setStatus] = useState(progress);
-    const currentDone = status.lessons.find(item => item.position === lesson.position)?.completed ?? false;
-    const jump = (id: string) => { setActive(id); document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'auto' }); };
-    const perform = async <T,>(action: string, data: Record<string, unknown>, success: (data: T) => void) => {
-        if (lock.current) return;
-        lock.current = true; setBusy(action); setError(''); setErrorAction(action); setMessage('');
-        try { const result = await lessonRequest<T>(`${base}/${action}`, { lessonKey: lesson.key, ...data }); success(result); }
-        catch (e) { setError(e instanceof TypeError ? 'Connection unavailable. Please try again.' : e instanceof Error ? e.message : 'Network error. Please try again.'); }
-        finally { lock.current = false; setBusy(null); }
+
+function LessonContent({course,lesson,progress,notes,question:legacyQuestion,questions,resources,workspace=emptyWorkspace}:Props) {
+    const page=usePage<{ auth?: { user?: { settings?: { playback_speed?: string; show_captions?: boolean } } } }>();
+    const root=courseLearningRoot(page.url);const base=`${demoCourseHref(course.slug)}/lessons/${lesson.position}`;
+    const resourceUrl=(id:number)=>`${demoCourseHref(course.slug)}/resources/${id}`;
+    const safeVideo=lesson.video_url&&(/^https:\/\//i.test(lesson.video_url)||(course.slug==='workspace-demo-project-foundations'&&lesson.video_url==='/demo/learning/delivery-approaches.mp4'))?lesson.video_url:null;
+    const [videoFailed,setVideoFailed]=useState(false);const [duration,setDuration]=useState(lesson.video_seconds??null);
+    const [tab,setTab]=useState<Tab>('lesson');const [panel,setPanel]=useState<Panel|null>(null);
+    const [reviewing,setReviewing]=useState(false);const [status,setStatus]=useState(progress);
+    const [cueState,setCueState]=useState<CueState>(workspace.cueState);const [annotations,setAnnotations]=useState(workspace.annotations);
+    const [activeAnnotationId,setActiveAnnotationId]=useState<number|null>(null);
+    const [discussion,setDiscussion]=useState(workspace.discussion);const [reviews,setReviews]=useState(workspace.reviews);
+    const [note,setNote]=useState(notes);const [savedNote,setSavedNote]=useState(notes);const [message,setMessage]=useState('');
+    const [feedback,setFeedback]=useState<Record<number,LessonFeedback>>(workspace.checked);
+    const [choices,setChoices]=useState<Record<number,string>>(()=>Object.fromEntries(Object.entries(workspace.checked).map(([id,answer])=>[id,answer.selected])));
+    const [busy,setBusy]=useState<string|null>(null);const lock=useRef(false);const [error,setError]=useState('');const [errorAction,setErrorAction]=useState('');
+    const currentDone=status.lessons.find(item=>item.position===lesson.position)?.completed??false;
+    const knowledgeChecks=questions??(legacyQuestion?[legacyQuestion]:[]);
+    const cards=workspace.cards;const due=cards.filter(card=>isCueDue(cueState[card.key])).length;
+    const title=lesson.title;
+    const readMinutes=lesson.read_minutes??Math.max(1,Math.ceil(lesson.body.trim().split(/\s+/).filter(Boolean).length/200));
+    const metadata=`Lesson ${lesson.position} of ${status.total} · ${readMinutes} min read${safeVideo&&duration?` · ${duration<60?`${Math.round(duration)} sec`:`${Math.floor(duration/60)} min${Math.round(duration%60)?` ${Math.round(duration%60)} sec`:''}`} video`:safeVideo?' · Video':''}`;
+    const currentTab=(value:Tab)=>{setTab(value);window.history.replaceState(window.history.state,'',`#${value}`);};
+    useEffect(()=>{const sync=()=>{const hash=window.location.hash.slice(1);if(['discussion','notes','review','transcript','lesson'].includes(hash)&&!(hash==='transcript'&&!safeVideo))setTab(hash as Tab);};sync();window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[safeVideo]);
+    const scroll=(id:string)=>{requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:'start',behavior:'auto'})));};
+    const jump=(id:string)=>{if(id!=='lesson-reading')currentTab('lesson');scroll(id);};
+    const showTab=(value:Tab,id:string)=>{currentTab(value);setPanel(null);scroll(id);};
+    const perform=async<T,>(action:string,data:Record<string,unknown>,success:(result:T)=>void,path='interact')=>{
+        if(lock.current)return false;
+        lock.current=true;setBusy(action);setError('');setErrorAction(action);
+        try{const result=await lessonRequest<T>(`${base}/${path}`,{lessonKey:lesson.key,...(path==='interact'?{action}:{}),...data});success(result);return true;}
+        catch(e){setError(e instanceof TypeError?'Connection unavailable. Please try again.':e instanceof Error?e.message:'The request failed. Please try again.');return false;}
+        finally{lock.current=false;setBusy(null);}
     };
-    const check = (question: Question) => { const choice = choices[question.id]; if (choice) void perform<Feedback>(`check`, { question: question.id, option: choice }, next => setFeedback(old => ({...old, [question.id]:next}))); };
-    const saveNotes = () => { const submitted = note; void perform<{ message: string }>('notes', { notes: submitted }, () => { setSavedNote(submitted); setMessage('Notes saved.'); }); };
-    const continueTo = (next: CourseLessonProgress) => {
-        if (next.completed === next.total) router.visit(`${root}/my-learning`);
-        else router.visit(courseLessonHref(root, course.slug, next.next));
+    const inlineError=(...actions:string[])=>actions.includes(errorAction)?error:undefined;
+    const mergeDiscussion=(incoming:Discussion,append=false)=>setDiscussion(old=>({...incoming,items:append?Array.from(new Map([...old.items,...incoming.items].map(item=>[item.id,item])).values()).sort((a,b)=>a.id-b.id):incoming.items,next:append?old.next:incoming.next}));
+    const refreshDiscussion=()=>{const focus=discussion.items.find(item=>item.own&&['pending','checking'].includes(item.status))?.id;void perform<Discussion>('discussion',focus?{focus}:{},data=>mergeDiscussion(data,Boolean(focus)));};
+    const annotate=(data:Record<string,unknown>,done=()=>{})=>void perform<{annotations:Annotation[]}>('annotation',data,result=>{setAnnotations(result.annotations);done();});
+    const source=(item:Annotation)=>{if(item.kind!=='discussion'){
+        const target=document.querySelector<HTMLElement>(`#lesson-reading mark[data-reading-note-ids~="${item.id}"]`);
+        if(!target){setActiveAnnotationId(null);setErrorAction('note-source');setError('This passage is no longer available in the current reading.');return;}
+        setError('');setActiveAnnotationId(item.id);
+        window.getSelection()?.removeAllRanges();
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'start',inline:'nearest',behavior:'auto'});
+        return;
+    }if(!item.commentId)return;showTab('discussion',`lesson-comment-${item.commentId}`);if(!discussion.items.some(row=>row.id===item.commentId))void perform<Discussion>('discussion',{focus:item.commentId},data=>{if(!data.items.some(row=>row.id===item.commentId)){setErrorAction('discussion');setError('This discussion is no longer available.');return;}mergeDiscussion(data,true);scroll(`lesson-comment-${item.commentId}`);});};
+    const saveNote=()=>{const value=note;void perform<{message:string}>('notes',{notes:value},()=>{setSavedNote(value);setMessage('Notes saved.');},'notes');};
+    const complete=()=>{if(note!==savedNote){setError('Save your notes before completing the lesson.');setErrorAction('notes');showTab('notes','lesson-notes');return;}void perform<CourseLessonProgress>('complete',{},setStatus,'complete');};
+    const next=lesson.position<status.total?courseLessonHref(root,course.slug,lesson.position+1):status.completed<status.total?courseLessonHref(root,course.slug,status.next):`${root}/my-learning`;
+    const startReview=()=>{setReviewing(true);setPanel(null);jump('lesson-cues');};
+    const sections=[['lesson-reading','Read'],['lesson-takeaways','Key takeaways'],['lesson-cues','Cue cards'],['lesson-check','Knowledge check']] as const;
+    const shortcut=<nav className="pm-course-lesson-tabs pm-lesson-shortcuts" aria-label="Lesson shortcuts">{sections.map(([id,label])=><button key={id} type="button" className="pm-guide-button is-outline" onClick={()=>{if(id==='lesson-cues')setReviewing(false);jump(id);}}>{label}</button>)}</nav>;
+    const panels:Record<Panel,()=>React.ReactNode>={
+        content:()=> <><CourseProgress {...status} lesson/><ol className="pm-course-lesson-list">{status.lessons.map(item=><li key={item.position}>{item.position===lesson.position?<CourseContentLessonLink item={item} current href={courseLessonHref(root,course.slug,item.position)}/>:<Link className="pm-lesson-outline-link" href={courseLessonHref(root,course.slug,item.position)}>{item.completed&&<Check aria-hidden="true"/>}<span>{item.position===lesson.position+1?'Next':item.position===lesson.position-1?'Previous':`Lesson ${item.position}`} · {item.title}</span></Link>}</li>)}</ol><button className="pm-lesson-link" type="button" onClick={()=>showTab('notes','lesson-notes')}>My notes</button></>,
+        due:()=> <><p>{due?`${due} ${due===1?'card is':'cards are'} due for review.`:'Review cards will appear here after practice.'}</p><button className="pm-guide-button is-outline pm-lesson-fit" disabled={!due} type="button" onClick={startReview}>Start review</button></>,
     };
-    const complete = () => {
-        if (note !== savedNote) { setError('Save your notes before continuing.'); setErrorAction('notes'); jump('lesson-notes'); return; }
-        if (currentDone) {
-            if (status.completed === status.total && lesson.position < status.total) router.visit(courseLessonHref(root, course.slug, lesson.position + 1));
-            else continueTo(status);
-            return;
-        }
-        void perform<CourseLessonProgress>('complete', {}, next => { setStatus(next); continueTo(next); });
-    };
-    const documents = resources.filter(resource => resource.kind === 'file');
-    const inlineError = (action: string) => error && errorAction === action ? <p className="pm-course-lesson-error" role="alert">{error}</p> : null;
-    const refs = resources.filter(resource => resource.kind === 'link');
-    const resourceUrl = (id: number) => `${demoCourseHref(course.slug)}/resources/${id}`;
-    const safeVideo = lesson.video_url && /^https:\/\//i.test(lesson.video_url) ? lesson.video_url : null;
-    return <CourseWorkspace lesson title={course.title} description={`Lesson ${lesson.position} of ${progress.total}`}><Head title={`${lesson.title} | ${course.title}`}/>
-        <div className="pm-course-lesson-grid"><div className="pm-course-workspace-panel pm-course-lesson-main">
-            <nav className="pm-course-lesson-tabs" aria-label="Lesson sections">{sections.filter(([id]) => id !== 'lesson-qa' || !!lesson.faq?.length).map(([id, label]) => <button type="button" key={id} className={`pm-guide-button is-outline${active === id ? ' is-active' : ''}`} aria-pressed={active === id} onClick={() => jump(id)}>{label}</button>)}</nav>
-            <section id="lesson-reading" className="pm-course-lesson-reading"><div className="pm-course-lesson-meta"><span className="pm-learn-v3-pill is-free">{safeVideo ? 'Video & reading' : 'Reading'}</span><span>· Lesson {lesson.position}</span>{currentDone && <span className="pm-learn-v3-pill is-free"><Check size={14}/> Completed</span>}</div><h2>{lesson.title}</h2>
-                {safeVideo && !videoFailed && <video className="pm-course-lesson-video" controls preload="metadata" src={safeVideo} onLoadedMetadata={event => {
-                    const video = event.currentTarget;
-                    const rate = Number.parseFloat(videoPreferences?.playback_speed ?? '1');
-                    if ([1, 1.25, 1.5, 2].includes(rate)) video.playbackRate = rate;
-                    for (const track of Array.from(video.textTracks)) {
-                        if (track.kind === 'captions' || track.kind === 'subtitles') track.mode = videoPreferences?.show_captions === false ? 'disabled' : 'showing';
-                    }
-                }} onError={() => setVideoFailed(true)} aria-label={`${lesson.title} video`}/>}
-                {videoFailed && <p className="pm-course-lesson-notice" role="status">The video could not be loaded. Continue with the lesson reading below.</p>}
-                <p className="pm-course-lesson-copy">{lesson.body}</p>
-            </section>
-            {knowledgeChecks.length > 0 && <CourseWorkspacePanel className="pm-course-lesson-section"><h2 id="lesson-check">Knowledge check</h2>{knowledgeChecks.map((question, index) => <section key={question.id} className="pm-course-lesson-section">{knowledgeChecks.length > 1 && <h3 className="pm-course-lesson-subheading">Question {index+1} of {knowledgeChecks.length}</h3>}<QuestionScenario key={question.id} text={question.scenarioText} videoUrl={question.scenarioVideoUrl}/><fieldset disabled={busy !== null}><legend>{question.prompt}</legend><div className="pm-course-lesson-options">{Object.entries(question.options).map(([key, text]) => <label key={key}><input type="radio" name={`knowledge-check-${question.id}`} checked={choices[question.id] === key} onChange={() => {setChoices(old => ({...old,[question.id]:key})); setFeedback(old => {const next = {...old}; delete next[question.id]; return next;});}}/><span><strong>{key}.</strong> {text}</span></label>)}</div></fieldset><div className="pm-course-workspace-actions"><button type="button" disabled={!choices[question.id] || busy !== null} className="pm-guide-button is-outline" onClick={() => check(question)}>{busy === 'check' ? 'Checking…' : 'Check answer'}</button></div>{feedback[question.id] && <div className={`pm-course-lesson-feedback ${feedback[question.id].correct ? 'is-correct' : 'is-incorrect'}`} role="status"><strong>{feedback[question.id].correct ? 'Correct answer' : `Correct option: ${feedback[question.id].correctOption}`}</strong>{feedback[question.id].explanation && <p>{feedback[question.id].explanation}</p>}</div>}</section>)}{inlineError('check')}</CourseWorkspacePanel>}
-            <CourseWorkspacePanel className="pm-course-lesson-section"><div id="lesson-overview" className="pm-course-lesson-detail-block"><h2>Overview</h2><p>{course.overview || course.summary}</p></div>
-                {([['Key takeaway', lesson.takeaway], ['When to apply it', lesson.when_to_apply], ['Example scenario', lesson.example], ['Learning references', lesson.references]] as const).map(([title, content]) => content ? <div key={title} className="pm-course-lesson-detail-block"><h3 className="pm-course-lesson-subheading">{title}</h3><p className="pm-course-lesson-copy">{content}</p></div> : null)}
-                {refs.length > 0 && <div className="pm-course-lesson-detail-block"><h3 className="pm-course-lesson-subheading">Learning references</h3><ul>{refs.map(resource => <li key={resource.id}><a href={resourceUrl(resource.id)} target="_blank" rel="noopener noreferrer">{resource.title}</a></li>)}</ul></div>}
-            </CourseWorkspacePanel>
-            {lesson.application && <section className="pm-course-lesson-notice"><h2>Apply what you learned</h2><p className="pm-course-lesson-copy">{lesson.application}</p></section>}
-            <section className="pm-course-lesson-section pm-course-lesson-divided" id="lesson-notes"><h2>My notes</h2><label className="pm-guide-field-label" htmlFor="course-lesson-notes">Your private lesson notes</label><textarea className="pm-guide-control" id="course-lesson-notes" rows={4} maxLength={10000} value={note} onChange={event => setNote(event.target.value)} disabled={busy !== null}/><div className="pm-course-workspace-actions"><button type="button" className="pm-guide-button is-outline" disabled={note === savedNote || busy !== null} onClick={saveNotes}>{busy === 'notes' ? 'Saving…' : 'Save notes'}</button>{note !== savedNote && <span className="pm-learn-v3-meta">Unsaved changes</span>}</div>{inlineError('notes')}{message && <p role="status">{message}</p>}</section>
-            {!!lesson.faq?.length && <section className="pm-course-lesson-section pm-course-lesson-divided" id="lesson-qa"><h2>Lesson Q&amp;A</h2>{lesson.faq.map((pair,index) => <CourseWorkspacePanel key={index}><details><summary>{pair.question}</summary><p className="pm-course-lesson-copy">{pair.answer}</p></details></CourseWorkspacePanel>)}</section>}
-            <section className="pm-course-lesson-section pm-course-lesson-divided" id="lesson-pdfs"><h2>Lesson documents</h2>{documents.length ? <div className="pm-course-lesson-files">{documents.map(resource => <a key={resource.id} href={resourceUrl(resource.id)} className="pm-guide-button is-outline"><FileText size={16}/>{resource.title}</a>)}</div> : <p className="pm-course-lesson-empty-copy">No documents are published for this lesson.</p>}</section>
-            <div className="pm-course-lesson-status" aria-live="polite">{inlineError('complete')}</div>
-            <footer className="pm-course-lesson-footer"><Link className="pm-guide-button is-outline" href={detail}>Course details</Link><button type="button" className="pm-guide-button" disabled={busy !== null} onClick={complete}>{busy === 'complete' ? 'Saving progress…' : currentDone ? status.completed === status.total ? lesson.position < status.total ? 'Review next lesson' : 'Back to My Learning' : 'Continue learning' : 'Complete & continue'}<ArrowRight size={16}/></button></footer>
-        </div><aside className="pm-course-lesson-sidebar pm-course-workspace-panel" aria-label="Course content">
-            <h2>Course content</h2>
-            <CourseProgress {...status}/>
-            <ol className="pm-course-lesson-list">
-                {status.lessons.map(item => <li key={item.position}>
-                    <CourseContentLessonLink item={item} current={item.position === lesson.position} href={courseLessonHref(root, course.slug, item.position)}/>
-                    {item.position === lesson.position && <ul className="pm-course-lesson-topics">
-                        <li><button type="button" onClick={() => jump('lesson-reading')}>Lesson reading</button></li>
-                        {knowledgeChecks.length > 0 && <li><button type="button" onClick={() => jump('lesson-check')}>Knowledge check</button></li>}
-                        {!!lesson.faq?.length && <li><button type="button" onClick={() => jump('lesson-qa')}>Learner Q&amp;A</button></li>}
-                    </ul>}
-                </li>)}
-            </ol>
-        </aside></div>
+    const panelNames:Record<Panel,string>={content:'Course content',due:'Review due'};
+    const panelIcons={content:BookOpen,due:Clock3};
+    const tabs:{id:Tab;label:string;count?:number;icon?:typeof BookOpen}[]=[{id:'lesson',label:'Lesson',icon:BookOpen},{id:'discussion',label:'Discussion',count:discussion.count,icon:MessageCircle},{id:'notes',label:'My notes',count:annotations.length+(savedNote.trim()?1:0),icon:NotebookPen},{id:'review',label:'Reviews',count:reviews.count},...(safeVideo?[{id:'transcript' as const,label:'Transcript',icon:FileText}]:[])];
+    const activeTab=tabs.some(item=>item.id===tab)?tab:'lesson';
+    const takeaways=[['Definition',lesson.takeaway],['Example',lesson.example],['Practical implication',lesson.application||lesson.when_to_apply]] as const;
+    const updateReview=(incoming:Reviews,append=false)=>setReviews(old=>({...incoming,items:append?[...old.items,...incoming.items.filter(item=>!old.items.some(row=>row.id===item.id))]:incoming.items}));
+    return <CourseWorkspace lesson lessonCourse={{title:course.title,href:`${root}/courses/${encodeURIComponent(course.slug)}`}} title={title} description={metadata}><Head title={`${title} | ${course.title}`}/>
+        <div className="pm-lesson-workspace">
+            {!safeVideo&&shortcut}
+            <div className="pm-course-lesson-grid pm-lesson-layout"><div className="pm-course-lesson-main pm-lesson-main">
+                {safeVideo&&<>{!videoFailed?<video className="pm-course-lesson-video pm-lesson-player" src={safeVideo} controls preload="metadata" aria-label={`${title} video`} onLoadedMetadata={event=>{const video=event.currentTarget;if(Number.isFinite(video.duration))setDuration(video.duration);const pref=page.props.auth?.user?.settings;const rate=Number.parseFloat(pref?.playback_speed??'1');if([1,1.25,1.5,2].includes(rate))video.playbackRate=rate;for(const track of Array.from(video.textTracks)){if(track.kind==='captions'||track.kind==='subtitles')track.mode=pref?.show_captions===false?'disabled':'showing';}}} onError={()=>setVideoFailed(true)}/>:<CourseWorkspacePanel><p role="status">The video could not be loaded. Continue with the lesson reading below.</p><button className="pm-guide-button is-outline pm-lesson-fit" type="button" onClick={()=>setVideoFailed(false)}>Retry video</button></CourseWorkspacePanel>}{shortcut}</>}
+                <LessonReading {...{lesson,annotations,resources,resourceUrl,activeAnnotationId}} busy={busy!==null} error={inlineError('annotation')} onAnnotation={annotate}/>
+                <nav className={`pm-feed-scope-tabs pm-lesson-tabbar${activeTab==='discussion'||activeTab==='notes'?' is-community-tab':''}`} aria-label="Lesson activities" role="tablist" onKeyDown={event=>{const index=tabs.findIndex(item=>item.id===activeTab);const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;if(next!==null){event.preventDefault();currentTab(tabs[next].id);document.getElementById(`lesson-tab-${tabs[next].id}`)?.focus();}}}>{tabs.map(item=><button key={item.id} id={`lesson-tab-${item.id}`} type="button" role="tab" tabIndex={activeTab===item.id?0:-1} aria-selected={activeTab===item.id} aria-controls="lesson-tab-content" className={`pm-feed-scope-tab${activeTab===item.id?' active':''}`} onClick={()=>currentTab(item.id)}>{item.icon&&<item.icon size={15}/>}<span>{item.label}</span>{item.count!==undefined&&<span className="pm-lesson-tab-count">{item.count}</span>}</button>)}</nav>
+                <div id="lesson-tab-content" role="tabpanel" aria-labelledby={`lesson-tab-${activeTab}`} className="pm-lesson-tab-content">
+                    {activeTab==='lesson'&&<><CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-takeaways">Key takeaways</h2>{takeaways.some(([,text])=>text)?<div className="pm-lesson-takeaway-table"><table><thead><tr><th scope="col">Type</th><th scope="col">What to remember</th></tr></thead><tbody>{takeaways.filter(([,text])=>text).map(([name,text])=><tr key={name}><th scope="row">{name}</th><td>{text}</td></tr>)}</tbody></table></div>:<p className="pm-learn-v3-meta">No key takeaways have been published for this lesson.</p>}{lesson.when_to_apply&&lesson.application&&<p className="pm-course-lesson-copy">{lesson.when_to_apply}</p>}</CourseWorkspacePanel>
+                    <CueCards key={reviewing?'review':'all'} {...{cards,reviewing}} state={cueState} stopReview={()=>setReviewing(false)} disabled={busy!==null} error={inlineError('cue')} onRecord={(key,result)=>perform<{dueAt:string|null}>('cue',{card:key,result},data=>setCueState(old=>({...old,[key]:data})))}/>
+                    <KnowledgeCheck questions={knowledgeChecks} feedback={feedback} choices={choices} select={(id,option)=>setChoices(old=>({...old,[id]:option}))} check={question=>void perform<LessonFeedback>('check',{question:question.id,option:choices[question.id]},result=>setFeedback(old=>({...old,[question.id]:result})),'check')} {...{complete,busy}} completed={currentDone} error={inlineError('check','complete')} jump={()=>jump('lesson-reading')} nextHref={next} nextLabel={lesson.position<status.total?'Next lesson':status.completed<status.total?'Continue learning':'Back to My learning'}/>
+                    {!!lesson.faq?.length&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Lesson Q&amp;A</h2>{lesson.faq.map((pair,i)=><details key={i}><summary>{pair.question}</summary><p className="pm-course-lesson-copy">{pair.answer}</p></details>)}</CourseWorkspacePanel>}</>}
+                    {activeTab==='discussion'&&<LessonDiscussion data={discussion} {...{annotations}} busy={busy!==null} error={inlineError('comment','recommend','discussion','annotation','retry')} post={(body,parent,done)=>void perform<Discussion>('comment',{body,parent},result=>{setDiscussion(old=>({...result,items:Array.from(new Map([...old.items,...result.items].map(item=>[item.id,item])).values()).sort((a,b)=>a.id-b.id),next:old.next}));done();})} recommend={()=>void perform<Recommendation>('recommend',{recommended:!discussion.recommended},result=>setDiscussion(old=>({...old,...result})))} save={id=>annotate({kind:'discussion',comment:id})} refresh={refreshDiscussion} more={()=>void perform<Discussion>('discussion',{after:discussion.next},result=>{setDiscussion(old=>({...result,items:Array.from(new Map([...old.items,...result.items].map(item=>[item.id,item])).values()).sort((a,b)=>a.id-b.id)}));})} retry={id=>void perform<Discussion>('retry',{kind:'comment',id},result=>mergeDiscussion(result,true))}/>}
+                    {activeTab==='notes'&&<LessonNotes {...{note,setNote,savedNote,annotations,message}} busy={busy!==null} save={saveNote} error={inlineError('notes','remove-note','note-source')} editError={inlineError('edit-note')} edit={(id,body,done)=>void perform<{annotations:Annotation[]}>('edit-note',{id,body},result=>{setAnnotations(result.annotations);done();})} remove={id=>void perform<{annotations:Annotation[]}>('remove-note',{id},result=>setAnnotations(result.annotations))} jump={source}/>}
+                    {activeTab==='review'&&<LessonReviews data={reviews} busy={busy!==null} error={inlineError('review','reviews','retry')} save={(rating,body)=>void perform<Reviews>('review',{rating,body},result=>updateReview(result))} refresh={()=>void perform<Reviews>('reviews',{},result=>updateReview(result))} more={()=>void perform<Reviews>('reviews',{after:reviews.next},result=>updateReview(result,true))} retry={id=>void perform<Reviews>('retry',{kind:'review',id},result=>updateReview(result))}/>}
+                    {activeTab==='transcript'&&safeVideo&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Transcript</h2><p className="pm-course-lesson-copy">{lesson.transcript||'A transcript has not been published for this video.'}</p></CourseWorkspacePanel>}
+                </div>
+            </div><aside className="pm-lesson-right-rail" aria-label="Lesson tools">{(['content','due'] as const).map(key=>{const Icon=panelIcons[key];return <CourseWorkspacePanel key={key} className="pm-course-lesson-sidebar"><h3 className="pm-lesson-inline"><Icon aria-hidden="true"/>{panelNames[key]}</h3>{panels[key]()}</CourseWorkspacePanel>;})}</aside></div>
+            <nav className="pm-lesson-mobile-bar" aria-label="Lesson tools">{(['content','due'] as const).map(key=>{const Icon=panelIcons[key];return <button key={key} type="button" aria-haspopup="dialog" className="pm-guide-button is-outline" onClick={()=>setPanel(key)}><Icon size={17}/>{panelNames[key]}</button>;})}</nav>
+            <Sheet open={panel!==null} onOpenChange={open=>{if(!open)setPanel(null);}}><SheetContent side="bottom" className="pm-lesson-sheet pm-guide-public-shell pm-course-workspace" aria-label={panel?panelNames[panel]:'Lesson tools'}><SheetTitle>{panel?panelNames[panel]:'Lesson tools'}</SheetTitle><SheetDescription className="sr-only">Lesson navigation and study tools</SheetDescription>{panel&&panels[panel]()}</SheetContent></Sheet>
+        </div>
     </CourseWorkspace>;
 }
 function LockedLesson({ course, lesson, progress }: Props) {

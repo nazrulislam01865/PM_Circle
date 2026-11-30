@@ -20,9 +20,11 @@ use Inertia\Response;
 
 final class PostModerationController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $tab = $request->query('tab') === 'resolved' ? 'resolved' : 'pending';
         return Inertia::render('admin/PostModeration', [
+            'reportTab' => $tab,
             'pendingComments' => Comment::query()->where('check_status', 'pending_review')
                 ->with('author:id,name')->select(['id', 'post_id', 'author_id', 'body',
                     'media_path', 'check_reason', 'created_at'])->latest('id')->limit(30)->get()
@@ -45,11 +47,16 @@ final class PostModerationController extends Controller
                 ]),
             'reports' => DB::table('post_reports as reports')
                 ->join('posts', 'posts.id', '=', 'reports.post_id')
+                ->leftJoin('comments', 'comments.id', '=', 'reports.comment_id')
                 ->join('users as reporters', 'reporters.id', '=', 'reports.reporter_id')
-                ->select('reports.id', 'reports.reason', 'reports.details', 'reports.status', 'reports.created_at',
-                    'posts.id as post_id', 'posts.body as post_body', 'reporters.name as reporter_name')
-                ->orderByRaw("CASE WHEN reports.status = 'pending' THEN 0 ELSE 1 END")
-                ->orderByDesc('reports.created_at')->paginate(20),
+                ->leftJoin('users as authors', 'authors.id', '=', DB::raw('COALESCE(comments.author_id, posts.author_id)'))
+                ->select('reports.id', 'reports.comment_id', 'reports.reason', 'reports.details', 'reports.status', 'reports.created_at', 'reports.decision_reason',
+                    'posts.id as post_id', 'posts.title', 'reporters.name as reporter_name', 'authors.name as author_name')
+                ->selectRaw('CASE WHEN reports.comment_id IS NULL THEN posts.body ELSE comments.body END AS post_body')
+                ->selectRaw('CASE WHEN reports.comment_id IS NULL THEN posts.deleted_at ELSE COALESCE(posts.deleted_at, comments.deleted_at) END AS removed_at')
+                ->selectRaw('CASE WHEN (reports.comment_id IS NULL AND posts.image_path IS NOT NULL) OR (reports.comment_id IS NOT NULL AND comments.media_path IS NOT NULL) THEN 1 ELSE 0 END AS has_image')
+                ->when($tab === 'pending', fn ($q) => $q->where('reports.status', 'pending'), fn ($q) => $q->where('reports.status', '!=', 'pending'))
+                ->orderByDesc('reports.created_at')->orderByDesc('reports.id')->paginate(20)->withQueryString(),
         ]);
     }
 
@@ -138,14 +145,59 @@ final class PostModerationController extends Controller
         ]);
     }
 
+    public function reportMedia(int $report, PostCheckMedia $media): \Illuminate\Http\Response|BinaryFileResponse
+    {
+        $row = DB::table('post_reports')->where('id', $report)->first();
+        abort_unless($row, 404);
+        if ($row->comment_id) {
+            $comment = Comment::withTrashed()->where('post_id', $row->post_id)->findOrFail($row->comment_id);
+            $name = basename((string) $comment->media_path);
+            abort_unless(preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp|gif)\z/iD', $name)
+                && $comment->media_path === 'comment-media/'.$name, 404);
+            $disk = Storage::disk('local');
+            abort_unless($disk->exists($comment->media_path), 404);
+            return response()->file($disk->path($comment->media_path), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        }
+        $post = Post::withTrashed()->findOrFail($row->post_id);
+        try { [$bytes, $mime] = $media->bytes($post); }
+        catch (\RuntimeException) { abort(404); }
+        abort_unless(is_string($bytes) && is_string($mime), 404);
+        return response($bytes, 200, ['Content-Type' => $mime, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function update(Request $request, int $report): RedirectResponse
     {
-        $data = $request->validate(['status' => ['required', Rule::in(['reviewed', 'dismissed'])]]);
-        abort_unless(DB::table('post_reports')->where('id', $report)->exists(), 404);
-        DB::table('post_reports')->where('id', $report)->where('status', 'pending')->update([
-            'status' => $data['status'], 'reviewed_by' => $request->user()->id,
-            'reviewed_at' => now(), 'updated_at' => now(),
-        ]);
-        return back()->with('status', 'Report updated.');
+        $data = $request->validate(['decision' => ['required', Rule::in(['keep', 'delete'])], 'decision_reason' => ['required', 'string', 'min:3', 'max:1000']]);
+        $target = DB::table('post_reports')->where('id', $report)->first();
+        abort_unless($target, 404);
+        DB::transaction(function () use ($request, $data, $target): void {
+            // Lock the content before its reports; serialize all decisions and new submissions.
+            $comment = $target->comment_id ? Comment::withTrashed()->findOrFail($target->comment_id) : null;
+            if ($comment) EngagementStats::lockMember($comment->author_id);
+            $post = Post::withTrashed()->whereKey($target->post_id)->lockForUpdate()->firstOrFail();
+            if ($comment) $comment = Comment::withTrashed()->whereKey($comment->id)->lockForUpdate()->firstOrFail();
+            $row = DB::table('post_reports')->where('id', $target->id)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($row->status !== 'pending') return;
+            $content = $comment ?? $post;
+            if ($data['decision'] === 'keep' && ($content->trashed() || $post->trashed())) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['decision' => 'This content has already been removed. Record the removal decision instead.']);
+            }
+            $removed = $data['decision'] === 'delete';
+            if ($removed && ! $content->trashed()) {
+                app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($content, (int) $request->user()->id);
+            }
+            $reports = DB::table('post_reports')->where('post_id', $post->id)->where('status', 'pending');
+            $comment ? $reports->where('comment_id', $comment->id) : $reports->whereNull('comment_id');
+            $pending = $reports->get(['id', 'reporter_id']);
+            $reason = trim($data['decision_reason']);
+            $reports->update(['status' => $removed ? 'deleted' : 'kept', 'decision_reason' => $reason,
+                'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now()]);
+            $kind = $comment ? 'comment' : 'post';
+            foreach ($pending as $item) {
+                app(\App\Domain\Notifications\ActivityNotifier::class)->forReportDecision((int) $item->reporter_id, (int) $item->id, $kind, $removed, $reason);
+            }
+        }, 3);
+        return back()->with('status', 'Report decision recorded.');
     }
 }

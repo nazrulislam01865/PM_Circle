@@ -5,11 +5,9 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 
 test('moderation admission and mandatory safety probes resolve the workspace operation route', () => {
     const routing = read('app/Domain/AI/Services/AiFeatureRouting.php');
-    assert.match(routing, /primarySecret\('feed_moderation', 'post_check_api_key'\)/);
-    assert.match(routing, /primary_credential_id !== null/);
-    assert.match(read('app/Domain/Community/Services/PostCheckPolicy.php'), /configured\('feed_moderation', 'post_check_api_key'\)/);
-    assert.match(read('app/Domain/DailyChallenge/Services/DailyChallengeModerationProbe.php'), /moderationSecret\(\)/);
-    assert.match(read('app/Domain/AI/Providers/OpenAiResponsesProvider.php'), /moderationSecret\(\)/);
+    assert.match(routing, /primarySecret\(\$feature, 'daily_challenge_api_key'\)/);
+    assert.match(read('app/Domain/DailyChallenge/Services/DailyChallengeModerationProbe.php'), /dailyChallengeModerationSecret\(\)/);
+    assert.match(read('app/Domain/AI/Providers/OpenAiResponsesProvider.php'), /Http::withToken\(\$key\)/);
 });
 
 test('PMP follow-up diagnostics use their own saved operation and settings record', () => {

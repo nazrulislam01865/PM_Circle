@@ -21,6 +21,18 @@
 
 .pm-post-composer-card-heading .pm-avatar { flex: none; }
 
+.pm-post-composer-guest-avatar {
+    width: 38px;
+    height: 38px;
+    background: var(--pm-v2-compose-avatar);
+    color: var(--blue);
+    font-size: var(--text-sm);
+}
+
+/* The public feed and homepage already provide their own card gaps. */
+.pm-community-guest-composer > .pm-post-composer-card,
+.pm-v2-community-feed > .pm-post-composer-card { margin-bottom: 0; }
+
 .pm-post-composer-card-heading h2 {
     margin: 0;
     font: var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);

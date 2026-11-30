@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-appearance="{{ $appearance ?? 'system' }}" @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-appearance="{{ $appearance ?? 'light' }}" @class(['dark' => ($appearance ?? 'light') == 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,7 @@
             (function () {
                 const root = document.documentElement;
                 const valid = value => ['light', 'dark', 'system'].includes(value);
-                let mode = valid(root.dataset.appearance) ? root.dataset.appearance : 'system';
+                let mode = valid(root.dataset.appearance) ? root.dataset.appearance : 'light';
                 try {
                     const stored = localStorage.getItem('appearance');
                     if (valid(stored)) mode = stored;

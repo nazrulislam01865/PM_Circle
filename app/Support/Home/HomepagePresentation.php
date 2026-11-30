@@ -87,6 +87,14 @@ final class HomepagePresentation
             $page['ai_features']['button_url'] = '/explore-ai';
         }
 
+        // Retire the old automated moderation promise without changing other homepage sections.
+        foreach ($page['ai_features']['cards'] as $index => &$card) {
+            if (preg_match('/AI helps keep the feed safe|AI checks every post|AI.assisted community moderation|Support community moderation|Flag posts for review so moderators|Post Check AI/i', ($card['title'] ?? '').' '.($card['description'] ?? ''))) {
+                $card = self::defaults()['ai_features']['cards'][$index] ?? self::defaults()['ai_features']['cards'][0];
+            }
+        }
+        unset($card);
+
         return $page;
     }
 }

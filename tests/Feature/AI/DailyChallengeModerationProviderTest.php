@@ -31,7 +31,7 @@ final class DailyChallengeModerationProviderTest extends TestCase
         }
         Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/responses'));
     }
-    public function test_daily_challenge_uses_post_check_omni_for_both_safety_checks_and_daily_key_for_responses(): void
+    public function test_daily_challenge_uses_daily_key_for_both_safety_checks_and_responses(): void
     {
         config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
         config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
@@ -62,12 +62,12 @@ final class DailyChallengeModerationProviderTest extends TestCase
             str_ends_with($pair[0]->url(), '/moderations'));
         $this->assertCount(2, $moderations);
         foreach ($moderations as $pair) {
-            $this->assertTrue($pair[0]->hasHeader('Authorization', 'Bearer post-omni-test-key'));
+            $this->assertTrue($pair[0]->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
             $this->assertSame('omni-moderation-latest', $pair[0]['model']);
         }
     }
 
-    public function test_daily_challenge_member_review_uses_post_check_omni_for_safety(): void
+    public function test_daily_challenge_member_review_uses_daily_key_for_safety(): void
     {
         config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
         config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
@@ -93,27 +93,27 @@ final class DailyChallengeModerationProviderTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
         $this->assertCount(2, collect(Http::recorded())->filter(fn ($pair) =>
             str_ends_with($pair[0]->url(), '/moderations')
-            && $pair[0]->hasHeader('Authorization', 'Bearer post-omni-test-key')));
+            && $pair[0]->hasHeader('Authorization', 'Bearer daily-responses-test-key')));
     }
 
-    public function test_daily_challenge_fails_closed_without_post_check_omni_key(): void
+    public function test_daily_challenge_fails_closed_without_daily_key(): void
     {
-        config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
-        config()->set('pm-ai.post_check_api_key', null);
+        config()->set('pm-ai.daily_challenge_api_key', null);
+        config()->set('pm-ai.post_check_api_key', 'retired-key-must-not-be-used');
         Http::fake();
 
         try {
             app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational challenge', [
                 '_ai_feature_code' => 'daily_challenge_review', 'context' => ['answer' => 'Safe'],
             ], app(AiFeatureCatalog::class)->schema('daily_challenge_review'), 1000);
-            $this->fail('A missing Post Check key must block review before sending data.');
+            $this->fail('A missing Daily Challenge key must block review before sending data.');
         } catch (AiFailure $error) {
-            $this->assertSame('MODERATION_UNAVAILABLE', $error->safeCode);
+            $this->assertSame('PROVIDER_NOT_CONFIGURED', $error->safeCode);
         }
         Http::assertNothingSent();
     }
 
-    public function test_daily_challenge_probe_uses_post_check_omni_key(): void
+    public function test_daily_challenge_probe_uses_daily_key(): void
     {
         config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
         config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
@@ -126,7 +126,7 @@ final class DailyChallengeModerationProviderTest extends TestCase
         $this->assertSame(200, $result['http_status']);
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations')
-            && $request->hasHeader('Authorization', 'Bearer post-omni-test-key'));
+            && $request->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
     }
 
     public function test_daily_challenge_rejects_omni_denial_without_calling_responses(): void

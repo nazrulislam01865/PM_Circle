@@ -6,10 +6,11 @@ type PostComposerCardProps = {
     selectedTopic?: PostComposerTopic;
     onCompose: (topic: PostComposerTopic) => void;
     disabled?: boolean;
+    prompt?: string;
 };
 
 /** Reusable composer entry point; the parent owns identity and editor state. */
-export function PostComposerCard({ avatar, selectedTopic = 'From my project', onCompose, disabled = false }: PostComposerCardProps) {
+export function PostComposerCard({ avatar, selectedTopic = 'From my project', onCompose, disabled = false, prompt = 'Share a lesson, ask a question...' }: PostComposerCardProps) {
     const titleId = useId();
 
     return (
@@ -25,7 +26,7 @@ export function PostComposerCard({ avatar, selectedTopic = 'From my project', on
                 disabled={disabled}
                 onClick={() => onCompose(selectedTopic)}
             >
-                {disabled ? 'Posting is temporarily paused' : 'Share a lesson, ask a question...'}
+                {disabled ? 'Posting is temporarily paused' : prompt}
             </button>
             <div className="pm-post-composer-card-actions" role="group" aria-label="Choose a post type">
                 {postComposerTypes.map(({ value, label, icon: Icon }) => (

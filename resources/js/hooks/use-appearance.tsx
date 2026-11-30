@@ -11,7 +11,7 @@ export type UseAppearanceReturn = {
 };
 
 const listeners = new Set<() => void>();
-let currentAppearance: Appearance = 'system';
+let currentAppearance: Appearance = 'light';
 let initialized = false;
 
 const isAppearance = (value: unknown): value is Appearance => value === 'light' || value === 'dark' || value === 'system';
@@ -42,7 +42,7 @@ const getCookieAppearance = (): Appearance | null => {
 
 const getStoredAppearance = (): Appearance => {
     if (typeof window === 'undefined') {
-        return 'system';
+        return 'light';
     }
 
     try {
@@ -50,7 +50,7 @@ const getStoredAppearance = (): Appearance => {
         if (isAppearance(stored)) return stored;
     } catch { /* Fall back to the server-provided browser preference. */ }
     const initial = document.documentElement.dataset.appearance;
-    return isAppearance(initial) ? initial : 'system';
+    return isAppearance(initial) ? initial : 'light';
 };
 
 const isDarkMode = (appearance: Appearance): boolean => {
@@ -88,7 +88,7 @@ const handleSystemThemeChange = (): void => { applyTheme(currentAppearance); not
 
 const handleStorageChange = (event: StorageEvent): void => {
     if (event.key !== 'appearance') return;
-    currentAppearance = isAppearance(event.newValue) ? event.newValue : getCookieAppearance() ?? 'system';
+    currentAppearance = isAppearance(event.newValue) ? event.newValue : getCookieAppearance() ?? 'light';
     applyTheme(currentAppearance);
     notify();
 };
@@ -106,7 +106,7 @@ export function useAppearance(): UseAppearanceReturn {
     const appearance: Appearance = useSyncExternalStore(
         subscribe,
         () => currentAppearance,
-        () => 'system',
+        () => 'light',
     );
 
     const resolvedAppearance: ResolvedAppearance = useSyncExternalStore(

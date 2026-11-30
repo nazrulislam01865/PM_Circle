@@ -130,7 +130,7 @@ return [
     'community' => [
         'enabled' => true,
         'heading' => 'From the community',
-        'compose_label' => 'Start a discussion',
+        'compose_label' => 'Share a lesson, ask a question...',
         'limit' => 2,
         'empty_message' => 'The discussion is just getting started. Browse the community to see published posts.',
     ],
@@ -229,10 +229,10 @@ return [
                 'image' => '',
             ],
             [
-                'title' => 'Support community moderation',
-                'description' => 'Flag posts for review so moderators can make informed decisions.',
-                'photo' => 'moderation',
-                'href' => '/community',
+                'title' => 'Improve your résumé',
+                'description' => 'Get AI suggestions to present your project experience clearly.',
+                'photo' => 'leader',
+                'href' => '/ai-resume-assistant',
                 'image' => '',
             ]],
     ],

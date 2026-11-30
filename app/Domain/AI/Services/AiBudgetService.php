@@ -36,9 +36,6 @@ final class AiBudgetService
         if (in_array($feature, ['scenario_generate', 'trend_draft'], true)) {
             $limits[] = ['editorial', $day, $runtime->budget('editorial_budget_usd')];
         }
-        if ($feature === 'feed_moderation') {
-            $limits[] = ['moderation', $day, $runtime->budget('post_check_daily_budget_usd')];
-        }
         foreach ($limits as [$scope, $date, $limit]) {
             if ($limit !== null && $limit <= 0 && $usd > 0) {
                 throw new AiFailure('BUDGET_NOT_CONFIGURED', 503);

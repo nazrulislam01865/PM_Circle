@@ -31,21 +31,6 @@ final class PostCheckPolicy
         return $date->isFuture() ? $date->toIso8601String() : null;
     }
 
-    public function assertOperational(): void
-    {
-        if (! config('pm-ai.enabled') || ! config('pm-ai.post_check_enabled')
-            || ! app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('feed_moderation', 'post_check_api_key')
-            || ! in_array(config('pm-ai.post_check_provider', 'responses'), ['responses', 'omni'], true)
-            || (config('pm-ai.post_check_provider', 'responses') === 'responses'
-                && ((float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('post_check_daily_budget_usd') < 0.02
-                    || ! in_array(\App\Domain\AI\Services\PostContentCheckService::MODEL,
-                        app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true)))) {
-            throw ValidationException::withMessages([
-                'body' => 'Post checking is temporarily unavailable. Please try again later.',
-            ]);
-        }
-    }
-
     public function assertCanContribute(int $userId): void
     {
         if ($this->restrictionUntil($userId)) {

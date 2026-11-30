@@ -58,18 +58,10 @@ final class OpenAiResponsesProvider implements AiProvider
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
         }
-        // Daily Challenge generation and scoring keep their own Responses key.
-        // Only their mandatory input/output safety checks reuse the Post Check Omni key.
+        // The selected operation credential handles Responses and both moderation checks.
+        // Preserve the exact credential selected by the gateway, including approved failover.
         $moderationClient = ($feature === 'trend_draft' || $careerReview)
             ? Http::withToken($key)->acceptJson()->connectTimeout(4)->timeout(8) : $client;
-        if ($daily && $useExternalModeration) {
-            $postCheckKey = app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret();
-            if (! is_string($postCheckKey) || trim($postCheckKey) === '') {
-                throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-            }
-            $moderationClient = Http::withToken($postCheckKey)->acceptJson()
-                ->timeout((int) config('pm-ai.timeout_seconds'));
-        }
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         if (! $useExternalModeration && mb_strlen($message) > 60000) {
             throw new AiFailure('MESSAGE_TOO_LONG', 422);

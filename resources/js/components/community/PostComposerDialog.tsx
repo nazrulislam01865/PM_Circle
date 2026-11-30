@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import type { DashboardPlan } from '@/types/dashboard';
 import { postComposerTypes, type PostComposerTopic } from './postComposerTypes';
-import type { PostCheckPreview } from './PostCheckCard';
 
 export type EditablePost = { id: number; body: string; image_path?: string | null; topic?: string; is_anonymous?: boolean; visibility?: string };
 const emojiList = ['🙂', '😊', '👏', '🙌', '🎉', '💡', '👍', '🚀', '❤️', '🤝', '💬', '✅'];
@@ -30,7 +29,7 @@ function editorText(root: HTMLElement): string {
     return Array.from(root.childNodes).map(walk).join('').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onUpdated, initialTopic = 'From my project', returnTo = 'dashboard', onSubmissionStateChange, onSubmissionError }: {
+export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onUpdated, initialTopic = 'From my project', returnTo = 'dashboard' }: {
     open: boolean;
     onClose: () => void;
     plan?: DashboardPlan;
@@ -38,8 +37,6 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
     onUpdated?: (updated: { body: string; image_path: string | null; status?: string }) => void;
     initialTopic?: PostComposerTopic;
     returnTo?: 'dashboard' | 'community';
-    onSubmissionStateChange?: (post: PostCheckPreview | null) => void;
-    onSubmissionError?: () => void;
 }) {
     const { auth } = usePage<{ auth?: { user?: { name: string; avatar_path?: string | null; settings?: { anonymous_by_default?: boolean } } | null } }>().props;
     const name = auth?.user?.name ?? 'Member';
@@ -58,18 +55,12 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
     const dialogTitle = useRef<HTMLHeadingElement>(null);
     const opener = useRef<HTMLElement | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
-    const restoreDraftOnError = useRef(false);
     const editing = Boolean(editPost);
     const canAnonymous = plan === 'premium' || plan === 'pro';
     const anonymousByDefault = canAnonymous && auth?.user?.settings?.anonymous_by_default === true;
 
     useEffect(() => {
         if (!open) return;
-        if (restoreDraftOnError.current) {
-            restoreDraftOnError.current = false;
-            setBusy(false);
-            return;
-        }
         setIdentity((editPost ? editPost.is_anonymous : anonymousByDefault) ? 'anonymous' : 'named');
         setAudience(editPost?.visibility === 'members' ? 'members' : 'public');
         setTopic(editPost?.topic ?? initialTopic);
@@ -143,29 +134,13 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
             if (topic === 'Poll') pollOptions.forEach((option, index) => payload.append(`poll_options[${index}]`, option.trim()));
             router.post('/posts', payload, {
                 preserveScroll: true, forceFormData: true,
-                onStart: () => {
-                    if (!onSubmissionStateChange) return;
-                    onSubmissionStateChange({
-                        id: -1, body: text, image_path: preview, topic,
-                        status: 'pending_check', is_anonymous: identity === 'anonymous',
-                        check_reason: null, check_target: null, check_category: null,
-                        created_at: new Date().toISOString(),
-                    });
-                    // Reveal the existing feed progress card while the request is in flight.
-                    restoreDraftOnError.current = true;
-                    onClose();
-                },
                 onSuccess: () => {
-                    restoreDraftOnError.current = false;
-                    onSubmissionStateChange?.(null);
                     setBusy(false);
                     onClose();
                 },
                 onError: errors => {
-                    onSubmissionStateChange?.(null);
                     setBusy(false);
                     setError(Object.values(errors)[0] ?? 'Unable to publish your post.');
-                    if (onSubmissionStateChange) onSubmissionError?.();
                 },
                 onFinish: () => setBusy(false),
             });
@@ -205,7 +180,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
                     {editing ? <span>{audience === 'public' ? 'Public' : 'Community members only'}</span> : <PMDropdown id="pm-compose-audience" value={audience} onValueChange={setAudience} options={[{ value: 'public', label: 'Public' }, { value: 'members', label: 'Community members only' }]} placeholder="Audience" required />}
                 </div>
             </div>
-            {!editing && identity === 'anonymous' && <p className="pm-compose-anon-note">Viewers will see Anonymous member. PMWaypoint administrators can see your identity. Your post will appear after it passes the AI safety check.</p>}
+            {!editing && identity === 'anonymous' && <p className="pm-compose-anon-note">Viewers will see Anonymous member. PMWaypoint administrators can see your identity. Your post will appear after administrator approval.</p>}
                 <div className="pm-compose-editor-field">
                 <div ref={editor} className="pm-compose-editor" contentEditable={!busy} role="textbox" aria-label="Post content" aria-multiline="true" data-placeholder={topic === 'Ask the community' ? 'Ask the community a question...' : topic === 'Poll' ? 'What would you like to ask?' : 'Share your thoughts...'} suppressContentEditableWarning onInput={() => { if (editor.current) setBody(editorText(editor.current)); }} onPaste={event => { event.preventDefault(); insertText(event.clipboardData.getData('text/plain')); }} />
                 {(preview || (editPost?.image_path && !removeImage)) && <div className="pm-compose-image"><img alt="Post image preview" src={preview ?? editPost?.image_path ?? ''}/><button type="button" onClick={() => { setImage(null); setRemoveImage(true); if (fileInput.current) fileInput.current.value = ''; }} aria-label="Remove image"><X size={18}/></button></div>}

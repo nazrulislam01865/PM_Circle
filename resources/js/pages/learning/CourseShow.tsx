@@ -17,6 +17,8 @@ type CourseShowProps = {
     eligible: boolean;
     enrolled: boolean;
     saved: boolean;
+    recommended: boolean;
+    recommendCount: number;
     memberTier: 'free' | 'plus' | 'pro';
     practice: CoursePracticeSettings;
     resources: CourseResourceData[];
@@ -26,10 +28,12 @@ type CourseShowProps = {
     ownReview?: OwnCourseReview | null;
 };
 
-export default function CourseShow({ course, isMember, isAuthenticated, eligible, enrolled, saved, memberTier, practice, resources, nextLesson = 1, reviews = [], ownReview, certificate }: CourseShowProps) {
+export default function CourseShow({ course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ownReview, certificate }: CourseShowProps) {
     const [activeSection, setActiveSection] = useState<CourseDetailTab>('overview');
     const [submitting, setSubmitting] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [recommending, setRecommending] = useState(false);
+    const [recommendError, setRecommendError] = useState('');
     const [shareStatus, setShareStatus] = useState('');
     const [shareLink, setShareLink] = useState('');
     const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,6 +88,19 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
             onFinish: () => { actionLock.current = false; setSaving(false); },
         });
     };
+    const toggleRecommendation = () => {
+        if (actionLock.current || !isMember) return;
+        actionLock.current = true;
+        setRecommendError(''); setRecommending(true);
+        router.put(`${demoCourseHref(course.slug)}/recommendation`, { recommended: !recommended }, {
+            preserveScroll: true,
+            preserveState: true,
+            onError: () => setRecommendError('Unable to update your recommendation. Please try again.'),
+            onHttpException: response => { setRecommendError(courseActionError(response.status)); return false; },
+            onNetworkError: () => { setRecommendError('Connection failed. Check your connection and try again.'); return false; },
+            onFinish: () => { actionLock.current = false; setRecommending(false); },
+        });
+    };
     const share = async () => {
         const attempt = ++shareAttempt.current;
         if (shareTimer.current !== null) clearTimeout(shareTimer.current);
@@ -116,7 +133,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
                     <span aria-current="page">{course.title}</span>
                 </nav>
                 <div className="pm-course-detail-grid">
-                    <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting} onSave={toggleSave} onShare={share} shareStatus={shareStatus} shareLink={shareLink} saveError={saveError} />
+                    <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting || recommending} onSave={toggleSave} recommended={recommended} recommendCount={recommendCount} recommendationBusy={saving || submitting || recommending} onRecommend={toggleRecommendation} recommendError={recommendError} recommendGuestHref={isMember || isAdmin ? undefined : isAuthenticated ? '/join/step/2' : '/login'} onShare={share} shareStatus={shareStatus} shareLink={shareLink} saveError={saveError} />
                     <div className="pm-course-detail-main">
                         <CourseDetailTabs onChange={jump} active={activeSection} />
                         <CourseDetailOverview course={course} />
@@ -128,7 +145,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
                     </div>
                     <aside className="pm-course-detail-aside" aria-label="Course enrollment and provider">
                         <CourseAccessCard course={course} practice={practice} resources={resources} isMember={isMember} isAuthenticated={isAuthenticated} isAdmin={isAdmin}
-                            eligible={eligible} enrolled={enrolled} memberTier={memberTier} submitting={submitting || saving} error={enrollmentError} lessonHref={course.lessons.length ? `${url}/lessons/${nextLesson}` : undefined} onEnroll={enroll} onViewCurriculum={() => jump('curriculum')} />
+                            eligible={eligible} enrolled={enrolled} memberTier={memberTier} submitting={submitting || saving || recommending} error={enrollmentError} lessonHref={course.lessons.length ? `${url}/lessons/${nextLesson}` : undefined} onEnroll={enroll} onViewCurriculum={() => jump('curriculum')} />
                         {certificate && <CertificateCard certificate={certificate} root={root} />}
                         <CourseProviderCard course={course} />
                     </aside>

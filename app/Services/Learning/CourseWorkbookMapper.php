@@ -18,7 +18,7 @@ final class CourseWorkbookMapper
         'References' => ['lesson_id','reference_order','source_title','source_locator','source_url'],
     ];
     public const EXTRA = [
-        'Courses' => ['category','access_tier','duration_minutes','overview','course_type','tags','provider_name','provider_description','certificate_enabled','practice_enabled','practice_question_count','practice_duration_minutes','sort_order','source_attribution'],
+        'Courses' => ['category','access_tier','duration_minutes','overview','course_type','tags','provider_name','provider_description','certificate_enabled','practice_enabled','practice_question_count','practice_duration_minutes','sort_order','source_attribution','course_note'],
         'Lessons' => ['reading_heading','when_to_apply'],
         'Knowledge_Check' => ['difficulty','kind','scenario_text','scenario_video_url'],
             ];
@@ -105,9 +105,31 @@ final class CourseWorkbookMapper
             }
             $pairs = fn ($sheet) => array_map(fn ($r)=>['question'=>$r['question'],'answer'=>$r['answer']], array_values($groups[$sheet][$id] ?? []));
             $recordIds[] = $records;
-            $output[] = ['title'=>$course['course_title'],'summary'=>$course['course_description'],'overview'=>($course['overview'] ?? '') ?: $course['course_description'],'category'=>$category,'level'=>$level,'access_tier'=>$access,'minutes'=>$this->number($course['duration_minutes'] ?? '', 'Courses', $line, 'duration_minutes') ?? max(1,$minutes),'objectives'=>$this->lines($course['course_outcomes']),'outline'=>$outline,'lessons'=>$content,'is_published'=>false,'certificate_enabled'=>$this->boolean($course['certificate_enabled'] ?? '', $line),'practice_enabled'=>$this->boolean($course['practice_enabled'] ?? '', $line),'practice_question_count'=>$this->number($course['practice_question_count'] ?? '', 'Courses', $line, 'practice_question_count') ?? 10,'practice_duration_minutes'=>$this->number($course['practice_duration_minutes'] ?? '', 'Courses', $line, 'practice_duration_minutes') ?? 15,'sort_order'=>$this->number($course['sort_order'] ?? '', 'Courses', $line, 'sort_order') ?? 999,'presentation'=>['type'=>($course['course_type'] ?? '') ?: 'Professional development','tags'=>$this->lines($course['tags'] ?? ''),'provider_name'=>($course['provider_name'] ?? '') ?: 'PMWaypoint by ITQAN','provider_description'=>($course['provider_description'] ?? '') ?: 'Project management learning and exam preparation resources.','audience'=>$course['audience'],'language'=>$course['language'],'source_attribution'=>($course['source_attribution'] ?? '') ?: $attribution,'faq'=>$pairs('Course_FAQ'),'practice_examples'=>$pairs('Practice_Examples')]];
+            $summary = $course['course_description'];
+            $overview = $course['overview'] ?? '';
+            // Older workbooks contain only one description. Preserve the full
+            // text in the overview and derive a reviewable card preview.
+            if ($overview === '') {
+                $overview = $summary;
+                $summary = $this->shortPreview($summary);
+            }
+            $output[] = ['title'=>$course['course_title'],'summary'=>$summary,'overview'=>$overview,'category'=>$category,'level'=>$level,'access_tier'=>$access,'minutes'=>$this->number($course['duration_minutes'] ?? '', 'Courses', $line, 'duration_minutes') ?? max(1,$minutes),'objectives'=>$this->lines($course['course_outcomes']),'outline'=>$outline,'lessons'=>$content,'is_published'=>false,'certificate_enabled'=>$this->boolean($course['certificate_enabled'] ?? '', $line),'practice_enabled'=>$this->boolean($course['practice_enabled'] ?? '', $line),'practice_question_count'=>$this->number($course['practice_question_count'] ?? '', 'Courses', $line, 'practice_question_count') ?? 10,'practice_duration_minutes'=>$this->number($course['practice_duration_minutes'] ?? '', 'Courses', $line, 'practice_duration_minutes') ?? 15,'sort_order'=>$this->number($course['sort_order'] ?? '', 'Courses', $line, 'sort_order') ?? 999,'presentation'=>['type'=>($course['course_type'] ?? '') ?: 'Professional development','tags'=>$this->lines($course['tags'] ?? ''),'provider_name'=>($course['provider_name'] ?? '') ?: 'PMWaypoint by ITQAN','provider_description'=>($course['provider_description'] ?? '') ?: 'Project management learning and exam preparation resources.','audience'=>$course['audience'],'language'=>$course['language'],'source_attribution'=>($course['source_attribution'] ?? '') ?: $attribution,'course_note'=>$course['course_note'] ?? '','faq'=>$pairs('Course_FAQ'),'practice_examples'=>$pairs('Practice_Examples')]];
         }
         return $output;
+    }
+
+    private function shortPreview(string $description): string
+    {
+        $compact = preg_replace('/\s+/u', ' ', trim($description)) ?? $description;
+        // Match Unicode characters rather than bytes; keep short input intact.
+        if (! preg_match('/\A(.{299}).{2}/us', $compact, $match)) {
+            return $compact;
+        }
+
+        $atWord = preg_replace('/\s+\S*$/u', '', $match[1]) ?? $match[1];
+        $preview = preg_match('/\A.{240}/us', $atWord) ? $atWord : $match[1];
+
+        return rtrim($preview).'…';
     }
 
     public static function readingBody(array $sections): string

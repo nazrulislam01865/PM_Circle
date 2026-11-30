@@ -4,12 +4,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation, ContributionStatus, Discussion, LessonComment, Reviews } from './LessonWorkspaceTypes';
 
-export function ContributionMessage({status,onRetry,busy}: {status:ContributionStatus;onRetry:()=>void;busy:boolean}) {
+export function ContributionMessage({status}: {status:ContributionStatus}) {
     if(status==='approved')return null;
-    return <div className="pm-lesson-outcome" role="status"><p className="pm-learn-v3-meta">{status==='restricted'?'This contribution was not cleared for publication.':status==='error'?'We could not check this contribution. It remains private.':'Your contribution is awaiting a safety check.'}</p>{status==='error'&&<button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={busy} onClick={onRetry}>Retry check</button>}</div>;
+    return <div className="pm-lesson-outcome" role="status"><p className="pm-learn-v3-meta">This contribution remains private and was not cleared for publication.</p></div>;
 }
 
-function CommentThread({item,childrenByParent,busy,reply,onReply,save,saved,retry}: {item:LessonComment;childrenByParent:Map<number,LessonComment[]>;busy:boolean;reply:number|null;onReply:(id:number|null,body?:string)=>void;save:(id:number)=>void;saved:Set<number>;retry:(id:number)=>void}) {
+function CommentThread({item,childrenByParent,busy,reply,onReply,save,saved}: {item:LessonComment;childrenByParent:Map<number,LessonComment[]>;busy:boolean;reply:number|null;onReply:(id:number|null,body?:string)=>void;save:(id:number)=>void;saved:Set<number>}) {
     const [body,setBody]=useState('');
     const children=childrenByParent.get(item.id)??[];
     const initials=item.author.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'M';
@@ -17,7 +17,7 @@ function CommentThread({item,childrenByParent,busy,reply,onReply,save,saved,retr
     return <article className="pm-lesson-comment" id={`lesson-comment-${item.id}`}>
         <div className="pm-lesson-inline"><span className="pm-lesson-avatar" aria-hidden="true">{initials}</span><strong>{item.author}{item.own?' (You)':''}</strong></div>
         <p className="pm-course-lesson-copy">{item.body}</p>
-        {item.own&&<ContributionMessage status={item.status} onRetry={()=>retry(item.id)} busy={busy}/>}
+        {item.own&&<ContributionMessage status={item.status}/>}
         {item.status==='approved'&&<div className="pm-course-workspace-actions">
             <button type="button" className="pm-guide-button is-outline" aria-expanded={replying} disabled={busy} onClick={()=>{if(!replying)setBody('');onReply(replying?null:item.id);}}>Reply</button>
             <button type="button" className="pm-guide-button is-outline" disabled={busy||saved.has(item.id)} onClick={()=>save(item.id)}>{saved.has(item.id)?'Saved to my notes':'Save to my notes'}</button>
@@ -26,11 +26,11 @@ function CommentThread({item,childrenByParent,busy,reply,onReply,save,saved,retr
             <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor={`reply-${item.id}`}>Write a reply</label><textarea id={`reply-${item.id}`} className="pm-guide-control" value={body} onChange={event=>setBody(event.target.value)} maxLength={2000} rows={3} required disabled={busy}/></div>
             <div className="pm-course-workspace-actions"><button type="button" className="pm-guide-button is-outline" disabled={busy} onClick={()=>onReply(null)}>Cancel</button><button className="pm-guide-button" type="submit" disabled={busy||!body.trim()}>Post reply</button></div>
         </form>}
-        {children.length>0&&<div className="pm-lesson-replies"><p className="pm-learn-v3-meta pm-lesson-reply-count">{children.length} {children.length===1?'reply':'replies'}</p>{children.map(child=><CommentThread key={child.id} {...{item:child,childrenByParent,busy,reply,onReply,save,saved,retry}}/>)}</div>}
+        {children.length>0&&<div className="pm-lesson-replies"><p className="pm-learn-v3-meta pm-lesson-reply-count">{children.length} {children.length===1?'reply':'replies'}</p>{children.map(child=><CommentThread key={child.id} {...{item:child,childrenByParent,busy,reply,onReply,save,saved}}/>)}</div>}
     </article>;
 }
 
-export function LessonDiscussion({data,annotations,busy,error,post,recommend,save,refresh,more,retry}: {data:Discussion;annotations:Annotation[];busy:boolean;error?:string;post:(body:string,parent:number|null,done:()=>void)=>void;recommend:()=>void;save:(id:number)=>void;refresh:()=>void;more:()=>void;retry:(id:number)=>void}) {
+export function LessonDiscussion({data,annotations,busy,error,post,recommend,save,more}: {data:Discussion;annotations:Annotation[];busy:boolean;error?:string;post:(body:string,parent:number|null,done:()=>void)=>void;recommend:()=>void;save:(id:number)=>void;more:()=>void}) {
     const [body,setBody]=useState('');
     const [reply,setReply]=useState<number|null>(null);
     const items=data.items;
@@ -48,10 +48,10 @@ export function LessonDiscussion({data,annotations,busy,error,post,recommend,sav
         {names.length>0&&<p className="pm-lesson-community-description">{recommenders} {data.recommendCount===1?'recommends':'recommend'} this lesson.</p>}
         <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(!busy&&body.trim())post(body.trim(),null,()=>setBody(''));}}>
             <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor="lesson-comment">Add a comment</label><textarea id="lesson-comment" className="pm-guide-control" placeholder="What would you like to share?" rows={3} maxLength={2000} required disabled={busy} value={body} onChange={event=>setBody(event.target.value)}/></div>
-            <div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button" disabled={busy||!body.trim()}>Post comment</button>{data.items.some(item=>item.own&&['pending','checking'].includes(item.status))&&<button type="button" className="pm-guide-button is-outline" disabled={busy} onClick={refresh}>Refresh status</button>}</div>
+            <div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button" disabled={busy||!body.trim()}>Post comment</button></div>
         </form>
         {error&&<p className="pm-course-lesson-error" role="alert">{error}</p>}
-        <div className="pm-lesson-thread-list">{roots.length?roots.map(item=><CommentThread key={item.id} {...{item,childrenByParent,busy,reply,save,saved,retry}} onReply={(id,text)=>{if(id!==null&&text)post(text,id,()=>setReply(null));else setReply(id);}}/>):<p className="pm-lesson-community-description">No discussion yet.</p>}</div>
+        <div className="pm-lesson-thread-list">{roots.length?roots.map(item=><CommentThread key={item.id} {...{item,childrenByParent,busy,reply,save,saved}} onReply={(id,text)=>{if(id!==null&&text)post(text,id,()=>setReply(null));else setReply(id);}}/>):<p className="pm-lesson-community-description">No discussion yet.</p>}</div>
         {data.next!==null&&<button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={busy} onClick={more}>Load more discussion</button>}
     </CourseWorkspacePanel>;
 }
@@ -105,11 +105,11 @@ export function LessonNotes({note,setNote,savedNote,annotations,busy,save,edit,r
     </CourseWorkspacePanel>;
 }
 
-export function LessonReviews({data,busy,error,save,refresh,more,retry}: {data:Reviews;busy:boolean;error?:string;save:(rating:number,body:string)=>void;refresh:()=>void;more:()=>void;retry:(id:number)=>void}) {
+export function LessonReviews({data,busy,error,save,more}: {data:Reviews;busy:boolean;error?:string;save:(rating:number,body:string)=>void;more:()=>void}) {
     const [rating,setRating]=useState(data.own?.rating??0);const [body,setBody]=useState(data.own?.body??'');
     const items=data.items;
     return <CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-reviews">Lesson reviews</h2><div className="pm-lesson-review-summary"><Star size={20} className="pm-lesson-star" fill="currentColor"/><strong>{data.average===null?'Not rated yet':`${data.average.toFixed(1)} / 5`}</strong><span className="pm-learn-v3-meta">{data.count} {data.count===1?'review':'reviews'}</span></div>
-        <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(rating)save(rating,body);}}><fieldset className="pm-lesson-rating"><legend>Rate this lesson</legend><div className="pm-lesson-stars">{[1,2,3,4,5].map(value=><label key={value} className={value<=rating?'is-selected':''}><input type="radio" name="lesson-rating" value={value} checked={rating===value} onChange={()=>setRating(value)} aria-label={`${value} ${value===1?'star':'stars'}`}/><Star size={26} fill={value<=rating?'currentColor':'none'} aria-hidden="true"/></label>)}</div></fieldset><label className="pm-guide-field-label" htmlFor="lesson-review-body">Short comment (optional)</label><textarea id="lesson-review-body" className="pm-guide-control" maxLength={2000} rows={3} value={body} onChange={e=>setBody(e.target.value)}/><div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button" disabled={busy||rating===0}>{data.own?'Update review':'Save review'}</button>{data.own&&['checking','pending'].includes(data.own.status)&&<button type="button" className="pm-guide-button is-outline" disabled={busy} onClick={refresh}>Refresh status</button>}</div>{data.own&&<ContributionMessage status={data.own.status} onRetry={()=>retry(data.own!.id)} busy={busy}/>}</form>
+        <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(rating)save(rating,body);}}><fieldset className="pm-lesson-rating"><legend>Rate this lesson</legend><div className="pm-lesson-stars">{[1,2,3,4,5].map(value=><label key={value} className={value<=rating?'is-selected':''}><input type="radio" name="lesson-rating" value={value} checked={rating===value} onChange={()=>setRating(value)} aria-label={`${value} ${value===1?'star':'stars'}`}/><Star size={26} fill={value<=rating?'currentColor':'none'} aria-hidden="true"/></label>)}</div></fieldset><label className="pm-guide-field-label" htmlFor="lesson-review-body">Short comment (optional)</label><textarea id="lesson-review-body" className="pm-guide-control" maxLength={2000} rows={3} value={body} onChange={e=>setBody(e.target.value)}/><div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button" disabled={busy||rating===0}>{data.own?'Update review':'Save review'}</button></div>{data.own&&<ContributionMessage status={data.own.status}/>}</form>
         {error&&<p role="alert" className="pm-course-lesson-error">{error}</p>}{items.length?items.map(item=><article key={item.id} className="pm-lesson-comment"><div className="pm-lesson-between"><strong>{item.author}{item.own?' (You)':''}</strong><span className="pm-lesson-star" aria-label={`${item.rating} out of 5 stars`}>{'★'.repeat(item.rating)}{'☆'.repeat(5-item.rating)}</span></div>{item.body&&<p className="pm-course-lesson-copy">{item.body}</p>}{item.status!=='approved'&&item.own&&<span className="pm-learn-v3-meta">Private until approved</span>}</article>):<p className="pm-learn-v3-meta">No reviews yet.</p>}{data.next!==null&&<button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={busy} onClick={more}>Load more reviews</button>}
     </CourseWorkspacePanel>;
 }

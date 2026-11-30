@@ -53,7 +53,7 @@ test('credential accounting reserves from existing global hold and renders real 
     assert.match(service, /where\('b.scope', 'global'\)/);
     assert.match(service, /->lockForUpdate\(\)/);
     assert.match(read('app/Domain/AI/Services/AiExecutionService.php'), /->reserveCredential/);
-    assert.match(read('app/Domain/AI/Services/PostCheckBudget.php'), /credential_ref/);
+    assert.match(read('app/Domain/AI/Services/AiDirectUsage.php'), /credential_ref/);
     assert.match(page, /Credential cost breakdown/);
     assert.match(page, /Daily budget \(USD\)/);
 });
@@ -116,7 +116,7 @@ test('monthly and per-feature reservations and direct AI accounting use the same
     assert.match(direct, /reserveAmount/);
     assert.match(direct, /reserveCredential/);
     assert.match(direct, /provider_status_unknown/);
-    assert.match(read('app/Domain/AI/Services/PostContentCheckService.php'), /AiDirectUsage/);
+    assert.match(read('app/Domain/AI/Services/AiCredentialDiagnostic.php'), /AiDirectUsage/);
 });
 test('workspace models and runtime health use registered adapters and secret-free events', () => {
     const page = read('resources/js/pages/admin/AiWorkspace.tsx');
@@ -132,7 +132,7 @@ test('workspace models and runtime health use registered adapters and secret-fre
 test('workspace credential diagnostics use real operation endpoints and existing cost accounting', () => {
     const diagnostic = read('app/Domain/AI/Services/AiCredentialDiagnostic.php');
     assert.match(diagnostic, /->post\('https:\/\/api\.openai\.com\/v1\/responses'/);
-    assert.match(diagnostic, /->post\('https:\/\/api\.openai\.com\/v1\/moderations'/);
+    assert.match(diagnostic, /->post\(config\('pm-ai.endpoint'\)\.'\/moderations'/);
     assert.doesNotMatch(diagnostic, /->get\('https:/);
     for (const check of ['->begin(', '->settle(', '->reject(', '->unknown(', 'withoutRedirecting()', 'provider_status_unknown']) assert.ok(diagnostic.includes(check));
     assert.match(read('app/Domain/AI/Services/AiWorkspaceCredentials.php'), /AiCredentialDiagnostic::class\)->run/);

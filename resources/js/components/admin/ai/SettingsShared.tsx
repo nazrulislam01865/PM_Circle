@@ -30,10 +30,10 @@ export function Actions({ children, form, processing, disabled }: { children?: R
 export function Notices({ saved, errors }: { saved: boolean; errors: object }) {
     return <>{saved && <p role="status" className="pm-admin-notice pm-admin-notice-success">Settings saved successfully.</p>}{Object.keys(errors).length > 0 && <div role="alert" className="pm-admin-notice pm-admin-notice-error">{Object.values(errors).join(' · ')}</div>}</>;
 }
-export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, children }: { feature: 'daily-challenge' | 'pmp' | 'feed-moderation'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
+export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, children }: { feature: 'daily-challenge' | 'pmp'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
     const [open, setOpen] = useState(false);
     const [routingBusy, setRoutingBusy] = useState(false);
-    const operations = feature === 'daily-challenge' ? [{ value: 'scenario_generate', label: 'Daily Challenge generation' }, { value: 'daily_challenge_review', label: 'Daily Challenge review' }] : feature === 'pmp' ? [{ value: 'pmp_explain', label: 'Question explanation' }, { value: 'pmp_followup', label: 'Follow-up tutoring' }] : [{ value: 'feed_moderation', label: 'Feed moderation' }];
+    const operations = feature === 'daily-challenge' ? [{ value: 'scenario_generate', label: 'Daily Challenge generation' }, { value: 'daily_challenge_review', label: 'Daily Challenge review' }] : [{ value: 'pmp_explain', label: 'Question explanation' }, { value: 'pmp_followup', label: 'Follow-up tutoring' }];
     const [tested, setTested] = useState<Connection | null>(null);
     const [activeOperation, setActiveOperation] = useState('scenario_generate');
     const [operationConnection, setOperationConnection] = useState<Connection | null>(null);
@@ -80,9 +80,7 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
         } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to check connection.'); }
         finally { if (!controller.signal.aborted) finish(); }
     }
-    const hint = feature === 'feed-moderation'
-        ? (connection.verification === 'moderation' ? 'Test sends a harmless text sample to the existing Omni moderation endpoint. No post or comment is created.' : 'Test runs a small synthetic Responses request and any configured moderation preflight, using the existing moderation and global budgets. No post or comment is created.')
-        : 'Test runs a small, budgeted generation request using the saved primary model and its existing moderation policy. It does not create a challenge, exam attempt or member credit charge.';
+    const hint = 'Test runs a small, budgeted generation request using the saved primary model and its existing moderation policy. It does not create a challenge, exam attempt or member credit charge.';
     const manage = () => { setActiveOperation(operations[0].value); setOperationReady(false); setOperationConnection(null); setReviewTested(null); setOpen(true); dialog.current?.showModal(); };
     if (inline) return <Panel title="Provider connection" action={<ConnectionStatus connection={dialogStatus}/>}>
         <div className="pm-dc-form"><small className="pm-admin-hint" role="status">{dialogStatus.message}</small>

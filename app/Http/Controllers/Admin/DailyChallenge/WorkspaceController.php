@@ -164,7 +164,7 @@ final class WorkspaceController extends Controller
         try {
             DB::transaction(function () use ($mode,$slot,$gateway,$policy,$access,$request) {
                 if ($mode === 'test' && ! $policy->isReady()) throw new AiFailure('FEATURE_DISABLED',503);
-                if ($mode === 'test' && ! (app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation',false)) && ! filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret())) throw new AiFailure('MODERATION_NOT_CONFIGURED',503);
+                if ($mode === 'test' && ! (app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation',false)) && ! filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret())) throw new AiFailure('MODERATION_NOT_CONFIGURED',503);
                 $inserted = DB::table('ai_editorial_drafts')->insertOrIgnore(['feature'=>'scenario_generate','slot_key'=>$slot,'status'=>$mode === 'test' ? 'queued' : 'pending_review','created_by_ai'=>$mode === 'test','created_at'=>now(),'updated_at'=>now()]);
                 if (! $inserted) return;
                 $id = $this->drafts()->where('slot_key',$slot)->value('id');
@@ -187,7 +187,7 @@ final class WorkspaceController extends Controller
             throw ValidationException::withMessages(['action' => match ($e->safeCode) {
                 'TOPIC_POOL_EMPTY' => 'Add at least one enabled topic before testing generation.',
                 'FEATURE_DISABLED', 'EDITORIAL_NOT_CONFIGURED', 'PROVIDER_NOT_CONFIGURED' => 'Enable and configure Daily Challenge generation in AI Workspace.',
-                'MODERATION_NOT_CONFIGURED' => 'Configure the Post Check moderation credential in AI Workspace.',
+                'MODERATION_NOT_CONFIGURED' => 'Configure the Daily Challenge credential with Moderations access in AI Workspace.',
                 default => 'Generation could not be queued: '.$e->safeCode,
             }]);
         }

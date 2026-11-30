@@ -11,7 +11,7 @@ import { LessonKnowledgeChecks, LessonReferenceLinks, type KnowledgeCheckInput, 
 type Section = { title: string; topics: string[]; summary?: string };
 export type Lesson = { reading_sections?: {heading:string;body:string}[]; uid?: string; section_title?: string; topic_title?: string; title: string; body: string; video_url?: string; takeaway?: string; when_to_apply?: string; example?: string; application?: string; references?: string; faq?: QAPair[]; cue_cards?: QAPair[]; learning_outcome?: string; reading_heading?: string; read_minutes?: number | null; video_seconds?: number | null; transcript?: string; knowledge_checks?: KnowledgeCheckInput[]; reference_links?: ReferenceLinkInput[] };
 type QAPair = { question: string; answer: string };
-type Presentation = { audience?:string; language?:string; source_attribution?:string; type: string; tags: string[]; provider_name: string; provider_description: string; faq: QAPair[]; practice_examples: QAPair[] };
+type Presentation = { audience?:string; language?:string; source_attribution?:string | null; course_note?:string | null; type: string; tags: string[]; provider_name: string; provider_description: string; faq: QAPair[]; practice_examples: QAPair[] };
 const defaultPresentation: Presentation = { type: 'Professional development', tags: [], provider_name: 'PMWaypoint by ITQAN', provider_description: 'Project management learning and exam preparation resources.', faq: [], practice_examples: [] };
 type ExistingCourse = {
     id: number; title: string; summary: string; overview: string; category: string | null;
@@ -171,13 +171,24 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview }: 
             {bulkReview && <div className="pm-import-heading"><h2>{selectedLesson===null?'Course details & modules':value.lessons[selectedLesson]?.title}</h2>{selectedLesson!==null&&<button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>setPreview(true)}>Preview lesson <ExternalLink size={15}/></button>}</div>}
             {bulkReview && selectedLesson!==null && <nav className="pm-import-review-tabs" aria-label="Lesson editing sections">{reviewTabs.map(tab=><button type="button" key={tab} className={`pm-admin-button pm-admin-button-quiet ${reviewTab===tab?'is-selected':''}`} aria-pressed={reviewTab===tab} onClick={()=>{setReviewTab(tab);setSaved('');}}>{tab}</button>)}</nav>}
             <ReviewFields {...(bulkReview ? {disabled:busy,className:"pm-import-fields"} : {})}>
-            {!bulkReview && <nav className="pm-admin-panel pm-course-editor-nav" aria-label="Course editing sections">{[['course-info','Course information'], ['course-objectives','Learning objectives'], ['course-outline','Curriculum'], ['course-lessons','Lessons & lectures'], ['course-provider','Provider'], ['course-faq','Q&A'], ['course-practice_examples','Practice examples'], ['course-practice-settings','Practice settings'], ['course-publication','Publication']].map(([id,label]) => <a key={id} className="pm-admin-button" href={`#${id}`}>{label}</a>)}</nav>}
+            {!bulkReview && <nav className="pm-admin-panel pm-course-editor-nav" aria-label="Course editing sections">{[['course-info','Course information'], ['course-details','Additional course details'], ['course-objectives','Learning objectives'], ['course-outline','Curriculum'], ['course-lessons','Lessons & lectures'], ['course-provider','Provider'], ['course-faq','Q&A'], ['course-practice_examples','Practice examples'], ['course-practice-settings','Practice settings'], ['course-publication','Publication']].map(([id,label]) => <a key={id} className="pm-admin-button" href={`#${id}`}>{label}</a>)}</nav>}
             {(!bulkReview || selectedLesson===null) && <>
             <section id="course-info" className="pm-admin-panel pm-course-admin-section">
-                <div className="pm-course-admin-section-heading"><h2>Course information</h2><p>Shown in the library card and course header.</p>{optionalClassification && <p>Category and membership access can be set later, before publishing.</p>}</div>
+                <div className="pm-course-admin-section-heading"><h2>Course information</h2><p>Manage the course summary and full course description.</p>{optionalClassification && <p>Category and membership access can be set later, before publishing.</p>}</div>
                 <div className="pm-course-admin-fields">
                     <label className="pm-admin-field pm-course-admin-wide"><span>Course title</span><input required maxLength={180} value={value.title} onChange={e => update('title', e.target.value)}/>{fieldError('title')}</label>
-                    <label className="pm-admin-field pm-course-admin-wide"><span>Short description</span><textarea required rows={2} maxLength={1000} value={value.summary} onChange={e => update('summary', e.target.value)}/>{fieldError('summary')}</label>
+                    <label className="pm-admin-field pm-course-admin-wide">
+                        <span>Course summary</span>
+                        <textarea required rows={3} maxLength={500} value={value.summary} onChange={e => update('summary', e.target.value)} placeholder="Briefly describe what learners will gain." aria-describedby="course-summary-hint" aria-invalid={!!errors.summary}/>
+                        <small id="course-summary-hint" className="pm-admin-hint">Shown on course cards and in the course header. Maximum 500 characters. Cards display up to four lines. {Array.from(value.summary).length}/500</small>
+                        {fieldError('summary')}
+                    </label>
+                    <label className="pm-admin-field pm-course-admin-wide">
+                        <span>About this course</span>
+                        <textarea required rows={7} maxLength={10000} value={value.overview} onChange={e => update('overview', e.target.value)} placeholder="Explain the course content, approach and benefits in detail." aria-describedby="course-overview-hint" aria-invalid={!!errors.overview}/>
+                        <small id="course-overview-hint" className="pm-admin-hint">Shown in About this course on the course details page. Up to 10,000 characters; paragraphs are preserved.</small>
+                        {fieldError('overview')}
+                    </label>
                     <AdminChoice id="course-category" label="Category" required={!optionalClassification} clearable={optionalClassification} value={value.category} options={dropdowns.course_category ?? []} onChange={next => update('category', next)} error={errors.category} errorKey="category"/>
                     <AdminChoice id="course-type" label="Course type" required value={value.presentation.type} options={['Professional development', 'Certification preparation'].map(value => ({value, label: value}))} onChange={next => setPresentation('type', next)} error={errors['presentation.type']} errorKey={'presentation.type'}/>
                     <AdminChoice id="course-level" label="Level" required value={value.level} options={dropdowns.course_level ?? []} onChange={next => update('level', next)} error={errors.level} errorKey="level"/>
@@ -190,10 +201,17 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview }: 
                         <div className="pm-course-cover-actions"><strong>Course cover image</strong><label className="pm-admin-button pm-admin-button-quiet"><ImagePlus size={17}/>{cover ? 'Choose another image' : course?.coverUrl ? 'Replace image' : 'Upload custom cover'}<input type="file" accept="image/jpeg,image/png,image/webp" className="pm-course-cover-input" onChange={e => setCover(e.target.files?.[0] ?? null)}/></label>{cover && <><small>{cover.name}</small><button type="button" className="pm-admin-button" onClick={() => setCover(null)}>Cancel selection</button></>}<small>JPG, PNG or WebP · up to 3 MB</small>{fieldError('cover_image')}</div>
                     </div>
                     <label className="pm-admin-field pm-course-admin-wide"><span>Additional topic tags (one per line, optional)</span><textarea rows={3} value={value.presentation.tags.join('\n')} onChange={e => setPresentation('tags', e.target.value.split('\n'))}/>{fieldError('presentation.tags')}{value.presentation.tags.map((_, i) => fieldError(`presentation.tags.${i}`))}</label>
-                    <label className="pm-admin-field pm-course-admin-wide"><span>Full overview</span><textarea required rows={5} maxLength={10000} value={value.overview} onChange={e => update('overview', e.target.value)}/>{fieldError('overview')}</label>
                 </div>
             </section>
-            <section className="pm-admin-panel pm-course-admin-section"><div className="pm-course-admin-section-heading"><h2>Audience, language & attribution</h2></div>{([['audience','Target audience',1000],['language','Language',50],['source_attribution','Source attribution',3000]] as const).map(([key,label,max])=><label className="pm-admin-field" key={key}><span>{label} (optional)</span><textarea rows={key==='language'?1:2} maxLength={max} value={value.presentation[key] ?? ''} onChange={e=>setPresentation(key,e.target.value)}/>{fieldError(`presentation.${key}`)}</label>)}</section>
+            <section className="pm-admin-panel pm-course-admin-section" id="course-details">
+                <div className="pm-course-admin-section-heading"><h2>Additional course details</h2></div>
+                <div className="pm-course-admin-fields">
+                    <label className="pm-admin-field"><span>Who it’s for (optional)</span><textarea rows={3} maxLength={1000} value={value.presentation.audience ?? ''} onChange={e=>setPresentation('audience',e.target.value)}/>{fieldError('presentation.audience')}</label>
+                    <label className="pm-admin-field"><span>Course language (optional)</span><input maxLength={50} value={value.presentation.language ?? ''} onChange={e=>setPresentation('language',e.target.value)} placeholder="e.g. English"/>{fieldError('presentation.language')}</label>
+                    <label className="pm-admin-field pm-course-admin-wide"><span>Reference (optional)</span><textarea rows={3} maxLength={3000} value={value.presentation.source_attribution ?? ''} onChange={e=>setPresentation('source_attribution',e.target.value)} placeholder="Source, author, edition, reference URL or license"/>{fieldError('presentation.source_attribution')}</label>
+                    <label className="pm-admin-field pm-course-admin-wide"><span>Course note (optional)</span><textarea rows={3} maxLength={3000} value={value.presentation.course_note ?? ''} onChange={e=>setPresentation('course_note',e.target.value)} placeholder="Additional notes or disclaimers about the course"/>{fieldError('presentation.course_note')}</label>
+                </div>
+            </section>
             <section id="course-objectives" className="pm-admin-panel pm-course-admin-section">
                 <div className="pm-course-admin-section-heading"><h2>Learning objectives</h2><p>What learners will be able to do after the course.</p></div>
                 <div className="pm-course-admin-repeater">{value.objectives.map((objective, index) => <div className="pm-course-admin-repeat-line" key={index}>

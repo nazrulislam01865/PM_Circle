@@ -66,7 +66,7 @@ test('guests see public overview and admin-authored examples, not protected prac
     const controller = read('app/Http/Controllers/Learning/DemoCourseController.php');
     assert.match(controller, /! \$member->is_admin && \$member->status === 'active'/);
     assert.match(controller, /'body' => \$joined && \$enrolled && \$eligible \? \$lesson\['body'\] : null/);
-    assert.match(controller, /\$catalog->findPublished\(\$course, true\)/);
+    assert.match(controller, /\$catalog->findPublished\(\$course, true, \$joined \? \$member->id : null\)/);
     assert.doesNotMatch(controller, /LearningCourse::query\(\)/);
 });
 

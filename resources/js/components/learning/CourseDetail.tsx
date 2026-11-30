@@ -1,6 +1,6 @@
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link, router } from '@inertiajs/react';
-import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Share2, Star, type LucideIcon } from 'lucide-react';
+import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Share2, Star, ThumbsUp, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview } from '@/types/learning';
 import { courseDetailLabels, isExamCourse, isPmp } from './courseDetailLabels';
@@ -43,14 +43,17 @@ function Disclosure({ title, children, open }: { title: ReactNode; children: Rea
     return <details className="pm-course-detail-disclosure" open={open}><summary>{title}</summary><div className="pm-course-detail-disclosure-content">{children}</div></details>;
 }
 
-export function CourseDetailHero({ course, isMember, saved, saving, onSave, onShare, shareStatus, shareLink, saveError, catalogRoot }: {
+export function CourseDetailHero({ course, isMember, saved, saving, onSave, onShare, shareStatus, shareLink, saveError, catalogRoot, recommended, recommendCount, recommendationBusy, onRecommend, recommendError, recommendGuestHref }: {
     course: DemoCourseDetailData; isMember: boolean; saved: boolean; saving: boolean; catalogRoot: string;
     onSave: () => void; onShare: () => void; shareStatus: string; shareLink?: string; saveError?: string;
+    recommended: boolean; recommendCount: number; recommendationBusy: boolean; onRecommend: () => void; recommendError?: string; recommendGuestHref?: string;
 }) {
     const { topics } = courseDetailLabels(course);
     const reviewCount = course.reviewCount ?? 0;
     const rating = course.rating != null && reviewCount > 0 ? course.rating.toFixed(1) : null;
     const fallback = `/images/learning/course-${course.thumbnail}.webp`;
+    const recommendationLabel = `${recommendCount} ${recommendCount === 1 ? 'recommendation' : 'recommendations'}`;
+    const recommendationContent = <><ThumbsUp aria-hidden="true" size={19} fill={recommended ? 'currentColor' : 'none'} /><strong>{recommendCount}</strong></>;
     return <header className="pm-course-detail-hero" aria-labelledby="pm-course-detail-title">
         <figure className="pm-course-detail-cover">
             <img key={course.coverUrl || fallback} src={course.coverUrl || fallback} alt="" decoding="async" onError={event => { const image = event.currentTarget; if (image.getAttribute('src') !== fallback) image.src = fallback; else image.style.visibility = 'hidden'; }} />
@@ -68,12 +71,16 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, onSh
                     <Star aria-hidden="true" fill={rating !== null ? 'currentColor' : 'none'} />
                     {rating !== null ? <><strong>{rating}</strong><span>({reviewCount})</span></> : <span>No reviews yet</span>}
                 </span>
+                {isMember ? <button type="button" className="pm-home-action pm-course-recommendation" aria-pressed={recommended} aria-label={`${recommended ? 'Remove recommendation' : 'Recommend course'} · ${recommendationLabel}`} title={recommended ? 'Remove recommendation' : 'Recommend course'} disabled={recommendationBusy} onClick={onRecommend}>{recommendationContent}</button>
+                    : recommendGuestHref ? <Link className="pm-home-action pm-course-recommendation" href={recommendGuestHref} aria-label={`Sign in or finish joining to recommend · ${recommendationLabel}`} title="Sign in or finish joining to recommend">{recommendationContent}</Link>
+                    : <span className="pm-course-recommendation" role="img" aria-label={recommendationLabel}>{recommendationContent}</span>}
             </div>
             {shareLink && <label className="pm-guide-field-label pm-course-share-link">Shareable course link<input className="pm-guide-control" type="url" readOnly value={shareLink} onFocus={event => event.currentTarget.select()} /></label>}
             <p className="pm-course-detail-summary">{course.summary}</p>
             <p className="pm-course-detail-facts">{duration(course)} · {course.level} · {notesLabel(course)}</p>
             {topics.length > 0 && <div className="pm-course-detail-topic-row"><span>Topics</span><ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={courseTopicHref(catalogRoot, topic)}>{topic}</Link></li>)}</ul></div>}
             {saveError && <p className="pm-course-practice-error" role="alert">{saveError}</p>}
+            {recommendError && <p className="pm-course-practice-error" role="alert">{recommendError}</p>}
         </div>
     </header>;
 }
@@ -81,8 +88,14 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, onSh
 export function CourseDetailOverview({ course }: { course: DemoCourseDetailData }) {
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
     return <DetailSection id="overview" title="About this course" className="pm-course-detail-about">
-        <p>{course.overview || course.summary}</p>{course.presentation?.audience && <p><strong>Who it’s for: </strong>{course.presentation.audience}</p>}{course.presentation?.language && <p className="pm-course-detail-meta">Language: {course.presentation.language}</p>}{course.presentation?.source_attribution && <p className="pm-course-detail-meta">{course.presentation.source_attribution}</p>}
+        <p className="pm-course-detail-full-description">{course.overview || course.summary}</p>
         {goals.length > 0 && <div className="pm-course-detail-learn-inner"><h3>What you’ll learn</h3><ul>{goals.map((goal, index) => <li key={index}>{goal}</li>)}</ul></div>}
+        {([
+            ['Who it’s for', course.presentation?.audience],
+            ['Course language', course.presentation?.language],
+            ['Reference', course.presentation?.source_attribution],
+            ['Course note', course.presentation?.course_note],
+        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' && value === 'en' ? 'English' : label === 'Course language' && value === 'bn' ? 'Bangla' : value}</p></div>)}
     </DetailSection>;
 }
 

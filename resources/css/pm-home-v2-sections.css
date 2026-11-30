@@ -1,13 +1,8 @@
-/* Public-home sections and shared public discussion composer. */
+/* Public-home sections. The community composer uses pm-post-composer.css. */
 .pm-v2-community-section { margin-top: 0; padding: 2.75rem 0 4rem; background: var(--pm-v2-panel); }
 .pm-v2-community-columns { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr); gap: var(--s5); align-items: start; }
 .pm-v2-community-one-column { grid-template-columns: minmax(0, 1fr); }
 .pm-v2-community-feed { display: grid; gap: var(--s3); min-width: 0; }
-.pm-v2-compose { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 80px; padding: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--blue-soft); cursor: pointer; text-align: left; }
-.pm-v2-compose > span:first-child { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; color: var(--blue); background: var(--pm-v2-compose-avatar); font-size: var(--pm-v2-font-caption); font-weight: var(--bold); }
-.pm-v2-compose > span:nth-child(2) { display: flex; align-items: center; flex: 1; min-width: 0; min-height: 45px; padding: 0 var(--s4); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--pm-v2-font-body); }
-.pm-v2-compose > span:nth-child(2) svg { flex: none; width: 15px; height: 15px; color: var(--blue); margin-right: var(--s1); }
-.pm-v2-compose:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .pm-v2-scenario-card, .pm-v2-post-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--pm-v2-card-border-radius); overflow: visible; }
 .pm-v2-scenario-card { display: flex; flex-direction: column; min-height: 314px; padding: var(--s5); }
 .pm-v2-scenario-card .pm-v2-post-content > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }

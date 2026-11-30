@@ -27,7 +27,7 @@ export type DemoCourseData = {
     enrolled: boolean;
     saved: boolean;
 };
-export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: {question: string; answer: string}[] };
+export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string | null; course_note?:string | null; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: {question: string; answer: string}[] };
 export type CourseReview = { id: number; rating: number; body: string };
 export type OwnCourseReview = { rating: number; body: string; is_published: boolean };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {

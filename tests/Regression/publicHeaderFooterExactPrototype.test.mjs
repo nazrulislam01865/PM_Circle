@@ -22,7 +22,7 @@ test('public header contains all screenshot dropdown entries in the required ord
     }
     assert.match(header, /href="\/pm-trends"[^>]*>Trends<\/Link>/);
     assert.match(header, /href="\/events"[^>]*>Events<\/Link>/);
-    assert.match(header,  /onPointerLeave=.*event.pointerType === 'mouse'.*removeAttribute\('open'\)/);
+    assert.match(header,  /onPointerLeave=.*desktopMouse\(event\.pointerType\).*onOpenChange\(false\)/);
     assert.match(header, /event\.key === 'Escape'/);
 });
 

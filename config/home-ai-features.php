@@ -25,12 +25,12 @@ return [
             'image' => '',
         ],
         [
-            'category' => 'Community Feed',
-            'title' => 'AI helps keep the feed safe',
-            'description' => 'AI checks every post. Admins make the final call.',
-            'illustration' => '/images/home/ai-features/community-admin-review.webp',
-            'alt' => 'AI-assisted community moderation with administrator review',
-            'icon' => 'users-round',
+            'category' => 'Daily Challenge',
+            'title' => 'Improve your project reasoning',
+            'description' => 'Review AI feedback on your daily challenge answers.',
+            'illustration' => '/images/home/ai-features/daily-challenge-feedback.webp',
+            'alt' => 'Daily challenge with AI feedback',
+            'icon' => 'calendar-days',
             'image' => '',
         ],
         [

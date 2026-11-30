@@ -208,7 +208,6 @@ Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show')
 Route::get('/posts/{post}/reactions/users', [PostInteractionController::class, 'reactionUsers'])->middleware('throttle:60,1,community-reaction-roster:')->name('posts.reactions.users');
 Route::get('/posts/{post}/comments/preview', [PostInteractionController::class, 'previewComments'])->middleware('throttle:60,1,community-comment-read:')->name('posts.comments.preview');
 Route::get('/posts/{post}/comments/{comment}/check-status', [PostInteractionController::class, 'commentCheckStatus'])->middleware(['auth', 'pm.member', 'throttle:60,1,community-comment-check-read:'])->name('posts.comments.check-status');
-Route::post('/posts/{post}/comments/{comment}/recheck', [PostInteractionController::class, 'recheckComment'])->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:6,1,community-comment-recheck:'])->name('posts.comments.recheck');
 Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1,community-comment-read:')->withTrashed()->name('posts.comments.replies');
 Route::get('/posts/{post}/comments/{comment}/media/{filename}', [PostInteractionController::class, 'commentMedia'])
     ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->name('posts.comments.media');
@@ -355,6 +354,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::post('/learning/courses/{course}/enroll', [DemoCourseController::class, 'enroll'])->middleware('throttle:20,1')->name('learning.courses.enroll');
     Route::post('/learning/courses/{course}/save', [DemoCourseController::class, 'save'])->middleware('throttle:30,1')->name('learning.courses.save');
     Route::delete('/learning/courses/{course}/save', [DemoCourseController::class, 'unsave'])->name('learning.courses.unsave');
+    Route::put('/learning/courses/{course}/recommendation', [DemoCourseController::class, 'recommend'])->middleware('throttle:30,1,course-recommendation:')->name('learning.courses.recommendation');
     Route::post('/learning/courses/{course}/practice/start', [CoursePracticeController::class, 'start'])->middleware('throttle:10,1')->name('learning.courses.practice.start');
     Route::get('/learning/courses/{course}/practice/{attempt}', [CoursePracticeController::class, 'take'])->whereNumber('attempt')->name('learning.courses.practice.take');
     Route::put('/learning/courses/{course}/practice/{attempt}/answer', [CoursePracticeController::class, 'answer'])->middleware('throttle:120,1')->whereNumber('attempt')->name('learning.courses.practice.answer');
@@ -371,8 +371,6 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::post('/learning/{path}/modules/{module}/activities/{activity}/check', [LearningController::class, 'check'])->middleware('throttle:30,1')->name('learning.check');
     Route::post('/learning/{path}/modules/{module}/activities/{activity}/complete', [LearningController::class, 'complete'])->middleware('throttle:30,1')->name('learning.complete');
 
-    Route::post('/posts/{post}/recheck', [PostManagementController::class, 'recheck'])->middleware('throttle:5,1,community-post-recheck:')->name('posts.recheck');
-    Route::post('/posts/{post}/repost', [PostManagementController::class, 'repost'])->middleware('throttle:10,1,community-post-submit:')->name('posts.repost');
     Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1,community-post-submit:')->name('posts.store');
     Route::patch('/posts/{post}', [PostManagementController::class, 'update'])->middleware('throttle:20,1,community-post-edit:')->name('posts.update');
     Route::delete('/posts/{post}', [PostManagementController::class, 'destroy'])->middleware('throttle:20,1,community-post-delete:')->name('posts.destroy');
@@ -486,11 +484,8 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         $featureSettings = \App\Http\Controllers\Admin\AI\FeatureSettingsController::class;
         Route::get('/pmp-settings', [$featureSettings, 'pmp'])->name('pmp-settings.index');
         Route::put('/pmp-settings', [$featureSettings, 'updatePmp'])->name('pmp-settings.update');
-        Route::get('/feed-moderation', [$featureSettings, 'feed'])->name('feed-moderation.index');
-        Route::put('/feed-moderation', [$featureSettings, 'updateFeed'])->name('feed-moderation.update');
-        Route::post('/feed-moderation/test', [$featureSettings, 'testModeration'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feed-moderation.test');
         Route::post('/feature-connection/{feature}', [$featureSettings, 'connection'])
-            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'feed-moderation', 'pmp-followup', 'resume_analyze', 'resume_rewrite', 'interview_answer_review'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feature-connection');
+            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'pmp-followup', 'resume_analyze', 'resume_rewrite', 'interview_answer_review'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feature-connection');
         Route::get('/feature-connection/{feature}/{uuid}', [$featureSettings, 'connectionStatus'])
             ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'resume_analyze', 'pmp-followup', 'resume_rewrite', 'interview_answer_review'])->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic-status')->name('feature-connection.status');
         $daily = \App\Http\Controllers\Admin\DailyChallenge\DailyChallengeController::class;

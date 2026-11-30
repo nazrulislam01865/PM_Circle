@@ -28,7 +28,7 @@ final class DailyChallengeRecoveryTest extends TestCase
         config()->set('pm-ai.enabled', true);
         config()->set('pm-ai.editorial_enabled', true);
         config()->set('pm-ai.daily_challenge_api_key', 'synthetic-test-key');
-        config()->set('pm-ai.post_check_api_key', 'synthetic-omni-test-key');
+
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
         config()->set('pm-ai.global_daily_budget_usd', 5);
         config()->set('pm-ai.editorial_budget_usd', 1);
@@ -339,7 +339,7 @@ final class DailyChallengeRecoveryTest extends TestCase
 
     public function test_missing_moderation_credential_does_not_create_a_paid_request(): void
     {
-        config()->set('pm-ai.post_check_api_key', null);
+        config()->set('pm-ai.daily_challenge_api_key', null);
         app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
         $date = now('Asia/Dhaka')->addDay()->toDateString();
         $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');

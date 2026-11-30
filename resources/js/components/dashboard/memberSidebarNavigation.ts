@@ -35,7 +35,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
 ];
 
 /** Presentation-only marker for modules that include AI functionality. */
-const aiSidebarIds: ReadonlySet<MemberSidebarId> = new Set(['course-group', 'exams', 'challenge', 'resume', 'interview', 'community']);
+const aiSidebarIds: ReadonlySet<MemberSidebarId> = new Set(['course-group', 'exams', 'challenge', 'resume', 'interview']);
 
 export function memberSidebarHasAi(id: MemberSidebarId): boolean {
     return aiSidebarIds.has(id);

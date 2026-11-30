@@ -20,7 +20,7 @@ test('AI diagnostics are scoped by admin, route and feature, with polling isolat
     assert.match(provider, /Limit::perMinute\(5\)->by\(\$actor\.':'\.\$scope\)/);
     assert.match(provider, /RateLimiter::for\('admin-ai-diagnostic-status'/);
     const routes = read('routes/web.php');
-    for (const name of ['career-trends.connection-test', 'feed-moderation.test', 'feature-connection']) {
+    for (const name of ['career-trends.connection-test', 'feature-connection']) {
         assert.ok(routes.includes(`->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('${name}')`));
     }
     assert.match(routes, /withoutMiddleware\('throttle:60,1'\)->middleware\('throttle:admin-ai-diagnostic-status'\)->name\('career-trends.connection-test.status'\)/);
@@ -32,7 +32,7 @@ test('all diagnostic controls prevent duplicate submissions and handle throttlin
     assert.match(hook, /running.current \|\| retryUntil.current > Date.now\(\)/);
     assert.match(hook, /response.headers.get\('Retry-After'\)/);
     assert.match(hook, /clearInterval\(interval\)/);
-    for (const page of ['resources/js/components/admin/ai/SettingsShared.tsx', 'resources/js/pages/admin/CareerTrendSettings.tsx', 'resources/js/pages/admin/FeedModerationAiSettings.tsx']) {
+    for (const page of ['resources/js/components/admin/ai/SettingsShared.tsx', 'resources/js/pages/admin/CareerTrendSettings.tsx']) {
         const source = read(page);
         assert.match(source, /if \(!begin\(\)\) return/);
         assert.match(source, /rateLimited\(response\)/);
@@ -47,7 +47,7 @@ test('all diagnostic controls prevent duplicate submissions and handle throttlin
 test('all five AI menu links share a collapsible navigation group without changing existing routes', () => {
     const layout = read('resources/js/layouts/admin/AdminLayout.tsx');
     const group = layout.slice(layout.indexOf('const aiSettingsLinks'), layout.indexOf('export function AdminLayout'));
-    for (const path of ['career-trends', 'daily-challenge', 'pmp-settings', 'feed-moderation', 'usage-management']) {
+    for (const path of ['career-trends', 'daily-challenge', 'pmp-settings', 'usage-management']) {
         assert.ok(group.includes(`/admin/ai/${path}`));
         assert.doesNotMatch(layout, new RegExp(`<Link href="/admin/ai/${path}"`));
     }

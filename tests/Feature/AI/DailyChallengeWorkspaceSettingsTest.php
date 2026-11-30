@@ -33,7 +33,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         config()->set('pm-ai.enabled', true);
         config()->set('pm-ai.editorial_enabled', true);
         config()->set('pm-ai.daily_challenge_api_key', 'synthetic-default-daily-key');
-        config()->set('pm-ai.post_check_api_key', 'synthetic-moderation-key');
+
         config()->set('pm-ai.global_daily_budget_usd', 5);
         config()->set('pm-ai.editorial_budget_usd', 1);
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);

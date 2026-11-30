@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 /** Health checks are read-only except an opt-in safe synthetic API call. */
 final class CheckDailyChallengeAi extends Command
 {
-    protected $signature = 'daily-challenge:check {--probe : Verify the Post Check Omni key can call Moderations}';
+    protected $signature = 'daily-challenge:check {--probe : Verify the Daily Challenge credential can call Moderations}';
 
     protected $description = 'Inspect Daily Challenge readiness, failed drafts, and external Moderations capability';
 
@@ -37,7 +37,7 @@ final class CheckDailyChallengeAi extends Command
         $this->line('Gateway enabled: '.(config('pm-ai.enabled') ? 'yes' : 'no'));
         $this->line('Editorial enabled: '.(config('pm-ai.editorial_enabled') ? 'yes' : 'no'));
         $this->line('Generation credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('scenario_generate', 'daily_challenge_api_key') ? 'yes' : 'no'));
-        $this->line('Post Check Omni key configured: '.(filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret()) ? 'yes' : 'no'));
+        $this->line('Daily Challenge credential configured: '.(filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret()) ? 'yes' : 'no'));
         $this->line('Publication (Asia/Dhaka): '.$settings->publish_time);
         $this->line('Auto-publish: '.($settings->auto_publish ? 'yes' : 'no'));
         $this->line('Auto-review: '.($settings->auto_review ? 'yes' : 'no'));
@@ -55,7 +55,7 @@ final class CheckDailyChallengeAi extends Command
             ->where('ai_review_status', 'failed')->whereNull('ai_score')->count());
 
         if (! $this->option('probe')) {
-            $this->comment('Use --probe to test the Post Check Omni key against the Moderations API.');
+            $this->comment('Use --probe to test the Daily Challenge credential against the Moderations API.');
             return self::SUCCESS;
         }
 

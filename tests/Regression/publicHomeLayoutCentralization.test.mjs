@@ -25,13 +25,18 @@ test('public rail matches reference proportions with centralized gutters while n
     assert.doesNotMatch(responsive, /max-width: 980px/);
 });
 
-test('discussion composer uses the pencil icon with unchanged click behavior', () => {
+test('public homepage reuses the member composer with the guest join flow', () => {
     const community = read('resources/js/components/home/v2/HomeCommunity.tsx');
     const composer = read('resources/js/components/community/GuestDiscussionComposer.tsx');
     assert.match(community, /<GuestDiscussionComposer onJoin=\{onJoin\} label=\{content.community.compose_label\}\/>/);
-    assert.match(composer, /import \{[^}]*\bPencil\b[^}]*\} from 'lucide-react'/);
-    assert.match(composer, /<Pencil aria-hidden="true"\/> \{label\}/);
-    assert.match(composer, /onClick=\{\(\) => onJoin\('start a discussion'\)\}/);
+    assert.match(composer, /<PostComposerCard/);
+    for (const action of ['share a post', 'ask a question', 'create a poll']) assert.ok(composer.includes(action));
+    assert.doesNotMatch(composer, /fetch\(|router\.|PostComposerDialog/);
+    assert.doesNotMatch(read('resources/css/pm-home-v2-sections.css'), /\.pm-v2-compose\b/);
+    assert.match(composer, /onCompose=\{topic => onJoin\(joinActions\[topic\]\)\}/);
+    assert.match(composer, /label\.trim\(\) !== 'Start a discussion'/);
+    assert.match(read('resources/js/components/community/postComposerTypes.ts'), /label: 'Share thoughts'.*icon: Pencil/);
+    assert.match(read('config/homepage-v2.php'), /'compose_label' => 'Share a lesson, ask a question\.\.\.'/);
     assert.doesNotMatch(community, /<Plus /);
 });
 

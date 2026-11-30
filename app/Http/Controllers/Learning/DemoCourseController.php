@@ -17,11 +17,11 @@ final class DemoCourseController extends Controller
 {
     public function show(Request $request, string $course, DemoCourseCatalog $catalog, CurrentMemberPlan $plans, CourseLessonProgress $progress): Response
     {
-        $courseModel = $catalog->findPublished($course, true);
-        abort_unless($courseModel, 404);
-        $record = $catalog->detailData($courseModel);
         $member = $request->user();
         $joined = $member && ! $member->is_admin && $member->status === 'active' && (int) $member->onboarding_step >= 3 && $member->hasVerifiedEmail();
+        $courseModel = $catalog->findPublished($course, true, $joined ? $member->id : null);
+        abort_unless($courseModel, 404);
+        $record = $catalog->detailData($courseModel);
         $tier = $joined ? $plans->code($member) : 'free';
         $eligible = \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($tier, $record['accessTier']);
         $enrolled = $joined && DB::table('learning_demo_course_enrollments')
@@ -80,6 +80,8 @@ final class DemoCourseController extends Controller
             'eligible' => $eligible,
             'enrolled' => (bool) $enrolled,
             'saved' => (bool) $saved,
+            'recommendCount' => (int) $courseModel->recommendations_count,
+            'recommended' => (bool) $courseModel->viewer_recommended,
             'memberTier' => $tier,
             'practice' => $practice,
             'resources' => $resources,
@@ -125,6 +127,22 @@ final class DemoCourseController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        return back();
+    }
+
+    public function recommend(Request $request, string $course, DemoCourseCatalog $catalog): RedirectResponse
+    {
+        $data = $request->validate(['recommended' => ['required', 'boolean']]);
+        $courseId = $catalog->publishedId($course);
+        abort_unless($courseId, 404);
+
+        $identity = ['course_id' => $courseId, 'user_id' => $request->user()->id];
+        if ($data['recommended']) {
+            DB::table('learning_course_recommendations')->insertOrIgnore([...$identity, 'created_at' => now()]);
+        } else {
+            DB::table('learning_course_recommendations')->where($identity)->delete();
+        }
 
         return back();
     }

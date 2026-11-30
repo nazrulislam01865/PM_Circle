@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const hook = stripTypeScriptTypes(read('resources/js/hooks/use-appearance.tsx')).replace(/^import[^\n]*\n/m, '').replace(/\bexport\s+/g, '');
 const earlyScript = read('resources/views/app.blade.php').match(/<script>([\s\S]*?)<\/script>/)[1];
-function browser({ saved = null, cookie = '', mode = 'system', systemDark = false, blocked = false } = {}) {
+function browser({ saved = null, cookie = '', mode = 'light', systemDark = false, blocked = false } = {}) {
     const root = { dataset: { appearance: mode }, classList: { toggle: (_, value) => { root.dark = value; } } };
     const events = new Map();
     const media = { matches: systemDark, addEventListener: (name, callback) => events.set(`media:${name}`, callback) };
@@ -21,6 +21,28 @@ function browser({ saved = null, cookie = '', mode = 'system', systemDark = fals
     vm.runInContext(hook + '\ninitializeTheme(); globalThis.readAppearance = useAppearance;', context);
     return { root, media, events, get state() { return context.readAppearance(); } };
 }
+test('light is the default before React renders, even on dark operating systems', () => {
+    const middleware = read('app/Http/Middleware/HandleAppearance.php');
+    assert.match(middleware, /\? \$appearance : 'light'/);
+    assert.match(read('resources/views/app.blade.php'), /\$appearance \?\? 'light'/);
+    for (const mode of ['light', 'invalid', undefined]) {
+        const env = browser({ mode, systemDark: true });
+        assert.equal(env.root.dark, false);
+        assert.equal(env.state.appearance, 'light');
+        env.events.get('media:change')();
+        assert.equal(env.root.dark, false);
+    }
+    const explicit = browser({ saved: 'system', systemDark: true });
+    assert.equal(explicit.root.dark, true);
+    assert.equal(explicit.state.appearance, 'system');
+    const cookieOnly = browser({ mode: 'system', cookie: 'appearance=system', blocked: true, systemDark: true });
+    assert.equal(cookieOnly.state.appearance, 'system');
+    const cleared = browser({ saved: 'dark', systemDark: true });
+    cleared.events.get('storage')({ key: 'appearance', newValue: null });
+    assert.equal(cleared.state.appearance, 'light');
+    assert.equal(cleared.root.dark, false);
+});
+
 test('saved browser appearance applies before rendering and follows explicit modes', () => {
     const env = browser({ saved: 'dark', mode: 'light' });
     assert.equal(env.root.dark, true);

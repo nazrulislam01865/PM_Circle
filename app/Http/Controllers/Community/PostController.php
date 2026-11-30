@@ -247,16 +247,11 @@ class PostController extends Controller
     public function store(StorePostRequest $request, PublishPost $action): RedirectResponse
     {
         app(PostCheckPolicy::class)->assertCanContribute($request->user()->id);
-        if (config('pm-ai.post_check_enabled', false)) {
-            app(PostCheckPolicy::class)->assertOperational();
-        }
         $post = $action->execute($request->user(), $request->validated());
         $post->refresh();
         $message = match ($post->status) {
-            'check_error' => 'Your post was saved privately. The safety check is unavailable; retry from Private posts.',
             'restricted' => 'Your post is restricted. Review it from Private posts.',
-            'pending_check' => 'Checking your post. It will appear in the feed once it passes the check.',
-            'pending_review' => 'Your post is awaiting an additional safety review.',
+            'pending_review' => 'Your post is awaiting administrator review.',
             default => 'Your post has been published.',
         };
         return to_route($request->validated('return_to') === 'community' ? 'community.index' : 'dashboard')->with('status', $message);

@@ -3,7 +3,6 @@
 namespace App\Services\Learning;
 
 use App\Domain\Community\Services\PostCheckPolicy;
-use App\Jobs\CheckLessonContribution;
 use App\Models\LearningCourse;
 use App\Models\LearningCourseQuestion;
 use App\Models\User;
@@ -163,25 +162,16 @@ final class LessonInteractions
                     }
                 }
                 $version = (string) Str::uuid();
-                $id = DB::table('learning_lesson_comments')->insertGetId([...$memberScope,'parent_id'=>$parent,'body'=>$data['body'],'status'=>'pending','version'=>$version,'created_at'=>now(),'updated_at'=>now()]);
-                $this->dispatch('comment',$id,$version);
+                $id = DB::table('learning_lesson_comments')->insertGetId([...$memberScope,'parent_id'=>$parent,'body'=>$data['body'],'status'=>'approved','version'=>$version,'created_at'=>now(),'updated_at'=>now()]);
                 return $this->discussion($user,$course,$lesson,0,$id);
             case 'review':
                 app(PostCheckPolicy::class)->assertCanContribute($user->id);
                 $version=(string) Str::uuid();
                 $body=$data['body']??null;
-                DB::table('learning_lesson_reviews')->upsert([[...$memberScope,'rating'=>$data['rating'],'body'=>$body,'status'=>blank($body)?'approved':'pending','version'=>$version,'created_at'=>now(),'updated_at'=>now()]],['course_id','lesson_ref','user_id'],['rating','body','status','version','updated_at']);
-                $id=DB::table('learning_lesson_reviews')->where($memberScope)->value('id');
-                if (!blank($body)) $this->dispatch('review',$id,$version);
+                DB::table('learning_lesson_reviews')->upsert([[...$memberScope,'rating'=>$data['rating'],'body'=>$body,'status'=>'approved','version'=>$version,'created_at'=>now(),'updated_at'=>now()]],['course_id','lesson_ref','user_id'],['rating','body','status','version','updated_at']);
                 return $this->reviews($user,$course,$lesson);
             case 'retry':
-                app(PostCheckPolicy::class)->assertCanContribute($user->id);
-                $table=$data['kind']==='comment'?'learning_lesson_comments':'learning_lesson_reviews';
-                $version=(string)Str::uuid();
-                $updated=DB::table($table)->where($memberScope)->where('id',$data['id'])->where('status','error')->update(['status'=>'pending','version'=>$version,'updated_at'=>now()]);
-                abort_unless($updated,409);
-                $this->dispatch($data['kind'],$data['id'],$version);
-                return $data['kind']==='comment'?$this->discussion($user,$course,$lesson,0,$data['id']):$this->reviews($user,$course,$lesson);
+                abort(410, 'Automated checking has been retired. Submit a new contribution instead.');
             case 'annotation':
                 if (DB::table('learning_lesson_annotations')->where($identity)->count() >= 200) {
                     throw ValidationException::withMessages(['quote'=>'You can save up to 200 reading notes and discussion excerpts per lesson.']);
@@ -209,14 +199,5 @@ final class LessonInteractions
                 return ['annotations'=>$this->annotations($identity)];
         }
         abort(422);
-    }
-
-    private function dispatch(string $kind, int $id, string $version): void
-    {
-        try {
-            CheckLessonContribution::dispatch($kind,$id,$version)->onQueue(config('pm-ai.post_check_queue','ai-editorial'));
-        } catch (\Throwable) {
-            DB::table($kind==='comment'?'learning_lesson_comments':'learning_lesson_reviews')->where('id',$id)->where('version',$version)->where('status','pending')->update(['status'=>'error','updated_at'=>now()]);
-        }
     }
 }

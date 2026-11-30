@@ -111,7 +111,7 @@ final class SaveLearningCourseRequest extends FormRequest
 
         return [
             'title' => ['required', 'string', 'max:180'],
-            'summary' => ['required', 'string', 'max:1000'],
+            'summary' => ['required', 'string', 'max:500'],
             'overview' => ['required', 'string', 'max:10000'],
             'category' => ['required', 'string', 'max:100', Rule::in($choices['course_category'])],
             'level' => ['required', 'string', 'max:20', Rule::in($choices['course_level'])],
@@ -123,11 +123,12 @@ final class SaveLearningCourseRequest extends FormRequest
             'practice_enabled' => ['sometimes', 'boolean'],
             'practice_question_count' => ['sometimes', 'integer', 'between:1,100'],
             'practice_duration_minutes' => ['sometimes', 'integer', 'between:1,240'],
-            'presentation' => ['sometimes', 'array:type,tags,provider_name,provider_description,faq,practice_examples,audience,language,source_attribution'],
+            'presentation' => ['sometimes', 'array:type,tags,provider_name,provider_description,faq,practice_examples,audience,language,source_attribution,course_note'],
             'presentation.type' => ['required_with:presentation', 'in:Professional development,Certification preparation'],
             'presentation.audience' => ['nullable', 'string', 'max:1000'],
             'presentation.language' => ['nullable', 'string', 'max:50'],
             'presentation.source_attribution' => ['nullable', 'string', 'max:3000'],
+            'presentation.course_note' => ['nullable', 'string', 'max:3000'],
             'presentation.tags' => ['sometimes', 'array', 'list', 'max:12'],
             'presentation.tags.*' => ['required', 'string', 'max:80', 'distinct:ignore_case'],
             'presentation.provider_name' => ['required_with:presentation', 'string', 'max:120'],

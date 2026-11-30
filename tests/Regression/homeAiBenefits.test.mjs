@@ -14,7 +14,6 @@ const guide = read('docs/PMWAYPOINT_UI_STYLE_GUIDE_APPROVED_2026_11_09.html');
 const images = [
     'exam-question-review.webp',
     'daily-challenge-feedback.webp',
-    'community-admin-review.webp',
     'learn-with-ai.webp',
 ];
 

@@ -29,11 +29,9 @@ test('feature generation diagnostics use existing queue, budget and actor-owned 
     assert.match(read('app/Domain/AI/Services/AiExecutionService.php'), /FeatureConnectionStatus::class\)->assertCurrent/);
     assert.match(read('routes/web.php'), /feature-connection\/\{feature\}\/\{uuid\}/);
 });
-test('feed diagnostics use actual Omni moderation and do not send unbudgeted Responses requests', () => {
+test('Daily Challenge diagnostics preserve credential-based moderation and budgeted generation', () => {
     const service = read('app/Domain/AI/Services/FeatureConnectionStatus.php');
-    const feed = service.slice(service.indexOf('private function testFeed'));
-    assert.match(feed, /primaryAccounting\('feed_moderation'/);
-    assert.match(feed, /\$credentials->testEnvironment/);
+    assert.match(service, /primarySecret\('scenario_generate', 'daily_challenge_api_key'\)/);
     assert.match(read('app/Domain/AI/Services/AiCredentialDiagnostic.php'), /->begin\(/);
     assert.match(service, /'verification' => \$this->verification/);
 });

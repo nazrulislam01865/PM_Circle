@@ -57,6 +57,16 @@
 .pm-learn-v3-catalog-card { border-radius: var(--pm-guide-radius-card); font-family: var(--pm-guide-font); }
 .pm-learn-v3-catalog-card .pm-learn-v3-course-image { flex: none; }
 .pm-learn-v3-catalog-card .pm-learn-v3-course-body { padding: var(--pm-guide-s3); }
+/* Preview only: retain the full course summary for detail pages and search. */
+.pm-learn-v3-catalog-card .pm-learn-v3-course-body > p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    flex-shrink: 0;
+}
 .pm-learn-v3-catalog-card .pm-learn-v3-badges .pm-learn-v3-meta { line-height: var(--pm-guide-line-control); }
 .pm-learn-v3-course-social { min-width: 0; overflow-wrap: anywhere; }
 

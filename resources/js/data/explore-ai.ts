@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardCheck, FileText, MessageSquare, Mic, ShieldCheck } from 'lucide-react';
+import { BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardCheck, FileText, MessageSquare, Mic } from 'lucide-react';
 
 const pmi = { label: 'PMI · PMP® Examination Content Outline', href: 'https://www.pmi.org/certifications/project-management-pmp/new-exam' };
 const hbs = { label: 'Harvard Business School & Accenture · Hidden Workers', href: 'https://www.hbs.edu/ris/download.aspx?name=hiddenworkers09032021_Fuller_white_paper.pdf' };
@@ -7,7 +7,7 @@ export const exploreStats = [
     { value: '3', title: 'PMP® exam domains', description: 'Prepare across People, Process, and Business Environment, the three domains in PMI’s exam outline.', source: { ...pmi, label: 'PMI' } },
     { value: '88%', title: 'Why résumé screening matters', description: 'In the 2021 Hidden Workers study, 88% of surveyed employers believed qualified high-skilled candidates were screened out for not matching exact job criteria.', source: { ...hbs, label: 'Harvard Business School & Accenture' } },
     { value: '39%', title: 'Skills expected to change', description: 'Employers surveyed for the Future of Jobs Report 2025 expected 39% of workers’ core skills to change by 2030.', source: wef },
-    { value: '8', title: 'AI-assisted features in one place', description: 'Review practice exams, study courses, refine your résumé, prepare for interviews, follow career trends, and take part in the community.' },
+    { value: '7', title: 'AI-assisted features in one place', description: 'Review practice exams, study courses, refine your résumé, prepare for interviews, follow career trends, and take part in the community.' },
 ];
 export const aiFeatures = [
     { id: 'exam', label: 'PMP® Exam Simulator', icon: ClipboardCheck, title: 'Understand why an answer is right',
@@ -33,7 +33,5 @@ export const aiFeatures = [
         why: 'Applying a concept to a real project helps you make learning practical.', help: ['Explore courses, lessons and practice questions.', 'Use available AI feedback to understand concepts in practice.', 'Revisit key takeaways and knowledge checks.'], prompt: 'How could I apply this concept to my current project?', next: 'Choose a course and practise a concept from the lesson.', action: 'Browse Courses', href: '/learning' },
     { id: 'events', label: 'AI Event Assistant', icon: CalendarDays, title: 'Turn an event idea into a clear invitation',
         why: 'A clear invitation helps members understand what an event is about and why it is relevant to them.', help: ['Identify the audience, topic and learning outcome.', 'Prepare a clear event title and description.', 'Review your invitation before submitting it for administrator review.'], prompt: 'How can I describe the purpose and audience of this event clearly?', next: 'Explore community events or submit your own event idea. AI drafting is a planned use case; the existing event form remains the entry point.', action: 'Explore Community Events', href: '/events' },
-    { id: 'moderation', label: 'AI-Assisted Community Moderation', icon: ShieldCheck, title: 'Keep the feed useful and respectful',
-        why: 'A professional community works best when members can share useful ideas and discuss them respectfully.', help: ['AI checks content before publication when moderation is enabled.', 'Content needing review remains private until it is approved.', 'Members can report published content and administrators make review decisions.'], prompt: 'Is my post constructive, relevant and respectful?', next: 'Share a useful question or experience in the community.', action: 'Explore Community Feed', href: '/community' },
 ] satisfies { id: string; label: string; icon: typeof BookOpen; title: string; why: string; source?: { label: string; href: string }; help: string[]; promptLabel?: string; prompt: string; next: string; action: string; href: string; protected?: boolean }[];
 export type ExploreFeature = (typeof aiFeatures)[number];

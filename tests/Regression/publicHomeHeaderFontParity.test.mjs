@@ -14,7 +14,7 @@ test('Homepage navigation uses the canonical 14px UI token, not the 16px body to
     assert.match(tokens, /--text-ui:\s*\.875rem;/);
     assert.match(tokens, /--pm-v2-font-body:\s*var\(--pm-guide-text-body\);/);
     assert.match(tokens, /--pm-v2-font-header-nav:\s*var\(--text-ui\);/);
-    assert.match(layout, /\.pm-v2-header-nav > a, \.pm-v2-header-nav summary, \.pm-v2-header-utilities \.pm-v2-login[^\n]*font-size:\s*var\(--pm-v2-font-header-nav\);/);
+    assert.match(layout, /\.pm-v2-header-nav > a, \.pm-v2-header-nav \.pm-v2-nav-trigger, \.pm-v2-header-utilities \.pm-v2-login[^\n]*font-size:\s*var\(--pm-v2-font-header-nav\);/);
     assert.match(layout, /\.pm-v2-nav-dropdown a[^\n]*font-size:\s*var\(--pm-v2-font-header-nav\);/);
     assert.match(layout, /\.pm-v2-header-utilities \.pm-v2-search-toggle[^\n]*font-size:\s*var\(--pm-v2-font-header-nav\);/);
     assert.match(layout, /\.pm-home-v2-shell \.pm-v2-header-utilities \.pm-v2-button[^\n]*font-size:\s*var\(--pm-v2-font-header-nav\);/);
@@ -22,5 +22,5 @@ test('Homepage navigation uses the canonical 14px UI token, not the 16px body to
 
 test('Narrow header uses the central compact-size token without changing the body scale', () => {
     assert.match(tokens, /--pm-v2-font-header-nav-compact:\s*var\(--pm-guide-text-meta\);/);
-    assert.match(responsive, /\.pm-v2-header-nav > a, \.pm-v2-header-nav summary \{ font-size: var\(--pm-v2-font-header-nav-compact\); \}/);
+    assert.match(responsive, /\.pm-v2-header-nav > a, \.pm-v2-header-nav \.pm-v2-nav-trigger \{ font-size: var\(--pm-v2-font-header-nav-compact\); \}/);
 });

@@ -55,6 +55,56 @@ final class CourseDynamicManagementTest extends TestCase
         DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_course_recommendations_are_member_scoped_and_idempotent(): void
+    {
+        $course = $this->createCourse();
+        $first = $this->member();
+        $second = $this->member();
+        $url = '/learning/courses/'.$course->slug;
+        $endpoint = $url.'/recommendation';
+        $this->actingAs($this->member(true))->put($endpoint, ['recommended' => true])->assertForbidden();
+        auth()->logout();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('recommendCount', 0)->where('recommended', false));
+        $this->put($endpoint, ['recommended' => true])->assertRedirect();
+        $this->actingAs($first)->from($url)->put($endpoint, ['recommended' => true])->assertRedirect($url);
+        $this->put($endpoint, ['recommended' => true])->assertRedirect();
+        $this->assertDatabaseCount('learning_course_recommendations', 1);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('recommendCount', 1)->where('recommended', true));
+        $this->actingAs($second)->get($url)->assertInertia(fn (Assert $page) => $page->where('recommendCount', 1)->where('recommended', false));
+        $this->put($endpoint, ['recommended' => true])->assertRedirect();
+        $this->assertDatabaseCount('learning_course_recommendations', 2);
+        $this->actingAs($first)->put($endpoint, ['recommended' => false])->assertRedirect();
+        $this->put($endpoint, ['recommended' => false])->assertRedirect();
+        $this->assertDatabaseCount('learning_course_recommendations', 1);
+        $this->assertDatabaseHas('learning_course_recommendations', ['course_id' => $course->id, 'user_id' => $second->id]);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('recommendCount', 1)->where('recommended', false));
+        $this->put($endpoint, ['recommended' => 'invalid'])->assertSessionHasErrors('recommended');
+        $course->update(['is_published' => false]);
+        $this->put($endpoint, ['recommended' => true])->assertNotFound();
+    }
+
+    public function test_course_metadata_is_independently_saved_and_returned(): void
+    {
+        $admin = $this->member(true);
+        $payload = $this->payload();
+        $payload['presentation'] += [
+            'audience' => 'New Scrum practitioners',
+            'language' => 'English',
+            'source_attribution' => 'Source and license',
+            'course_note' => 'Independent course.',
+        ];
+        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)])->assertSessionHasNoErrors();
+        $course = LearningCourse::query()->where('slug', 'dynamic-learning-test')->firstOrFail();
+        $this->assertSame($payload['overview'], $course->overview);
+        foreach (['audience', 'language', 'source_attribution', 'course_note'] as $field) {
+            $this->assertSame($payload['presentation'][$field], $course->presentation[$field]);
+        }
+        $this->get('/admin/learning/courses/'.$course->id.'/edit')->assertInertia(fn (Assert $page) => $page->where('course.presentation.course_note', 'Independent course.'));
+        $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page->where('course.overview', 'Course overview.')->where('course.presentation.audience', 'New Scrum practitioners')->where('course.presentation.language', 'English')->where('course.presentation.source_attribution', 'Source and license')->where('course.presentation.course_note', 'Independent course.'));
+        $payload['presentation']['course_note'] = str_repeat('x', 3001);
+        $this->put('/admin/learning/courses/'.$course->id, $payload)->assertSessionHasErrors('presentation.course_note');
+    }
+
     public function test_admin_can_enable_and_disable_course_certificate(): void
     {
         $admin = $this->member(true);

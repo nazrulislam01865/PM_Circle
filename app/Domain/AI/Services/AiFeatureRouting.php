@@ -13,13 +13,12 @@ final class AiFeatureRouting
 
     public static function codes(): array
     {
-        return [...array_keys(AiFeatureCatalog::FEATURES), 'feed_moderation', 'resume_extract'];
+        return [...array_keys(AiFeatureCatalog::FEATURES), 'resume_extract'];
     }
 
     public static function slot(string $feature, string $provider = 'openai'): string
     {
         return match (true) {
-            $feature === 'feed_moderation' => 'post_check_api_key',
             $feature === 'resume_extract' => 'resume_extract_api_key',
             in_array($feature, ['scenario_generate', 'daily_challenge_review'], true) => 'daily_challenge_api_key',
             $provider === 'gemini' => 'gemini_api_key',
@@ -73,11 +72,15 @@ final class AiFeatureRouting
         finally { app(AiRuntimeSettings::class)->clearCredentialSelection($slot); }
     }
 
-    /** Shared mandatory safety route. An explicit disabled assignment must fail closed. */
-    public function moderationSecret(bool $allowLegacyDefault = false): ?string
+    /** Daily Challenge diagnostics resolve the selected operation, not a community credential. */
+    public function dailyChallengeModerationSecret(string $feature = 'scenario_generate'): ?string
     {
-        $key = $this->primarySecret('feed_moderation', 'post_check_api_key');
-        if ($key || ! $allowLegacyDefault || $this->route('feed_moderation')?->primary_credential_id !== null || app(AiRuntimeSettings::class)->hasAssignedCredential('post_check_api_key')) return $key;
+        return $this->primarySecret($feature, 'daily_challenge_api_key');
+    }
+
+    /** External safety checks for non-OpenAI providers use the OpenAI primary credential. */
+    public function moderationSecret(): ?string
+    {
         return app(AiRuntimeSettings::class)->credential('api_key');
     }
 
@@ -140,7 +143,6 @@ final class AiFeatureRouting
     public function compatible(string $feature, string $adapter, string $model): bool
     {
         if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) return $adapter === 'openai' && $model === 'gpt-5-nano';
-        if ($feature === 'feed_moderation') return $adapter === 'openai' && $model === PostContentCheckService::selectedModel();
         if ($feature === 'resume_extract' && $adapter !== 'openai') return false;
         if (! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)) return false;
         return match ($adapter) {
@@ -164,7 +166,6 @@ final class AiFeatureRouting
             }
             $provider = $feature === 'trend_draft' ? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
             $model = match ($feature) {
-                'feed_moderation' => PostContentCheckService::selectedModel(),
                 'resume_extract' => $data['primary_model'] ?? app(ResumeExtractionSettings::class)->model(),
                 default => $feature === 'trend_draft' && $provider === 'gemini' ? config('pm-ai.gemini_trend_model') : ($data['primary_model'] ?? $row?->model),
             };

@@ -21,24 +21,21 @@ final class FeatureConnectionStatus
             'daily-challenge' => app(AiFeatureRouting::class)->primarySecret('scenario_generate', 'daily_challenge_api_key'),
             'daily-challenge-review' => app(AiFeatureRouting::class)->primarySecret('daily_challenge_review', 'daily_challenge_api_key'),
             'pmp' => app(AiFeatureRouting::class)->primarySecret('pmp_explain', 'api_key'),
-            'feed-moderation' => app(AiFeatureRouting::class)->primarySecret('feed_moderation', 'post_check_api_key'),
             default => app(AiFeatureRouting::class)->primarySecret($this->featureCode($feature), 'api_key'),
         };
     }
 
     private function verification(string $feature): string
     {
-        return $feature !== 'feed-moderation' ? 'generation'
-            : (config('pm-ai.post_check_provider') === 'omni' ? 'moderation' : 'responses');
+        return 'generation';
     }
 
     private function fingerprint(string $feature, ?string $model): string
     {
         return hash_hmac('sha256', json_encode([$feature, $model, $this->key($feature),
-            $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', 'feed-moderation' => 'feed_moderation', default => $this->featureCode($feature) }, match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', 'feed-moderation' => 'post_check_api_key', default => 'api_key' }), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
-            in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret(), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
+            $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) }, match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' }), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
+            in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [$this->key($feature), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
             in_array($feature, ['pmp', 'pmp-followup'], true) ? config('pm-ai.pmp_external_moderation') : null,
-            $feature === 'feed-moderation' ? config('pm-ai.post_check_enabled') : null,
         ]), (string) config('app.key'));
     }
 
@@ -49,7 +46,7 @@ final class FeatureConnectionStatus
 
     private function base(string $feature, ?string $model): array
     {
-        $operation = match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', 'feed-moderation' => 'feed_moderation', default => $this->featureCode($feature) };
+        $operation = match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) };
         $slot = AiFeatureRouting::slot($operation);
         $routing = app(AiFeatureRouting::class);
         $runtime = app(AiRuntimeSettings::class);
@@ -61,7 +58,7 @@ final class FeatureConnectionStatus
         $configured = $available && filled($model);
         $health = app(AiWorkspaceCredentials::class)->healthFor($account, $slot);
         return [...$health, 'operation' => $operation, 'provider' => 'openai', 'label' => 'OpenAI', 'model' => $model, 'configured' => $configured,
-            'routing_target' => match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', 'feed-moderation' => 'post_check_api_key', default => 'api_key' },
+            'routing_target' => match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' },
             'credential_name' => $name,
             'connected' => false, 'checked_at' => null, 'pending' => false, 'verification' => $this->verification($feature),
             'code' => $configured ? 'NOT_TESTED' : 'PROVIDER_NOT_CONFIGURED',
@@ -72,7 +69,7 @@ final class FeatureConnectionStatus
     {
         $base = $this->base($feature, $model);
         if (! $base['configured']) return $base;
-        if (! $featureEnabled || ! config('pm-ai.enabled') || ($feature === 'daily-challenge' && ! config('pm-ai.editorial_enabled')) || ($feature === 'feed-moderation' && ! config('pm-ai.post_check_enabled'))) {
+        if (! $featureEnabled || ! config('pm-ai.enabled') || ($feature === 'daily-challenge' && ! config('pm-ai.editorial_enabled'))) {
             return [...$this->result($feature, $model, 'FEATURE_DISABLED'), 'checked_at' => null];
         }
         $cached = Cache::get($this->cacheKey($feature, $model)) ?? [];
@@ -104,7 +101,7 @@ final class FeatureConnectionStatus
             'PROVIDER_MODEL_NOT_FOUND' => 'Model unavailable for this key.',
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
             'PROVIDER_RATE_LIMITED', 'POST_CHECK_RATE_LIMITED', 'MODERATION_RATE_LIMITED' => 'Provider rate limit reached. Try again later.',
-            'MODERATION_UNAVAILABLE', 'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED' => 'Required moderation is unavailable. Check the moderation key and permissions.',
+            'MODERATION_UNAVAILABLE', 'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED' => 'Required moderation is unavailable. Check the selected operation credential and moderation permissions.',
             'PROVIDER_STATUS_UNKNOWN' => 'Provider status is uncertain. Check AI usage reconciliation before retrying.',
             'TEST_TIMEOUT' => 'Connection test timed out. Check the AI queue worker.',
             'QUEUE_JOB_FAILED' => 'The AI queue job failed. Check the queue worker and Redis connection.',
@@ -137,7 +134,6 @@ final class FeatureConnectionStatus
     {
         $base = $this->base($feature, $model);
         if (! $base['configured']) return $base;
-        if ($feature === 'feed-moderation') return $this->testFeed($model, $actorId);
         if (! config('pm-ai.enabled') || ($feature === 'daily-challenge' && ! config('pm-ai.editorial_enabled'))) {
             return $this->record($feature, $model, 'FEATURE_DISABLED');
         }
@@ -227,7 +223,6 @@ final class FeatureConnectionStatus
 
     public function testStatus(string $feature, string $uuid, int $actorId): array
     {
-        abort_if($feature === 'feed-moderation', 404);
         $row = DB::table('ai_requests')->where('request_uuid', $uuid)->where('subject_type', 'feature_connection_test')
             ->where('subject_id', $actorId)->where('feature_code', $this->featureCode($feature))->first();
         abort_unless($row, 404);
@@ -253,18 +248,5 @@ final class FeatureConnectionStatus
         return $result;
     }
 
-    private function testFeed(string $model, int $actorId): array
-    {
-        if (! config('pm-ai.enabled') || ! config('pm-ai.post_check_enabled')) return $this->record('feed-moderation', $model, 'FEATURE_DISABLED');
-        $slot = 'post_check_api_key';
-        // Resolve the exact selected primary; never report a backup's success as primary health.
-        $account = app(AiFeatureRouting::class)->primaryAccounting('feed_moderation', $slot);
-        if (! $account) return $this->record('feed-moderation', $model, 'PROVIDER_NOT_CONFIGURED');
-        $credentials = app(AiWorkspaceCredentials::class);
-        $access = app(AiAdminAccess::class);
-        $code = $account['ref'] === 'credential:env:'.$slot
-            ? $credentials->testEnvironment($slot, $actorId, $access)
-            : $credentials->test((int) substr($account['ref'], strlen('credential:')), $actorId, $access);
-        return $this->record('feed-moderation', $model, $code === 'OPERATION_VERIFIED' ? null : $code);
-    }
+
 }

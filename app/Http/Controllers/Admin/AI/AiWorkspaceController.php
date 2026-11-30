@@ -9,8 +9,6 @@ use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Services\ResumeExtractionSettings;
 use App\Domain\AI\Services\AiWorkspaceCredentials;
 use App\Domain\AI\Services\AiWorkspaceProviders;
-use App\Domain\AI\Services\OmniPostModerationService;
-use App\Domain\AI\Services\PostContentCheckService;
 use App\Domain\Careers\Services\CareerTrendSettings;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -97,9 +95,6 @@ final class AiWorkspaceController extends Controller
                 'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
                 'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : $row?->daily_limit, 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'href' => $href];
         }
-        $result[] = ['code' => 'feed_moderation', 'name' => 'Feed Moderation', 'category' => 'Moderation', 'slot' => 'post_check_api_key',
-            'model' => config('pm-ai.post_check_provider') === 'omni' ? OmniPostModerationService::MODEL : PostContentCheckService::MODEL,
-            'enabled' => (bool) config('pm-ai.enabled') && (bool) config('pm-ai.post_check_enabled'), 'daily_limit' => null, 'href' => '/admin/ai/feed-moderation'];
         $resumeSettings = app(ResumeExtractionSettings::class);
         $result[] = ['code' => 'resume_extract', 'name' => 'AI Resume Assistant · Extraction', 'category' => 'Interactive', 'slot' => 'resume_extract_api_key',
             'model' => $resumeSettings->model(), 'enabled' => $resumeSettings->enabled(),
@@ -113,7 +108,7 @@ final class AiWorkspaceController extends Controller
 
     private function models(): array
     {
-        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), OmniPostModerationService::MODEL, config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')])));
+        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), 'omni-moderation-latest', config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')])));
         $registry = DB::table('ai_workspace_models')->orderBy('code')->get(['id', 'code', 'name', 'enabled', 'availability', 'capability'])->keyBy('code');
         $models = array_values(array_unique([...$environment, ...$registry->keys()->all()]));
         $prices = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())
@@ -126,7 +121,7 @@ final class AiWorkspaceController extends Controller
             $enabled = $fixed || (bool) $row?->enabled;
             return ['id' => $row?->id, 'code' => $model, 'name' => $row?->name ?? $model,
                 'provider' => str_starts_with($model, 'gemini-') ? 'gemini' : (str_starts_with($model, 'claude-') ? 'anthropic' : 'openai'),
-                'capability' => $row?->capability ?? ($model === OmniPostModerationService::MODEL ? 'Moderation' : 'Text generation'),
+                'capability' => $row?->capability ?? ($model === 'omni-moderation-latest' ? 'Moderation' : 'Text generation'),
                 'enabled' => $enabled, 'fixed' => $fixed, 'price' => $priced->get($model),
                 'status' => $fixed ? 'Active' : ($row?->availability ?? 'Disabled')];
         }, $models);
@@ -138,9 +133,9 @@ final class AiWorkspaceController extends Controller
         $data = $request->validate(['name' => ['required','string','max:100'], 'code' => ['required','string','max:80', 'regex:/^(?:omni-moderation-latest|gpt-[A-Za-z0-9.-]+|gemini-[A-Za-z0-9.-]+|claude-[A-Za-z0-9.-]+|text-embedding-[A-Za-z0-9.-]+|o[1-9][0-9]*(?:-[A-Za-z0-9.-]+)?)$/D', Rule::unique('ai_workspace_models','code')->ignore($id)], 'enabled' => ['required','boolean'], 'availability' => ['sometimes', Rule::in(['Active','Standby','Disabled'])], 'provider' => ['sometimes', Rule::in(AiWorkspaceProviders::SUPPORTED)], 'capability' => ['sometimes', Rule::in(['Text generation', 'Moderation', 'Embeddings', 'Vision'])]]);
         $adapter = str_starts_with($data['code'], 'gemini-') ? 'gemini' : (str_starts_with($data['code'], 'claude-') ? 'anthropic' : 'openai');
         abort_if(isset($data['provider']) && $data['provider'] !== $adapter, 422, 'Model identifier must match the selected provider.');
-        $cap = $data['capability'] ?? ($data['code'] === OmniPostModerationService::MODEL ? 'Moderation' : 'Text generation');
+        $cap = $data['capability'] ?? ($data['code'] === 'omni-moderation-latest' ? 'Moderation' : 'Text generation');
         $embedding = str_contains($data['code'], 'embedding');
-        abort_if(($cap === 'Moderation') !== ($data['code'] === OmniPostModerationService::MODEL) || ($cap === 'Embeddings') !== $embedding, 422, 'Model identifier must match the selected capability.');
+        abort_if(($cap === 'Moderation') !== ($data['code'] === 'omni-moderation-latest') || ($cap === 'Embeddings') !== $embedding, 422, 'Model identifier must match the selected capability.');
         $data['capability'] = $cap;
         $data['availability'] ??= $data['enabled'] ? 'Active' : 'Disabled';
         $data['enabled'] = $data['availability'] === 'Active';
@@ -148,11 +143,11 @@ final class AiWorkspaceController extends Controller
         DB::transaction(function () use ($data, $id, $request, $access) {
             $before = $id ? DB::table('ai_workspace_models')->where('id', $id)->lockForUpdate()->first() : null;
             if ($id) abort_unless($before && $before->code === $data['code'], 422, 'Model identifiers are immutable. Register a new identifier instead.');
-            abort_if(! $data['enabled'] && in_array($data['code'], [...config('pm-ai.allowed_models', []), OmniPostModerationService::MODEL, config('pm-ai.gemini_trend_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
+            abort_if(! $data['enabled'] && in_array($data['code'], [...config('pm-ai.allowed_models', []), 'omni-moderation-latest', config('pm-ai.gemini_trend_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
             if (! $data['enabled']) {
                 abort_if(DB::table('ai_features')->where('model', $data['code'])->where('enabled', true)->exists()
                     || DB::table('ai_workspace_feature_routes')->where(fn ($q) => $q->where('backup_model', $data['code'])->orWhere('primary_model', $data['code']))->exists()
-                    || in_array($data['code'], [config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model'), PostContentCheckService::MODEL], true), 422, 'Reassign the configured feature before disabling this model.');
+                    || in_array($data['code'], [config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')], true), 422, 'Reassign the configured feature before disabling this model.');
             }
             if ($id) DB::table('ai_workspace_models')->where('id', $id)->update(['name' => $data['name'], 'enabled' => $data['enabled'], 'availability' => $data['availability'], 'capability' => $data['capability'], 'updated_at' => now()]);
             else $id = DB::table('ai_workspace_models')->insertGetId([...$data, 'created_at' => now(), 'updated_at' => now()]);
@@ -186,7 +181,7 @@ final class AiWorkspaceController extends Controller
         });
         return ['today' => ['requests' => $today->sum('requests'), 'input_tokens' => $today->sum('input_tokens'), 'output_tokens' => $today->sum('output_tokens'), 'cost' => $today->sum('cost')],
             'moderation_spent' => $today->where('feature_code', 'feed_moderation')->sum('cost'),
-            'moderation_reserved' => config('pm-ai.post_check_provider') === 'responses' ? $today->where('feature_code', 'feed_moderation')->sum('running') * 0.02 : 0,
+            'moderation_reserved' => (float) (DB::table('ai_budget_usage')->where('scope', 'moderation')->where('utc_day', now('UTC')->toDateString())->value('reserved_usd') ?? 0),
             'days' => $days, 'breakdown' => $today->groupBy(fn ($row) => $row->provider.'|'.$row->feature_code)->map(fn ($group) => [
                 'provider' => $group->first()->provider, 'feature' => $group->first()->feature_code, 'requests' => $group->sum('requests'), 'cost' => $group->sum('cost'),
             ])->values()];
@@ -212,10 +207,10 @@ final class AiWorkspaceController extends Controller
             $query->where('utc_day', $day)->orWhere(fn ($q) => $q->where('utc_day', $month)->where('scope', 'global-month'));
         })->whereIn('scope', ['global','global-month','editorial','moderation', ...array_map(fn ($code) => 'feature:'.$code, AiFeatureRouting::codes())])->get()->keyBy('scope');
         $result = collect(AiRuntimeSettings::LIMITS)->map(function ($label, $scope) use ($runtime, $buckets, $usage) {
-            $row = $buckets->get(match ($scope) { 'global_daily_budget_usd' => 'global', 'global_monthly_budget_usd' => 'global-month', 'post_check_daily_budget_usd' => 'moderation', default => 'editorial' });
+            $row = $buckets->get(match ($scope) { 'global_daily_budget_usd' => 'global', 'global_monthly_budget_usd' => 'global-month', default => 'editorial' });
             return ['label' => $label, 'limit' => $scope === 'global_monthly_budget_usd' ? $runtime->monthlyBudget() : $runtime->budget($scope), 'spent' => (float) ($row?->spent_usd ?? 0), 'reserved' => (float) ($row?->reserved_usd ?? 0)];
         })->all();
-        foreach (DB::table('ai_workspace_feature_routes')->get(['feature_code','daily_usd']) as $route) {
+        foreach (DB::table('ai_workspace_feature_routes')->whereIn('feature_code', AiFeatureRouting::codes())->get(['feature_code','daily_usd']) as $route) {
             $row = $buckets->get('feature:'.$route->feature_code);
             $result['feature:'.$route->feature_code] = ['label' => $route->feature_code, 'limit' => $route->daily_usd === null ? null : (float) $route->daily_usd, 'spent' => (float) ($row?->spent_usd ?? 0), 'reserved' => (float) ($row?->reserved_usd ?? 0)];
         }
@@ -245,7 +240,7 @@ final class AiWorkspaceController extends Controller
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
             'connection' => $feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::SLOTS[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
-                'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', 'feed_moderation' => 'feed-moderation',
+                'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup',
             }, $operation['model'], $operation['enabled']),
             'credentials' => $options,
             'providers' => array_values(array_map(fn ($profile) => ['value' => (string) $profile['id'], 'label' => $profile['name']], array_filter($profiles, fn ($profile) => $profile['adapter'] === AiRuntimeSettings::SLOTS[$slot]['provider'] && $profile['status'] === 'Active'))),
@@ -259,7 +254,7 @@ final class AiWorkspaceController extends Controller
         DB::transaction(function () use ($feature, $data, $request, $access, $routing): void {
             // Serialize with the existing workspace writer for catalog operations.
             $catalog = DB::table('ai_features')->where('code', $feature)->lockForUpdate()->first();
-            abort_unless($catalog || $feature === 'feed_moderation', 422, 'Initialize the existing feature catalog first.');
+            abort_unless($catalog, 422, 'Initialize the existing feature catalog first.');
             $route = DB::table('ai_workspace_feature_routes')->where('feature_code', $feature)->lockForUpdate()->first();
             $operation = $this->connectionOperation($feature);
             $current = $route?->primary_credential_id === null ? 'default' : (string) $route->primary_credential_id;
@@ -282,7 +277,6 @@ final class AiWorkspaceController extends Controller
     private function connectionModels(string $feature, string $slot, ?string $current, AiFeatureRouting $routing): array
     {
         $adapter = AiRuntimeSettings::SLOTS[$slot]['provider'];
-        if ($feature === 'feed_moderation') return $current ? [$current] : [];
         $models = $slot === 'gemini_api_key' ? array_filter([$current]) : app(AiRuntimeSettings::class)->allowedModels();
         $priced = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())->distinct()->pluck('model')->all();
         return array_values(array_filter($models, fn ($model) => in_array($model, $priced, true) && $routing->compatible($feature, $adapter, $model)));
@@ -290,15 +284,14 @@ final class AiWorkspaceController extends Controller
 
     private function connectionOperation(string $feature): array
     {
-        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'feed_moderation', 'trend_draft'], true), 404);
+        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft'], true), 404);
         $provider = $feature === 'trend_draft' ? app(CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
-        $catalog = $feature === 'feed_moderation' ? null : DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
+        $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
         $model = match ($feature) {
-            'feed_moderation' => match (config('pm-ai.post_check_provider')) { 'omni' => OmniPostModerationService::MODEL, 'responses' => PostContentCheckService::MODEL, default => null },
             'trend_draft' => $provider === 'gemini' ? config('pm-ai.gemini_trend_model') : $catalog?->model,
             default => $catalog?->model,
         };
-        return ['slot' => AiFeatureRouting::slot($feature, $provider), 'model' => $model, 'enabled' => $feature === 'feed_moderation' ? (bool) config('pm-ai.post_check_enabled') : (bool) $catalog?->enabled,
+        return ['slot' => AiFeatureRouting::slot($feature, $provider), 'model' => $model, 'enabled' => (bool) $catalog?->enabled,
             'primary_credential_id' => DB::table('ai_workspace_feature_routes')->where('feature_code', $feature)->value('primary_credential_id')];
     }
 

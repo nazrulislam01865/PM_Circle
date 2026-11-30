@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { AlertCircle, Heart } from 'lucide-react';
-import { PostCheckCard, PrivatePostPagination, type PostCheckPreview } from '@/components/community/PostCheckCard';
+import { PostCheckCard, PrivatePostPagination } from '@/components/community/PostCheckCard';
 import { PostCard, type PostPreview } from '@/components/community/PostCard';
 import { FeedScopeTabs } from '@/components/community/FeedScopeTabs';
 import type { DashboardFeedProps, DashboardPost, DashboardTab } from '@/types/dashboard';
@@ -31,7 +31,7 @@ function FeedItem({ post, demo, onReactionChange, onCommentAdded, onSavedChange,
         onRemoved={onRemoved} onUpdated={onUpdated} onMuteChange={onMuteChange} onVoteChanged={onVoteChanged}/>;
 }
 
-export function DashboardFeed({ dashboard, progressive = false, submittingPost = null }: { dashboard: DashboardFeedProps; progressive?: boolean; submittingPost?: PostCheckPreview | null }) {
+export function DashboardFeed({ dashboard, progressive = false }: { dashboard: DashboardFeedProps; progressive?: boolean }) {
     const { url } = usePage();
     const communityView = new URLSearchParams(url.split('?')[1] ?? '').get('view') === 'community';
     const urlFor = (tab: DashboardTab) => `/dashboard?tab=${tab}${communityView ? '&view=community' : ''}${dashboard.isPreview ? `&demo_plan=${dashboard.plan}` : ''}`;
@@ -55,7 +55,7 @@ export function DashboardFeed({ dashboard, progressive = false, submittingPost =
     const ownPending = postChecks.posts.filter(post => privateTab
         ? true
         : (dashboard.feedTab === 'all' || dashboard.feedTab === 'mine') && post.status !== 'restricted' && post.status !== 'rejected');
-    const visibleChecking = submittingPost && !privateTab ? [submittingPost, ...ownPending] : ownPending;
+    const visibleChecking = ownPending;
     const visibleCounts = { ...counts, private: postChecks.private_count };
     return <section id="community-feed" className="pm-dash-feed-section" aria-label="Community feed"><div className="pm-dash-feed-sticky-controls">
         <div className="pm-dash-feed-heading"><h2>Community feed</h2></div>
@@ -103,7 +103,7 @@ export function DashboardFeed({ dashboard, progressive = false, submittingPost =
                     else feed.updateItem(post.id, { body: updated.body, image_path: updated.image_path });
                 }}
                 onMuteChange={muted => feed.updateItem(post.id, { isMuted: muted })} onVoteChanged={(choice, options) => feed.updateItem(post.id, { viewerVote: choice, pollOptions: options })} />} />
-            : !privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>{dashboard.feedTab === 'following' ? 'No posts from your connections yet' : dashboard.feedTab === 'mine' ? 'You have not posted yet' : dashboard.feedTab === 'saved' ? 'No saved posts yet' : dashboard.feedTab === 'hidden' ? 'No hidden posts' : 'No discussions yet'}</h3><p>{dashboard.feedTab === 'following' ? 'Follow members or connect with your followers to see their posts.' : dashboard.feedTab === 'mine' ? 'Share something with the community to see it here.' : dashboard.feedTab === 'saved' ? 'Save a post to revisit it here.' : dashboard.feedTab === 'hidden' ? 'Hidden posts can be restored using their post menu.' : 'Share an update or question using the composer above.'}</p></div></div> : privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>No private posts</h3><p>Posts waiting for a check, awaiting admin review, restricted, or needing a retry will appear here.</p></div></div> : null}
+            : !privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>{dashboard.feedTab === 'following' ? 'No posts from your connections yet' : dashboard.feedTab === 'mine' ? 'You have not posted yet' : dashboard.feedTab === 'saved' ? 'No saved posts yet' : dashboard.feedTab === 'hidden' ? 'No hidden posts' : 'No discussions yet'}</h3><p>{dashboard.feedTab === 'following' ? 'Follow members or connect with your followers to see their posts.' : dashboard.feedTab === 'mine' ? 'Share something with the community to see it here.' : dashboard.feedTab === 'saved' ? 'Save a post to revisit it here.' : dashboard.feedTab === 'hidden' ? 'Hidden posts can be restored using their post menu.' : 'Share an update or question using the composer above.'}</p></div></div> : privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>No private posts</h3><p>Posts awaiting administrator review or restricted from publication will appear here.</p></div></div> : null}
         {!privateTab && (feed.hasMore || feed.loading || feed.error) && <div className="pm-load-more-center" aria-live="polite">
             {feed.error ? dashboard.boundedFeedEnabled ? null : <><span role="status">{feed.error}</span><button type="button" className="pm-btn-load-more" onClick={feed.retry}>{feed.restart ? "Refresh feed" : "Retry loading posts"}</button></>
                 : feed.loading ? <span className="helper" role="status">Loading discussions…</span>

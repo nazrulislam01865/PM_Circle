@@ -5,15 +5,15 @@ namespace App\Domain\DailyChallenge\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
-/** Checks the shared Post Check Omni key without exposing private content; never sends member content or writes to the database. */
+/** Checks the shared Daily Challenge credential without exposing private content; never sends member content or writes to the database. */
 final class DailyChallengeModerationProbe
 {
     /** @return array{ok: bool, http_status: int|null, request_id: string|null, code: string} */
     public function check(): array
     {
-        $key = app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret();
+        $key = app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret();
         if (! is_string($key) || trim($key) === '') {
-            return $this->result(false, null, null, 'POST_CHECK_OMNI_KEY_MISSING');
+            return $this->result(false, null, null, 'DAILY_CHALLENGE_KEY_MISSING');
         }
 
         try {

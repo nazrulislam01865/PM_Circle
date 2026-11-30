@@ -23,7 +23,9 @@ test('course header uses published ratings, not placeholder reactions or numbers
     assert.match(component, /course.rating != null && reviewCount > 0 \? course.rating.toFixed\(1\) : null/);
     assert.match(component, /<strong>\{rating\}<\/strong><span>\(\{reviewCount\}\)<\/span>/);
     assert.match(component, /No reviews yet/);
-    assert.doesNotMatch(component, /ThumbsUp|likesCount|likeCount/);
+    assert.match(component, /<ThumbsUp[^>]*aria-hidden="true"/);
+    assert.match(component, /<strong>\{recommendCount\}<\/strong>/);
+    assert.doesNotMatch(component, /likesCount|likeCount/);
     assert.match(component, /<h1 id="pm-course-detail-title">\{course.title\}<\/h1>[\s\S]*?pm-course-detail-actions[\s\S]*?pm-course-detail-summary[\s\S]*?pm-course-detail-facts[\s\S]*?pm-course-detail-topic-row/);
 });
 

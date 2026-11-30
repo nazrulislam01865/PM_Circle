@@ -16,7 +16,7 @@ test('guest composer is independent of virtualized posts and opens the existing 
     assert.equal(source.match(/className="pm-community-guest-composer"/g)?.length, 1);
     assert.doesNotMatch(source, /index === 0 && isGuest|pm-guest-banner-card|pm-cta-guest-icon/);
     assert.match(source, /<GuestDiscussionComposer onJoin=\{setJoinAction\}\/>/);
-    assert.match(read('resources/js/components/community/GuestDiscussionComposer.tsx'), /onClick=\{\(\) => onJoin\('start a discussion'\)\}/);
+    assert.match(read('resources/js/components/community/GuestDiscussionComposer.tsx'), /onCompose=\{topic => onJoin\(joinActions\[topic\]\)\}/);
     assert.match(source, /<JoinCommunityDialog action=\{joinAction\}/);
     assert.match(source, /<span className="pm-badge-public">Public discussions · Read freely<\/span>/);
     assert.match(read('resources/css/pmwaypoint.css'), /\.pm-community-discussions-page > \.pm-badge-public \{ margin-block-end: var\(--s3\)/);
@@ -60,6 +60,7 @@ test('both guest pages share one composer, and the feed keeps the card gap and m
         assert.doesNotMatch(source, /className="pm-v2-compose"|pm-inline-guest-prompt/);
     }
     assert.match(feed, /!isGuest && memberShell && postChecks/);
-    assert.match(composer, /className="pm-v2-compose"/);
+    assert.match(composer, /<PostComposerCard/);
+    assert.doesNotMatch(composer, /className="pm-v2-compose"/);
     assert.match(read('resources/css/pmwaypoint.css'), /\.pm-community-discussions-page \.pm-community-guest-composer \{ margin-block-end: var\(--pm-guide-card-gap\)/);
 });

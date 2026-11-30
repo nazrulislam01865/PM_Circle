@@ -1,12 +1,24 @@
-import { Pencil } from 'lucide-react';
 import type { RequestToJoin } from '@/components/home/HomeEngagement';
+import { PostComposerCard } from './PostComposerCard';
+import type { PostComposerTopic } from './postComposerTypes';
 
-/** Shared public discussion entry point; guests join before posting. */
-export function GuestDiscussionComposer({ onJoin, label = 'Start a discussion' }: {
+const joinActions: Record<PostComposerTopic, string> = {
+    'From my project': 'share a post',
+    'Ask the community': 'ask a question',
+    Poll: 'create a poll',
+};
+
+/** Same composer as member Home; only the action differs for guests. */
+export function GuestDiscussionComposer({ onJoin, label }: {
     onJoin: RequestToJoin;
     label?: string;
 }) {
-    return <button type="button" className="pm-v2-compose" onClick={() => onJoin('start a discussion')}>
-        <span aria-hidden="true">PM</span><span><Pencil aria-hidden="true"/> {label}</span>
-    </button>;
+    // Keep custom homepage copy, but replace the old default with the shared prompt.
+    const prompt = label?.trim() && label.trim() !== 'Start a discussion' ? label.trim() : undefined;
+
+    return <PostComposerCard
+        avatar={<span className="pm-avatar pm-post-composer-guest-avatar" aria-hidden="true">PM</span>}
+        prompt={prompt}
+        onCompose={topic => onJoin(joinActions[topic])}
+    />;
 }

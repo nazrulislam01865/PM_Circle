@@ -23,13 +23,6 @@ final class AiCredentialDiagnostic
         $lock = Cache::lock('pm:ai-credential-diagnostic:'.hash('sha256', $account['ref']), 90);
         if (! $lock->get()) return 'TEST_PENDING';
         try {
-            if ($slot === 'post_check_api_key' && config('pm-ai.post_check_provider') === 'omni') {
-                return $this->omni($secret);
-            }
-            if ($slot === 'post_check_api_key' && config('pm-ai.post_check_external_moderation')) {
-                $moderation = $this->omni($secret);
-                if ($moderation !== 'OPERATION_VERIFIED') return $moderation;
-            }
             [$feature, $model] = $this->target($slot, $account['ref']);
             $provider = AiRuntimeSettings::SLOTS[$slot]['provider'];
             if (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)
@@ -64,7 +57,7 @@ final class AiCredentialDiagnostic
                 $valid = $valid && is_numeric($input) && is_numeric($output) && $input > 0 && $output > 0;
                 // Charge actual usage even if the result cannot be validated.
                 $this->usage->settle($id, $input, $output, $cached, $valid ? null : 'INVALID_RESPONSE');
-                return $valid ? 'OPERATION_VERIFIED' : 'INVALID_RESPONSE';
+                return $valid ? ($slot === 'daily_challenge_api_key' ? $this->omni($secret) : 'OPERATION_VERIFIED') : 'INVALID_RESPONSE';
             } catch (Throwable) {
                 $this->usage->unknown($id);
                 return 'PROVIDER_STATUS_UNKNOWN';
@@ -78,7 +71,6 @@ final class AiCredentialDiagnostic
     {
         return match ($slot) {
             'daily_challenge_api_key' => ['scenario_generate', 'gpt-5-nano'],
-            'post_check_api_key' => ['feed_moderation', PostContentCheckService::selectedModel()],
             'resume_extract_api_key' => ['resume_extract', app(ResumeExtractionSettings::class)->model()],
             'gemini_api_key' => ['trend_draft', config('pm-ai.gemini_trend_model')],
             'anthropic_api_key' => ['pmp_explain', DB::table('ai_workspace_models')->where('enabled', true)->where('capability', 'Text generation')->where('code', 'like', 'claude-%')->orderBy('code')->value('code')],
@@ -119,8 +111,8 @@ final class AiCredentialDiagnostic
     private function omni(#[\SensitiveParameter] string $secret): string
     {
         try {
-            $response = $this->client()->withToken($secret)->post('https://api.openai.com/v1/moderations', [
-                'model' => OmniPostModerationService::MODEL, 'input' => 'A project team reviewed its delivery schedule.',
+            $response = $this->client()->withToken($secret)->post(config('pm-ai.endpoint').'/moderations', [
+                'model' => 'omni-moderation-latest', 'input' => 'A project team reviewed its delivery schedule.',
             ]);
             if (! $response->successful()) return $this->httpCode($response);
             $flag = $response->json('results.0.flagged');

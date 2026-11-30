@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\FeatureConnectionStatus;
-use App\Domain\AI\Services\FeedModerationSettings;
-use App\Domain\AI\Services\PostContentCheckService;
 use App\Http\Controllers\Controller;
 use App\Services\Exam\PmpExamSettings;
 use Illuminate\Http\Request;
@@ -65,62 +63,6 @@ final class FeatureSettingsController extends Controller
         return back();
     }
 
-    public function feed(Request $request, AiAdminAccess $access, FeedModerationSettings $settings, FeatureConnectionStatus $connection): Response
-    {
-        $access->authorize($request->user(), 'ai.manage_features');
-        $model = $this->feedModel();
-        return Inertia::render('admin/FeedModerationAiSettings', [
-            'settings' => ['hold_clean_content' => $settings->holdCleanContent()],
-            'enabled' => (bool) config('pm-ai.enabled') && (bool) config('pm-ai.post_check_enabled'),
-            'provider' => config('pm-ai.post_check_provider'),
-            'connection' => $connection->status('feed-moderation', $model),
-        ]);
-    }
-
-    public function updateFeed(Request $request, AiAdminAccess $access): RedirectResponse
-    {
-        $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['hold_clean_content' => ['required', 'boolean']]);
-        DB::transaction(function () use ($request, $access, $data): void {
-            $before = DB::table('feed_moderation_settings')->where('id', 1)->lockForUpdate()->firstOrFail();
-            DB::table('feed_moderation_settings')->where('id', 1)->update([...$data, 'updated_at' => now()]);
-            $access->audit($request->user()->id, 'feed_moderation.settings.update', 'feed_moderation_settings', 1,
-                ['hold_clean_content' => (bool) $before->hold_clean_content], $data, 'Administrator updated feed publication workflow');
-        }, 3);
-        return back();
-    }
-
-    /** Omni is free. Never bypass Responses budget admission for a synthetic test. */
-    public function testModeration(Request $request, AiAdminAccess $access, PostContentCheckService $checker): JsonResponse
-    {
-        $access->authorize($request->user(), 'ai.manage_features');
-        if (config('pm-ai.post_check_provider') !== 'omni') {
-            return response()->json(['message' => 'Live testing here is available for Omni only. Use the connection test for the Responses provider.'], 422);
-        }
-        try {
-            $result = $checker->inspect('This is a routine project management update about our delivery schedule.', null, null);
-        } catch (\RuntimeException $exception) {
-            $safeCodes = ['POST_CHECK_NOT_CONFIGURED', 'POST_CHECK_KEY_DENIED', 'POST_CHECK_RATE_LIMITED', 'POST_CHECK_PROVIDER_UNAVAILABLE', 'POST_CHECK_INVALID_RESULT'];
-            $code = in_array($exception->getMessage(), $safeCodes, true) ? $exception->getMessage() : 'POST_CHECK_UNEXPECTED_ERROR';
-            return response()->json(['message' => 'Moderation test failed: '.$code], 422);
-        }
-        $access->audit($request->user()->id, 'feed_moderation.connection.test', 'feed_moderation_settings', 1, null, null, 'Administrator tested Omni with synthetic content');
-        return response()->json([
-            'decision' => $result['violates'] ? 'Restricted' : ($result['needs_review'] ? 'Needs review' : 'Allowed'),
-            'category' => $result['category'],
-            'action' => $result['violates'] ? 'Restrict' : ($result['needs_review'] || app(FeedModerationSettings::class)->holdCleanContent() ? 'Hold for review' : 'Publish automatically'),
-        ]);
-    }
-
-    private function feedModel(): ?string
-    {
-        return match (config('pm-ai.post_check_provider')) {
-            'omni' => \App\Domain\AI\Services\OmniPostModerationService::MODEL,
-            'responses' => PostContentCheckService::MODEL,
-            default => null,
-        };
-    }
-
     public function connection(Request $request, string $feature, AiAdminAccess $access, FeatureConnectionStatus $connection): JsonResponse
     {
         $access->authorize($request->user(), in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? 'ai.manage_editorial' : 'ai.manage_features');
@@ -129,7 +71,6 @@ final class FeatureSettingsController extends Controller
             'daily-challenge-review' => DB::table('ai_features')->where('code', 'daily_challenge_review')->value('model'),
             'pmp' => DB::table('ai_features')->where('code', 'pmp_explain')->value('model'),
             'pmp-followup' => DB::table('ai_features')->where('code', 'pmp_followup')->value('model'),
-            'feed-moderation' => $this->feedModel(),
             default => DB::table('ai_features')->where('code', $feature)->value('model'),
         };
         $result = $connection->test($feature, $model, $request->user()->id);

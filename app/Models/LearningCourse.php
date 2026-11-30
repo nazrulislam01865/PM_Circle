@@ -44,6 +44,11 @@ final class LearningCourse extends Model
         return $this->hasMany(LearningCourseReview::class, 'course_id');
     }
 
+    public function recommendations(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'learning_course_recommendations', 'course_id', 'user_id');
+    }
+
     public function presentationData(): array
     {
         $exam = preg_match('/\b(?:exams?|certification|pmp)\b/i', $this->title.' '.$this->category) === 1;
@@ -67,7 +72,7 @@ final class LearningCourse extends Model
         return [
             'slug' => $this->slug,
             'title' => $this->title,
-            'summary' => $this->summary,
+            'summary' => mb_strlen((string) $this->summary) > 500 ? rtrim(mb_substr($this->summary, 0, 499)).'…' : $this->summary,
             'category' => $this->category,
             'level' => $this->level,
             'minutes' => $this->minutes,

@@ -8,10 +8,10 @@ const css = read('resources/css/pm-home-v2-layout.css');
 const responsive = read('resources/css/pm-home-v2-responsive.css');
 
 test('public navigation states share the central blue token with no underline', () => {
-    assert.match(css, /\.pm-v2-header-nav > a\[aria-current="page"\],[\s\S]*?summary:focus-visible \{ color: var\(--blue\); text-decoration: none; \}/);
-    assert.match(css, /\.pm-v2-header-nav > a:hover,\s*\.pm-v2-header-nav summary:hover,[^}]*color: var\(--blue\); text-decoration: none;/);
+    assert.match(css, /\.pm-v2-header-nav > a\[aria-current="page"\],[\s\S]*?\.pm-v2-nav-trigger:focus-visible \{ color: var\(--blue\); text-decoration: none; \}/);
+    assert.match(css, /\.pm-v2-header-nav > a:hover,\s*\.pm-v2-header-nav \.pm-v2-nav-trigger:hover,[^}]*color: var\(--blue\); text-decoration: none;/);
     assert.match(css, /\.pm-v2-nav-dropdown a:focus-visible,[^}]*background: var\(--blue-soft\); color: var\(--blue\); text-decoration: none;/);
-    assert.match(css, /\.pm-home-v2-shell \.pm-v2-header-nav :is\(a, summary\):focus-visible[^}]*outline: 3px solid var\(--focus\)/);
+    assert.match(css, /\.pm-home-v2-shell \.pm-v2-header-nav :is\(a, button\):focus-visible[^}]*outline: 3px solid var\(--focus\)/);
 });
 
 test('route matching covers direct links, descendants and the simulator alias', () => {
@@ -28,12 +28,14 @@ test('route matching covers direct links, descendants and the simulator alias', 
     assert.match(header, /!eventsVisible && isCurrent\('\/events'\)/);
 });
 
-test('desktop mouse hover opens the reusable dropdown; compact touch and keyboard retain native controls', () => {
+test('desktop hover and keyboard work without closing a tapped submenu before navigation', () => {
     assert.match(header, /pointerType === 'mouse' && window\.matchMedia\('\(width > 1050px\)'\)\.matches/);
     assert.match(responsive, /@media \(max-width: 1050px\)/);
-    assert.match(header, /onPointerEnter=.*desktopMouse\(event\.pointerType\).*setAttribute\('open', ''\)/);
-    assert.match(header, /onPointerLeave=.*querySelector\(':focus-visible'\).*removeAttribute\('open'\)/);
-    assert.match(header, /onBlur=.*\n\s*if \(!event\.currentTarget\.contains\(event\.relatedTarget\)\)/);
-    assert.match(header, /event\.key === 'Escape'[\s\S]*?querySelector\('summary'\)\?\.focus\(\)/);
-    assert.match(header, /<summary>\{label\}/);
+    assert.match(header, /onPointerEnter=.*desktopMouse\(event\.pointerType\).*onOpenChange\(true\)/);
+    assert.match(header, /onPointerLeave=.*querySelector\(':focus-visible'\).*onOpenChange\(false\)/);
+    assert.match(header, /event\.relatedTarget && !event\.currentTarget\.contains\(event\.relatedTarget\)/);
+    assert.match(header, /event\.key === 'Escape' && open[\s\S]*?triggerRef\.current\?\.focus\(\)/);
+    assert.match(header, /aria-expanded=\{open\} aria-controls=\{dropdownId\}/);
+    assert.match(header, /hidden=\{!open\}/);
+    assert.match(css, /\.pm-v2-nav-dropdown\[hidden\] \{ display: none; \}/);
 });

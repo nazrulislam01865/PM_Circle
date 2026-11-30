@@ -37,7 +37,7 @@ export default function PostShow({ post, comments, viewerReaction, viewerSaved, 
                 <PostCard post={{ ...post, comments_count: commentCount, viewer_reaction: viewerReaction as PostPreview['viewer_reaction'], viewer_saved: viewerSaved }}
                     mode="detail" isGuest={!canInteract} onJoin={setJoinAction}
                     onRemoved={() => router.visit('/community')}
-                    onUpdated={() => router.reload({ only: ['post'] })}/>
+                    onUpdated={updated => updated.status && updated.status !== 'published' ? router.visit('/community?tab=private') : router.reload({ only: ['post'] })}/>
                 <section className="pm-panel pm-post-comments-panel" id="post-comments"><div className="pm-post-comments-heading"><h2>Comments ({commentCount})</h2></div>
                     <CommentComposer postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
                         canInteract={canInteract} onJoin={setJoinAction} onCreated={addComment}/>

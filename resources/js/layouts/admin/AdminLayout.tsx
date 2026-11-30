@@ -32,7 +32,6 @@ type Props = {
 const aiSettingsLinks = [
     { title: 'Career Trends', href: '/admin/ai/career-trends' },
     { title: 'PMP Exam Simulator AI', href: '/admin/ai/pmp-settings' },
-    { title: 'Feed Moderation AI', href: '/admin/ai/feed-moderation' },
     { title: 'AI usage management', href: '/admin/ai/usage-management' },
     { title: 'AI refill packages', href: '/admin/ai/refill-packages' },
 ];

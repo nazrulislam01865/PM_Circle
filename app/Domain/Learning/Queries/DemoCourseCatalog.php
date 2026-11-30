@@ -68,6 +68,11 @@ final class DemoCourseCatalog
             ->where('is_published', true)->value('access_tier');
     }
 
+    public function publishedId(string $slug): ?int
+    {
+        return LearningCourse::query()->where('slug', $slug)->where('is_published', true)->value('id');
+    }
+
     public function find(string $slug): ?array
     {
         $course = $this->findPublished($slug);
@@ -75,12 +80,16 @@ final class DemoCourseCatalog
         return $course ? $this->detailData($course) : null;
     }
 
-    public function findPublished(string $slug, bool $withReviews = false): ?LearningCourse
+    public function findPublished(string $slug, bool $withReviews = false, ?int $viewerId = null): ?LearningCourse
     {
         $query = LearningCourse::query()->where('slug', $slug)->where('is_published', true);
         if ($withReviews) {
             $query->withCount(['reviews as public_review_count' => fn ($query) => $query->where('is_published', true)])
-                ->withAvg(['reviews as public_rating' => fn ($query) => $query->where('is_published', true)], 'rating');
+                ->withAvg(['reviews as public_rating' => fn ($query) => $query->where('is_published', true)], 'rating')
+                ->withCount('recommendations');
+            if ($viewerId !== null) {
+                $query->withExists(['recommendations as viewer_recommended' => fn ($query) => $query->where('users.id', $viewerId)]);
+            }
         }
         return $query->first();
     }

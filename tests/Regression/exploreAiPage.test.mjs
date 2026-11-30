@@ -12,10 +12,10 @@ test('public route uses shared layout without new AI API calls', () => {
     assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout guideLayout>/);
     assert.doesNotMatch(page + feature, /fetch\(|axios\.|dangerouslySetInnerHTML|hideFooter/);
 });
-test('eight feature categories, four statistics and all local photographs', () => {
+test('seven feature categories, four statistics and all local photographs', () => {
     const ids = [...data.matchAll(/\{ id: '([^']+)'/g)].map(m => m[1]);
-    assert.deepEqual(ids, ['exam','resume','interview','challenge','trends','courses','events','moderation']);
-    assert.deepEqual([...data.matchAll(/value: '([^']+)'/g)].map(m => m[1]), ['3','88%','39%','8']);
+    assert.deepEqual(ids, ['exam','resume','interview','challenge','trends','courses','events']);
+    assert.deepEqual([...data.matchAll(/value: '([^']+)'/g)].map(m => m[1]), ['3','88%','39%','7']);
     for (const id of ids) assert.ok(existsSync(new URL(`../../public/images/home/explore-ai/${id}.webp`, import.meta.url)));
     assert.match(feature, /<HomePhoto/);
 });

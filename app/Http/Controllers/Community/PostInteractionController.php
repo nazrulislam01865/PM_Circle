@@ -12,7 +12,6 @@ use App\Domain\Community\Queries\PostReactionSummary;
 use App\Support\Community\ReactionIconCatalog;
 use App\Domain\Community\Services\PostCheckPolicy;
 use App\Domain\Community\Media\CommunityImageVariants;
-use App\Domain\AI\Jobs\CheckCommunityComment;
 use App\Support\ProfileMediaUrl;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -121,7 +120,6 @@ class PostInteractionController extends Controller
     {
         $this->ensurePublic($post, $request);
         $this->ensureWritesOpen();
-        $checking = (bool) config('pm-ai.post_check_enabled', false);
         $data = $request->validate([
             'body' => ['nullable', 'required_without:media', 'string', 'min:2', 'max:3000'],
             'media' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
@@ -136,7 +134,7 @@ class PostInteractionController extends Controller
         $path = null;
         $replayed = false;
         try {
-            $comment = DB::transaction(function () use ($post, $request, $data, $checking, $key, $hash, $body, $parentId, &$path, &$replayed): Comment {
+            $comment = DB::transaction(function () use ($post, $request, $data, $key, $hash, $body, $parentId, &$path, &$replayed): Comment {
                 $user = $request->user();
                 EngagementStats::lockMember($user->id);
                 EngagementStats::lockAccessiblePost($post->id, $user);
@@ -151,12 +149,6 @@ class PostInteractionController extends Controller
                 }
                 $policy = app(PostCheckPolicy::class);
                 $policy->assertCanContribute($user->id);
-                if ($checking) {
-                    $policy->assertOperational();
-                    if (isset($data['media']) && $data['media']->getMimeType() === 'image/gif') {
-                        throw \Illuminate\Validation\ValidationException::withMessages(['media' => 'GIF images are unavailable during automated comment checks.']);
-                    }
-                }
                 if ($parentId !== null) {
                     abort_unless(Comment::query()->whereKey($parentId)->where('post_id', $post->id)
                         ->threadRoots()->exists(), 422, 'The comment is unavailable for replies.');
@@ -169,18 +161,9 @@ class PostInteractionController extends Controller
                 $comment = $post->comments()->create([
                     'body' => $body, 'parent_id' => $parentId, 'author_id' => $user->id,
                     'media_path' => $path, 'submission_key' => $key, 'request_hash' => $hash,
-                    'check_status' => $checking ? 'pending_check' : null,
+                    'check_status' => null,
                 ]);
-                if (! $checking) {
-                    DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forComment($comment, $user->name));
-                } else {
-                    DB::table('comment_check_runs')->insert([
-                        'comment_id' => $comment->id, 'status' => 'queued',
-                        'model' => \App\Domain\AI\Services\PostContentCheckService::selectedModel(),
-                        'created_at' => now(), 'updated_at' => now(),
-                    ]);
-                    DB::afterCommit(fn () => $this->dispatchCommentCheck($comment));
-                }
+                DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forComment($comment, $user->name));
                 return $comment;
             }, 3);
         } catch (\Throwable $exception) {
@@ -188,15 +171,15 @@ class PostInteractionController extends Controller
             if ($path && ! Comment::withTrashed()->where('media_path', $path)->exists()) Storage::disk('local')->delete($path);
             throw $exception;
         }
-        if (! $replayed && ! $checking && $path) app(CommunityImageVariants::class)->queue('local', $path);
+        if (! $replayed && $path) app(CommunityImageVariants::class)->queue('local', $path);
         if ($request->expectsJson()) {
             $comment->refresh();
             $status = $comment->check_status;
             if (EngagementStats::locallyVisible($comment) && ! $comment->isVisible()) $status = 'restricted';
             return response()->json(['comment' => $this->commentResult($comment, $request),
-                'check_status' => $status, 'replayed' => $replayed], $replayed ? 200 : ($checking ? 202 : 201));
+                'check_status' => $status, 'replayed' => $replayed], $replayed ? 200 : 201);
         }
-        return $checking ? back()->with('status', 'Checking your comment before publication.') : back();
+        return back();
     }
 
     /** Owner-only polling; never return pending media or another member's comment. */
@@ -211,42 +194,6 @@ class PostInteractionController extends Controller
                 ? $comment->check_reason : null,
             'comment' => $comment->isVisible() ? $this->commentResult($comment, $request) : null,
         ])->header('Cache-Control', 'private, no-store');
-    }
-
-    public function recheckComment(Request $request, Post $post, Comment $comment): JsonResponse
-    {
-        $this->ensurePublic($post, $request);
-        $this->ensureWritesOpen();
-        abort_unless($comment->post_id === $post->id && $comment->author_id === $request->user()->id
-            && $comment->check_status === 'check_error' && ! $comment->trashed(), 404);
-        app(PostCheckPolicy::class)->assertCanContribute($request->user()->id);
-        app(PostCheckPolicy::class)->assertOperational();
-        DB::transaction(function () use ($comment, $request): void {
-            EngagementStats::lockMember($comment->author_id);
-            EngagementStats::lockAccessiblePost($comment->post_id, $request->user());
-            $locked = EngagementStats::lockComment($comment);
-            abort_if($locked->trashed(), 404);
-            abort_unless($locked->check_status === 'check_error', 409);
-            $locked->forceFill(['check_status' => 'pending_check', 'check_reason' => null])->save();
-            DB::table('comment_check_runs')->where('comment_id', $locked->id)->update([
-                'status' => 'queued', 'error_code' => null, 'updated_at' => now(),
-            ]);
-            DB::afterCommit(fn () => $this->dispatchCommentCheck($locked));
-        }, 3);
-        return response()->json(['status' => 'pending_check'], 202);
-    }
-
-    private function dispatchCommentCheck(Comment $comment): void
-    {
-        $job = (new CheckCommunityComment($comment->id, (int) $comment->check_version))->onQueue(config('pm-ai.post_check_queue', 'ai-editorial'));
-        try {
-            \Illuminate\Support\Facades\Bus::dispatch($job);
-        } catch (\Throwable $exception) {
-            DB::table('comment_check_runs')->where('comment_id', $comment->id)->whereIn('status', ['queued', 'running'])
-                ->update(['status' => 'failed', 'error_code' => 'POST_CHECK_DISPATCH_FAILED', 'updated_at' => now()]);
-            $job->failed($exception);
-            \Illuminate\Support\Facades\Log::warning('Community comment check dispatch failed.', ['comment_id' => $comment->id, 'exception_type' => $exception::class]);
-        }
     }
 
     public function reportComment(Request $request, Post $post, Comment $comment): JsonResponse

@@ -105,8 +105,9 @@ final class LessonInteractionsTest extends TestCase
         $lesson = app(CourseLessonProgress::class)->lessons($course)[0];
         $url = '/learning/courses/'.$course->slug.'/lessons/1/interact';
         $key = ['lessonKey' => $lesson['key']];
-        $id = $this->actingAs($member)->postJson($url, [...$key, 'action' => 'comment', 'body' => 'Private pending comment'])->assertOk()->assertJsonPath('items.0.status', 'pending')->json('items.0.id');
-        Queue::assertPushed(CheckLessonContribution::class);
+        $id = $this->actingAs($member)->postJson($url, [...$key, 'action' => 'comment', 'body' => 'Private pending comment'])->assertOk()->assertJsonPath('items.0.status', 'approved')->json('items.0.id');
+        Queue::assertNotPushed(CheckLessonContribution::class);
+        DB::table('learning_lesson_comments')->where('id', $id)->update(['status' => 'restricted']);
         $this->actingAs($other)->postJson($url, [...$key, 'action' => 'discussion'])->assertOk()->assertJsonCount(0, 'items');
         $this->postJson($url, [...$key, 'action' => 'comment', 'body' => 'Reply', 'parent' => $id])->assertNotFound();
         DB::table('learning_lesson_comments')->where('id', $id)->update(['status' => 'approved']);

@@ -32,9 +32,9 @@ test('comment moderation messages share inset feedback with accessible status an
     const composer = read('resources/js/components/community/CommentComposer.tsx');
     const feedback = read('resources/js/components/community/CommentFeedback.tsx');
     const css = read('resources/css/pm-post-checker.css');
-    assert.match(composer, /failedComment \? 'warning' : pendingReview \? 'checking' : 'info'/);
+    assert.match(composer, /<CommentFeedback tone="info" message=\{reviewNotice\}/);
     assert.match(composer, /<CommentFeedback tone="error" message=\{error\}/);
-    assert.match(composer, /Retry check/);
+    assert.doesNotMatch(composer, /Retry check/);
     assert.match(feedback, /role=\{tone === 'error' \? 'alert' : 'status'\}/);
     assert.match(css, /\.pm-comment-feedback-stack \{[^}]*margin: 0 var\(--s3\) var\(--s3\)/);
     assert.match(css, /\.pm-comment-feedback \{[^}]*padding: var\(--s3\)/);
@@ -51,22 +51,20 @@ test('AI labels sit beside parent text and nested children use an inset guide', 
     assert.match(css, /\.pm-member-exam-submenu \{[^}]*padding-inline-start: var\(--s2\)/);
 });
 
-test('new comments never enter manual review; uncertain results are hidden without a strike', () => {
+test('new comments publish directly while historical restrictions remain enforced', () => {
     const job = read('app/Domain/AI/Jobs/CheckCommunityComment.php');
-    assert.doesNotMatch(job, /pending_review|holdCleanContent/);
-    assert.match(job, /if \(\$result\['violates'\]\) \{[\s\S]*?recordCommentViolation/);
-    const uncertain = job.split("elseif ($result['needs_review']) {")[1].split('} else {')[0];
-    assert.match(uncertain, /check_status = 'restricted'/);
-    assert.doesNotMatch(uncertain, /recordCommentViolation|EngagementStats/);
-    assert.match(job, /check_status = 'approved'/);
+    assert.match(job, /public function handle\(\): void \{\}/);
+    const controller = read('app/Http/Controllers/Community/PostInteractionController.php');
+    assert.match(controller, /'check_status' => null/);
+    assert.doesNotMatch(controller, /CheckCommunityComment::dispatch/);
     assert.match(read('app/Models/Comment.php'), /orWhere\(\$table\.'\.check_status', 'approved'\)/);
-    assert.doesNotMatch(read('resources/js/components/community/CommentComposer.tsx'), /awaiting an administrator review/);
+    assert.doesNotMatch(read('resources/js/components/community/CommentComposer.tsx'), /Retry check/);
 });
 
 
-test('AI markers are limited to the six approved sidebar destinations and smaller than menu labels', () => {
+test('AI markers are limited to the five approved sidebar destinations and smaller than menu labels', () => {
     const entries = memberSidebarGroups.flatMap(group => group.items.flatMap(item => 'children' in item ? [item, ...item.children] : [item]));
-    assert.deepEqual(entries.filter(item => memberSidebarHasAi(item.id)).map(item => item.id), ['course-group', 'exams', 'challenge', 'resume', 'interview', 'community']);
+    assert.deepEqual(entries.filter(item => memberSidebarHasAi(item.id)).map(item => item.id), ['course-group', 'exams', 'challenge', 'resume', 'interview']);
     assert.equal(memberSidebarHasAi('home'), false);
     assert.equal(memberSidebarHasAi('help'), false);
     const tokens = read('resources/css/pm-design-tokens.css');

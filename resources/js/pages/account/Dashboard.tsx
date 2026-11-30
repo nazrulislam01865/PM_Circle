@@ -3,7 +3,6 @@ import { needsProfileCompletionRefresh, rememberProfileCompletion } from '@/comp
 import { useEffect, useRef, useState } from 'react';
 import { DashboardComposer } from '@/components/dashboard/DashboardComposer';
 import { DashboardFeed } from '@/components/dashboard/DashboardFeed';
-import type { PostCheckPreview } from '@/components/community/PostCheckCard';
 import { MemberHomeOverview } from '@/components/dashboard/MemberHomeOverview';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardData, DashboardIdentity, DashboardFeedData, DashboardStatistics, DashboardFeedProps } from '@/types/dashboard';
@@ -23,7 +22,6 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
     const summary = statistics ?? (dashboard.learning && dashboard.overview ? { learning: dashboard.learning, overview: dashboard.overview } : undefined);
     const completionRefreshAttempted = useRef(false);
     const [identityRefreshed, setIdentityRefreshed] = useState(false);
-    const [submittingPost, setSubmittingPost] = useState<PostCheckPreview | null>(null);
 
     const { id: memberId, completion } = dashboard.member;
     const rewardStatus = dashboard.reward?.status ?? null;
@@ -51,8 +49,8 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
         <div className="pm-dash-columns"><div className="pm-dash-center">
             <h1 className="sr-only">Member dashboard</h1>
             {flashStatus && <p role="status" className="pm-dashboard-flash">{flashStatus}</p>}
-            <DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} onSubmissionStateChange={setSubmittingPost} blockedUntil={feedData.postChecks.blocked_until} />
-            <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} submittingPost={submittingPost} />
+            <DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} blockedUntil={feedData.postChecks.blocked_until} />
+            <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} />
         </div><aside className="pm-dash-right" aria-label="Member overview">
             <MemberHomeOverview dashboard={staleIdentity ? { ...dashboard, reward: null } : dashboard} statistics={summary} planUsage={planUsage ?? dashboard.planUsage}/>
         </aside></div>

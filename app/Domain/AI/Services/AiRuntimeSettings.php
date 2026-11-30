@@ -11,7 +11,6 @@ final class AiRuntimeSettings
     public const SLOTS = [
         'api_key' => ['name' => 'OpenAI Primary', 'provider' => 'openai', 'pool' => 'Interactive / OpenAI trends'],
         'daily_challenge_api_key' => ['name' => 'Daily Challenge', 'provider' => 'openai', 'pool' => 'Editorial'],
-        'post_check_api_key' => ['name' => 'Feed Moderation', 'provider' => 'openai', 'pool' => 'Moderation / safety'],
         'anthropic_api_key' => ['name' => 'Anthropic Primary', 'provider' => 'anthropic', 'pool' => 'Approved fallback'],
         'gemini_api_key' => ['name' => 'Gemini Primary', 'provider' => 'gemini', 'pool' => 'Career Trends'],
         'resume_extract_api_key' => ['name' => 'Resume Extraction', 'provider' => 'openai', 'pool' => 'Private resume extraction'],
@@ -20,7 +19,6 @@ final class AiRuntimeSettings
         'global_daily_budget_usd' => 'Global daily limit',
         'global_monthly_budget_usd' => 'Global monthly limit',
         'editorial_budget_usd' => 'Editorial gateway',
-        'post_check_daily_budget_usd' => 'Responses moderation',
     ];
 
     private ?array $credentials = null;
@@ -73,7 +71,7 @@ final class AiRuntimeSettings
     }
 
     /** A general OpenAI Responses key may be explicitly shared with Daily Challenge.
-     *  Dedicated moderation/extraction slots remain isolated; defaults never cross slots.
+     *  Dedicated extraction slots remain isolated; defaults never cross slots.
      */
     public static function explicitCredentialSlots(string $slot): array
     {

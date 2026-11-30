@@ -16,7 +16,7 @@ final class AiWorkspaceCredentials
         $profiles = $providerProfiles === null ? DB::table('ai_workspace_providers')->get(['id', 'name', 'adapter', 'status', 'is_default']) : collect($providerProfiles)->map(fn ($profile) => (object) $profile);
         $defaults = $profiles->where('is_default', true)->keyBy('adapter');
         $byId = $profiles->keyBy('id');
-        $rows = DB::table('ai_workspace_credentials')->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->orderBy('slot')->orderBy('priority')->orderBy('id')->get([
+        $rows = DB::table('ai_workspace_credentials')->whereIn('slot', array_keys(AiRuntimeSettings::SLOTS))->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->orderBy('slot')->orderBy('priority')->orderBy('id')->get([
             'id', 'name', 'slot', 'suffix', 'enabled', 'health_code', 'checked_at', 'provider_id', 'priority', 'daily_budget_usd', 'pool_label',
         ])->map(fn ($row) => [...(array) $row, 'id' => (string) $row->id,
             'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || in_array((int) $row->id, $primaries, true) ? 'Active' : 'Standby'),
@@ -57,7 +57,7 @@ final class AiWorkspaceCredentials
 
     private function environmentCacheKey(string $slot): string
     {
-        return 'pm:ai-workspace:env:'.hash_hmac('sha256', json_encode([$slot, config('pm-ai.'.$slot), config('pm-ai.post_check_provider')]), (string) config('app.key'));
+        return 'pm:ai-workspace:env:'.hash_hmac('sha256', json_encode([$slot, config('pm-ai.'.$slot)]), (string) config('app.key'));
     }
 
     public function recordEnvironmentHealth(string $slot, string $code): void
@@ -126,7 +126,7 @@ final class AiWorkspaceCredentials
     public function test(int $id, int $actor, AiAdminAccess $access): string
     {
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
-        abort_unless($row && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Select an enabled credential on a non-disabled provider.');
+        abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]) && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Select an enabled credential on a non-disabled provider.');
         $code = $this->probe($row->slot, Crypt::decryptString($row->secret_encrypted), $this->account($row));
         if ($code === 'TEST_PENDING') return $code;
         if ($code === 'OPERATION_VERIFIED') Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:'.$id));
@@ -146,7 +146,7 @@ final class AiWorkspaceCredentials
     public function rotate(int $id, #[\SensitiveParameter] string $secret, int $actor, AiAdminAccess $access): void
     {
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
-        abort_unless($row, 404);
+        abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]), 404);
         abort_unless(DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
         $code = $this->probe($row->slot, $secret, $this->account($row));
         if ($code !== 'OPERATION_VERIFIED') throw ValidationException::withMessages(['secret' => 'Replacement not activated: '.AiCredentialDiagnostic::message($code)]);

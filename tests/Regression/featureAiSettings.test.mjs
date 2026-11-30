@@ -6,7 +6,7 @@ test('three AI screens share Career Trends design tokens and admin controls', ()
     const shared = read('resources/js/components/admin/ai/SettingsShared.tsx');
     assert.match(read('resources/css/app.css'), /@import '\.\/pm-career-trend-settings\.css'/);
     assert.match(shared, /pm-career-settings-panel/);
-    for (const page of ['DailyChallenge','PmpAiSettings','FeedModerationAiSettings']) {
+    for (const page of ['DailyChallenge','PmpAiSettings']) {
         const src = read(`resources/js/pages/admin/${page}.tsx`);
         for (const pattern of [/<AdminLayout/, /<ConnectionPanel/, /<Actions/, /pm-career-settings-grid/, /form.put/]) assert.match(src, pattern);
         assert.doesNotMatch(src, /localStorage|api_key\s*:/);
@@ -22,24 +22,14 @@ test('PMP settings update only existing tutor enable flags and allowlisted model
     assert.doesNotMatch(update, /pmp_exam_settings|pmp_exam_questions|ai_chat_limit_policies|credit_tariff/);
     assert.match(read('resources/js/pages/admin/PmpQuestionBank.tsx'), /AI settings/);
 });
-test('mandatory moderation is preserved; optional clean-content review applies only to posts', () => {
-    const post = read('app/Domain/AI/Jobs/CheckCommunityPost.php');
-    const comment = read('app/Domain/AI/Jobs/CheckCommunityComment.php');
-    assert.match(post, /! \$result\['violates'\] && ! \$result\['needs_review'\]/);
-    assert.match(post, /elseif \(\$result\['needs_review'\] \|\| \$holdClean\)/);
-    assert.doesNotMatch(comment, /holdCleanContent|pending_review/);
-    for (const src of [post, comment]) {
-        assert.match(src, /PostCheckBudget/);
-        assert.match(src, /record(?:Comment)?Violation/);
-    }
-    assert.match(read('database/migrations/2026_11_25_000003_create_feed_moderation_settings.php'), /default\(false\)/);
+test('retired automated checking cannot execute queued AI calls', () => {
+    for (const name of ['CheckCommunityPost','CheckCommunityComment']) assert.match(read(`app/Domain/AI/Jobs/${name}.php`), /public function handle\(\): void \{\}/);
 });
 test('connection checks use the feature-specific server keys and never return a key', () => {
     const service = read('app/Domain/AI/Services/FeatureConnectionStatus.php');
-    for (const key of ['daily_challenge_api_key','api_key','post_check_api_key']) assert.ok(service.includes(`, '${key}')`));
+    for (const key of ['daily_challenge_api_key','api_key']) assert.ok(service.includes(`, '${key}')`));
     assert.match(service, /->primarySecret\(/);
     assert.match(read('app/Domain/AI/Services/AiFeatureRouting.php'), /->selectCredential\(/);
-    assert.match(service, /\$credentials->testEnvironment/);
     assert.match(read('app/Domain/AI/Services/AiCredentialDiagnostic.php'), /withoutRedirecting/);
     assert.match(service, /hash_hmac/);
     assert.doesNotMatch(service.slice(service.indexOf('private function base('), service.indexOf('public function test(')), /'key'\s*=>/);

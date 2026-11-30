@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PostCheckFeedData } from '@/components/community/PostCheckCard';
 
-/** Poll the owner-only status endpoint only while a post is being checked. */
+/** Refresh historical private posts only after explicit member actions. */
 export function usePostCheckFeed(initialChecks: PostCheckFeedData, onCompleted: () => void) {
     const [postChecks, setPostChecks] = useState<PostCheckFeedData>(initialChecks);
-    const hasPending = postChecks.posts.some(post => post.status === 'pending_check');
     const checkRequest = useRef<AbortController | null>(null);
     const checksRef = useRef(initialChecks);
     const retryAfter = useRef(0);
@@ -30,24 +29,13 @@ export function usePostCheckFeed(initialChecks: PostCheckFeedData, onCompleted: 
             if (!response.ok) return;
             const data = await response.json() as PostCheckFeedData;
             if (abort.signal.aborted) return;
-            const completed = checksRef.current.posts.some(post => post.status === 'pending_check' && !data.posts.some(next => next.id === post.id && next.status === 'pending_check'));
+            const completed = checksRef.current.posts.some(post => ['pending_check', 'pending_review'].includes(post.status) && !data.posts.some(next => next.id === post.id && ['pending_check', 'pending_review'].includes(next.status)));
             checksRef.current = data;
             setPostChecks(data);
             if (completed) onCompleted();
         } catch { /* Never expose unchecked content. */ }
         finally { if (checkRequest.current === abort) checkRequest.current = null; }
     }, [onCompleted]);
-    useEffect(() => {
-        if (!hasPending) return;
-        let live = true;
-        let timer: number;
-        const schedule = () => { timer = window.setTimeout(async () => {
-            await refreshCheckFeed();
-            if (live) schedule();
-        }, Math.max(6000 + Math.random() * 1000, retryAfter.current - Date.now())); };
-        schedule();
-        return () => { live = false; window.clearTimeout(timer); };
-    }, [hasPending, refreshCheckFeed]);
     useEffect(() => () => { checkRequest.current?.abort(); checkRequest.current = null; }, []);
     return { postChecks, refreshCheckFeed };
 }

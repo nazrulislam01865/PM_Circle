@@ -22,22 +22,11 @@ final class FeatureSettingsTest extends TestCase
         return $admin;
     }
 
-    public function test_feed_settings_allow_admin_without_extra_permission_and_preserve_default(): void
-    {
-        $url = '/admin/ai/feed-moderation';
-        $member = User::factory()->create(['is_admin' => false]);
-        $this->assertFalse((bool) DB::table('feed_moderation_settings')->where('id', 1)->value('hold_clean_content'));
-        $this->actingAs($member)->put($url, ['hold_clean_content' => true])->assertForbidden();
-        $this->actingAs($this->admin())->from($url)->put($url, ['hold_clean_content' => true])->assertRedirect($url);
-        $this->assertTrue((bool) DB::table('feed_moderation_settings')->where('id', 1)->value('hold_clean_content'));
-        $this->assertDatabaseHas('ai_audit_events', ['action' => 'feed_moderation.settings.update']);
-        $this->putJson($url, ['hold_clean_content' => 'invalid'])->assertUnprocessable()->assertJsonValidationErrors('hold_clean_content');
-    }
 
     public function test_settings_pages_and_actions_require_only_an_active_verified_admin(): void
     {
         $this->withoutVite();
-        $pages = ['/admin/ai/pmp-settings', '/admin/ai/feed-moderation', '/admin/ai/daily-challenge', '/admin/ai/career-trends'];
+        $pages = ['/admin/ai/pmp-settings', '/admin/ai/daily-challenge', '/admin/ai/career-trends'];
         $admin = $this->admin();
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
         foreach ($pages as $url) {
@@ -55,10 +44,9 @@ final class FeatureSettingsTest extends TestCase
                 $this->get($url)->assertForbidden();
                 $this->putJson($url, [])->assertForbidden();
             }
-            foreach (['pmp', 'feed-moderation', 'daily-challenge'] as $feature) {
+            foreach (['pmp', 'daily-challenge'] as $feature) {
                 $this->postJson('/admin/ai/feature-connection/'.$feature)->assertForbidden();
             }
-            $this->postJson('/admin/ai/feed-moderation/test')->assertForbidden();
             $this->postJson('/admin/ai/daily-challenge/generate')->assertForbidden();
         }
     }
@@ -158,7 +146,7 @@ final class FeatureSettingsTest extends TestCase
         foreach (['synthetic-daily-secret', 'synthetic-pmp-secret'] as $key) {
             Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses') && $request->hasHeader('Authorization', 'Bearer '.$key));
         }
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-moderation-secret'));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-daily-secret'));
     }
 
     public function test_shared_openai_primary_can_be_assigned_to_daily_operations_and_diagnostics_use_that_key(): void
@@ -209,7 +197,7 @@ final class FeatureSettingsTest extends TestCase
         $this->assertDatabaseHas('ai_workspace_credentials', ['id' => $key, 'slot' => 'api_key']);
         $this->assertDatabaseCount('ai_editorial_drafts', 0);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses') && $request->hasHeader('Authorization', 'Bearer synthetic-shared-secret'));
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-moderation-secret'));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-shared-secret'));
     }
 
     public function test_career_review_diagnostics_use_synthetic_data_and_do_not_charge_members(): void
@@ -250,22 +238,6 @@ final class FeatureSettingsTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_feed_connection_uses_actual_omni_and_budgeted_responses_endpoints(): void
-    {
-        $this->configureGenerationDiagnostic();
-        config()->set(['pm-ai.enabled' => true, 'pm-ai.post_check_enabled' => true, 'pm-ai.post_check_provider' => 'omni', 'pm-ai.post_check_api_key' => 'synthetic-moderation-secret', 'pm-ai.post_check_external_moderation' => false, 'pm-ai.post_check_daily_budget_usd' => 5]);
-        Http::fake([
-            'https://api.openai.com/v1/moderations' => Http::response(['results' => [['flagged' => false, 'categories' => ['hate' => false]]]]),
-            'https://api.openai.com/v1/responses' => Http::response(['status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => 'OK']]]], 'usage' => ['input_tokens' => 10, 'output_tokens' => 5]]),
-        ]);
-        Http::preventStrayRequests();
-        $this->actingAs($this->admin())->postJson('/admin/ai/feature-connection/feed-moderation')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('verification', 'moderation')->assertDontSee('synthetic-moderation-secret');
-        config()->set('pm-ai.post_check_provider', 'responses');
-        $this->postJson('/admin/ai/feature-connection/feed-moderation')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('verification', 'responses');
-        Http::assertSentCount(2);
-        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-moderation-secret'));
-        $this->assertDatabaseHas('ai_requests', ['subject_type' => 'workspace_credential_test', 'feature_code' => 'feed_moderation', 'status' => 'completed']);
-    }
 
     public function test_diagnostic_throttle_is_independent_for_each_feature_and_action(): void
     {
@@ -281,8 +253,8 @@ final class FeatureSettingsTest extends TestCase
         }
         $this->postJson($daily)->assertStatus(429)->assertHeader('Retry-After');
         $this->postJson('/admin/ai/feature-connection/pmp')->assertOk();
-        $this->postJson('/admin/ai/feature-connection/feed-moderation')->assertOk();
-        $this->postJson('/admin/ai/feed-moderation/test')->assertUnprocessable();
+        $this->postJson('/admin/ai/feature-connection/feed-moderation')->assertNotFound();
+        $this->postJson('/admin/ai/feed-moderation/test')->assertNotFound();
         $this->postJson('/admin/ai/career-trends/connection-test', ['provider' => 'openai'])->assertOk();
         $this->getJson('/admin/ai/career-trends/connection-test/11111111-1111-4111-8111-111111111111')->assertNotFound();
         Http::assertNothingSent();

@@ -4,7 +4,7 @@ Scope: **authenticated `/dashboard` only**. No database schema, application quer
 
 ## Layout
 
-- Dedicated horizontal authenticated home header with PM Circle branding, Home, Daily Challenge, Community, Learn & Practice (grouped Learn/Simulators menu), Careers menu, Members, search, notifications, and account controls. Existing shared site navigation visibility/labels are respected for the five prototype sections.
+- Dedicated horizontal authenticated home header with PMWaypoint branding, Home, Daily Challenge, Community, Learn & Practice (grouped Learn/Simulators menu), Careers menu, Members, search, notifications, and account controls. Existing shared site navigation visibility/labels are respected for the five prototype sections.
 - Sidebar is not rendered on `/dashboard` only; other member workspaces retain their existing sidebar.
 - Two-column layout centered on desktop and stacked on narrow screens, using current theme color and centralized type/spacing/control tokens.
 - Reuses the existing post composer, published scenario card, feed filters, cursor-loaded posts, and engagement actions. Interactions and entitlements are untouched.

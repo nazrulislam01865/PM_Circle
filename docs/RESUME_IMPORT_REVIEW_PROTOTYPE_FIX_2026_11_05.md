@@ -1,4 +1,4 @@
-# PM Circle — Resume & imports review prototype alignment
+# PMWaypoint — Resume & imports review prototype alignment
 
 ## Scope
 
@@ -14,7 +14,7 @@ This patch is isolated to **My profile → Resume & imports**. It preserves the 
 
 ## Centralized styling
 
-The tab uses the approved PM Circle `--font`, typography scale, control heights, spacing, radii, and semantic colors. Its scoped CSS resolves the approved stable color tokens (`--pm-system-*`), avoiding conflicts with Tailwind's differently named global variables. No copy of the design-system stylesheet was introduced.
+The tab uses the approved PMWaypoint `--font`, typography scale, control heights, spacing, radii, and semantic colors. Its scoped CSS resolves the approved stable color tokens (`--pm-system-*`), avoiding conflicts with Tailwind's differently named global variables. No copy of the design-system stylesheet was introduced.
 
 ## Data, optimization, and security
 

@@ -1,4 +1,4 @@
-# PM Circle public-home layout, composer icon and footer correction
+# PMWaypoint public-home layout, composer icon and footer correction
 
 Source: the user's `Archive(8).zip`, November 21, 2026. Only the requested public-home layout, discussion icon, central design tokens, and homepage footer presentation were changed. No database migrations, routes, controllers, authentication, feed mutation logic, or admin form updates.
 

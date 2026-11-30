@@ -1,0 +1,43 @@
+/* One shared logo layout. Full artwork never uses the fixed square icon slot. */
+.pm-brand { min-width: 0; max-width: 100%; }
+.pm-brand img.pm-brand-image { background: none; border-radius: 0; object-fit: contain; max-width: 100%; }
+.pm-brand img.pm-brand-wordmark {
+    display: block; width: auto; height: var(--control-touch); max-width: min(100%, 12rem);
+    min-width: 0; flex: 0 1 auto; object-fit: contain; object-position: left center;
+}
+.pm-brand img.pm-brand-wordmark-small { height: var(--control-height); }
+.pm-brand .pm-brand-copy { min-width: 0; }
+.pm-admin-brand { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.pm-admin-brand .pm-brand, .pm-dash-side-logo .pm-brand { min-width: 0; max-width: 100%; }
+.pm-dash-side-logo .pm-brand { flex: 1 1 auto; }
+.pm-dash-side-logo :is(.pm-dash-sidebar-close, .pm-dash-drawer-close) { flex: 0 0 auto; }
+.pm-admin-brand .pm-brand-copy strong,
+.pm-member-restored-sidebar .pm-dash-side-logo .pm-brand-copy strong {
+    font: var(--bold) var(--text-h4)/var(--line-h4) var(--font-ui);
+    white-space: normal; overflow-wrap: anywhere;
+}
+.pm-member-restored-sidebar.is-collapsed .pm-dash-side-logo .pm-brand { flex: 0 1 auto; max-width: 100%; }
+.pm-brand.pm-brand-compact img.pm-brand-wordmark { width: var(--pm-v2-brand-size); height: var(--pm-v2-brand-size); object-position: center; }
+.pm-branding-preview { display: flex; align-items: center; justify-content: center; min-height: 7rem; padding: var(--s4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.pm-branding-preview .pm-brand { justify-content: center; }
+.pm-branding-preview .pm-brand img.pm-brand-wordmark { height: 4rem; max-width: min(100%, 18rem); object-position: center; }
+.pm-branding-preview.is-favicon img { width: 2.75rem; height: 2.75rem; object-fit: contain; }
+.pm-branding-actions { display: flex; gap: var(--s2); justify-content: flex-end; flex-wrap: wrap; margin-top: var(--s4); }
+.pm-branding-card { min-width: 0; display: grid; gap: var(--s3); align-content: start; }
+.pm-branding-card input[type=file] { max-width: 100%; width: 100%; }
+.pm-course-certificate-sheet .pm-course-certificate-brand { justify-content: center; margin-inline: auto; }
+@media (max-width: 45rem) {
+    .pm-brand img.pm-brand-wordmark { max-width: min(100%, 9rem); height: var(--control-height); }
+    .pm-branding-preview .pm-brand img.pm-brand-wordmark { max-width: min(100%, 18rem); }
+}
+/* Branding uses the shared image picker, with matching preview surfaces. */
+.pm-branding-upload-grid { border: 0; margin: 0; padding: 0; min-inline-size: 0; align-items: start; }
+.pm-branding-card .pm-image-upload-zone { grid-template-columns: minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.pm-branding-card .pm-image-upload-preview { width: 100%; max-width: none; height: 7rem; aspect-ratio: auto; padding: var(--s4); background: transparent; border: 0; border-radius: 0; object-fit: contain; }
+.pm-branding-favicon-card .pm-image-upload-preview { padding: var(--s6); }
+.pm-branding-card .pm-image-upload-actions > button { max-width: 100%; white-space: normal; }
+/* Let a wide uploaded wordmark shrink before public/sign-in header controls overflow. */
+@media (max-width: 40.625rem) {
+    .pm-home-v2-shell .pm-v2-header .pm-brand:has(.pm-brand-wordmark) { flex: 0 1 auto; min-width: 0; }
+    .pm-home-v2-shell .pm-v2-header .pm-brand-wordmark { max-width: 100%; }
+}

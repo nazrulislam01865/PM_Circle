@@ -12,14 +12,14 @@ function EventRegistration({ event, viewer, canRegister, registered, calendarEna
     const form = useForm({ name: viewer?.name ?? '', email: viewer?.email ?? '', phone: '', role: '' });
     return <aside className="pm-event-registration pm-event-detail-panel" aria-labelledby="pm-event-register-title">
         <h2 id="pm-event-register-title">Register for this event</h2>
-        {registered ? <div className="pm-event-form-result" role="status"><strong>You are registered.</strong>{calendarEnabled && event.startsAt && <button type="button" className="pm-guide-button is-outline" onClick={() => { const content = eventCalendar(event, window.location.origin); if (!content) return; const url = URL.createObjectURL(new Blob([content], {type: 'text/calendar;charset=utf-8'})); const link = document.createElement('a'); link.href = url; link.download = 'pm-circle-event.ics'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }}>Add to calendar</button>}</div> : !event.registrationOpen ? <p>Registration is closed for this event.</p> : !canRegister ? <>
-            <p>{viewer?.is_admin ? 'Administrator accounts cannot register for member events.' : viewer ? 'Complete your member account to register.' : 'This event is for PM Circle community members.'}</p>
-            {!viewer && <><EventAction href="/register">Join PM Circle free</EventAction><EventAction href="/login" outline>Sign in</EventAction></>}
+        {registered ? <div className="pm-event-form-result" role="status"><strong>You are registered.</strong>{calendarEnabled && event.startsAt && <button type="button" className="pm-guide-button is-outline" onClick={() => { const content = eventCalendar(event, window.location.origin); if (!content) return; const url = URL.createObjectURL(new Blob([content], {type: 'text/calendar;charset=utf-8'})); const link = document.createElement('a'); link.href = url; link.download = 'pmwaypoint-event.ics'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }}>Add to calendar</button>}</div> : !event.registrationOpen ? <p>Registration is closed for this event.</p> : !canRegister ? <>
+            <p>{viewer?.is_admin ? 'Administrator accounts cannot register for member events.' : viewer ? 'Complete your member account to register.' : 'This event is for PMWaypoint community members.'}</p>
+            {!viewer && <><EventAction href="/register">Join PMWaypoint free</EventAction><EventAction href="/login" outline>Sign in</EventAction></>}
             {viewer && !viewer.is_admin && <EventAction href="/join/step/2" outline>Complete your account</EventAction>}
         </> : <>
-            <p>{event.openToEveryone ? 'Free registration. Open to everyone. A PM Circle account is optional.' : 'Free registration for PM Circle members.'}</p>
-            <p className="pm-event-preview-note">Your registration details are private and available to PM Circle administrators.</p>
-            <p>Your registration contact details will be available to the event organizer and PM Circle administrators for event management.</p>
+            <p>{event.openToEveryone ? 'Free registration. Open to everyone. A PMWaypoint account is optional.' : 'Free registration for PMWaypoint members.'}</p>
+            <p className="pm-event-preview-note">Your registration details are private and available to PMWaypoint administrators.</p>
+            <p>Your registration contact details will be available to the event organizer and PMWaypoint administrators for event management.</p>
             <form className="pm-event-registration-form" onSubmit={e => { e.preventDefault(); form.post(`${eventHref(event.slug)}/register`, { preserveScroll: true, onSuccess: () => form.reset('phone', 'role') }); }}>
                 <label className="pm-guide-field-label" htmlFor="event-guest-name">Full name</label><input className="pm-guide-control" id="event-guest-name" autoComplete="name" maxLength={120} required readOnly={Boolean(viewer)} value={form.data.name} onChange={e => form.setData('name', e.target.value)}/>
                 <label className="pm-guide-field-label" htmlFor="event-guest-email">Email address</label><input className="pm-guide-control" id="event-guest-email" type="email" autoComplete="email" maxLength={254} required readOnly={Boolean(viewer)} value={form.data.email} onChange={e => form.setData('email', e.target.value)}/>
@@ -66,7 +66,7 @@ function EventDiscussion({ event, comments, viewer, canComment }: { event: Event
 export default function CommunityEventDetails({ event, relatedEvents, comments, canRegister, canComment, registered, calendarEnabled = false, notice }: { event: EventDetail; relatedEvents: EventPreview[]; comments: EventPage<EventComment>; canRegister: boolean; canComment: boolean; registered: boolean; calendarEnabled?: boolean; notice?: string }) {
     const { rewardPromotion, auth } = usePage<{ rewardPromotion?: RewardPromotionData | null; auth: { user: Viewer } }>().props;
     return <PublicLayout siteLayout homePrototype guideLayout eventPrototype homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: event.title, description: event.description, parents: [{label: 'Community Events', href: '/events'}], titleId: 'pm-event-page-title'}}>
-        <Head title={`${event.title} | Community Events | PM Circle`}><meta name="description" content={event.description}/></Head>
+        <Head title={`${event.title} | Community Events | PMWaypoint`}><meta name="description" content={event.description}/></Head>
         <div className="pm-events-page"><LegacyPageHeading><EventBanner title={event.title} description={event.description} crumb={event.title}/></LegacyPageHeading><div className="pm-event-wrap pm-event-main pm-event-detail-main">
             {notice && <div className="pm-event-form-result" role="status">{notice}</div>}
             <div className="pm-event-detail-layout"><div className="pm-event-detail-column">

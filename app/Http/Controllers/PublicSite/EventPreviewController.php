@@ -172,6 +172,6 @@ final class EventPreviewController extends Controller
     {
         $user = $request->user();
         return $user && ! $user->is_admin && $user->status === 'active' && $user->onboarding_step >= 3
-            && (! config('pm-circle.email_verification_required') || $user->email_verified_at !== null);
+            && (! config('pmwaypoint.email_verification_required') || $user->email_verified_at !== null);
     }
 }

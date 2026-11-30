@@ -1,11 +1,11 @@
-# PM Circle homepage: layout, design system and interactions
+# PMWaypoint homepage: layout, design system and interactions
 
 ## Scope and architecture
 
 This patch is based on `Archive 3(5).zip` and is scoped to the public homepage and its supporting reaction endpoints. Existing learning, billing, memberships, and dashboard pages are not redesigned.
 
 - **Desktop** (above 920px): `pm-home-showcases` uses a two-column grid. Scenario and community cards share a stacked left column; `New to the circle` and `Build your next skill` remain stacked in the right sidebar. Below 920px the layout uses a single main column and responsive sidebar. This reverts the unintended full-width, vertical-only section introduced in the prior patch.
-- **Central design system**: shared typography scale, canonical Arial-based font family, action heights, palette, semantic reaction colors, and radii live in `resources/css/pm-circle.css`; the homepage consumes variables in `resources/css/pm-home.css`. The homepage style file contains no literal hex colors or hardcoded `font-size: Npx` declarations. Existing global styles are not rewritten.
+- **Central design system**: shared typography scale, canonical Arial-based font family, action heights, palette, semantic reaction colors, and radii live in `resources/css/pmwaypoint.css`; the homepage consumes variables in `resources/css/pm-home.css`. The homepage style file contains no literal hex colors or hardcoded `font-size: Npx` declarations. Existing global styles are not rewritten.
 - **Reaction picker**: one reusable React component shows seven reactions (Like, Love, Care, Haha, Wow, Sad, Angry) on desktop hover/focus and tap on touch. Select to persist; choose the active reaction again to remove. Controls use keyboard focus and accessible names.
 - **Guest journey**: attempted react, comment, reply, discussion participation, or share opens an accessible Radix dialog with Join and Login options. Signed-in members who have not completed onboarding receive a setup prompt. Guest read-only navigation is unchanged.
 - **Existing member journey**: reactions update without a full homepage reload using JSON over the existing session+CSRF web middleware. Comment/reply navigation goes to existing discussion pages; share copies the URL using the clipboard API (requires a secure context).
@@ -20,7 +20,7 @@ This patch is based on `Archive 3(5).zip` and is scoped to the public homepage a
 
 ## Files changed
 
-- `resources/css/pm-circle.css`: centralized typography and homepage visual tokens.
+- `resources/css/pmwaypoint.css`: centralized typography and homepage visual tokens.
 - `resources/css/pm-home.css`: desktop sidebar grid, scoped font scale, component states, responsive reaction picker, guest dialog styling.
 - `resources/js/components/home/HomeEngagement.tsx`: reusable reaction picker, join modal, share and comment controls.
 - `resources/js/components/home/ScenarioPreview.tsx`, `HomePostPreview.tsx`, `HomeCommunitySection.tsx`: connect actions without duplicating business logic.

@@ -9,7 +9,7 @@ const benefits = read('resources/js/components/home/HomeAiFeatures.tsx');
 const css = read('resources/css/pm-home-ai.css');
 const layout = read('resources/css/pm-home.css');
 const tokens = read('resources/css/pm-design-tokens.css');
-const guide = read('docs/PM_CIRCLE_UI_STYLE_GUIDE_APPROVED_2026_11_09.html');
+const guide = read('docs/PMWAYPOINT_UI_STYLE_GUIDE_APPROVED_2026_11_09.html');
 
 const images = [
     'exam-question-review.webp',

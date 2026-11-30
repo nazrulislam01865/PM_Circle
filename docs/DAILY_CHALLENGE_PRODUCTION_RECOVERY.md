@@ -1,4 +1,4 @@
-# PM Circle — Daily Challenge production recovery (2026-11-19)
+# PMWaypoint — Daily Challenge production recovery (2026-11-19)
 
 ## Evidence and scope
 

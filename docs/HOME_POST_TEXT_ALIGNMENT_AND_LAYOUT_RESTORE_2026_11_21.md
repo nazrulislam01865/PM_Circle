@@ -1,8 +1,8 @@
-# PM Circle - Public homepage V2 post alignment and layout restoration
+# PMWaypoint - Public homepage V2 post alignment and layout restoration
 
 ## Scope and source
 
-Based on the last delivered `PM_Circle_Home_Shared_Layout_Pencil_Footer_Fix_20261121.zip`, incorporating the user-provided screenshot (21 November 2026, 11:04 PM) and the request to restore the immediately preceding homepage content layout. No backend/domain logic was modified.
+Based on the last delivered `PMWaypoint_Home_Shared_Layout_Pencil_Footer_Fix_20261121.zip`, incorporating the user-provided screenshot (21 November 2026, 11:04 PM) and the request to restore the immediately preceding homepage content layout. No backend/domain logic was modified.
 
 ## Changes
 

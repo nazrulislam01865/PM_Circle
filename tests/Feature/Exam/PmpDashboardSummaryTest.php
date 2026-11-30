@@ -14,7 +14,7 @@ final class PmpDashboardSummaryTest extends TestCase
     public function test_mock_totals_exclude_focused_practice_and_latest_score_uses_latest_full_mock(): void
     {
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         config()->set('pm-ai.enabled', false);
         config()->set('pm-pmp.ai_help_enabled', false);
         $user = User::factory()->create(['onboarding_step' => 3]);

@@ -1,4 +1,4 @@
-# PM Circle — Admin Dashboard (21 November 2026)
+# PMWaypoint — Admin Dashboard (21 November 2026)
 
 ## Scope
 

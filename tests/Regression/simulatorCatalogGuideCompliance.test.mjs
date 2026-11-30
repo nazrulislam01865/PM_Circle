@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const guide = read('PM_Circle_Design_Guidelines (1).html');
+const guide = read('PMWaypoint_Design_Guidelines (1).html');
 const tokens = read('resources/css/pm-design-tokens.css');
 const css = read('resources/css/pm-simulator-catalog.css');
 const footer = read('resources/js/components/home/v2/HomeFooter.tsx');

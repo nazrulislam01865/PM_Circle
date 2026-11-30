@@ -1,6 +1,6 @@
 # Legal section and link controls
 
-Base: PM_Circle_Full_Dynamic_Legal_Pages_2026-11-26.zip.
+Base: PMWaypoint_Full_Dynamic_Legal_Pages_2026-11-26.zip.
 
 Use `/admin/legal/terms` or `/admin/legal/privacy`. Add section is available above and below the section list. Delete section removes its draft content and corresponding contents link, with confirmation; one section must remain. Move up/down changes the order. Section IDs remain stable when titles change. In each section, the **On this page link** controls allow a custom label and independent visibility. Hiding a link does not hide the article section. If every link is hidden the public contents panel is omitted.
 

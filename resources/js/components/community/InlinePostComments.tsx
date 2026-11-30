@@ -22,10 +22,13 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
     canInteract: boolean; onJoin: RequestToJoin;
     activeReply: number | null; onToggleReply: (id: number) => void;
     onCreatedReply: (rootId: number, reply: SavedComment) => void;
-    onDeleted: (id: number, count?: number) => void;
+    onDeleted: (id: number, count?: number, retained?: boolean, rootId?: number, replies?: number) => void;
     viewer: { name: string; avatar_path?: string | null };
 }) {
     const [deleted, setDeleted] = useState(false);
+    const [retained, setRetained] = useState(false);
+    const [removedReplyIds, setRemovedReplyIds] = useState<number[]>([]);
+    const tombstone = retained || Boolean(comment.deleted_at);
     const [expanded, setExpanded] = useState(false);
     const [initialServerReplies] = useState(() => comment.replies);
     const [moreReplies, setMoreReplies] = useState<SavedComment[]>([]);
@@ -36,14 +39,14 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
     const [replyError, setReplyError] = useState('');
     const serverReplies = [...initialServerReplies, ...moreReplies];
     const serverIds = new Set(serverReplies.map(reply => reply.id));
-    const displayedReplies = [...serverReplies, ...comment.replies.filter(reply => !serverIds.has(reply.id))];
+    const displayedReplies = [...serverReplies, ...comment.replies.filter(reply => !serverIds.has(reply.id))].filter(reply => !removedReplyIds.includes(reply.id));
     const replyTotal = Math.max(comment.replies_count ?? 0, displayedReplies.length);
     const loadMoreReplies = async () => {
         if (loadingReplies || !hasMoreReplies) return;
         const request = new AbortController(); replyRequest.current = request;
         setLoadingReplies(true); setReplyError('');
         try {
-            const after = serverReplies.at(-1)?.id;
+            const after = serverReplies.filter(reply => !removedReplyIds.includes(reply.id)).at(-1)?.id;
             const response = await fetch(`/posts/${postId}/comments/${rootId}/replies${after ? `?after=${after}` : ''}`, {
                 headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: request.signal,
             });
@@ -61,11 +64,11 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
             if (!request.signal.aborted) setLoadingReplies(false);
         }
     };
-    if (deleted) return null;
+    if (deleted || (tombstone && replyTotal === 0)) return null;
     return <div className={`pm-inline-comment-item${nested ? ' pm-inline-comment-item--nested' : ''}`}>
-        <PostAuthorLink href={comment.author.profile_url} name={comment.author.name} avatar><Avatar name={comment.author.name} src={comment.author.avatar_path} size={nested ? 32 : 36}/></PostAuthorLink>
+        {!tombstone && <PostAuthorLink href={comment.author.profile_url} name={comment.author.name} avatar><Avatar name={comment.author.name} src={comment.author.avatar_path} size={nested ? 32 : 36}/></PostAuthorLink>}
         <div className="pm-inline-comment-content">
-            <div className="pm-inline-comment-author"><strong><PostAuthorLink href={comment.author.profile_url} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong><span>{elapsedLabel(comment.created_at)}</span>{canInteract && <ContentActionMenu endpoint={`/posts/${postId}/comments/${comment.id}`} kind="comment" isOwner={Boolean(comment.viewer_is_author)} onDeleted={count => { setDeleted(true); onDeleted(comment.id, count); }}/>}</div>
+            {tombstone ? <p className="pm-inline-comment-text">Comment deleted</p> : <><div className="pm-inline-comment-author"><strong><PostAuthorLink href={comment.author.profile_url} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong><span>{elapsedLabel(comment.created_at)}</span>{canInteract && <ContentActionMenu endpoint={`/posts/${postId}/comments/${comment.id}`} kind="comment" isOwner={Boolean(comment.viewer_is_author)} onDeleted={(count, keepThread, remaining) => { if (keepThread) { setRetained(true); setExpanded(true); setHasMoreReplies((remaining ?? 0) > displayedReplies.length); } else { setDeleted(true); } onDeleted(comment.id, count, keepThread, rootId, remaining); }}/>}</div>
             {comment.body && <p className="pm-inline-comment-text">{comment.body}</p>}
             {comment.media_url && <CommunityResponsiveImage className="pm-comment-attachment" src={comment.media_url} alt="Comment attachment" sizes="(max-width: 640px) 85vw, 480px"/>}
             <div className="pm-inline-comment-actions">
@@ -79,13 +82,14 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
                 canInteract={canInteract} onJoin={onJoin} onCancel={() => onToggleReply(comment.id)}
                 onCreated={saved => { onCreatedReply(rootId, saved); setExpanded(true); onToggleReply(comment.id); }}/>
             }
+            </>}
             {!nested && (comment.replies.length > 0 || hasMoreReplies) && <div className="pm-inline-comment-branch">
                 <button type="button" className="pm-inline-comment-replies-toggle" aria-expanded={expanded} onClick={() => { if (expanded) { replyRequest.current?.abort(); setLoadingReplies(false); setMoreReplies([]); setHasMoreReplies((comment.replies_count ?? comment.replies.length) > initialServerReplies.length); } setExpanded(!expanded); }}>
                     {expanded ? 'Hide' : 'View'} {replyTotal} {replyTotal === 1 ? 'reply' : 'replies'}
                 </button>
                 {expanded && displayedReplies.map(reply => <CommentEntry key={reply.id} comment={reply} postId={postId}
                     rootId={rootId} nested viewer={viewer} canInteract={canInteract} onJoin={onJoin}
-                    activeReply={activeReply} onToggleReply={onToggleReply} onCreatedReply={onCreatedReply} onDeleted={onDeleted}/>)}
+                    activeReply={activeReply} onToggleReply={onToggleReply} onCreatedReply={onCreatedReply} onDeleted={(id, count, keepThread, parent, remaining) => { setRemovedReplyIds(previous => [...previous, id]); setHasMoreReplies((remaining ?? 0) > displayedReplies.filter(reply => reply.id !== id).length); onDeleted(id, count, keepThread, parent, remaining); }}/>)}
                 {expanded && hasMoreReplies && <button type="button" className="pm-inline-comment-replies-toggle" disabled={loadingReplies} onClick={() => { void loadMoreReplies(); }}>{loadingReplies ? 'Loading replies...' : 'Load more replies'}</button>}
                 {expanded && replyError && <p role="alert">{replyError}</p>}
             </div>}
@@ -139,7 +143,7 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
             {comments.map(comment => <CommentEntry key={`${sort}-${comment.id}`} comment={comment} postId={postId} rootId={comment.id}
                 viewer={viewer} canInteract={canInteract} onJoin={onJoin} activeReply={activeReply}
                 onToggleReply={id => setActiveReply(previous => previous === id ? null : id)}
-                onCreatedReply={addReply} onDeleted={(id, count) => { setComments(previous => previous.filter(item => item.id !== id).map(item => ({ ...item, replies: item.replies.filter(reply => reply.id !== id) }))); onPosted(count); }}/>)}
+                onCreatedReply={addReply} onDeleted={(id, count, retained, rootId, remaining) => { setComments(previous => previous.filter(item => item.id !== id || retained).map(item => item.id === rootId ? { ...item, ...(retained ? { deleted_at: new Date().toISOString(), body: 'Comment deleted', viewer_is_author: false, media_url: null } : {}), replies: item.replies.filter(reply => reply.id !== id), replies_count: remaining ?? item.replies_count } : item).filter(item => !item.deleted_at || (item.replies_count ?? item.replies.length) > 0)); onPosted(count); }}/>)}
         </div>}
         {hasMore && <Link className="pm-inline-comments-more" href={`/posts/${postId}#post-comments`}>View all comments</Link>}
     </section>;

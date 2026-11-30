@@ -1,6 +1,6 @@
 # Post identity navigation and composer usability
 
-Source: Archive 5(3).zip and the included PM Circle HTML design guideline.
+Source: Archive 5(3).zip and the included PMWaypoint HTML design guideline.
 
 - Feed and homepage titles remain the same color and decoration before and during hover. Title/body/image links retain their existing post-detail navigation, with keyboard focus styling.
 - `PostAuthorLinks` is shared by the canonical PostCard and homepage PostCardV2. Both the avatar and name link to the existing `/members/{id}` view for a named author with a public profile (or the viewer's own profile). Anonymous posts, synthetic homepage previews, and other private/missing profiles do not link. Existing profile route authorization remains in force.

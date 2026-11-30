@@ -1,4 +1,4 @@
-# PM Circle - shared header prototype implementation
+# PMWaypoint - shared header prototype implementation
 
 Scope: header only. The PMP public landing page, sample questions, plans, FAQs, videos and testimonials were intentionally not implemented in this update.
 

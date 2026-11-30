@@ -28,9 +28,16 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
             'code' => ['required', 'string', 'regex:/^[a-zA-Z0-9_-]+$/', 'max:70'],
             'section_title' => ['required', 'string', 'max:200', Rule::in($sections)],
             'topic_title' => ['required', 'string', 'max:200', Rule::in($topics)],
+            'lesson_uid' => ['nullable', 'uuid'],
+            ...self::contentRules($choices),
+            'is_published' => ['required', 'boolean'],
+        ];
+    }
+    public static function contentRules(array $choices): array
+    {
+        return [
             'kind' => ['required', Rule::in(array_intersect($choices['course_question_kind'], ['question', 'scenario']))],
             'difficulty' => ['required', Rule::in(array_intersect($choices['course_question_difficulty'], ['Easy', 'Moderate', 'Hard']))],
-            'lesson_uid' => ['nullable', 'uuid'],
             'scenario_text' => ['nullable', 'string', 'max:10000'],
             'scenario_video_url' => ['nullable', 'url:https', 'max:2000'],
             'prompt' => ['required', 'string', 'max:10000'],
@@ -41,7 +48,8 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
             'options.D' => ['required', 'string', 'max:3000'],
             'correct_option' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
             'explanation' => ['nullable', 'string', 'max:20000'],
-            'is_published' => ['required', 'boolean'],
+            'incorrect_feedback' => ['nullable', 'string', 'max:20000'],
+            'revisit_section_order' => ['nullable', 'integer', 'between:1,40'],
         ];
     }
 }

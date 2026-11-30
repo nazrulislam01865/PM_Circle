@@ -41,7 +41,7 @@ final class LearningController extends Controller
             'shell' => null,
             'paths' => $learning['paths'],
             'practiceModules' => $learning['courses'],
-            'courses' => $catalog->all($joined ? $user : null),
+            'courses' => $catalog->all($joined ? $user : null, includeTopicTags: ! $legacyTab),
             'catalogSettings' => $legacyTab ? null : app(\App\Services\Learning\CatalogSettings::class)->get(),
             'isMember' => (bool) $joined,
             'memberTier' => $joined ? $plans->code($user) : 'free',

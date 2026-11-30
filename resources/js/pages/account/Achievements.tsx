@@ -40,7 +40,7 @@ function RecordPanel({ records, limit }: { records: AchievementRecord[]; limit: 
     </AchievementPanel>;
 }
 export default function Achievements({ snapshot, member }: { snapshot: AchievementSnapshot; member: AchievementMember }) {
-    const initialView = new URL(usePage().url, 'https://pm-circle.local').searchParams.get('view');
+    const initialView = new URL(usePage().url, 'https://pmwaypoint.local').searchParams.get('view');
     const [view, setView] = useState<View>(() => views.find(([key]) => key === initialView)?.[0] ?? 'overview');
     const [category, setCategory] = useState('all');
     const [status, setStatus] = useState('all');
@@ -72,7 +72,7 @@ export default function Achievements({ snapshot, member }: { snapshot: Achieveme
             </div><p className="pm-ach-meta pm-ach-result-count" aria-live="polite">{filtered.length} of {data.badges.length} badges</p><BadgeGrid badges={filtered} onDetails={showDetails} empty="No badges match these filters."/></AchievementPanel>}
         {view === 'record' && <><LearningPathways paths={data.paths} onRecord={() => navigate('record')}/><RecordPanel records={data.records} limit={data.recordLimit}/></>}
         {profile && <><div className="pm-ach-profile-cover"><DashboardAvatar name={member.name} src={member.avatar} size={51}/><div><h2>{member.name}</h2><p>{[member.role, member.location].filter(Boolean).join(' · ')}</p></div></div><LatestBadgeCards badges={data.latest} action={<button className={outline} type="button" onClick={() => navigate('overview')}>View achievements</button>}/></>}
-        <p className="pm-ach-foot">PM Circle activity badges recognise participation and platform milestones. Professional certifications are issued separately by their certifying bodies.</p>
+        <p className="pm-ach-foot">PMWaypoint activity badges recognise participation and platform milestones. Professional certifications are issued separately by their certifying bodies.</p>
         {modal && <Modal onClose={() => setModal(null)}><BadgeDetails badge={modal} badges={data.badges}/></Modal>}
     </div></PublicLayout>;
 }

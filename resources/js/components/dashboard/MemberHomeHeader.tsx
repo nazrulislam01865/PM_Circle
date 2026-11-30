@@ -162,7 +162,7 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                 <Link href="/register" className="pm-button pm-member-home-guest-join" aria-label={joinLabel}><span className="pm-guest-join-full" aria-hidden="true">{joinLabel}</span><span className="pm-guest-join-compact" aria-hidden="true">Join free</span></Link>
             </div>}
             <details className="pm-member-home-utility-group" onKeyDown={closeOnEscape} onMouseLeave={closeDropdownOnMouseLeave}>
-                <summary aria-label="More PM Circle links"><Menu aria-hidden="true"/></summary>
+                <summary aria-label="More PMWaypoint links"><Menu aria-hidden="true"/></summary>
                 <div className="pm-member-home-submenu pm-member-home-utility-submenu">
                     <Link href="/dashboard/features/career" onClick={closeDropdown}><BookOpen aria-hidden="true"/>Career Tools</Link>
                     <Link href="/pm-trends" onClick={closeDropdown}><Newspaper aria-hidden="true"/>Trends</Link>

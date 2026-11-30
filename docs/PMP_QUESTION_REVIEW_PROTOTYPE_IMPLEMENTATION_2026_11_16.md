@@ -1,4 +1,4 @@
-# PM Circle | PMP Detailed Question Review and Pre-Submission Dialog
+# PMWaypoint | PMP Detailed Question Review and Pre-Submission Dialog
 
 Date: 2026-11-16
 

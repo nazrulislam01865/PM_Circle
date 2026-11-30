@@ -28,7 +28,7 @@ export default function Show({ member, overview, posts, activeTab, following, is
     const refreshPosts = () => router.reload({ only: ['posts'] });
     const follow = () => !canInteract ? router.visit('/login') : router.visit(`${href}/follow`, { method: following ? 'delete' : 'post', preserveScroll: true });
     return <PublicLayout active="/members" banner={{title: 'Member profile', currentLabel: member.name, parents: [{label: 'Members', href: '/members'}]}}>
-        <Head title={`${member.name} - PM Circle`} />
+        <Head title={`${member.name} - PMWaypoint`} />
         <div className="pm-container pm-page"><div className="pm-profile-page">
             <header className="pm-profile-top-bar">
                 <div className="pm-profile-top-actions ml-auto flex-wrap">

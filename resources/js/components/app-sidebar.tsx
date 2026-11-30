@@ -31,7 +31,7 @@ const footerNavItems: NavItem[] = [
         icon: MessagesSquare,
     },
     {
-        title: 'About PM Circle',
+        title: 'About PMWaypoint',
         href: '/about',
         icon: BookOpen,
     },

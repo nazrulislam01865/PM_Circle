@@ -1,4 +1,4 @@
-# PM Circle: Shared footer — completed visual controls
+# PMWaypoint: Shared footer — completed visual controls
 
 Scope: only the shared footer admin editor, its rendered shared footer, types, validation, styling and relevant tests. No homepage, payment, newsletter-service or database schema changes.
 
@@ -8,7 +8,7 @@ The previous `/admin/footer` editor controlled about text, link lists, social UR
 
 ## Added
 
-- Footer-only name, byline, and uploaded logo. Existing built-in PM Circle mark remains the default; shared header branding is unchanged.
+- Footer-only name, byline, and uploaded logo. Existing built-in PMWaypoint mark remains the default; shared header branding is unchanged.
 - Reusable visibility toggles for brand, about, quick links, support links, socials, email updates, payment badges, and copyright/legal sections. The email entry controls have a separate display toggle.
 - Upload/replace/remove for payment-badge logos; the existing text badge is preserved when no image is set. Payment gateway behavior is untouched.
 - Preview of the full rendered footer, showing unsaved changes.

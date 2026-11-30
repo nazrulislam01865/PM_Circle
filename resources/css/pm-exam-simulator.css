@@ -1,4 +1,4 @@
-/* PMP simulator — scoped to this feature. Shared tokens/typography/buttons come from pm-circle.css. */
+/* PMP simulator — scoped to this feature. Shared tokens/typography/buttons come from pmwaypoint.css. */
 .pm-exam { color:var(--text); background:var(--canvas); font-family:var(--font); font-size:var(--type-body); line-height:var(--type-line-body); }
 .pm-exam-page { min-height:calc(100vh - 80px); padding:var(--space-6) var(--space-8) 64px; }
 .pm-exam h1,.pm-exam h2,.pm-exam h3,.pm-exam p { margin-top:0; }

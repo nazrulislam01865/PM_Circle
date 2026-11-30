@@ -32,7 +32,7 @@ test('Privacy initial draft retains every section, list label and draft notice',
         'Account and profile.', 'Learning and practice.', 'Community and events.',
         'Career and AI tools.', 'Purchases and support.', 'Technical information.',
     ]);
-    assert.match(defaults.description, /How PM Circle handles your information and the choices available to you\./);
+    assert.match(defaults.description, /How PMWaypoint handles your information and the choices available to you\./);
     assert.match(page, /Draft for review · 22 November 2026/);
     assert.match(original, /other members see an anonymous label and authorised moderators can identify the author/);
     assert.match(original, /including retention and any model-training use/);

@@ -36,7 +36,7 @@ final class RecoverDailyChallengeReview extends Command
             return self::FAILURE;
         }
         $id = (int) $responseId;
-        $response = DB::table('scenario_responses')->where('id', $id)->first();
+        $response = DB::table('scenario_responses')->where('id', $id)->whereNull('deleted_at')->first();
         $error = $this->validateResponse($response);
         if ($error !== null) {
             $this->error($error);
@@ -62,7 +62,7 @@ final class RecoverDailyChallengeReview extends Command
         }
         $access->authorize($actor, 'ai.manage_editorial');
         $policy = $settings->get();
-        if (! $policy->enabled || ! $policy->auto_review || ! $settings->isReady()) {
+        if (! $policy->enabled || ! $policy->auto_review || ! $settings->isReviewReady()) {
             $this->error('Automatic Daily Challenge reviews are not enabled or ready.');
             return self::FAILURE;
         }
@@ -76,7 +76,7 @@ final class RecoverDailyChallengeReview extends Command
 
         try {
             DB::transaction(function () use ($id, $actor, $reason, $access): void {
-                $response = DB::table('scenario_responses')->where('id', $id)->lockForUpdate()->first();
+                $response = DB::table('scenario_responses')->where('id', $id)->whereNull('deleted_at')->lockForUpdate()->first();
                 if ($this->validateResponse($response) !== null) {
                     throw new \RuntimeException('REVIEW_CHANGED_OR_INELIGIBLE');
                 }
@@ -124,7 +124,7 @@ final class RecoverDailyChallengeReview extends Command
             return 'The response is not a failed, unscored top-level answer.';
         }
         $scenario = DB::table('scenarios')->where('id', $response->scenario_id)
-            ->where('ai_generated', true)->whereNotNull('daily_slot')
+            ->whereNotNull('daily_slot')
             ->whereIn('status', ['published', 'closed'])->exists();
         if (! $scenario || ! DB::table('users')->where('id', $response->user_id)->exists()) {
             return 'The response does not belong to an accessible AI-generated daily challenge.';

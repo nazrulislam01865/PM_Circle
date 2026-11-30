@@ -2,7 +2,7 @@
 
 ## Scope and behavior
 
-The PM Circle community retains **one optimized base image** at the existing media path; it does **not retain a separate full-resolution upload** after successful processing. JPEG and PNG media are eligible. WebP feed previews remain optional display derivatives (320, 640, 1200 pixels wide). There is no database migration, URL change, extra feed query, additional package, or new externally accessible route.
+The PMWaypoint community retains **one optimized base image** at the existing media path; it does **not retain a separate full-resolution upload** after successful processing. JPEG and PNG media are eligible. WebP feed previews remain optional display derivatives (320, 640, 1200 pixels wide). There is no database migration, URL change, extra feed query, additional package, or new externally accessible route.
 
 The previous default of keeping an unchanged full-resolution original was intentionally removed at the user's request.
 

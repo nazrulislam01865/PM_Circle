@@ -6,7 +6,7 @@ Based on `Archive 4(4).zip` and the four screenshots `ex1.png`–`ex4.png`. No p
 
 ## Exam-start dialog
 
-- Reusable `PmpStartExamDialog` using the installed Radix dialog (focus management, Escape handling, backdrop, accessible title/description) and PM Circle design tokens.
+- Reusable `PmpStartExamDialog` using the installed Radix dialog (focus management, Escape handling, backdrop, accessible title/description) and PMWaypoint design tokens.
 - Initial state: private past-attempt summary, scores, unseen bank coverage, and choice of new-only vs random.
 - Fewer unseen questions than the configured full mock: explicit mixed-set confirmation showing counts, Back, and Start Mixed Set.
 - Entire active bank already issued: 100% progress bar, informational notice, and random-only option.

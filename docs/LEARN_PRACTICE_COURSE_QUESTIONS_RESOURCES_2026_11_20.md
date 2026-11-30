@@ -1,4 +1,4 @@
-# PM Circle — Curriculum-linked course questions, practice and resources (2026-11-20)
+# PMWaypoint — Curriculum-linked course questions, practice and resources (2026-11-20)
 
 ## Scope
 
@@ -8,7 +8,7 @@ Implemented against the user's latest `Archive 5(4).zip`, preserving existing co
 
 1. **Course library** `/admin/learning/courses`: create/edit a course and its curriculum, then open **Questions & resources**.
 2. **Questions & practice** `/admin/learning/courses/{id}/content`: set exact practice size (1–100) and duration (1–240 minutes), enable/disable practice, create/edit/publish/unpublish objective questions and scenario-based MCQs tied to a curriculum section and topic. Questions use A–D options, a deterministic answer key, difficulty, and an explanation.
-3. **Bulk import**: download `PM_Circle_Course_Question_Template.xlsx` (13 headers, blank data), fill correct curriculum section/topic strings and import XLSX or UTF-8 CSV. Optional **Publish imported questions immediately** overrides per-row Publish. Validations include duplicate Question IDs (per course), section/topic membership, options, answer key and row limits. Atomic insertion; no existing questions overwritten. 500 questions and 5 MB per import.
+3. **Bulk import**: download `PMWaypoint_Course_Question_Template.xlsx` (13 headers, blank data), fill correct curriculum section/topic strings and import XLSX or UTF-8 CSV. Optional **Publish imported questions immediately** overrides per-row Publish. Validations include duplicate Question IDs (per course), section/topic membership, options, answer key and row limits. Atomic insertion; no existing questions overwritten. 500 questions and 5 MB per import.
 4. **Resources**: create/edit and publish/unpublish either an HTTPS link or a private PDF/Office document (10 MB max), assigned to a curriculum section. Files are stored on the private Laravel `local` disk. Access is checked on every download.
 5. **Course cover**: removed default-image dropdown. Existing cover preview and custom JPG/PNG/WebP upload remain. A new upload replaces the cover; canceling selection leaves existing data unchanged. Old courses' built-in fallbacks are retained.
 

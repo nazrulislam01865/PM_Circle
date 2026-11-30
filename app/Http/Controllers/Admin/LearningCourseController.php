@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveLearningCourseRequest;
 use App\Models\LearningCourse;
+use App\Services\Learning\CourseAuthoring;
+use Illuminate\Database\UniqueConstraintViolationException;
 use App\Support\Admin\CourseMasterData;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -86,15 +89,18 @@ final class LearningCourseController extends Controller
                 'lessons' => $course->lessons ?? [],
                 'isPublished' => $course->is_published,
                 'certificateEnabled' => $course->certificate_enabled,
+                'practiceEnabled' => $course->practice_enabled,
+                'practiceQuestionCount' => $course->practice_question_count,
+                'practiceDurationMinutes' => $course->practice_duration_minutes,
             ],
         ]);
     }
 
-    public function store(SaveLearningCourseRequest $request): RedirectResponse
+    public function store(SaveLearningCourseRequest $request, CourseAuthoring $authoring): RedirectResponse
     {
-        $data = $this->courseData($request);
+        [$data, $attachments] = $authoring->prepare($request->safe()->except('cover_image'));
         $slug = Str::slug($data['title']);
-        if ($slug === '' || strlen($slug) > 100 || LearningCourse::query()->where('slug', $slug)->exists()) {
+        if ($slug === '' || strlen($slug) > 100 || LearningCourse::withTrashed()->where('slug', $slug)->exists()) {
             throw ValidationException::withMessages(['title' => 'Choose a different course title to create a unique link.']);
         }
 
@@ -103,33 +109,40 @@ final class LearningCourseController extends Controller
             throw ValidationException::withMessages(['cover_image' => 'Could not store the course image. Please retry.']);
         }
         try {
-            $course = LearningCourse::query()->create([
-                ...$data, 'slug' => $slug, 'cover_path' => $cover,
-            ]);
+            $course = DB::transaction(function () use ($data, $attachments, $slug, $cover, $authoring): LearningCourse {
+                $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'cover_path' => $cover]);
+                $authoring->attach($course, $attachments);
+                return $course;
+            });
         } catch (Throwable $exception) {
             if ($cover) {
                 Storage::disk('public')->delete($cover);
             }
+            if ($exception instanceof UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['title' => 'A course with this link already exists. Choose a different title.']);
+            }
             throw $exception;
         }
 
-        return redirect()->route('admin.learning-courses.content', $course)->with('status', 'Course created. Manage practice questions and lesson resources here.');
+        return redirect()->route('admin.learning-courses.content', $course)->with('status', 'Course created. Review your questions and resources here.');
     }
 
-    public function update(SaveLearningCourseRequest $request, LearningCourse $course): RedirectResponse
+    public function update(SaveLearningCourseRequest $request, LearningCourse $course, CourseAuthoring $authoring): RedirectResponse
     {
-        $data = $this->courseData($request);
+        $data = $request->safe()->except('cover_image');
         $cover = $request->file('cover_image')?->store('learning/course-covers', 'public');
         if ($request->hasFile('cover_image') && ! $cover) {
             throw ValidationException::withMessages(['cover_image' => 'Could not store the course image. Please retry.']);
         }
         $previousCover = null;
         try {
-            DB::transaction(function () use ($course, $data, $cover, &$previousCover): void {
+            DB::transaction(function () use ($course, $data, $cover, &$previousCover, $authoring): void {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
                 $previousCover = $locked->cover_path;
+                [$data, $attachments] = $authoring->prepare($data, $locked->lessons ?? []);
                 $this->ensureContentReferences($locked, $data);
                 $locked->update([...$data, ...($cover ? ['cover_path' => $cover] : [])]);
+                $authoring->attach($locked, $attachments);
             });
         } catch (Throwable $exception) {
             if ($cover) {
@@ -142,22 +155,6 @@ final class LearningCourseController extends Controller
         }
 
         return redirect()->route('admin.learning-courses.content', $course)->with('status', 'Course updated successfully.');
-    }
-
-    private function courseData(SaveLearningCourseRequest $request): array
-    {
-        $data = $request->safe()->except('cover_image');
-        $existing = collect($request->route('course')?->lessons ?? [])->pluck('uid')->filter()->all();
-        foreach ($data['lessons'] as &$lesson) {
-            if (! in_array($lesson['uid'] ?? null, $existing, true)) {
-                $lesson['uid'] = (string) Str::uuid();
-            }
-        }
-        unset($lesson);
-        if (isset($data['presentation'])) {
-            $data['presentation'] = array_replace(['tags' => [], 'faq' => [], 'practice_examples' => []], $data['presentation']);
-        }
-        return $data;
     }
 
     private function ensureContentReferences(LearningCourse $course, array $data): void
@@ -182,6 +179,9 @@ final class LearningCourseController extends Controller
         $oldLessons = collect($course->lessons ?? [])->keyBy('uid');
         foreach ($data['lessons'] as $lesson) {
             $previous = $oldLessons->get($lesson['uid']);
+            if ($previous && count($previous['reading_sections'] ?? []) > count($lesson['reading_sections'] ?? []) && $course->questions()->where('lesson_uid', $lesson['uid'])->where('revisit_section_order', '>', count($lesson['reading_sections'] ?? []))->exists()) {
+                throw ValidationException::withMessages(['lessons' => 'Reassign knowledge-check revisit links before removing reading sections.']);
+            }
             if ($previous && (($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null) || ($previous['topic_title'] ?? null) !== ($lesson['topic_title'] ?? null)) && $course->questions()->where('lesson_uid', $lesson['uid'])->exists()) {
                 throw ValidationException::withMessages(['lessons' => 'Reassign lesson questions before changing this lesson’s section or topic.']);
             }
@@ -194,8 +194,39 @@ final class LearningCourseController extends Controller
 
     public function toggle(LearningCourse $course): RedirectResponse
     {
-        $course->update(['is_published' => ! $course->is_published]);
+        $published = DB::transaction(function () use ($course): bool {
+            $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->is_published) {
+                $choices = CourseMasterData::values();
+                if (! in_array($locked->category, $choices['course_category'], true)) {
+                    throw ValidationException::withMessages(['course' => 'Choose an active category in the course editor before publishing.']);
+                }
+                if (! in_array($locked->access_tier, array_intersect($choices['course_access'], ['free', 'paid', 'pro']), true)) {
+                    throw ValidationException::withMessages(['course' => 'Choose an active membership access option in the course editor before publishing.']);
+                }
+            }
+            $locked->update(['is_published' => ! $locked->is_published]);
+            return $locked->is_published;
+        });
 
-        return back()->with('status', $course->is_published ? 'Course published.' : 'Course moved to draft.');
+        return back()->with('status', $published ? 'Course published.' : 'Course moved to draft.');
+    }
+
+    public function destroy(Request $request, LearningCourse $course): RedirectResponse|JsonResponse
+    {
+        abort_unless($request->user()?->is_admin, 403);
+        $request->validate(['confirmation' => ['required', 'string', 'in:DELETE']]);
+        DB::transaction(function () use ($request, $course): void {
+            $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            $locked->update(['is_published' => false]);
+            $locked->delete();
+            DB::table('activity_audit_events')->insert([
+                'actor_id' => $request->user()->id, 'member_id' => $request->user()->id,
+                'event' => 'course_deleted', 'subject_id' => $locked->id, 'occurred_at' => now(),
+            ]);
+        });
+        $request->session()->forget('course_import_drafts.'.$course->id);
+        $request->session()->flash('status', 'Course deleted. Learner records have been retained.');
+        return $request->expectsJson() ? response()->json(['deleted' => true]) : redirect()->route('admin.learning-courses.index');
     }
 }

@@ -1,4 +1,4 @@
-# PM Circle Activity Log - PostgreSQL UNION type fix (18 November 2026)
+# PMWaypoint Activity Log - PostgreSQL UNION type fix (18 November 2026)
 
 ## Reported error
 

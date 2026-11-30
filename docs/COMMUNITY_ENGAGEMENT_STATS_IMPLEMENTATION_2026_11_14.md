@@ -1,4 +1,4 @@
-# PM Circle - Community Engagement Optimization (2026-11-14)
+# PMWaypoint - Community Engagement Optimization (2026-11-14)
 
 ## Scope and guarantees
 

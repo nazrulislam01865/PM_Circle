@@ -1,11 +1,11 @@
-# PM Circle — Member Design Alignment (5 November 2026)
+# PMWaypoint — Member Design Alignment (5 November 2026)
 
 ## Source of truth
 
 - Updated project: `Archive 2(5).zip` supplied by the project owner.
 - Profile prototypes bundled in `pmDoc/p1.png` (Edit profile), `pmDoc/p2.png` (Resume & imports), `pmDoc/p3.png` (Overview).
 - Dashboard and learning references: user-supplied `pro1.png` through `pro5.png` plus current rendered screenshots.
-- Existing shared PM Circle layout, design tokens and approved blue brand.
+- Existing shared PMWaypoint layout, design tokens and approved blue brand.
 
 ## Root causes and corrections
 

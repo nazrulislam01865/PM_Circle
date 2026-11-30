@@ -58,7 +58,7 @@ test('all authored CSS typography and color literals consume centrally managed v
 });
 
 test('shared text controls do not resize native checkbox and radio inputs', () => {
-    for (const file of ['pm-circle.css','pm-ui-guideline.css']) {
+    for (const file of ['pmwaypoint.css','pm-ui-guideline.css']) {
         const css=read(`resources/css/${file}`);
         assert.match(css, /\.pm-field input:not\(\[type="checkbox"\], \[type="radio"\]/);
         assert.doesNotMatch(css, /\.pm-field input,\s*\.pm-field select/);

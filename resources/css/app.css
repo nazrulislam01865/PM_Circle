@@ -4,7 +4,7 @@
 @import './pm-design-tokens.css';
 @import './pm-modal-layer.css';
 @import './pm-dropdown.css';
-@import './pm-circle.css';
+@import './pmwaypoint.css';
 @import './pm-prototype.css';
 @import './pm-home.css';
 @import './pm-home-ai.css';
@@ -211,3 +211,6 @@
 @import './pm-public-page-banner.css';
 
 @import "./pm-member-breadcrumb.css";
+
+/* Shared uploaded brand artwork overrides legacy square-icon layouts. */
+@import './pm-branding.css';

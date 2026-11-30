@@ -1,5 +1,9 @@
-PM Circle - 30 November release
+PMWaypoint - 30 November release
 
 Overlay into your existing local Git project. Preserve .env, .git and all persistent storage. Do not deploy the ZIP directly to production. See docs/profile-reward-release-verification.md for verification and deployment prerequisites.
 
 Reward typography in the supplied source and compiled CSS is already corrected. Updated lifecycle regression assertions and added a build verifier. No business logic or unrelated runtime code changed. Rebuild locally before uploading. Three new migrations require review and production backup; no demo seeding.
+
+Daily Challenge admin layout correction: see docs/DAILY_CHALLENGE_ADMIN_LAYOUT_CORRECTION_2026_11_30.md. This correction adds no migrations. Stale public/build assets are excluded; rebuild using a supported Node version before deployment.
+
+Daily Challenge template/AI Workspace update: see docs/DAILY_CHALLENGE_TEMPLATE_AI_WORKSPACE_2026_11_30.md. Rebuild frontend and restart queues; no new migration. Full runtime integration and build must be verified locally.

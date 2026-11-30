@@ -1,4 +1,4 @@
-# PM Circle — Daily Challenge AI (GPT-5-nano)
+# PMWaypoint — Daily Challenge AI (GPT-5-nano)
 
 ## Functional scope
 
@@ -10,7 +10,7 @@
 - AI review is free to members. Only top-level responses to published AI daily challenges are evaluated; nested community replies are not. A **10-point rubric** is stored with the scenario, evaluated per criterion, validated and summed on the server. Zero remains a valid score.
 - The scenario and response UI reuse existing pages. Feedback appears asynchronously, and the submitting member's page polls its current response list for a limited period.
 
-## Deployment sequence (on the PM Circle server)
+## Deployment sequence (on the PMWaypoint server)
 
 1. Deploy source code, keep the dedicated API key server-side. Obtain a *separate* restricted OpenAI project API key for this feature. The key needs `/v1/responses` **Write**, `/v1/moderations` **Write** (both prompt and result undergo moderation), and optionally `/v1/models` **Read**. No Agent/Assistant, file, fine-tuning or administration permissions are required.
 2. Configure `.env` (examples only, never commit actual secrets):

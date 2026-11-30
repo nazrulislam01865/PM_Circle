@@ -1,4 +1,4 @@
-# PM Circle - member/public layout and sidebar/footer separation (2026-11-23)
+# PMWaypoint - member/public layout and sidebar/footer separation (2026-11-23)
 
 ## Root cause
 

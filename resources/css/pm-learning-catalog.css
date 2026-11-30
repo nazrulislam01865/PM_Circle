@@ -166,7 +166,7 @@
 /* Shared public/demo catalog access states; keep existing catalog components intact. */
 .pm-learning-catalog-public { width: 100%; max-width: none; padding: 0; }
 .pm-learning-catalog-public .pm-course-catalog { min-height: calc(100vh - 82px); }
-/* Typography inherits shared PM Circle tokens from pm-circle.css.
+/* Typography inherits shared PMWaypoint tokens from pmwaypoint.css.
    Content can wrap naturally as cards narrow, avoiding clipped controls. */
 .pm-course-catalog .pm-catalog-tabs button,
 .pm-course-catalog .pm-catalog-filter-title,

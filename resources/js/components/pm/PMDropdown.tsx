@@ -1,8 +1,8 @@
 import * as Select from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
-/** Shared PM Circle single-select control. Options can be supplied by Admin Master Data. */
-const CLEAR_VALUE = '__pm_circle_dropdown_clear_selection__';
+/** Shared PMWaypoint single-select control. Options can be supplied by Admin Master Data. */
+const CLEAR_VALUE = '__pmwaypoint_dropdown_clear_selection__';
 export type PMDropdownOption = {
     value: string;
     label: string;

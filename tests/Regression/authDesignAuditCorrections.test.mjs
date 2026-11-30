@@ -28,9 +28,9 @@ test('password confirmation, passkey confirmation, and both MFA modes reuse defa
     assert.doesNotMatch(shared, /text-red-|semantic\s*=/);
     assert.match(shared, /return message \?/);
     assert.match(shared, /\) : null;/);
-    assert.match(css('pm-circle'), /\.pm-validation-error\s*\{\s*color: var\(--red\); font: var\(--regular\) var\(--text-ui\)\/var\(--line-body\) var\(--font-ui\)/);
+    assert.match(css('pmwaypoint'), /\.pm-validation-error\s*\{\s*color: var\(--red\); font: var\(--regular\) var\(--text-ui\)\/var\(--line-body\) var\(--font-ui\)/);
     assert.match(css('pm-design-tokens'), /--red: var\(--pm-guide-error\)/);
-    assert.match(css('app'), /@import '\.\/pm-circle\.css'/);
+    assert.match(css('app'), /@import '\.\/pmwaypoint\.css'/);
     assert.match(page('confirm-password'), /<InputError message=\{errors\.password\}/);
     assert.match(component('passkey-verify'), /<InputError message=\{error\}/);
     assert.match(page('two-factor-challenge'), /<InputError\s+message=\{errors\.recovery_code\}/);
@@ -44,11 +44,18 @@ test('legacy registration remains inactive and inherits shared validation withou
     assert.equal((page('register').match(/<InputError\b/g) || []).length, 4);
 });
 
-test('admin login descriptive copy uses the body role while metadata remains compact', () => {
-    const source = css('pm-admin');
-    assert.match(page('admin-login'), /className="pm-admin-login-description"/);
-    assert.match(source, /\.pm-admin-login-description\{color:var\(--muted\);font-size:var\(--text-body\);line-height:var\(--line-body\)\}/);
-    assert.match(source, /\.pm-admin-login-security,\.pm-admin-login-back\{[^}]*font-size:var\(--text-sm\)/);
-    assert.match(css('pm-design-tokens'), /--text-body: 1rem;/);
-    assert.match(page('admin-login'), /form\.post\('\/admin\/login'/);
+test('admin login reuses the member auth card, form fields and controls', () => {
+    const source = page('admin-login');
+    const member = page('login');
+    for (const className of ['pm-auth-card', 'pm-auth-intro', 'pm-password-wrap', 'pm-auth-submit', 'pm-auth-note', 'pm-auth-footnote']) {
+        assert.ok(source.includes(className), `Missing shared ${className}`);
+        assert.ok(member.includes(className), `Missing member ${className}`);
+    }
+    assert.match(source, /pm-auth-shell/);
+    assert.match(source, /className="pm-auth-main"/);
+    assert.equal((source.match(/<FormField\b/g) || []).length, 2);
+    assert.match(source, /<ActionButton type="submit"/);
+    assert.match(source, /form\.post\('\/admin\/login'/);
+    assert.match(source, /aria-describedby=\{form\.errors\.password/);
+    assert.doesNotMatch(css('pm-admin'), /\.pm-admin-login-card\b/);
 });

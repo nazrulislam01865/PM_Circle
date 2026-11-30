@@ -20,7 +20,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
     return <div className="pm-dash-header-controls">
         {onMenu && <button type="button" onClick={onMenu} className="pm-dash-mobile-menu" aria-label="Open dashboard navigation"><Menu size={23}/></button>}
         <form className={`pm-site-member-search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submit}>
-            <button ref={searchButton} type="button" aria-label="Search PM Circle" aria-expanded={searchOpen} aria-controls="pm-member-search-input"
+            <button ref={searchButton} type="button" aria-label="Search PMWaypoint" aria-expanded={searchOpen} aria-controls="pm-member-search-input"
                 onClick={() => { setSearchOpen(value => !value); if (!searchOpen) requestAnimationFrame(() => searchInput.current?.focus()); }}><Search size={21} aria-hidden="true"/></button>
             <input id="pm-member-search-input" ref={searchInput} aria-label="Search lessons, questions, people, or topics"
                 placeholder={learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}

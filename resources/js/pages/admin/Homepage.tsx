@@ -27,7 +27,7 @@ function editorField(field: string, section: HomepageSection): EditorField {
 const owners: Partial<Record<HomepageSection, {text:string; href:string}>> = {
     courses:{text:'Course titles, images, levels and publication are managed in Courses.',href:'/admin/learning/courses'},
     events:{text:'Event details, dates and publication are managed in Events.',href:'/admin/events'},
-    scenario:{text:'Daily Challenge publishing takes priority over the optional featured scenario.',href:'/admin/ai/daily-challenge'},
+    scenario:{text:'Daily Challenge publishing takes priority over the optional featured scenario.',href:'/admin/ai/daily-challenge/workspace?section=setup'},
 };
 export default function Homepage({ configured, content, defaults, version, options, selectedSection }: Props) {
     const [selected, setSelected] = useState(selectedSection);

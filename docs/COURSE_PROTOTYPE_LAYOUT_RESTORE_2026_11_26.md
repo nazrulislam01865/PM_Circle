@@ -1,6 +1,6 @@
 # Course catalog and detail prototype restoration
 
-Source: Archive 2(5).zip and PM Circle Design Guidelines supplied on 2026-11-26. The latest user request supersedes the previous requirement to show a full-width banner on individual course details.
+Source: Archive 2(5).zip and PMWaypoint Design Guidelines supplied on 2026-11-26. The latest user request supersedes the previous requirement to show a full-width banner on individual course details.
 
 - Shared catalog: four cards per page and four columns on sufficiently wide content rails, reducing columns on narrow rails. Removed course-count header, sample-data notice and course-development note. Illustrative metrics remain explicitly labelled within each card rather than represented as actual learner feedback.
 - Catalog and enrolled-course practice: reuse AdminChoice and existing Radix Select styling; filter values, pagination reset, and practice scope/topic request payloads remain unchanged. Practice selectors use nonempty UI option values and map the all option back to the original empty state.

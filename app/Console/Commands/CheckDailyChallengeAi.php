@@ -51,7 +51,7 @@ final class CheckDailyChallengeAi extends Command
         foreach ($failed as $draft) {
             $this->line(sprintf('  #%d %s attempts=%d', $draft->id, $draft->slot_key, $draft->generation_attempts));
         }
-        $this->line('Unscored failed member responses: '.DB::table('scenario_responses')
+        $this->line('Unscored failed member responses: '.DB::table('scenario_responses')->whereNull('deleted_at')
             ->where('ai_review_status', 'failed')->whereNull('ai_score')->count());
 
         if (! $this->option('probe')) {

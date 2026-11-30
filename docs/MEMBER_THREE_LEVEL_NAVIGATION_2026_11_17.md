@@ -1,4 +1,4 @@
-# PM Circle — Authenticated Three-Level Navigation
+# PMWaypoint — Authenticated Three-Level Navigation
 
 ## Scope
 

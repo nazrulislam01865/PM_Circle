@@ -10,12 +10,12 @@ const routes = readFileSync('routes/web.php', 'utf8');
 const data = readFileSync('app/Domain/Learning/Queries/DemoCourseCatalog.php', 'utf8');
 
 test('public and member Browse courses share the prototype; other member tabs remain available', () => {
-    assert.match(catalog, /legacyTab \? <LegacyCatalog key=\{tab\} \{\.\.\.props\} \/> : <PublicCourseCatalog courses=\{props\.courses\} memberView=\{memberView\} settings=\{props\.catalogSettings!\} \/>/);
+    assert.match(catalog, /legacyTab \? <LegacyCatalog key=\{tab\} \{\.\.\.props\} \/> : <PublicCourseCatalog courses=\{props\.courses\} memberView=\{memberView\} isMember=\{props\.isMember\} settings=\{props\.catalogSettings!\} \/>/);
     for (const tab of ['paths', 'practice', 'exams']) assert.ok(catalog.includes(`tab === '${tab}'`));
     assert.match(readFileSync('app/Http/Controllers/Learning/LearningController.php', 'utf8'), /\$request->query\('tab'\) === 'my-learning'/);
     assert.match(catalog, /router\.visit\(`\$\{catalogRoot\}\?tab=courses`\)/);
     assert.match(publicPage, /<PublicLayout siteLayout homePrototype guideLayout homeOfferLabel=/);
-    assert.match(publicPage, /<Head title=\{`\$\{settings.title\} \| PM Circle`\}/);
+    assert.match(publicPage, /<Head title=\{`\$\{settings.title\} \| PMWaypoint`\}/);
     assert.match(publicPage, /settings.starting_title/);
     assert.doesNotMatch(publicPage, /How we develop our courses/);
     assert.doesNotMatch(css, /pm-learn-v3-course-note/);

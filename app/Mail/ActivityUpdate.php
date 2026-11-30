@@ -12,7 +12,7 @@ final class ActivityUpdate extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: count($this->items) === 1 ? 'PM Circle activity update' : 'PM Circle activity digest');
+        return new Envelope(subject: count($this->items) === 1 ? 'PMWaypoint activity update' : 'PMWaypoint activity digest');
     }
 
     public function content(): Content

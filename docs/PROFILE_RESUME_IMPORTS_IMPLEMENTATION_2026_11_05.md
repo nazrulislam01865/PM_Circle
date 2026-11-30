@@ -1,4 +1,4 @@
-# PM Circle — My profile / Resume & imports implementation
+# PMWaypoint — My profile / Resume & imports implementation
 
 ## Scope
 

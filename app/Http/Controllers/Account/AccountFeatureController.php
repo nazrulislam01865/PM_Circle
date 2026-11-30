@@ -61,7 +61,7 @@ final class AccountFeatureController extends Controller
                 'publicPosts' => $user->posts()->where('status', 'published')->where('visibility', 'public')->count(),
                 'savedPosts' => DB::table('post_saves')->where('user_id', $user->id)->count(),
                 'replies' => DB::table('comments')->where('author_id', $user->id)->whereNull('deleted_at')->count(),
-                'scenarioResponses' => DB::table('scenario_responses')->where('user_id', $user->id)->count(),
+                'scenarioResponses' => \App\Models\ScenarioResponse::query()->where(fn ($branch) => $branch->whereNull('parent_id')->orWhereHas('parent'))->where('user_id', $user->id)->count(),
                 'completedActivities' => DB::table('learning_activity_completions')->where('user_id', $user->id)->count(),
                 'profileViews' => ['last30' => (int) ($profileViews->last_30 ?? 0), 'thisWeek' => (int) ($profileViews->this_week ?? 0)],
             ]);

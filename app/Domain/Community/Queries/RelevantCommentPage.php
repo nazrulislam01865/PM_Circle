@@ -37,7 +37,7 @@ final class RelevantCommentPage
             $expired = true;
         }
         if (! isset($ids)) {
-            $ranking = Comment::query()->visible()->where('comments.post_id', $post->id)->whereNull('comments.parent_id')->select('comments.id');
+            $ranking = Comment::query()->threadRoots()->where('comments.post_id', $post->id)->select('comments.id');
             if (EngagementStats::commentReadsEnabled()) {
                 $ranking->leftJoin('comment_engagement_stats as rank_stats', 'rank_stats.comment_id', '=', 'comments.id')
                     ->selectRaw('COALESCE(rank_stats.reactions_count, (SELECT COUNT(*) FROM comment_likes WHERE comment_likes.comment_id = comments.id)) AS likes_count');

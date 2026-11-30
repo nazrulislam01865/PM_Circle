@@ -20,7 +20,7 @@ final class LearningOverview
         return [
             'plan' => $this->plans->dashboardCode($user),
             'member' => ['name' => $user->name, 'role' => $user->profile?->role, 'completion' => 0],
-            'isDemo' => app()->environment(['local','testing']) && config('pm-circle.demo_content_enabled'),
+            'isDemo' => app()->environment(['local','testing']) && config('pmwaypoint.demo_content_enabled'),
         ];
     }
 

@@ -1,4 +1,4 @@
-# PM Circle PMP Question Tutor: follow-up quality, tokens and performance
+# PMWaypoint PMP Question Tutor: follow-up quality, tokens and performance
 
 Scope: PMP completed-question chat only (`pmp_explain`, `pmp_followup`). No changes to scoring, answer keys, other AI features, payments, or subscription prices.
 
@@ -7,7 +7,7 @@ Scope: PMP completed-question chat only (`pmp_explain`, `pmp_followup`). No chan
 - Response relevance: backend puts the single completed question in a reference-data turn, then up to six bounded recent member/assistant turns, and finally the **latest member message**. Prior assistant `nextStep` is retained in the conversational context to resolve questions such as “What is the purpose of this?” The versioned tutor prompts now require answering the latest question directly rather than repeating option rationales. Assistant `nextStep` may be `null` when no relevant study suggestion exists.
 - Latency: GPT-5 nano PMP requests use `reasoning.effort=minimal` by default, `text.verbosity=low`, and output caps of 1,200 (initial) and 1,000 (follow-up) tokens. Cached recent history is trimmed to six messages (700 characters per turn). These settings can improve latency but **no live latency benchmark** was run in this delivery.
 - Token allocation: PMP chat policies have a `max_cycle_tokens` allowance, with optional per-user override. The member chat shows allocated, used, reserved and remaining **actual OpenAI provider tokens** for the member's subscription cycle. Provider usage includes input plus output tokens, where output includes hidden reasoning; cached input is already part of input. A completed response displays its own input/output tokens.
-- Financial separation: PMP token allocations are **not** PM Circle credits and **not** the OpenAI API project spending cap. Credit pricing may remain at zero for local testing. Existing global USD budget and chat-count policies remain active.
+- Financial separation: PMP token allocations are **not** PMWaypoint credits and **not** the OpenAI API project spending cap. Credit pricing may remain at zero for local testing. Existing global USD budget and chat-count policies remain active.
 - Safety: server checks member ownership, Plus/Pro entitlement and completed exam status; only the selected question is loaded server-side. Input length, schema validation, model allowlist, per-minute, daily, per-question and concurrent limits remain enforced. Messages are stored encrypted; API keys remain server-side. The no-moderation-endpoint testing mode has lower content classification coverage than enabling external moderation.
 
 ## Database impact

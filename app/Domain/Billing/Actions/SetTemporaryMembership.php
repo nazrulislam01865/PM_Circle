@@ -13,16 +13,16 @@ final class SetTemporaryMembership
     public static function enabled(): bool
     {
         return (app()->environment(['local', 'testing'])
-                && (bool) config('pm-circle.temporary_paid_access_enabled', false))
-            || (bool) config('pm-circle.self_service_complimentary_access_enabled', false);
+                && (bool) config('pmwaypoint.temporary_paid_access_enabled', false))
+            || (bool) config('pmwaypoint.self_service_complimentary_access_enabled', false);
     }
 
     /** Demo switching is independent from the permission to grant signup access. */
     public static function switchingEnabled(): bool
     {
         return (app()->environment(['local', 'testing'])
-                && (bool) config('pm-circle.temporary_paid_access_enabled', false))
-            || (self::enabled() && (bool) config('pm-circle.self_service_complimentary_switching_enabled', false));
+                && (bool) config('pmwaypoint.temporary_paid_access_enabled', false))
+            || (self::enabled() && (bool) config('pmwaypoint.self_service_complimentary_switching_enabled', false));
     }
 
     public function execute(User $user, string $code, ?int $months = null, bool $signup = false): void

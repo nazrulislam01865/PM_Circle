@@ -1,10 +1,10 @@
-# PM Circle — implementation status (29 October 2026)
+# PMWaypoint — implementation status (29 October 2026)
 
-Reference: `PM_Circle_Full_SRS_v1.0`, proposal baseline. Screenshots are design references. The design change explicitly approved in conversation is BLUE brand styling across all pages rather than green onboarding.
+Reference: `PMWaypoint_Full_SRS_v1.0`, proposal baseline. Screenshots are design references. The design change explicitly approved in conversation is BLUE brand styling across all pages rather than green onboarding.
 
 ## Implemented in this delivery
 
-- Centralized blue PM Circle design tokens and shared React UI (`resources/css/pm-circle.css`, `resources/js/components/pm`, `resources/js/layouts/pm`). Responsive homepage, community feed, post discussion, scenario, login and 3-step onboarding; starter reset and verification screens inherit the new blue layout.
+- Centralized blue PMWaypoint design tokens and shared React UI (`resources/css/pmwaypoint.css`, `resources/js/components/pm`, `resources/js/layouts/pm`). Responsive homepage, community feed, post discussion, scenario, login and 3-step onboarding; starter reset and verification screens inherit the new blue layout.
 - Existing Laravel 13 + Inertia 3 + React 19 + TypeScript + Tailwind 4 + shadcn components are preserved. No independent frontend service or API introduced.
 - Fortify account registration and email verification retained; 8-character password minimum, normalized email, required/versioned legal acknowledgement, account profile creation. Terms/privacy *text is a placeholder*; counsel-approved text required before real registration launch. Production registration is disabled by default until `PMC_LEGAL_DOCUMENTS_PUBLISHED=true` is explicitly configured after replacing those pages.
 - Step 2 profile/experience/optional certifications and private quarantined resume upload; step 3 configurable plan catalog with Free activation only. Resume scanning and paid gateway are **not implemented**; quarantined files MUST NOT be processed or exposed and paid entitlements are never activated without payment validation.

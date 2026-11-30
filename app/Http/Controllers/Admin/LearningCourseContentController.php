@@ -53,7 +53,7 @@ final class LearningCourseContentController extends Controller
         $query->when($lessonFilter, fn ($q) => $q->where('lesson_uid', $lessonFilter));
         $questions = $query->orderByDesc('id')->paginate(15, [
             'id', 'code', 'section_title', 'topic_title', 'kind', 'difficulty', 'prompt',
-            'options', 'correct_option', 'explanation', 'is_published', 'lesson_uid', 'scenario_text', 'scenario_video_url',
+            'options', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order', 'is_published', 'lesson_uid', 'scenario_text', 'scenario_video_url',
         ], 'page')->withQueryString();
         $resources = LearningCourseResource::query()->where('course_id', $course->id)
             ->when($lessonFilter, fn ($query) => $query->where('lesson_uid', $lessonFilter))
@@ -68,7 +68,7 @@ final class LearningCourseContentController extends Controller
         return Inertia::render('admin/LearningCourseContent', [
             'course' => [
                 'id' => $course->id, 'slug' => $course->slug, 'title' => $course->title,
-                'outline' => $course->outline ?? [], 'lessons' => collect($course->lessons ?? [])->map(fn ($lesson) => collect($lesson)->only(['uid', 'title', 'section_title', 'topic_title'])->all())->values()->all(), 'practiceEnabled' => $course->practice_enabled,
+                'outline' => $course->outline ?? [], 'lessons' => collect($course->lessons ?? [])->map(fn ($lesson) => [...collect($lesson)->only(['uid', 'title', 'section_title', 'topic_title'])->all(), 'reading_sections' => array_map(fn ($part) => ['heading' => $part['heading']], $lesson['reading_sections'] ?? [])])->values()->all(), 'practiceEnabled' => $course->practice_enabled,
                 'practiceQuestionCount' => $course->practice_question_count,
                 'practiceDurationMinutes' => $course->practice_duration_minutes,
             ],
@@ -133,6 +133,9 @@ final class LearningCourseContentController extends Controller
                 throw ValidationException::withMessages(['lesson_uid' => 'Choose a saved lesson in the selected section and topic.']);
             }
         }
+        if (! empty($data['revisit_section_order']) && $data['revisit_section_order'] > count($lesson['reading_sections'] ?? [])) {
+            throw ValidationException::withMessages(['revisit_section_order' => 'Choose an existing reading section of the selected lesson.']);
+        }
         $section = collect($course->outline ?? [])->firstWhere('title', $data['section_title']);
         if (! in_array($data['topic_title'], $section['topics'] ?? [], true)) {
             throw ValidationException::withMessages(['topic_title' => 'The curriculum changed. Reload and select the topic.']);
@@ -159,7 +162,7 @@ final class LearningCourseContentController extends Controller
 
     public function template(): BinaryFileResponse
     {
-        return response()->download(resource_path('templates/learning-course-questions.xlsx'), 'PM_Circle_Course_Question_Template.xlsx');
+        return response()->download(resource_path('templates/learning-course-questions.xlsx'), 'PMWaypoint_Course_Question_Template.xlsx');
     }
 
     public function lessonQuestionTemplate(): \Symfony\Component\HttpFoundation\StreamedResponse
@@ -168,7 +171,7 @@ final class LearningCourseContentController extends Controller
             $out = fopen('php://output', 'wb');
             fputcsv($out, CourseQuestionImporter::LESSON_HEADERS, ',', '"', '');
             fclose($out);
-        }, 'PM_Circle_Lesson_Question_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'PMWaypoint_Lesson_Question_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function resource(SaveLearningCourseResourceRequest $request, LearningCourse $course): RedirectResponse

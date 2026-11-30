@@ -1,4 +1,4 @@
-# PM Circle — Exam countdown progress and shared footer (16 November 2026)
+# PMWaypoint — Exam countdown progress and shared footer (16 November 2026)
 
 ## Root cause
 

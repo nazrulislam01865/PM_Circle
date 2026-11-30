@@ -21,8 +21,8 @@ final class MembershipValidityTest extends TestCase
         parent::setUp();
         $this->withoutVite();
         $this->seed(PlanSeeder::class);
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
-        config()->set('pm-circle.self_service_complimentary_access_enabled', false);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.self_service_complimentary_access_enabled', false);
     }
 
     public function test_signup_stores_the_selected_duration_and_retries_do_not_extend_it(): void
@@ -133,9 +133,9 @@ final class MembershipValidityTest extends TestCase
 
     public function test_signup_access_does_not_automatically_allow_post_signup_demo_switching(): void
     {
-        config()->set('pm-circle.temporary_paid_access_enabled', false);
-        config()->set('pm-circle.self_service_complimentary_access_enabled', true);
-        config()->set('pm-circle.self_service_complimentary_switching_enabled', false);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', false);
+        config()->set('pmwaypoint.self_service_complimentary_access_enabled', true);
+        config()->set('pmwaypoint.self_service_complimentary_switching_enabled', false);
         $member = User::factory()->create(['onboarding_step' => 2]);
         $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect(route('dashboard'));
         $before = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');

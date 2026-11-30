@@ -1,4 +1,4 @@
-# PM Circle — Admin-managed reaction catalog (2026-11-20)
+# PMWaypoint — Admin-managed reaction catalog (2026-11-20)
 
 ## Scope
 

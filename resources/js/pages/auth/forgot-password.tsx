@@ -14,7 +14,7 @@ export default function ForgotPassword({ status, resetLinkMinutes }: { status?: 
     }
 
     return (
-        <AuthPageFrame headerPrompt="New to PM Circle?" headerLinkHref="/register" headerLinkLabel="Join free">
+        <AuthPageFrame headerPrompt="New to PMWaypoint?" headerLinkHref="/register" headerLinkLabel="Join free">
             <Head title="Forgot password" />
             <section className="pm-auth-card pm-password-reset-card">
                 <div className="pm-auth-intro">

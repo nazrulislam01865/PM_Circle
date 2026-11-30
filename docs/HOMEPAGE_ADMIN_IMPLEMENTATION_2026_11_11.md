@@ -1,4 +1,4 @@
-# PM Circle — Homepage administration
+# PMWaypoint — Homepage administration
 
 ## Implemented scope
 
@@ -31,4 +31,4 @@ Review layout at desktop/tablet/mobile; verify permissions for guest, regular me
 
 ### Filament note
 
-This specific archive has no Filament dependency or existing panel provider. To avoid introducing an unverified new package and redesigning unrelated screens, the first admin area uses the **already installed Laravel + Inertia + React** stack and the existing PM Circle tokens. If a Filament panel is subsequently installed and approved, these admin controls can be ported to Filament resources without changing the homepage content contract or security rules.
+This specific archive has no Filament dependency or existing panel provider. To avoid introducing an unverified new package and redesigning unrelated screens, the first admin area uses the **already installed Laravel + Inertia + React** stack and the existing PMWaypoint tokens. If a Filament panel is subsequently installed and approved, these admin controls can be ported to Filament resources without changing the homepage content contract or security rules.

@@ -24,7 +24,7 @@ function SampleAiRegistrationPrompt({ metadata }: { metadata: string }) {
         {open && <div id={panelId} className="pm-review-ai-chat">
             <header className="pm-review-ai-chat-header">
                 <div><h3><Sparkles size={17} aria-hidden="true"/> PMP Question Tutor</h3>
-                    <p>Register to access AI tutoring through an eligible PM Circle membership.</p></div>
+                    <p>Register to access AI tutoring through an eligible PMWaypoint membership.</p></div>
             </header>
             <p className="pm-review-ai-notice">AI chat is available with an eligible Plus or Pro membership. Create an account or sign in to continue.</p>
             <div className="pm-pmp-sample-actions">

@@ -1,15 +1,19 @@
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link, router } from '@inertiajs/react';
-import { Bookmark, ClipboardCheck, Clock3, Layers3, LockKeyhole, Share2 } from 'lucide-react';
+import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Share2, Star, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview } from '@/types/learning';
 import { courseDetailLabels, isExamCourse, isPmp } from './courseDetailLabels';
+import { courseTopicHref } from './courseCatalogSearch';
 
 export type CourseDetailTab = 'overview' | 'curriculum' | 'practice' | 'reviews' | 'questions' | 'resources';
-const tabs: { key: CourseDetailTab; label: string }[] = [
-    { key: 'overview', label: 'Overview' }, { key: 'curriculum', label: 'Curriculum' },
-    { key: 'practice', label: 'Practice & Exams' }, { key: 'reviews', label: 'Reviews' },
-    { key: 'questions', label: 'Q&A' }, { key: 'resources', label: 'Resources' },
+const tabs: { key: CourseDetailTab; label: string; icon: LucideIcon }[] = [
+    { key: 'overview', label: 'Overview', icon: LayoutGrid },
+    { key: 'curriculum', label: 'Curriculum', icon: BookOpen },
+    { key: 'practice', label: 'Practice & Exams', icon: ClipboardCheck },
+    { key: 'reviews', label: 'Reviews', icon: Star },
+    { key: 'questions', label: 'Q&A', icon: CircleHelp },
+    { key: 'resources', label: 'Resources', icon: Folder },
 ];
 const hasVideo = (course: DemoCourseDetailData) => course.lessons.some(lesson => lesson.hasVideo);
 const duration = (course: DemoCourseDetailData) => course.minutes <= 0 ? 'Self-paced' : course.minutes < 60 ? `${course.minutes} minutes estimated study` : `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hour' : 'hours'} estimated study`;
@@ -23,9 +27,9 @@ export function courseActionError(status: number) {
     return 'Unable to complete this request. Please try again.';
 }
 
-export function CourseDetailTabs({ onChange }: { onChange: (tab: CourseDetailTab) => void }) {
+export function CourseDetailTabs({ active, onChange }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void }) {
     return <nav className="pm-course-detail-tabs" aria-label="Course details sections">
-        {tabs.map(tab => <button type="button" key={tab.key} className="pm-guide-button is-outline" onClick={() => onChange(tab.key)}>{tab.label}</button>)}
+        {tabs.map(({ key, label, icon: Icon }) => <button type="button" key={key} className={`pm-course-detail-tab${active === key ? ' is-active' : ''}`} aria-current={active === key ? 'location' : undefined} aria-controls={`course-${key}`} onClick={() => onChange(key)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
     </nav>;
 }
 
@@ -39,11 +43,13 @@ function Disclosure({ title, children, open }: { title: ReactNode; children: Rea
     return <details className="pm-course-detail-disclosure" open={open}><summary>{title}</summary><div className="pm-course-detail-disclosure-content">{children}</div></details>;
 }
 
-export function CourseDetailHero({ course, isMember, saved, saving, onSave, onShare, shareStatus, shareLink, saveError }: {
-    course: DemoCourseDetailData; isMember: boolean; saved: boolean; saving: boolean;
+export function CourseDetailHero({ course, isMember, saved, saving, onSave, onShare, shareStatus, shareLink, saveError, catalogRoot }: {
+    course: DemoCourseDetailData; isMember: boolean; saved: boolean; saving: boolean; catalogRoot: string;
     onSave: () => void; onShare: () => void; shareStatus: string; shareLink?: string; saveError?: string;
 }) {
-    const { type, topics } = courseDetailLabels(course);
+    const { topics } = courseDetailLabels(course);
+    const reviewCount = course.reviewCount ?? 0;
+    const rating = course.rating != null && reviewCount > 0 ? course.rating.toFixed(1) : null;
     const fallback = `/images/learning/course-${course.thumbnail}.webp`;
     return <header className="pm-course-detail-hero" aria-labelledby="pm-course-detail-title">
         <figure className="pm-course-detail-cover">
@@ -51,9 +57,6 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, onSh
             <figcaption className="pm-course-detail-cover-caption">Self-paced study · {hasVideo(course) ? 'Video & reading' : 'No video'}</figcaption>
         </figure>
         <div className="pm-course-detail-heading">
-            <div className="pm-course-detail-heading-top">
-                <span className="pm-course-detail-category">{type}</span>
-            </div>
             <h1 id="pm-course-detail-title">{course.title}</h1>
             <div className="pm-course-detail-actions" aria-label="Course actions">
                 {isMember && <button type="button" className="pm-home-action" onClick={onSave} aria-pressed={saved} disabled={saving} aria-label={saved ? 'Remove saved course' : 'Save course'} title={saved ? 'Remove saved course' : 'Save course'}><Bookmark size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>}
@@ -61,11 +64,15 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, onSh
                     <button type="button" className="pm-home-action" onClick={onShare} aria-label="Copy shareable course link" title="Share course"><Share2 size={19} aria-hidden="true" /></button>
                     <span className={`pm-course-detail-share-status${shareLink ? ' is-fallback' : ''}`} role="status">{shareStatus}</span>
                 </div>
+                <span className="pm-course-detail-hero-rating" role="img" aria-label={rating !== null ? `${rating} out of 5, ${reviewCount} ${reviewCount === 1 ? 'review' : 'reviews'}` : 'No reviews yet'}>
+                    <Star aria-hidden="true" fill={rating !== null ? 'currentColor' : 'none'} />
+                    {rating !== null ? <><strong>{rating}</strong><span>({reviewCount})</span></> : <span>No reviews yet</span>}
+                </span>
             </div>
             {shareLink && <label className="pm-guide-field-label pm-course-share-link">Shareable course link<input className="pm-guide-control" type="url" readOnly value={shareLink} onFocus={event => event.currentTarget.select()} /></label>}
             <p className="pm-course-detail-summary">{course.summary}</p>
             <p className="pm-course-detail-facts">{duration(course)} · {course.level} · {notesLabel(course)}</p>
-            {topics.length > 0 && <ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}>{topic}</li>)}</ul>}
+            {topics.length > 0 && <div className="pm-course-detail-topic-row"><span>Topics</span><ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={courseTopicHref(catalogRoot, topic)}>{topic}</Link></li>)}</ul></div>}
             {saveError && <p className="pm-course-practice-error" role="alert">{saveError}</p>}
         </div>
     </header>;
@@ -74,18 +81,18 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, onSh
 export function CourseDetailOverview({ course }: { course: DemoCourseDetailData }) {
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
     return <DetailSection id="overview" title="About this course" className="pm-course-detail-about">
-        <p>{course.overview || course.summary}</p>
+        <p>{course.overview || course.summary}</p>{course.presentation?.audience && <p><strong>Who it’s for: </strong>{course.presentation.audience}</p>}{course.presentation?.language && <p className="pm-course-detail-meta">Language: {course.presentation.language}</p>}{course.presentation?.source_attribution && <p className="pm-course-detail-meta">{course.presentation.source_attribution}</p>}
         {goals.length > 0 && <div className="pm-course-detail-learn-inner"><h3>What you’ll learn</h3><ul>{goals.map((goal, index) => <li key={index}>{goal}</li>)}</ul></div>}
     </DetailSection>;
 }
 
 export function CourseDetailCurriculum({ course, canRead, lessonRoot = '/learning' }: { course: DemoCourseDetailData; canRead: boolean; lessonRoot?: string }) {
-    const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title] }));
+    const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title], summary: undefined }));
     const count = sections.reduce((sum, section) => sum + section.topics.length, 0);
     return <DetailSection id="curriculum" title="Course curriculum" className="pm-course-detail-curriculum">
         <p className="pm-course-detail-meta">{sections.length} sections · {count} topics · Self-paced</p>
         {sections.map((section, index) => <Disclosure key={`${index}-${section.title}`} open={index === 0 ? true : undefined} title={<>{index + 1}. {section.title} <span className="pm-course-detail-meta">· {section.topics.length} {section.topics.length === 1 ? 'topic' : 'topics'}</span></>}>
-            <ul className="pm-course-detail-topics">{section.topics.map((topic, topicIndex) => {
+            {section.summary && <p className="pm-course-detail-meta">{section.summary}</p>}<ul className="pm-course-detail-topics">{section.topics.map((topic, topicIndex) => {
                 const linked = course.lessons.flatMap((lesson, position) => lesson.sectionTitle === section.title && lesson.topicTitle === topic ? [{ lesson, position }] : []);
                 const href = (position: number) => `${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${position + 1}`;
                 const singleMatch = linked.length === 1 && linked[0].lesson.title === topic;
@@ -146,8 +153,8 @@ export function CourseDetailExtraPanel({ active, course, reviews = [], ownReview
     if (active === 'questions') {
         const faq = [
             ['Is this a video course?', hasVideo(course) ? 'This course includes video and study notes.' : 'This self-paced course uses written study notes. No video is currently listed.'],
-            ['Who can enroll?', course.accessTier === 'pro' ? 'This course requires Pro membership.' : course.accessTier === 'paid' ? 'This course is included with eligible Plus and Pro memberships.' : 'PM Circle community members can enroll for free.'],
-            ['Does the completion certificate grant PMP certification?', 'The certificate records completion in PM Circle. PMP certification is awarded separately through PMI.'],
+            ['Who can enroll?', course.accessTier === 'pro' ? 'This course requires Pro membership.' : course.accessTier === 'paid' ? 'This course is included with eligible Plus and Pro memberships.' : 'PMWaypoint community members can enroll for free.'],
+            ['Does the completion certificate grant PMP certification?', 'The certificate records completion in PMWaypoint. PMP certification is awarded separately through PMI.'],
             ['What does the study estimate mean?', `${duration(course)} is the catalog estimate, not a guarantee of study time or certification eligibility.`],
         ];
         const items = [...faq.filter((_, index) => index !== 2 || (isPmp(course) && course.certificateEnabled)), ...(course.presentation?.faq ?? []).map(({question, answer}) => [question, answer])];
@@ -193,13 +200,13 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
         description = 'Preview the published course outline.';
         action = null;
     } else if (!isMember) {
-        description = paid ? `Join PM Circle and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
+        description = paid ? `Join PMWaypoint and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
         action = <Link className="pm-guide-button" href={isAuthenticated ? '/join/step/2' : '/register'}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;
     } else if (!eligible) {
         description = `This course is included with an active ${requiredPlan} membership. There is no separate course charge.`;
         action = <Link className="pm-guide-button" href="/membership">Explore Plus &amp; Pro</Link>;
     } else {
-        description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PM Circle community members.';
+        description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMWaypoint community members.';
         action = <button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll now'}</button>;
     }
     return <section className="pm-system-card pm-course-detail-card pm-course-detail-access" aria-label="Course enrollment">
@@ -214,6 +221,6 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
 
 export function CourseProviderCard({ course }: {course: DemoCourseDetailData}) {
     return <section className="pm-system-card pm-course-detail-card pm-course-detail-provider" aria-labelledby="pm-course-provider-title">
-        <h2 id="pm-course-provider-title">Course provider</h2><strong>{course.presentation?.provider_name ?? 'PM Circle by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p>
+        <h2 id="pm-course-provider-title">Course provider</h2><strong>{course.presentation?.provider_name ?? 'PMWaypoint by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p>
     </section>;
 }

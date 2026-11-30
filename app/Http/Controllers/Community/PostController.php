@@ -57,7 +57,7 @@ class PostController extends Controller
             'feedScopeCounts' => app(FeedTabAvailability::class)->forViewer($request->user()),
             'search' => $search,
             'todayScenario' => $todayScenario,
-            'virtualFeedEnabled' => (bool) config('pm-circle.virtual_feed_enabled', true),
+            'virtualFeedEnabled' => (bool) config('pmwaypoint.virtual_feed_enabled', true),
         ]);
     }
 
@@ -128,7 +128,7 @@ class PostController extends Controller
         PostReactionSummary::attach(collect([$post]));
 
         $commentQuery = $post->comments()
-            ->visible()->whereNull('parent_id')
+            ->threadRoots()
             ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,role,avatar_path,visibility,field_visibility'])
             ->withEngagement(true)
             ->with(['replies' => fn ($query) => $query->visible()->orderBy('created_at')->orderBy('id')->limit(2)
@@ -158,8 +158,9 @@ class PostController extends Controller
         $post->anonymizeForPublic();
 
         foreach ($commentRows as $comment) {
-            $comment->setAttribute('viewer_is_author', $request->user()?->id === $comment->author_id);
-            MemberProfileAccess::decorateAuthor($comment->author, $request->user());
+            $comment->redactDeletedThread();
+            $comment->setAttribute('viewer_is_author', ! $comment->trashed() && $request->user()?->id === $comment->author_id);
+            if (! $comment->trashed()) MemberProfileAccess::decorateAuthor($comment->author, $request->user());
             foreach ($comment->replies as $reply) {
                 $reply->setAttribute('viewer_is_author', $request->user()?->id === $reply->author_id);
                 MemberProfileAccess::decorateAuthor($reply->author, $request->user());
@@ -182,7 +183,7 @@ class PostController extends Controller
             'viewerSaved' => $request->user() ? $post->saves()->where('user_id', $request->user()->id)->exists() : false,
             'viewerLikedCommentIds' => $viewerCommentReactions->filter(fn ($type) => $type === 'like')->keys()->values(),
             'viewerCommentReactions' => $viewerCommentReactions,
-            'showDemoContent' => app()->environment(['local', 'testing']) && config('pm-circle.demo_content_enabled'),
+            'showDemoContent' => app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled'),
             'relatedPosts' => Post::query()
                 ->where('status', 'published')
                 ->where('visibility', 'public')
@@ -190,11 +191,11 @@ class PostController extends Controller
                 ->when($request->user(), fn ($query) => $query->whereNotExists(fn ($hidden) => $hidden->selectRaw('1')
                     ->from('post_hides')->whereColumn('post_hides.post_id', 'posts.id')
                     ->where('post_hides.user_id', $request->user()->id)))
-                ->when(app()->environment(['local', 'testing']) && config('pm-circle.demo_content_enabled'), fn ($q) => $q->whereNotNull('title'))
+                ->when(app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled'), fn ($q) => $q->whereNotNull('title'))
                 ->when(EngagementStats::readsEnabled(), fn ($query) => $query
                     ->leftJoin('post_engagement_stats as related_stats', 'related_stats.post_id', '=', 'posts.id')
                     ->select('posts.id', 'posts.title', 'posts.body')
-                    ->selectRaw("COALESCE(related_stats.comments_count, (SELECT COUNT(*) FROM comments c WHERE c.post_id = posts.id AND c.deleted_at IS NULL AND (c.check_status IS NULL OR c.check_status = 'approved') AND (c.parent_id IS NULL OR EXISTS (SELECT 1 FROM comments r WHERE r.id = c.parent_id AND r.post_id = c.post_id AND r.parent_id IS NULL AND r.deleted_at IS NULL AND (r.check_status IS NULL OR r.check_status = 'approved'))))) AS comments_count"))
+                    ->selectRaw("COALESCE(related_stats.comments_count, (SELECT COUNT(*) FROM comments c WHERE c.post_id = posts.id AND c.deleted_at IS NULL AND (c.check_status IS NULL OR c.check_status = 'approved') AND (c.parent_id IS NULL OR EXISTS (SELECT 1 FROM comments r WHERE r.id = c.parent_id AND r.post_id = c.post_id AND r.parent_id IS NULL AND (r.deleted_at IS NULL OR r.thread_retained = true) AND (r.check_status IS NULL OR r.check_status = 'approved'))))) AS comments_count"))
                 ->when(! EngagementStats::readsEnabled(), fn ($query) => $query->withCount(['comments' => fn ($query) => $query->visible()]))
                 ->latest('posts.published_at')
                 ->limit(2)

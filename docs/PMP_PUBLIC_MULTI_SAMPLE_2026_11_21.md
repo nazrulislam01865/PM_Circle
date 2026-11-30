@@ -1,6 +1,6 @@
 # PMP public sample exam: searchable multi-question selector
 
-Source baseline: `PM_Circle_PMP_Sample_Question_Selector_Review_Summary_20261121.zip` (the most recent previously delivered sample selector package).
+Source baseline: `PMWaypoint_PMP_Sample_Question_Selector_Review_Summary_20261121.zip` (the most recent previously delivered sample selector package).
 
 ## Requirement and root cause
 The old administrator question search rendered a long, overlapping single-select list and saved only `sample_question_id`. The guest sample exam rendered exactly one question. Supporting multiple selected bank questions therefore required a persistent ordered selection and a multi-question preview, not only replacing the input control.

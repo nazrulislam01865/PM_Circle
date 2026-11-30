@@ -213,6 +213,7 @@ private function updateLegacy(UpdatePostRequest $request, Post $post): RedirectR
     public function destroy(Request $request, Post $post): RedirectResponse|JsonResponse
     {
         abort_unless($post->author_id === $request->user()->id, 403);
+        $request->validate(['confirmation' => ['required', 'string', Rule::in(['DELETE'])]]);
         app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($post, (int) $request->user()->id);
 
         return $request->expectsJson()

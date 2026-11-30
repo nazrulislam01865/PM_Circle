@@ -104,6 +104,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::post('/trend-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'save'])->middleware('throttle:20,1')->name('trend-reports.store');
     Route::put('/trend-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'save'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.update');
 
+    Route::get('/branding', [\App\Http\Controllers\Admin\SiteBrandingController::class, 'edit'])->name('branding.edit');
+    Route::post('/branding', [\App\Http\Controllers\Admin\SiteBrandingController::class, 'update'])->middleware('throttle:10,1')->name('branding.update');
     Route::get('/footer', [SiteFooterController::class, 'edit'])->name('footer.edit');
     Route::put('/footer', [SiteFooterController::class, 'update'])->middleware('throttle:20,1')->name('footer.update');
     Route::get('/interview-preparation', [InterviewCatalogController::class, 'index'])->name('interview-catalog.index');
@@ -120,10 +122,21 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/interview-preparation/questions/template', [InterviewCatalogController::class, 'template'])->name('interview-catalog.questions.template');
     Route::put('/interview-preparation/settings', [InterviewCatalogController::class, 'updateSettings'])->middleware('throttle:20,1')->name('interview-catalog.settings.update');
     Route::get('/learning/courses', [LearningCourseController::class, 'index'])->name('learning-courses.index');
+    Route::get('/learning/courses/import', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'create'])->name('learning-courses.import');
+    Route::post('/learning/courses/import', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'store'])->middleware('throttle:5,1')->name('learning-courses.import.store');
+    Route::post('/learning/courses/import/validate', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'validateWorkbook'])->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.validate');
+    Route::post('/learning/courses/import/drafts', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'createDrafts'])->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.drafts');
+    Route::get('/learning/courses/import/sample', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'sample'])->name('learning-courses.import.sample');
+    Route::get('/learning/courses/import/{course}/review', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'review'])->whereNumber('course')->name('learning-courses.import.review');
+    Route::post('/learning/courses/import/{course}/review', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'saveReview'])->whereNumber('course')->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.save-review');
+    Route::get('/learning/courses/import/{course}/finalize', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'finalize'])->whereNumber('course')->name('learning-courses.import.finalize');
+    Route::post('/learning/courses/import/{course}/finalize', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'publish'])->whereNumber('course')->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.finalize.publish');
+    Route::get('/learning/courses/import/template', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'template'])->name('learning-courses.import.template');
     Route::get('/learning/courses/create', [LearningCourseController::class, 'create'])->name('learning-courses.create');
     Route::post('/learning/courses', [LearningCourseController::class, 'store'])->middleware('throttle:15,1')->name('learning-courses.store');
     Route::get('/learning/courses/{course}/edit', [LearningCourseController::class, 'edit'])->whereNumber('course')->name('learning-courses.edit');
     Route::put('/learning/courses/{course}', [LearningCourseController::class, 'update'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.update');
+    Route::delete('/learning/courses/{course}', [LearningCourseController::class, 'destroy'])->middleware('throttle:15,1')->whereNumber('course')->name('learning-courses.destroy');
     Route::patch('/learning/courses/{course}/publish', [LearningCourseController::class, 'toggle'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.publish');
     Route::get('/learning/courses/questions/lesson-template', [LearningCourseContentController::class, 'lessonQuestionTemplate'])->name('learning-courses.questions.lesson-template');
     Route::get('/learning/courses/catalog-settings', [\App\Http\Controllers\Admin\LearningCatalogSettingsController::class, 'edit'])->name('learning-courses.catalog-settings');
@@ -173,6 +186,7 @@ Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesControlle
 Route::get('/pm-trends/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')->name('pm-trends.show');
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
+Route::inertia('/explore-ai', 'public/ExploreAi')->name('explore-ai');
 Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
 Route::get('/community', [PostController::class, 'index'])->name('community.index');
 // Numeric throttles use explicit prefixes so background reads do not consume write quotas.
@@ -195,7 +209,7 @@ Route::get('/posts/{post}/reactions/users', [PostInteractionController::class, '
 Route::get('/posts/{post}/comments/preview', [PostInteractionController::class, 'previewComments'])->middleware('throttle:60,1,community-comment-read:')->name('posts.comments.preview');
 Route::get('/posts/{post}/comments/{comment}/check-status', [PostInteractionController::class, 'commentCheckStatus'])->middleware(['auth', 'pm.member', 'throttle:60,1,community-comment-check-read:'])->name('posts.comments.check-status');
 Route::post('/posts/{post}/comments/{comment}/recheck', [PostInteractionController::class, 'recheckComment'])->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:6,1,community-comment-recheck:'])->name('posts.comments.recheck');
-Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1,community-comment-read:')->name('posts.comments.replies');
+Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1,community-comment-read:')->withTrashed()->name('posts.comments.replies');
 Route::get('/posts/{post}/comments/{comment}/media/{filename}', [PostInteractionController::class, 'commentMedia'])
     ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->name('posts.comments.media');
 Route::get('/daily-challenge', [ScenarioController::class, 'index'])->name('scenarios.index');
@@ -377,6 +391,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::delete('/posts/{post}/reactions', [PostInteractionController::class, 'unreact'])->middleware('throttle:60,1,community-post-reaction:')->name('posts.reactions.remove');
     Route::post('/posts/{post}/save', [PostInteractionController::class, 'save'])->name('posts.save');
     Route::delete('/posts/{post}/save', [PostInteractionController::class, 'unsave'])->name('posts.unsave');
+    Route::delete('/scenarios/{scenario}/responses/{response}', [ScenarioController::class, 'destroyResponse'])->middleware('throttle:20,1,challenge-answer-delete:')->name('scenarios.responses.destroy');
     Route::post('/scenarios/{scenario}/responses', [ScenarioController::class, 'respond'])->middleware('throttle:10,1')->name('scenarios.responses');
     Route::post('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'bookmark'])->name('scenarios.bookmark');
     Route::delete('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'unbookmark'])->name('scenarios.bookmark.remove');
@@ -479,14 +494,22 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/feature-connection/{feature}/{uuid}', [$featureSettings, 'connectionStatus'])
             ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'resume_analyze', 'pmp-followup', 'resume_rewrite', 'interview_answer_review'])->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic-status')->name('feature-connection.status');
         $daily = \App\Http\Controllers\Admin\DailyChallenge\DailyChallengeController::class;
-        Route::get('/daily-challenge', [$daily, 'index'])->name('daily-challenge.index');
-        Route::put('/daily-challenge', [$daily, 'update'])->name('daily-challenge.update');
+        Route::get('/daily-challenge', [$daily, 'index'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.index');
+        $workspaceDaily = \App\Http\Controllers\Admin\DailyChallenge\WorkspaceController::class;
+        Route::get('/daily-challenge/workspace', [$workspaceDaily, 'index'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace');
+        Route::put('/daily-challenge/workspace/settings', [$workspaceDaily, 'settings'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.settings');
+        Route::post('/daily-challenge/workspace/drafts', [$workspaceDaily, 'create'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.create');
+        Route::get('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'show'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.show');
+        Route::put('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'edit'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.edit');
+        Route::post('/daily-challenge/workspace/drafts/{draft}/approve', [$workspaceDaily, 'approve'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.approve');
+        Route::post('/daily-challenge/workspace/drafts/{draft}/assign', [$workspaceDaily, 'assign'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.assign');
+        Route::put('/daily-challenge', [$daily, 'update'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.update');
         Route::post('/daily-challenge/generate', [$daily, 'generate'])
-            ->middleware('throttle:5,1')->name('daily-challenge.generate');
+            ->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.generate');
         Route::post('/daily-challenge/drafts/{draft}/publish', [$daily, 'publishDraft'])
-            ->whereNumber('draft')->middleware('throttle:5,1')->name('daily-challenge.drafts.publish');
+            ->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.drafts.publish');
         Route::put('/daily-challenge/{scenario}/expires', [$daily, 'expire'])
-            ->whereNumber('scenario')->name('daily-challenge.expires');
+            ->whereNumber('scenario')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.expires');
         Route::get('/editorial', [$editorial, 'index'])->name('editorial');
         Route::post('/editorial/scenarios', [$editorial, 'generateScenario'])->name('editorial.scenarios');
         Route::post('/editorial/trends', [$editorial, 'generateTrend'])->name('editorial.trends');

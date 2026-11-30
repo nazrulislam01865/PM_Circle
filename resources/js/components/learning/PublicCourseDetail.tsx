@@ -30,14 +30,14 @@ function CoursePublicEnrollment({ course, isMember, isAuthenticated, eligible, e
     if (canRead) return <><a className="pm-guide-button" href="#course-curriculum">View curriculum</a><p>Your enrollment is active. Continue learning below.</p></>;
     if (!isMember) return <><Link className="pm-guide-button" href={isAuthenticated ? '/join/step/2' : '/register'}>Join to start learning</Link><p>Course outline is public. Sign up to continue.</p></>;
     if (!eligible) return <><Link className="pm-guide-button" href="/membership">{course.accessTier === 'pro' ? 'Explore Pro' : 'Explore Plus & Pro'}</Link><p>{course.accessTier === 'pro' ? 'This course requires Pro membership.' : 'This course is included with Plus or Pro membership.'}</p></>;
-    return <><button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll to start learning'}</button><p>{paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PM Circle community members.'}</p></>;
+    return <><button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll to start learning'}</button><p>{paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMWaypoint community members.'}</p></>;
 }
 
 export function PublicCourseDetail(props: Props) {
     const { course, isMember, eligible, enrolled, saved, saving, shareStatus, practice, resources, onSave, onShare } = props;
     const canRead = isMember && enrolled && eligible;
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
-    const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title] }));
+    const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title], summary: undefined }));
     const duration = course.minutes > 0 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hour' : 'hours'}` : 'Self-paced';
     const cover = course.coverUrl || `/images/learning/course-${course.thumbnail}.webp`;
 
@@ -62,7 +62,7 @@ export function PublicCourseDetail(props: Props) {
                         <h2 id="course-curriculum-title">Course curriculum</h2>
                         <p className="pm-course-public-meta">{course.lessons.length} lessons · {duration} · {sections.length} {sections.length === 1 ? 'module' : 'modules'}</p>
                         <div className="pm-course-public-modules">{sections.map((section, index) => <details key={`${index}-${section.title}`}>
-                            <summary>Module {index + 1} · {section.title}</summary>
+                            <summary>Module {index + 1} · {section.title}</summary>{section.summary && <p className="pm-course-public-meta">{section.summary}</p>}
                             <ul>{section.topics.map((topic, topicIndex) => <li key={`${topicIndex}-${topic}`}>{topic}</li>)}</ul>
                         </details>)}</div>
                         {canRead && <section className="pm-course-public-study" aria-label="Enrolled course study notes"><h3>Your study notes</h3>{course.lessons.map((lesson, index) => <article key={`${index}-${lesson.title}`}><h4>{lesson.title}</h4><p>{lesson.body}</p></article>)}</section>}
@@ -70,7 +70,7 @@ export function PublicCourseDetail(props: Props) {
 
                     <section className="pm-course-public-section" id="course-audience" aria-labelledby="course-audience-title">
                         <h2 id="course-audience-title">Who it’s for</h2>
-                        <p>People looking to build practical skills in this area. Bring a real or sample project to use in the exercises.</p>
+                        <p>{course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}</p>{course.presentation?.language && <p className="pm-course-public-meta">Language: {course.presentation.language}</p>}{course.presentation?.source_attribution && <p className="pm-course-public-meta">{course.presentation.source_attribution}</p>}
                     </section>
 
                     {isMember && <div className="pm-course-public-member-tools">

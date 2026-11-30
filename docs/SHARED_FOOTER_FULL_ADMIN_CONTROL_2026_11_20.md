@@ -1,4 +1,4 @@
-# PM Circle — Shared Footer Administration (2026-11-20)
+# PMWaypoint — Shared Footer Administration (2026-11-20)
 
 ## Scope
 
@@ -48,7 +48,7 @@ The full and compact footer styles use one component and one data source, preser
 
 ## Local deployment
 
-Run on an existing working PM Circle checkout after applying the changed files:
+Run on an existing working PMWaypoint checkout after applying the changed files:
 
 ```bash
 composer install

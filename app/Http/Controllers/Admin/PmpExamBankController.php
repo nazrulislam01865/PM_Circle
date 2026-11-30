@@ -216,7 +216,7 @@ final class PmpExamBankController extends Controller
     {
         return response()->download(
             resource_path('templates/pmp-question-import.xlsx'),
-            'PM_Circle_PMP_Question_Bank.xlsx',
+            'PMWaypoint_PMP_Question_Bank.xlsx',
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
         );
     }

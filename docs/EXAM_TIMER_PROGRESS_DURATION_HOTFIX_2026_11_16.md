@@ -1,4 +1,4 @@
-# PM Circle — Timed exam progress duration hotfix (16 November 2026)
+# PMWaypoint — Timed exam progress duration hotfix (16 November 2026)
 
 ## Confirmed cause
 

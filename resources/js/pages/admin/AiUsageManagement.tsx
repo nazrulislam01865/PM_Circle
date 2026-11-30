@@ -129,7 +129,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
     const allDisabled = !configuration.enabled;
 
     return <AdminLayout active="/admin/ai/usage-management" title="AI usage management" subtitle="Manage member AI usage, limits and token allocations without changing subscription prices.">
-        <Head title="AI usage management | PM Circle" />
+        <Head title="AI usage management | PMWaypoint" />
         <div className="pm-ai-admin-topline"><div className={`pm-ai-admin-status ${allDisabled ? 'is-warning' : ''}`}>
             {allDisabled ? <AlertTriangle size={17}/> : <ShieldCheck size={17}/>}
             {allDisabled ? 'AI gateway is disabled by server configuration.' : 'AI gateway is enabled. Backend limits are enforced.'}
@@ -164,7 +164,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             </section>
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Operating safeguards</h2><p>Limits below are system-wide ceilings, even if an administrator allocates more.</p></div>
                 <div className="pm-ai-admin-ceilings">{Object.entries(configuration.hard_limits).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span><strong>{fmt(value)}</strong></div>)}</div>
-                <p className="pm-admin-hint">An OpenAI API project spending limit is separate from PM Circle member tokens, replies, and credits. No API key or private chat content is displayed here.</p>
+                <p className="pm-admin-hint">An OpenAI API project spending limit is separate from PMWaypoint member tokens, replies, and credits. No API key or private chat content is displayed here.</p>
             </section>
         </>}
         {tab === 'plans' && <>
@@ -187,7 +187,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                         onSave={(code: PlanCode, data: Record<string, unknown>) => act(`policy-${code}`, () => api('/admin/ai/chat-limits/policies', { method: 'POST', data }), 'Free plan usage policy published.')}/>
                 </details>
             </>}
-            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Plus / Pro member credit allowances</h2><p>Optional. Member credits are a PM Circle billing unit, separate from model tokens. Changing an allowance does not issue tokens or change OpenAI billing.</p></div>
+            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Plus / Pro member credit allowances</h2><p>Optional. Member credits are a PMWaypoint billing unit, separate from model tokens. Changing an allowance does not issue tokens or change OpenAI billing.</p></div>
                 <div className="pm-ai-admin-plan-grid">
                     {(['plus', 'pro'] as const).map(plan => capabilities.credits
                         ? <AiMonthlyCreditEditor key={plan} plan={plan} record={latestAllowances.find(item => item.plan === plan)?.record} upcoming={latestAllowances.find(item => item.plan === plan)?.upcoming}

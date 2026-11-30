@@ -24,9 +24,9 @@
             @media screen { html.dark { background-color: #111e30; color-scheme: dark; } }
         </style>
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        @php($branding = \App\Support\Admin\SiteBranding::load())
+        <link id="site-favicon" rel="icon" href="{{ $branding['favicon_url'] }}" sizes="any">
+        <link id="site-apple-icon" rel="apple-touch-icon" href="{{ $branding['apple_icon_url'] }}">
 
         {{-- The public homepage reference uses Inter-like metrics; central UI tokens select the typeface. --}}
         <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -1,6 +1,6 @@
 # Member sidebar icons and typography
 
-Source: Archive 6.zip and its included PM Circle Design Guidelines HTML.
+Source: Archive 6.zip and its included PMWaypoint Design Guidelines HTML.
 
 ## Root cause and scope
 

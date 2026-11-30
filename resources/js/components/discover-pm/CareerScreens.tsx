@@ -187,7 +187,7 @@ export function BeginnerReviewScreen({ goal, onBack, onNext }: { goal: string } 
             <p><strong>By when?</strong> Set a clear time boundary.</p>
         </div>
         <p className="pm-discover-career-caption">This is a reflection checklist, not an AI assessment of your goal.</p>
-        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel="How can PM Circle help me?"/>
+        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel="How can PMWaypoint help me?"/>
     </DiscoverCard>;
 }
 
@@ -196,10 +196,10 @@ export function PlatformScreen({ selected, onSelect, onBack, onNext }: {
     onSelect: (id: SupportAreaId) => void;
 } & Navigation) {
     const item = supportAreas.find(area => area.id === selected) ?? supportAreas[0];
-    return <DiscoverCard eyebrow="YOUR JOURNEY WITH PM CIRCLE" title="A place to keep growing."
+    return <DiscoverCard eyebrow="YOUR JOURNEY WITH PMWaypoint" title="A place to keep growing."
         description="Choose an area to see how it can support your next step.">
         <SelectionPills items={supportAreas.map(area => ({ id: area.id, name: area.label }))}
-            selected={selected} onSelect={onSelect} label="Explore PM Circle support areas"/>
+            selected={selected} onSelect={onSelect} label="Explore PMWaypoint support areas"/>
         <InfoPanel title={item.title} eyebrow={item.eyebrow}><p>{item.description}</p></InfoPanel>
         <section className="pm-discover-career-outline pm-discover-career-small-step" aria-live="polite">
             <h2>A small next step</h2><p>{item.step}</p>
@@ -212,7 +212,7 @@ export function PlatformScreen({ selected, onSelect, onBack, onNext }: {
 const finalChoices = [
     { title: 'Begin learning', description: 'Return to the free beginner sample.' },
     { title: 'Explore the community', description: 'Preview a practical conversation.' },
-    { title: 'Join PM Circle — free', description: 'See how your discovery carries into onboarding.' },
+    { title: 'Join PMWaypoint — free', description: 'See how your discovery carries into onboarding.' },
 ] as const;
 
 export function FinalChoiceScreen({ choice, onSelect, onBack, onBeginSample }: {
@@ -232,7 +232,7 @@ export function FinalChoiceScreen({ choice, onSelect, onBack, onBeginSample }: {
         {choice !== null && <div className="pm-discover-final-selected" aria-live="polite">
             {choice === 0 ? <button type="button" className="btn pm-discover-action" onClick={onBeginSample}>Begin learning →</button>
                 : <Link className="btn pm-discover-action" href={choice === 1 ? '/community' : '/register'}>
-                    {choice === 1 ? 'Explore the community →' : 'Join PM Circle →'}</Link>}
+                    {choice === 1 ? 'Explore the community →' : 'Join PMWaypoint →'}</Link>}
         </div>}
         <div className="pm-discover-actions">
             <button type="button" className="btn secondary pm-discover-action" onClick={onBack}>← Back</button>

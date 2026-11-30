@@ -1,6 +1,6 @@
 # Member navigation prototype v2 (2026-11-24)
 
-Source: Archive 7(3).zip, PM_Circle_Member_Prototype_v2.html and the supplied PM Circle design guideline. Scope: authenticated shared sidebar and compact footer only. Existing public and admin navigation, member header functionality, and business logic are preserved.
+Source: Archive 7(3).zip, PMWaypoint_Member_Prototype_v2.html and the supplied PMWaypoint design guideline. Scope: authenticated shared sidebar and compact footer only. Existing public and admin navigation, member header functionality, and business logic are preserved.
 
 ## Menu destinations
 
@@ -26,7 +26,7 @@ Source: Archive 7(3).zip, PM_Circle_Member_Prototype_v2.html and the supplied PM
 | | Activity log | `/activity-log` |
 | Pinned | Help Centre | `/help-center` (existing help links and contact destination) |
 
-The prototype uses a demo Premium plan; actual PM Circle Plus and Pro remain separate. Free members see locks on PMP and AI Resume Assistant. Locked navigation opens the shared dialog with a link to membership; it does not change backend access checks. The existing public assistant is a preview with a real resume imports link; no new AI functionality is claimed. The prototype's sample Help Centre articles, support-ticket workflow and sample plan/token figures are not imported or simulated.
+The prototype uses a demo Premium plan; actual PMWaypoint Plus and Pro remain separate. Free members see locks on PMP and AI Resume Assistant. Locked navigation opens the shared dialog with a link to membership; it does not change backend access checks. The existing public assistant is a preview with a real resume imports link; no new AI functionality is claimed. The prototype's sample Help Centre articles, support-ticket workflow and sample plan/token figures are not imported or simulated.
 
 ## Shared design
 

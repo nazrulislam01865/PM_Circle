@@ -19,54 +19,10 @@ use Inertia\Response;
 
 final class DailyChallengeController extends Controller
 {
-    public function index(Request $request, AiAdminAccess $access, DailyChallengeSettings $policy): Response
+    public function index(Request $request, AiAdminAccess $access): RedirectResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        $settings = (array) $policy->get();
-        $settings['generation_domains'] = json_decode((string) ($settings['generation_domains'] ?? '[]'), true) ?: [];
-        $settings['generation_topics'] = json_decode((string) ($settings['generation_topics'] ?? '[]'), true) ?: [];
-        $features = DB::table('ai_features')->whereIn('code', ['scenario_generate', 'daily_challenge_review'])
-            ->get(['code', 'enabled', 'model', 'prompt_version', 'credit_tariff'])->keyBy('code');
-        $promptReady = [];
-        foreach ($features as $feature) {
-            $promptReady[$feature->code] = DB::table('ai_prompt_versions')
-                ->where('feature_code', $feature->code)->where('version', $feature->prompt_version)
-                ->whereNotNull('published_at')->exists();
-        }
-        return Inertia::render('admin/DailyChallenge', [
-            'settings' => $settings,
-            'generationNotice' => $request->session()->get('daily_generation_notice'),
-            'today' => now('Asia/Dhaka')->toDateString(),
-            'connection' => app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status('daily-challenge', $features->get('scenario_generate')?->model, (bool) $features->get('scenario_generate')?->enabled),
-            'generationOptions' => DailyChallengeMasterData::options(),
-            'retryableErrors' => AiEditorialService::SCENARIO_RETRYABLE_ERRORS,
-            'readiness' => [
-                'gateway' => (bool) config('pm-ai.enabled'),
-                'editorial' => (bool) config('pm-ai.editorial_enabled'),
-                'separate_key' => app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('scenario_generate', 'daily_challenge_api_key'),
-                'moderation_key' => filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret()),
-                'model' => 'gpt-5-nano',
-                'generation_feature' => (bool) ($features->get('scenario_generate')?->enabled)
-                    && $features->get('scenario_generate')?->model === 'gpt-5-nano'
-                    && ($promptReady['scenario_generate'] ?? false),
-                'review_feature' => (bool) ($features->get('daily_challenge_review')?->enabled)
-                    && $features->get('daily_challenge_review')?->model === 'gpt-5-nano'
-                    && (int) $features->get('daily_challenge_review')?->credit_tariff === 0
-                    && ($promptReady['daily_challenge_review'] ?? false),
-                'pricing' => DB::table('ai_model_prices')->where('model', 'gpt-5-nano')
-                    ->where('effective_from', '<=', now())->exists(),
-                'global_budget' => (float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('global_daily_budget_usd') > 0,
-                'editorial_budget' => (float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('editorial_budget_usd') > 0,
-            ],
-            'recent' => DB::table('scenarios')->where('ai_generated', true)
-                ->whereNotNull('daily_slot')->orderByDesc('id')->limit(20)
-                ->get(['id', 'title', 'daily_slot', 'slug', 'status', 'published_at', 'expires_at']),
-            'drafts' => DB::table('ai_editorial_drafts as d')->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
-                ->where('d.feature', 'scenario_generate')->orderByDesc('d.slot_key')->limit(30)
-                ->select(['d.id', 'd.slot_key', 'd.status', 'd.publication_at', 'd.created_at',
-                    'd.generation_attempts', 'd.archive_recovery', 'r.status as request_status', 'r.error_code'])
-                ->selectRaw('CASE WHEN d.payload_encrypted IS NOT NULL THEN 1 ELSE 0 END AS has_payload')->get(),
-        ]);
+        return redirect('/admin/ai/daily-challenge/workspace?section=setup');
     }
 
     public function update(Request $request, AiAdminAccess $access,
@@ -155,7 +111,7 @@ final class DailyChallengeController extends Controller
         ]);
         DB::transaction(function () use ($scenario, $request, $data, $access): void {
             $row = DB::table('scenarios')->where('id', $scenario)->lockForUpdate()->first();
-            abort_unless($row && $row->ai_generated && $row->daily_slot, 404);
+            abort_unless($row && $row->daily_slot, 404);
             $expiry = Carbon::parse($data['expires_at']);
             if ($expiry->lt(Carbon::parse($row->published_at))) {
                 throw ValidationException::withMessages(['expires_at' => 'Expiration cannot precede publication.']);
@@ -181,7 +137,7 @@ final class DailyChallengeController extends Controller
             'exact_title' => ['nullable', 'string', 'min:5', 'max:180'],
             'archive_recovery' => ['sometimes', 'boolean'],
         ]);
-        if (! $policy->get()->enabled || ! $policy->get()->auto_publish || ! $policy->isReady()) {
+        if (! $policy->get()->enabled || ! $policy->isReady()) {
             throw ValidationException::withMessages(['date' => 'Enable and configure Daily Challenge AI first.']);
         }
         try {
@@ -191,6 +147,8 @@ final class DailyChallengeController extends Controller
             throw ValidationException::withMessages(['date' => match ($e->safeCode) {
                 'MODERATION_NOT_CONFIGURED' => 'Configure the Post Check moderation credential in AI Workspace first.',
                 'PAST_PUBLICATION_DATE' => 'Choose today or a future date.',
+                'INELIGIBLE_PUBLICATION_DAY' => 'Choose an eligible publishing day.',
+                'TOPIC_COOLDOWN' => 'All enabled topics are in cooldown. Review the backup pool.',
                 'PUBLICATION_WINDOW_CLOSED' => 'The publication window for this date has closed. Use archive recovery for an existing failed slot.',
                 'ARCHIVE_RECOVERY_NOT_ELIGIBLE' => 'Only existing failed challenges can be recovered into the archive.',
                 default => $e->safeCode,

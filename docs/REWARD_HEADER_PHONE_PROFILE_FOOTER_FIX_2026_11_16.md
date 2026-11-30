@@ -1,4 +1,4 @@
-# PM Circle — Shared Profile Reward, Required Phone and Footer-Safe Profile Actions
+# PMWaypoint — Shared Profile Reward, Required Phone and Footer-Safe Profile Actions
 
 ## Scope and verified source
 

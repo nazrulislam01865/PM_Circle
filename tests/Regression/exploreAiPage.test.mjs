@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync, existsSync } from 'node:fs';
+const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const page = read('resources/js/pages/public/ExploreAi.tsx');
+const feature = read('resources/js/components/explore-ai/ExploreAiFeature.tsx');
+const data = read('resources/js/data/explore-ai.ts');
+const css = read('resources/css/pm-explore-ai.css');
+const tokens = read('resources/css/pm-design-tokens.css');
+test('public route uses shared layout without new AI API calls', () => {
+    assert.match(read('routes/web.php'), /Route::inertia\('\/explore-ai', 'public\/ExploreAi'\)->name\('explore-ai'\)/);
+    assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout guideLayout>/);
+    assert.doesNotMatch(page + feature, /fetch\(|axios\.|dangerouslySetInnerHTML|hideFooter/);
+});
+test('eight feature categories, four statistics and all local photographs', () => {
+    const ids = [...data.matchAll(/\{ id: '([^']+)'/g)].map(m => m[1]);
+    assert.deepEqual(ids, ['exam','resume','interview','challenge','trends','courses','events','moderation']);
+    assert.deepEqual([...data.matchAll(/value: '([^']+)'/g)].map(m => m[1]), ['3','88%','39%','8']);
+    for (const id of ids) assert.ok(existsSync(new URL(`../../public/images/home/explore-ai/${id}.webp`, import.meta.url)));
+    assert.match(feature, /<HomePhoto/);
+});
+test('accessible independent feature disclosure and anchors', () => {
+    assert.match(page, /defaultOpen = \['exam', 'resume', 'interview', 'challenge'\]/);
+    assert.match(feature, /aria-expanded=\{open\}/);
+    assert.match(feature, /hidden=\{!open\}/);
+    assert.match(feature, /aria-controls=/);
+    assert.match(page, /hashchange/);
+    assert.match(css, /scroll-margin-top/);
+});
+test('centralized typography, semantic colors and adaptive grids', () => {
+    assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|font-size:\s*(?:\d|clamp\()/);
+    for (const [,token] of css.matchAll(/var\((--[\w-]+)/g)) assert.ok(token === "--pm-explore-anchor-offset" || tokens.includes(`${token}:`) || read('resources/css/pm-member-sidebar-restore.css').includes(`${token}:`), token);
+    assert.match(css, /@container member-workspace/);
+    assert.match(css, /@media \(max-width: 33\.75rem\)/);
+    assert.match(feature, /pm-guide-button/);
+});
+test('entry links resolve only former placeholders; custom URLs remain configurable', () => {
+    assert.match(read('config/homepage-v2.php'), /'button_label' => 'Explore AI tools',\s*'button_url' => '\/explore-ai'/);
+    assert.match(read('app/Support/Home/HomepagePresentation.php'), /\['button_label'\] === 'Explore AI tools' && \$page\['ai_features'\]\['button_url'\] === '\/learning'/);
+    assert.match(read('app/Support/Admin/SiteFooterContent.php'), /'AI Tools', '\/explore-ai'/);
+    assert.match(read('resources/js/pages/public/AiResumeAssistant.tsx'), /href="\/explore-ai">AI Tools/);
+});
+
+test('active sidebar follows the viewport and layout changes without network requests', () => {
+    assert.match(page, /getBoundingClientRect\(\)\.top > readingLine/);
+    assert.match(page, /addEventListener\('scroll', scheduleSync, \{ passive: true \}\)/);
+    assert.match(page, /requestAnimationFrame\(syncSection\)/);
+    assert.match(page, /ResizeObserver\(scheduleSync\)/);
+    assert.match(page, /scrollingElement\.scrollHeight - scrollingElement\.clientHeight - scrollingElement\.scrollTop <= 2/);
+    assert.match(page, /observer\?\.disconnect\(\)/);
+    assert.match(page, /removeEventListener\('scroll', scheduleSync\)/);
+    assert.match(page, /aria-current=\{active === feature.id \? 'location'/);
+    assert.match(css, /scroll-margin-top: var\(--pm-explore-anchor-offset\)/);
+});
+test('page heading hierarchy uses matching centralized typography roles', () => {
+    assert.match(css, /\.pm-explore-feature-title \{ font: var\(--pm-guide-weight-h2\) var\(--pm-guide-text-h3\)\/var\(--pm-guide-line-h3\)/);
+    assert.doesNotMatch(css, /\.pm-explore-stats h2 \{ font-size:/);
+    assert.doesNotMatch(css, /\.pm-explore-stat h3 \{ font-size:/);
+    assert.match(css, /var\(--pm-guide-card-gap\)/);
+    assert.match(css, /var\(--pm-guide-card-padding\)/);
+});

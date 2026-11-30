@@ -6,7 +6,7 @@ return json_decode(<<<'JSON'
     [
         "Account",
         "user",
-        "Contact details and how PM Circle displays information.",
+        "Contact details and how PMWaypoint displays information.",
         [
             [
                 "Personal details",

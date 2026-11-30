@@ -1,4 +1,4 @@
-# PM Circle — Exam Result layout and marker alignment (2026-11-16)
+# PMWaypoint — Exam Result layout and marker alignment (2026-11-16)
 
 ## Reported issue
 
@@ -16,7 +16,7 @@ No changes to exam grading, readiness thresholds, attempt data, navigation, user
 
 ## Apply
 
-Copy the ZIP's files onto the equivalent paths in your existing PM Circle project (preserve directory structure). Then run:
+Copy the ZIP's files onto the equivalent paths in your existing PMWaypoint project (preserve directory structure). Then run:
 
 ```bash
 php tests/Regression/ExamResultLayoutImportCheck.php

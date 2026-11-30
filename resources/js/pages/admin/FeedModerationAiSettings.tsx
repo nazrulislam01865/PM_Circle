@@ -25,7 +25,7 @@ export default function FeedModerationAiSettings({settings,enabled,provider,conn
         }catch(e){setTestError(e instanceof Error?e.message:'Unable to test moderation.');}finally{finish();}
     }
     return <AdminLayout title="Feed Moderation AI settings" subtitle="Configure AI-powered moderation for community posts, comments and media." active="/admin/ai/feed-moderation" headingAction={<Actions form="feed-ai-settings" processing={form.processing}><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={testModeration} disabled={testing || retrySeconds > 0 || (provider==='omni' && !enabled)}>{testing?'Testing…':retrySeconds > 0 ? `Retry in ${retrySeconds}s` : 'Test moderation'}</button></Actions>}>
-        <Head title="Feed Moderation AI settings | PM Circle"/>
+        <Head title="Feed Moderation AI settings | PMWaypoint"/>
         <form id="feed-ai-settings" className="pm-career-settings pm-feature-settings" onSubmit={e=>{e.preventDefault();form.put('/admin/ai/feed-moderation',{preserveScroll:true});}}>
             <Notices saved={form.recentlySuccessful} errors={form.errors}/>
             {!enabled&&<p role="status" className="pm-admin-notice">The AI checker is disabled in server configuration. Saved review settings apply when the checker is enabled.</p>}

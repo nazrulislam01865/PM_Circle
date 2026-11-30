@@ -14,7 +14,7 @@ type RecaptchaAPI = {
 declare global {
     interface Window {
         grecaptcha?: RecaptchaAPI;
-        pmCircleContactCaptchaReady?: () => void;
+        pmWaypointContactCaptchaReady?: () => void;
     }
 }
 
@@ -25,13 +25,13 @@ function loadRecaptcha(): Promise<RecaptchaAPI> {
     if (pendingLoad) return pendingLoad;
 
     pendingLoad = new Promise<RecaptchaAPI>((resolve, reject) => {
-        window.pmCircleContactCaptchaReady = () => {
+        window.pmWaypointContactCaptchaReady = () => {
             if (window.grecaptcha?.render) resolve(window.grecaptcha);
             else reject(new Error('Google reCAPTCHA did not initialize.'));
         };
 
         const script = document.createElement('script');
-        script.src = 'https://www.google.com/recaptcha/api.js?onload=pmCircleContactCaptchaReady&render=explicit';
+        script.src = 'https://www.google.com/recaptcha/api.js?onload=pmWaypointContactCaptchaReady&render=explicit';
         script.async = true;
         script.defer = true;
         script.dataset.pmcRecaptcha = 'true';

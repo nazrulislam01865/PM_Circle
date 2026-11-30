@@ -1,4 +1,4 @@
-# PM Circle — Post comments and Daily Challenge discussion replies
+# PMWaypoint — Post comments and Daily Challenge discussion replies
 
 ## Scope
 

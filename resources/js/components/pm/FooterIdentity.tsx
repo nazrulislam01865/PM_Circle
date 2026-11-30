@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Facebook, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Twitter, Youtube } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BrandArtwork } from '@/components/pm/Brand';
 import type { SiteFooterContent } from '@/types/pmp-public';
 
 export const footerSocialIcons = {
@@ -26,13 +27,8 @@ export function FooterAnchor({ href, children, className, label }: { href: strin
 }
 
 export function FooterBrand({ content, compact = false }: { content: SiteFooterContent; compact?: boolean }) {
-    return <FooterAnchor href={content.brand_href} className="pm-brand pm-unified-footer-brand" label={content.brand_name}>
-        {content.brand_logo
-            ? <img src={content.brand_logo} className="pm-unified-footer-brand-image" alt="" />
-            : <span className={`pm-brand-icon ${compact ? 'pm-brand-icon-small' : ''}`} aria-hidden="true"><span /></span>}
-        <span className="pm-brand-copy"><strong>{content.brand_name}</strong>
-            {!compact && content.brand_tagline && <small>{content.brand_tagline}</small>}
-        </span>
+    return <FooterAnchor href={content.brand_href} className="pm-brand pm-unified-footer-brand" label="PMWaypoint">
+        <BrandArtwork small={compact} tagline={content.brand_tagline}/>
     </FooterAnchor>;
 }
 

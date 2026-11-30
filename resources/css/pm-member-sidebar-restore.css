@@ -1,5 +1,5 @@
 /* Authenticated navigation only. The public homepage header/footer stay unchanged.
-   All sizing, colors, font metrics and spacing inherit the central PM Circle tokens. */
+   All sizing, colors, font metrics and spacing inherit the central PMWaypoint tokens. */
 /* The member footer occupies the workspace column. The sidebar spans all three
    rows, with an independently scrollable navigation and pinned Help Centre. */
 .pm-app.pm-member-sidebar-layout {

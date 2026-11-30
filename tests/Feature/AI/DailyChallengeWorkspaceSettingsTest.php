@@ -1,0 +1,132 @@
+<?php
+
+namespace Tests\Feature\AI;
+
+use App\Domain\AI\Services\AiEditorialService;
+use App\Domain\AI\Services\AiExecutionService;
+use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
+use App\Domain\DailyChallenge\Services\WorkspaceRules;
+use App\Models\User;
+use Database\Seeders\DailyChallengeAiSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+final class DailyChallengeWorkspaceSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const BASE = '/admin/ai/daily-challenge/workspace';
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(Carbon::parse('2026-11-30 07:00:00', 'Asia/Dhaka'));
+        Queue::fake();
+        config()->set('pm-ai.enabled', true);
+        config()->set('pm-ai.editorial_enabled', true);
+        config()->set('pm-ai.daily_challenge_api_key', 'synthetic-default-daily-key');
+        config()->set('pm-ai.post_check_api_key', 'synthetic-moderation-key');
+        config()->set('pm-ai.global_daily_budget_usd', 5);
+        config()->set('pm-ai.editorial_budget_usd', 1);
+        config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
+        $this->seed(DailyChallengeAiSeeder::class);
+        $this->admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
+        $this->actingAs($this->admin);
+    }
+
+    private function assignCredential(string $operation): int
+    {
+        $provider = DB::table('ai_workspace_providers')->insertGetId([
+            'name' => 'Editorial OpenAI profile', 'adapter' => 'openai', 'status' => 'Active', 'is_default' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $credential = DB::table('ai_workspace_credentials')->insertGetId([
+            'slot' => 'api_key', 'provider_id' => $provider, 'name' => 'Editorial generation key', 'suffix' => 'key1',
+            'secret_encrypted' => Crypt::encryptString('synthetic-workspace-key1'), 'enabled' => true,
+            'health_code' => 'OPERATION_VERIFIED', 'checked_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->putJson('/admin/ai/workspace/connection/'.$operation, [
+            'credential_id' => $credential, 'expected' => 'default', 'primary_model' => 'gpt-5-nano', 'expected_model' => 'gpt-5-nano',
+        ])->assertOk();
+        return $credential;
+    }
+
+    public function test_workspace_settings_reach_the_real_provider_request_and_test_stays_unpublished(): void
+    {
+        $credential = $this->assignCredential('scenario_generate');
+        $this->withoutVite()->get(self::BASE.'?section=setup&tab=ai')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/DailyChallenge')
+                ->where('connection.provider_name', 'Editorial OpenAI profile')
+                ->where('connection.model', 'gpt-5-nano')
+                ->where('connection.credential_name', 'Editorial generation key'))
+            ->assertDontSee('synthetic-workspace-key1');
+
+        $this->put(self::BASE.'/settings', ['tab'=>'schedule','enabled'=>true,'auto_publish'=>false,'frequency'=>'weekdays',
+            'generate_time'=>'06:00','publish_time'=>'09:00','expiry_hours'=>24])->assertSessionHasNoErrors();
+        $this->put(self::BASE.'/settings', ['tab'=>'content','topics'=>"Procurement\nprocurement",'cooldown'=>7,'similarity'=>85,
+            'beginner'=>0,'intermediate'=>0,'advanced'=>100,'tone'=>'Use concise English.','guidance'=>'Use fictional suppliers.'])->assertSessionHasNoErrors();
+        $template = array_intersect_key(WorkspaceRules::defaults(), array_flip(['tags','title','situation','question','takeaway','facts','tag_instruction','criteria']));
+        $template['tags'] = 'Planning, planning, Negotiation';
+        $template['title'] = 'Mention the supplier decision in the title.';
+        $template['question'] = 'Ask the reader to choose a negotiation approach.';
+        $this->put(self::BASE.'/settings', ['tab'=>'template', ...$template])->assertSessionHasNoErrors();
+        $this->put(self::BASE.'/settings', ['tab'=>'ai','timeout'=>30,'retries'=>1,'fallback'=>'backup','notify'=>'Disabled',
+            'auto_review'=>false,'max_reviews_per_user_daily'=>3])->assertSessionHasNoErrors();
+
+        $this->post(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid()])->assertSessionHasNoErrors();
+        $draft = DB::table('ai_editorial_drafts')->where('slot_key','like','daily-backup:%')->first();
+        $this->assertNotNull($draft);
+        $request = DB::table('ai_requests')->find($draft->request_id);
+        $brief = json_decode(Crypt::decryptString($request->payload_encrypted), true)['context']['context']['editorial_brief'];
+        $this->assertSame('Procurement', $brief['primary_topic']);
+        $this->assertSame('Advanced', $brief['difficulty']);
+        $this->assertSame('Planning, Negotiation', $brief['workspace_template']['tags']);
+        $this->assertSame($template['title'], $brief['workspace_template']['title']);
+        $this->assertSame('Use concise English.', $brief['workspace_template']['tone']);
+        $this->assertSame(30, $brief['timeout_seconds']);
+        $this->assertSame($credential, json_decode($request->routing_snapshot, true)[0]['id']);
+
+        $output = ['title'=>'Supplier negotiation','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
+            'known_facts'=>['A deadline exists','Negotiation is possible'],'topics'=>['planning','Not approved','Negotiation'],
+            'difficulty'=>'Beginner','focus'=>'Other','learner_prompt'=>'Which negotiation approach would you choose?',
+            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]]];
+        Http::fake(fn ($http) => str_ends_with($http->url(), '/moderations')
+            ? Http::response(['results'=>[['flagged'=>false]]])
+            : Http::response(['id'=>'synthetic-workspace-response','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($output)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]));
+        app(AiExecutionService::class)->execute($request->id);
+        $this->assertDatabaseHas('ai_requests', ['id'=>$request->id,'status'=>'completed','credential_ref'=>'credential:'.$credential]);
+        $this->assertDatabaseHas('ai_editorial_drafts', ['id'=>$draft->id,'status'=>'pending_review','publication_at'=>null]);
+        $saved = json_decode(Crypt::decryptString(DB::table('ai_editorial_drafts')->where('id',$draft->id)->value('payload_encrypted')), true);
+        $this->assertSame(['Procurement','Planning','Negotiation'], $saved['topics']);
+        $this->assertSame('Advanced', $saved['difficulty']);
+        $this->assertSame('Procurement', $saved['focus']);
+        Http::assertSent(fn ($http) => str_ends_with($http->url(), '/responses')
+            && $http->hasHeader('Authorization', 'Bearer synthetic-workspace-key1')
+            && str_contains($http['input'][0]['content'], $template['question']));
+        $this->assertDatabaseCount('scenarios', 0);
+
+        // Scheduled generation receives the same saved rules, rather than a separate prompt.
+        $slot = app(AiEditorialService::class)->queueScenarioSlot('2026-11-30');
+        $scheduled = DB::table('ai_editorial_drafts')->find($slot['draft_id']);
+        $payload = json_decode(Crypt::decryptString(DB::table('ai_requests')->find($scheduled->request_id)->payload_encrypted), true);
+        $this->assertSame($brief, $payload['context']['context']['editorial_brief']);
+        $this->assertSame('09:00', Carbon::parse($scheduled->publication_at, 'UTC')->setTimezone('Asia/Dhaka')->format('H:i'));
+    }
+
+    public function test_review_readiness_uses_review_assignment_not_generation_assignment(): void
+    {
+        config()->set('pm-ai.daily_challenge_api_key', null);
+        $this->assignCredential('daily_challenge_review');
+        $policy = app(DailyChallengeSettings::class);
+        $this->assertFalse($policy->isReady());
+        $this->assertTrue($policy->isReviewReady());
+    }
+}

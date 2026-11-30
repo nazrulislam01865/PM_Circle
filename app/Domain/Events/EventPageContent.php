@@ -11,10 +11,10 @@ final class EventPageContent
         return [
             'title' => 'Community Events',
             'description' => 'Browse upcoming study sessions, workshops and discussions. Join member events or register as a guest for events marked Open to everyone.',
-            'host_title' => 'Host an event or advertise with PM Circle',
-            'host_description' => 'Contact PM Circle to arrange a company event or promote your products or services in the banner.',
+            'host_title' => 'Host an event or advertise with PMWaypoint',
+            'host_description' => 'Contact PMWaypoint to arrange a company event or promote your products or services in the banner.',
             'host_visible' => true,
-            'host_action' => 'Contact PM Circle',
+            'host_action' => 'Contact PMWaypoint',
             'advertisements' => [],
         ];
     }

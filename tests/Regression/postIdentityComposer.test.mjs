@@ -20,7 +20,7 @@ test('named post identities use one privacy-aware member link and dashboard reta
 });
 
 test('post titles retain their text color and do not acquire a hover underline', () => {
-    assert.match(read('resources/css/pm-circle.css'), /\.pm-card-title a:hover\s*\{\s*color: inherit;\s*text-decoration: none;/);
+    assert.match(read('resources/css/pmwaypoint.css'), /\.pm-card-title a:hover\s*\{\s*color: inherit;\s*text-decoration: none;/);
     assert.match(read('resources/css/pm-home-v2-sections.css'), /\.pm-v2-post-card \.pm-v2-post-content h3 a:hover \{ color: inherit; text-decoration: none; \}/);
 });
 

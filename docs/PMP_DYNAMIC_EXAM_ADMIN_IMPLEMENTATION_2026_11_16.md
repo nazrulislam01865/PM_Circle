@@ -1,4 +1,4 @@
-# PM Circle | Dynamic PMP exam management
+# PMWaypoint | Dynamic PMP exam management
 
 ## Verified project baseline
 

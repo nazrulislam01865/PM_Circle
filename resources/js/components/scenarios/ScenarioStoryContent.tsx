@@ -27,7 +27,7 @@ export function ScenarioStoryContent({ scenario, actions }: { scenario: Scenario
         <div className="pm-scenario-story-heading"><p className="pm-scenario-detail-kicker">{isToday ? "TODAY'S SCENARIO" : 'DAILY CHALLENGE'}</p>{actions}</div>
         <LegacyPageHeading><h1 className="pm-scenario-detail-title">{scenario.title}</h1></LegacyPageHeading>
         <div className="pm-scenario-detail-meta">
-            <span>PM Circle Editorial</span>
+            <span>PMWaypoint Editorial</span>
             <span aria-hidden="true">·</span>
             <time dateTime={scenario.published_at}>{formatDate(scenario.published_at)}</time>
             <span aria-hidden="true">·</span>

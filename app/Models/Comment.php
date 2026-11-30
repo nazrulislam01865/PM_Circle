@@ -20,7 +20,7 @@ class Comment extends Model
 
     protected function casts(): array
     {
-        return ['checked_at' => 'datetime'];
+        return ['checked_at' => 'datetime', 'thread_retained' => 'boolean'];
     }
 
     /** Historic NULL values remain public; only new pending comments are hidden. */
@@ -32,7 +32,32 @@ class Comment extends Model
             ->where(fn ($q) => $q->whereNull($table.'.parent_id')->orWhereExists(fn ($root) => $root
                 ->selectRaw('1')->from('comments as visible_root')->whereColumn('visible_root.id', $table.'.parent_id')
                 ->whereColumn('visible_root.post_id', $table.'.post_id')->whereNull('visible_root.parent_id')
-                ->whereNull('visible_root.deleted_at')->where(fn ($status) => $status->whereNull('visible_root.check_status')->orWhere('visible_root.check_status', 'approved'))));
+                ->where(fn ($rootStatus) => $rootStatus->whereNull('visible_root.deleted_at')->orWhere('visible_root.thread_retained', true))->where(fn ($status) => $status->whereNull('visible_root.check_status')->orWhere('visible_root.check_status', 'approved'))));
+    }
+
+    /** A deleted root is displayed only while at least one approved reply survives. */
+    public function scopeThreadRoots(Builder $query): Builder
+    {
+        return $query->withTrashed()->whereNull('comments.parent_id')
+            ->where(fn ($status) => $status->whereNull('comments.check_status')->orWhere('comments.check_status', 'approved'))
+            ->where(fn ($root) => $root->whereNull('comments.deleted_at')->orWhere(fn ($retained) => $retained
+                ->where('comments.thread_retained', true)->whereExists(fn ($reply) => $reply->selectRaw('1')
+                    ->from('comments as surviving_reply')->whereColumn('surviving_reply.parent_id', 'comments.id')
+                    ->whereColumn('surviving_reply.post_id', 'comments.post_id')->whereNull('surviving_reply.deleted_at')
+                    ->where(fn ($status) => $status->whereNull('surviving_reply.check_status')->orWhere('surviving_reply.check_status', 'approved')))));
+    }
+
+    /** Redact the retained root before serialization; never change the stored original. */
+    public function redactDeletedThread(): void
+    {
+        if (! $this->trashed()) return;
+        $this->setAttribute('body', 'Comment deleted');
+        $this->setAttribute('media_path', null);
+        $this->setAttribute('viewer_is_author', false);
+        $this->setAttribute('likes_count', 0);
+        $this->setAttribute('author_id', null);
+        $this->setRelation('author', new User(['name' => 'Comment deleted']));
+        $this->setVisible(['id', 'body', 'deleted_at', 'thread_retained', 'viewer_is_author', 'likes_count', 'replies_count', 'replies', 'created_at', 'author']);
     }
 
     /** Materialized totals with a scoped fallback only for missing projections. */
@@ -63,7 +88,7 @@ class Comment extends Model
     public function isVisible(): bool
     {
         return EngagementStats::locallyVisible($this) && ($this->parent_id === null || self::query()
-            ->whereKey($this->parent_id)->where('post_id', $this->post_id)->whereNull('parent_id')->visible()->exists());
+            ->whereKey($this->parent_id)->where('post_id', $this->post_id)->threadRoots()->exists());
     }
 
     /** Lifecycle writes, including restores and model-based seeders, share one transaction. */
@@ -79,11 +104,11 @@ class Comment extends Model
             }
             if (! $before && $this->parent_id !== null) {
                 abort_unless(self::query()->whereKey($this->parent_id)->where('post_id', $this->post_id)
-                    ->whereNull('parent_id')->visible()->lockForUpdate()->first(['id']), 422, 'The comment is unavailable for replies.');
+                    ->threadRoots()->lockForUpdate()->first(['id']), 422, 'The comment is unavailable for replies.');
             }
             if ($before) {
                 // A stale instance must not turn an unchanged field into a new lifecycle transition.
-                foreach (['body', 'media_path', 'check_status', 'deleted_at', 'check_version'] as $field) {
+                foreach (['body', 'media_path', 'check_status', 'deleted_at', 'check_version', 'thread_retained'] as $field) {
                     if (! $this->isDirty($field)) {
                         $this->setAttribute($field, $before->getRawOriginal($field));
                         $this->syncOriginalAttribute($field);

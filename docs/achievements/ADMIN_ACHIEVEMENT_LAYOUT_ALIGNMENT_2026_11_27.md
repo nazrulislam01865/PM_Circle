@@ -1,6 +1,6 @@
 # Achievement administration: layout alignment
 
-Scope: All badges, Create/Edit badge, Task & event rewards, Award records, Member preview. The base is the previously delivered `PM_Circle_Admin_Achievements_Updated.zip`.
+Scope: All badges, Create/Edit badge, Task & event rewards, Award records, Member preview. The base is the previously delivered `PMWaypoint_Admin_Achievements_Updated.zip`.
 
 - Removed the achievement-only workspace width cap and local page-title type override. All views inherit `AdminLayout`'s full-width content rail, gutters and heading typography. Heading actions remain right aligned.
 - Reused the shared course-admin panel heading and existing PMDropdown, buttons, medal and dialog components. No global design token or shared shell changed.

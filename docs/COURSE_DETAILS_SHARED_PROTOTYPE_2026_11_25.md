@@ -1,6 +1,6 @@
 # Shared course details prototype — 2026-11-25
 
-Source: Archive 4(2).zip, PM_Circle_Browse_Courses.html, supplied screenshot, and the existing centralized PM Circle guideline (identical SHA-256 to the previously supplied guideline).
+Source: Archive 4(2).zip, PMWaypoint_Browse_Courses.html, supplied screenshot, and the existing centralized PMWaypoint guideline (identical SHA-256 to the previously supplied guideline).
 
 Both existing course-details routes render CourseShow in their original PublicLayout/member shell. The hero, section jump links, overview/outcomes card, expandable curriculum, practice, reviews, Q&A, resources and enrollment/provider rail now follow the prototype's continuous page layout. No routes, dependencies, schema changes or new data records. The published catalog supplies course content; existing sample metrics are shared with Browse courses. The two PMP scenario examples and sample review quotes come from the prototype and are illustrative, not scored questions or actual member reviews. No unrelated catalog presentation or content was changed.
 

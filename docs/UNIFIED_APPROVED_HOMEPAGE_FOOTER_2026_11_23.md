@@ -1,4 +1,4 @@
-# PM Circle - canonical approved homepage footer
+# PMWaypoint - canonical approved homepage footer
 
 Source: Archive 3(1).zip; approved homepage footer is the only visual footer.
 

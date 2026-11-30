@@ -7,7 +7,7 @@ The course content screen used an asymmetric four-column grid for exam settings,
 - Put practice settings fields in a two-column grid with a separate full-width action row.
 - Put question upload field on its own row and checkbox/import button on the same aligned action row.
 - Use proportional Search/Section/Type/Filter columns, collapsing to two columns at medium widths and one on mobile.
-- Use centralized PM Circle design tokens for spacing, field label typography, sizes, and responsive alignment.
+- Use centralized PMWaypoint design tokens for spacing, field label typography, sizes, and responsive alignment.
 - Keep the same field names, request handlers, validation, import progress, publish choices, routes, and database access.
 
 ## Modified files

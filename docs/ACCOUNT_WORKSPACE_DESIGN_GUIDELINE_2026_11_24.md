@@ -1,6 +1,6 @@
 # Account workspace design guideline correction — 2026-11-24
 
-Base: user-provided Archive(5).zip. Design authority: bundled PM_Circle_Design_Guidelines (1).html. The existing member navigation, footer, backend routes, support ticket persistence, plan access, membership switching and accounting services are unchanged.
+Base: user-provided Archive(5).zip. Design authority: bundled PMWaypoint_Design_Guidelines (1).html. The existing member navigation, footer, backend routes, support ticket persistence, plan access, membership switching and accounting services are unchanged.
 
 ## Findings and changes
 

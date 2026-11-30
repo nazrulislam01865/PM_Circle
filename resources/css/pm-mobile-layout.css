@@ -1,4 +1,4 @@
-/* PM Circle mobile layouts. All type, colors, radii and spacing reference
+/* PMWaypoint mobile layouts. All type, colors, radii and spacing reference
    the approved central design tokens. Desktop prototypes remain unchanged. */
 @media (max-width: 42rem) {
     /* The site and member shells fill the device viewport. Avoid using

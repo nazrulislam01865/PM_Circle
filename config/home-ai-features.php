@@ -2,7 +2,7 @@
 
 /** Default public-homepage AI cards. Admin overrides are stored with the homepage record. */
 return [
-    'heading' => 'How AI helps you on PM Circle',
+    'heading' => 'How AI helps you on PMWaypoint',
     'button_label' => 'Explore Plus plans',
     'button_url' => '/pricing',
     'cards' => [

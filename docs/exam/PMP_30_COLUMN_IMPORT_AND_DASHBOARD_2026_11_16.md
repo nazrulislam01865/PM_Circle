@@ -1,8 +1,8 @@
-# PM Circle — PMP Question Bank Workbook and Dashboard Update
+# PMWaypoint — PMP Question Bank Workbook and Dashboard Update
 
 ## Scope
 
-This update aligns the PMP administrator's question editor and downloadable `.xlsx` template with the 30-column `PM_Circle_PMP_Question_Bank.xlsx` supplied for this change. It corrects the Mock Exams card to distinguish full mocks from focused practice and restores the member's real AI token usage to the Overview card. Other exam-scoring, AI-authorisation, subscription and question-attempt workflows are unchanged.
+This update aligns the PMP administrator's question editor and downloadable `.xlsx` template with the 30-column `PMWaypoint_PMP_Question_Bank.xlsx` supplied for this change. It corrects the Mock Exams card to distinguish full mocks from focused practice and restores the member's real AI token usage to the Overview card. Other exam-scoring, AI-authorisation, subscription and question-attempt workflows are unchanged.
 
 ## Supported workbook
 

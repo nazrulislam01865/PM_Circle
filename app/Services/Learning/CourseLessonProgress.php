@@ -15,7 +15,7 @@ final class CourseLessonProgress
     {
         $occurrences = [];
         return array_map(function (array $lesson) use (&$occurrences): array {
-            $placement = array_intersect_key($lesson, array_flip(['uid', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript']));
+            $placement = array_intersect_key($lesson, array_flip(['uid', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript', 'reading_sections']));
             $lesson = array_filter(array_replace(['title' => '', 'body' => ''], array_intersect_key($lesson, array_flip([
                 'title', 'body', 'video_url', 'takeaway', 'when_to_apply', 'example', 'application', 'references',
             ]))), fn ($value) => is_string($value) && trim($value) !== '');

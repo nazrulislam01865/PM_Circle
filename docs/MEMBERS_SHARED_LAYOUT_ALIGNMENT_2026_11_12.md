@@ -1,4 +1,4 @@
-# PM Circle Members directory layout alignment — 2026-11-12
+# PMWaypoint Members directory layout alignment — 2026-11-12
 
 ## Cause
 The Members directory stylesheet imposed a standalone 1,120 px maximum width and a second horizontal inset, while the shared authenticated member shell uses the centralized page content width. This made `/members` narrower than the other logged-in pages.

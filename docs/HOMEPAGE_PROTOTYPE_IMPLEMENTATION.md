@@ -5,7 +5,7 @@ Scope: The public `/` homepage only. Existing header/footer, member dashboard, a
 ## Source of truth
 
 - `resources/js/pages/public/Home.tsx` renders the provided homepage reference using existing `PublicLayout`, `TopicPills`, `SectionHead`, `Avatar`, and modular homepage components.
-- `resources/css/pm-home.css` contains **homepage-scoped** adjustments; shared colours, font, spacing and button tokens stay in `resources/css/pm-circle.css` and the supplied UI design system.
+- `resources/css/pm-home.css` contains **homepage-scoped** adjustments; shared colours, font, spacing and button tokens stay in `resources/css/pmwaypoint.css` and the supplied UI design system.
 - `home_page_contents` stores the prototype's marketing copy, cards, skill choices, sample job cards, portrait references, and illustrative statistics as JSONB under unique key `home`. The `HomePageContentSeeder` inserts the starting content once and **does not overwrite later changes**.
 - Existing `scenarios`, `scenario_responses`, `posts`, `users`, `profiles`, and learning tables provide scenario, discussion, member and real-activity data. `/` does not issue queries per card. Public profile visibility is respected.
 - `DemoHomePageSeeder` creates fictional members and two homepage posts, with bundled portrait paths, only in local/testing if `PMC_DEMO_CONTENT_ENABLED=true`; it is idempotent and never creates known login passwords. Local illustrative statistics and scenario engagement counts come from `home_page_contents`, not hardcoded JSX. These are explicitly labelled as illustrative.

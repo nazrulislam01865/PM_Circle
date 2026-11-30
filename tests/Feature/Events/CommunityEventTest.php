@@ -16,7 +16,7 @@ final class CommunityEventTest extends TestCase
     {
         return CommunityEvent::query()->create(array_replace([
             'slug' => 'test-workshop', 'title' => 'Test workshop', 'description' => 'Practice together.',
-            'category' => 'Workshop', 'host' => 'PM Circle', 'starts_at' => now()->addDays(3),
+            'category' => 'Workshop', 'host' => 'PMWaypoint', 'starts_at' => now()->addDays(3),
             'format' => 'online', 'status' => 'published', 'open_to_everyone' => true,
             'registration_open' => true, 'discussion_open' => true,
         ], $attributes));
@@ -75,7 +75,7 @@ final class CommunityEventTest extends TestCase
             'starts_at' => now('Asia/Dhaka')->addDays(3)->format('Y-m-d\TH:i'), 'format' => 'online',
             'open_to_everyone' => true, 'registration_open' => true, 'discussion_open' => true, 'sponsored' => true, 'status' => 'published'];
         $this->actingAs($member)->post('/events', $data)->assertForbidden();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         \Illuminate\Support\Facades\DB::table('temporary_memberships')->insert(['user_id' => $member->id, 'plan_code' => 'plus', 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($member)->post('/events', $data)->assertRedirect('/events/create');
         $this->post('/events', array_replace($data, ['title' => 'Second workshop']))->assertSessionHasErrors('title');

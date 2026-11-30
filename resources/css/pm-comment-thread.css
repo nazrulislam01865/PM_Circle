@@ -1,4 +1,4 @@
-/* Single PM Circle comment/reply presentation across feed and detail.
+/* Single PMWaypoint comment/reply presentation across feed and detail.
    Tokens come from pm-design-tokens.css; no secondary theme or reaction palette. */
 .pm-unified-post-card .pm-post-card-main .pm-card-body {
     padding: 0; /* The global profile .pm-card-body padding was double-indenting post text. */

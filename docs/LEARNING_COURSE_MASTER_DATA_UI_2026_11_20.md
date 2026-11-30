@@ -2,7 +2,7 @@
 
 ## Scope
 
-- Latest supplied `Archive 6(4).zip` project and included PM Circle UI Style Guide.
+- Latest supplied `Archive 6(4).zip` project and included PMWaypoint UI Style Guide.
 - The course editor, course-content manager, central admin dropdown component, master-data catalog, and actual course-catalog filters only.
 - No changes to enrollment, scoring, practice timers, course slugs, or membership-entitlement logic.
 
@@ -10,7 +10,7 @@
 
 1. Admin course fields `Category`, `Level`, and `Membership access` load their active choices from `master_data_options` through `CourseMasterData`. Labels and order follow Master Data. Existing values remain selectable when previously archived, so old courses remain editable.
 2. Admin question forms and filters use the same choices for `Question type` and `Difficulty`, and admin resource forms use them for `Resource type`. Curriculum section/topic options still come from that course's own saved outline, not from unrelated global master data. Correct-answer letters remain A–D by design.
-3. The shared `AdminChoice` component reuses the project's existing Radix Select dependency. Trigger, open list, focus, selected state, error, and mobile sizing are styled with centralized PM Circle CSS tokens. The native macOS select menu is no longer used in these course forms.
+3. The shared `AdminChoice` component reuses the project's existing Radix Select dependency. Trigger, open list, focus, selected state, error, and mobile sizing are styled with centralized PMWaypoint CSS tokens. The native macOS select menu is no longer used in these course forms.
 4. The course resource table is shown first; `Add resource` opens a focused form below the table. Existing Edit controls open the same form. File uploads and question-import file controls have a shared clickable filename picker.
 5. The public course catalog's category and level filters derive their choices from the currently displayed learning items instead of the old fixed arrays, supporting master-data categories and custom level labels without extra database requests.
 

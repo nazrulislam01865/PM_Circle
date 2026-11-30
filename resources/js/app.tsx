@@ -4,7 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'PM Circle';
+const appName = 'PMWaypoint';
 
 // Apply the saved appearance before any page mounts.
 initializeTheme();

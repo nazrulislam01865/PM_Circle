@@ -1,6 +1,6 @@
 # Learn & Practice — shared Browse courses prototype
 
-Source: Archive 2(3).zip; supplied screenshot and PM_Circle_Design_Guidelines (1)(6).html (identical to the guide in the archive).
+Source: Archive 2(3).zip; supplied screenshot and PMWaypoint_Design_Guidelines (1)(6).html (identical to the guide in the archive).
 
 ## Changes
 - `resources/js/components/learning/PublicCourseCatalog.tsx`: common course listing for public and signed-in routes, prototype breadcrumb, title, starting-point banner, topic chips, horizontal five-field filter toolbar, result count, vertical course tiles, pagination and course development note. The existing recommendation algorithm and question set are reused. Existing course metadata is displayed, images use the existing local fallback and lazy decoding, and sample ratings remain explicitly disclosed only when shown. No new ratings or learner counts are generated.

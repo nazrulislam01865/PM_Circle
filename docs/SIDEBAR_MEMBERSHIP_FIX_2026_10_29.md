@@ -1,8 +1,8 @@
-# PM Circle — unified member sidebar and temporary memberships
+# PMWaypoint — unified member sidebar and temporary memberships
 
 ## Root cause
 
-The Inertia layout resolver in `resources/js/app.tsx` returned the default Laravel `AppLayout` for `learning/*` pages. Those pages also rendered `MemberDashboardLayout` themselves, nesting two complete application shells (Laravel + PM Circle). Settings routes also used the starter Laravel application sidebar.
+The Inertia layout resolver in `resources/js/app.tsx` returned the default Laravel `AppLayout` for `learning/*` pages. Those pages also rendered `MemberDashboardLayout` themselves, nesting two complete application shells (Laravel + PMWaypoint). Settings routes also used the starter Laravel application sidebar.
 
 ## Scope of changes
 

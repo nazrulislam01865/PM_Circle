@@ -2,7 +2,7 @@
 
 ## Requirement and scope
 
-Align the public `/pricing` screen with the supplied comparison-table screenshot, without redesigning the wider app. Retain PM Circle's Laravel/Inertia architecture and its database-driven plan catalog.
+Align the public `/pricing` screen with the supplied comparison-table screenshot, without redesigning the wider app. Retain PMWaypoint's Laravel/Inertia architecture and its database-driven plan catalog.
 
 ## Implementation
 
@@ -20,7 +20,7 @@ Align the public `/pricing` screen with the supplied comparison-table screenshot
 - `resources/js/components/billing/ProfileImportIllustration.tsx` — reused SVG illustration component.
 - `resources/js/layouts/pm/PublicLayout.tsx` — optional isolated pricing-prototype presentation of existing shell.
 - `resources/js/components/pm/Brand.tsx` — optional PM-letter monogram without changing default appearance.
-- `resources/css/pm-comparison.css` — scoped layout and responsive pricing design, based on central PM Circle tokens.
+- `resources/css/pm-comparison.css` — scoped layout and responsive pricing design, based on central PMWaypoint tokens.
 - `tests/Feature/Billing/PricingPageTest.php` — HTTP/Inertia catalog and price-dynamic regression checks.
 
 ## Database and security

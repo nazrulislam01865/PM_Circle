@@ -1,7 +1,7 @@
-# PM Circle - Activity Log shared member layout correction
+# PMWaypoint - Activity Log shared member layout correction
 
 Date: 2026-11-18
-Source: updated PM Circle project in `PM_Circle_Activity_Log_Home_Menu_Prototype_Fix_Full_Project.zip`, the user-provided Activity Log screenshot, other member page layouts, and the bundled approved UI style guide.
+Source: updated PMWaypoint project in `PMWaypoint_Activity_Log_Home_Menu_Prototype_Fix_Full_Project.zip`, the user-provided Activity Log screenshot, other member page layouts, and the bundled approved UI style guide.
 
 ## Root cause
 
@@ -26,7 +26,7 @@ No changes to navigation destinations, member-only access, activity queries, fil
 
 ## Deployment
 
-Copy `resources/css/pm-activity-log.css` into the current PM Circle project and optionally update the regression test and documentation. Back up / review existing modifications before replacing the files.
+Copy `resources/css/pm-activity-log.css` into the current PMWaypoint project and optionally update the regression test and documentation. Back up / review existing modifications before replacing the files.
 
 ```bash
 npm run build

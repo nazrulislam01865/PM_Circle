@@ -136,7 +136,7 @@ final class ContactController extends Controller
             $emailService->send($recipient, new ContactSupportMessage($pending));
             Cache::forget($key);
 
-            return redirect()->route('contact')->with('contact_status', 'Your email was verified and your message was sent to PM Circle support.');
+            return redirect()->route('contact')->with('contact_status', 'Your email was verified and your message was sent to PMWaypoint support.');
         } catch (Throwable $exception) {
             Log::warning('Verified contact delivery failed.', ['exception_type' => $exception::class]);
 

@@ -4,7 +4,7 @@ import test from 'node:test';
 
 const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 const daily = read('resources/css/pm-daily-challenge.css');
-const common = read('resources/css/pm-circle.css');
+const common = read('resources/css/pmwaypoint.css');
 const controls = read('resources/css/pm-ui-guideline.css');
 const tabs = read('resources/css/pm-feed-scope.css');
 const detail = read('resources/js/pages/scenarios/Show.tsx');

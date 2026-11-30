@@ -1,12 +1,12 @@
-# PM Circle signup: restore prototype presentation without checkout or email gates
+# PMWaypoint signup: restore prototype presentation without checkout or email gates
 
 ## Root cause and scope
 
-The previous public pricing and dashboard membership redesigns did not edit `RegisterStep1.tsx`, `RegisterStep3.tsx`, `OnboardingLayout.tsx`, or `OnboardingController.php` (these matched the baseline archives). The approved onboarding screenshot is green, whereas the shared site palette in `pm-circle.css` was blue. The registration copy also suggested payment billing even though no payment gateway is implemented.
+The previous public pricing and dashboard membership redesigns did not edit `RegisterStep1.tsx`, `RegisterStep3.tsx`, `OnboardingLayout.tsx`, or `OnboardingController.php` (these matched the baseline archives). The approved onboarding screenshot is green, whereas the shared site palette in `pmwaypoint.css` was blue. The registration copy also suggested payment billing even though no payment gateway is implemented.
 
 ## Implemented (signup only)
 
-- `resources/css/pm-circle.css`: scope the green reference palette, green brand mark, selected plan and duration colors, and mobile-safe summary wrapping under `.pm-auth-shell`. No global pricing/dashboard theme changes.
+- `resources/css/pmwaypoint.css`: scope the green reference palette, green brand mark, selected plan and duration colors, and mobile-safe summary wrapping under `.pm-auth-shell`. No global pricing/dashboard theme changes.
 - `resources/js/pages/auth/RegisterStep1.tsx`: simplify the explanatory note so it doesn't introduce an unnecessary email verification concept.
 - `resources/js/pages/auth/RegisterStep2.tsx` and `resources/js/layouts/pm/OnboardingLayout.tsx`: remove the decorative 'email verified / verification not required' badge, which is not a verification step. Keep original layout, fields, and form behavior.
 - `resources/js/pages/auth/RegisterStep3.tsx`: preserve original plan cards, prices, duration selector and flow. Replace misleading 'Due today' and renewal statements with accurate status. In local/testing temporary-access mode, no payment is collected. When paid checkout is unavailable, prevent submission of a paid plan using the button and offer the existing Free option instead.

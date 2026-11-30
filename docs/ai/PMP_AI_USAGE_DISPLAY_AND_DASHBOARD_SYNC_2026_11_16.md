@@ -1,4 +1,4 @@
-# PM Circle — PMP AI Chat Display and Usage Synchronization
+# PMWaypoint — PMP AI Chat Display and Usage Synchronization
 
 ## Root cause
 

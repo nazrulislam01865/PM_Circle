@@ -1,4 +1,4 @@
-# PM Circle - Email verification and profile photo delivery
+# PMWaypoint - Email verification and profile photo delivery
 
 ## Deployment configuration (e2a)
 

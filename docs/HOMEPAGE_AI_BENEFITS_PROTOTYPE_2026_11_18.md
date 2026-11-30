@@ -1,7 +1,7 @@
-# Homepage — How AI helps you on PM Circle (18 November 2026)
+# Homepage — How AI helps you on PMWaypoint (18 November 2026)
 
 ## Source and position
-- Based on the supplied four-card screenshot and the approved PM Circle UI style guide included in the archive.
+- Based on the supplied four-card screenshot and the approved PMWaypoint UI style guide included in the archive.
 - **Public homepage**, immediately after `HomePathway` (ending with the professional/technical skills banner) and before the `ScenarioPreview` / community showcase.
 - Shown with the homepage whether the viewer is anonymous or authenticated; this is a marketing section, not an AI execution endpoint.
 

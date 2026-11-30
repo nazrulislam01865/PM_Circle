@@ -14,7 +14,7 @@ test('the entire registration invitation is guest-only', () => {
 });
 
 test('response count is real and empty state does not render fake filters', () => {
-    assert.match(page, /const responseCount = responses\.total \?\? responses\.data\.length/);
+    assert.match(page, /const responseCount = Math\.max\(0, \(responses\.total \?\? responses\.data\.length\) - removedAnswers\.filter/);
     assert.match(page, /responseCount === 0 && <p[^>]*>No responses yet\.<\/p>/);
     assert.doesNotMatch(page, /Most helpful|pm-sort-dropdown|responses\.total \?\? '128'/);
     assert.match(controller, /->orderByDesc\('is_community_helpful'\)[\s\S]*?->orderByDesc\('likes_count'\)[\s\S]*?->paginate\(10\)/);

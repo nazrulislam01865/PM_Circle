@@ -1,6 +1,6 @@
 # Member profile navigation and 404 handling
 
-Baseline: PM_Circle_Member_Profile_Simplified.zip. The member profile Overview/Posts layout and existing route URLs are unchanged.
+Baseline: PMWaypoint_Member_Profile_Simplified.zip. The member profile Overview/Posts layout and existing route URLs are unchanged.
 
 ## Implementation
 - `MemberProfileAccess` is the shared account/profile access rule. It honors active non-admin accounts, configured email verification, existing profiles, public/member-only audiences and owner access. It never queries the database. Author projections use the existing eager loading, with the necessary account fields, and hide those fields and inaccessible profile data before serialization.

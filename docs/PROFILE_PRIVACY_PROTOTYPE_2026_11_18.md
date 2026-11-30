@@ -1,8 +1,8 @@
-# PM Circle — Profile Privacy Prototype (2026-11-18)
+# PMWaypoint — Profile Privacy Prototype (2026-11-18)
 
 ## Scope
 
-Implemented **My profile → Privacy** using `pri(1).png` as the visual reference and the bundled approved PM Circle UI Style Guide (4)(8)(4).html as the source of typography, controls, colors, spacing, focus states, and responsive dimensions.
+Implemented **My profile → Privacy** using `pri(1).png` as the visual reference and the bundled approved PMWaypoint UI Style Guide (4)(8)(4).html as the source of typography, controls, colors, spacing, focus states, and responsive dimensions.
 
 The existing authenticated `MemberDashboardLayout` renders the primary header, secondary navigation, and shared footer. Profile page header, four profile tabs, routes, and unrelated sections are unchanged.
 

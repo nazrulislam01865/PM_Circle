@@ -84,7 +84,7 @@ final class ProfileEditorPrototypeTest extends TestCase
             'editor_details' => [
                 'tools_software' => 'Jira',
                 'career' => ['availability' => 'open', 'target_roles' => 'Programme Lead'],
-                'records' => ['awards' => [['name' => 'Leadership Award', 'organization' => 'PM Circle']]],
+                'records' => ['awards' => [['name' => 'Leadership Award', 'organization' => 'PMWaypoint']]],
             ],
         ]);
 

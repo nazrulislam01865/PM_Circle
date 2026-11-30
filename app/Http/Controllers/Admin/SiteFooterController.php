@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\UpdateSiteFooterRequest;
 use App\Models\HomePageContent;
 use App\Support\Admin\HomepageMasterData;
 use App\Support\Admin\SiteFooterContent;
+use App\Support\Admin\SiteBranding;
 use App\Support\Exam\PmpPublicContent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ final class SiteFooterController extends Controller
             }
             $content = $record?->content ?? [];
             // Preserve every unrelated PMP field exactly as stored.
-            $content[SiteFooterContent::KEY] = $validated['footer'];
+            $content[SiteFooterContent::KEY] = array_replace($validated['footer'], ['brand_name' => SiteBranding::NAME, 'brand_logo' => '']);
             $record ??= new HomePageContent(['key' => PmpPublicContent::KEY]);
             $record->forceFill([
                 'content' => $content,

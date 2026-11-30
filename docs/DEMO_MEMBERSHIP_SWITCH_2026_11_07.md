@@ -1,4 +1,4 @@
-# PM Circle — Free / Plus / Pro Demo Switching
+# PMWaypoint — Free / Plus / Pro Demo Switching
 
 ## Current implementation
 
@@ -32,8 +32,8 @@ Safely verify the effective flag without revealing secrets:
 
 ```bash
 sudo -u www-data php8.4 artisan tinker --execute='dump([
-    "demo_switching" => config("pm-circle.self_service_complimentary_access_enabled"),
-    "payments_enabled" => config("pm-circle.payments_enabled"),
+    "demo_switching" => config("pmwaypoint.self_service_complimentary_access_enabled"),
+    "payments_enabled" => config("pmwaypoint.payments_enabled"),
     "effective_switch_enabled" => \App\Domain\Billing\Actions\SetTemporaryMembership::enabled(),
 ]);'
 ```

@@ -1,4 +1,4 @@
-# PM Circle — Event editor usability and map link
+# PMWaypoint — Event editor usability and map link
 
 Based on the previously delivered dynamic events archive and the supplied admin, public in-person and public online reference screenshots. The public event layout, registration rules, publishing and discussion moderation are unchanged.
 

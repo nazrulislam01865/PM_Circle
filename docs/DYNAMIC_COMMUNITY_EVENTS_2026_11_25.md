@@ -1,7 +1,7 @@
-# PM Circle — Dynamic community events (2026-11-25)
+# PMWaypoint — Dynamic community events (2026-11-25)
 
 ## Source analysis
-The supplied `Archive(1).zip` contains the existing public event catalog, detail prototype, shared public/member/admin shells, central guide CSS and `PM_Circle_Design_Guidelines (1).html`. The listing previously came from `PrototypeEventCatalog`; detail sections were hard-coded for one featured slug; homepage creation, registration and discussion were local React state. The supplied project has no persisted event module. Existing event design and routing were retained, but fictional records are not promoted to real bookings.
+The supplied `Archive(1).zip` contains the existing public event catalog, detail prototype, shared public/member/admin shells, central guide CSS and `PMWaypoint_Design_Guidelines (1).html`. The listing previously came from `PrototypeEventCatalog`; detail sections were hard-coded for one featured slug; homepage creation, registration and discussion were local React state. The supplied project has no persisted event module. Existing event design and routing were retained, but fictional records are not promoted to real bookings.
 
 ## Implemented workflow
 - `/events` reads published upcoming events, with server-side search, format, ordering and 10-per-page pagination. The homepage reads only the next 3 published events when its existing events section is enabled. Both use the real detail URL. No N+1 event reads.

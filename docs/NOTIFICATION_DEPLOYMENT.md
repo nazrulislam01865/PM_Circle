@@ -1,4 +1,4 @@
-# PM Circle member notifications — deployment
+# PMWaypoint member notifications — deployment
 
 This module is **database-first**. Laravel writes one recipient-scoped notification per social event; the default queue publishes an invalidation to **both** configured transports. The browser connects to hosted Pusher Channels first, switches to self-hosted Reverb after an unavailable/failed connection (or a 10-second failed initial connection), and periodically reconciles the database feed. A failed realtime connection must not remove saved notifications.
 

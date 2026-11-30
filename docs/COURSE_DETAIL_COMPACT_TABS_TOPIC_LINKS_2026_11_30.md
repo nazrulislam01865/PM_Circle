@@ -1,0 +1,7 @@
+# Course details: compact tabs and clickable topics
+
+- Use the existing member workspace tab pattern: left-aligned, intrinsic-width, icon-bearing controls, central spacing and active underline. Narrow screens scroll only the tab strip horizontally. Keep the cover aspect ratio and align the heading to the start of its grid row.
+- Topic links open the existing public or member Browse courses route with the topic in its existing search input. URLSearchParams safely encodes punctuation and Unicode. Search now includes the admin-managed course tags as well as the existing card fields, preserving existing category filters and pagination.
+- The browse catalog optionally selects the existing presentation column and returns only public topic tags (not the entire presentation or lesson content). Homepage and saved-course data are unchanged. No new query, migration, route, or dependency.
+- PHP syntax and TypeScript transpile syntax checks passed. 42 targeted Node regression tests passed. Representative browser markup with actual design tokens and detail CSS was checked at 1600, 1440, 1280, 1024, 768, 390 and 320px. No document overflow, all tabs reachable by scrolling, title top aligned in side-by-side layouts. Full application visual checks, Laravel feature tests and production build were not run because installed dependencies were absent. Added a Laravel feature test for the public topic tag payload.
+- Build fresh frontend assets (`npm run types:check`, `npm run build`, `php artisan optimize:clear`). No database migration required.

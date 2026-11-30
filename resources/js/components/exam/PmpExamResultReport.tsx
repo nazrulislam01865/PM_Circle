@@ -117,6 +117,6 @@ export function PmpExamResultReport({ attempt, domains, readinessThresholds, sub
 
             <PracticeSummary attempt={attempt}/>
         <div className="pm-exam-report-actions">{actions}</div>{notice}
-        <p className="pm-exam-report-footnote">PM Circle practice results are for preparation only.</p>
+        <p className="pm-exam-report-footnote">PMWaypoint practice results are for preparation only.</p>
     </div>;
 }

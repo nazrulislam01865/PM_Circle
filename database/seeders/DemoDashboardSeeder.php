@@ -11,7 +11,7 @@ final class DemoDashboardSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing']) || ! config('pm-circle.demo_content_enabled')) {
+        if (! app()->environment(['local', 'testing']) || ! config('pmwaypoint.demo_content_enabled')) {
             return;
         }
 

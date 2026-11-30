@@ -1,11 +1,9 @@
-import type { SVGAttributes } from 'react';
+import type { ImgHTMLAttributes } from 'react';
+import { defaultBranding, useBrandingIcons, useSiteBranding } from '@/components/pm/Brand';
 
-export default function AppLogoIcon(props: SVGAttributes<SVGElement>) {
-    return (
-        <svg {...props} viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="24" cy="24" r="21" fill="white" />
-            <circle cx="24" cy="24" r="10" fill="var(--pm-tone-0869e5)" />
-            <path d="M24 3v11M24 34v11M3 24h11M34 24h11" stroke="var(--pm-tone-0869e5)" strokeWidth="3" />
-        </svg>
-    );
+export default function AppLogoIcon(props: ImgHTMLAttributes<HTMLImageElement>) {
+    const branding = useSiteBranding();
+    useBrandingIcons(branding);
+    return <img {...props} src={branding.custom_favicon ? branding.favicon_url : branding.logo_url} alt="" aria-hidden="true" style={{ objectFit: 'contain', ...props.style }}
+        onError={event => { if (!event.currentTarget.src.endsWith(defaultBranding.logo_url)) event.currentTarget.src = defaultBranding.logo_url; }}/>;
 }

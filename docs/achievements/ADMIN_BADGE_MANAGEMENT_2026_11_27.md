@@ -1,6 +1,6 @@
 # Admin achievements and badge management
 
-Source: Archive 7.zip; PM_Circle_Badge_Management_Refined_Prototype.html and supplied screenshots. The current design guide specifies Inter; existing design tokens are reused without changing global typography. No other admin or member feature is redesigned.
+Source: Archive 7.zip; PMWaypoint_Badge_Management_Refined_Prototype.html and supplied screenshots. The current design guide specifies Inter; existing design tokens are reused without changing global typography. No other admin or member feature is redesigned.
 
 Admin route: `/admin/achievements`. Existing active, verified admin role middleware protects all reads and mutations. The sidebar contains All badges, Task & event rewards, Award records and Member preview. Shared PMDropdown, BadgeMedal, AdminLayout, Radix dialogs, existing buttons, typography and tokens are reused. The three prototype layouts use real catalog data, not simulated counts, demo records or local storage. The preview does not award badges. Work list pagination is local (25 per page); award records are server paginated (25 per page). Badge library defaults to 10 rows.
 

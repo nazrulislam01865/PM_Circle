@@ -8,7 +8,7 @@ export const helpGuides = [
                 "title": "Reset your password",
                 "steps": [
                     "Open Sign in and choose Forgot password.",
-                    "Enter the email linked to your PM Circle account.",
+                    "Enter the email linked to your PMWaypoint account.",
                     "Open the reset email and choose a new password."
                 ],
                 "quickAnswer": "Request a reset link from the sign-in page, then use it to set a new password."

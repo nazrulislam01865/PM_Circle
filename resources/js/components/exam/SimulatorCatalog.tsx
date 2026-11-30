@@ -132,7 +132,7 @@ function PmpSpotlight() {
     return <section className="pm-sim-spotlight" aria-labelledby="pm-sim-spotlight-title">
         <img className="pm-sim-spotlight-photo" src="/images/home/prototype/exam.webp" alt="Learner practising on a laptop" width={450} height={600} loading="lazy" decoding="async" />
         <div className="pm-sim-spotlight-copy">
-            <h2 id="pm-sim-spotlight-title">Practise for the PMP exam with PM Circle</h2>
+            <h2 id="pm-sim-spotlight-title">Practise for the PMP exam with PMWaypoint</h2>
             <div className="pm-sim-spotlight-benefits">{benefits.map(([title, description]) => <div key={title} className="pm-sim-spotlight-benefit"><h3>{title}</h3><p>{description}</p></div>)}</div>
             <CatalogAction href="/exam-simulator/pmp/details" primary>Explore the PMP Simulator</CatalogAction>
         </div>
@@ -182,7 +182,7 @@ export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData
         </div></section></LegacyPageHeading>
         <div className="pm-sim-main">
             {promotion && <aside className="pm-sim-reward" aria-label="Profile completion offer"><span className="pm-sim-reward-icon"><Gift aria-hidden="true" size={20}/></span>
-                <div><strong>Complete your profile. Get {promotion.discountLabel} off.</strong><p>Complete the required profile fields to receive a discount code for any PM Circle Exam Simulator.</p></div>
+                <div><strong>Complete your profile. Get {promotion.discountLabel} off.</strong><p>Complete the required profile fields to receive a discount code for any PMWaypoint Exam Simulator.</p></div>
                 <button type="button" className="pm-sim-action" onClick={() => openOffer?.()}>See how it works</button>
             </aside>}
             <div className="pm-sim-section-row pm-sim-catalog-heading"><h2>Exam simulators</h2><Link href="/pricing">Compare plans</Link></div>

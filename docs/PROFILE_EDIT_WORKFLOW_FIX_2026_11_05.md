@@ -1,6 +1,6 @@
-# PM Circle — Profile editor interaction and persistence fix
+# PMWaypoint — Profile editor interaction and persistence fix
 
-The edit-profile navigation now uses real section anchors and opens the corresponding editor before scrolling. The Experience, Projects, Education, Certifications, Career preferences, and Links & languages panels have accessible expand/collapse controls. The editor uses the existing centralized PM Circle form/button CSS classes without changing the dashboard shell.
+The edit-profile navigation now uses real section anchors and opens the corresponding editor before scrolling. The Experience, Projects, Education, Certifications, Career preferences, and Links & languages panels have accessible expand/collapse controls. The editor uses the existing centralized PMWaypoint form/button CSS classes without changing the dashboard shell.
 
 ## Persistence
 - Basic details, skills, career preferences, LinkedIn URL, and languages use the existing authenticated PATCH profile endpoint. PATCH validation supports partial updates.

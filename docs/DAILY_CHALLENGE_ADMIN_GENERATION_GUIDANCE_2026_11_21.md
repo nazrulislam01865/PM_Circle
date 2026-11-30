@@ -2,7 +2,7 @@
 
 ## Scope
 
-This update is limited to the existing Daily Challenge AI module. It does not change AI keys, published prompt versions, pricing, publication times, review credits, the rubric or other PM Circle features.
+This update is limited to the existing Daily Challenge AI module. It does not change AI keys, published prompt versions, pricing, publication times, review credits, the rubric or other PMWaypoint features.
 
 ## Controls
 

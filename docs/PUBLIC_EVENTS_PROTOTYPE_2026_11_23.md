@@ -1,9 +1,9 @@
-# PM Circle — Public community events prototype
+# PMWaypoint — Public community events prototype
 
 ## Source references
 
 - Uploaded `image(3).png` and `image(4).png`: identical files, both showing the **Community Events listing**. No separate event-details reference image was provided.
-- Uploaded `PM_Circle_Design_Guidelines (1).html`: centralized Inter, palette, type scale, spacing, radius, layout rail, form and button guidance.
+- Uploaded `PMWaypoint_Design_Guidelines (1).html`: centralized Inter, palette, type scale, spacing, radius, layout rail, form and button guidance.
 - Uploaded `Archive 5.zip`: actual source of truth for the routes, reusable homepage shell, footer, and local photos.
 
 ## Delivered

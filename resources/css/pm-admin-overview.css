@@ -1,4 +1,4 @@
-/* PM Circle administrator overview. All core color, type and spacing values come
+/* PMWaypoint administrator overview. All core color, type and spacing values come
    from the centralized tokens. The underlying admin shell stays shared. */
 .pm-admin:has(.pm-admin-overview) .pm-admin-page-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);flex-wrap:wrap}
 .pm-admin-overview{display:grid;gap:var(--s4);min-width:0}

@@ -24,7 +24,7 @@ const current = (label: string): MemberCrumb => ({ label });
 const trail = (...parts: MemberCrumb[]): MemberCrumb[] => [home, ...parts].map((item, index, all) => index === all.length - 1 ? current(item.label) : item);
 
 export function memberBreadcrumbs(url: string, props: Record<string, unknown> = {}, fallback?: BreadcrumbFallback): MemberCrumb[] {
-    const parsed = new URL(url, 'https://pm-circle.local');
+    const parsed = new URL(url, 'https://pmwaypoint.local');
     const path = parsed.pathname.replace(/\/+$/, '') || '/';
     const tab = parsed.searchParams.get('tab');
     const within = (base: string) => path === base || path.startsWith(`${base}/`);
@@ -83,11 +83,12 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
     if (path === '/dashboard/features/notifications') return trail(account, current('Notifications'));
     if (within('/members')) return path === '/members' ? trail(community, members) : trail(community, members, current(text(field(props.member,'name'), 'Member profile')));
     if (path === '/saved-posts') return trail(community, current('Saved posts'));
-    if (path === '/saved-courses') return trail(career, current('Saved courses'));
+    if (path === '/saved-courses') return trail(learn, current('Saved courses'));
     if (within('/posts')) return trail(community, feed, current('Member post'));
     if (within('/community')) return trail(community, feed);
     if (/^\/events\/host\/\d+\/registrants$/.test(path)) return trail(community, {label:'Events',href:'/events'}, {label:'My events',href:'/events/create'}, current('Registrants'));
     if (within('/events')) return path === '/events' ? trail(community, current('Events')) : trail(community, {label:'Events',href:'/events'}, current(path === '/events/create' ? 'Create event' : text(field(props.event,'title'), 'Event details')));
+    if (path === '/explore-ai') return trail(current('Explore AI tools'));
     if (path === '/membership' || path === '/pricing') return trail(account, current(path === '/pricing' ? 'Compare plans' : 'Plan & usage'));
     if (path === '/settings/account') return trail(account, settings);
     if (path === '/settings/security' || path === '/settings/appearance') return trail(account, settings, current(path.endsWith('security') ? 'Security' : 'Appearance'));

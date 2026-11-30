@@ -78,12 +78,12 @@ export default function Directory({ members, search, filters, filterOptions }: P
     const isFiltered = hasFieldFilters || filters.tab === 'following';
     const displayed = filters.tab === 'following' ? members.data.filter(member => (followStates[member.id]?.following ?? member.is_following)) : members.data;
 
-    return <PublicLayout banner={{title: 'Members', description: 'Find and follow project professionals in PM Circle.'}}>
+    return <PublicLayout banner={{title: 'Members', description: 'Find and follow project professionals in PMWaypoint.'}}>
         <Head title="Members" />
         <div className="pm-container pm-members-page" id="members-directory">
             <LegacyPageHeading><header className="pm-members-intro">
                 <h1>Members</h1>
-                <p>Find and follow project professionals in PM Circle.</p>
+                <p>Find and follow project professionals in PMWaypoint.</p>
             </header></LegacyPageHeading>
 
             <div className="pm-members-toolbar">
@@ -134,7 +134,7 @@ export default function Directory({ members, search, filters, filterOptions }: P
                                 </span>}
                             </div>
                             <p className="pm-members-role">{member.profile.role || 'Community member'}</p>
-                            <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || 'PM Circle member'}</p>
+                            <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || 'PMWaypoint member'}</p>
                         </div>
                     </div>
                     <div className="pm-members-counts"><span>{(followStates[member.id]?.followers ?? member.followers_count).toLocaleString()} followers</span><span aria-hidden="true">·</span><span>{member.contributions_count.toLocaleString()} contributions</span></div>
@@ -152,13 +152,13 @@ export default function Directory({ members, search, filters, filterOptions }: P
                     </div>
                 </article>)}
             </div> : <section className="pm-members-empty" role="status">
-                <strong>{hasFieldFilters ? 'No matching members' : filters.tab === 'following' ? 'No followed members yet' : 'No public members found'}</strong>
+                <strong>{hasFieldFilters ? 'No matching members' : filters.tab === 'following' ? 'No followed members yet' : 'No members found'}</strong>
                 <p>{hasFieldFilters ? 'Try clearing the search or selecting different filters.' : filters.tab === 'following' ? 'Follow members to see them here.' : 'No members are available in this directory yet.'}</p>
                 {isFiltered && <Link href="/members" className="pm-members-profile-button" onClick={() => setTerm('')}>View all members</Link>}
             </section>}
 
             <LinkedPagination links={members.links} label="Member pages"/>
-            <p className="pm-members-privacy"><UsersRound size={16} aria-hidden="true"/>Only public profile details are shown.</p>
+            <p className="pm-members-privacy"><UsersRound size={16} aria-hidden="true"/>Profile details are shown according to each member’s privacy settings.</p>
         </div>
     </PublicLayout>;
 }

@@ -36,11 +36,12 @@ final class MemberDirectoryController extends Controller
         $sort = $filters['sort'] ?? 'recent';
         $viewer = $request->user();
         $viewerId = $viewer && ! $viewer->is_admin ? $viewer->id : null;
+        $audiences = ProfileFieldPrivacy::profileAudiences($viewer);
 
         $query = User::query()
             ->where('users.is_admin', false)
             ->where('users.status', 'active')
-            ->whereHas('profile', fn ($profile) => $profile->where('visibility', 'public')
+            ->whereHas('profile', fn ($profile) => $profile->whereIn('visibility', $audiences)
                 ->when($role !== '', function ($profile) use ($role, $viewer): void {
                     ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'current_job_title', $viewer);
                     $profile->where('role', $role);
@@ -64,17 +65,17 @@ final class MemberDirectoryController extends Controller
                         $profile->where('country', $country);
                     }
                 }))
-            ->when(config('pm-circle.email_verification_required'), fn ($query) => $query->whereNotNull('users.email_verified_at'))
-            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search, $viewer): void {
+            ->when(config('pmwaypoint.email_verification_required'), fn ($query) => $query->whereNotNull('users.email_verified_at'))
+            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search, $viewer, $audiences): void {
                 $term = '%'.mb_strtolower(addcslashes($search, '%_\\')).'%';
-                $query->where(function ($name) use ($term, $viewer): void {
+                $query->where(function ($name) use ($term, $viewer, $audiences): void {
                     $name->whereRaw('LOWER(users.name) LIKE ?', [$term])
-                        ->whereHas('profile', function ($profile) use ($viewer): void {
-                            $profile->where('visibility', 'public');
+                        ->whereHas('profile', function ($profile) use ($viewer, $audiences): void {
+                            $profile->whereIn('visibility', $audiences);
                             ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'full_name', $viewer);
                         });
-                })->orWhereHas('profile', function ($profile) use ($term, $viewer): void {
-                    $profile->where('visibility', 'public')->whereRaw('LOWER(role) LIKE ?', [$term]);
+                })->orWhereHas('profile', function ($profile) use ($term, $viewer, $audiences): void {
+                    $profile->whereIn('visibility', $audiences)->whereRaw('LOWER(role) LIKE ?', [$term]);
                     ProfileFieldPrivacy::restrictPublicDirectoryField($profile, 'current_job_title', $viewer);
                 });
             }))
@@ -117,7 +118,7 @@ final class MemberDirectoryController extends Controller
         $members->through(fn (User $member): array => [
             'id' => $member->id,
             'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', $viewer, $member->id)
-                ? $member->name : 'PM Circle member',
+                ? $member->name : 'PMWaypoint member',
             'profile' => [
                 'role' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'current_job_title', $viewer, $member->id) ? $member->profile->role : null,
                 'headline' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'professional_headline', $viewer, $member->id) ? $member->profile->headline : null,
@@ -145,9 +146,9 @@ final class MemberDirectoryController extends Controller
     /** Bounded, audience-filtered options. Never cache values after visibility changes. */
     private function filterOptions(?User $viewer): array
     {
-        $base = Profile::query()->where('visibility', 'public')
+        $base = Profile::query()->whereIn('visibility', ProfileFieldPrivacy::profileAudiences($viewer))
             ->whereHas('user', fn ($query) => $query->where('is_admin', false)->where('status', 'active')
-                ->when(config('pm-circle.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at')));
+                ->when(config('pmwaypoint.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at')));
 
         $roleQuery = clone $base;
         ProfileFieldPrivacy::restrictPublicDirectoryField($roleQuery, 'current_job_title', $viewer);
@@ -200,7 +201,7 @@ final class MemberDirectoryController extends Controller
         return Inertia::render('members/Show', [
             'member' => [
                 'id' => $member->id,
-                'name' => ProfileFieldPrivacy::visible($profile, 'full_name', $viewer, $member->id) ? $member->name : 'PM Circle member',
+                'name' => ProfileFieldPrivacy::visible($profile, 'full_name', $viewer, $member->id) ? $member->name : 'PMWaypoint member',
                 'profile' => [
                     'role' => ProfileFieldPrivacy::visible($profile, 'current_job_title', $viewer, $member->id) ? $profile->role : null,
                     'headline' => ProfileFieldPrivacy::visible($profile, 'professional_headline', $viewer, $member->id) ? $profile->headline : null,
@@ -211,7 +212,7 @@ final class MemberDirectoryController extends Controller
             'following' => $viewer ? DB::table('member_follows')->where('follower_id', $viewer->id)->where('followed_id', $member->id)->exists() : false,
             'overview' => $overview->forMember($member, $profile, $viewer, $tab === 'overview'),
             'activeTab' => $tab,
-            'canFollow' => $profile->visibility === 'public' && ($member->account_preferences['follow'] ?? 'Members only') !== 'No one',
+            'canFollow' => in_array($profile->visibility, ProfileFieldPrivacy::profileAudiences($viewer), true) && ($member->account_preferences['follow'] ?? 'Members only') !== 'No one',
             'canInteract' => in_array('members_only', ProfileFieldPrivacy::profileAudiences($viewer), true),
             'posts' => $feed->page('all', 'All', null, $viewer, $tab === 'posts' ? ($filters['cursor'] ?? null) : null, false, $member->id),
         ]);
@@ -223,7 +224,7 @@ final class MemberDirectoryController extends Controller
         $inserted = DB::transaction(function () use ($request, $member) {
             $target = User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
             abort_unless($target->is_admin !== true && $target->status === 'active' && $target->hasVerifiedEmail()
-                && $target->profile()->where('visibility', 'public')->exists(), 404);
+                && $target->profile()->whereIn('visibility', ProfileFieldPrivacy::profileAudiences($request->user()))->exists(), 404);
             abort_if(($target->account_preferences['follow'] ?? 'Members only') === 'No one', 403, 'This member is not accepting new followers.');
             return DB::table('member_follows')->insertOrIgnore([
                 'follower_id' => $request->user()->id, 'followed_id' => $target->id,

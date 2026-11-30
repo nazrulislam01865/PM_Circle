@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-- `PM_Circle_Design_Guidelines (1).html` in this archive is the approved typography, palette, spacing, controls, radius, responsive-layout and content-width source for the catalog.
+- `PMWaypoint_Design_Guidelines (1).html` in this archive is the approved typography, palette, spacing, controls, radius, responsive-layout and content-width source for the catalog.
 - The supplied Browse Exam Simulators screenshot remains the structure and content-order reference.
 - Homepage header, promotion bar and footer remain the existing shared components; this update does not redesign them.
 

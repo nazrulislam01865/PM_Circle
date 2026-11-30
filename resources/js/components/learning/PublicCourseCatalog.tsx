@@ -1,4 +1,5 @@
 import { CourseSavedMarker } from './CourseSavedMarker';
+import { matchesCourseSearch } from './courseCatalogSearch';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
@@ -113,7 +114,7 @@ function StartingPoint({ courses, courseHref, settings }: { courses: DemoCourseD
 }
 
 /** Shared Browse courses content; PublicLayout selects the existing guest/member shell. */
-export function PublicCourseCatalog({ courses, memberView = false, settings }: { courses: DemoCourseData[]; memberView?: boolean; settings: CatalogSettings }) {
+export function PublicCourseCatalog({ courses, memberView = false, isMember = memberView, settings }: { courses: DemoCourseData[]; memberView?: boolean; isMember?: boolean; settings: CatalogSettings }) {
     const pageUrl = usePage().url;
     const courseHref = (slug: string) => memberView ? `/dashboard/learning/courses/${encodeURIComponent(slug)}` : demoCourseHref(slug);
     const { rewardPromotion, auth } = usePage<{ rewardPromotion?: RewardPromotionData | null; auth?: {user?: {settings?: {learning_interest?: string}} | null} }>().props;
@@ -129,8 +130,7 @@ export function PublicCourseCatalog({ courses, memberView = false, settings }: {
     const changeTopic = (value: Topic) => { setTopic(value); setPage(1); };
     const clear = () => { setSearch(''); setTopic('All topics'); setLevel('all'); setAccess('all'); setSort('recommended'); setPage(1); };
     const filtered = useMemo(() => {
-        const query = search.trim().toLocaleLowerCase();
-        const result = courses.filter(course => (!query || `${course.title} ${course.summary} ${course.category} ${course.level}`.toLocaleLowerCase().includes(query))
+        const result = courses.filter(course => matchesCourseSearch(course, search)
             && matchesTopic(course, topic) && (level === 'all' || course.level === level)
             && (access === 'all' || course.accessTier === access));
         if (sort === 'recommended' && interest) {
@@ -142,13 +142,13 @@ export function PublicCourseCatalog({ courses, memberView = false, settings }: {
         if (sort === 'longest') result.sort((a, b) => b.minutes - a.minutes);
         return result;
     }, [courses, search, topic, level, access, sort, interest]);
-    const pageSize = memberView ? MEMBER_PAGE_SIZE : PUBLIC_PAGE_SIZE;
+    const pageSize = isMember ? MEMBER_PAGE_SIZE : PUBLIC_PAGE_SIZE;
     const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
     const currentPage = Math.min(page, pageCount);
     const shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     return <PublicLayout siteLayout homePrototype guideLayout homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: settings.title, currentLabel: 'Browse courses', parents: [{label: 'Learn & Practice', href: memberView ? '/dashboard/learning' : '/learning'}], description: settings.description, titleId: 'pm-learn-v3-heading'}}>
-        <Head title={`${settings.title} | PM Circle`}><meta name="description" content={settings.description} /></Head>
+        <Head title={`${settings.title} | PMWaypoint`}><meta name="description" content={settings.description} /></Head>
         <div className="pm-learn-v3">
             <LegacyPageHeading><section className="pm-learn-v3-banner" aria-labelledby="pm-learn-v3-heading"><div className="pm-learn-v3-wrap">
                 <nav aria-label="Breadcrumb" className="pm-learn-v3-crumb"><Link href={memberView ? '/dashboard' : '/'}>Home</Link><span aria-hidden="true">/</span><span>Learn &amp; Practice</span><span aria-hidden="true">/</span><span aria-current="page">Browse courses</span></nav>
@@ -168,7 +168,7 @@ export function PublicCourseCatalog({ courses, memberView = false, settings }: {
                         <AdminChoice id="pm-learn-sort" label="Sort by" value={sort} options={[{value: 'recommended', label: 'Recommended'}, {value: 'title', label: 'Title A–Z'}, {value: 'shortest', label: 'Shortest first'}, {value: 'longest', label: 'Longest first'}]} onChange={value => { setSort(value); setPage(1); }} />
                         <button className="pm-learn-v3-clear" type="button" onClick={clear}>Clear all</button>
                     </MobileFilterPanel>
-                    <section className={`pm-learn-v3-results${memberView ? '' : ' pm-learn-v3-results--public'}`} aria-label="Available learning courses">
+                    <section className={`pm-learn-v3-results${isMember ? '' : ' pm-learn-v3-results--public'}`} aria-label="Available learning courses">
                         {shown.length ? <div className="pm-learn-v3-rows">{shown.map(course => <CatalogCourseTile key={course.slug} course={course} href={courseHref(course.slug)} buttonLabel={settings.detail_button}/>)}</div>
                             : <div className="pm-learn-v3-empty"><h3>{settings.empty_title}</h3><p>{settings.empty_description}</p><button className="pm-guide-button is-outline" type="button" onClick={clear}>Clear filters</button></div>}
                         <Pagination current={currentPage} last={pageCount} label="Course pages" onPageChange={setPage}/>

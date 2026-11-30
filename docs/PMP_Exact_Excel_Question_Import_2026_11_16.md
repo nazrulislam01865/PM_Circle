@@ -1,13 +1,13 @@
-# PM Circle PMP — Exact Excel Template and 30-Column Persistence
+# PMWaypoint PMP — Exact Excel Template and 30-Column Persistence
 
 > **2026-11-20 change:** This file documents the previous source-workbook download behavior. The admin download is now a clean, header-only 30-column template; the original 100-row workbook is retained only as `tests/Fixtures/pmp-question-bank-original.xlsx` for regression testing. See `docs/PMP_QUESTION_IMPORT_CLEAN_TEMPLATE_2026_11_20.md`.
 
 
 ## Source of truth
 
-- Original user-supplied workbook: `PM_Circle_PMP_Question_Bank(1).xlsx`
+- Original user-supplied workbook: `PMWaypoint_PMP_Question_Bank(1).xlsx`
 - Included application download asset: `resources/templates/pmp-question-import.xlsx`
-- Admin download name: `PM_Circle_PMP_Question_Bank.xlsx`
+- Admin download name: `PMWaypoint_PMP_Question_Bank.xlsx`
 - SHA-256 (both source and app asset): `7f731a5539ed8e66f9d662b9e384847b0901ed913953be013e7ca3101a4d02ca`
 - Preserved **without modification**: all 30 Question Bank columns (A–AD), 100 original question records, Coverage worksheet including formulas, Field Guide worksheet, Excel tables and formatting.
 - Imported to database: all **Question Bank** rows and columns. Coverage and Field Guide remain part of the exact downloadable workbook; they are metadata/calculations, **not additional question records**.

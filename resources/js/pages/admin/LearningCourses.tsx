@@ -1,13 +1,15 @@
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, CheckCircle2, Clock3, Eye, Pencil, Plus, Search } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Upload, Ellipsis, Trash2, Star } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 
 type CourseRow = {
-    id: number; slug: string; title: string; summary: string; category: string;
-    level: string; minutes: number; accessTier: 'free' | 'paid' | 'pro';
+    id: number; slug: string; title: string; summary: string; category: string | null;
+    level: string; minutes: number; accessTier: 'free' | 'paid' | 'pro' | null;
     thumbnail: number; coverUrl: string | null; isPublished: boolean; updatedAt: string;
 };
 type Pagination = {
@@ -24,6 +26,8 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
     const [search, setSearch] = useState(filters.search);
     const [status, setStatus] = useState(filters.status);
     const [changing, setChanging] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState<CourseRow | null>(null);
+    const [actionError, setActionError] = useState('');
     const { flash } = usePage<{ flash?: { status?: string } }>().props;
     const applyFilters = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -31,16 +35,18 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
     };
     const toggle = (course: CourseRow) => {
         if (changing !== null) return;
-        setChanging(course.id);
+        setChanging(course.id); setActionError('');
         router.patch(`/admin/learning/courses/${course.id}/publish`, {}, {
             preserveScroll: true,
+            onError: errors => setActionError(Object.values(errors)[0] ?? 'Could not update the course.'),
             onFinish: () => setChanging(null),
         });
     };
 
-    return <AdminLayout active="/admin/learning/courses" title="Course library" subtitle="Create and manage the courses shown in Learn & Practice.">
-        <Head title="Course library | PM Circle Admin" />
+    return <AdminLayout active="/admin/learning/courses" title="Course library" breadcrumb={['PMWaypoint','Administration','Courses','Course library']} subtitle="Create and manage the courses shown in Learn & Practice.">
+        <Head title="Course library | PMWaypoint Admin" />
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={17}/>{flash.status}</p>}
+        {actionError && <p className="pm-admin-notice pm-admin-notice-error" role="alert">{actionError}</p>}
         <section className="pm-course-admin-summary" aria-label="Course overview">
             <div className="pm-admin-panel pm-course-admin-stat"><span>Total courses</span><strong>{stats.total}</strong></div>
             <div className="pm-admin-panel pm-course-admin-stat"><span>Published</span><strong>{stats.published}</strong></div>
@@ -49,7 +55,7 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
         <section className="pm-admin-panel pm-course-admin-panel" aria-labelledby="course-bank-title">
             <div className="pm-course-admin-heading">
                 <div><h2 id="course-bank-title">All courses</h2><p>Published courses appear in the member library. Drafts remain private.</p></div>
-                <div className="pm-course-admin-row-actions"><Link className="pm-admin-button" href="/admin/learning/courses/catalog-settings">Browse Courses settings</Link><Link className="pm-admin-button pm-admin-button-primary" href="/admin/learning/courses/create"><Plus size={17}/> Add course</Link></div>
+                <div className="pm-admin-editor-actions pm-course-library-actions"><Link className="pm-admin-button pm-admin-button-quiet" href="/admin/learning/courses/catalog-settings">Browse Courses settings</Link><Link className="pm-admin-button pm-admin-button-quiet" href="/admin/learning/courses/import"><Upload size={17} aria-hidden="true"/> Bulk import</Link><Link className="pm-admin-button pm-admin-button-primary" href="/admin/learning/courses/create"><Plus size={17}/> Add course</Link></div>
             </div>
             <form className="pm-course-admin-filters" onSubmit={applyFilters} role="search">
                 <label className="pm-admin-field"><span>Search courses</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Title, category or course link"/></label>
@@ -65,19 +71,22 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                             <img src={course.coverUrl || `/images/learning/course-${course.thumbnail}.webp`} alt="" loading="lazy" decoding="async"/>
                             <div><strong>{course.title}</strong><small>{course.slug}</small></div>
                         </div></td>
-                        <td><span>{course.category}</span><small>{course.level}</small></td>
+                        <td><span>{course.category ?? 'Not set'}</span><small>{course.level}</small></td>
                         <td><span className="pm-course-admin-duration"><Clock3 size={15}/>{course.minutes >= 60 ? `${Math.round(course.minutes / 6) / 10} h` : `${course.minutes} min`}</span></td>
-                        <td>{course.accessTier === 'free' ? 'Free' : course.accessTier === 'pro' ? 'Pro' : 'Plus & Pro'}</td>
+                        <td>{course.accessTier === null ? 'Not set' : course.accessTier === 'free' ? 'Free' : course.accessTier === 'pro' ? 'Pro' : 'Plus & Pro'}</td>
                         <td><span className={`pm-course-admin-status ${course.isPublished ? 'is-published' : ''}`}>{course.isPublished ? 'Published' : 'Draft'}</span></td>
-                        <td><div className="pm-course-admin-row-actions">
-                            <Link title={`Edit ${course.title}`} aria-label={`Edit ${course.title}`} className="pm-admin-button" href={`/admin/learning/courses/${course.id}/edit`}><Pencil size={15}/> Edit</Link>
-                            <Link className="pm-admin-button" href={`/admin/learning/courses/${course.id}/content`}>Questions & resources</Link>
-                            <Link className="pm-admin-button" href={`/admin/learning/courses/${course.id}/reviews`}>Reviews</Link>
-                            {course.isPublished && <Link title="View course" aria-label={`View ${course.title}`} className="pm-course-admin-icon-button" href={`/learning/courses/${encodeURIComponent(course.slug)}`}><Eye size={17}/></Link>}
-                            <button type="button" className="pm-course-admin-toggle" onClick={() => toggle(course)} disabled={changing !== null} aria-label={`${course.isPublished ? 'Unpublish' : 'Publish'} ${course.title}`}>
-                                {changing === course.id ? 'Updating…' : course.isPublished ? 'Unpublish' : 'Publish'}
-                            </button>
-                        </div></td>
+                        <td><DropdownMenu>
+                            <DropdownMenuTrigger asChild><button type="button" className="pm-admin-button pm-admin-button-quiet pm-course-actions-trigger" disabled={changing !== null || deleting !== null} aria-label={`Actions for ${course.title}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="pm-course-actions-menu">
+                                <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/edit`}><Pencil/> Edit</Link></DropdownMenuItem>
+                                <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/content`}><BookOpen/> Questions &amp; resources</Link></DropdownMenuItem>
+                                <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/reviews`}><Star/> Reviews</Link></DropdownMenuItem>
+                                {course.isPublished && <DropdownMenuItem asChild><Link href={`/learning/courses/${encodeURIComponent(course.slug)}`}><Eye/> View course</Link></DropdownMenuItem>}
+                                <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>
+                                <DropdownMenuSeparator/>
+                                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu></td>
                     </tr>)}</tbody>
                 </table>
                 {courses.data.length === 0 && <p className="pm-course-admin-empty"><BookOpen size={22}/> No courses match your filters.</p>}
@@ -87,5 +96,8 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                 <LinkedPagination links={courses.links} label="Course table pages"/>
             </div>
         </section>
+        {deleting && <DeleteContentDialog open kind="course" endpoint={`/admin/learning/courses/${deleting.id}`}
+            description={`${deleting.title} will be removed from the course library and unavailable to learners. Existing learner records and certificates will be retained.`}
+            onClose={() => setDeleting(null)} onDeleted={() => router.get('/admin/learning/courses', filters, {preserveScroll: true, preserveState: true})}/>}
     </AdminLayout>;
 }

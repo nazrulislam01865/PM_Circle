@@ -1,4 +1,4 @@
-# PM Circle membership pricing: authenticated page fix (2026-10-29)
+# PMWaypoint membership pricing: authenticated page fix (2026-10-29)
 
 ## Root cause
 

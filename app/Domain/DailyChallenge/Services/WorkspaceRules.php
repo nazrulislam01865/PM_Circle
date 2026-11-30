@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Domain\DailyChallenge\Services;
+
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+final class WorkspaceRules
+{
+    public static function defaults(): array
+    {
+        return [
+            'topics' => '', 'cooldown' => 7, 'similarity' => 80,
+            'beginner' => 30, 'intermediate' => 50, 'advanced' => 20,
+            'tone' => 'Use simple, natural English for professionals in Bangladesh. Use short sentences, familiar words and realistic local situations.',
+            'guidance' => 'Use fictional workplaces and teams. Avoid personal data, stereotypes, brand claims and unexplained jargon.',
+            'tags' => 'Planning, Decision-making, Teamwork, Communication, Risk',
+            'title' => 'Write a clear title about the decision. Use at most 90 characters.',
+            'situation' => 'Write 80–120 words about a fictional workplace situation.',
+            'question' => 'Ask one open-ended question about what the reader would do.',
+            'takeaway' => 'Summarize the lesson in one or two sentences.',
+            'facts' => 'Provide two to four useful facts, one per line.',
+            'tag_instruction' => 'Choose two to four approved tags that fit the scenario.',
+            'criteria' => 'Provide two to four criteria for reviewing a member’s answer. Total 10 points.',
+            'timeout' => (int) config('pm-ai.timeout_seconds'), 'retries' => 2, 'fallback' => 'hold', 'notify' => 'Editorial team',
+        ];
+    }
+
+    public static function get(object $settings): array
+    {
+        $saved = json_decode((string) ($settings->workspace_rules ?? '{}'), true);
+        return array_replace(self::defaults(), is_array($saved) ? $saved : []);
+    }
+
+    /** Keep a canonical, case-insensitive list without empty entries. */
+    public static function list(string $value, string $separator): array
+    {
+        $items = [];
+        foreach (preg_split($separator, $value) ?: [] as $item) {
+            $item = trim($item);
+            if ($item !== '') $items[mb_strtolower($item)] ??= $item;
+        }
+        return array_values($items);
+    }
+
+    /** Use the same topic pool for the screen, generation and fallback. */
+    public static function topics(object $settings, array $rules): array
+    {
+        $custom = self::list((string) $rules['topics'], '/\R/');
+        if ($custom) return $custom;
+        $legacy = json_decode((string) ($settings->generation_topics ?? '[]'), true) ?: [];
+        return DB::table('master_data_options')->where('category', 'daily_challenge_topic')
+            ->where('is_active', true)->when($legacy, fn ($query) => $query->whereIn('value', $legacy))
+            ->orderBy('sort_order')->orderBy('id')->pluck('label')->all();
+    }
+
+    /** Canonicalize generated tags against the saved allowlist, keeping the pinned topic. */
+    public static function generatedTags(array $generated, string $approved, ?string $topic): array
+    {
+        $allowed = [];
+        foreach (self::list($approved, '/,/') as $tag) $allowed[mb_strtolower($tag)] = $tag;
+        $result = [];
+        if ($topic !== null && trim($topic) !== '') $result[mb_strtolower(trim($topic))] = trim($topic);
+        $matched = false;
+        foreach ($generated as $tag) {
+            $key = mb_strtolower(trim($tag));
+            if (! isset($allowed[$key])) continue;
+            $matched = true;
+            $result[$key] ??= $allowed[$key];
+        }
+        if (! $matched) throw new \App\Domain\AI\Support\AiFailure('INVALID_AI_RESPONSE', 503);
+        return array_slice(array_values($result), 0, 5);
+    }
+
+    public static function active(object $settings): bool
+    {
+        return ! empty($settings->generate_time) || ! empty($settings->workspace_rules);
+    }
+
+    public static function eligibleDay(object $settings, string $date): bool
+    {
+        return ($settings->frequency ?? 'daily') !== 'weekdays' || ! Carbon::parse($date, 'Asia/Dhaka')->isWeekend();
+    }
+}

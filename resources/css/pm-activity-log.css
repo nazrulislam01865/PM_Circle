@@ -1,5 +1,5 @@
 /* Activity Log component layout only. Shared member shell, the centralized UI
-   tokens and the canonical PM Circle button/form controls own global styling. */
+   tokens and the canonical PMWaypoint button/form controls own global styling. */
 .pm-activity-page {
     color: var(--ink);
     font-family: var(--font-ui);
@@ -306,3 +306,8 @@ a.pm-activity-title:hover { text-decoration: underline; color: var(--blue); }
     .pm-activity-audit-panel .pm-activity-time { grid-column: 2; grid-row: 2; justify-self: start; white-space: normal; }
     .pm-activity-audit-panel .pm-activity-score { grid-row: 3; grid-column: 2; }
 }
+
+/* Shared deletion confirmation uses the existing destructive dialog tokens. */
+.pm-content-confirm-dialog[data-slot="dialog-content"] { width: min(calc(100% - 2 * var(--s3)), var(--pm-guide-content-delete-dialog-width)); max-height: calc(100dvh - 2 * var(--s3)); overflow: auto; }
+
+.pm-content-confirm-dialog--answer .pm-activity-clear-dialog-title { padding-inline-end: var(--s6); }

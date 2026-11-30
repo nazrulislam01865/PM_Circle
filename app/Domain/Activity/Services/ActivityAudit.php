@@ -38,9 +38,9 @@ final class ActivityAudit
     }
 
     /** Keep the original content via the existing soft-delete lifecycle. */
-    public function deleteContent(Post|Comment $content, int $actorId): void
+    public function deleteContent(Post|Comment $content, int $actorId, bool $retainReplies = false): void
     {
-        DB::transaction(function () use ($content, $actorId): void {
+        DB::transaction(function () use ($content, $actorId, $retainReplies): void {
             if ($content instanceof Comment) {
                 EngagementStats::lockMember((int) $content->author_id);
                 EngagementStats::lockPost((int) $content->post_id);
@@ -50,6 +50,11 @@ final class ActivityAudit
             }
             if ($locked->trashed()) {
                 return;
+            }
+            if ($retainReplies && $locked instanceof Comment && $locked->parent_id === null && EngagementStats::locallyVisible($locked)) {
+                // Write under the same locks, before the existing lifecycle computes its counter delta.
+                DB::table('comments')->where('id', $locked->id)->update(['thread_retained' => true]);
+                $locked->thread_retained = true;
             }
             if (! $locked->delete()) {
                 throw new RuntimeException('Content deletion did not complete.');

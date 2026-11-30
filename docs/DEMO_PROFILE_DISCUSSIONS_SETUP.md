@@ -1,4 +1,4 @@
-# PM Circle — Prototype data for My Profile and Discussions
+# PMWaypoint — Prototype data for My Profile and Discussions
 
 This update adds **demo data**, not a schema migration or a UI redesign. It reuses the existing tables, routes, CSS and React components. Prototype screenshots and the supplied Word file are preserved under `docs/references/`; the original project reference images are still in `pmDoc/`. Screenshots themselves are not imported as member records or resumes.
 
@@ -54,7 +54,7 @@ The screenshot-only statistics such as profile-view counts and learning badges a
 
 - `database/seeders/DemoProfileAndDiscussionsSeeder.php`: new environment-restricted, idempotent sample profile/discussion seeder
 - `database/seeders/DatabaseSeeder.php`: include new seeder once in the existing local/testing seed flow
-- `config/pm-circle.php`: optional `PMC_DEMO_PROFILE_EMAIL` setting
+- `config/pmwaypoint.php`: optional `PMC_DEMO_PROFILE_EMAIL` setting
 - `tests/Feature/Seeders/DemoProfileAndDiscussionsSeederTest.php`: idempotence, account-preservation, rendering and disabled-mode regression coverage
 - `docs/DEMO_PROFILE_DISCUSSIONS_SETUP.md`: this setup guide
 - `docs/references/`: exact user-supplied Word reference and five screenshot references, retained outside web-accessible `public/`

@@ -1,8 +1,8 @@
-# PM Circle homepage AI benefits - centralized UI guideline compliance (18 November 2026)
+# PMWaypoint homepage AI benefits - centralized UI guideline compliance (18 November 2026)
 
 ## Scope
 
-This targeted correction uses the approved `PM_Circle_UI_Style_Guide (4)(8)(3).html` (identical to the approved guide stored in the project). No homepage content, order, routes, APIs, database queries, AI calls, or other page designs have been changed.
+This targeted correction uses the approved `PMWaypoint_UI_Style_Guide (4)(8)(3).html` (identical to the approved guide stored in the project). No homepage content, order, routes, APIs, database queries, AI calls, or other page designs have been changed.
 
 The section remains after `HomePathway` (its final item is the professional skills banner) and before `ScenarioPreview` (Today's scenario).
 

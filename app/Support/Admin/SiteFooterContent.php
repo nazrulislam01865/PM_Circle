@@ -9,13 +9,15 @@ final class SiteFooterContent
 
     public const SOCIAL_ICONS = ['facebook', 'instagram', 'youtube', 'linkedin', 'globe', 'mail', 'link', 'message-circle', 'github', 'twitter'];
 
-    /** Resolve the former purchase-guide placeholder in saved footer configurations. */
+    /** Resolve former public-page placeholders in saved footer configurations. */
     public static function resolvePurchaseGuide(array $footer): array
     {
         foreach ($footer['columns'] ?? [] as $columnIndex => $column) {
             foreach ($column['links'] ?? [] as $linkIndex => $link) {
                 if (($link['label'] ?? null) === 'How to Purchase' && ($link['href'] ?? null) === '/pricing') {
                     $footer['columns'][$columnIndex]['links'][$linkIndex]['href'] = '/how-to-purchase';
+                } elseif (($link['label'] ?? null) === 'AI Tools' && ($link['href'] ?? null) === '/#pm-v2-ai') {
+                    $footer['columns'][$columnIndex]['links'][$linkIndex]['href'] = '/explore-ai';
                 }
             }
         }
@@ -34,7 +36,7 @@ final class SiteFooterContent
                 ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Trends', '/pm-trends')] : [])] : []),
                 ...($support ? [$link('Help Centre', '/help-center')] : []),
             ]],
-            ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('AI Tools', '/#pm-v2-ai')] : []],
+            ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('AI Tools', '/explore-ai')] : []],
             ['title' => 'Community', 'visible' => true, 'links' => $explore ? [$link('Community Feed', '/community'), $link('Daily Challenge', '/daily-challenge'), $link('Events', '/events'), $link('Community Guidelines', '/terms#community')] : []],
             ['title' => 'Plans & Policies', 'visible' => true, 'links' => [
                 ...($legacy['show_membership'] !== false ? [$link('Compare Plans', '/pricing'), $link('How to Purchase', '/how-to-purchase')] : []),
@@ -55,8 +57,8 @@ final class SiteFooterContent
             'columns' => array_values(array_filter($columns, static fn (array $column): bool => $column['links'] !== [])),
             'socials' => $socials,
             'show_legal' => $legal, 'show_notice' => true, 'notice_label' => 'Trademark notice.',
-            'legal_notice' => 'PMP®, CAPM®, PMI-ACP® and PMI-PBA® are marks of Project Management Institute, Inc. Certified ScrumMaster® (CSM) is a certification of Scrum Alliance, Inc. Certification names identify the exams covered by our independent practice materials. PM Circle provides community learning and exam preparation and is not affiliated with, sponsored by, or endorsed by PMI or Scrum Alliance.',
-            'show_copyright' => true, 'copyright_label' => '© PM Circle by ITQAN', 'bottom_links' => [],
+            'legal_notice' => 'PMP®, CAPM®, PMI-ACP® and PMI-PBA® are marks of Project Management Institute, Inc. Certified ScrumMaster® (CSM) is a certification of Scrum Alliance, Inc. Certification names identify the exams covered by our independent practice materials. PMWaypoint provides community learning and exam preparation and is not affiliated with, sponsored by, or endorsed by PMI or Scrum Alliance.',
+            'show_copyright' => true, 'copyright_label' => '© PMWaypoint by ITQAN', 'bottom_links' => [],
             'show_member_footer' => true, 'member_links' => [$link('Terms', '/terms'), $link('Privacy', '/privacy'), $link('Refund Policy', '/refund-policy')],
             'show_member_notice' => true, 'member_notice_label' => 'Trademark Notice',
         ];

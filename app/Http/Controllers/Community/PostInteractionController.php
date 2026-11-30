@@ -30,7 +30,7 @@ class PostInteractionController extends Controller
 {
     private function ensurePublic(Post $post, ?Request $request = null): void
     {
-        abort_unless($post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request?->user()?->onboarding_step >= 3
+        abort_unless(! $post->trashed() && $post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request?->user()?->onboarding_step >= 3
                 && $request?->user()?->status === 'active' && ! $request?->user()?->is_admin
                 && $request?->user()?->hasVerifiedEmail())), 404);
         if ($request?->user() && DB::table('post_hides')->where('post_id', $post->id)
@@ -53,7 +53,7 @@ class PostInteractionController extends Controller
     {
         $this->ensurePublic($post, $request);
         $sort = $request->query('sort') === 'newest' ? 'newest' : 'relevant';
-        $query = $post->comments()->visible()->whereNull('parent_id')
+        $query = $post->comments()->threadRoots()
             ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,avatar_path,visibility,field_visibility'])
             ->withEngagement(true)
             ->with(['replies' => fn ($replies) => $replies->visible()->orderBy('created_at')->orderBy('id')->limit(2)
@@ -73,6 +73,13 @@ class PostInteractionController extends Controller
         $liked = $likedIds;
         $viewer = $request->user();
         $serialize = function (Comment $comment) use (&$serialize, $liked, $viewer): array {
+            if ($comment->trashed()) return [
+                'id' => $comment->id, 'body' => 'Comment deleted', 'deleted_at' => $comment->deleted_at?->toIso8601String(),
+                'viewer_is_author' => false, 'media_url' => null, 'created_at' => $comment->created_at?->toIso8601String(),
+                'likes_count' => 0, 'viewer_liked' => false, 'viewer_reaction' => null,
+                'replies_count' => (int) ($comment->replies_count ?? 0), 'author' => ['name' => 'Comment deleted'],
+                'replies' => $comment->replies->map($serialize)->values()->all(),
+            ];
             return [
                 'id' => $comment->id,
                 'viewer_is_author' => $viewer?->id === $comment->author_id,
@@ -152,7 +159,7 @@ class PostInteractionController extends Controller
                 }
                 if ($parentId !== null) {
                     abort_unless(Comment::query()->whereKey($parentId)->where('post_id', $post->id)
-                        ->whereNull('parent_id')->visible()->exists(), 422, 'The comment is unavailable for replies.');
+                        ->threadRoots()->exists(), 422, 'The comment is unavailable for replies.');
                 }
                 // Store only after replay detection. Reuse staged media if a deadlock retries the transaction.
                 if ($path === null && isset($data['media'])) {
@@ -265,10 +272,14 @@ class PostInteractionController extends Controller
     {
         $this->ensureWritesOpen();
         abort_unless($comment->post_id === $post->id && $comment->author_id === $request->user()->id, 403);
-        app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($comment, (int) $request->user()->id);
+        app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($comment, (int) $request->user()->id, retainReplies: true);
         $count = EngagementStats::readsEnabled() ? DB::table('post_engagement_stats')->where('post_id', $post->id)->value('comments_count') : null;
         $count ??= Comment::query()->where('post_id', $post->id)->visible()->count();
-        return response()->json(['deleted' => true, 'post_comments_count' => (int) $count]);
+        $rootId = $comment->parent_id ?? $comment->id;
+        $replies = EngagementStats::commentReadsEnabled() ? DB::table('comment_engagement_stats')->where('comment_id', $rootId)->value('replies_count') : null;
+        $replies ??= Comment::query()->where('parent_id', $rootId)->where('post_id', $post->id)->visible()->count();
+        return response()->json(['deleted' => true, 'post_comments_count' => (int) $count,
+            'root_replies_count' => (int) $replies, 'thread_retained' => $comment->parent_id === null && (int) $replies > 0]);
     }
 
     /** Use the already loaded profile; never expose a field outside its audience. */
@@ -394,7 +405,7 @@ class PostInteractionController extends Controller
             'counts' => $counts,
             'data' => $page->map(static function ($row) use ($request): array {
                 $accessible = MemberProfileAccess::allowsIdentity((int) $row->user_id, $row->status, (bool) $row->is_admin,
-                    ! config('pm-circle.email_verification_required') || $row->email_verified_at !== null,
+                    ! config('pmwaypoint.email_verification_required') || $row->email_verified_at !== null,
                     $row->visibility, $request->user());
                 $publicProfile = $accessible && $row->visibility === 'public';
 
@@ -414,7 +425,8 @@ class PostInteractionController extends Controller
     public function replies(Request $request, Post $post, Comment $comment): JsonResponse
     {
         $this->ensurePublic($post, $request);
-        abort_unless($comment->post_id === $post->id && $comment->parent_id === null && ! $comment->trashed() && $comment->isVisible(), 404);
+        abort_unless($comment->post_id === $post->id && $comment->parent_id === null
+            && Comment::query()->whereKey($comment->id)->threadRoots()->exists(), 404);
         $data = $request->validate(['after' => ['nullable', 'integer', 'min:1']]);
         $after = null;
         if (isset($data['after'])) {

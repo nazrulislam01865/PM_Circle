@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = p => readFileSync(path.join(root, p), 'utf8');
-const guide = read('PM_Circle_Design_Guidelines (1).html').split('@font-face')[0];
+const guide = read('PMWaypoint_Design_Guidelines (1).html').split('@font-face')[0];
 const tokens = read('resources/css/pm-design-tokens.css');
 const about = read('resources/css/pm-about.css');
 const app = read('resources/css/app.css');

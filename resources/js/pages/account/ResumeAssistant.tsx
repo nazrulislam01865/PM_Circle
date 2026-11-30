@@ -128,7 +128,7 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
     };
     const stale=version!==profile.version;
     const updateContact=(key:ResumeContactKey,value:string)=>{setCv(old=>({...old,[key]:value}));setMessage('');setErrors(old=>({...old,[`document.${key}`]:''}));};
-    return <MemberDashboardLayout dashboard={memberShell}><Head title="AI Resume Assistant — PM Circle"/>
+    return <MemberDashboardLayout dashboard={memberShell}><Head title="AI Resume Assistant — PMWaypoint"/>
         <div className="pm-profile-page">
             <ProfileWorkspaceHeader tab="assistant" memberId={memberShell.member.id} canUseAssistant onTab={tab=>router.visit(`/settings/profile?tab=${tab}`,{preserveScroll:false,replace:true})}/>
             <div className="pm-resume-builder">

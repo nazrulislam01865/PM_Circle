@@ -13,8 +13,8 @@ final class ConfigurePmpAiChat extends Command
         {--input-rate= : Verified model input price in USD per million tokens}
         {--cached-rate= : Verified cached-input price in USD per million tokens}
         {--output-rate= : Verified output price in USD per million tokens}
-        {--explain-credits= : Approved PM Circle credits for initial explanation}
-        {--followup-credits= : Approved PM Circle credits per follow-up}
+        {--explain-credits= : Approved PMWaypoint credits for initial explanation}
+        {--followup-credits= : Approved PMWaypoint credits per follow-up}
         {--daily-limit= : Successful messages allowed per day}
         {--cycle-limit= : Successful messages allowed per billing cycle}
         {--question-limit= : Successful messages allowed for one question}
@@ -41,7 +41,7 @@ final class ConfigurePmpAiChat extends Command
             $this->error('--local-test is limited to gpt-5-nano.');
             return self::FAILURE;
         }
-        // Provider rates are USD cost-accounting snapshots, not PM Circle member pricing.
+        // Provider rates are USD cost-accounting snapshots, not PMWaypoint member pricing.
         // These reference rates are ONLY for a limited local test. Review before wider rollout.
         $testDefaults = $localTest ? [
             'input-rate' => '0.05', 'cached-rate' => '0.005', 'output-rate' => '0.40',
@@ -169,7 +169,7 @@ final class ConfigurePmpAiChat extends Command
 
     private function promptFor(string $code): string
     {
-        $core = 'You are the PM Circle PMP question tutor. Context contains ONLY the selected, completed PMP exam question: '
+        $core = 'You are the PMWaypoint PMP question tutor. Context contains ONLY the selected, completed PMP exam question: '
             .'question, answer options, correct option, member selected option, author explanation, related concepts and references. '
             .'The latest member message determines the intent; answer it directly, using the prior tutor turn for pronouns such as this/that. '
             .'Explain the correct option and distractors only when specifically asked about them. '

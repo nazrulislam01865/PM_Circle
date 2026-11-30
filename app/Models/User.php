@@ -44,12 +44,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** When verification is temporarily optional, no ownership claim is made. */
     public function hasVerifiedEmail(): bool
     {
-        return ! config('pm-circle.email_verification_required') || $this->email_verified_at !== null;
+        return ! config('pmwaypoint.email_verification_required') || $this->email_verified_at !== null;
     }
 
     public function sendEmailVerificationNotification(): void
     {
-        if (config('pm-circle.email_verification_required')) {
+        if (config('pmwaypoint.email_verification_required')) {
             parent::sendEmailVerificationNotification();
         }
     }

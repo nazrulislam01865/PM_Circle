@@ -1,3 +1,4 @@
+import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
 import { useId, useState } from 'react';
 import { Ellipsis, Flag, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,7 +16,7 @@ export function reportSubmitted() {
 
 /** Owner deletion and comment reporting share the same menu and confirmation styling. */
 export function ContentActionMenu({ endpoint, kind, isOwner, onDeleted }: {
-    endpoint: string; kind: 'post' | 'comment'; isOwner: boolean; onDeleted?: (count?: number) => void;
+    endpoint: string; kind: 'post' | 'comment' | 'answer'; isOwner: boolean; onDeleted?: (count?: number, retained?: boolean, replies?: number) => void;
 }) {
     const id = useId();
     const [open, setOpen] = useState(false);
@@ -27,16 +28,15 @@ export function ContentActionMenu({ endpoint, kind, isOwner, onDeleted }: {
         if (busy) return;
         setBusy(true); setError('');
         try {
-            const response = await fetch(isOwner ? endpoint : `${endpoint}/report`, {
-                method: isOwner ? 'DELETE' : 'POST', credentials: 'same-origin',
+            const response = await fetch(`${endpoint}/report`, {
+                method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
-                ...(!isOwner ? { body: JSON.stringify({ reason, details }) } : {}),
+                body: JSON.stringify({ reason, details }),
             });
             const result = await response.json().catch(() => null);
             if (!response.ok) throw new Error(response.status === 419 ? 'Session expired. Refresh and try again.' : response.status === 429 ? 'Too many attempts. Please try again later.' : result?.message ?? 'Unable to complete this action. Please retry.');
             setOpen(false); setDetails('');
-            if (isOwner) onDeleted?.(result?.post_comments_count);
-            else reportSubmitted();
+            reportSubmitted();
         } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to complete this action.'); }
         finally { setBusy(false); }
     };
@@ -44,14 +44,14 @@ export function ContentActionMenu({ endpoint, kind, isOwner, onDeleted }: {
         <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="pm-post-menu-trigger" aria-label={`More options for ${kind}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="pm-post-menu-content"><DropdownMenuItem className={`pm-post-menu-item${isOwner ? ' is-danger' : ''}`} onSelect={() => { setError(''); setOpen(true); }}>{isOwner ? <Trash2 size={17}/> : <Flag size={17}/>} {isOwner ? 'Delete' : 'Report'} {kind}</DropdownMenuItem></DropdownMenuContent>
         </DropdownMenu>
-        <Dialog open={open} onOpenChange={next => { if (!busy) setOpen(next); }}><DialogContent className={isOwner ? 'pm-post-delete-dialog' : 'pm-post-report-dialog'} aria-describedby={`${id}-description`}>
-            <DialogTitle className="pm-post-report-title">{isOwner ? `Delete ${kind}?` : `Report ${kind}`}</DialogTitle>
+        {isOwner ? <DeleteContentDialog open={open} kind={kind} endpoint={endpoint} onClose={() => setOpen(false)} onDeleted={result => onDeleted?.(result.post_comments_count, result.thread_retained, result.root_replies_count)}/> : <Dialog open={open} onOpenChange={next => { if (!busy) setOpen(next); }}><DialogContent className="pm-post-report-dialog" aria-describedby={`${id}-description`}>
+            <DialogTitle className="pm-post-report-title">{`Report ${kind}`}</DialogTitle>
             <form onSubmit={event => { event.preventDefault(); void submit(); }}>
-                <div className="pm-post-report-content"><p id={`${id}-description`}>{isOwner ? `This ${kind} will be removed from the community. This action cannot be undone from your account.` : `Why are you reporting this ${kind}?`}</p>
-                    {!isOwner && <><div className="pm-post-report-reasons" role="radiogroup" aria-label="Report reason">{reportReasons.map(([value,label]) => <label className="pm-post-report-choice" key={value}><input type="radio" name={`${id}-reason`} checked={reason === value} onChange={() => setReason(value)}/>{label}</label>)}</div><label htmlFor={`${id}-details`} className="pm-post-report-detail-label">Additional details (optional)</label><textarea id={`${id}-details`} className="pm-post-report-detail" maxLength={1000} value={details} onChange={event => setDetails(event.target.value)}/></>}
+                <div className="pm-post-report-content"><p id={`${id}-description`}>{`Why are you reporting this ${kind}?`}</p>
+                    <><div className="pm-post-report-reasons" role="radiogroup" aria-label="Report reason">{reportReasons.map(([value,label]) => <label className="pm-post-report-choice" key={value}><input type="radio" name={`${id}-reason`} checked={reason === value} onChange={() => setReason(value)}/>{label}</label>)}</div><label htmlFor={`${id}-details`} className="pm-post-report-detail-label">Additional details (optional)</label><textarea id={`${id}-details`} className="pm-post-report-detail" maxLength={1000} value={details} onChange={event => setDetails(event.target.value)}/></>
                     {error && <p role="alert" className="pm-post-action-error">{error}</p>}
-                </div><div className="pm-post-report-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</button><button type="submit" className={`pm-button${isOwner ? ' pm-content-delete-button' : ''}`} disabled={busy}>{busy ? 'Please wait…' : isOwner ? `Delete ${kind}` : 'Submit report'}</button></div>
+                </div><div className="pm-post-report-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</button><button type="submit" className="pm-button" disabled={busy}>{busy ? 'Please wait…' : 'Submit report'}</button></div>
             </form>
-        </DialogContent></Dialog>
+        </DialogContent></Dialog>}
     </div>;
 }

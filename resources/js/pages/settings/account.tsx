@@ -1,5 +1,4 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Bell, BookOpen, CreditCard, FileText, LockKeyhole, ShieldCheck, Sparkles, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
@@ -11,7 +10,6 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import PasswordInput from '@/components/password-input';
 import { PaymentHistory } from '@/components/settings/PaymentHistory';
 
-const icons: Record<string, LucideIcon> = { user: UserRound, lock: LockKeyhole, shield: ShieldCheck, bell: Bell, book: BookOpen, people: UsersRound, spark: Sparkles, card: CreditCard, file: FileText };
 const themeLabel = (mode: Appearance) => mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
 type Balance = { tokens: { configured: boolean; allocated: number; remaining: number }; credits: number };
 type Props = { privacyFieldGroups: ProfilePrivacyFieldGroup[]; sections: SettingsSection[]; savedValues: SettingsValues; sessionInfo: { browser: string; canRevokeOthers: boolean }; canDeleteAccount: boolean; aiBalance?: Balance };
@@ -96,7 +94,7 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
     const act = (field: SettingField) => {
         if (field.id === 'export') {
             const url = URL.createObjectURL(new Blob([JSON.stringify(baseline, null, 2)], { type: 'application/json' }));
-            const link = document.createElement('a'); link.href = url; link.download = 'pm-circle-settings.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return;
+            const link = document.createElement('a'); link.href = url; link.download = 'pmwaypoint-settings.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); return;
         }
         if (field.id === 'delete' || field.id === 'currentDevice' || field.id === 'otherDevice' || field.id === 'invoice') setModal(field.id);
     };
@@ -104,9 +102,16 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
     const balance = <div className="pm-settings-balance">{currentBalance ? <>{currentBalance.tokens.configured && currentBalance.tokens.allocated > 0 ? <><p><strong>{currentBalance.tokens.remaining.toLocaleString()}</strong> of {currentBalance.tokens.allocated.toLocaleString()} PMP tokens remaining</p><ProgressBar value={currentBalance.tokens.remaining} max={currentBalance.tokens.allocated} label="PMP tokens remaining"/></> : <p>No active PMP token allowance.</p>}<p>Available AI credits: <strong>{currentBalance.credits.toLocaleString()}</strong></p></> : balanceState === 'failed' ? <p>Balance could not be loaded. <button type="button" onClick={loadBalance} className="pm-btn pm-btn-secondary pm-btn-sm">Retry</button></p> : <p role="status">Loading current balance…</p>}</div>;
     return <MemberDashboardLayout dashboard={memberShell}><Head title="Account settings"/>
         <div className="pm-account-page pm-settings-workspace" data-text-size={draft.size === 'Large' ? 'large' : 'default'} data-reduce-motion={String(draft.motion === true)}>
-            <header className="pm-settings-heading"><p className="pm-settings-eyebrow">Account / Settings</p><h1>Account settings</h1><p className="pm-account-lead">Manage how you learn, use AI, and share information on PM Circle.</p></header>
-            <nav className="pm-settings-menu" aria-label="Settings sections">{sections.map(([name, icon], index) => { const Icon = icons[icon]; return <button type="button" key={name} className="pm-btn pm-btn-secondary pm-btn-sm" aria-current={index === active ? 'page' : undefined} disabled={saving} onClick={() => selectSection(index)}>{Icon && <Icon size={18} aria-hidden="true"/>}{name}</button>; })}</nav>
-            <section className="pm-settings-panel" aria-labelledby="settings-section-title">
+            <header className="pm-settings-heading"><p className="pm-settings-eyebrow">Account / Settings</p><h1>Account settings</h1><p className="pm-account-lead">Manage how you learn, use AI, and share information on PMWaypoint.</p></header>
+            <nav className="pm-pmp-tabs pm-member-tertiary-sticky" aria-label="Settings sections">
+                {sections.map(([name], index) => <span key={name} className="pm-pmp-tab-wrap">
+                    {index > 0 && <span className="pm-pmp-tab-divider" aria-hidden="true"/>}
+                    <button type="button" className={index === active ? 'is-active' : undefined}
+                        aria-current={index === active ? 'page' : undefined} aria-controls="settings-section-panel"
+                        disabled={saving} onClick={() => selectSection(index)}>{name}</button>
+                </span>)}
+            </nav>
+            <section id="settings-section-panel" className="pm-settings-panel" aria-labelledby="settings-section-title">
                 <header className="pm-settings-intro"><h2 id="settings-section-title" ref={heading} tabIndex={-1}>{title}</h2><p>{description}</p></header>
                 {groups.map(([groupTitle, fields]) => <SettingsCard key={groupTitle} title={groupTitle} summary={groupTitle === 'Usage balance' ? balance : undefined}>{fields.map(original => {
                     const field: SettingField = original.id === 'plans' ? { ...original, name: `${planLabel} plan` } : original.id === 'otherDevice' && !sessionInfo.canRevokeOthers ? { ...original, mode: 'unavailable', help: 'Requires database-backed sessions.' } : original;

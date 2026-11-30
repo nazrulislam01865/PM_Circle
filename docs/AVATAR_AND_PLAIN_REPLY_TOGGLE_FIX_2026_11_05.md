@@ -1,4 +1,4 @@
-# PM Circle — profile image and plain-text reply toggle correction
+# PMWaypoint — profile image and plain-text reply toggle correction
 
 Date: 2026-11-05
 

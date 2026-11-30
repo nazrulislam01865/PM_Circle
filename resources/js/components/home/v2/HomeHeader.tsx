@@ -48,7 +48,7 @@ function HeaderDropdown({ label, items, pathname, active, onNavigate }: { label:
 }
 
 /** The approved public-page header. Existing member navigation remains untouched. */
-export function HomeHeader({ eventsVisible = true }: { eventsVisible?: boolean }) {
+export function HomeHeader({ eventsVisible = true, brandOnly = false }: { eventsVisible?: boolean; brandOnly?: boolean }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const page = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>();
@@ -57,39 +57,41 @@ export function HomeHeader({ eventsVisible = true }: { eventsVisible?: boolean }
     const isCurrent = (href: string) => navigationCurrent(pathname, href) !== undefined;
     const close = useCallback(() => { setMenuOpen(false); setSearchOpen(false); }, []);
 
-    return <header className="pm-v2-header" aria-label="PM Circle site header">
+    return <header className="pm-v2-header" aria-label="PMWaypoint site header">
         <div className="pm-v2-container pm-v2-header-inner">
             <Brand />
-            <nav className={`pm-v2-header-nav${menuOpen ? ' is-open' : ''}`} aria-label="Primary navigation">
-                <HeaderDropdown label="Exam Simulator" pathname={pathname} active={isCurrent('/simulators') || isCurrent('/pricing')} onNavigate={close} items={[
-                    { href: '/simulators', label: 'Browse simulators' },
-                    { href: '/pricing', label: 'Compare Plans' },
-                ]}/>
-                <HeaderDropdown label="Learn & Practice" pathname={pathname} active={isCurrent('/learning')} onNavigate={close} items={[
-                    { href: '/learning', label: 'Browse courses' },
-                ]}/>
-                <HeaderDropdown label="Community" pathname={pathname} active={isCurrent('/community') || isCurrent('/daily-challenge') || (!eventsVisible && isCurrent('/events'))} onNavigate={close} items={[
-                    { href: '/community', label: 'Community feed' },
-                    { href: '/daily-challenge', label: 'Daily Challenge' },
-                    { href: '/events', label: 'Community events' },
-                ]}/>
-                <Link href="/pm-trends" onClick={close} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>
-                {eventsVisible && <Link href="/events" onClick={close} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
-                {!auth?.user?.is_admin && <Link href="/login" className="pm-v2-mobile-login" onClick={close}>Log in</Link>}
-            </nav>
-            <div className="pm-v2-header-utilities">
-                <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setSearchOpen(value => !value); }}>
-                    <Search aria-hidden="true"/> Search
-                </button>
-                {auth?.user?.is_admin ? <Link href="/admin" className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
-                    <Link href="/login" className="pm-v2-login">Log in</Link>
-                    <Link href="/register" className="pm-v2-button pm-v2-button-primary">Join free</Link>
-                </>}
-                <button type="button" className="pm-v2-menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => { setSearchOpen(false); setMenuOpen(value => !value); }}>
-                    {menuOpen ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}
-                </button>
-            </div>
+            {!brandOnly && <>
+                <nav className={`pm-v2-header-nav${menuOpen ? ' is-open' : ''}`} aria-label="Primary navigation">
+                    <HeaderDropdown label="Exam Simulator" pathname={pathname} active={isCurrent('/simulators') || isCurrent('/pricing')} onNavigate={close} items={[
+                        { href: '/simulators', label: 'Browse simulators' },
+                        { href: '/pricing', label: 'Compare Plans' },
+                    ]}/>
+                    <HeaderDropdown label="Learn & Practice" pathname={pathname} active={isCurrent('/learning')} onNavigate={close} items={[
+                        { href: '/learning', label: 'Browse courses' },
+                    ]}/>
+                    <HeaderDropdown label="Community" pathname={pathname} active={isCurrent('/community') || isCurrent('/daily-challenge') || (!eventsVisible && isCurrent('/events'))} onNavigate={close} items={[
+                        { href: '/community', label: 'Community feed' },
+                        { href: '/daily-challenge', label: 'Daily Challenge' },
+                        { href: '/events', label: 'Community events' },
+                    ]}/>
+                    <Link href="/pm-trends" onClick={close} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>
+                    {eventsVisible && <Link href="/events" onClick={close} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
+                    {!auth?.user?.is_admin && <Link href="/login" className="pm-v2-mobile-login" onClick={close}>Log in</Link>}
+                </nav>
+                <div className="pm-v2-header-utilities">
+                    <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setSearchOpen(value => !value); }}>
+                        <Search aria-hidden="true"/> Search
+                    </button>
+                    {auth?.user?.is_admin ? <Link href="/admin" className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
+                        <Link href="/login" className="pm-v2-login">Log in</Link>
+                        <Link href="/register" className="pm-v2-button pm-v2-button-primary">Join free</Link>
+                    </>}
+                    <button type="button" className="pm-v2-menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => { setSearchOpen(false); setMenuOpen(value => !value); }}>
+                        {menuOpen ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}
+                    </button>
+                </div>
+            </>}
         </div>
-        {searchOpen && <HomeSearch onClose={close}/>}
+        {!brandOnly && searchOpen && <HomeSearch onClose={close}/>}
     </header>;
 }

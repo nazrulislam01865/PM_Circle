@@ -4,8 +4,8 @@ import { test } from 'node:test';
 
 const root = new URL('../../', import.meta.url);
 const read = (name) => readFileSync(new URL(name, root), 'utf8');
-const guide = read('pmDoc/PM_Circle_UI_Style_Guide (4)(8).html');
-const currentGuide = read('PM_Circle_Design_Guidelines (1).html');
+const guide = read('pmDoc/PMWaypoint_UI_Style_Guide (4)(8).html');
+const currentGuide = read('PMWaypoint_Design_Guidelines (1).html');
 const tokens = read('resources/css/pm-design-tokens.css');
 const css = read('resources/css/pm-activity-log.css');
 const page = read('resources/js/pages/account/ActivityLog.tsx');
@@ -58,7 +58,7 @@ test('Activity Log uses guide heading, supporting text, badge, and icon metrics'
     assert.doesNotMatch(parts, /size=\{(?:17|19|23)\}/);
 });
 
-test('native filters and button actions reuse centralized PM Circle control contracts', () => {
+test('native filters and button actions reuse centralized PMWaypoint control contracts', () => {
     assert.match(page, /className="pm-button pm-button-outline pm-activity-clear"/);
     assert.match(page, /className="pm-button pm-button-outline pm-activity-more-button"/);
     assert.match(parts, /<select className="pm-select"/);

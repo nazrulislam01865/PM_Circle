@@ -1,52 +1,52 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Brand } from '@/components/pm/Brand';
+import { HomeHeader } from '@/components/home/v2/HomeHeader';
+import { FormField } from '@/components/pm/FormField';
+import { ActionButton } from '@/components/pm/ActionButton';
 
-/** Administrator login is not a member login or member dashboard page. */
+/** Administrator login shares the member form design, not its authentication endpoint. */
 export default function AdminLogin() {
     const [showPassword, setShowPassword] = useState(false);
     const form = useForm({ email: '', password: '' });
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (form.processing) return;
         form.post('/admin/login', { onFinish: () => form.reset('password') });
     };
 
-    return <div className="pm-admin-login-shell">
-        <Head title="Administrator sign in · PM Circle" />
-        <header className="pm-auth-header pm-admin-login-header" aria-label="PM Circle branding">
-            <Brand />
-        </header>
-        <main className="pm-admin-login-main">
-            <section className="pm-admin-login-card" aria-labelledby="pm-admin-login-title">
-                <span className="pm-admin-login-emblem"><ShieldCheck size={23} aria-hidden="true" /></span>
-                <h1 id="pm-admin-login-title">Administrator sign in</h1>
-                <p className="pm-admin-login-description">Use your administrator account to manage PM Circle. Member accounts cannot access this area.</p>
-                <form onSubmit={submit} className="pm-admin-login-form">
-                    <div className="pm-admin-field"><label htmlFor="admin-email">Email address</label>
+    return <div className="pm-app pm-auth-shell pm-home-v2-shell pm-admin-login-shell">
+        <Head title="Administrator sign in · PMWaypoint" />
+        <HomeHeader brandOnly />
+        <main className="pm-auth-main">
+            <section className="pm-auth-card" aria-labelledby="pm-admin-login-title">
+                <div className="pm-auth-intro">
+                    <h1 id="pm-admin-login-title">Administrator sign in</h1>
+                    <p>Sign in with your administrator account.</p>
+                </div>
+                <form onSubmit={submit}>
+                    <FormField label="Email address" htmlFor="admin-email" error={form.errors.email}>
                         <input id="admin-email" type="email" autoComplete="username" autoFocus required value={form.data.email}
                             aria-invalid={Boolean(form.errors.email)} aria-describedby={form.errors.email ? 'admin-email-error' : undefined}
                             onChange={event => form.setData('email', event.target.value)} placeholder="admin@example.com" />
-                        {form.errors.email && <span className="pm-admin-error" id="admin-email-error" role="alert">{form.errors.email}</span>}
-                    </div>
-                    <div className="pm-admin-field"><label htmlFor="admin-password">Password</label>
-                        <div className="pm-admin-login-password">
+                    </FormField>
+                    <FormField label="Password" htmlFor="admin-password" error={form.errors.password}>
+                        <div className="pm-password-wrap">
                             <input id="admin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required
-                                value={form.data.password} onChange={event => form.setData('password', event.target.value)}
+                                value={form.data.password} onChange={event => form.setData('password', event.target.value)} placeholder="Your password"
                                 aria-invalid={Boolean(form.errors.password)} aria-describedby={form.errors.password ? 'admin-password-error' : undefined} />
                             <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}
-                                onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button>
+                                onClick={() => setShowPassword(value => !value)}>{showPassword ? <EyeOff size={20} /> : <Eye size={20} />}</button>
                         </div>
-                        {form.errors.password && <span className="pm-admin-error" id="admin-password-error" role="alert">{form.errors.password}</span>}
-                    </div>
-                    <button type="submit" className="pm-admin-button pm-admin-button-primary pm-admin-login-submit" disabled={form.processing}>
+                    </FormField>
+                    <ActionButton type="submit" className="pm-auth-submit" disabled={form.processing} forward>
                         {form.processing ? 'Signing in…' : 'Sign in to administration'}
-                    </button>
-                    <p className="pm-admin-login-security"><LockKeyhole size={16} aria-hidden="true" /> Protected administrator access</p>
+                    </ActionButton>
+                    <p className="pm-auth-note"><LockKeyhole size={16} aria-hidden="true" /> Protected administrator access.</p>
+                    <p className="pm-auth-footnote">Not an administrator? <Link href="/login" className="pm-text-link">Member sign in</Link></p>
                 </form>
             </section>
-            <p className="pm-admin-login-back">Not an administrator? <Link href="/login">Member sign in</Link></p>
         </main>
     </div>;
 }

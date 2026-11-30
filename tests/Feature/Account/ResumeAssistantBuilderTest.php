@@ -15,7 +15,7 @@ final class ResumeAssistantBuilderTest extends TestCase
     private function member(string $plan = 'pro'): User
     {
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         $user = User::factory()->create(['onboarding_step' => 3]);
         DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => $plan, 'created_at' => now(), 'updated_at' => now()]);
         return $user;
@@ -163,7 +163,7 @@ final class ResumeAssistantBuilderTest extends TestCase
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)->assertDontSee('<script>alert(1)</script>', false);
         $word = $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'word'])
             ->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-            ->assertHeader('Content-Disposition', 'attachment; filename="pm-circle-resume.docx"');
+            ->assertHeader('Content-Disposition', 'attachment; filename="pmwaypoint-resume.docx"');
         foreach (['Unsaved candidate', 'Unsaved project', 'Second contribution', 'Example team', 'Unsaved research', '&lt;script&gt;alert(1)&lt;/script&gt;', ' | '] as $text) {
             $this->assertWordContains($word->getContent(), $text);
         }

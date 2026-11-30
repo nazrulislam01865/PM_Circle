@@ -1,6 +1,6 @@
 # Daily Challenge: local generation test with Responses-only API key
 
-This narrowly scoped test change exists only for validating the challenge-generation and publication pipeline on a local PM Circle development installation. It **does not** publish anything by itself and does not disable moderation system-wide.
+This narrowly scoped test change exists only for validating the challenge-generation and publication pipeline on a local PMWaypoint development installation. It **does not** publish anything by itself and does not disable moderation system-wide.
 
 ## Changes
 

@@ -1,4 +1,4 @@
-# PM Circle: homepage admin navigation and master data
+# PMWaypoint: homepage admin navigation and master data
 
 ## Scope
 
@@ -6,7 +6,7 @@ This revision changes only administrator homepage navigation, layout, and dropdo
 
 - The **Homepage control** navigation item expands to seven submenus: Hero & portraits, Career pathway, Daily challenge, Community feed, Member preview, Skills sidebar, and Career highlights.
 - Switching a submenu updates only the current editing panel; unsaved field values remain in React state. Opening `/admin/homepage?section=skills` directly selects the requested section. Saving maintains the selected section.
-- The duplicate section list inside the editor is removed. The editor and header now stretch across the available administrator content width, using the established PM Circle design tokens.
+- The duplicate section list inside the editor is removed. The editor and header now stretch across the available administrator content width, using the established PMWaypoint design tokens.
 - **Master data** is a separate, administrator-only page at `/admin/master-data` for option labels, display order, activation, and safe additions.
 
 ## Architecture and safeguards

@@ -20,7 +20,7 @@ final class MemberWorkspaceTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         config()->set('pm-ai.allow_demo_credit_grants', true);
     }
 
@@ -100,7 +100,7 @@ final class MemberWorkspaceTest extends TestCase
             ->where('dashboard.planUsage.tokensRemaining', null));
         $this->assertDatabaseMissing('ai_chat_usage_buckets', ['user_id' => $member->id]);
         $this->get('/exams/pmp/enter')->assertRedirect(route('pricing'));
-        config()->set('pm-circle.demo_content_enabled', true);
+        config()->set('pmwaypoint.demo_content_enabled', true);
         $this->get('/dashboard?demo_plan=pro')->assertOk()->assertInertia(fn ($page) => $page
             ->where('dashboard.plan', 'pro')->where('dashboard.planUsage.plan', 'free')
             ->where('dashboard.planUsage.examAccess', false)->where('dashboard.planUsage.tokensRemaining', null));

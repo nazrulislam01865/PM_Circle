@@ -4,7 +4,7 @@ Date: 2026-11-23
 
 ## Scope and design source
 
-Requested change: make the public PMP sample section match the actual timed PMP exam and completed-question review screens. The source is the existing `Archive 4.zip` implementation and approved PM Circle centralized CSS design variables. Do not change the public catalog, profile reward, shared layout, subscription entitlement, exam scoring, admin sample selection, or paid attempt API.
+Requested change: make the public PMP sample section match the actual timed PMP exam and completed-question review screens. The source is the existing `Archive 4.zip` implementation and approved PMWaypoint centralized CSS design variables. Do not change the public catalog, profile reward, shared layout, subscription entitlement, exam scoring, admin sample selection, or paid attempt API.
 
 ## Source changes
 
@@ -22,7 +22,7 @@ No PHP routes/controllers, database schema, queries, authorization rules or AI s
 
 ## Verification status
 
-- Node regression suite: 184 passing, 1 pre-existing failure in `activityLogUiGuideline.test.mjs` due to `PM_Circle_UI_Style_Guide (4)(8).html` missing at project root of the supplied archive; no Activity Log source was changed.
+- Node regression suite: 184 passing, 1 pre-existing failure in `activityLogUiGuideline.test.mjs` due to `PMWaypoint_UI_Style_Guide (4)(8).html` missing at project root of the supplied archive; no Activity Log source was changed.
 - PMP multi-sample, review prototype, review panel, review summary and timer static checks: PASS.
 - Changed TSX parser/transpilation and CSS parsing: PASS.
 - Full project TypeScript and Vite build: not verified, because this environment lacks a completed npm dependency installation and uses Node 22.16.0, below the project's required toolchain. Use Node >=22.18 for the local rebuild.

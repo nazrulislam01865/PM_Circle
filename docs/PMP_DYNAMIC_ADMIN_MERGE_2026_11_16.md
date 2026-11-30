@@ -1,9 +1,9 @@
-# PM Circle - Dynamic PMP Administration Merge (16 November 2026)
+# PMWaypoint - Dynamic PMP Administration Merge (16 November 2026)
 
 ## Merge basis
 
 - Base: the user's latest Archive(10).zip.
-- Feature: PM_Circle_PMP_Dynamic_Admin_Changed_Files.zip, previously delivered.
+- Feature: PMWaypoint_PMP_Dynamic_Admin_Changed_Files.zip, previously delivered.
 - Method: overlay only the 27 PMP-feature files on top of the base archive; keep all other original files byte-for-byte unchanged.
 - This note is the only additional file introduced by the merge operation itself.
 
@@ -54,7 +54,7 @@ Not run/verified in the packaging environment:
 
 ## Apply locally
 
-Back up your current working directory, then extract the **changed-files** archive over your PM Circle root, preserving directory paths. Do not replace `.env` or private storage with an archive copy.
+Back up your current working directory, then extract the **changed-files** archive over your PMWaypoint root, preserving directory paths. Do not replace `.env` or private storage with an archive copy.
 
 ```bash
 cd /Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle

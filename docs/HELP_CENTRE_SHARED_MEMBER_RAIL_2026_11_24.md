@@ -1,6 +1,6 @@
 # Help Centre shared member content rail
 
-Base: PM_Circle_Sidebar_Persistence_Exam_Navigation_Full_Project.zip (the latest previously delivered project). No new source archive was supplied with the screenshots.
+Base: PMWaypoint_Sidebar_Persistence_Exam_Navigation_Full_Project.zip (the latest previously delivered project). No new source archive was supplied with the screenshots.
 
 ## Root cause and changes
 

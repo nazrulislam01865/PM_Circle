@@ -1,4 +1,4 @@
-# PM Circle — gateway-neutral payment backend (2026-11-19)
+# PMWaypoint — gateway-neutral payment backend (2026-11-19)
 
 ## Implementation status
 

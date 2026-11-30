@@ -44,7 +44,7 @@ test('security and the two-factor modal retain shared semantic validation by def
         assert.ok(tags.length);
         assert.ok(tags.every(tag => !/\bsemantic\b/.test(tag)));
     }
-    assert.match(css('pm-circle'), /\.pm-validation-error \{ color: var\(--red\)/);
+    assert.match(css('pmwaypoint'), /\.pm-validation-error \{ color: var\(--red\)/);
 });
 
 test('membership import dialog always uses approved roles, even without stored content', () => {

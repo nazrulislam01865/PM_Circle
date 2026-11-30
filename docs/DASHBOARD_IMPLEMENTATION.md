@@ -1,10 +1,10 @@
-# PM Circle Dashboard — Screenshot Alignment (29 October 2026)
+# PMWaypoint Dashboard — Screenshot Alignment (29 October 2026)
 
 ## Scope and source
 
-Built on the user's latest `Archive(1).zip`, guided by all three dashboard screenshots in `WhatsApp Unknown 2026-10-29 at 1.50.04 PM.zip`, and section 10 of the PM Circle SRS. Only dashboard-specific layouts and components were added; public, login, signup and onboarding layouts are unchanged.
+Built on the user's latest `Archive(1).zip`, guided by all three dashboard screenshots in `WhatsApp Unknown 2026-10-29 at 1.50.04 PM.zip`, and section 10 of the PMWaypoint SRS. Only dashboard-specific layouts and components were added; public, login, signup and onboarding layouts are unchanged.
 
-The desktop dashboard matches the reference's 264px left navigation, 67px search header, central feed/composer/practice stack, 348px right-side profile/learning/insight column, cards, blue buttons, borders, typography and white/light-blue backgrounds. Responsive rules adapt at 1240/1050/830/650px. Tokens stay in `resources/css/pm-circle.css`; dashboard-only layout rules are in `resources/css/pm-dashboard.css`.
+The desktop dashboard matches the reference's 264px left navigation, 67px search header, central feed/composer/practice stack, 348px right-side profile/learning/insight column, cards, blue buttons, borders, typography and white/light-blue backgrounds. Responsive rules adapt at 1240/1050/830/650px. Tokens stay in `resources/css/pmwaypoint.css`; dashboard-only layout rules are in `resources/css/pm-dashboard.css`.
 
 ## Viewing all three supplied variants
 

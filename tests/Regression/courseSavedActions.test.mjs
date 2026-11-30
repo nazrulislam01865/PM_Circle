@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { memberSidebarGroups, memberSidebarActive } from '../../resources/js/components/dashboard/memberSidebarNavigation.ts';
+import { memberSidebarGroups, memberSidebarActive, memberSidebarContains } from '../../resources/js/components/dashboard/memberSidebarNavigation.ts';
 import { memberBreadcrumbs } from '../../resources/js/components/dashboard/memberBreadcrumbs.ts';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
@@ -26,11 +26,14 @@ test('saved markers use real server state in both course grids', () => {
     assert.match(read('resources/css/pm-learning-public.css'), /\.pm-course-saved-marker \{ position: absolute; inset-block-start: var\(--s2\); inset-inline-end: var\(--s2\)/);
     assert.match(read('app/Services/Learning/CourseLessonProgress.php'), /where\('user_id', \$user->id\)[\s\S]*?whereColumn\('course_slug', 'learning_courses.slug'\)[\s\S]*?'saved' => \$course->getAttribute\('saved_course_id'\) !== null/);
 });
-test('saved courses route and sidebar use the authenticated profile and career group', () => {
-    const group = memberSidebarGroups.find(g => g.title === 'Profile & career');
-    assert.deepEqual(group.items.find(i => i.id === 'saved-courses'), { id:'saved-courses', label:'Saved courses', href:'/saved-courses' });
+test('saved courses route and sidebar use the authenticated Courses submenu', () => {
+    const group = memberSidebarGroups.find(g => g.title === 'Learn & practise');
+    const courses = group.items.find(i => i.id === 'course-group');
+    assert.deepEqual(courses.children.find(i => i.id === 'saved-courses'), { id:'saved-courses', label:'Saved courses', href:'/saved-courses' });
+    assert.ok(memberSidebarContains(courses, 'saved-courses'));
+    assert.ok(!memberSidebarGroups.find(g => g.title === 'Profile & career').items.some(i => memberSidebarContains(i, 'saved-courses')));
     assert.equal(memberSidebarActive('/saved-courses?page=2'), 'saved-courses');
-    assert.deepEqual(memberBreadcrumbs('/saved-courses').map(c => c.label), ['Home','Profile & career','Saved courses']);
+    assert.deepEqual(memberBreadcrumbs('/saved-courses').map(c => c.label), ['Home','Learn & Practice','Saved courses']);
     const routes = read('routes/web.php');
     assert.match(routes, /Route::middleware\(\['auth', 'pm.member', 'verified', 'pm.onboarded'\]\)->group\(function \(\) \{[\s\S]*?Route::get\('\/saved-courses', \[DemoCourseController::class, 'saved'\]\)/);
 });

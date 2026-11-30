@@ -6,7 +6,7 @@ export type ProfileTab = 'overview' | 'edit' | 'imports' | 'privacy' | 'assistan
 const descriptions: Record<ProfileTab, string> = {
     overview: 'Manage your professional profile and build your résumé.',
     edit: 'Manage your professional profile and build your résumé.',
-    imports: 'Manage your information, skills and preferences to get the most out of PM Circle.',
+    imports: 'Manage your information, skills and preferences to get the most out of PMWaypoint.',
     privacy: 'Manage your professional profile and who can see it.',
     assistant: 'Manage your professional profile and build your résumé.',
 };

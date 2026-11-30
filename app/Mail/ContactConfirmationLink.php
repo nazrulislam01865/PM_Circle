@@ -12,7 +12,7 @@ final class ContactConfirmationLink extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Confirm your PM Circle support message');
+        return new Envelope(subject: 'Confirm your PMWaypoint support message');
     }
 
     public function content(): Content

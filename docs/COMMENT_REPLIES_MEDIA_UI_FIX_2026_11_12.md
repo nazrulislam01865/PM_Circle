@@ -1,4 +1,4 @@
-# PM Circle — Shared comment thread / reply UX correction
+# PMWaypoint — Shared comment thread / reply UX correction
 
 Scope: only shared post/comment display and author-visible community discussion interactions.
 

@@ -27,8 +27,8 @@ final class AnthropicMessagesProvider implements AiProvider
             $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout((int) config('pm-ai.timeout_seconds', 25))->post('https://api.anthropic.com/v1/messages', [
                 'model' => $model, 'max_tokens' => $maxOutputTokens, 'system' => $instructions,
                 'messages' => [['role' => 'user', 'content' => $message]],
-                'tools' => [['name' => 'pm_circle_structured_answer', 'description' => 'Return the requested answer as structured data only.', 'input_schema' => $schema]],
-                'tool_choice' => ['type' => 'tool', 'name' => 'pm_circle_structured_answer'],
+                'tools' => [['name' => 'pmwaypoint_structured_answer', 'description' => 'Return the requested answer as structured data only.', 'input_schema' => $schema]],
+                'tool_choice' => ['type' => 'tool', 'name' => 'pmwaypoint_structured_answer'],
             ]);
         } catch (ConnectionException) { throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503); }
         if (! $response->successful()) {
@@ -36,7 +36,7 @@ final class AnthropicMessagesProvider implements AiProvider
             throw new AiFailure(ProviderHttpFailure::code($response->status()), 503, retrySafe: in_array($response->status(), [401,402,403,404,429], true));
         }
         $data = $response->json();
-        $tool = collect($data['content'] ?? [])->filter(fn ($part) => ($part['type'] ?? null) === 'tool_use' && ($part['name'] ?? null) === 'pm_circle_structured_answer');
+        $tool = collect($data['content'] ?? [])->filter(fn ($part) => ($part['type'] ?? null) === 'tool_use' && ($part['name'] ?? null) === 'pmwaypoint_structured_answer');
         $result = $tool->count() === 1 ? $tool->first()['input'] ?? null : null;
         $in = data_get($data, 'usage.input_tokens'); $out = data_get($data, 'usage.output_tokens');
         // No prompt caching is requested. Reject unexpected billing dimensions rather than guessing costs.

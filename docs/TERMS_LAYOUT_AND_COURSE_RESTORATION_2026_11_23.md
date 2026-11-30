@@ -1,4 +1,4 @@
-# PM Circle: Terms layout correction and old course-details restoration
+# PMWaypoint: Terms layout correction and old course-details restoration
 
 Source: Archive 11.zip. Old course page source: Archive 8(1).zip.
 
@@ -18,7 +18,7 @@ Source: Archive 11.zip. Old course page source: Archive 8(1).zip.
 
 ## Verification
 - The restored course page matches the Archive 8(1).zip file exactly (byte comparison).
-- 200/200 runnable JavaScript regression checks passed (`node --experimental-strip-types --test`). One additional Activity Log UI guide test cannot start because `PM_Circle_UI_Style_Guide (4)(8).html` is absent from Archive 11.zip.
+- 200/200 runnable JavaScript regression checks passed (`node --experimental-strip-types --test`). One additional Activity Log UI guide test cannot start because `PMWaypoint_UI_Style_Guide (4)(8).html` is absent from Archive 11.zip.
 - Modified TSX files transpile with no syntax errors (global TypeScript).
 - Terms CSS parses with no errors (tinycss2).
 - `php -l routes/web.php` passed.

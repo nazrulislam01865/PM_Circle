@@ -1,4 +1,4 @@
-# PM Circle: question-scoped PMP AI chat (GPT-5 nano)
+# PMWaypoint: question-scoped PMP AI chat (GPT-5 nano)
 
 ## Implemented behavior
 
@@ -38,7 +38,7 @@ The new provider response must have a complete strict-JSON result and reliable u
    php artisan optimize:clear
    ```
 
-2. In the [OpenAI model pricing page](https://platform.openai.com/docs/pricing), verify the **current input / cached-input / output USD-per-million-token rates** for `gpt-5-nano`. Obtain approved PM Circle member credit costs and chat quotas. **Do not substitute provider tokens for PM Circle credits.**
+2. In the [OpenAI model pricing page](https://platform.openai.com/docs/pricing), verify the **current input / cached-input / output USD-per-million-token rates** for `gpt-5-nano`. Obtain approved PMWaypoint member credit costs and chat quotas. **Do not substitute provider tokens for PMWaypoint credits.**
 
 3. Populate the two **PMP-only** feature rows, versioned prompts, price snapshot and Plus/Pro limits using the development-only command. Every economic parameter is explicit; replace the placeholders with numbers you have approved:
 

@@ -1,4 +1,4 @@
-# PM Circle - Activity Log PostgreSQL UNION + View activity link fix
+# PMWaypoint - Activity Log PostgreSQL UNION + View activity link fix
 
 ## Actual root causes
 

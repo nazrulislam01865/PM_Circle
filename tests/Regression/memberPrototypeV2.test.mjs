@@ -8,11 +8,11 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 test('member sidebar contains exactly the four prototype groups, their order and submenu labels', () => {
     assert.deepEqual(memberSidebarGroups.map(g => [g.title, g.items.map(i => i.label)]), [
         ['Learn & practise', ['Courses', 'Exam Simulator', 'Daily challenge']],
-        ['Profile & career', ['My profile', 'AI Resume Assistant', 'Interview preparation', 'Achievements', 'Saved courses']],
+        ['Profile & career', ['My profile', 'AI Resume Assistant', 'Interview preparation', 'Achievements']],
         ['Community', ['Community feed', 'Members', 'Saved posts']],
         ['Account', ['Plan & usage', 'Settings', 'Activity log']],
     ]);
-    assert.deepEqual(memberSidebarGroups[0].items.find(i => i.id === 'course-group').children.map(i => i.label), ['My learning', 'Browse courses', 'Certificates']);
+    assert.deepEqual(memberSidebarGroups[0].items.find(i => i.id === 'course-group').children.map(i => i.label), ['My learning', 'Browse courses', 'Certificates', 'Saved courses']);
     assert.deepEqual(memberSidebarGroups[0].items.find(i => i.id === 'exams').children.map(i => i.label), ['PMP exams', 'Scrum / CSM exams']);
     assert.deepEqual(memberSidebarGroups.flatMap(g => g.items).flatMap(i => i.children ?? [i]).filter(i => i.premium).map(i => i.id), ['pmp', 'scrum', 'resume']);
     const sidebar = read('resources/js/components/dashboard/DashboardSidebar.tsx');
@@ -44,7 +44,7 @@ test('every member submenu destination exists in the current routes; active sele
 test('member footer includes exact copyright and policy destinations; public footer and live exam exclusions remain', () => {
     const footer = read('resources/js/components/pm/MemberFooter.tsx');
     const defaults = read('app/Support/Admin/SiteFooterContent.php');
-    assert.match(defaults, /© PM Circle by ITQAN/);
+    assert.match(defaults, /© PMWaypoint by ITQAN/);
     assert.match(footer, /content\.copyright_label/);
     for (const [href, label] of [['/terms','Terms'],['/privacy','Privacy'],['/refund-policy','Refund Policy']]) {
         assert.ok(defaults.includes(`$link('${label}', '${href}')`));

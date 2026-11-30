@@ -1,4 +1,4 @@
-# PM Circle — Public homepage typography, post/reactions, and search alignment
+# PMWaypoint — Public homepage typography, post/reactions, and search alignment
 
 Date: 2026-11-21
 Source: Archive 3(6).zip

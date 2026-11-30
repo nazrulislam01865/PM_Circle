@@ -1,0 +1,65 @@
+[
+  {
+    "title": "Delivery Approaches - Example Course",
+    "summary": "Learn to choose a delivery approach for a project.",
+    "overview": "Compare predictive, adaptive and hybrid delivery using practical examples and knowledge checks.",
+    "category": "Project Management",
+    "level": "Beginner",
+    "minutes": 30,
+    "access_tier": "free",
+    "is_published": false,
+    "certificate_enabled": false,
+    "sort_order": 999,
+    "practice_enabled": false,
+    "practice_question_count": 10,
+    "practice_duration_minutes": 15,
+    "presentation": {
+      "type": "Professional development",
+      "tags": ["Delivery approaches"],
+      "provider_name": "PMWaypoint by ITQAN",
+      "provider_description": "Project management learning resources.",
+      "faq": [{"question": "Can I study at my own pace?", "answer": "Yes. Work through each lesson and knowledge check."}],
+      "practice_examples": [{"question": "How would you choose an approach?", "answer": "Consider uncertainty, requirements and feedback needs."}]
+    },
+    "objectives": ["Compare predictive and adaptive delivery.", "Choose an approach based on project constraints."],
+    "outline": [{"title": "Delivery fundamentals", "topics": ["Choosing an approach"]}],
+    "lessons": [
+      {
+        "section_title": "Delivery fundamentals",
+        "topic_title": "Choosing an approach",
+        "title": "Choosing a delivery approach",
+        "learning_outcome": "Select a delivery approach based on requirements and the need for feedback.",
+        "reading_heading": "Predictive, adaptive and hybrid delivery",
+        "body": "Predictive delivery works well when requirements are stable and work can be planned upfront. Adaptive delivery uses frequent feedback to refine the solution. Hybrid delivery combines aspects of both approaches.",
+        "read_minutes": 8,
+        "video_url": null,
+        "video_seconds": null,
+        "transcript": null,
+        "takeaway": "A delivery approach defines how work is planned and delivered.",
+        "example": "Plan around a fixed launch date while testing features in short cycles.",
+        "application": "Identify what is fixed and where feedback can change the plan.",
+        "when_to_apply": "Use an adaptive approach when requirements are uncertain.",
+        "references": "Refer to the Project Management Institute for further reading.",
+        "reference_links": [{"title": "Project Management Institute", "url": "https://www.pmi.org/", "description": "Professional project management resources."}],
+        "cue_cards": [
+          {"question": "When is predictive delivery useful?", "answer": "When requirements are stable and work can be planned upfront."},
+          {"question": "What makes delivery adaptive?", "answer": "Frequent feedback and adjustments based on evidence."},
+          {"question": "What is hybrid delivery?", "answer": "A combination of predictive and adaptive practices."}
+        ],
+        "faq": [],
+        "knowledge_checks": [
+          {
+            "kind": "question",
+            "difficulty": "Moderate",
+            "prompt": "Requirements are stable and approved. Which approach fits best?",
+            "options": {"A": "Predictive", "B": "Adaptive", "C": "Hybrid", "D": "No planning"},
+            "correct_option": "A",
+            "explanation": "Predictive delivery allows planning upfront when requirements are stable.",
+            "scenario_text": null,
+            "scenario_video_url": null
+          }
+        ]
+      }
+    ]
+  }
+]

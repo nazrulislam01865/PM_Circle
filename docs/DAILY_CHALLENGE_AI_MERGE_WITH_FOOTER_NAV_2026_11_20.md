@@ -1,9 +1,9 @@
-# PM Circle: Daily Challenge AI changes merged into Footer Navigation project (2026-11-20)
+# PMWaypoint: Daily Challenge AI changes merged into Footer Navigation project (2026-11-20)
 
 ## Source selection and merge scope
 
-- **Baseline (kept as-is outside the AI changes):** `PM_Circle_Footer_Navigation_Relocation_Full_Project_20261120 (1).zip`
-- **AI fixes imported from:** `PM_Circle_Full_Project_Synced_With_Live_Daily_Challenge_2026-11-20 (1).zip`
+- **Baseline (kept as-is outside the AI changes):** `PMWaypoint_Footer_Navigation_Relocation_Full_Project_20261120 (1).zip`
+- **AI fixes imported from:** `PMWaypoint_Full_Project_Synced_With_Live_Daily_Challenge_2026-11-20 (1).zip`
 - **Existing files replaced (3):**
   - `app/Domain/AI/Providers/OpenAiResponsesProvider.php`
   - `app/Domain/DailyChallenge/Jobs/QueueDailyChallengeReview.php`

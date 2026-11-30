@@ -207,5 +207,5 @@ export default function Catalog(props: CatalogProps) {
     const memberView = url.split('?')[0] === '/dashboard/learning';
     const tab = new URLSearchParams(url.split('?')[1] || '').get('tab');
     const legacyTab = memberView && (tab === 'paths' || tab === 'practice' || tab === 'exams');
-    return legacyTab ? <LegacyCatalog key={tab} {...props} /> : <PublicCourseCatalog courses={props.courses} memberView={memberView} settings={props.catalogSettings!} />;
+    return legacyTab ? <LegacyCatalog key={tab} {...props} /> : <PublicCourseCatalog courses={props.courses} memberView={memberView} isMember={props.isMember} settings={props.catalogSettings!} />;
 }

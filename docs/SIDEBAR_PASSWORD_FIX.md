@@ -1,4 +1,4 @@
-# PM Circle: consistent member shell and bcrypt registration
+# PMWaypoint: consistent member shell and bcrypt registration
 
 ## Scope and root cause
 

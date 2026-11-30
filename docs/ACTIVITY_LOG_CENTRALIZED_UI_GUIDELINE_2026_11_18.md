@@ -2,14 +2,14 @@
 
 ## Source and scope
 
-- Baseline: `PM_Circle_PMP_Exam_Start_Prototype_Full_Project.zip`, which contains the latest Activity Log implementation and the previously approved exam-start work.
-- Approved guide: `PM_Circle_UI_Style_Guide (4)(8).html` (same tokens as the user-supplied `(3).html` guide).
+- Baseline: `PMWaypoint_PMP_Exam_Start_Prototype_Full_Project.zip`, which contains the latest Activity Log implementation and the previously approved exam-start work.
+- Approved guide: `PMWaypoint_UI_Style_Guide (4)(8).html` (same tokens as the user-supplied `(3).html` guide).
 - Screenshot reviewed: `Screenshot 2026-11-18 at 2.36.33 PM.png`.
 - Scope restricted to Activity Log display and its two reusable UI subcomponents; no changes to routes, controller, database tables, member authentication, question bank, or exam simulator.
 
 ## Corrected
 
-- Uses the existing authenticated member container; **does not overwrite its width**, secondary navigation, or footer. The style guide's 1120px reference is for its sample sidebar shell; PM Circle's already-approved authenticated page container controls actual width here.
+- Uses the existing authenticated member container; **does not overwrite its width**, secondary navigation, or footer. The style guide's 1120px reference is for its sample sidebar shell; PMWaypoint's already-approved authenticated page container controls actual width here.
 - H1: `--text-h1` / `--line-h1` (28/36 desktop; 24/32 mobile from global responsive tokens).
 - Day-group H2: `--text-h2` / `--line-h2`, 700; activity item title: `--text-h5` / `--line-h5`, 600.
 - Description, timestamp and breadcrumb: `--text-sm` / `--line-sm` (13/20); score pill: `--text-xs` / `--line-xs` (12/16).

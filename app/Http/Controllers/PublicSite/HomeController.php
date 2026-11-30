@@ -36,7 +36,7 @@ class HomeController extends Controller
 
         $content = HomePageContent::query()->where('key', 'home')->first()?->content ?? [];
         $presentation = HomepagePresentation::resolve($content);
-        $demo = app()->environment(['local', 'testing']) && config('pm-circle.demo_content_enabled');
+        $demo = app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled');
         $visible = fn (string $section): bool => $presentation[$section]['enabled'];
         $featuredMembers = $presentation['members']['featured_ids'];
         $viewerId = auth()->user()?->is_admin === true ? null : auth()->id();
@@ -75,7 +75,7 @@ class HomeController extends Controller
         $members = $visible('members') ? User::query()
             ->where('is_admin', false)
             ->where('status', 'active')
-            ->when(config('pm-circle.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at'))
+            ->when(config('pmwaypoint.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at'))
             ->whereHas('profile', fn ($query) => $query->where('visibility', 'public'))
             ->when($featuredMembers !== [], fn ($query) => $query->whereIn('id', $featuredMembers))
             ->with(['profile' => fn ($query) => $query->where('visibility', 'public')->select('id', 'user_id', 'role', 'avatar_path', 'visibility', 'field_visibility')])
@@ -107,7 +107,7 @@ class HomeController extends Controller
             'members' => $members->map(fn (User $member) => [
                 'id' => $member->id,
                 'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', request()->user(), $member->id)
-                    ? $member->name : 'PM Circle member',
+                    ? $member->name : 'PMWaypoint member',
                 'profile' => [
                     'role' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'current_job_title', request()->user(), $member->id)
                         ? $member->profile->role : null,

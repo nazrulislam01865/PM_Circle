@@ -1,4 +1,4 @@
-# PM Circle — Community post card consistency (2026-11-12)
+# PMWaypoint — Community post card consistency (2026-11-12)
 
 ## Scope
 

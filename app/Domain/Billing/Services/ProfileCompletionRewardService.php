@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** Issues one member-bound code, while leaving payment authorization to a future real checkout. */
 final class ProfileCompletionRewardService
 {
-    private const SETTINGS_CACHE_KEY = 'pm-circle:profile-reward-settings:v1';
+    private const SETTINGS_CACHE_KEY = 'pmwaypoint:profile-reward-settings:v1';
 
     public function __construct(private readonly ProfileCompleteness $completeness) {}
 

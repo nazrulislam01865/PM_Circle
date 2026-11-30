@@ -46,8 +46,8 @@ final class CentralPaymentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config()->set('pm-circle.temporary_paid_access_enabled', false);
-        config()->set('pm-circle.self_service_complimentary_access_enabled', false);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', false);
+        config()->set('pmwaypoint.self_service_complimentary_access_enabled', false);
         config()->set('payments.enabled', true);
         config()->set('payments.provider', 'bkash');
         config()->set('payments.redirect_hosts', ['merchant-test.example']);

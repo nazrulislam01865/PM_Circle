@@ -1,4 +1,4 @@
-# PM Circle - guest public rail override correction
+# PMWaypoint - guest public rail override correction
 
 ## Issue
 
@@ -29,7 +29,7 @@ in-progress exams were not changed. No backend, database or migration changes.
 - Targeted Node regression tests: **11 passed, 0 failed**.
 - Full Node regression suite: **226 passed, 1 blocked**. The blocked test
   `activityLogUiGuideline.test.mjs` references the separately named
-  `PM_Circle_UI_Style_Guide (4)(8).html` at the project root; it was already
+  `PMWaypoint_UI_Style_Guide (4)(8).html` at the project root; it was already
   missing from the supplied archive and was not modified for this change.
 - CSS parsed successfully with tinycss2.
 - Vite production compilation and rendered browser screenshot parity remain

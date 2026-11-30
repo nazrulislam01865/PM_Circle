@@ -4,7 +4,7 @@ The uploaded repository cannot change the `.env` or database on your Mac. The ch
 
 ## Local activation (one-time setup)
 
-**Use only your development copy of PM Circle**, with the additive AI migrations already applied. Do not run these steps on production.
+**Use only your development copy of PMWaypoint**, with the additive AI migrations already applied. Do not run these steps on production.
 
 1. Keep the existing real OpenAI key in Laravel's private `.env`, and set:
 
@@ -24,7 +24,7 @@ The uploaded repository cannot change the `.env` or database on your Mac. The ch
 
    `PM_AI_ALLOW_DEMO_CREDIT_GRANTS=true` is **not** necessary for genuine active Plus/Pro subscriptions. Never enable this setting for public production traffic.
 
-2. In your local PM Circle project root, run:
+2. In your local PMWaypoint project root, run:
 
    ```bash
    php artisan migrate:status

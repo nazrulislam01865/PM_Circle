@@ -1,4 +1,4 @@
-# PM Circle · Community post composer & moderation (2026-11-12)
+# PMWaypoint · Community post composer & moderation (2026-11-12)
 
 ## Scope
 - Reuses a single post dialog for creating and editing posts; one Post button on the logged-in dashboard composer.
@@ -8,7 +8,7 @@
 - Anonymous posts enter `pending_review` and may be approved or rejected by a verified, active administrator.
 - Post/Question/Poll choices and Public/Community members only visibility are validated server-side. Poll votes are unique per member and may be changed.
 - Per-post notification preference is stored in `posts.notifications_muted_at`. No post-comment notification dispatch pipeline currently exists; this toggle persists the preference for future dispatch integration.
-- Post card text, shared formatting, report modal, and action menu use the approved PM Circle typography, button and spacing tokens.
+- Post card text, shared formatting, report modal, and action menu use the approved PMWaypoint typography, button and spacing tokens.
 
 ## Data changes
 Run two additive, non-destructive migrations after backup:

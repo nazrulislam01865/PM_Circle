@@ -15,8 +15,8 @@ final class TemporaryMembershipRateLimitTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
-        config()->set('pm-circle.self_service_complimentary_access_enabled', false);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.self_service_complimentary_access_enabled', false);
     }
 
     public function test_notification_requests_do_not_exhaust_membership_switch_limit(): void
@@ -61,7 +61,7 @@ final class TemporaryMembershipRateLimitTest extends TestCase
 
     public function test_disabled_demo_switching_still_returns_forbidden(): void
     {
-        config()->set('pm-circle.temporary_paid_access_enabled', false);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', false);
         $member = User::factory()->create(['onboarding_step' => 3]);
         $this->actingAs($member)->post(route('membership.temporary'), ['plan' => 'pro'])->assertForbidden();
         $this->assertDatabaseMissing('temporary_memberships', ['user_id' => $member->id]);

@@ -1,8 +1,8 @@
-# PM Circle — Public Events Design Guideline Alignment (23 November 2026)
+# PMWaypoint — Public Events Design Guideline Alignment (23 November 2026)
 
 ## Scope and reference
 
-Source: Archive 7.zip. Approved visual reference: Community Events listing and "Starting a career in software delivery" details screenshots. Typography, spacing, colors, controls and layout contract: `PM_Circle_Design_Guidelines (1).html` included in the original archive.
+Source: Archive 7.zip. Approved visual reference: Community Events listing and "Starting a career in software delivery" details screenshots. Typography, spacing, colors, controls and layout contract: `PMWaypoint_Design_Guidelines (1).html` included in the original archive.
 
 ## Correction
 
@@ -23,7 +23,7 @@ Source: Archive 7.zip. Approved visual reference: Community Events listing and "
 
 ## Verification completed
 
-- `node --experimental-strip-types --test tests/Regression/*.test.mjs`: **195 passed; 0 failed**. Used a temporary *symlink* to the style guide already present at `pmDoc/PM_Circle_UI_Style_Guide (4)(8).html` because one unrelated Activity Log test expects a root-level copy. Symlink removed after tests.
+- `node --experimental-strip-types --test tests/Regression/*.test.mjs`: **195 passed; 0 failed**. Used a temporary *symlink* to the style guide already present at `pmDoc/PMWaypoint_UI_Style_Guide (4)(8).html` because one unrelated Activity Log test expects a root-level copy. Symlink removed after tests.
 - Targeted event regression tests: **6 passed; 0 failed**.
 - PHP syntax: event controller and `routes/web.php` passed `php -l`.
 - TypeScript modified TSX files: syntax/transpilation checks passed with installed TypeScript module.
@@ -32,7 +32,7 @@ Source: Archive 7.zip. Approved visual reference: Community Events listing and "
 
 ## Apply
 
-1. Extract the patch over the existing PM Circle project (keeping `.env`, uploads and database unchanged), or use the complete project source ZIP.
+1. Extract the patch over the existing PMWaypoint project (keeping `.env`, uploads and database unchanged), or use the complete project source ZIP.
 2. Use compatible Node.js (22.18+ or another supported release), then run `npm ci`, `npm run types:check`, `npm run build`.
 3. Run `php artisan optimize:clear` and check `/events`, `/events/project-delivery-career` on desktop/tablet/mobile.
 4. Do not run destructive migrations: **no migration is needed**.

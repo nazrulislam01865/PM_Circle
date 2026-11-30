@@ -25,7 +25,7 @@ Source: `Archive 4(5).zip`, compared with the two screenshots supplied on 2026-1
 - `resources/js/components/community/PostEngagementActions.tsx` — pass optional visual-only flag.
 - `resources/js/components/community/PostCardV2.tsx` and `resources/js/components/home/v2/PreviewEngagementActions.tsx` — enable homepage-only visual style.
 - `tests/Regression/publicHomeScreenshotParity.test.mjs` — three new regression checks.
-- `PM_Circle_UI_Style_Guide (4)(8).html` — restored exact approved source guide already present in `docs/`, enabling its existing regression test.
+- `PMWaypoint_UI_Style_Guide (4)(8).html` — restored exact approved source guide already present in `docs/`, enabling its existing regression test.
 
 ## Verified
 

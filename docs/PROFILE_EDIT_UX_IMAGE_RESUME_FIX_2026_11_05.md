@@ -1,4 +1,4 @@
-# PM Circle - Profile edit UX, image cropping and overview resume fix
+# PMWaypoint - Profile edit UX, image cropping and overview resume fix
 
 ## Scope
 This patch changes only My profile and the profile-related shared components. No data deletion, table alteration, new package, or migration is required. It keeps the existing Laravel routes and model contracts.

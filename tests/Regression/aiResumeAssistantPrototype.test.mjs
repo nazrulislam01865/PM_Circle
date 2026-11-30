@@ -10,14 +10,14 @@ test('resume preview uses a static public route and the same homepage layout', (
     assert.match(read('routes/web.php'), /Route::inertia\('\/ai-resume-assistant', 'public\/AiResumeAssistant'\)->name\('ai-resume-assistant'\)/);
     assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout banner=\{\{[^\n]*\}\}>/);
     assert.match(page, /pm-terms-banner/);
-    assert.match(page, /href="\/#pm-v2-ai">AI Tools/);
+    assert.match(page, /href="\/explore-ai">AI Tools/);
     assert.doesNotMatch(page, /fetch\(|axios\.|useEffect\(|router\.get\(|dangerouslySetInnerHTML/);
 });
 test('prototype study values, five steps, four examples and safety note are preserved', () => {
     assert.deepEqual([...page.matchAll(/value: '([^']+)'/g)].map(m=>m[1]), ['8% more likely','7.4 seconds']);
     assert.deepEqual([...page.matchAll(/title: '([^']+)', text:/g)].map(m=>m[1]), ['Import your résumé','Edit your draft','Review AI suggestions','Save your résumé and profile','Export a copy']);
     assert.equal([...page.matchAll(/original: '/g)].length,4);
-    assert.match(page, /PM Circle’s hiring outcomes are yet to be measured/);
+    assert.match(page, /PMWaypoint’s hiring outcomes are yet to be measured/);
     assert.match(page, /Before using a suggestion, verify any added detail, responsibility, or number against your own experience/);
     assert.match(page, /rel="noopener noreferrer"/);
 });

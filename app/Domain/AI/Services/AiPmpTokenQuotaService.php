@@ -6,7 +6,7 @@ use App\Domain\AI\Support\AiFailure;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/** Separate actual OpenAI tokens from PM Circle credits and reply counts. */
+/** Separate actual OpenAI tokens from PMWaypoint credits and reply counts. */
 final class AiPmpTokenQuotaService
 {
     /** Reuse the policy and cycle already calculated by the chat quota reservation. */

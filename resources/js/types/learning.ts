@@ -23,10 +23,11 @@ export type DemoCourseData = {
     coverUrl?: string | null;
     accessTier: 'free' | 'paid' | 'pro';
     rating?: number | null; reviewCount?: number; learnerCount?: number;
+    topicTags?: string[];
     enrolled: boolean;
     saved: boolean;
 };
-export type CoursePresentation = { type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: {question: string; answer: string}[] };
+export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: {question: string; answer: string}[] };
 export type CourseReview = { id: number; rating: number; body: string };
 export type OwnCourseReview = { rating: number; body: string; is_published: boolean };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
@@ -35,7 +36,7 @@ export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & 
     presentation?: CoursePresentation;
     overview?: string;
     objectives?: string[];
-    outline?: { title: string; topics: string[] }[];
+    outline?: { title: string; topics: string[]; summary?:string }[];
 };
 export type CoursePracticeSettings = {
     enabled: boolean; questionCount: number; durationMinutes: number; available: number;
@@ -77,6 +78,6 @@ export type CourseLessonSummary = { position: number; title: string; completed: 
 export type CourseLessonProgress = { lessons: CourseLessonSummary[]; completed: number; total: number; percent: number; next: number };
 export type EnrolledCourse = Omit<DemoCourseData, 'enrolled'> & Omit<CourseLessonProgress, 'lessons'> & { eligible: boolean; certificate: string | null };
 export type CourseCertificate = { reference: string; memberName: string; courseTitle: string; issuedAt: string };
-export type CourseLesson = CourseLessonSummary & { learning_outcome?: string | null; reading_heading?: string | null; read_minutes?: number | null; video_seconds?: number | null; transcript?: string | null; key: string; body: string; video_url?: string | null; takeaway?: string | null; when_to_apply?: string | null; example?: string | null; application?: string | null; references?: string | null; faq?: { question: string; answer: string }[] };
+export type CourseLesson = CourseLessonSummary & { reading_sections?: {heading:string;body:string}[]; learning_outcome?: string | null; reading_heading?: string | null; read_minutes?: number | null; video_seconds?: number | null; transcript?: string | null; key: string; body: string; video_url?: string | null; takeaway?: string | null; when_to_apply?: string | null; example?: string | null; application?: string | null; references?: string | null; faq?: { question: string; answer: string }[] };
 export const courseLearningRoot = (url: string) => url.startsWith('/dashboard/learning') ? '/dashboard/learning' : '/learning';
 export const courseLessonHref = (root: string, slug: string, position: number) => `${root}/courses/${encodeURIComponent(slug)}/lessons/${position}`;

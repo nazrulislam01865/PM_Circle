@@ -8,6 +8,7 @@ use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
 use App\Domain\Community\Services\PostCheckPolicy;
 use Throwable;
 use App\Models\Scenario;
+use App\Models\ScenarioResponse;
 use App\Support\Community\ReactionIconCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -57,7 +58,7 @@ class ScenarioController extends Controller
                 ->where('status', 'closed')->orWhere(fn ($expired) => $expired
                     ->whereNotNull('expires_at')->where('expires_at', '<=', now()))))
             ->when($tab === 'mine', function ($q) use ($viewerId) {
-                $q->when($viewerId, fn ($items) => $items->whereHas('responses', fn ($responses) => $responses->where('user_id', $viewerId)),
+                $q->when($viewerId, fn ($items) => $items->whereHas('responses', fn ($responses) => $responses->where('user_id', $viewerId)->where(fn ($branch) => $branch->whereNull('parent_id')->orWhereHas('parent'))),
                     fn ($items) => $items->whereRaw('1 = 0'));
             })
             ->when($time === '30d', fn ($q) => $q->where('published_at', '>=', now()->subDays(30)))
@@ -110,7 +111,7 @@ class ScenarioController extends Controller
                 'status' => $status, 'time' => $time, 'sort' => $sort,
             ],
             'canInteract' => (bool) ($request->user()?->onboarding_step >= 3
-                && (!config('pm-circle.email_verification_required') || $request->user()?->hasVerifiedEmail())),
+                && (!config('pmwaypoint.email_verification_required') || $request->user()?->hasVerifiedEmail())),
         ]);
     }
 
@@ -166,6 +167,24 @@ class ScenarioController extends Controller
         ]);
     }
 
+    public function destroyResponse(Request $request, Scenario $scenario, ScenarioResponse $response): JsonResponse
+    {
+        abort_unless(in_array($scenario->status, ['published', 'closed'], true) && $scenario->published_at?->lte(now())
+            && $response->scenario_id === $scenario->id && $response->parent_id === null, 404);
+        abort_unless($response->user_id === $request->user()->id, 403);
+        $request->validate(['confirmation' => ['required', 'string', Rule::in(['DELETE'])]]);
+        DB::transaction(function () use ($response, $request): void {
+            $locked = ScenarioResponse::withTrashed()->whereKey($response->id)->lockForUpdate()->firstOrFail();
+            if ($locked->trashed()) return;
+            if (! $locked->delete()) throw new \RuntimeException('Challenge answer deletion did not complete.');
+            DB::table('activity_audit_events')->insert([
+                'actor_id' => $request->user()->id, 'member_id' => $locked->user_id,
+                'event' => 'challenge_answer_deleted', 'subject_id' => $locked->id, 'occurred_at' => now(),
+            ]);
+        }, 3);
+        return response()->json(['deleted' => true]);
+    }
+
     public function respond(Request $request, Scenario $scenario): RedirectResponse|JsonResponse
     {
         app(PostCheckPolicy::class)->assertCanContribute($request->user()->id);
@@ -176,7 +195,7 @@ class ScenarioController extends Controller
         $validated = $request->validate([
             'body' => ['required', 'string', 'min:2', 'max:10000'],
             'parent_id' => ['nullable', 'integer', Rule::exists('scenario_responses', 'id')
-                ->where('scenario_id', $scenario->id)->whereNull('parent_id')],
+                ->where('scenario_id', $scenario->id)->whereNull('parent_id')->whereNull('deleted_at')],
         ]);
 
         $isReply = !empty($validated['parent_id']);
@@ -186,22 +205,28 @@ class ScenarioController extends Controller
         $aiScore = null;
         $aiFeedback = null;
         $settings = app(DailyChallengeSettings::class)->get();
-        $reviewRequested = ! $isReply && (bool) $scenario->ai_generated && (bool) $scenario->daily_slot
+        $reviewRequested = ! $isReply && (bool) $scenario->daily_slot
             && $settings->enabled && $settings->auto_review
-            && app(DailyChallengeSettings::class)->isReady();
+            && app(DailyChallengeSettings::class)->isReviewReady();
 
-        $created = $scenario->responses()->create([
-            'user_id' => $request->user()->id,
-            'parent_id' => $validated['parent_id'] ?? null,
-            'body' => $validated['body'],
-            'ai_score' => $aiScore,
-            'ai_feedback' => $aiFeedback,
-            'ai_review_status' => $reviewRequested ? 'queued' : null,
-            'likes_count' => 0,
-            'loves_count' => 0,
-            'is_community_helpful' => false,
-            'is_question' => str_ends_with(trim($validated['body']), '?'),
-        ]);
+        $createResponse = function () use ($scenario, $request, $validated, $reviewRequested, $aiScore, $aiFeedback): ScenarioResponse {
+            if (isset($validated['parent_id'])) {
+                abort_unless($scenario->responses()->whereKey($validated['parent_id'])->whereNull('parent_id')->lockForUpdate()->first(['id']), 422, 'This answer is no longer available.');
+            }
+            return $scenario->responses()->create([
+                'user_id' => $request->user()->id,
+                'parent_id' => $validated['parent_id'] ?? null,
+                'body' => $validated['body'],
+                'ai_score' => $aiScore,
+                'ai_feedback' => $aiFeedback,
+                'ai_review_status' => $reviewRequested ? 'queued' : null,
+                'likes_count' => 0,
+                'loves_count' => 0,
+                'is_community_helpful' => false,
+                'is_question' => str_ends_with(trim($validated['body']), '?'),
+            ]);
+        };
+        $created = $isReply ? DB::transaction($createResponse, 3) : $createResponse();
 
         if ($isReply) {
             $parentUserId = (int) DB::table('scenario_responses')

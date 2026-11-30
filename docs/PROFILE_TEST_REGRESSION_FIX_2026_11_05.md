@@ -1,4 +1,4 @@
-# PM Circle profile regression fixes — 2026-11-05
+# PMWaypoint profile regression fixes — 2026-11-05
 
 ## Scope
 

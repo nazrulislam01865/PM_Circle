@@ -9,7 +9,7 @@ final class PmpPublicContent
 {
     public const KEY = 'pmp_public';
 
-    private const CACHE_KEY = 'pm-circle:pmp-public-content';
+    private const CACHE_KEY = 'pmwaypoint:pmp-public-content';
 
     public const MAX_PLAN_ROWS = 40;
 
@@ -40,6 +40,8 @@ final class PmpPublicContent
         $legacy['footer'] = \App\Support\Admin\SiteFooterContent::resolvePurchaseGuide(
             $content[\App\Support\Admin\SiteFooterContent::KEY] ?? \App\Support\Admin\SiteFooterContent::fromLegacy($legacy['footer'])
         );
+        $legacy['footer']['brand_name'] = \App\Support\Admin\SiteBranding::NAME;
+        $legacy['footer']['brand_logo'] = '';
         unset($legacy[\App\Support\Admin\SiteFooterContent::KEY]);
 
         return $legacy;

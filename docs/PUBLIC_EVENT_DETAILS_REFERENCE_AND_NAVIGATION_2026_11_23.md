@@ -1,7 +1,7 @@
-# PM Circle — Community event details prototype and Events navigation
+# PMWaypoint — Community event details prototype and Events navigation
 
 Date: 2026-11-23
-Source: user-provided Archive 6.zip, supplied event-detail screenshot, and PM_Circle_Design_Guidelines (1).html.
+Source: user-provided Archive 6.zip, supplied event-detail screenshot, and PMWaypoint_Design_Guidelines (1).html.
 
 ## Scope
 
@@ -18,7 +18,7 @@ The screenshot explicitly labels registration as a browser-tab prototype. Guest 
 
 The public discussion includes the screenshot's example comment for the featured event only. New sample comments remain in React component memory for that page and are never sent to or published on the server. The form validates nonempty name/comment values and enforces input length limits. Switching events resets draft and comment state.
 
-For events marked for members only, the sidebar shows a Join PM Circle link, not an open guest registration form.
+For events marked for members only, the sidebar shows a Join PMWaypoint link, not an open guest registration form.
 
 For a production-ready real registration/discussion workflow, the platform needs an approved persistence and moderation specification, migrations, server-side authorization/validation, notifications, anti-spam and privacy controls. None was introduced in this presentation-focused change.
 
@@ -45,7 +45,7 @@ For a production-ready real registration/discussion workflow, the platform needs
 - Event CSS parsed using tinycss2: PASS.
 - All referenced `--pm-guide-*` and `--pm-event-*` tokens are centrally defined: PASS.
 - Targeted JS tests: 10/10 PASS.
-- Full JS regression suite: 195/195 PASS using `node --experimental-strip-types --test tests/Regression/*.test.mjs` and a temporary symlink to the existing `pmDoc/PM_Circle_UI_Style_Guide (4)(8).html` for an unrelated test that expects it at repository root. The symlink was removed afterward.
+- Full JS regression suite: 195/195 PASS using `node --experimental-strip-types --test tests/Regression/*.test.mjs` and a temporary symlink to the existing `pmDoc/PMWaypoint_UI_Style_Guide (4)(8).html` for an unrelated test that expects it at repository root. The symlink was removed afterward.
 - Full Vite compile/TypeScript project check: NOT VERIFIED, because the supplied archive does not include node_modules and the local Node.js version is 22.16.0 (below this project's Vite minimum).
 - Browser pixel-comparison: NOT VERIFIED; headless Chromium did not complete rendering in this environment.
 

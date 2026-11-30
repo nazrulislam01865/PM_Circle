@@ -134,6 +134,7 @@ final class MemberActivityFeed
 
         $add('scenario', DB::table('scenario_responses')->join('scenarios', 'scenarios.id', '=', 'scenario_responses.scenario_id')
             ->where('scenario_responses.user_id', $userId)->where('scenarios.status', 'published')
+            ->when(! $audit, fn ($q) => $q->whereNull('scenario_responses.deleted_at')->where(fn ($branch) => $branch->whereNull('scenario_responses.parent_id')->orWhereExists(fn ($root) => $root->selectRaw('1')->from('scenario_responses as root')->whereColumn('root.id', 'scenario_responses.parent_id')->whereNull('root.deleted_at'))))
             ->selectRaw("scenario_responses.id AS id, 'scenario' AS kind, scenarios.title AS detail, scenario_responses.created_at AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, scenarios.id AS ref_id, scenarios.slug AS ref_slug"), 'scenario_responses.created_at');
 
         $add('save', DB::table('post_saves')->join('posts', 'posts.id', '=', 'post_saves.post_id')

@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import { visibleHelpGuides, searchHelpGuides } from '../../resources/js/components/account/helpGuides.ts';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 test('legacy imports are explicitly disabled until source configuration changes', () => {
-    assert.match(read('config/pm-circle.php'), /'profile_resume_imports_visible' => false,/);
-    assert.match(read('app/Http/Middleware/HandleInertiaRequests.php'), /'profileResumeImportsVisible' => \(bool\) config\('pm-circle.profile_resume_imports_visible', false\)/);
+    assert.match(read('config/pmwaypoint.php'), /'profile_resume_imports_visible' => false,/);
+    assert.match(read('app/Http/Middleware/HandleInertiaRequests.php'), /'profileResumeImportsVisible' => \(bool\) config\('pmwaypoint.profile_resume_imports_visible', false\)/);
 });
 test('direct imports page redirects before loading its records', () => {
     const controller = read('app/Http/Controllers/Settings/ProfileController.php');
-    const guard = controller.indexOf("if ($activeTab === 'imports' && ! config('pm-circle.profile_resume_imports_visible', false))");
+    const guard = controller.indexOf("if ($activeTab === 'imports' && ! config('pmwaypoint.profile_resume_imports_visible', false))");
     assert.ok(guard >= 0 && guard < controller.indexOf('$user->loadMissing'));
     assert.match(controller.slice(guard, guard + 250), /redirect\(\)->route\('profile.edit', \['tab' => 'overview'\]\)/);
 });

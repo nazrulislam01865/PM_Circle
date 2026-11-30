@@ -55,7 +55,7 @@ export default function Index({ scenarios, topics, statusCounts, todaySlug, filt
     };
 
     return <PublicLayout siteLayout={!memberView} active="/daily-challenge" joinLabel="Join free" banner={{title: 'Scenario Library', description: 'Real project scenarios to think, decide, and learn together.'}}>
-        <Head title="Scenario Library · PM Circle" />
+        <Head title="Scenario Library · PMWaypoint" />
         <div className="pm-challenge-page">
             <div className="pm-container pm-challenge-container">
                 <div className="pm-challenge-heading-row">

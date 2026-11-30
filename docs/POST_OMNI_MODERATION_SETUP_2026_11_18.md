@@ -1,4 +1,4 @@
-# PM Circle — switch community post checking to Omni moderation (18 Nov 2026)
+# PMWaypoint — switch community post checking to Omni moderation (18 Nov 2026)
 
 ## What the archive actually used
 

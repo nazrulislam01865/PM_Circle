@@ -12,10 +12,23 @@ type Props = {
     disabled?: boolean;
     error?: string;
     hint?: string;
+    acceptedTypes?: readonly string[];
+    maxBytes?: number;
+    invalidFileMessage?: string;
+    /** Optional replacement preview and reset wording for default-backed assets. */
+    fallbackUrl?: string;
+    canRemoveExisting?: boolean;
+    removeLabel?: string;
+    undoLabel?: string;
+    selectLabel?: string;
 };
 
 /** Select media locally; the parent submits it with its normal form. */
-export function ImageUploadField({ id, label, file, existingUrl, removeExisting, onChange, buttonClass, disabled, error, hint }: Props) {
+export function ImageUploadField({ id, label, file, existingUrl, removeExisting, onChange, buttonClass, disabled, error, hint,
+    acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'], maxBytes = 5 * 1024 * 1024,
+    invalidFileMessage = 'Choose one JPG, PNG or WebP image up to 5 MB.',
+    fallbackUrl, canRemoveExisting = Boolean(existingUrl), removeLabel = 'Remove image', undoLabel = 'Undo removal', selectLabel,
+}: Props) {
     const input = useRef<HTMLInputElement>(null);
     const [preview, setPreview] = useState<string | null>(null);
     const [localError, setLocalError] = useState('');
@@ -26,13 +39,13 @@ export function ImageUploadField({ id, label, file, existingUrl, removeExisting,
         setPreview(url);
         return () => URL.revokeObjectURL(url);
     }, [file]);
-    const image = file ? preview : removeExisting ? null : existingUrl;
+    const image = file ? preview : removeExisting ? fallbackUrl : existingUrl;
     const message = localError || error;
     function select(files: FileList | null) {
         if (disabled || !files?.length) return;
         const next = files[0];
-        if (files.length !== 1 || !['image/jpeg', 'image/png', 'image/webp'].includes(next.type) || next.size > 5 * 1024 * 1024 || next.size === 0) {
-            setLocalError('Choose one JPG, PNG or WebP image up to 5 MB.');
+        if (files.length !== 1 || !acceptedTypes.includes(next.type) || next.size > maxBytes || next.size === 0) {
+            setLocalError(invalidFileMessage);
             return;
         }
         setLocalError('');
@@ -43,12 +56,12 @@ export function ImageUploadField({ id, label, file, existingUrl, removeExisting,
         <div className={`pm-image-upload-zone${dragging ? ' is-dragging' : ''}`} onDragOver={e => { e.preventDefault(); if (!disabled) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); select(e.dataTransfer.files); }}>
             {image ? <img className="pm-image-upload-preview" src={image} alt={`${label} preview`}/> : <div className="pm-image-upload-placeholder"><ImagePlus aria-hidden="true"/><span>{removeExisting ? 'Image will be removed when saved' : 'No image selected'}</span></div>}
             <div className="pm-image-upload-info">
-                <strong>{file ? file.name : image ? 'Current image' : 'Drag and drop an image here'}</strong>
+                <strong>{file ? file.name : removeExisting && fallbackUrl ? 'Default image (pending save)' : image ? 'Current image' : 'Drag and drop an image here'}</strong>
                 <small id={`${id}-hint`}>{hint ?? 'JPG, PNG or WebP · Up to 5 MB · Max 6000 × 6000 pixels'}</small>
-                <input ref={input} id={id} type="file" hidden accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={e => { select(e.target.files); e.target.value = ''; }}/>
+                <input ref={input} id={id} type="file" hidden accept={acceptedTypes.join(',')} disabled={disabled} onChange={e => { select(e.target.files); e.target.value = ''; }}/>
                 <div className="pm-image-upload-actions">
-                    <button className={buttonClass} type="button" disabled={disabled} aria-describedby={`${id}-hint${message ? ` ${id}-error` : ''}`} onClick={() => input.current?.click()}><UploadCloud aria-hidden="true"/>{image ? 'Replace image' : 'Choose image'}</button>
-                    {file ? <button className={buttonClass} type="button" disabled={disabled} onClick={() => { setLocalError(''); onChange(null, false); }}><X aria-hidden="true"/>Clear selection</button> : image ? <button className={buttonClass} type="button" disabled={disabled} onClick={() => { setLocalError(''); onChange(null, true); }}><X aria-hidden="true"/>Remove image</button> : removeExisting ? <button className={buttonClass} type="button" disabled={disabled} onClick={() => onChange(null, false)}>Undo removal</button> : null}
+                    <button className={buttonClass} type="button" disabled={disabled} aria-describedby={`${id}-hint${message ? ` ${id}-error` : ''}`} onClick={() => input.current?.click()}><UploadCloud aria-hidden="true"/>{selectLabel ?? (image ? 'Replace image' : 'Choose image')}</button>
+                    {file ? <button className={buttonClass} type="button" disabled={disabled} onClick={() => { setLocalError(''); onChange(null, false); }}><X aria-hidden="true"/>Clear selection</button> : removeExisting ? <button className={buttonClass} type="button" disabled={disabled} onClick={() => { setLocalError(''); onChange(null, false); }}>{undoLabel}</button> : image && canRemoveExisting ? <button className={buttonClass} type="button" disabled={disabled} onClick={() => { setLocalError(''); onChange(null, true); }}><X aria-hidden="true"/>{removeLabel}</button> : null}
                 </div>
             </div>
         </div>

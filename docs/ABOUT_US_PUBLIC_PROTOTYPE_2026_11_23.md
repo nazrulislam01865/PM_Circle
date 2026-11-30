@@ -1,6 +1,6 @@
-# About PM Circle — approved public prototype (23 November 2026)
+# About PMWaypoint — approved public prototype (23 November 2026)
 
-Source: `Archive 8(2).zip`, the user-supplied About Us reference screenshot, and `PM_Circle_Design_Guidelines (1)(10).html`.
+Source: `Archive 8(2).zip`, the user-supplied About Us reference screenshot, and `PMWaypoint_Design_Guidelines (1)(10).html`.
 
 ## Scope
 

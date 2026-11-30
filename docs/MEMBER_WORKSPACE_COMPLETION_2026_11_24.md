@@ -1,6 +1,6 @@
 # Member workspace — implementation against the approved member prototype
 
-Base: Archive 8(4).zip. Reference: PM_Circle_Member_Prototype_v2(1).html and the user's seven requirements. Design: the HTML design guideline supplied inside the archive.
+Base: Archive 8(4).zip. Reference: PMWaypoint_Member_Prototype_v2(1).html and the user's seven requirements. Design: the HTML design guideline supplied inside the archive.
 
 ## Implementation
 

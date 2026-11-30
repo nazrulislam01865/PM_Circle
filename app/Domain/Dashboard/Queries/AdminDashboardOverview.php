@@ -200,7 +200,7 @@ final class AdminDashboardOverview
                 'detail' => 'Community moderation', 'at' => $item->reviewed_at,
                 'href' => '/admin/post-reports', 'kind' => 'moderation'];
         }
-        $courses = DB::table('learning_courses')->orderByDesc('updated_at')->limit(3)->get(['title', 'updated_at', 'is_published']);
+        $courses = DB::table('learning_courses')->whereNull('deleted_at')->orderByDesc('updated_at')->limit(3)->get(['title', 'updated_at', 'is_published']);
         foreach ($courses as $item) {
             $events[] = ['title' => $item->is_published ? 'Course updated' : 'Draft course updated',
                 'detail' => $item->title, 'at' => $item->updated_at,

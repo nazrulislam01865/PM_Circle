@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-/** Curated, illustrative PM Circle practice questions; never represented as the official PMP question bank. */
+/** Curated, illustrative PMWaypoint practice questions; never represented as the official PMP question bank. */
 final class PmpExamQuestionSeeder extends Seeder
 {
     public function run(): void

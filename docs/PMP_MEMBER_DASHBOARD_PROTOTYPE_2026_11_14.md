@@ -2,7 +2,7 @@
 
 ## Scope
 
-The existing protected `/exams/pmp` dashboard now presents four prototype-aligned tabs: **Overview**, **Performance**, **Exam History**, and **AI Usage**. The shared PM Circle member header, question-taking flow (`exam/Take`), answer persistence, scoring, results, and review pages are preserved.
+The existing protected `/exams/pmp` dashboard now presents four prototype-aligned tabs: **Overview**, **Performance**, **Exam History**, and **AI Usage**. The shared PMWaypoint member header, question-taking flow (`exam/Take`), answer persistence, scoring, results, and review pages are preserved.
 
 ## Backend data and efficient fetching
 

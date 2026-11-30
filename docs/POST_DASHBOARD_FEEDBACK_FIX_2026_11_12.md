@@ -1,4 +1,4 @@
-# PM Circle – Authenticated homepage and post feedback corrections
+# PMWaypoint – Authenticated homepage and post feedback corrections
 
 ## Scope
 
@@ -8,7 +8,7 @@ This patch is based on `Archive 4(3).zip` and the November 12 prototype/screensh
 - The visible Home heading is removed; the page retains a screen-reader-only heading.
 - Post author role/job position is removed from feed cards and the post detail author line. Content indentation is shared between the member dashboard and Community Feed.
 - Reporting creates the administrator report and per-reporter hidden-post row inside a single transaction. The post immediately disappears from that member's feed. The same viewer cannot reopen it from a direct link, saved posts, member profile posts, or the public homepage preview. It remains visible to other authorized members until moderation.
-- The right column is ordered as: My profile, Earned badges, Profile insights, Your learning, Exam syllabus, Community contribution. Shared typography, padding, spacing and alignment use PM Circle design tokens.
+- The right column is ordered as: My profile, Earned badges, Profile insights, Your learning, Exam syllabus, Community contribution. Shared typography, padding, spacing and alignment use PMWaypoint design tokens.
 - The insight card displays the last 30 days and last 7 days in equal columns, and the contribution card displays three equal columns. Learning rows align labels left and values right.
 - Badge milestones appear only after a real published post, comment or scenario response. They reflect community milestones, not an external certification or an administrator-issued credential. The Achievements view displays the same earned milestones.
 - Member profile views are tracked without recording guest visitor identity, once per distinct signed-in member per profile per day. Self views are excluded; old visits cannot be backfilled. An additive migration creates the indexed table.
@@ -20,7 +20,7 @@ There are no new third-party packages. All existing post endpoints remain unchan
 
 ## Installation (macOS, local)
 
-Run from your PM Circle project directory after copying files. Preserve your `.env`, PostgreSQL data and uploaded storage.
+Run from your PMWaypoint project directory after copying files. Preserve your `.env`, PostgreSQL data and uploaded storage.
 
 ```bash
 php artisan config:clear

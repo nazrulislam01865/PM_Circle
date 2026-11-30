@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
 final class LearningCourse extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'slug', 'title', 'summary', 'overview', 'category', 'level', 'minutes',
         'thumbnail', 'cover_path', 'access_tier', 'objectives', 'outline',
@@ -47,7 +50,7 @@ final class LearningCourse extends Model
         return array_replace([
             'type' => $exam ? 'Certification preparation' : 'Professional development',
             'tags' => $this->slug === 'pmp-exam-preparation' ? ['PMP®', 'Exam Preparation'] : ($exam ? ['Exam Preparation'] : []),
-            'provider_name' => 'PM Circle by ITQAN',
+            'provider_name' => 'PMWaypoint by ITQAN',
             'provider_description' => 'Project management learning and exam preparation resources.',
             'faq' => [],
             'practice_examples' => $this->slug === 'pmp-exam-preparation' ? [

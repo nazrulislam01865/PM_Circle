@@ -1,4 +1,4 @@
-# PM Circle — Post Reaction Counter and Roster (16 November 2026)
+# PMWaypoint — Post Reaction Counter and Roster (16 November 2026)
 
 ## Scope
 
@@ -34,7 +34,7 @@ The same `PostCard`/`PostEngagementActions` are already shared by community feed
 - `resources/js/components/home/HomeEngagement.tsx` — exports the existing reaction definition, optional inline counter (off for posts only).
 - `resources/js/components/pm/Avatar.tsx` — opt-out from demo portraits for real reactor rows.
 - `resources/js/components/dashboard/DashboardFeed.tsx`, `resources/js/components/home/HomePostPreview.tsx`, `resources/js/types/dashboard.ts` — carry the existing card data contract.
-- `resources/css/pm-post-reactions.css`, `resources/css/app.css` — scoped styling using the approved PM Circle tokens, including a responsive three-plus-two layout.
+- `resources/css/pm-post-reactions.css`, `resources/css/app.css` — scoped styling using the approved PMWaypoint tokens, including a responsive three-plus-two layout.
 - `tests/Feature/Community/PostReactionRosterTest.php`, `tests/Regression/PostReactionRosterStaticCheck.php` — backend feature cases and dependency-free source regression.
 
 ## Verification performed on this archive
@@ -47,7 +47,7 @@ The same `PostCard`/`PostEngagementActions` are already shared by community feed
 
 ## Local installation (macOS, Homebrew PHP)
 
-Extract the changed-files ZIP at the PM Circle root, preserving directory structure. Review the pending migration against the **intended database** before running it. Use `php`, not `php8.4`, on the Homebrew PHP 8.4 Mac. Use compatible Node >= 22.18.
+Extract the changed-files ZIP at the PMWaypoint root, preserving directory structure. Review the pending migration against the **intended database** before running it. Use `php`, not `php8.4`, on the Homebrew PHP 8.4 Mac. Use compatible Node >= 22.18.
 
 ```bash
 cd /Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle

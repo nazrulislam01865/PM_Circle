@@ -1,12 +1,12 @@
-# PM Circle - Daily Challenge live/local source sync (2026-11-20)
+# PMWaypoint - Daily Challenge live/local source sync (2026-11-20)
 
 ## Purpose
 
-This source tree is the user's uploaded `PM_Circle_Inertia_Reload_TypeScript_Fix_Full_Project(2).zip` with the SAME THREE production code patches applied in order:
+This source tree is the user's uploaded `PMWaypoint_Inertia_Reload_TypeScript_Fix_Full_Project(2).zip` with the SAME THREE production code patches applied in order:
 
-1. `PM_Circle_Daily_Challenge_Recovery_Updated_Project.patch` - readiness probe, audited draft/review recovery, fail-closed response handling, regression tests.
-2. `PM_Circle_Daily_Challenge_Use_Post_Check_Omni.patch` - Daily Challenge uses the EXISTING Post Check key for external Omni moderation only. Daily Challenge generation and review still use the dedicated Daily Challenge key with `gpt-5-nano`.
-3. `PM_Circle_Allow_Todays_Future_Slot_Recovery.patch` - an exhausted draft for today's Dhaka date can be recovered only BEFORE its configured publication time; past slots and expired publication windows remain blocked.
+1. `PMWaypoint_Daily_Challenge_Recovery_Updated_Project.patch` - readiness probe, audited draft/review recovery, fail-closed response handling, regression tests.
+2. `PMWaypoint_Daily_Challenge_Use_Post_Check_Omni.patch` - Daily Challenge uses the EXISTING Post Check key for external Omni moderation only. Daily Challenge generation and review still use the dedicated Daily Challenge key with `gpt-5-nano`.
+3. `PMWaypoint_Allow_Todays_Future_Slot_Recovery.patch` - an exhausted draft for today's Dhaka date can be recovered only BEFORE its configured publication time; past slots and expired publication windows remain blocked.
 
 The nine originally changed files plus `config/pm-ai.php` are synchronized with the deployed patches. No front-end components, PMP Exam Simulator features, schema/migrations, existing price/credit policies, or other feature code were modified by these patches.
 

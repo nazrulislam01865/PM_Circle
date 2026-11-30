@@ -48,7 +48,7 @@ export async function exportResumeDraft(data: ResumeFields, cv: ResumeDocument, 
         } else {
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = url; link.download = 'pm-circle-resume.docx';
+            link.href = url; link.download = 'pmwaypoint-resume.docx';
             document.body.appendChild(link); link.click(); link.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         }

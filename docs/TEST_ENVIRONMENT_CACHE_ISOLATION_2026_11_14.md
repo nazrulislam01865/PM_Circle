@@ -1,4 +1,4 @@
-# PM Circle - Test Environment Isolation (2026-11-14)
+# PMWaypoint - Test Environment Isolation (2026-11-14)
 
 ## Observed failure
 

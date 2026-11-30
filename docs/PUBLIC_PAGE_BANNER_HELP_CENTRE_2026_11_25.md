@@ -1,6 +1,6 @@
 # Public page banner and Help Centre
 
-Baseline: Archive 6(2).zip; supplied PM Circle Design Guidelines (1)(8).html matches the repository guideline byte-for-byte.
+Baseline: Archive 6(2).zip; supplied PMWaypoint Design Guidelines (1)(8).html matches the repository guideline byte-for-byte.
 
 ## Implementation
 - `PublicPageBanner` consumes the existing simulator banner styles and central typography, palette, padding and container tokens. `PublicLayout` renders it for guests only; `LegacyPageHeading` retains the existing headings for members and prevents duplicate guest headings.

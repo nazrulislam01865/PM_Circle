@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { memberSidebarGroups, memberSidebarActive, memberSidebarContains, memberSidebarHasAi } from '../../resources/js/components/dashboard/memberSidebarNavigation.ts';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-test('course navigation groups all three destinations without imposing exam entitlements', () => {
+test('course navigation groups all four destinations without imposing exam entitlements', () => {
     const [courses, exams, challenge] = memberSidebarGroups[0].items;
     assert.deepEqual([courses.label, exams.label, challenge.label], ['Courses', 'Exam Simulator', 'Daily challenge']);
-    assert.deepEqual(courses.children.map(c => c.id), ['learning', 'courses', 'certificates']);
+    assert.deepEqual(courses.children.map(c => c.id), ['learning', 'courses', 'certificates', 'saved-courses']);
     assert.ok(!courses.premium && courses.children.every(c => !c.premium));
     for (const child of courses.children) assert.ok(memberSidebarContains(courses, memberSidebarActive(child.href)));
     for (const path of ['/dashboard/learning/courses/demo/lessons/2', '/learning/courses/demo/lessons/1']) assert.equal(memberSidebarActive(path), 'learning');

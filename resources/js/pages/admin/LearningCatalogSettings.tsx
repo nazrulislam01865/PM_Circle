@@ -8,7 +8,7 @@ export default function LearningCatalogSettings({ settings }: { settings: Catalo
     const { flash } = usePage<{flash?: {status?: string}}>().props;
     const fields = (items: [Exclude<keyof CatalogSettings, 'starting_enabled' | 'topics_enabled'>, string][]) => items.map(([key, label]) => <label key={key} className="pm-admin-field pm-course-admin-wide"><span>{label}</span>{key.includes('description') ? <textarea rows={3} maxLength={500} value={form.data[key]} onChange={e => form.setData(key,e.target.value)}/> : <input maxLength={120} value={form.data[key]} onChange={e => form.setData(key,e.target.value)}/>} {form.errors[key] && <small className="pm-admin-error" role="alert">{form.errors[key]}</small>}</label>);
     return <AdminLayout active="/admin/learning/courses/catalog-settings" title="Browse Courses settings" subtitle="Manage the public and member course catalog presentation.">
-        <Head title="Browse Courses settings | PM Circle Admin"/>
+        <Head title="Browse Courses settings | PMWaypoint Admin"/>
         <div className="pm-course-admin-heading pm-course-admin-editor-head"><Link href="/admin/learning/courses" className="pm-admin-button"><ArrowLeft size={16}/> Course library</Link><Link href="/learning" className="pm-admin-button">View catalog</Link></div>
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status">{flash.status}</p>}
         <form className="pm-course-admin-editor" onSubmit={e => {e.preventDefault(); form.put('/admin/learning/courses/catalog-settings', {preserveScroll:true});}}>

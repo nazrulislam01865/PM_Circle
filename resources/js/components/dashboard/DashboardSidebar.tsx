@@ -98,7 +98,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
         {open && <button className="pm-dash-scrim" type="button" aria-label="Close member navigation" onClick={close}/>}
         <aside id="pm-member-sidebar" className={`pm-dash-sidebar pm-member-restored-sidebar${open ? ' is-open' : ''}${compact ? ' is-collapsed' : ''}`} aria-label="Member navigation">
             <div className="pm-dash-side-logo">
-                <Brand href="/dashboard"/>
+                <Brand href="/dashboard" iconOnly={compact}/>
                 {!compact && <button type="button" className="pm-dash-sidebar-close" aria-label="Collapse navigation" aria-expanded={true} aria-controls="pm-member-sidebar" onClick={onToggle}>
                     <ChevronLeft size={20}/>
                 </button>}

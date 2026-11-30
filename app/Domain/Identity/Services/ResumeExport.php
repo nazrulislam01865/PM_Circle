@@ -56,7 +56,7 @@ final class ResumeExport
             abort_if($bytes === false || $bytes === '', 503, 'Word export is temporarily unavailable.');
             return response($bytes, 200, [...$headers,
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'Content-Disposition' => 'attachment; filename="pm-circle-resume.docx"',
+                'Content-Disposition' => 'attachment; filename="pmwaypoint-resume.docx"',
             ]);
         } finally {
             if ($opened) $zip->close();

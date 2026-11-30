@@ -24,7 +24,7 @@ final class SaveTrendReportRequest extends FormRequest
             'revision' => ['required', 'integer', 'min:0'],
             'slug' => ['required', 'string', 'max:180', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', Rule::unique('trend_articles', 'slug')->ignore((int) $this->route('report'))],
             'title' => ['required', 'string', 'max:180'], 'summary' => ['required', 'string', 'max:2000'],
-            'category' => ['required', 'string', 'max:80', 'not_in:all,All,__pm_circle_dropdown_clear_selection__'],
+            'category' => ['required', 'string', 'max:80', 'not_in:all,All,__pmwaypoint_dropdown_clear_selection__'],
             'status' => ['required', Rule::in(['draft', 'published', 'archived'])], 'listed' => ['required', 'boolean'],
             'body_markdown' => ['nullable', 'string', 'max:50000'],
             'presentation' => ['required', 'array:articleTitle,articleLead,articleCategoryLabel,readMinutes,thumbnail,hero,attribution,intro,sources'],

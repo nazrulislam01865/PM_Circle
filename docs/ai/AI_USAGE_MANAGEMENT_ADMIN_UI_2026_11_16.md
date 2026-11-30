@@ -1,4 +1,4 @@
-# PM Circle — AI Usage Management (admin UI)
+# PMWaypoint — AI Usage Management (admin UI)
 
 ## Purpose and coverage
 

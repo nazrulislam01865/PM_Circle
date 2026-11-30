@@ -28,7 +28,7 @@ test('profile hover and focus use central theme without changing post title styl
     assert.match(style, /\.pm-post-avatar-link:focus-visible \{[^}]*outline: 3px solid var\(--focus\);[^}]*border-radius: var\(--radius-pill\)/s);
     assert.doesNotMatch(style, /\.pm-post-avatar-link(?=[:])[^{}]*:hover[^{}]*\{/);
     assert.match(css('pm-modal-layer'), /\[data-slot="dialog-content"\][^}]*z-index: var\(--pm-guide-dialog-layer\)/s);
-    assert.match(css('pm-circle'), /\.pm-card-title a:hover\s*\{\s*color: inherit;\s*text-decoration: none;/);
+    assert.match(css('pmwaypoint'), /\.pm-card-title a:hover\s*\{\s*color: inherit;\s*text-decoration: none;/);
 });
 
 test('public member links in reaction and comment lists reuse the existing profile endpoint', () => {

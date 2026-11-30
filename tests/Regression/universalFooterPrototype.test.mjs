@@ -27,7 +27,7 @@ test('global footer styling and responsive layout work outside homepage shell', 
     assert.match(mobile, /\.pm-v2-site-footer \.pm-v2-container,/);
     assert.match(read('resources/css/pm-member-navigation.css'), /\.pm-member-shell > \.pm-v2-site-footer/);
     assert.match(read('resources/css/pm-member-shell.css'), /\.pm-member-shell > \.pm-v2-site-footer/);
-    assert.match(read('resources/css/pm-circle.css'), /\.pm-auth-shell>\.pm-v2-site-footer/);
+    assert.match(read('resources/css/pmwaypoint.css'), /\.pm-auth-shell>\.pm-v2-site-footer/);
     assert.match(read('resources/css/pm-admin.css'), /\.pm-footer-admin-preview>\.pm-v2-site-footer/);
 });
 
@@ -41,5 +41,5 @@ test('no footer component displays the removed prototype attribution', () => {
     }
     const defaults = read('app/Support/Admin/SiteFooterContent.php');
     for (const heading of ['Company', 'Learning', 'Community', 'Plans & Policies']) assert.ok(defaults.includes(`'title' => '${heading}'`));
-    assert.match(defaults, /© PM Circle by ITQAN/);
+    assert.match(defaults, /© PMWaypoint by ITQAN/);
 });

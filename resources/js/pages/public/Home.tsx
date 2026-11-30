@@ -33,7 +33,7 @@ export default function Home({ content, posts, members, rewardPromotion, courses
     const showCommunity = ['community', 'members', 'skills'].some(section => visible(section as keyof HomepagePresentation));
 
     return <PublicLayout siteLayout homePrototype homeOfferLabel={rewardPromotion?.discountLabel}>
-        <Head title="Learn, practise and connect | PM Circle"/>
+        <Head title="Learn, practise and connect | PMWaypoint"/>
         <div className="pm-home-v2">
             {visible('hero') && <HomeHero hero={content.hero}/>}
             {visible('quick_links') && <HomeQuickLinks content={content.quick_links}/>}

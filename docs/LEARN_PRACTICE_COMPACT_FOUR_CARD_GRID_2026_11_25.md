@@ -1,6 +1,6 @@
 # Learn & Practice: compact four-card catalog
 
-Base: PM_Circle_Learn_Practice_Shared_Prototype_Full_Project.zip. The user requested the compact right-hand card reference and four equal-sized cards per row for public and member catalogs.
+Base: PMWaypoint_Learn_Practice_Shared_Prototype_Full_Project.zip. The user requested the compact right-hand card reference and four equal-sized cards per row for public and member catalogs.
 
 ## Changes
 - Shared PublicCourseCatalog: four courses per page. Both shells continue using the same tile and pagination component. Filters, details links, recommendation flow, and course data query remain unchanged.

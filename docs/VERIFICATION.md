@@ -8,7 +8,7 @@
 - TS/TSX syntax validation: 171 application and generated TS/TSX files transpile with the locally available TypeScript 5.8.3 parser without syntactic errors.
 - Local module import existence check: all `@/` imports resolve to existing source paths.
 - Removed the old starter's `public/build` directory because it did not reflect the new UI; assets must be rebuilt on the developer machine.
-- Replaced the Laravel starter favicon with PM Circle blue-mark assets.
+- Replaced the Laravel starter favicon with PMWaypoint blue-mark assets.
 
 ## Not performed / unavailable here
 

@@ -31,7 +31,7 @@ final class MemberAchievements
             DB::table('learning_course_completions')->where('user_id', $id)
                 ->selectRaw("id, 'courses' AS metric, completed_at AS occurred_at, course_title AS title, 'Course' AS kind, 'Completed' AS detail, 0 AS seconds"),
             DB::table('learning_course_certificates')->where('user_id', $id)
-                ->selectRaw("id, 'certificates' AS metric, issued_at AS occurred_at, course_title AS title, 'Course certificate' AS kind, 'Issued · PM Circle course completion' AS detail, 0 AS seconds"),
+                ->selectRaw("id, 'certificates' AS metric, issued_at AS occurred_at, course_title AS title, 'Course certificate' AS kind, 'Issued · PMWaypoint course completion' AS detail, 0 AS seconds"),
             DB::table('pmp_exam_attempts')->where('user_id', $id)->where('status', 'completed')->whereNotNull('finished_at')
                 ->selectRaw("id, CASE WHEN mode = 'focused' THEN 'focused' ELSE 'exams' END AS metric, finished_at AS occurred_at, CASE WHEN mode = 'focused' THEN 'PMP focused practice' ELSE 'PMP mock exam' END AS title, 'Simulator' AS kind, 'Completed · ' || CAST(COALESCE(correct_count, 0) AS TEXT) || ' of ' || CAST(total_questions AS TEXT) || ' correct' AS detail, {$seconds} AS seconds"),
             DB::table('posts')->where('author_id', $id)->where('status', 'published')->whereNull('deleted_at')

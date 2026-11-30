@@ -1,4 +1,4 @@
-# PM Circle - member header, sidebar and offer bar restore (2026-11-23)
+# PMWaypoint - member header, sidebar and offer bar restore (2026-11-23)
 
 ## Verified cause
 

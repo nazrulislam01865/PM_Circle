@@ -1,7 +1,7 @@
 # Public exam simulator catalog - approved prototype
 
 ## Scope
-- Added `/simulators`, `/exam-simulator`, and the existing `/exam-simulator/pmp` public entry point as the catalog depicted in the approved image and `PM_Circle_Design_Guidelines (1).html`.
+- Added `/simulators`, `/exam-simulator`, and the existing `/exam-simulator/pmp` public entry point as the catalog depicted in the approved image and `PMWaypoint_Design_Guidelines (1).html`.
 - Uses `PublicLayout siteLayout homePrototype` and existing `HomeHeader`, `HomeOfferBar` and `HomeFooter` (through `SiteFooter`). Shared cached `rewardPromotion` controls both the promotional offer and banner; a disabled offer is not fabricated.
 - Uses supplied prototype photos from `/public/images/home/prototype/`. Search, certification/availability/access filters, filter reset, result count, empty state and sample-review paging all execute in React without network requests.
 - Five card entries and their ratings/testimonials are *illustrative prototype content*, not live question bank, plan entitlements or certified availability. The page includes the disclosure text from the reference. Their details lead to the preserved PMP details page or accurate existing/new ComingSoon status pages.

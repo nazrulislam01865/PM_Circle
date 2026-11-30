@@ -1,4 +1,4 @@
-# PM Circle — Community posting restriction enforcement (21 November 2026)
+# PMWaypoint — Community posting restriction enforcement (21 November 2026)
 
 ## Scope
 

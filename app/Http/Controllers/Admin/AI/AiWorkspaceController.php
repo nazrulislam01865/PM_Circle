@@ -243,7 +243,7 @@ final class AiWorkspaceController extends Controller
             'feature' => $feature, 'model' => $operation['model'], 'slot' => $slot,
             'models' => $this->connectionModels($feature, $slot, $operation['model'], $routing),
             'selected' => $selected === null ? 'default' : (string) $selected,
-            'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
+            'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
             'connection' => $feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::SLOTS[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
                 'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', 'feed_moderation' => 'feed-moderation',
             }, $operation['model'], $operation['enabled']),

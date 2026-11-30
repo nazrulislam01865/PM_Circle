@@ -12,9 +12,9 @@ final class PublicPageContent
         return match ($page) {
             'compare-plans', 'refund-policy' => json_decode(file_get_contents(resource_path('js/data/'.$page.'.json')), true, 512, JSON_THROW_ON_ERROR),
             'about' => [
-                'banner' => ['title' => 'About PM Circle', 'description' => 'Learn, practise and connect with people who manage projects.'],
-                'intro' => ['enabled' => true, 'title' => 'Built around real project work', 'description' => 'PM Circle by ITQAN Consulting is a learning and practice community for project professionals in Bangladesh. It brings project management courses, exam practice and peer discussions into one place, whether you are starting out or already leading projects.'],
-                'features' => ['enabled' => true, 'title' => 'What you can do on PM Circle', 'cards' => [
+                'banner' => ['title' => 'About PMWaypoint', 'description' => 'Learn, practise and connect with people who manage projects.'],
+                'intro' => ['enabled' => true, 'title' => 'Built around real project work', 'description' => 'PMWaypoint by ITQAN Consulting is a learning and practice community for project professionals in Bangladesh. It brings project management courses, exam practice and peer discussions into one place, whether you are starting out or already leading projects.'],
+                'features' => ['enabled' => true, 'title' => 'What you can do on PMWaypoint', 'cards' => [
                     ['title' => 'Learn', 'description' => 'Build practical skills in project planning, communication and delivery.', 'linkLabel' => 'Browse courses', 'href' => '/learning'],
                     ['title' => 'Practise', 'description' => 'Work through realistic scenarios and prepare for certification with timed practice.', 'linkLabel' => 'Browse exam simulators', 'href' => '/simulators'],
                     ['title' => 'Connect', 'description' => 'Discuss how others handle project challenges and join community events.', 'linkLabel' => 'Browse events', 'href' => '/events'],
@@ -46,12 +46,12 @@ final class PublicPageContent
 
     public static function load(string $page): array
     {
-        return Cache::remember('pm-circle:public-page:'.$page, 300, fn () => self::resolve($page,
+        return Cache::remember('pmwaypoint:public-page:'.$page, 300, fn () => self::resolve($page,
             HomePageContent::query()->where('key', self::key($page))->first(['content'])?->content ?? []));
     }
 
     public static function clear(string $page): void
     {
-        Cache::forget('pm-circle:public-page:'.$page);
+        Cache::forget('pmwaypoint:public-page:'.$page);
     }
 }

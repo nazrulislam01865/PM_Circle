@@ -1,4 +1,4 @@
-# PM Circle — Homepage editor, navigation, icons and Careers preview
+# PMWaypoint — Homepage editor, navigation, icons and Careers preview
 
 Date: 2026-11-12
 
@@ -25,7 +25,7 @@ Completed against uploaded source:
 - TypeScript syntax parsing: all modified TS and TSX files passed.
 - Added/updated feature tests cover admin menu management, URL safety, caching, icon uploads, and live Careers preview.
 
-Full PHPUnit execution, production frontend build and browser UX testing must be performed in your configured PM Circle environment because this archive does not include `vendor` or `node_modules`.
+Full PHPUnit execution, production frontend build and browser UX testing must be performed in your configured PMWaypoint environment because this archive does not include `vendor` or `node_modules`.
 
 ## Apply on local macOS
 

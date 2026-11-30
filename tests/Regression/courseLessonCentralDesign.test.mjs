@@ -36,12 +36,12 @@ test('lesson geometry and controls use centralized spacing and card tokens', () 
     assert.match(rule('.pm-course-lesson-main details summary'), /min-height: var\(--control-height\)/);
 });
 
-test('detail and lesson section navigation share layout, borders, type and responsive wrapping', () => {
-    assert.match(detailCss, /:is\(\.pm-course-detail-tabs, \.pm-course-lesson-tabs\) \{ display: flex; gap: var\(--s2\); flex-wrap: wrap; min-width: 0; \}/);
+test('lesson section navigation retains shared guide buttons and responsive wrapping', () => {
+    assert.match(detailCss, /\.pm-course-lesson-tabs \{ display: flex; gap: var\(--s2\); flex-wrap: wrap; min-width: 0; \}/);
     assert.match(guideCss, /\.pm-guide-public-shell \.pm-guide-button\.is-outline \{[^}]*border-color: var\(--pm-guide-blue\)/);
     assert.match(css, /\.pm-course-workspace \.pm-guide-button\.is-outline:where\(:not\(\.pm-course-lesson-tabs > \.pm-guide-button\)\)/);
-    assert.match(detailCss, /:is\(\.pm-course-detail-tabs, \.pm-course-lesson-tabs\) > \.pm-guide-button\.is-active \{ background: var\(--pm-guide-pale\)/);
-    assert.match(detailCss, /@container \(max-width: 34rem\) \{\s*:is\(\.pm-course-detail-tabs, \.pm-course-lesson-tabs\) > \.pm-guide-button \{ flex: 1 1 auto; \}/);
+    assert.match(detailCss, /\.pm-course-lesson-tabs > \.pm-guide-button\.is-active \{ background: var\(--pm-guide-pale\)/);
+    assert.match(detailCss, /@container \(max-width: 34rem\) \{\s*\.pm-course-lesson-tabs > \.pm-guide-button \{ flex: 1 1 auto; \}/);
     assert.doesNotMatch(css, /^\.pm-course-lesson-tabs(?:[ .]|$)/m);
     assert.match(lesson, /aria-pressed=\{active === id\}/);
 });

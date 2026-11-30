@@ -1,4 +1,4 @@
-# PM Circle — MemberDiscoveryTest regression repair (29 October 2026)
+# PMWaypoint — MemberDiscoveryTest regression repair (29 October 2026)
 
 ## Reported local verification
 

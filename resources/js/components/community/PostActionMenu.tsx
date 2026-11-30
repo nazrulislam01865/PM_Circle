@@ -1,3 +1,4 @@
+import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
 import { reportSubmitted } from './ContentActionMenu';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { router } from '@inertiajs/react';
@@ -122,9 +123,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
                 <div className="pm-post-report-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={() => setReportOpen(false)}>Cancel</button><button type="submit" className="pm-button" disabled={busy}>{busy ? 'Submitting…' : 'Submit report'}</button></div>
             </form>
         </DialogContent></Dialog>
-        <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}><DialogContent className="pm-post-delete-dialog" aria-describedby="pm-delete-explanation"><DialogTitle className="pm-post-report-title">Delete post?</DialogTitle>
-            <div className="pm-post-report-content"><p id="pm-delete-explanation">This post will be removed from the community feed. This action cannot be undone from your account.</p>{error && <p className="pm-post-action-error" role="alert">{error}</p>}</div>
-            <div className="pm-post-report-footer"><button type="button" disabled={busy} className="pm-button pm-button-outline" onClick={() => setDeleteOpen(false)}>Cancel</button><button type="button" className="pm-button" disabled={busy} onClick={() => { void action('', 'DELETE').then(result => { if (result) { setDeleteOpen(false); onRemoved?.(); } }); }}>{busy ? 'Deleting…' : 'Delete post'}</button></div>
-        </DialogContent></Dialog>
+        <DeleteContentDialog open={deleteOpen} kind="post" endpoint={`/posts/${post.id}`} onClose={() => setDeleteOpen(false)} onDeleted={() => { if (onRemoved) onRemoved(); else router.reload(); }}/>
+
     </div>;
 }

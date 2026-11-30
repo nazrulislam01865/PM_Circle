@@ -26,7 +26,7 @@ final class MemberShell
                 'avatar_path' => $user->profile?->avatar_path,
                 'completion' => app(ProfileCompleteness::class)->profilePercentage($user),
             ],
-            'isDemo' => app()->environment(['local', 'testing']) && config('pm-circle.demo_content_enabled'),
+            'isDemo' => app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled'),
         ];
     }
 }

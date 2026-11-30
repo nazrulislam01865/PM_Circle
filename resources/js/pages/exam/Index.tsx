@@ -163,7 +163,7 @@ export default function Index({ shell, availableQuestions, activeQuestionCount, 
     }, []);
 
     return <ExamPage shell={shell} className="pm-pmp-dashboard">
-        <Head title="My PMP Exam Simulator | PM Circle"/>
+        <Head title="My PMP Exam Simulator | PMWaypoint"/>
         <div className="pm-pmp-workspace">
             <PmpWorkspaceTabs active={active} onChange={openTab}/>
             {startError && !startDialogOpen && <p className="pm-pmp-action-error" role="alert">{startError}</p>}

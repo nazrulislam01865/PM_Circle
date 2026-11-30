@@ -12,7 +12,7 @@ final class ReactionIconCatalog
 
     public const MAX_CUSTOM = 12;
 
-    private const CACHE_KEY = 'pm-circle:reaction-icons';
+    private const CACHE_KEY = 'pmwaypoint:reaction-icons';
 
     public const LABELS = [
         'like' => 'Like',

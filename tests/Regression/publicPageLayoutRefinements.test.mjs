@@ -19,7 +19,7 @@ test('guest composer is independent of virtualized posts and opens the existing 
     assert.match(read('resources/js/components/community/GuestDiscussionComposer.tsx'), /onClick=\{\(\) => onJoin\('start a discussion'\)\}/);
     assert.match(source, /<JoinCommunityDialog action=\{joinAction\}/);
     assert.match(source, /<span className="pm-badge-public">Public discussions · Read freely<\/span>/);
-    assert.match(read('resources/css/pm-circle.css'), /\.pm-community-discussions-page > \.pm-badge-public \{ margin-block-end: var\(--s3\)/);
+    assert.match(read('resources/css/pmwaypoint.css'), /\.pm-community-discussions-page > \.pm-badge-public \{ margin-block-end: var\(--s3\)/);
 });
 
 test('public comparison feature column uses readable body type and consistent spacing', () => {
@@ -61,5 +61,5 @@ test('both guest pages share one composer, and the feed keeps the card gap and m
     }
     assert.match(feed, /!isGuest && memberShell && postChecks/);
     assert.match(composer, /className="pm-v2-compose"/);
-    assert.match(read('resources/css/pm-circle.css'), /\.pm-community-discussions-page \.pm-community-guest-composer \{ margin-block-end: var\(--pm-guide-card-gap\)/);
+    assert.match(read('resources/css/pmwaypoint.css'), /\.pm-community-discussions-page \.pm-community-guest-composer \{ margin-block-end: var\(--pm-guide-card-gap\)/);
 });

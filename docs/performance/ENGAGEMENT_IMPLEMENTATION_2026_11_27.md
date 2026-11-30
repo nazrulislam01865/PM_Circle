@@ -1,6 +1,6 @@
 # Reaction and comment performance engineering — implementation handoff
 
-Source: PM_Circle_Engagement_Implementation_Plan.docx, 26 November 2026, v1.0. Applied to the newer Archive 2(3).zip baseline. This is a staging candidate, not a certified production release.
+Source: PMWaypoint_Engagement_Implementation_Plan.docx, 26 November 2026, v1.0. Applied to the newer Archive 2(3).zip baseline. This is a staging candidate, not a certified production release.
 
 ## Scope
 

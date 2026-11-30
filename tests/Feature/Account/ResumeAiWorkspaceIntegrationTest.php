@@ -42,7 +42,7 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
     public function test_consented_editor_extraction_uses_workspace_model_and_never_saves_cv(): void
     {
         $this->price();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         $user = User::factory()->create(['onboarding_step' => 3]);
         DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => 'pro', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini', 'enabled_override' => true, 'request_daily_limit' => 1, 'output_token_limit' => 3000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);

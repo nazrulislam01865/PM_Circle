@@ -1,3 +1,4 @@
+import { ContentActionMenu } from '@/components/community/ContentActionMenu';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -9,7 +10,6 @@ import {
     Cpu,
     Lock,
     MessageCircle,
-    MoreHorizontal,
     Share2,
     Sparkles,
     Star,
@@ -126,9 +126,10 @@ export default function Show({ scenario, responses, related }: Props) {
         };
     }>();
     const { auth } = page.props;
-    const responseCount = responses.total ?? responses.data.length;
+    const [removedAnswers, setRemovedAnswers] = useState<number[]>([]);
+    const responseCount = Math.max(0, (responses.total ?? responses.data.length) - removedAnswers.filter(id => responses.data.some(item => item.id === id)).length);
 
-    const ownQueued = responses.data.filter(item => item.ai_review_status === 'queued'
+    const ownQueued = responses.data.filter(item => !removedAnswers.includes(item.id) && item.ai_review_status === 'queued'
         && item.user.id === auth?.user?.id).map(item => item.id).join(',');
     useEffect(() => {
         if (!ownQueued) return;
@@ -229,7 +230,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
     return (
         <PublicLayout active="/daily-challenge" joinLabel="Join the community" banner={{title: scenario.title, parents: [{label: 'Daily Challenge', href: '/daily-challenge'}]}}>
-            <Head title={`${scenario.title} · PM Circle`} />
+            <Head title={`${scenario.title} · PMWaypoint`} />
 
             <div className="pm-container pm-page pm-scenario-detail-page">
                 {/* Breadcrumbs & back navigation */}
@@ -342,7 +343,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
                             {responseCount === 0 && <p className="pm-response-card pm-scenario-responses-empty">No responses yet.</p>}
                             <div className="pm-responses-list">
-                                {responses.data.map((resp) => {
+                                {responses.data.filter(resp => !removedAnswers.includes(resp.id)).map((resp) => {
                                     const isExpanded = Boolean(expandedFeedback[resp.id]);
                                     const serverReplyIds = new Set((resp.replies ?? []).map(reply => reply.id));
                                     const currentReplies = [...(resp.replies ?? []), ...(addedReplies[resp.id] ?? []).filter(reply => !serverReplyIds.has(reply.id))];
@@ -378,13 +379,8 @@ export default function Show({ scenario, responses, related }: Props) {
                                                     {resp.is_question && (
                                                         <span className="pm-question-badge">Community question</span>
                                                     )}
-                                                    <button
-                                                        type="button"
-                                                        className="pm-action-item"
-                                                        aria-label="More options"
-                                                    >
-                                                        <MoreHorizontal size={18} />
-                                                    </button>
+                                                    {canReact && resp.user.id === auth?.user?.id && <ContentActionMenu kind="answer" endpoint={`/scenarios/${scenario.id}/responses/${resp.id}`} isOwner
+                                                        onDeleted={() => { setRemovedAnswers(previous => [...previous, resp.id]); router.reload({ only: ['responses'] }); }}/> }
                                                 </div>
                                             </div>
 

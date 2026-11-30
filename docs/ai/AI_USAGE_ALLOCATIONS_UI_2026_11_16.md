@@ -1,4 +1,4 @@
-# PM Circle — AI allocations, member usage and admin field fixes
+# PMWaypoint — AI allocations, member usage and admin field fixes
 
 ## Scope / root cause
 
@@ -29,18 +29,18 @@ The AI Usage Management interface previously used a single plan selector for Fre
 | Replies / conversation | Count allowed inside one chat/question thread. |
 | Concurrent requests | In-flight AI replies allowed simultaneously. |
 | Tokens / billing cycle | Actual model input+output tokens, including reasoning, available for PMP tutoring in a subscription cycle. |
-| Monthly member credits | Internal PM Circle credit units; **not** OpenAI tokens, and does not set subscription or OpenAI prices. |
+| Monthly member credits | Internal PMWaypoint credit units; **not** OpenAI tokens, and does not set subscription or OpenAI prices. |
 | Individual member override | Overrides selected limit dimensions for one member; does not add tokens cumulatively to their plan. |
 | Effective from / Expires | Determines when a plan policy or individual override applies. |
 | Reason | Required audit note, with no eight-character minimum. |
 
-**OpenAI API project spending limits remain outside PM Circle's allocation system**. Changing these forms cannot alter the OpenAI project's spending cap, enable the API feature, change subscription entitlements, or issue membership rights.
+**OpenAI API project spending limits remain outside PMWaypoint's allocation system**. Changing these forms cannot alter the OpenAI project's spending cap, enable the API feature, change subscription entitlements, or issue membership rights.
 
 ## Affected files
 
 1. `resources/js/components/admin/ai/AiAllocationEditors.tsx` — new reusable plan editor, credit editor and accessible AI feature picker.
 2. `resources/js/pages/admin/AiUsageManagement.tsx` — independent plan/credit sections, member allocation and usage detail, field text.
-3. `resources/css/pm-admin-ai-usage.css` — responsive styling using existing PM Circle tokens.
+3. `resources/css/pm-admin-ai-usage.css` — responsive styling using existing PMWaypoint tokens.
 4. `app/Http/Controllers/Admin/AI/AiQuotaAdminController.php` — audit-reason validation and PMP-only token guard.
 5. `app/Http/Controllers/Admin/AI/AiCreditAdminController.php` — audit-reason and external-reference validation; idempotency unchanged.
 6. `app/Http/Controllers/Admin/AI/AiUsageDashboardController.php` — graceful not-entitled state for member report.

@@ -79,7 +79,7 @@ export function HomeSearch({ onClose }: { onClose: () => void }) {
             aria-labelledby="pm-v2-search-heading"
         >
             <div className="pm-v2-search-title">
-                <strong id="pm-v2-search-heading">Search PM Circle</strong>
+                <strong id="pm-v2-search-heading">Search PMWaypoint</strong>
                 <button type="button" onClick={closeAndFocus} aria-label="Close search" className="pm-v2-search-close">
                     <X size={18} aria-hidden="true" />
                 </button>

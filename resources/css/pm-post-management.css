@@ -1,4 +1,4 @@
-/* Shared post menu, report and composer controls: PM Circle approved UI tokens. */
+/* Shared post menu, report and composer controls: PMWaypoint approved UI tokens. */
 .pm-post-menu-trigger { display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--ink);cursor:pointer; }
 .pm-post-menu-trigger:hover { background:var(--blue-soft);color:var(--blue); }
 .pm-post-menu-content { z-index:var(--pm-guide-floating-layer); min-width:230px; max-width:min(92vw,280px); padding:8px; background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:0 12px 30px var(--pm-overlay-23-40-66-16);font:var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);color:var(--ink); }

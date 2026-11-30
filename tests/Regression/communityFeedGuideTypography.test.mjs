@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
-const main = read('resources/css/pm-circle.css');
+const main = read('resources/css/pmwaypoint.css');
 const member = read('resources/css/pm-member-pages.css');
 const mobile = read('resources/css/pm-mobile-content-polish.css');
 const page = read('resources/js/pages/community/Feed.tsx');

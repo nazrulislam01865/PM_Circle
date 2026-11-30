@@ -1,4 +1,4 @@
-# PM Circle: crop dialog visibility and profile hero alignment
+# PMWaypoint: crop dialog visibility and profile hero alignment
 
 ## Source baseline
 Latest uploaded `Archive 7.zip` and screenshots from 5 November 2026.

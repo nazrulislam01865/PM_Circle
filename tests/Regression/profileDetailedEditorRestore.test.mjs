@@ -19,5 +19,5 @@ test('restored editor preserves later import visibility and record refresh fixes
 test('compact-only saved data remains preserved during detailed edits', () => {
     const service = read('app/Domain/Identity/Services/ProfileEditorSaveService.php');
     assert.match(service, /\$details = array_replace\(\$previous, \$data\['editor_details'\]\)/);
-    assert.match(read('config/pm-circle.php'), /'profile_resume_imports_visible' => false,/);
+    assert.match(read('config/pmwaypoint.php'), /'profile_resume_imports_visible' => false,/);
 });

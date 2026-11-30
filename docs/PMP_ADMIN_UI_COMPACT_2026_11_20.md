@@ -1,4 +1,4 @@
-# PM Circle — PMP administration interface alignment
+# PMWaypoint — PMP administration interface alignment
 
 Date: 2026-11-20
 

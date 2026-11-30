@@ -93,7 +93,8 @@ class ScenarioReactionController extends Controller
 
     private function ensureResponse(Scenario $scenario, ScenarioResponse $response): void
     {
-        abort_unless($scenario->status === 'published' && $response->scenario_id === $scenario->id, 404);
+        abort_unless($scenario->status === 'published' && $response->scenario_id === $scenario->id
+            && ($response->parent_id === null || $response->parent()->exists()), 404);
     }
 
     private function result(Request $request, ?string $reaction, int $count): JsonResponse|RedirectResponse

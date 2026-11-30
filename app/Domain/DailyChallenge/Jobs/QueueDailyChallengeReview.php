@@ -28,7 +28,7 @@ final class QueueDailyChallengeReview implements ShouldQueue
             return;
         }
         $settings = $policy->get();
-        if (! $settings->enabled || ! $settings->auto_review || ! $policy->isReady()) {
+        if (! $settings->enabled || ! $settings->auto_review || ! $policy->isReviewReady()) {
             $this->failReview();
             return;
         }
@@ -43,6 +43,7 @@ final class QueueDailyChallengeReview implements ShouldQueue
             return;
         }
         $priorCount = (clone $requests)->count();
+        // Preserve the deployed namespace across the rebrand for existing request deduplication and locks.
         $clientKey = 'pm-circle:daily-challenge-response:'.$response->id;
         if ($priorCount > 0) {
             $clientKey .= ':recovery:'.$priorCount;
@@ -72,7 +73,7 @@ final class QueueDailyChallengeReview implements ShouldQueue
     private function failReview(): void
     {
         DB::table('scenario_responses')->where('id', $this->responseId)
-            ->where('ai_review_status', 'queued')->whereNull('ai_score')
+            ->whereNull('deleted_at')->where('ai_review_status', 'queued')->whereNull('ai_score')
             ->update(['ai_review_status' => 'failed', 'updated_at' => now()]);
     }
 }

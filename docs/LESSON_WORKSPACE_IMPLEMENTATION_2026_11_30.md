@@ -1,6 +1,6 @@
 # Lesson workspace — 2026-11-30
 
-Scope: the existing Continue learning lesson route, not the public course catalog or unrelated modules. Shared PM Circle member layout and centralized Inter design tokens are retained. The enrolled lesson breadcrumb uses My learning and the course title; locked lessons retain their original outline.
+Scope: the existing Continue learning lesson route, not the public course catalog or unrelated modules. Shared PMWaypoint member layout and centralized Inter design tokens are retained. The enrolled lesson breadcrumb uses My learning and the course title; locked lessons retain their original outline.
 
 ## Content and behavior
 

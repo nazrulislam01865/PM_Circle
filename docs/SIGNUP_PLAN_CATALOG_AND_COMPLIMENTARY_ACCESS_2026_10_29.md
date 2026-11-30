@@ -1,4 +1,4 @@
-# PM Circle — Registration Step 3 plan catalog and no-payment access fix
+# PMWaypoint — Registration Step 3 plan catalog and no-payment access fix
 
 ## Verified root cause
 
@@ -9,7 +9,7 @@
 - `database/seeders/PlanSeeder.php`: `firstOrCreate` repairs missing Free/Plus/Pro plans and plan durations without changing existing administrators' prices, benefits, or active flags.
 - `app/Http/Controllers/Onboarding/OnboardingController.php`: deterministic plan order; the existing server-side checks for valid plan/duration remain. Checkout is not required when explicitly permitted no-payment access is enabled.
 - `resources/js/pages/auth/RegisterStep3.tsx`: retains the original reusable `PlanCard`, centralized blue theme, Free/Plus/Pro selection, and 1/3/6/12-month options from the database. Shows a clear error for an empty catalog instead of a fake Free selection, and does not claim to charge anyone.
-- `app/Domain/Billing/Actions/SetTemporaryMembership.php`, `app/Domain/Billing/Queries/CurrentMemberPlan.php`, and `config/pm-circle.php`: add `PMC_SELF_SERVICE_COMPLIMENTARY_ACCESS_ENABLED`, an *explicit* opt-in for granting non-billed Plus/Pro access outside local/testing. No payment or `subscriptions` row is fabricated.
+- `app/Domain/Billing/Actions/SetTemporaryMembership.php`, `app/Domain/Billing/Queries/CurrentMemberPlan.php`, and `config/pmwaypoint.php`: add `PMC_SELF_SERVICE_COMPLIMENTARY_ACCESS_ENABLED`, an *explicit* opt-in for granting non-billed Plus/Pro access outside local/testing. No payment or `subscriptions` row is fabricated.
 - `resources/js/pages/billing/Membership.tsx`, `app/Http/Controllers/Billing/TemporaryMembershipController.php`: correct the notice/status wording for complimentary access.
 - Tests: cover empty catalogs, non-destructive catalog seeding, and explicit production opt-in without payment.
 

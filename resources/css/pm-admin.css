@@ -1,4 +1,4 @@
-/* Admin-only interface. All typography, colors, radii, spacing, and controls reuse PM Circle tokens. */
+/* Admin-only interface. All typography, colors, radii, spacing, and controls reuse PMWaypoint tokens. */
 .pm-admin{display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);min-height:100dvh;background:var(--canvas);color:var(--pm-guide-body-color);font-family:var(--font-ui);font-size:var(--text-body);line-height:var(--line-body)}
 .pm-admin *{box-sizing:border-box}
 .pm-admin-sidebar{background:var(--surface);border-right:1px solid var(--border);padding:var(--s5) var(--s3);min-width:0}
@@ -106,7 +106,7 @@
 
 .pm-admin-featured-clear{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);font-size:var(--text-sm);color:var(--muted)}
 
-/* Expanded, full-width workspace with the shared PM Circle spacing/type tokens. */
+/* Expanded, full-width workspace with the shared PMWaypoint spacing/type tokens. */
 .pm-admin-sidebar{position:sticky;top:0;align-self:start;height:100dvh;overflow-y:auto;scrollbar-width:thin}
 .pm-admin-content{width:100%;max-width:none;padding:var(--s8);gap:var(--s5)}
 .pm-admin-body{min-height:100dvh}
@@ -156,7 +156,7 @@
 @media(max-width:45rem){.pm-admin-sidebar{position:static;height:auto;overflow:visible}.pm-admin-content{padding:var(--s4)}.pm-admin-topbar{padding-inline:var(--s4)}.pm-admin-breadcrumb{font-size:var(--text-xs)}.pm-admin-master-categories{grid-template-columns:1fr}.pm-admin-master-create-fields{grid-template-columns:1fr}.pm-admin-master-row{grid-template-columns:1fr}.pm-admin-master-order{max-width:9rem}.pm-admin-submenu{width:100%}}
 
 
-/* Compact, accessible admin navigation; uses the established PM Circle tokens. */
+/* Compact, accessible admin navigation; uses the established PMWaypoint tokens. */
 .pm-admin{grid-template-columns:calc(var(--sidebar-width) + var(--s4)) minmax(0,1fr)}
 .pm-admin-sidebar{padding:var(--s3) var(--s2);min-width:0}
 .pm-admin-brand{padding:var(--s3) var(--s3) var(--s4)}
@@ -205,27 +205,10 @@
  .pm-admin-catalog-count{display:none}
 }
 
-/* Restricted administrator sign-in; the public member auth shell is unchanged. */
-.pm-admin-login-shell{min-height:100dvh;background:var(--canvas);color:var(--ink);font:var(--regular) var(--text-body)/var(--line-body) var(--font-ui)}
-.pm-admin-login-header{background:var(--surface);border-bottom:1px solid var(--border)}
-.pm-admin-login-main{width:min(100% - 2rem,28rem);margin:var(--s10) auto;display:grid;gap:var(--s5)}
-.pm-admin-login-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--s8);display:grid;gap:var(--s3)}
-.pm-admin-login-emblem{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:var(--radius-control);color:var(--blue);background:var(--blue-soft)}
-.pm-admin-login-card h1{font:var(--bold) var(--text-h1)/var(--line-h1) var(--font-ui)}
-.pm-admin-login-description{color:var(--muted);font-size:var(--text-body);line-height:var(--line-body)}
-.pm-admin-login-security,.pm-admin-login-back{color:var(--muted);font-size:var(--text-sm);line-height:var(--line-sm)}
-.pm-admin-login-form{margin-top:var(--s3);display:grid;gap:var(--s4)}
-.pm-admin-login-password{position:relative}
-.pm-admin-login-password input{padding-right:3rem}
-.pm-admin-login-password button{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.5rem;height:2.5rem;border:0;background:transparent;color:var(--muted);cursor:pointer}
-.pm-admin-login-remember,.pm-admin-login-security{display:flex;align-items:center;gap:var(--s2)}
-.pm-admin-login-remember{font-size:var(--text-sm);cursor:pointer}
-.pm-admin-login-remember input{width:1rem;height:1rem;accent-color:var(--blue)}
-.pm-admin-login-submit{width:100%;white-space:normal}
-.pm-admin-login-back{text-align:center}
-.pm-admin-login-back a{color:var(--blue);font-weight:var(--semibold)}
-.pm-admin-login-shell :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-@media(max-width:42rem){.pm-admin-login-main{margin:var(--s6) auto}.pm-admin-login-card{padding:var(--s5)}}
+/* Restricted sign-in uses the same rail, card and form controls as member sign-in. */
+.pm-admin-login-shell{min-height:100dvh;background:var(--canvas)}
+/* Reserve space for the shared password visibility button, including long values. */
+.pm-admin-login-shell .pm-field .pm-password-wrap input{padding-inline-end:var(--pm-control-padding-55px)}
 .pm-admin-logout{width:100%;background:transparent;border:0;text-align:left;cursor:pointer}
 .pm-admin-logout:hover{background:var(--canvas);color:var(--blue)}
 
@@ -399,7 +382,7 @@
 @media (max-width: 64rem) { .pm-pmp-rule-sections { grid-template-columns: minmax(0, 1fr); } .pm-pmp-rule-section-sample { grid-column: auto; } .pm-pmp-rule-section-sample .pm-admin-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 42rem) { .pm-pmp-bank-stats { grid-template-columns: minmax(0, 1fr); } .pm-pmp-bank-rule-summary { grid-column: auto; flex-wrap: wrap; } .pm-pmp-rule-section .pm-admin-field-grid { grid-template-columns: minmax(0, 1fr); } .pm-pmp-settings-footer .pm-admin-button { width: 100%; } }
 
-/* Learning course library: shared PM Circle tokens, compact tables and structured editing. */
+/* Learning course library: shared PMWaypoint tokens, compact tables and structured editing. */
 .pm-course-admin-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s4)}
 .pm-course-admin-stat{display:grid;gap:var(--s2)}
 .pm-course-admin-stat>span{font-size:var(--text-sm);color:var(--muted)}
@@ -422,6 +405,7 @@
 .pm-course-admin-status{display:inline-flex;align-items:center;border-radius:var(--radius-pill);padding:var(--s1) var(--s2);background:var(--track);color:var(--muted);font-size:var(--text-xs);font-weight:var(--semibold)}
 .pm-course-admin-status.is-published{background:var(--green-soft);color:var(--green)}
 .pm-course-admin-row-actions{display:flex;align-items:center;gap:var(--s2);white-space:nowrap}
+.pm-course-admin-heading > .pm-course-admin-row-actions{flex-wrap:wrap;white-space:normal;min-width:0}
 .pm-course-admin-row-actions .pm-admin-button{min-height:var(--control-compact);padding:var(--s1) var(--s2)}
 .pm-course-admin-icon-button{display:grid;place-items:center;width:var(--control-compact);height:var(--control-compact);color:var(--blue);border:1px solid var(--border);border-radius:var(--radius-control)}
 .pm-course-admin-toggle{border:0;background:none;color:var(--blue);font:var(--semibold) var(--text-sm)/var(--line-sm) var(--font-ui);cursor:pointer;padding:var(--s2)}
@@ -454,7 +438,7 @@
 .pm-course-admin-footer-actions{display:flex;align-items:center;gap:var(--s2)}
 @media(max-width:64rem){.pm-course-admin-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:42rem){.pm-course-admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-course-admin-fields,.pm-course-admin-filters{grid-template-columns:minmax(0,1fr)}.pm-course-admin-savebar{align-items:stretch}.pm-course-admin-footer-actions{width:100%}.pm-course-admin-footer-actions>*{flex:1}}
-/* Course content management: use shared PM Circle spacing/color/control tokens. */
+/* Course content management: use shared PMWaypoint spacing/color/control tokens. */
 .pm-course-content-top{margin-bottom:var(--s4)}
 .pm-course-content-tabs{display:flex;gap:var(--s2);border-bottom:1px solid var(--border);margin-bottom:var(--s5);overflow-x:auto}
 .pm-course-content-tabs button{padding:var(--s3) var(--s4);background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);white-space:nowrap;cursor:pointer}
@@ -489,7 +473,7 @@
 
 .pm-course-cover-actions label:focus-within{outline:3px solid var(--focus);outline-offset:3px}
 
-/* Shared Radix admin dropdown presentation. All metrics and colors reuse PM Circle tokens. */
+/* Shared Radix admin dropdown presentation. All metrics and colors reuse PMWaypoint tokens. */
 .pm-admin-choice-field{min-width:0}
 .pm-admin-choice-field>label{font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui)}
 .pm-admin-choice-trigger{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);width:100%;min-width:0;min-height:var(--control-height);padding:var(--s2) var(--s3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);text-align:left;cursor:pointer}
@@ -548,7 +532,7 @@
 @media(max-width:45rem){.pm-admin-shared-footer{align-items:stretch;flex-direction:column}.pm-admin-section-navigation{justify-content:space-between;width:100%}.pm-admin-editor-bottom>.pm-admin-button{align-self:stretch}}
 
 /* Homepage Control only: read fields top-to-bottom and hide optional route helpers.
-   Uses existing PM Circle type, spacing, border, and focus tokens. */
+   Uses existing PMWaypoint type, spacing, border, and focus tokens. */
 .pm-admin-home-editor .pm-admin-form-content {
     width: 100%;
     min-width: 0;
@@ -587,7 +571,7 @@
     .pm-admin-route-chooser-options { width: 100%; }
 }
 
-/* Shared footer editor: reuse PM Circle input and card tokens without influencing other admin pages. */
+/* Shared footer editor: reuse PMWaypoint input and card tokens without influencing other admin pages. */
 .pm-footer-admin-editor{display:grid;gap:var(--s6);min-width:0}
 .pm-footer-admin-section{display:grid;gap:var(--s4);min-width:0;padding-bottom:var(--s6);border-bottom:1px solid var(--border)}
 .pm-footer-admin-section:last-child{padding-bottom:0;border-bottom:0}
@@ -602,7 +586,7 @@
 .pm-footer-admin-bottom-actions{display:flex;justify-content:flex-end;padding:var(--s3) 0 var(--s6)}
 @media(max-width:48rem){.pm-footer-admin-social{grid-template-columns:minmax(0,1fr)}.pm-footer-admin-bottom-actions>.pm-admin-button{width:100%}}
 
-/* Only the shared footer editor; centralized PM Circle form/control tokens. */
+/* Only the shared footer editor; centralized PMWaypoint form/control tokens. */
 .pm-footer-admin-toggle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2) var(--s5)}
 .pm-footer-admin-toggle-grid .pm-footer-control-choice{border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--s3)}
 .pm-footer-admin-logo-mark{display:block;width:28px;height:28px;border:8px solid var(--blue);border-right-color:var(--blue-soft);border-radius:50%}
@@ -713,3 +697,134 @@
 .pm-refill-admin .pm-refill-save-actions,.pm-refill-admin .pm-course-admin-row-actions{justify-content:flex-end}
 .pm-refill-admin .pm-course-admin-table th:last-child{text-align:right}
 @media(max-width:45rem){.pm-refill-admin .pm-admin-editor-toolbar>.pm-admin-button{align-self:flex-end}}
+
+/* Course authoring: keep nested controls and action groups within the member-width editor. */
+.pm-course-admin-editor .pm-course-admin-repeat-card{min-width:0}
+.pm-course-admin-editor .pm-course-admin-repeat-card-head{flex-wrap:wrap}
+@media(max-width:42rem){.pm-course-admin-editor .pm-course-admin-repeat-card{padding:var(--s3)}.pm-course-admin-editor .pm-course-admin-repeat-card .pm-course-admin-repeat-card{padding:var(--s2)}.pm-course-admin-editor .pm-course-admin-footer-actions{flex-wrap:wrap}}
+
+/* Course import workflow: shared admin surfaces, typography and control tokens. */
+.pm-import-workflow{display:grid;gap:var(--s5);min-width:0}
+.pm-import-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);list-style:none;margin:0;padding:0;min-width:0}
+.pm-import-steps li{display:flex;align-items:center;gap:var(--s2);padding:var(--s2);min-width:0;border-bottom:2px solid var(--border);color:var(--muted);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);overflow-wrap:anywhere}
+.pm-import-steps li.is-active{color:var(--blue);border-color:var(--blue)}
+.pm-import-step-number{display:grid;place-items:center;width:1.75rem;height:1.75rem;flex:none;border-radius:50%;background:var(--track);color:var(--muted);font-variant-numeric:tabular-nums}
+.pm-import-steps .is-active .pm-import-step-number{background:var(--pm-action-blue);color:var(--pm-on-solid)}
+.pm-import-steps .is-complete .pm-import-step-number{background:var(--green-soft);color:var(--green)}
+.pm-import-upload-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--s4);align-items:start}
+.pm-import-stack{display:grid;padding:var(--pm-guide-s4);gap:var(--pm-guide-s3);align-content:start;min-width:0;overflow-wrap:anywhere}
+.pm-import-stack h2,.pm-import-heading h2,.pm-import-outline h2{font:var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);color:var(--ink);margin:0}
+.pm-import-stack h3,.pm-import-outline h3{font:var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui);color:var(--ink);margin:0}
+.pm-import-stack p{color:var(--muted);margin:0}
+.pm-import-drop{min-height:14rem;display:grid;place-content:center;justify-items:center;gap:var(--s3);padding:var(--s5);border:2px dashed var(--control-border);border-radius:var(--radius-card);background:var(--canvas);text-align:center;min-width:0}
+.pm-import-drop>svg{color:var(--blue)}
+.pm-import-drop.is-dragging{background:var(--blue-soft);border-color:var(--blue)}
+.pm-import-drop>.pm-admin-button{max-width:100%}
+.pm-import-drop small{overflow-wrap:anywhere;display:block}
+.pm-import-inline,.pm-import-heading,.pm-import-actions{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;min-width:0}
+.pm-import-heading,.pm-import-actions{justify-content:space-between;gap:var(--s3)}
+.pm-import-heading h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.pm-import-actions{margin-top:var(--s2)}
+.pm-import-badge{background:var(--blue-soft);color:var(--blue);font:var(--semibold) var(--text-sm)/var(--line-sm) var(--font-ui);border-radius:var(--radius-control);padding:var(--s1) var(--s2);white-space:nowrap}
+.pm-import-badge.is-success{background:var(--green-soft);color:var(--green)}
+.pm-import-file{display:flex;align-items:center;gap:var(--s3);background:var(--blue-soft);color:var(--ink);border-radius:var(--radius-control);padding:var(--s3);overflow-wrap:anywhere;min-width:0}
+.pm-import-file svg{flex:none}
+.pm-import-file span{min-width:0}
+.pm-import-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}
+.pm-import-metric{display:grid;gap:var(--s1);padding:var(--s3);border:1px solid var(--border);border-radius:var(--radius-control);min-width:0}
+.pm-import-metric strong{font:var(--bold) var(--text-h2)/var(--line-h2) var(--font-ui);color:var(--ink);font-variant-numeric:tabular-nums}
+.pm-import-metric span{font-size:var(--text-sm);color:var(--ink);overflow-wrap:anywhere}
+.pm-import-defaults summary,.pm-import-details summary{cursor:pointer;font-weight:var(--semibold);color:var(--blue);padding-block:var(--s2);min-height:var(--control-height)}
+.pm-import-defaults>p,.pm-import-defaults>.pm-course-admin-fields{margin-top:var(--s2)}
+.pm-import-review-grid{display:grid;grid-template-columns:minmax(11rem,21%) minmax(0,1fr);gap:var(--s3);align-items:start;min-width:0}
+.pm-import-outline{display:grid;gap:var(--s3);max-height:calc(100dvh - var(--header-height) - var(--s8));overflow:auto;position:sticky;top:calc(var(--header-height) + var(--s4));min-width:0}
+.pm-import-outline-group{display:grid;gap:var(--s1);min-width:0}
+.pm-import-outline h3{overflow-wrap:anywhere}
+.pm-import-outline .pm-admin-button{white-space:normal;overflow-wrap:anywhere;text-align:left;justify-content:flex-start;width:100%;min-width:0}
+.pm-import-review-tabs{display:flex;flex-wrap:wrap;gap:var(--s2);padding-bottom:var(--s2);border-bottom:1px solid var(--border);min-width:0}
+.pm-import-review-tabs .pm-admin-button{white-space:normal}
+.pm-import-review-tabs .is-selected,.pm-import-outline .is-selected{background:var(--blue-soft);color:var(--blue);border-color:var(--blue)}
+.pm-import-fields{display:contents;min-width:0;border:0;padding:0;margin:0}
+.pm-import-editor{min-width:0;gap:var(--s3)}
+.pm-import-editor #course-lessons{padding:0;border:0;background:transparent}
+.pm-import-editor .pm-course-admin-repeat-card-head{padding-bottom:var(--s2);border-bottom:1px solid var(--border)}
+.pm-import-details{border:1px solid var(--border);border-radius:var(--radius-control);background:var(--canvas);padding:var(--s2) var(--s3);min-width:0}
+.pm-import-details>.pm-admin-field{margin-bottom:var(--s3)}
+.pm-import-details input[readonly]{background:var(--canvas);color:var(--muted)}
+.pm-import-preview-overlay{z-index:var(--pm-guide-dialog-layer);background:var(--pm-guide-dialog-backdrop)}
+.pm-import-preview{z-index:var(--pm-guide-dialog-layer);width:min(55rem,calc(100% - 2rem));max-width:none;max-height:90dvh;overflow:auto;min-width:0;background:var(--surface);color:var(--ink);padding:var(--s5);border-radius:var(--radius-card);font-family:var(--font-ui)}
+.pm-import-preview-body{display:grid;gap:var(--s3);min-width:0;overflow-wrap:anywhere}
+.pm-import-preview-body p{white-space:pre-wrap}
+.pm-import-preview-video{width:100%;max-height:25rem;background:var(--ink);border-radius:var(--radius-control)}
+@media(max-width:70rem){.pm-import-review-grid{grid-template-columns:minmax(9rem,24%) minmax(0,1fr)}}
+@media(max-width:62rem){.pm-import-upload-grid,.pm-import-review-grid{grid-template-columns:minmax(0,1fr)}.pm-import-outline{position:static;max-height:18rem}}
+@media(max-width:45rem){.pm-import-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:42rem){.pm-import-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-import-actions>*{flex:1 1 auto;white-space:normal}.pm-import-review-tabs .pm-admin-button{flex:1 1 auto}.pm-import-inline .pm-admin-button{white-space:normal}.pm-import-drop{min-height:12rem;padding:var(--s3)}.pm-import-editor{padding:var(--s3)}.pm-import-preview{padding:var(--s3)}}
+/* Keep all four import steps on the shared full-width admin rail. */
+.pm-admin-content:has(>:is(.pm-import-workflow,.pm-import-review-grid))>.pm-admin-page-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap}
+.pm-admin-content:has(>:is(.pm-import-workflow,.pm-import-review-grid))>.pm-admin-page-heading>div{min-width:0}
+.pm-admin-content:has(>:is(.pm-import-workflow,.pm-import-review-grid))>.pm-admin-page-heading h1{font:var(--pm-guide-weight-h1) var(--text-h1)/var(--line-h1) var(--font-ui);letter-spacing:var(--pm-guide-tracking-h1);overflow-wrap:anywhere}
+.pm-admin-content:has(>:is(.pm-import-workflow,.pm-import-review-grid))>.pm-admin-page-heading p{margin-top:var(--s2);font-size:var(--text-body)}
+.pm-course-library-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--s2);flex-wrap:wrap;min-width:0;margin-inline-start:auto}
+/* Standard guide action geometry; do not inherit compact table-row controls. */
+:is(.pm-import-workflow,.pm-import-review-grid,.pm-course-library-actions,.pm-import-preview) .pm-admin-button{min-height:var(--pm-guide-button-height);padding:var(--pm-guide-s2) var(--pm-guide-button-pad-inline);font:var(--pm-guide-weight-control) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--font-ui);border-radius:var(--pm-guide-radius-sm);text-align:center;white-space:normal;min-width:0;max-width:100%;overflow-wrap:anywhere}
+:is(.pm-import-workflow,.pm-import-review-grid,.pm-course-library-actions,.pm-import-preview) .pm-admin-button:not(.pm-admin-button-primary){color:var(--blue);border-color:var(--blue);background:var(--surface)}
+:is(.pm-import-workflow,.pm-import-review-grid,.pm-course-library-actions,.pm-import-preview) .pm-admin-button:not(.pm-admin-button-primary):hover:not(:disabled),:is(.pm-import-outline,.pm-import-review-tabs) .pm-admin-button.is-selected{background:var(--blue-soft);color:var(--blue);border-color:var(--blue)}
+:is(.pm-import-workflow,.pm-import-review-grid,.pm-course-library-actions,.pm-import-preview) .pm-admin-button:disabled{background:var(--pm-guide-control-disabled);color:var(--muted);border-color:var(--border);opacity:1;cursor:default}
+:is(.pm-import-workflow,.pm-import-review-grid,.pm-course-library-actions,.pm-import-preview) .pm-admin-button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+:is(.pm-import-workflow,.pm-import-review-grid,.pm-course-library-actions,.pm-import-preview) .pm-admin-button svg{width:var(--icon);height:var(--icon);flex:none}
+.pm-import-outline .pm-admin-button{text-align:start;justify-content:flex-start}
+.pm-import-stack>.pm-admin-notice,.pm-import-defaults>p{font-size:var(--text-sm)}
+.pm-import-defaults summary,.pm-import-details summary{font:var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui)}
+.pm-import-format-tools .pm-admin-button{justify-content:center}
+@media(max-width:42rem){.pm-course-library-actions{width:100%;margin-inline-start:0;justify-content:flex-start}.pm-course-library-actions>.pm-admin-button{flex:1 1 auto}.pm-import-outline{max-height:18rem}.pm-import-inline{align-items:stretch}.pm-import-inline>.pm-admin-button{flex:1 1 auto}}
+
+.pm-import-preview .pm-course-workspace-panel{min-width:0}
+.pm-import-format{border:1px solid var(--control-border);border-radius:var(--radius-control);overflow:hidden;min-width:0}
+.pm-import-format-tools{display:flex;flex-wrap:wrap;gap:var(--s1);padding:var(--s2);border-bottom:1px solid var(--border);background:var(--canvas)}
+
+.pm-import-format>textarea{border:0!important;border-radius:0;min-height:5rem}
+.pm-import-format:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+.pm-import-format-preview{padding:var(--s3);min-height:5rem;background:var(--surface)}
+
+/* Course library row actions use the shared portal and design tokens. */
+.pm-course-actions-trigger{width:var(--control-height);min-height:var(--control-height);padding:var(--s2)}
+.pm-course-actions-menu{min-width:13rem;max-width:calc(100vw - 2rem);background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:var(--radius-control);font:var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui)}
+.pm-course-actions-menu [data-slot="dropdown-menu-item"]{min-height:var(--control-height);padding:var(--s2) var(--s3);cursor:pointer;white-space:normal;text-decoration:none;color:var(--ink)}
+.pm-course-actions-menu [data-highlighted]{background:var(--blue-soft);color:var(--blue)}
+.pm-course-actions-menu [data-variant="destructive"]{color:var(--red)}
+
+.pm-admin-courses-toggle{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}
+.pm-admin-courses-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* The administration uses the same compact workspace header as members,
+   with role-specific controls and breadcrumbs in the content area. */
+.pm-admin .pm-admin-topbar.pm-member-compact-header { display: block; padding: 0; height: var(--header-height); min-height: var(--header-height); z-index: 20; }
+.pm-admin-topbar .pm-admin-overview-header-button { width: var(--control-touch); height: var(--control-touch); color: var(--ink); }
+.pm-admin-topbar .pm-dash-account-button { min-height: var(--control-touch); padding: 0; cursor: pointer; color: var(--ink); }
+.pm-admin-topbar .pm-admin-overview-top-actions, .pm-admin-topbar .pm-dash-header-right { gap: var(--s3); }
+.pm-admin-topbar .pm-admin-overview-profile-menu { color: var(--ink); }
+.pm-admin-account-name { padding: var(--s2); color: var(--muted); overflow-wrap: anywhere; font-size: var(--text-sm); }
+.pm-admin-breadcrumb-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); min-width: 0; color: var(--muted); font-size: var(--text-sm); }
+.pm-admin-breadcrumb-row .pm-admin-view-site { color: var(--blue); }
+@media (max-width: 45rem) {
+    .pm-admin .pm-admin-topbar.pm-member-compact-header { position: relative; }
+    .pm-admin-topbar .pm-admin-overview-top-popover { position: static; }
+    .pm-admin .pm-admin-topbar .pm-dash-header-right { position: static; }
+    .pm-admin-topbar .pm-admin-overview-popover { right: var(--s3); top: calc(100% + var(--s2)); max-width: calc(100% - 2 * var(--s3)); }
+}
+.pm-admin-mobile-header-leading { display: none; }
+@media (max-width: 45rem) {
+    .pm-admin { grid-template-rows: auto auto minmax(0, 1fr); align-content: start; }
+    .pm-admin-body { display: contents; }
+    .pm-admin .pm-admin-topbar.pm-member-compact-header { grid-row: 1; position: sticky; top: 0; }
+    .pm-admin-sidebar { grid-row: 2; display: none; }
+    .pm-admin-sidebar.is-mobile-open { display: block; }
+    .pm-admin-sidebar .pm-admin-brand { display: none; }
+    .pm-admin-content { grid-row: 3; }
+    .pm-admin-mobile-header-leading { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+    .pm-admin-mobile-header-leading .pm-admin-mobile-toggle { border: 0; padding: 0; width: var(--control-touch); justify-content: center; }
+    .pm-admin-mobile-header-leading .pm-brand { flex: 0 0 auto; }
+    .pm-admin-topbar .pm-member-compact-header-inner { padding-inline: var(--s3); gap: var(--s2); }
+    .pm-admin-topbar .pm-admin-overview-top-actions, .pm-admin-topbar .pm-dash-header-right { gap: var(--s1); }
+}

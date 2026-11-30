@@ -17,7 +17,7 @@ const allClientNames = allFiles(path.join(root, 'resources/js')).filter(name => 
 const allCss = cssNames.map(name => [name, read(`resources/css/${name}`)]);
 const tokenCss = read('resources/css/pm-design-tokens.css');
 const appCss = read('resources/css/app.css');
-const ref = read('PM_Circle_Design_Guidelines (1).html').split('@font-face')[0];
+const ref = read('PMWaypoint_Design_Guidelines (1).html').split('@font-face')[0];
 const token = (name) => tokenCss.match(new RegExp(`--${name}\\s*:\\s*([^;]+);`))?.[1]?.trim();
 
 // The guide is scoped to .pm in its example HTML, whereas the application uses

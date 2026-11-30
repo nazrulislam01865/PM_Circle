@@ -4,7 +4,7 @@ import { test } from 'node:test';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const tokens = read('resources/css/pm-design-tokens.css');
 const css = read('resources/css/pm-public-layout-consistency.css');
-const auth = read('resources/css/pm-circle.css');
+const auth = read('resources/css/pmwaypoint.css');
 const signup = read('resources/css/pm-signup.css');
 
 test('reference rail is 90 percent with centralized minimum gutters and no desktop maximum', () => {

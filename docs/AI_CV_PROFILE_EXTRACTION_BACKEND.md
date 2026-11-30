@@ -1,4 +1,4 @@
-# PM Circle — AI CV extraction backend (prepared, disabled by default)
+# PMWaypoint — AI CV extraction backend (prepared, disabled by default)
 
 ## Scope
 

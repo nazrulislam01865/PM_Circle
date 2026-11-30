@@ -26,7 +26,7 @@ const activityMeta: Record<ActivityType, { title: string; icon: LucideIcon; tone
     quiz: { title: 'Finished a practice quiz', icon: ListFilter, tone: 'warning' },
 };
 
-/** One reusable PM Circle control geometry for all Activity Log dropdowns. */
+/** One reusable PMWaypoint control geometry for all Activity Log dropdowns. */
 export function ActivitySelect<T extends string>({ label, value, onChange, options, icon: Icon, disabled }: {
     label: string; value: T; onChange: (value: T) => void;
     options: ReadonlyArray<{ value: T; label: string }>;

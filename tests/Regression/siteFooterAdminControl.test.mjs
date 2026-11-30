@@ -15,7 +15,7 @@ test('one admin-only footer editor writes only shared footer data with revision 
     assert.match(routes, /Route::get\('\/footer', \[SiteFooterController::class, 'edit'\]\)/);
     assert.match(routes, /Route::put\('\/footer', \[SiteFooterController::class, 'update'\]\)/);
     assert.match(controller, /lockForUpdate\(\)/);
-    assert.match(controller, /\$content\[SiteFooterContent::KEY\] = \$validated\['footer'\]/);
+    assert.match(controller, /\$content\[SiteFooterContent::KEY\] = array_replace/);
     assert.match(controller, /PmpPublicContent::clearCache\(\)/);
     assert.match(read('app/Http/Requests/Admin/UpdateSiteFooterRequest.php'), /is_admin === true/);
     assert.match(read('app/Http/Requests/Admin/UpdatePmpPublicPageRequest.php'), /'content.footer' => \['exclude'\]/);
@@ -32,7 +32,7 @@ test('footer uses validated ordered content and no hardcoded link groups', () =>
     assert.match(footer, /content\.legal_notice/);
     assert.match(identity, /content\.socials\.filter/);
     assert.match(identity, /active\.map/);
-    assert.match(identity, /content\.brand_name/);
+    assert.match(identity, /<BrandArtwork/);
     assert.match(member, /content\.member_links\.map/);
     assert.match(member, /content\.legal_notice/);
     assert.match(read('resources/js/components/exam/PmpPublicFooter.tsx'), /return <HomeFooter content=\{content\}\/>/);
@@ -43,7 +43,7 @@ test('editor provides create remove reorder and reusable controls for every link
     assert.match(editor, /<ContentField/);
     assert.match(editor, /<RepeatableItems/);
     assert.match(editor, /HomepageImageUploader/);
-    assert.match(editor, /fallbackPreview=/);
+    assert.match(editor, /href="\/admin\/branding"/);
     assert.match(editor, /routeChoices/);
     assert.match(editor, /Add column/);
     assert.match(editor, /Add social link/);

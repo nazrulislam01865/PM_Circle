@@ -69,6 +69,23 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('membership-switch:'.$member);
         });
 
+        // Separate page reads, ordinary writes and costly generation from the generic admin bucket.
+        RateLimiter::for('admin-daily-workspace', function (Request $request): Limit {
+            $actor = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
+            $scope = $request->route()->getName() ?? $request->method();
+
+            return Limit::perMinute($request->isMethod('GET') ? 60 : 20)->by('daily-workspace:'.$actor.':'.$scope);
+        });
+        RateLimiter::for('admin-daily-generation', function (Request $request): Limit {
+            $actor = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
+
+            if ($request->routeIs('admin.ai.daily-challenge.workspace.create') && $request->input('mode') === 'manual') {
+                return Limit::perMinute(20)->by('daily-manual-draft:'.$actor);
+            }
+
+            return Limit::perMinute(5)->by('daily-generation:'.$actor);
+        });
+
         // Diagnostics must not share the generic authenticated request signature.
         // Each feature/action gets its own bounded counter, including queue polling.
         RateLimiter::for('admin-ai-diagnostic', function (Request $request): Limit {

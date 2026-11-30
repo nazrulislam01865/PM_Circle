@@ -103,6 +103,7 @@ final class EngagementStats
     public static function lockMember(int $userId): void
     {
         if (DB::getDriverName() === 'pgsql') {
+            // Preserve the deployed namespace across the rebrand for existing request deduplication and locks.
             DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['pm-circle:engagement-member:'.$userId]);
         } elseif (DB::getDriverName() !== 'sqlite') {
             throw new RuntimeException('Engagement writes require PostgreSQL.');
@@ -154,18 +155,24 @@ final class EngagementStats
         if (! self::writesEnabled()) return;
         $target = $after ?? $before;
         $delta = (int) self::locallyVisible($after) - (int) self::locallyVisible($before);
-        if (! $delta) return;
         if ($target->parent_id !== null) {
-            if (! Comment::query()->whereKey($target->parent_id)->where('post_id', $target->post_id)->whereNull('parent_id')->visible()->exists()) return;
+            if (! $delta) return;
+            // A retained root still owns the visible replies, even when its last reply was removed.
+            if (! Comment::withTrashed()->whereKey($target->parent_id)->where('post_id', $target->post_id)->whereNull('parent_id')
+                ->where(fn ($status) => $status->whereNull('check_status')->orWhere('check_status', 'approved'))
+                ->where(fn ($root) => $root->whereNull('deleted_at')->orWhere('thread_retained', true))->exists()) return;
             self::applyComment($target->post_id, $delta);
             self::adjust('comment_engagement_stats', ['comment_id' => $target->parent_id], ['replies_count' => $delta]);
             return;
         }
-        // New roots cannot have replies. Existing roots may hide/restore their entire branch.
-        $replies = $before === null ? 0 : Comment::query()->where('parent_id', $target->id)->where('post_id', $target->post_id)
-            ->where(fn ($q) => $q->whereNull('check_status')->orWhere('check_status', 'approved'))->count();
-        self::applyComment($target->post_id, $delta * (1 + $replies));
-        if ($replies && $after !== null) self::adjust('comment_engagement_stats', ['comment_id' => $target->id], ['replies_count' => $delta * $replies]);
+        $branchVisible = static fn (?Comment $root): bool => self::locallyVisible($root)
+            || ($root !== null && $root->trashed() && $root->thread_retained
+                && ($root->check_status === null || $root->check_status === 'approved'));
+        $branchDelta = (int) $branchVisible($after) - (int) $branchVisible($before);
+        $replies = $branchDelta && $before !== null ? Comment::query()->where('parent_id', $target->id)->where('post_id', $target->post_id)
+            ->where(fn ($q) => $q->whereNull('check_status')->orWhere('check_status', 'approved'))->count() : 0;
+        self::applyComment($target->post_id, $delta + $branchDelta * $replies);
+        if ($replies && $after !== null) self::adjust('comment_engagement_stats', ['comment_id' => $target->id], ['replies_count' => $branchDelta * $replies]);
     }
 
     /** Before account cascade, remove dependent replies and capture surviving targets under post locks. */

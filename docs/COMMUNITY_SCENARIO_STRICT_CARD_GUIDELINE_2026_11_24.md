@@ -1,6 +1,6 @@
 # Community and scenario strict design guideline corrections
 
-Baseline: PM_Circle_Community_Scenario_Guideline_Full_Project.zip, with the latest supplied PM Circle Design Guidelines HTML (20261124-095003).
+Baseline: PMWaypoint_Community_Scenario_Guideline_Full_Project.zip, with the latest supplied PMWaypoint Design Guidelines HTML (20261124-095003).
 
 The guideline specifies 16px card padding, 16px between cards, 14px card radius, 8px standard field/button radius, 44px minimum control height and semantic typography. Its static Inter font exception explicitly permits the existing 400/600/700 faces with nearest-weight fallback. Font loading is therefore unchanged.
 

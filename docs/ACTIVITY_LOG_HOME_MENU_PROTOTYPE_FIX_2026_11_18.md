@@ -1,13 +1,13 @@
-# PM Circle — Activity Log Home navigation and prototype alignment
+# PMWaypoint — Activity Log Home navigation and prototype alignment
 
 Date: 2026-11-18
-Source: `Archive 6(2).zip`, the supplied Activity Log prototype image, and the bundled `PM_Circle_UI_Style_Guide (4)(8).html`.
+Source: `Archive 6(2).zip`, the supplied Activity Log prototype image, and the bundled `PMWaypoint_UI_Style_Guide (4)(8).html`.
 
 ## Root cause
 
 1. `memberNavigation.ts` placed `/activity-log` in the Community secondary navigation (`My activity`) and retained `Profile insights` in the Home secondary navigation. This did not match the approved requested placement.
 2. The authenticated dashboard's general content inset and width rules affected Activity Log, creating a different content layout than the supplied prototype.
-3. Global browser/PM Circle default paragraph margins inherited into activity row descriptions, the heading subtitle and privacy notice, making rows and cards taller than the prototype.
+3. Global browser/PMWaypoint default paragraph margins inherited into activity row descriptions, the heading subtitle and privacy notice, making rows and cards taller than the prototype.
 
 ## Changes
 

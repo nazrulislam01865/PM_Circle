@@ -1,6 +1,6 @@
 # Exact profile and resume assistant section parity
 
-Base: PM_Circle_Full_Profile_Resume_Fields_Aligned_2026-11-26.zip.
+Base: PMWaypoint_Full_Profile_Resume_Fields_Aligned_2026-11-26.zip.
 
 ## User-facing changes
 

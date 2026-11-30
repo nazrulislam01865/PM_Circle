@@ -1,6 +1,6 @@
-/* Resume & imports: component-scoped layout; shared PM Circle tokens own colors and typography. */
+/* Resume & imports: component-scoped layout; shared PMWaypoint tokens own colors and typography. */
 .pm-resume-imports {
-    /* These aliases use the approved, stable PM Circle tokens rather than
+    /* These aliases use the approved, stable PMWaypoint tokens rather than
        Tailwind's unrelated --primary/--muted/--border defaults. */
     --resume-gap: var(--space-3);
     color: var(--text);

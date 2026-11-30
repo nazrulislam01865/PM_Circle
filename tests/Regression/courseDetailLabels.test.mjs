@@ -25,8 +25,8 @@ test('empty category and non-exam words do not create misleading labels', () => 
 });
 test('shared hero consumes the distinct labels without duplicate rendering', () => {
     const hero = readFileSync(new URL('../../resources/js/components/learning/CourseDetail.tsx', import.meta.url), 'utf8');
-    assert.match(hero, /const \{ type, topics \} = courseDetailLabels\(course\)/);
-    assert.match(hero, /className="pm-course-detail-category">\{type\}/);
+    assert.match(hero, /const \{ topics \} = courseDetailLabels\(course\)/);
+    assert.doesNotMatch(hero, /className="pm-course-detail-category"/);
     assert.match(hero, /<ul className="pm-course-detail-tags" aria-label="Course topics">\{topics.map/);
     assert.doesNotMatch(hero, /className="pm-course-detail-category">\{[^}]*course.category/);
 });
@@ -34,7 +34,7 @@ test('all detail roles use central guide typography, card and control tokens', (
     const css = readFileSync(new URL('../../resources/css/pm-learning-course-detail.css', import.meta.url), 'utf8');
     assert.match(css, /\.pm-course-detail-summary \{ font: var\(--regular\) var\(--pm-guide-text-body\)\/var\(--pm-guide-line-body\) var\(--pm-guide-font\)/);
     assert.match(css, /\.pm-course-detail-card \{ background: var\(--pm-guide-white\); color: var\(--pm-guide-body-color\)/);
-    assert.match(css, /\.pm-course-detail-category \{[^}]*min-height: var\(--pm-guide-button-height\)/);
+    assert.match(css, /\.pm-course-detail-tags li \{[^}]*color: var\(--pm-guide-blue\); font-weight: var\(--pm-guide-weight-control\)/);
     assert.match(css, /\.pm-course-resource-item strong \{[^}]*var\(--pm-guide-text-h4\)/);
     assert.doesNotMatch(css, /\.pm-guide-button\.is-outline|font-family:\s*["']|font-size:\s*\d/);
 });

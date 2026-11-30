@@ -1,4 +1,4 @@
-/* Scenario Library prototype. Typography, color and controls use PM Circle's shared tokens. */
+/* Scenario Library prototype. Typography, color and controls use PMWaypoint's shared tokens. */
 .pm-challenge-page {
     min-height: calc(100vh - var(--header-height));
     background: var(--canvas);
@@ -354,7 +354,7 @@
 }
 
 /* Today’s Scenario detail: scoped to the supplied article/sidebar prototype.
-   These use the same design tokens as the rest of PM Circle. */
+   These use the same design tokens as the rest of PMWaypoint. */
 .pm-scenario-detail-layout .pm-scenario-detail-article {
     min-width: 0;
     padding: var(--pm-guide-card-padding);

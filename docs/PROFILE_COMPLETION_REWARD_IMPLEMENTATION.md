@@ -1,4 +1,4 @@
-# PM Circle — Profile Completion Reward
+# PMWaypoint — Profile Completion Reward
 
 ## Deployment and scope
 

@@ -1,258 +1,149 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useRef, useState, type FormEvent } from 'react';
-import { Clock3, RefreshCw, ExternalLink, Layers, SlidersHorizontal, Info, CalendarDays, X, Sparkles, AlertCircle } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { AdminChoice } from '@/components/admin/AdminChoice';
-import { AdminMultiChoice } from '@/components/admin/AdminMultiChoice';
-import { Actions, Panel, CheckField, Field, FixedChoice, Preview, PreviewRow, Notices, ConnectionPanel, choices, type Connection } from '@/components/admin/ai/SettingsShared';
+import { retryAfterSeconds } from '@/components/admin/ai/diagnostic-retry';
+import { Plus, Trash2 } from 'lucide-react';
+import { Panel, Field, CheckField, ConnectionPanel, type Connection } from '@/components/admin/ai/SettingsShared';
 
-type Settings = {
-    enabled: boolean | number;
-    auto_publish: boolean | number;
-    auto_review: boolean | number;
-    publish_time: string;
-    expiry_hours: number;
-    max_reviews_per_user_daily: number;
-    generation_title_hint: string | null;
-    generation_domains: string[];
-    generation_topics: string[];
-    generation_difficulty: string | null;
-    generation_approach: string | null;
-    generation_notes: string | null;
-};
-type Readiness = {
-    gateway: boolean;
-    editorial: boolean;
-    separate_key: boolean;
-    moderation_key: boolean;
-    generation_feature: boolean;
-    review_feature: boolean;
-    pricing: boolean;
-    global_budget: boolean;
-    editorial_budget: boolean;
-    model: string;
-};
-type Challenge = {
-    id: number;
-    title: string;
-    daily_slot: string;
-    slug: string;
-    status: string;
-    published_at: string;
-    expires_at: string | null;
-};
-type Draft = { id: number; slot_key: string; status: string; publication_at: string | null; created_at: string; generation_attempts: number; archive_recovery: boolean | number; has_payload: boolean | number; request_status: string | null; error_code: string | null };
-type Choice = { value: string; label: string };
-type GenerationOptions = {
-    daily_challenge_domain: Choice[];
-    daily_challenge_topic: Choice[];
-    daily_challenge_difficulty: Choice[];
-    daily_challenge_approach: Choice[];
-};
-type Props = { today: string; generationNotice: string | null; connection: Connection; settings: Settings; readiness: Readiness; recent: Challenge[]; drafts: Draft[]; generationOptions: GenerationOptions; retryableErrors: string[] };
-
-const utc = (value: string) => new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value.replace(' ', 'T')}Z`);
-const dateLabel = (date: string | null) => date ? utc(date).toLocaleString('en-GB', {
-    timeZone: 'Asia/Dhaka', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-}) + ' (Dhaka)' : '—';
-const slotDate = (draft: Draft) => draft.slot_key.replace(/^daily-scenario:/, '');
-const readyStatuses = ['scheduled', 'pending_review', 'approved'];
-const draftStatus = (draft: Draft, archived: boolean, enabled: boolean) => {
-    if (draft.request_status === 'provider_status_unknown') return { label: 'Reconciliation required', tone: 'error' };
-    if (draft.status === 'failed') return { label: 'Failed', tone: 'error' };
-    if (draft.status === 'published') return { label: 'Published', tone: 'success' };
-    if (draft.status === 'queued') return { label: draft.request_status === 'running' ? 'Generating' : 'Queued', tone: 'info' };
-    if (readyStatuses.includes(draft.status) && !draft.has_payload) return { label: 'Content missing', tone: 'error' };
-    if (readyStatuses.includes(draft.status)) return { label: !enabled ? 'Automation paused' : archived ? 'Ready for archive' : draft.publication_at && utc(draft.publication_at).getTime() <= Date.now() ? 'Ready to publish' : 'Scheduled (automatic)', tone: 'info' };
-    return { label: draft.status.replaceAll('_', ' '), tone: 'neutral' };
-};
-const localDateTime = (value: string | null) => {
-    if (!value) return '';
-    const date = utc(value);
-    if (Number.isNaN(date.getTime())) return '';
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-};
-
-function ExpiryEditor({ item }: { item: Challenge }) {
-    const [date, setDate] = useState(localDateTime(item.expires_at));
-    const [reason, setReason] = useState('Administrator adjusted challenge expiration');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        setError('');
-        if (!date) return;
-        router.put(`/admin/ai/daily-challenge/${item.id}/expires`, {
-            expires_at: new Date(date).toISOString(), reason,
-        }, { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false),
-            onError: errors => setError(Object.values(errors).join(' · ')), });
-    };
-    return <form onSubmit={submit} className="pm-ai-daily-expiry-form">
-        <label className="pm-admin-field"><span>Expires (your local time)</span>
-            <input aria-label={`Expiry for ${item.title}`} type="datetime-local" required value={date} onChange={e => setDate(e.target.value)} />
-        </label>
-        <label className="pm-admin-field"><span>Audit reason</span>
-            <input required minLength={8} maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
-        </label>
-        <button className="pm-admin-button" type="submit" disabled={busy || !date}>{busy ? 'Saving…' : 'Update expiry'}</button>
-        {error && <p className="pm-error" role="alert">{error}</p>}
-    </form>;
+const base = '/admin/ai/daily-challenge/workspace';
+const legacy = '/admin/ai/daily-challenge';
+const tabs = [{key:'schedule',title:'Schedule'},{key:'content',title:'Topics & content'},{key:'ai',title:'AI & fallback'},{key:'history',title:'Run history'}];
+const choices = (values: [string,string][]) => values.map(([value,label])=>({value,label}));
+const fmt = (value: string | null | undefined) => value ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00+06:00` : /Z$|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(' ','T')}Z`).toLocaleDateString('en-GB',{timeZone:'Asia/Dhaka',day:'2-digit',month:'short',year:'numeric'}) : '—';
+const stamp = (value:string) => `${fmt(value)} · ${new Date(/Z$|[+-]\d\d:\d\d$/.test(value)?value:`${value.replace(' ','T')}Z`).toLocaleTimeString('en-GB',{timeZone:'Asia/Dhaka',hour:'2-digit',minute:'2-digit'})}`;
+const label = (status:string) => (({pending_review:'Pending approval',pending_approval:'Pending approval',scheduled:'Scheduled',approved:'Approved',published:'Published',closed:'Closed',queued:'Queued',failed:'Failed'} as Record<string,string>)[status] ?? status.replaceAll('_',' '));
+type Settings = {enabled:boolean;auto_publish:boolean;auto_review:boolean;publish_time:string;generate_time:string;frequency:string;expiry_hours:number;max_reviews_per_user_daily:number};
+type Rules = {topics:string;cooldown:number;similarity:number;beginner:number;intermediate:number;advanced:number;tone:string;guidance:string;tags:string;title:string;situation:string;question:string;takeaway:string;facts:string;tag_instruction:string;criteria:string;timeout:number;retries:number;fallback:string;notify:string};
+type Draft = {id:number;title:string;topic:string;difficulty:string;status:string;slot_key:string;publication_at:string|null;created_at:string;has_payload:boolean;generation_attempts:number;error_code:string|null;request_status:string|null};
+type Published = {id:number;title:string;focus:string;difficulty:string;status:string;daily_slot:string;expires_at:string|null;slug:string};
+type Page<T> = {data:T[];prev_page_url:string|null;next_page_url:string|null};
+type Run = {id:number;slot_key:string|null;subject_type:string;feature_code:string;status:string;updated_at:string;error_code:string|null;request_status:string|null};
+type Audit = {id:number;action:string;reason:string;created_at:string;name:string|null};
+type Content = {title:string;summary:string;situation:string;learner_prompt:string;known_facts:string[];topics:string[];difficulty:string;focus:string;rubric_criteria:{key:string;description:string;max_points:number}[]};
+type WorkspaceConnection = Connection & { provider?: string; provider_name?: string | null };
+type Props = {section:string;tab:string;settings:Settings;rules:Rules;today:string;notice:string|null;status?:string;drafts?:Page<Draft>|null;published?:Page<Published>|null;runs?:Page<Run>;audit?:Page<Audit>;connection?:WorkspaceConnection;timeout?:number;publications?:Page<{id:number;title:string;daily_slot:string;status:string;published_at:string}>;retryableErrors:string[]};
+const blank = ():Content => ({title:'',summary:'',situation:'',learner_prompt:'',known_facts:['',''],topics:[],difficulty:'Beginner',focus:'',rubric_criteria:[{key:'analysis',description:'',max_points:5},{key:'decision',description:'',max_points:5}]});
+function Pill({value}:{value:string}) {const v=value.toLowerCase();return <span className={`pm-daily-state ${['published','beginner'].includes(v)?'is-success':v==='intermediate'?'is-amber':v==='advanced'?'is-purple':v==='failed'?'is-error':'is-info'}`}>{label(value)}</span>}
+function Button({children,onClick,primary=false,disabled=false,type='button'}:{children:ReactNode;onClick?:()=>void;primary?:boolean;disabled?:boolean;type?:'button'|'submit'}) {return <button type={type} onClick={onClick} disabled={disabled} className={`pm-admin-button ${primary?'pm-admin-button-primary':''}`}>{children}</button>}
+function Pager({page,name}:{page?:Page<unknown>|null;name?:string}) {return page && (page.prev_page_url || page.next_page_url) ? <nav className="pm-dc-actions pm-dc-actions-end" aria-label={name??'Pagination'}>{page.prev_page_url && <Link className="pm-admin-button" href={page.prev_page_url} preserveScroll aria-label={name?`Previous ${name}`:undefined}>Previous</Link>}{page.next_page_url && <Link className="pm-admin-button" href={page.next_page_url} preserveScroll aria-label={name?`Next ${name}`:undefined}>Next</Link>}</nav>:null}
+function TextField({name,title,value,onChange,error,area=false,type='text',min,max,rows=4,placeholder}:{name:string;title:string;value:string|number;onChange:(v:string)=>void;error?:string;area?:boolean;type?:string;min?:number;max?:number;rows?:number;placeholder?:string}) {return <Field id={name} label={title} error={error}>{area?<textarea id={name} value={value} onChange={e=>onChange(e.target.value)} rows={rows} placeholder={placeholder} aria-invalid={!!error}/>:<input id={name} type={type} value={value} min={min} max={max} onChange={e=>onChange(e.target.value)} aria-invalid={!!error}/>}</Field>}
+function SectionHeading({title,description,action}:{title:string;description:string;action?:ReactNode}) {return <div className="pm-dc-section-heading"><div><h2>{title}</h2><p>{description}</p></div>{action}</div>}
+function requestFailureMessage(response:{status:number;headers?:unknown}) {
+    const headers=response.headers as {get?:(name:string)=>unknown;'retry-after'?:unknown}|undefined;
+    const retry=headers?.get?.('Retry-After')??headers?.['retry-after'];
+    return response.status===429?`Too many requests. Retry in ${retryAfterSeconds(retry==null?null:String(retry))} seconds.`:`Request failed (${response.status}). Please try again.`;
 }
+type RequestFailure = { onBefore: () => void; onHttpException: (response: { status: number; headers?: unknown }) => false; onNetworkError: () => false };
+function Schedule({settings,today,fail}:{settings:Settings;today:string;fail:RequestFailure}) {
+ const form=useForm({tab:'schedule',enabled:settings.enabled,auto_publish:settings.auto_publish,frequency:settings.frequency,generate_time:settings.generate_time,publish_time:settings.publish_time,expiry_hours:settings.expiry_hours});
+ const [preview,setPreview]=useState('');
+ const simulate=()=>{if(!form.data.enabled){setPreview('Automation is disabled.');return;}if(!form.data.generate_time||!form.data.publish_time||form.data.generate_time>=form.data.publish_time){setPreview('Generation time must be before publication.');return;}let next=new Date(`${today}T${form.data.publish_time}:00+06:00`);while(next<=new Date()||(form.data.frequency==='weekdays'&&['Sat','Sun'].includes(next.toLocaleDateString('en-GB',{weekday:'short',timeZone:'Asia/Dhaka'}))))next=new Date(next.getTime()+86400000);setPreview(`Next slot: ${fmt(next.toISOString())} · ${form.data.publish_time} (Dhaka). Generation at ${form.data.generate_time}. No content was generated.`);};
+ return <><SectionHeading title="Schedule" description="Set generation and publication times independently in Bangladesh time." action={<Button onClick={simulate}>Simulate next publish slot</Button>}/>{preview&&<p className="pm-admin-notice" role="status">{preview}</p>}<div className="pm-dc-stack"><Panel title="Publishing schedule"><form className="pm-dc-form" onSubmit={e=>{e.preventDefault();form.put(`${base}/settings`,{preserveScroll:true,...fail});}}><div className="pm-admin-field-grid"><AdminChoice id="frequency" label="Frequency" value={form.data.frequency} options={choices([['daily','Every day'],['weekdays','Monday–Friday']])} onChange={v=>form.setData('frequency',v)} error={form.errors.frequency}/><AdminChoice id="automation" label="Automation" value={String(form.data.enabled)} options={choices([['true','Enabled'],['false','Disabled']])} onChange={v=>form.setData('enabled',v==='true')} error={form.errors.enabled}/><TextField name="generate_time" title="Generate at" type="time" value={form.data.generate_time} onChange={v=>form.setData('generate_time',v)} error={form.errors.generate_time}/><TextField name="publish_time" title="Publish at" type="time" value={form.data.publish_time} onChange={v=>form.setData('publish_time',v)} error={form.errors.publish_time}/><TextField name="expiry_hours" title="Discussion window (hours)" type="number" min={1} max={168} value={form.data.expiry_hours} onChange={v=>form.setData('expiry_hours',Number(v))} error={form.errors.expiry_hours}/><AdminChoice id="release" label="Release rule" value={String(form.data.auto_publish)} options={choices([['false','Editor approval required'],['true','Automatic publication']])} onChange={v=>form.setData('auto_publish',v==='true')} error={form.errors.auto_publish}/></div><div className="pm-dc-actions"><Button primary type="submit" disabled={form.processing}>{form.processing?'Saving…':'Save schedule'}</Button>{!form.data.auto_publish&&<Link className="pm-admin-button" href={`${base}?section=challenges&status=pending_approval`}>Review pending challenges</Link>}</div></form></Panel></div></>;
+}
+function Topics({rules,onTest,busy,fail}:{rules:Rules;onTest:()=>void;busy:boolean;fail:RequestFailure}) {
+    const form=useForm({tab:'content',topics:rules.topics,cooldown:rules.cooldown,similarity:rules.similarity,beginner:rules.beginner,intermediate:rules.intermediate,advanced:rules.advanced,tone:rules.tone,guidance:rules.guidance});
+    const template=useForm({tab:'template',tags:rules.tags,title:rules.title,situation:rules.situation,question:rules.question,takeaway:rules.takeaway,facts:rules.facts,tag_instruction:rules.tag_instruction,criteria:rules.criteria});
+    const numeric=(key:'cooldown'|'similarity'|'beginner'|'intermediate'|'advanced',title:string,max:number,min=0)=><TextField name={key} title={title} value={form.data[key]} type="number" min={min} max={max} onChange={v=>form.setData(key,Number(v))} error={form.errors[key]}/>;
+    const fields:[keyof Omit<typeof template.data,'tab'|'tags'>,string][]=[['title','Title'],['situation','Scenario description'],['question','Decision question'],['takeaway','Key takeaway'],['facts','Key facts'],['tag_instruction','Tags'],['criteria','Assessment criteria']];
+    const total=form.data.beginner+form.data.intermediate+form.data.advanced;
+    return <>
+        <SectionHeading title="Topics & content" description="Choose what AI writes and how frequently the same topic can return."/>
+        <div className="pm-dc-grid pm-dc-content-grid">
+            <Panel title="Topic rotation">
+                <form className="pm-dc-form" onSubmit={e=>{e.preventDefault();form.put(`${base}/settings`,{preserveScroll:true,...fail});}}>
+                    <TextField name="topics" title="Enabled topics · one per line" area value={form.data.topics} placeholder={'Supplier management\nTeam leadership\nRisk management'} onChange={v=>form.setData('topics',v)} error={form.errors.topics}/>
+                    <div className="pm-admin-field-grid">{numeric('cooldown','Topic cooldown (days)',30)}{numeric('similarity','Similarity review threshold (%)',100,50)}</div>
+                    <p className="pm-dc-muted">A topic in cooldown is skipped. A similar scenario is held for review. If every topic is in cooldown, use the configured fallback.</p>
+                    <h3>Difficulty mix</h3>
+                    <div className="pm-dc-mix">{numeric('beginner','Beginner (%)',100)}{numeric('intermediate','Intermediate (%)',100)}{numeric('advanced','Advanced (%)',100)}</div>
+                    <p className={total===100?'pm-dc-muted':'pm-admin-error'} aria-live="polite">Total: {total}%{total!==100?' · Must equal 100%.':''}</p>
+                    <TextField name="tone" title="Language and tone" area value={form.data.tone} onChange={v=>form.setData('tone',v)} error={form.errors.tone}/>
+                    <TextField name="guidance" title="Scenario guidance" area value={form.data.guidance} onChange={v=>form.setData('guidance',v)} error={form.errors.guidance}/>
+                    <div className="pm-dc-form-end"><Button primary type="submit" disabled={form.processing||busy||total!==100}>{form.processing?'Saving…':'Save content rules'}</Button></div>
+                </form>
+            </Panel>
+            <div className="pm-dc-stack pm-dc-template-rail">
+                <Panel title="Generation template">
+                    <form className="pm-dc-form" onSubmit={e=>{e.preventDefault();template.put(`${base}/settings`,{preserveScroll:true,...fail});}}>
+                        <p className="pm-dc-muted">Set the AI instructions for each required field. Topic and difficulty follow your content rules.</p>
+                        <TextField name="tags" title="Approved tags · comma-separated" area rows={2} value={template.data.tags} onChange={v=>template.setData('tags',v)} error={template.errors.tags}/>
+                        <div className="pm-dc-template-grid">{fields.map(([key,title])=><TextField key={key} name={`template-${key}`} title={title} area rows={3} value={template.data[key]} onChange={v=>template.setData(key,v)} error={template.errors[key]}/>)}</div>
+                        <div className="pm-dc-form-end pm-dc-actions pm-dc-actions-end"><Button primary type="submit" disabled={template.processing||busy}>{template.processing?'Saving…':'Save template'}</Button><Button disabled={busy||template.processing||template.isDirty||form.processing||form.isDirty} onClick={onTest}>{busy?'Queuing…':'Test generation'}</Button></div>
+                        {(template.isDirty||form.isDirty)&&<p className="pm-dc-muted">Save your changes before testing generation.</p>}
+                        <p className="pm-dc-muted">Test generation creates an unpublished draft. If all topics are cooling down, it previews one without using a publication slot.</p>
+                    </form>
+                </Panel>
+            </div>
+        </div>
+    </>;
+}
+function AiSetup({rules,settings,connection,timeout,fail}:{rules:Rules;settings:Settings;connection?:WorkspaceConnection;timeout?:number;fail:RequestFailure}) {
+    const form=useForm({tab:'ai',timeout:rules.timeout??timeout??25,retries:rules.retries,fallback:rules.fallback,notify:rules.notify,auto_review:settings.auto_review,max_reviews_per_user_daily:settings.max_reviews_per_user_daily});
+    const [simulation,setSimulation]=useState(false);
+    return <>
+        <SectionHeading title="AI & fallback" description="Configure the provider, test failure handling and decide what happens if a draft cannot be generated." action={<Link className="pm-admin-button" href={`${base}?section=challenges&status=backup`}>Open backup pool</Link>}/>
+        <div className="pm-dc-stack">
+            <ConnectionPanel inline feature="daily-challenge" connection={connection??{model:null,configured:false,connected:false,checked_at:null,message:"No saved connection",code:"PROVIDER_NOT_CONFIGURED"}}>
+                <h3 className="pm-dc-form-end">Generation and fallback settings</h3>
+                <form className="pm-dc-form" onSubmit={e=>{e.preventDefault();form.put(`${base}/settings`,{preserveScroll:true,...fail});}}>
+                    <div className="pm-admin-field-grid">
+                        <TextField name="timeout" title="Timeout (seconds)" type="number" min={8} max={45} value={form.data.timeout} onChange={v=>form.setData('timeout',Number(v))} error={form.errors.timeout}/>
+                        <TextField name="retries" title="Retries" type="number" min={0} max={5} value={form.data.retries} onChange={v=>form.setData('retries',Number(v))} error={form.errors.retries}/>
+                        <AdminChoice id="fallback" label="When retries are exhausted" value={form.data.fallback} options={choices([['backup','Use approved backup'],['hold','Hold publication']])} onChange={v=>form.setData('fallback',v)} error={form.errors.fallback}/>
+                        <AdminChoice id="notify" label="Notify" value={form.data.notify} options={choices([['Editorial team','Editorial team'],['Disabled','Disabled']])} onChange={v=>form.setData('notify',v)} error={form.errors.notify}/>
+                    </div>
+                    <div className="pm-dc-actions">
+                        <Button primary type="submit" disabled={form.processing}>{form.processing?'Saving…':'Save configuration'}</Button>
+                        <Button onClick={()=>setSimulation(v=>!v)}>Simulate timeout</Button>
+                    </div>
+                    {simulation&&<p role="status" className="pm-admin-notice">Simulation only: an uncertain provider response is held for reconciliation. No live request or publication was made.</p>}
+                    <details open={form.errors.max_reviews_per_user_daily?true:undefined}>
+                        <summary>Answer evaluation</summary>
+                        <CheckField checked={form.data.auto_review} onChange={v=>form.setData('auto_review',v)}>Automatically evaluate submitted responses</CheckField>
+                        <p className="pm-dc-muted">Automatic answer reviews require enabled Daily Challenge automation and a configured review connection.</p>
+                        <TextField name="review_limit" title="Maximum automatic reviews per member per day" type="number" min={1} max={50} value={form.data.max_reviews_per_user_daily} onChange={v=>form.setData('max_reviews_per_user_daily',Number(v))} error={form.errors.max_reviews_per_user_daily}/>
+                    </details>
+                </form>
+            </ConnectionPanel>
 
-export default function DailyChallenge({ settings, readiness, recent, drafts, generationOptions, connection, today, generationNotice, retryableErrors }: Props) {
-    const form = useForm({
-        enabled: Boolean(settings.enabled),
-        auto_publish: Boolean(settings.enabled),
-        auto_review: Boolean(settings.auto_review),
-        publish_time: settings.publish_time,
-        expiry_hours: Number(settings.expiry_hours),
-        max_reviews_per_user_daily: Number(settings.max_reviews_per_user_daily),
-        generation_title_hint: settings.generation_title_hint ?? '',
-        generation_domains: settings.generation_domains ?? [],
-        generation_topics: settings.generation_topics ?? [],
-        generation_difficulty: settings.generation_difficulty ?? '',
-        generation_approach: settings.generation_approach ?? '',
-        generation_notes: settings.generation_notes ?? '',
-        reason: 'Administrator updated Daily Challenge AI settings',
-    });
-    const generation = useForm({
-        date: today,
-        exact_title: '',
-    });
-    const [saved, setSaved] = useState(false);
-    const [rowBusy, setRowBusy] = useState<string | null>(null);
-    const [rowError, setRowError] = useState('');
-    const [refreshing, setRefreshing] = useState(false);
-    const draftDialog = useRef<HTMLDialogElement>(null);
-    const next = new Date();
-    const dhaka = next.toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    let publish = new Date(`${dhaka}T${form.data.publish_time}:00+06:00`);
-    if (publish <= next) publish = new Date(publish.getTime() + 86400000);
-    const expiry = new Date(publish.getTime() + form.data.expiry_hours * 3600000);
-    const times = choices(Array.from({length:96}, (_,i) => `${String(Math.floor(i/4)).padStart(2,'0')}:${String(i%4*15).padStart(2,'0')}`), v => new Date(`2000-01-01T${v}:00Z`).toLocaleTimeString('en-US',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'}));
-    if (!times.some(t => t.value === form.data.publish_time)) times.push({value:form.data.publish_time,label:form.data.publish_time});
-    const err = (key: string) => Object.entries(form.errors).find(([name]) => name === key || name.startsWith(`${key}.`))?.[1];
-    const archived = (draft: Draft) => slotDate(draft) < today || Boolean(draft.publication_at && utc(draft.publication_at).getTime() + Number(settings.expiry_hours) * 3600000 <= Date.now());
-    const activeDrafts = drafts.filter(draft => !archived(draft));
-    const pastDrafts = drafts.filter(archived);
-    const tomorrow = new Date(`${today}T00:00:00Z`);
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    const availableDates = [today, tomorrow.toISOString().slice(0, 10)].filter(date => new Date(`${date}T${settings.publish_time.slice(0, 5)}:00+06:00`).getTime() + Number(settings.expiry_hours) * 3600000 > Date.now()).filter(date => !drafts.some(draft => slotDate(draft) === date) && !recent.some(item => item.daily_slot === date));
-    const canPublish = Boolean(settings.enabled) && Boolean(settings.auto_publish) && readiness.gateway && readiness.editorial;
-    const canGenerate = canPublish && readiness.separate_key && readiness.moderation_key && readiness.generation_feature && readiness.pricing && readiness.global_budget && readiness.editorial_budget;
-    const actionBusy = form.isDirty || rowBusy !== null || generation.processing;
-    const actionsDisabled = !canGenerate || actionBusy;
-    const publicationDisabled = !canPublish || actionBusy;
-    const perform = (key: string, path: string, data: Record<string, string | boolean>) => {
-        if (path.endsWith('/publish') ? publicationDisabled : actionsDisabled) return;
-        setRowError('');
-        router.post(path, data, { preserveScroll: true, onStart: () => setRowBusy(key), onFinish: () => setRowBusy(null), onError: errors => setRowError(Object.values(errors).join(' · ')) });
-    };
-    const retry = (draft: Draft) => perform(draft.slot_key, '/admin/ai/daily-challenge/generate', { date: slotDate(draft), archive_recovery: archived(draft) });
-    const refresh = () => router.reload({ only: ['readiness', 'recent', 'drafts', 'connection', 'today', 'generationNotice'], onStart: () => setRefreshing(true), onFinish: () => setRefreshing(false) });
-    const renderDraft = (draft: Draft) => {
-        const isArchive = archived(draft);
-        const state = draftStatus(draft, isArchive, canPublish);
-        const busy = rowBusy === draft.slot_key;
-        const safeRetry = draft.status === 'failed' && draft.request_status === 'failed' && retryableErrors.includes(draft.error_code ?? '') && draft.generation_attempts < 6;
-        const due = Boolean(draft.has_payload) && readyStatuses.includes(draft.status) && (!draft.request_status || draft.request_status === 'completed') && Boolean(draft.publication_at && utc(draft.publication_at).getTime() <= Date.now());
-        const item = recent.find(challenge => challenge.daily_slot === slotDate(draft));
-        return <tr key={draft.id}>
-            <td><strong>{slotDate(draft)}</strong>{draft.generation_attempts > 0 && <small>{draft.generation_attempts} {draft.generation_attempts === 1 ? 'attempt' : 'attempts'}</small>}</td>
-            <td><span className={`pm-daily-state is-${state.tone}`}>{state.label}</span>{Boolean(draft.archive_recovery) && draft.status !== 'published' && <small>Archive recovery</small>}</td>
-            <td>{dateLabel(draft.publication_at)}</td>
-            <td>{draft.error_code ? <span className="pm-daily-error-code">{draft.error_code.replaceAll('_', ' ').toLowerCase()}</span> : '—'}</td>
-            <td><div className="pm-daily-row-actions">
-                {item ? <Link className="pm-admin-button" href={`/scenarios/${encodeURIComponent(item.slug)}`}>View challenge</Link>
-                    : safeRetry ? <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={actionsDisabled} onClick={() => retry(draft)}><RefreshCw size={15}/>{busy ? 'Queueing…' : isArchive ? 'Retry to archive' : 'Retry generation'}</button>
-                    : due ? <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={publicationDisabled} onClick={() => perform(draft.slot_key, `/admin/ai/daily-challenge/drafts/${draft.id}/publish`, {})}>{busy ? 'Publishing…' : isArchive ? 'Publish to archive' : 'Publish now'}</button>
-                    : draft.status === 'failed' || draft.request_status === 'provider_status_unknown' ? <small>{draft.generation_attempts >= 6 ? 'Retry limit reached' : 'Check AI request history'}</small> : <span>—</span>}
-            </div></td>
-        </tr>;
-    };
-    const tableHead = <thead><tr><th>Date</th><th>Status</th><th>Scheduled (Dhaka)</th><th>Last error</th><th>Action</th></tr></thead>;
-    const checks: { label: string; value: boolean }[] = [
-        { label: 'Central AI gateway enabled', value: readiness.gateway },
-        { label: 'AI editorial scheduler enabled', value: readiness.editorial },
-        { label: 'Daily Challenge generation credential configured', value: readiness.separate_key },
-        { label: 'Post Check moderation credential configured', value: readiness.moderation_key },
-        { label: 'GPT-5-nano generation feature and prompt ready', value: readiness.generation_feature },
-        { label: 'GPT-5-nano evaluation feature and prompt ready', value: readiness.review_feature },
-        { label: 'Model pricing configured', value: readiness.pricing },
-        { label: 'Global AI budget configured', value: readiness.global_budget },
-        { label: 'Editorial generation budget configured', value: readiness.editorial_budget },
-    ];
-    return <AdminLayout title="Daily Challenge AI" subtitle="Configure daily scenario generation, publication and answer evaluation." active="/admin/ai/daily-challenge" headingAction={<Actions form="daily-ai-settings" processing={form.processing}><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={() => draftDialog.current?.showModal()}>Generate Daily Challenge</button></Actions>}>
-        <Head title="Daily Challenge AI | PM Circle" />
-        <div className="pm-career-settings pm-feature-settings pm-daily-settings">
-        <form id="daily-ai-settings" onSubmit={e => { e.preventDefault(); setSaved(false); form.put('/admin/ai/daily-challenge', {preserveScroll:true,onSuccess:()=>setSaved(true)}); }}>
-        <Notices saved={saved} errors={form.errors}/>
-        <div className="pm-career-settings-grid">
-        <div className="pm-career-settings-column">
-            <Panel title="Automatic generation & publication">
-                <CheckField checked={form.data.enabled} onChange={v => { form.setData(data => ({...data, enabled:v, auto_publish:v, auto_review:v && data.auto_review})); }}><strong>Enable Daily Challenge AI</strong><small>Automatically generate and publish one scenario challenge per day.</small></CheckField>
-                <AdminChoice id="daily-time" label="Publication time" value={form.data.publish_time} options={times} onChange={v=>form.setData('publish_time',v)} error={err('publish_time')}/>
-                <FixedChoice id="daily-timezone" label="Time zone" value="Asia/Dhaka"/>
-                <AdminChoice id="daily-expiry" label="Challenge open duration" value={String(form.data.expiry_hours)} options={choices(Array.from({length:168},(_,i)=>i+1),v=>`${v} hours`)} onChange={v=>form.setData('expiry_hours',Number(v))} error={err('expiry_hours')}/>
-                <FixedChoice id="daily-publication" label="Publishing mode" value="Automatic publication"/>
-                {Boolean(settings.enabled) && !Boolean(settings.auto_publish) && <p className="pm-admin-hint">Save settings to activate automatic publication.</p>}
-            </Panel>
-            <Panel title="Scenario generation guidance" action={<Link href="/admin/master-data?category=daily_challenge_domain">Manage choices <ExternalLink size={15}/></Link>}>
-                <Field id="daily-title" label="Scenario title guidance" error={err('generation_title_hint')}><input id="daily-title" placeholder="e.g. Real-world project management scenarios" maxLength={180} value={form.data.generation_title_hint} onChange={e=>form.setData('generation_title_hint',e.target.value)}/></Field>
-                <AdminMultiChoice inlineList id="daily-domains" label="Domains" options={generationOptions.daily_challenge_domain} value={form.data.generation_domains} maxSelections={5} onChange={v=>form.setData('generation_domains',v)} error={err('generation_domains')}/>
-                <AdminMultiChoice inlineList searchable id="daily-topics" label="Topics" options={generationOptions.daily_challenge_topic} value={form.data.generation_topics} maxSelections={8} onChange={v=>form.setData('generation_topics',v)} error={err('generation_topics')}/>
-                <AdminChoice id="daily-difficulty" label="Difficulty" value={form.data.generation_difficulty} options={generationOptions.daily_challenge_difficulty} onChange={v=>form.setData('generation_difficulty',v)} clearable placeholder="Let AI choose" error={err('generation_difficulty')}/>
-                <AdminChoice id="daily-approach" label="Delivery approach" value={form.data.generation_approach} options={generationOptions.daily_challenge_approach} onChange={v=>form.setData('generation_approach',v)} clearable placeholder="Let AI choose" error={err('generation_approach')}/>
-                <Field id="daily-guidance" label="Additional guidance" error={err('generation_notes')}><textarea id="daily-guidance" rows={5} maxLength={500} placeholder="Add any specific instructions, context or focus areas for scenario generation (optional)." value={form.data.generation_notes} onChange={e=>form.setData('generation_notes',e.target.value)}/></Field><details><summary>Audit reason</summary><Field id="daily-reason" label="Change reason" error={err('reason')}><input id="daily-reason" required minLength={8} maxLength={500} value={form.data.reason} onChange={e=>form.setData('reason',e.target.value)}/></Field></details>
-            </Panel>
         </div>
-        <div className="pm-career-settings-column">
-            <ConnectionPanel feature="daily-challenge" connection={connection} detail="AI Workspace routing"/>
-            <Panel title="Answer evaluation"><CheckField checked={form.data.auto_review} onChange={form.data.enabled?v=>form.setData('auto_review',v):undefined}><strong>Automatically evaluate submitted responses</strong><small>Use AI to review responses and provide a score with feedback.</small></CheckField>
-                <AdminChoice id="daily-review-limit" label="Max automatic reviews per member per day" value={String(form.data.max_reviews_per_user_daily)} options={choices(Array.from({length:50},(_,i)=>i+1))} onChange={v=>form.setData('max_reviews_per_user_daily',Number(v))} error={err('max_reviews_per_user_daily')}/>
-                <FixedChoice id="daily-score" label="Score" value="Out of 10"/>
-                <p className="pm-feature-info"><Info size={16}/> Replies remain community-only and are not published publicly.</p>
-            </Panel>
-            <Panel title="Publishing preview"><Preview><PreviewRow icon={<CalendarDays/>} label="Next publication" value={form.data.enabled?dateLabel(Number.isNaN(publish.getTime())?null:publish.toISOString()):'Disabled'}/><PreviewRow icon={<CalendarDays/>} label="Expiry (challenge closes)" value={form.data.enabled?dateLabel(Number.isNaN(expiry.getTime())?null:expiry.toISOString()):'—'}/><PreviewRow icon={<Clock3/>} label="Bangladesh time"/></Preview></Panel>
-            <Panel title="Integration readiness"><Preview><PreviewRow icon={<Layers/>} label="AI gateway" value={<span className={readiness.gateway?'pm-feature-ready':''}>{readiness.gateway?'Ready':'Not configured'}</span>}/><PreviewRow icon={<CalendarDays/>} label="Editorial scheduler" value={readiness.editorial?'Configured':'Not configured'}/><PreviewRow icon={<SlidersHorizontal/>} label="Feature prompts and budgets" value={checks.every(c=>c.value)?'Configured':'Not configured'}/></Preview><details><summary>Readiness details</summary>{checks.map(c=><p key={c.label}>{c.label}: {c.value?'Ready':'Not configured'}</p>)}</details></Panel>
-        </div>
-        </div>
-        </form>
-        <dialog ref={draftDialog} className="pm-career-settings-dialog"><div className="pm-career-settings-dialog-head"><h2>Generate Daily Challenge</h2><button type="button" className="pm-admin-button" onClick={() => draftDialog.current?.close()} aria-label="Close"><X size={16}/></button></div><p>Choose a date using saved guidance. Validated content publishes automatically. Use the status table to retry failed dates.</p>{actionsDisabled && <p className="pm-admin-hint">Save settings and complete AI integration before generating a challenge.</p>}
-            <form className="pm-ai-daily-generate" onSubmit={e => { e.preventDefault(); generation.post('/admin/ai/daily-challenge/generate', { preserveScroll: true, onSuccess: () => { draftDialog.current?.close(); document.getElementById('daily-generation-status')?.scrollIntoView({block: 'start', behavior: 'smooth'}); } }); }}>
-                <label className="pm-admin-field"><span>Publication date (Dhaka)</span><input type="date" min={today} required value={generation.data.date} onChange={e => generation.setData('date', e.target.value)}/></label>
-                <label className="pm-admin-field"><span>Exact title for this date (optional)</span>
-                    <input maxLength={180} minLength={5} placeholder="Leave empty for an original AI title"
-                        value={generation.data.exact_title} onChange={e => generation.setData('exact_title', e.target.value)}/>
-                    {generation.errors.exact_title && <small className="pm-error">{generation.errors.exact_title}</small>}
-                </label>
-                <button className="pm-admin-button pm-admin-button-primary" disabled={actionsDisabled} type="submit">{generation.processing ? 'Queueing…' : 'Generate challenge'}</button>
-                {generation.errors.date && <p className="pm-error" role="alert">{generation.errors.date}</p>}
-            </form>
-            </dialog>
-        <div id="daily-generation-status"><Panel title="Generation status" action={<button className="pm-admin-button" type="button" disabled={refreshing || rowBusy !== null} onClick={refresh}><RefreshCw size={15}/> {refreshing ? 'Refreshing…' : 'Refresh status'}</button>}>
-            <p className="pm-admin-hint">Challenges are generated automatically and published when due. No manual approval is required.</p>
-            {!canGenerate && <p className="pm-feature-info"><AlertCircle size={16}/> New generation is unavailable. {canPublish ? 'Check the AI integration and readiness details. Validated content can still publish.' : 'Enable automatic generation and publication first.'}</p>}
-            {form.isDirty && <p className="pm-admin-hint">Save your settings to use the latest generation guidance.</p>}
-            {generationNotice && !rowError && <p role="status" className="pm-admin-notice pm-admin-notice-success">{generationNotice}</p>}
-            {rowError && <p role="alert" className="pm-admin-notice pm-admin-notice-error">{rowError}</p>}
-            <div className="pm-ai-daily-table-wrap"><table>{tableHead}<tbody>
-                {activeDrafts.map(renderDraft)}
-                {availableDates.map(date => <tr key={date}><td><strong>{date}</strong></td><td><span className="pm-daily-state is-neutral">Not generated</span></td><td>{date} · {settings.publish_time}</td><td>—</td><td><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={actionsDisabled} onClick={() => perform(`daily-scenario:${date}`, '/admin/ai/daily-challenge/generate', { date })}><Sparkles size={15}/>{rowBusy === `daily-scenario:${date}` ? 'Queueing…' : 'Generate'}</button></td></tr>)}
-                {!activeDrafts.length && !availableDates.length && <tr><td colSpan={5}>No active generation requests.</td></tr>}
-            </tbody></table></div>
-            {pastDrafts.length > 0 && <details className="pm-daily-history" open={pastDrafts.some(draft => draft.status === 'failed' || readyStatuses.includes(draft.status))}><summary>Previous dates and failure history ({pastDrafts.length})</summary><p className="pm-admin-hint">Recover failed dates or publish existing content to the closed archive. Published challenges and member responses are never overwritten.</p><div className="pm-ai-daily-table-wrap"><table>{tableHead}<tbody>{pastDrafts.map(renderDraft)}</tbody></table></div></details>}
-        </Panel></div>
-        <details className="pm-admin-panel pm-feature-details"><summary>Published challenges and expiry</summary>
-            <div className="pm-ai-daily-heading"><div><h2>Published challenges and expiry</h2><p>Change the exact expiry of an individual challenge. Past or reached expiry closes discussions without removing responses or assessments.</p></div><Clock3 size={22}/></div>
-            {recent.length === 0 ? <p className="pm-admin-hint">No AI-published daily challenges yet.</p> :
-                <div className="pm-ai-daily-challenges">{recent.map(item => <article key={item.id} className="pm-ai-daily-challenge-row">
-                    <div className="pm-ai-daily-challenge-meta"><div><strong>{item.daily_slot} · {item.title}</strong><small>{item.status} · Published: {dateLabel(item.published_at)} · Expires: {dateLabel(item.expires_at)}</small></div>
-                        <Link href={`/scenarios/${encodeURIComponent(item.slug)}`} target="_blank">View challenge</Link></div>
-                    <ExpiryEditor item={item} />
-                </article>)}</div>}
-            <button className="pm-admin-button" type="button" onClick={() => router.reload({ only: ['settings', 'readiness', 'recent', 'drafts', 'generationOptions', 'connection'] })}><RefreshCw size={15}/> Refresh status</button>
-        </details>
-        </div>
-    </AdminLayout>;
+    </>;
+}
+function History({runs,audit,publications}:{runs?:Page<Run>;audit?:Page<Audit>;publications?:Props['publications']}) {
+    return <>
+        <SectionHeading title="Run history" description="Inspect generation, release outcomes and admin decisions."/>
+        <Panel title="Generation and publication">
+            <h3>Generation runs</h3>
+            {runs?.data.length?runs.data.map(r=><div className="pm-dc-history-row pm-dc-history-flex" key={r.id}><div><strong>{r.subject_type==='feature_connection_test'?'Connection test':r.slot_key?.startsWith('daily-backup:')?'Backup / test generation':`Scheduled generation · ${r.slot_key??'—'}`}</strong><p className="pm-dc-muted">{stamp(r.updated_at)}{r.error_code?` · ${r.error_code}`:''}{r.request_status?` · ${r.request_status}`:''}</p></div><Pill value={r.status}/></div>):<p>No generation runs on this page.</p>}
+            <Pager page={runs} name="Generation runs"/>
+            <h3 className="pm-dc-form-end">Publication history</h3>
+            {publications?.data.length?publications.data.map(r=><div className="pm-dc-history-row pm-dc-history-flex" key={`publication-${r.id}`}><div><strong>Scheduled publication · {r.title}</strong><p className="pm-dc-muted">{stamp(r.published_at)}</p></div><Pill value={r.status}/></div>):<p>No publications on this page.</p>}
+            <Pager page={publications} name="Publication history"/>
+        </Panel>
+        <Panel title="Admin audit trail">
+            {audit?.data.length?audit.data.map(a=><div className="pm-dc-history-row" key={a.id}><strong>{a.reason}</strong><p className="pm-dc-muted">{stamp(a.created_at)} · {a.name??'System'} · {a.action}</p></div>):<p>No admin decisions on this page.</p>}
+            <Pager page={audit} name="Admin audit trail"/>
+        </Panel>
+    </>;
+}
+export default function DailyChallenge(props:Props) {
+ const {section,tab,settings,rules,today,notice}=props;
+ const [dialogOpen,setDialogOpen]=useState(false);
+ const [busy,setBusy]=useState(false);const actionLock=useRef(false);const [error,setError]=useState('');const [selected,setSelected]=useState<Draft|null>(null);const [published,setPublished]=useState<Published|null>(null);const [content,setContent]=useState<Content>(blank);const [savedContent,setSavedContent]=useState('');const [date,setDate]=useState(today);const [expiry,setExpiry]=useState('');const dialog=useRef<HTMLDialogElement>(null);
+ const title=section==='setup'?'Setup':'Challenges';const description=section==='setup'?'Manage how challenges are generated, reviewed and published.':'Edit drafts, review generated content and maintain a backup pool.';
+ // Link navigation and pagination use Inertia's global event; scope this listener to this page.
+ useEffect(()=>router.on('httpException',event=>{if(event.detail.response.status===429){event.preventDefault();setError(requestFailureMessage(event.detail.response));}}),[]);
+ const fail:RequestFailure={onBefore:()=>setError(''),onHttpException:response=>{setError(requestFailureMessage(response));return false;},onNetworkError:()=>{setError('Connection failed. Please try again.');return false;}};
+ const perform=(method:'post'|'put',url:string,data:Record<string,any>={},close=false)=>{if(actionLock.current)return;actionLock.current=true;setError('');setBusy(true);router.visit(url,{method,data,preserveScroll:true,...fail,onError:e=>setError(Object.values(e).join(' · ')),onFinish:()=>{actionLock.current=false;setBusy(false);},onSuccess:()=>{if(close)dialog.current?.close();}});};
+ const create=(mode:'manual'|'test')=>perform('post',`${base}/drafts`,{mode,key:typeof crypto.randomUUID==='function'?crypto.randomUUID(): '10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(Number(c)^crypto.getRandomValues(new Uint8Array(1))[0]&15>>Number(c)/4).toString(16))});
+ const edit=async (row:Draft)=>{if(busy)return;setError('');setBusy(true);try{const r=await fetch(`${base}/drafts/${row.id}`,{headers:{Accept:'application/json'},credentials:'same-origin'});if(r.status===429)throw new Error(`Too many requests. Retry in ${retryAfterSeconds(r.headers.get('Retry-After'))} seconds.`);if(!r.ok)throw new Error('Unable to open draft.');const result=await r.json();setSelected({...row,status:result.status,has_payload:!!result.content});setPublished(null);setContent(result.content??blank());setSavedContent(result.content?JSON.stringify(result.content):'');setDate(today);setDialogOpen(true);dialog.current?.showModal();}catch(e){setError(e instanceof Error?e.message:'Unable to open draft.');}finally{setBusy(false);}};
+ const editPublished=(row:Published)=>{setError('');setSelected(null);setPublished(row);setExpiry(row.expires_at?new Date(new Date(row.expires_at.replace(' ','T')+(/Z$|[+-]\d\d:\d\d$/.test(row.expires_at)?'':'Z')).getTime()+21600000).toISOString().slice(0,16):'');setDialogOpen(true);dialog.current?.showModal();};
+ const saveDraft=(approve:boolean)=>{if(!selected)return;perform('put',`${base}/drafts/${selected.id}`,{approve,content:{...content,known_facts:content.known_facts.map(s=>s.trim()).filter(Boolean),topics:content.topics.map(s=>s.trim()).filter(Boolean)}},true);};
+ const contentField=(key:'title'|'summary'|'situation'|'learner_prompt'|'focus',title:string,area=false)=><TextField name={`edit-${key}`} title={title} area={area} value={content[key]} onChange={v=>setContent({...content,[key]:v})}/>;
+ return <AdminLayout title={title} subtitle={description} active={base} selectedDailySection={section} breadcrumb={['PMWaypoint','Administration','Daily Challenge',title]} headingAction={section==='challenges'?<div className="pm-dc-heading-actions"><Button disabled={busy} onClick={()=>create('manual')}>New draft</Button><Button primary disabled={busy} onClick={()=>create('test')}>Generate test draft</Button></div>:undefined}><div className="pm-dc-main">{notice&&!error&&<p className="pm-admin-notice pm-admin-notice-success" role="status">{notice}</p>}{error&&!dialogOpen&&<p className="pm-admin-notice pm-admin-notice-error" role="alert">{error}</p>}
+ {section==='setup'&&<><nav className="pm-dc-tabs" aria-label="Setup sections">{tabs.map(t=><Link key={t.key} href={`${base}?section=setup&tab=${t.key}`} aria-current={tab===t.key?'page':undefined} className={tab===t.key?'is-active':''}>{t.title}</Link>)}</nav>{tab==='schedule'?<Schedule key="schedule" settings={settings} today={today} fail={fail}/>:tab==='content'?<Topics key="content" rules={rules} onTest={()=>create('test')} busy={busy} fail={fail}/>:tab==='ai'?<AiSetup key="ai" rules={rules} settings={settings} connection={props.connection} timeout={props.timeout} fail={fail}/>:<History runs={props.runs} audit={props.audit} publications={props.publications}/>}</>}
+ {section==='challenges'&&<section className="pm-admin-panel pm-dc-table-panel"><div className="pm-dc-filter-toolbar"><AdminChoice id="status" label="Status" value={props.status??'all'} options={choices([['all','All statuses'],['draft','All drafts'],['pending_approval','Pending approval'],['approved','Approved'],['published','Published'],['closed','Closed'],['queued','Queued'],['failed','Failed'],['backup','Backup pool']])} onChange={v=>router.get(base,{section:'challenges',status:v},{preserveScroll:true,...fail})}/><div className="pm-dc-actions pm-dc-actions-end"><Link className="pm-admin-button" href={`${base}?section=challenges&status=pending_approval`} aria-current={props.status==='pending_approval'?'page':undefined}>Pending approval</Link></div></div>{!settings.auto_publish&&<span className="pm-dc-muted">Review generated drafts before scheduled publication.</span>}<div className="pm-ai-daily-table-wrap"><table><thead><tr>{['Challenge','Topic','Level','Status','Actions'].map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{props.drafts?.data.map(row=><tr key={`d${row.id}`}><td><strong>{row.title}</strong><small>{fmt(row.publication_at??row.created_at)}</small></td><td>{row.topic}</td><td><Pill value={row.difficulty}/></td><td><Pill value={row.status==='pending_review'&&!row.has_payload?'Draft':row.status==='scheduled'&&!settings.auto_publish?'pending_approval':row.status}/></td><td><Button disabled={busy} onClick={()=>edit(row)}>{row.has_payload&&(row.status==='pending_review'||(row.status==='scheduled'&&!settings.auto_publish))?'Review':'Edit'}</Button></td></tr>)}{props.published?.data.map(row=><tr key={`p${row.id}`}><td><strong>{row.title}</strong><small>{fmt(row.daily_slot)}</small></td><td>{row.focus}</td><td><Pill value={row.difficulty}/></td><td><Pill value={row.status}/></td><td><Button disabled={busy} onClick={()=>editPublished(row)}>Edit</Button></td></tr>)}{!props.drafts?.data.length&&!props.published?.data.length&&<tr><td colSpan={5}>No challenges match this status.</td></tr>}</tbody></table></div><div className="pm-dc-actions"><Pager page={props.drafts} name="Drafts"/><Pager page={props.published} name="Published challenges"/><Button disabled={busy} onClick={()=>router.reload(fail)}>Refresh</Button><Button onClick={()=>{setSelected(null);setPublished(null);setDate(today);setError('');setDialogOpen(true);dialog.current?.showModal();}}>Generate for date</Button></div></section>}
+ <dialog ref={dialog} className="pm-career-settings-dialog pm-dc-editor" onClose={()=>{setDialogOpen(false);setSelected(null);setPublished(null);setError('');}}><div className="pm-career-settings-dialog-head"><h2>{published?'Edit published challenge':selected?'Review / edit draft':'Generate Daily Challenge'}</h2><Button disabled={busy} onClick={()=>dialog.current?.close()}>Close</Button></div>{error&&<p className="pm-admin-notice pm-admin-notice-error" role="alert">{error}</p>}{published?<form className="pm-dc-form" onSubmit={e=>{e.preventDefault();if(expiry)perform('put',`${legacy}/${published.id}/expires`,{expires_at:`${expiry}:00+06:00`,reason:'Administrator adjusted challenge expiration'},true);}}><strong>{published.title}</strong><Link href={`/scenarios/${published.slug}`}>View challenge</Link><TextField name="expiry" title="Expires (Dhaka time)" type="datetime-local" value={expiry} onChange={setExpiry}/><Button primary type="submit" disabled={busy||!expiry}>Update expiry</Button></form>:selected?<div className="pm-dc-form">{['pending_review','scheduled','approved'].includes(selected.status)?<>{contentField('title','Title')}{contentField('focus','Topic')}<AdminChoice id="edit-level" portalContainer={dialog.current} label="Difficulty" value={content.difficulty} options={choices([['Beginner','Beginner'],['Intermediate','Intermediate'],['Advanced','Advanced'],...(!['Beginner','Intermediate','Advanced'].includes(content.difficulty)?[[content.difficulty,content.difficulty] as [string,string]]:[])])} onChange={v=>setContent({...content,difficulty:v})}/>{contentField('situation','Scenario description',true)}{contentField('learner_prompt','Decision question',true)}{contentField('summary','Key takeaway',true)}<TextField name="edit-facts" title="Key facts · one per line" area value={content.known_facts.join('\n')} onChange={v=>setContent({...content,known_facts:v.split('\n')})}/><TextField name="edit-tags" title="Tags · comma-separated" value={content.topics.join(',')} onChange={v=>setContent({...content,topics:v.split(',')})}/><h3>Assessment criteria (10 points total)</h3>{content.rubric_criteria.map((c,i)=><div key={i} className="pm-dc-criterion"><TextField name={`criterion-${i}`} title={`Criterion ${i+1}`} value={c.description} onChange={v=>setContent({...content,rubric_criteria:content.rubric_criteria.map((x,j)=>i===j?{...x,description:v}:x)})}/><TextField name={`points-${i}`} title="Points" type="number" min={1} max={10} value={c.max_points} onChange={v=>setContent({...content,rubric_criteria:content.rubric_criteria.map((x,j)=>i===j?{...x,max_points:Number(v)}:x)})}/><button type="button" className="pm-admin-button pm-dc-remove" aria-label={`Remove criterion ${i+1}`} title={`Remove criterion ${i+1}`} disabled={busy||content.rubric_criteria.length<=2} onClick={()=>setContent({...content,rubric_criteria:content.rubric_criteria.filter((_,j)=>i!==j)})}><Trash2 size={16} aria-hidden="true"/></button></div>)}<div className="pm-dc-actions"><Button onClick={()=>setContent({...content,rubric_criteria:[...content.rubric_criteria,{key:`criterion_${Date.now()}`,description:'',max_points:1}]})} disabled={busy||content.rubric_criteria.length>=5}><Plus size={16} aria-hidden="true"/> Add criterion</Button><span className="pm-dc-muted">Total: {content.rubric_criteria.reduce((sum,c)=>sum+c.max_points,0)} / 10</span></div>
+ <div className="pm-dc-actions pm-dc-actions-end pm-dc-form-end"><Button disabled={busy} onClick={()=>dialog.current?.close()}>Cancel</Button><Button disabled={busy||(selected.status==='approved'&&JSON.stringify(content)===savedContent)} onClick={()=>saveDraft(false)}>{selected.status==='approved'?'Save as draft':'Save draft'}</Button><Button primary disabled={busy||(selected.status==='approved'&&JSON.stringify(content)===savedContent)||content.rubric_criteria.reduce((sum,c)=>sum+c.max_points,0)!==10} onClick={()=>saveDraft(true)}>Save &amp; approve</Button></div>{selected.status==='approved'&&selected.slot_key.startsWith('daily-backup:')&&<><TextField name="assign-date" title="Assign publication date" type="date" value={date} onChange={setDate}/><Button disabled={busy||JSON.stringify(content)!==savedContent} onClick={()=>perform('post',`${base}/drafts/${selected.id}/assign`,{date},true)}>Schedule approved draft</Button></>}{selected.slot_key.startsWith('daily-scenario:')&&settings.enabled&&selected.publication_at&&Date.parse(selected.publication_at.replace(' ','T')+(/Z$|[+-]\d\d:\d\d$/.test(selected.publication_at)?'':'Z'))<=Date.now()&&(selected.status==='approved'||(selected.status==='scheduled'&&settings.auto_publish))&&<Button disabled={busy||JSON.stringify(content)!==savedContent} onClick={()=>perform('post',`${legacy}/drafts/${selected.id}/publish`,{},true)}>{selected.slot_key.slice(15)<today||Date.parse(selected.publication_at.replace(' ','T')+(/Z$|[+-]\d\d:\d\d$/.test(selected.publication_at)?'':'Z'))+settings.expiry_hours*3600000<=Date.now()?'Recover archive':'Publish now'}</Button>}</>:<><p>Current status: {label(selected.status)}</p>{selected.error_code&&<p className="pm-dc-muted">{selected.error_code}</p>}{selected.request_status==='provider_status_unknown'&&<p role="status">Provider outcome is uncertain. Reconcile the request before retrying.</p>}{selected.status==='failed'&&selected.slot_key.startsWith('daily-scenario:')&&selected.request_status==='failed'&&props.retryableErrors.includes(selected.error_code??'')&&selected.generation_attempts<6&&<Button disabled={busy} onClick={()=>perform('post',`${legacy}/generate`,{date:selected.slot_key.slice(15),archive_recovery:selected.slot_key.slice(15)<today||Boolean(selected.publication_at&&new Date(selected.publication_at.replace(' ','T')+(/Z$|[+-]\d\d:\d\d$/.test(selected.publication_at)?'':'Z')).getTime()+settings.expiry_hours*3600000<=Date.now())},true)}>Generate if failed</Button>}</>}</div>:<form className="pm-dc-form" onSubmit={e=>{e.preventDefault();perform('post',`${legacy}/generate`,{date},true);}}><TextField name="generate-date" title="Publication date (Dhaka)" type="date" value={date} onChange={setDate}/><Button primary disabled={busy} type="submit">Generate challenge</Button></form>}</dialog></div></AdminLayout>;
 }

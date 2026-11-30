@@ -1,4 +1,4 @@
-# PM Circle — Vite manifest isolation in Laravel feature tests
+# PMWaypoint — Vite manifest isolation in Laravel feature tests
 
 ## Reported failure
 

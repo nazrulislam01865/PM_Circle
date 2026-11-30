@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><body>
-<h1>PM Circle activity</h1>
+@include('mail.brand-logo')
+<h1>PMWaypoint activity</h1>
 @foreach ($items as $item)
 <p>{{ $item['message'] }} <a href="{{ $item['url'] }}">View activity</a></p>
 @endforeach

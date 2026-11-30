@@ -1,4 +1,4 @@
-# PM Circle — PMP Personal Dashboard and Exam Workflow
+# PMWaypoint — PMP Personal Dashboard and Exam Workflow
 
 Date: 2026-11-14 | Scope: PMP member workspace; payment/refills excluded.
 

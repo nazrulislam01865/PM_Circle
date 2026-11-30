@@ -20,7 +20,7 @@ final class CommunityComposerTest extends TestCase
             'community.engagement_stats_writes' => false,
             'community.engagement_write_gate' => false,
             'pm-ai.post_check_enabled' => false,
-            'pm-circle.email_verification_required' => true,
+            'pmwaypoint.email_verification_required' => true,
         ]);
     }
 

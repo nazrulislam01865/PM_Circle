@@ -9,7 +9,7 @@ export function LegalPage({ legalPage, document }: { legalPage: LegalPageData; d
     const titleId = document === 'terms' ? 'pm-terms-page-title' : 'pm-privacy-policy-title';
     const date = published_at ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${published_at.slice(0, 10)}T00:00:00Z`)) : null;
     return <PublicLayout siteLayout homePrototype guideLayout banner={{title: content.title, description: content.description, titleId}}>
-        <Head title={`${content.title} | PM Circle`}>
+        <Head title={`${content.title} | PMWaypoint`}>
             <meta name="description" content={content.meta_description}/>
         </Head>
         <div className={`pm-terms-page${document === 'privacy' ? ' pm-privacy-policy-page' : ''}`}>

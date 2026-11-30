@@ -39,7 +39,7 @@ const secondary: Record<MemberSection, MemberSecondaryLink[]> = {
 
 /** Match real Laravel paths rather than maintaining separate state on every page. */
 export function memberNavigationForUrl(url: string): MemberNavigationState {
-    const parsed = new URL(url, 'https://pm-circle.local');
+    const parsed = new URL(url, 'https://pmwaypoint.local');
     const path = parsed.pathname.replace(/\/$/, '') || '/';
     const query = parsed.searchParams;
     let section: MemberSection = 'home';

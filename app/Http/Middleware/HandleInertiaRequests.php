@@ -41,8 +41,9 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'profileResumeImportsVisible' => (bool) config('pm-circle.profile_resume_imports_visible', false),
-            'emailVerificationRequired' => config('pm-circle.email_verification_required'),
+            'branding' => \Inertia\Inertia::always(fn () => \App\Support\Admin\SiteBranding::load()),
+            'profileResumeImportsVisible' => (bool) config('pmwaypoint.profile_resume_imports_visible', false),
+            'emailVerificationRequired' => config('pmwaypoint.email_verification_required'),
             'siteNavigation' => fn () => $request->is('admin', 'admin/*') ? null : \App\Support\Admin\SiteNavigation::links(),
             'siteFooter' => fn () => $request->is('admin', 'admin/*') ? null : \App\Support\Exam\PmpPublicContent::load()['footer'],
             'reactionIcons' => fn () => $request->is('admin', 'admin/*') ? [] : \App\Support\Community\ReactionIconCatalog::urls(),

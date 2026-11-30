@@ -29,9 +29,10 @@ test('browse and PMP details reuse one homepage header, footer and guide rail', 
 });
 
 test('PMP sections, admin-controlled footer visibility and multiple sample questions remain in place', () => {
-    for (const component of ['PmpPublicHero','PmpPublicBenefits','PmpPublicSampleStudy','PmpPublicPlans','PmpPublicFaq','PmpPublicVideoStories','PmpPublicTestimonials']) {
+    for (const component of ['PmpPublicHero','PmpPublicBenefits','PmpPublicSampleStudy','PmpPublicFaq','PmpPublicVideoStories','PmpPublicTestimonials']) {
         assert.ok(detail.includes(`<${component}`), component);
     }
+    assert.doesNotMatch(detail, /<PmpPublicPlans|content\.sections\.plans/);
     assert.match(detail, /pmpFooterContent=\{content\.footer\}/);
     assert.doesNotMatch(detail, /hideFooter=\{!content\.sections\.footer\}/);
     assert.match(detail, /sampleQuestions=\{sampleQuestions\}/);
@@ -42,7 +43,7 @@ test('PMP sections, admin-controlled footer visibility and multiple sample quest
 });
 
 test('the prototype weight is preserved using the guide static face without changing global Inter', () => {
-    assert.match(read('PM_Circle_Design_Guidelines (1).html'), /static fonts, load 400, 600 and 700/);
+    assert.match(read('PMWaypoint_Design_Guidelines (1).html'), /static fonts, load 400, 600 and 700/);
     assert.match(tokens, /--pm-guide-weight-h1: 750;/);
     assert.match(tokens, /--pm-guide-static-h1-weight: var\(--bold\);/);
     assert.match(catalogCss, /\.pm-sim-banner h1\s*\{[^}]*font-weight: var\(--pm-guide-static-h1-weight\);/s);

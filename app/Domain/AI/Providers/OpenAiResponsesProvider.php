@@ -43,8 +43,18 @@ final class OpenAiResponsesProvider implements AiProvider
         if (! is_string($key) || $key === '') {
             throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
         }
-        $client = Http::withToken($key)->acceptJson()
-            ->timeout((int) config('pm-ai.timeout_seconds'));
+        $timeout = (int) config('pm-ai.timeout_seconds');
+        if ($feature === 'scenario_generate') {
+            // Editorial requests pin the configured timeout with the saved generation brief.
+            // Diagnostics and legacy queued requests still use the current setting.
+            $savedTimeout = $context['context']['editorial_brief']['timeout_seconds'] ?? null;
+            if ($savedTimeout === null) {
+                $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
+                $savedTimeout = \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['timeout'];
+            }
+            $timeout = min(45, max(8, (int) $savedTimeout));
+        }
+        $client = Http::withToken($key)->acceptJson()->timeout($timeout);
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
         }
@@ -91,7 +101,7 @@ final class OpenAiResponsesProvider implements AiProvider
             'model' => $model, 'instructions' => $instructions, 'input' => $input,
             'max_output_tokens' => $maxOutputTokens, 'store' => false,
             'text' => ['format' => [
-                'type' => 'json_schema', 'name' => 'pm_circle_structured_answer',
+                'type' => 'json_schema', 'name' => 'pmwaypoint_structured_answer',
                 'strict' => true, 'schema' => $schema,
             ]],
         ];

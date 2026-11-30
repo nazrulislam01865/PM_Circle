@@ -64,7 +64,7 @@ final class HomepageController extends Controller
                     ->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$content['scenario']['featured_id'] ?? 0])
                     ->latest('published_at')->limit(40)->get(['id', 'title'])->toArray() : [],
                 'members' => $homepage ? User::query()->where('status', 'active')->where('is_admin', false)
-                    ->when(config('pm-circle.email_verification_required'), fn ($q) => $q->whereNotNull('email_verified_at'))
+                    ->when(config('pmwaypoint.email_verification_required'), fn ($q) => $q->whereNotNull('email_verified_at'))
                     ->whereHas('profile', fn ($q) => $q->where('visibility', 'public'))
                     ->orderByRaw('CASE WHEN id IN (?, ?) THEN 0 ELSE 1 END', array_pad($content['members']['featured_ids'], 2, 0))
                     ->latest('id')->limit(40)->get(['id', 'name'])->toArray() : [],

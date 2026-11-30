@@ -2,7 +2,7 @@
 
 ## Scope and design reference
 
-Source: the supplied `Archive(2).zip`, discount popup screenshot, and `PM_Circle_Design_Guidelines (1)(7).html`.
+Source: the supplied `Archive(2).zip`, discount popup screenshot, and `PMWaypoint_Design_Guidelines (1)(7).html`.
 
 - The existing `PublicLayout` remains the shared page header, content, and footer owner.
 - A single `RewardOfferProvider` is mounted when the existing cached `homeOfferLabel` is available. The header **View offer**, homepage **See how it works**, and simulator catalog **See how it works** open that dialog.

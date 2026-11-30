@@ -16,7 +16,7 @@ final class PmpExamAdminManagementTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
     }
 
     private function admin(): User
@@ -234,7 +234,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $this->get('/admin/exam-simulator/pmp/questions/template')
             ->assertOk()
-            ->assertDownload('PM_Circle_PMP_Question_Bank.xlsx');
+            ->assertDownload('PMWaypoint_PMP_Question_Bank.xlsx');
 
         $template = resource_path('templates/pmp-question-import.xlsx');
         $this->assertFileExists($template);
@@ -243,7 +243,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->assertCount(1, $rows, 'The downloadable template must have no sample questions.');
         $this->assertSame(\App\Services\Exam\PmpQuestionContent::WORKBOOK_HEADERS, $rows[0]);
         $this->post('/admin/exam-simulator/pmp/questions/import', [
-            'file' => new UploadedFile($template, 'pm-circle-pmp-question-template.xlsx',
+            'file' => new UploadedFile($template, 'pmwaypoint-pmp-question-template.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasErrors('file');
         $this->assertSame(0, DB::table('pmp_exam_questions')->count());
@@ -251,7 +251,7 @@ final class PmpExamAdminManagementTest extends TestCase
         // Keep source test data separately; the admin download must remain blank.
         $original = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
         $this->post('/admin/exam-simulator/pmp/questions/import', [
-            'file' => new UploadedFile($original, 'pm-circle-pmp-questions.xlsx',
+            'file' => new UploadedFile($original, 'pmwaypoint-pmp-questions.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame(100, DB::table('pmp_exam_questions')->count());
@@ -360,7 +360,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $template = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
         $this->post('/admin/exam-simulator/pmp/questions/import', [
-            'file' => new UploadedFile($template, 'pm-circle-pmp-question-template.xlsx',
+            'file' => new UploadedFile($template, 'pmwaypoint-pmp-question-template.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertRedirect();
 
@@ -432,7 +432,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $template = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
         $this->post('/admin/exam-simulator/pmp/questions/import', [
-            'file' => new UploadedFile($template, 'PM_Circle_PMP_Question_Bank.xlsx',
+            'file' => new UploadedFile($template, 'PMWaypoint_PMP_Question_Bank.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasNoErrors()->assertRedirect();
 

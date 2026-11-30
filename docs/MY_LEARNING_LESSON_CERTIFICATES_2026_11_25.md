@@ -1,6 +1,6 @@
 # My Learning, lesson and certificates — November 25, 2026
 
-Source: Archive 3(3).zip; PM_Circle_Design_Guidelines (1)(7).html (byte-for-byte equal to the copy in the archive); three user-provided prototype screenshots.
+Source: Archive 3(3).zip; PMWaypoint_Design_Guidelines (1)(7).html (byte-for-byte equal to the copy in the archive); three user-provided prototype screenshots.
 
 ## Implementation
 

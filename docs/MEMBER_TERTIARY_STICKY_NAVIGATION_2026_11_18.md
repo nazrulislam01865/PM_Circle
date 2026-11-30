@@ -25,7 +25,7 @@ Full authenticated Laravel interaction tests and `npm run build` were not comple
 
 ## Deployment
 
-1. Copy the changed source files to the existing PM Circle project, preserving paths.
+1. Copy the changed source files to the existing PMWaypoint project, preserving paths.
 2. With compatible Node.js (22.18+), run `npm ci`, `npm run types:check`, `npm run build`.
 3. Run `php artisan optimize:clear` and refresh the browser (hard reload if necessary).
 4. Verify the three navigation bars while scrolling logged-in Scenario Library, Profile and PMP pages. The footer must remain below content. Also verify the public Scenario Library tabs.

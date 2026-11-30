@@ -215,7 +215,7 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
                         const text = typeof content === 'string' ? content : (content.explanation ?? content.answer ?? '');
                         const next = typeof content === 'string' ? null : content.nextStep;
                         return <div key={message.id} className={`pm-review-ai-message ${message.role === 'user' ? 'is-member' : 'is-tutor'}`}>
-                            <strong>{message.role === 'user' ? 'You' : 'PM Circle AI'}</strong>
+                            <strong>{message.role === 'user' ? 'You' : 'PMWaypoint AI'}</strong>
                             <p>{text}</p>
                             {next && <p className="pm-review-ai-next"><strong>Study next:</strong> {next}</p>}
 

@@ -1,8 +1,8 @@
-# PM Circle screen reconciliation — 29 October 2026
+# PMWaypoint screen reconciliation — 29 October 2026
 
 ## Audit inputs and scope
 
-Compared `Archive 4.zip` (source) with all 14 images in `Archive(3).zip`, plus screen inventory, functional requirements and architecture sections in `PM_Circle_Full_SRS_v1.0 (1)(3).docx` (34 pages). User-approved design tokens remain blue. Existing authenticated navigation uses exactly one `MemberDashboardLayout`. The source review is not equivalent to browser screenshots or a successful production build.
+Compared `Archive 4.zip` (source) with all 14 images in `Archive(3).zip`, plus screen inventory, functional requirements and architecture sections in `PMWaypoint_Full_SRS_v1.0 (1)(3).docx` (34 pages). User-approved design tokens remain blue. Existing authenticated navigation uses exactly one `MemberDashboardLayout`. The source review is not equivalent to browser screenshots or a successful production build.
 
 ## All 14 provided design images
 

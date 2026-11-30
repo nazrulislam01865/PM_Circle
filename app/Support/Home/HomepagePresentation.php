@@ -63,7 +63,7 @@ final class HomepagePresentation
                 ['title'=>'Project management courses','href'=>'/learning','icon'=>'learn','image'=>''],
             ];
         }
-        $copy($page['ai_features'], 'heading', $old('ai_features.heading'), 'How AI helps you on PM Circle');
+        $copy($page['ai_features'], 'heading', $old('ai_features.heading'), 'How AI helps you on PMWaypoint');
         $copy($page['ai_features'], 'button_label', $old('ai_features.button_label'), 'Explore Plus plans');
         $copy($page['ai_features'], 'button_url', $old('ai_features.button_url'), '/pricing');
         foreach ([0=>0,3=>1,7=>2,4=>3] as $index => $previous) {
@@ -82,6 +82,11 @@ final class HomepagePresentation
             $saved = $old('homepage_v2.'.$key);
             if (is_array($saved)) $page[$key] = array_replace($section, array_intersect_key($saved, $section));
         }
+        // Redirect only the former Explore AI placeholder; preserve custom destinations.
+        if ($page['ai_features']['button_label'] === 'Explore AI tools' && $page['ai_features']['button_url'] === '/learning') {
+            $page['ai_features']['button_url'] = '/explore-ai';
+        }
+
         return $page;
     }
 }

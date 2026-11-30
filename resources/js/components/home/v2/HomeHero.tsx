@@ -23,7 +23,7 @@ export function HomeHero({ hero }: { hero: HomepagePresentation['hero'] }) {
     const move = (step: number) => setIndex((activeIndex + step + slides.length) % slides.length);
     if (!slide) return null;
     return <>
-        <section className="pm-v2-hero" data-home-slide={slide.photo === 'scrum' ? 'learning' : slide.photo === 'hero-community' ? 'community' : slide.photo} aria-label="Welcome to PM Circle">
+        <section className="pm-v2-hero" data-home-slide={slide.photo === 'scrum' ? 'learning' : slide.photo === 'hero-community' ? 'community' : slide.photo} aria-label="Welcome to PMWaypoint">
             <HomePhoto key={slide.photo} photo={slide.photo} source={slide.image} alt="" className="pm-v2-hero-image" eager/>
             <div className="pm-v2-hero-overlay"/>
             <div className="pm-v2-container pm-v2-hero-inner"><div className="pm-v2-hero-copy">

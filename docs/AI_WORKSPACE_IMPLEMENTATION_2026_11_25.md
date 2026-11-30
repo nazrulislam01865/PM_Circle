@@ -1,6 +1,6 @@
 # AI Workspace implementation - 2026-11-25
 
-Baseline: Archive 6.zip. Reference: PM_Circle_AI_Management_Original_Design_Revised.html and supplied PM Circle Design Guidelines. The nine workspace screens are integrated into the existing administration layout; the existing AI settings and PMP question management remain separate.
+Baseline: Archive 6.zip. Reference: PMWaypoint_AI_Management_Original_Design_Revised.html and supplied PMWaypoint Design Guidelines. The nine workspace screens are integrated into the existing administration layout; the existing AI settings and PMP question management remain separate.
 
 ## Navigation and UI
 

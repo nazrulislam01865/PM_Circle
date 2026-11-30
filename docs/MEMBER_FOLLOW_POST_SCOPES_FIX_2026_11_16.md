@@ -1,4 +1,4 @@
-# PM Circle — Member follow state, Save alignment, Saved/Hidden feed tabs
+# PMWaypoint — Member follow state, Save alignment, Saved/Hidden feed tabs
 
 ## Scope
 

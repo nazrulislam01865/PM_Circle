@@ -22,7 +22,7 @@
 .pm-ai-review-status{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:6px 0 12px;background:var(--surface-subtle,var(--pm-tone-f8fafc));border-radius:8px;font-size:var(--text-sm);line-height:var(--line-sm);color:var(--text-secondary,var(--pm-tone-475569))}.pm-ai-review-status.is-failed{background:var(--surface-subtle,var(--pm-tone-f8fafc))}
 @media(max-width:640px){.pm-ai-daily-section{padding:16px}.pm-ai-daily-checks{grid-template-columns:1fr}.pm-ai-daily-generate>*{width:100%}.pm-ai-daily-expiry-form>*{width:100%}}
 
-/* Admin-selected generation brief: shared PM Circle typography and control tokens. */
+/* Admin-selected generation brief: shared PMWaypoint typography and control tokens. */
 .pm-ai-daily-guidance{margin:var(--s5) 0;padding:var(--s5);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--canvas)}
 .pm-ai-daily-guidance-head{display:flex;justify-content:space-between;align-items:start;gap:var(--s3);margin-bottom:var(--s4)}
 .pm-ai-daily-guidance-head h3{margin:0 0 var(--s1);font:var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);color:var(--ink)}
@@ -80,3 +80,70 @@
 /* Constrain the grid track so wide tables scroll inside their own panel. */
 .pm-daily-settings .pm-career-settings-panel { grid-template-columns:minmax(0,1fr); min-width:0; }
 .pm-daily-settings .pm-ai-daily-table-wrap,.pm-daily-settings .pm-daily-history { min-width:0; max-width:100%; }
+
+/* Daily Challenge content only; the shared AdminLayout owns the page shell. */
+.pm-admin-content:has(> .pm-dc-main) > .pm-admin-page-heading,
+.pm-dc-section-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s4)}
+.pm-admin-content:has(> .pm-dc-main) > .pm-admin-page-heading > div:first-child {flex:1 1 20rem;min-width:0}
+.pm-dc-heading-actions {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--s2);margin-inline-start:auto;min-width:0}
+.pm-dc-main {display:grid;align-content:start;gap:var(--s5);min-width:0;container-type:inline-size}
+.pm-dc-section-heading h2,.pm-dc-main .pm-feature-panel-heading h2 {font:var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);color:var(--ink);margin:0}
+.pm-dc-section-heading p {color:var(--muted);font-size:var(--text-sm);margin-top:var(--s1)}
+.pm-dc-tabs {display:flex;gap:var(--s4);border-bottom:1px solid var(--border);overflow-x:auto;min-width:0}
+.pm-dc-tabs a {padding:var(--s3) var(--s2);text-decoration:none;color:var(--muted);font-weight:var(--semibold);white-space:nowrap;border-bottom:3px solid transparent}
+.pm-dc-tabs a.is-active {color:var(--blue);border-bottom-color:var(--blue)}
+.pm-dc-grid {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--s4);align-items:start}
+.pm-dc-stack,.pm-dc-form {display:grid;gap:var(--s3);min-width:0;align-content:start}
+.pm-dc-main .pm-career-settings-panel {display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;align-self:start;gap:var(--s3);min-width:0;box-shadow:none;padding:var(--s5)}
+.pm-dc-main .pm-feature-panel-heading {margin:0;align-items:center}
+/* Career Trends uses side-by-side labels. Override only Daily Challenge form composition. */
+.pm-dc-main .pm-career-settings-panel .pm-admin-field,.pm-dc-main .pm-dc-form .pm-admin-field {display:grid;grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;gap:var(--s1);min-width:0}
+.pm-dc-main .pm-career-settings-panel .pm-admin-field > :is(small,.pm-error) {grid-column:1}
+.pm-dc-main .pm-admin-field > label {font-size:var(--text-ui);overflow-wrap:anywhere}
+.pm-dc-main .pm-admin-field input:not([type=checkbox]),.pm-dc-main .pm-admin-field textarea,.pm-dc-main .pm-admin-choice-trigger {width:100%;min-width:0;font-size:var(--text-ui)}
+.pm-dc-main .pm-admin-field textarea {resize:vertical;line-height:var(--line-body)}
+.pm-dc-main .pm-admin-field-grid {gap:var(--s3);align-items:start}
+.pm-dc-mix {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
+.pm-dc-content-grid {grid-template-columns:minmax(0,2fr) minmax(18rem,1fr)}
+.pm-dc-template-rail {min-width:0;align-content:start}
+.pm-dc-template-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3)}
+.pm-dc-template-rail .pm-admin-field textarea {min-height:calc(var(--control-height) + var(--s3));height:auto;field-sizing:content;max-height:15rem}
+.pm-dc-template-rail .pm-admin-field #tags {min-height:var(--control-height)}
+.pm-dc-template-rail .pm-dc-form-end {justify-content:flex-start}
+.pm-dc-form h3,.pm-dc-main .pm-career-settings-panel > h3 {font:var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui);color:var(--ink);margin:0}
+.pm-dc-muted {color:var(--muted);font-size:var(--text-sm);overflow-wrap:anywhere}
+.pm-dc-actions {display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;min-width:0}
+.pm-dc-actions-end {justify-content:flex-end}
+.pm-dc-form-end {padding-top:var(--s3);border-top:1px solid var(--border)}
+.pm-dc-history-row {padding:var(--s2) 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere;margin:0}
+.pm-dc-history-row:last-child {border-bottom:0}
+.pm-dc-history-flex {display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3)}
+.pm-dc-history-flex>div {min-width:0}
+.pm-dc-history-flex>.pm-daily-state {flex-shrink:0}
+.pm-dc-main ol {list-style:decimal;padding-left:var(--s6)}
+.pm-dc-table-panel {display:grid;gap:var(--s3);min-width:0}
+.pm-dc-table-panel .pm-ai-daily-table-wrap {min-width:0;max-width:100%}
+.pm-dc-table-panel table {min-width:40rem}
+.pm-dc-table-panel td:first-child {width:41%}
+.pm-dc-table-panel td small {display:block;margin-top:var(--s1);font-size:var(--text-xs)}
+.pm-dc-table-panel th {color:var(--muted);font-size:var(--text-xs)}
+.pm-dc-table-panel td {vertical-align:middle}
+.pm-dc-main .pm-daily-state {white-space:nowrap;font-size:var(--text-xs)}
+.pm-dc-main .pm-daily-state.is-amber {background:var(--pm-guide-amber-bg);color:var(--pm-guide-amber)}
+.pm-dc-main .pm-daily-state.is-purple {background:var(--pm-guide-purple-bg);color:var(--pm-guide-purple)}
+.pm-dc-editor {width:min(42rem,calc(100% - 2rem));max-height:90dvh;overflow:auto}
+.pm-dc-main .pm-admin-button,.pm-dc-heading-actions .pm-admin-button {white-space:normal;max-width:100%;text-align:center}
+@container (max-width: 50rem) {.pm-dc-grid,.pm-dc-content-grid {grid-template-columns:minmax(0,1fr)}}
+@container (max-width: 32rem) {.pm-dc-main .pm-admin-field-grid,.pm-dc-mix,.pm-dc-template-grid {grid-template-columns:minmax(0,1fr)}.pm-dc-main .pm-career-settings-panel {padding:var(--s4)}.pm-dc-tabs {gap:var(--s2)}.pm-dc-history-flex {flex-wrap:wrap}}
+@media(max-width:45rem) {.pm-dc-heading-actions {width:100%;justify-content:flex-end}.pm-dc-main .pm-dc-editor .pm-admin-field-grid {grid-template-columns:minmax(0,1fr)}}
+
+/* Compact, per-row rubric actions; keep the shared admin controls. */
+.pm-dc-criterion {display:grid;grid-template-columns:minmax(0,1fr) minmax(4rem,6rem) auto;gap:var(--s2);align-items:end;min-width:0}
+.pm-dc-remove {display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-height);color:var(--pm-guide-error,#a82130)}
+.pm-dc-main .pm-ai-connection-picker .pm-career-settings-dialog-actions {justify-content:flex-start}
+@media(max-width:30rem) {.pm-dc-criterion {grid-template-columns:minmax(0,1fr) auto}.pm-dc-criterion > :first-child {grid-column:1/-1}}
+
+/* Keep the connection actions together and align challenge shortcuts with the filter. */
+.pm-dc-main .pm-ai-connection-picker .pm-career-settings-dialog-actions {align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.pm-dc-filter-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:var(--s3);min-width:0}
+@container (max-width: 32rem) {.pm-dc-filter-toolbar {grid-template-columns:minmax(0,1fr)}}

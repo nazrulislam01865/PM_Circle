@@ -77,8 +77,8 @@ final class ProfileFieldPrivacy
             ? ['public', 'members_only'] : ['public'];
     }
 
-    /** Restrict directory queries already scoped to public profiles. Unset choices
-     * inherit the public profile audience, just as choices() does. */
+    /** Restrict directory queries already scoped to the viewer's allowed profile audiences.
+     * Unset directory-field choices inherit the global profile audience. */
     public static function restrictPublicDirectoryField(Builder $query, string $key, ?User $viewer): void
     {
         $allowed = in_array('members_only', self::profileAudiences($viewer), true)

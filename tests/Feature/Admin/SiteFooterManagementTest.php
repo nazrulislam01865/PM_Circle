@@ -82,7 +82,7 @@ final class SiteFooterManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $footer = PmpPublicContent::defaults()['footer'];
-        $footer['brand_name'] = 'PM Circle Learning';
+        $footer['brand_name'] = 'PMWaypoint Learning';
         $footer['brand_tagline'] = 'Learning community';
         foreach (['columns', 'socials', 'bottom_links', 'member_links'] as $field) {
             $footer[$field] = [];
@@ -90,7 +90,7 @@ final class SiteFooterManagementTest extends TestCase
         $footer['show_member_notice'] = false;
         $this->put('/admin/footer', ['footer' => $footer, 'version' => $this->version()])->assertRedirect('/admin/footer');
         $saved = PmpPublicContent::load()['footer'];
-        $this->assertSame('PM Circle Learning', $saved['brand_name']);
+        $this->assertSame('PMWaypoint', $saved['brand_name']);
         foreach (['columns', 'socials', 'bottom_links', 'member_links'] as $field) {
             $this->assertSame([], $saved[$field]);
         }

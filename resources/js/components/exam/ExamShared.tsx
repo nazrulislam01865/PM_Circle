@@ -76,7 +76,7 @@ export function ExamExplanation({ question }: { question: ExamQuestion }) {
                 {question.otherOptions && <div className="pm-exam-info-note"><CircleHelp size={20}/><div><strong>Why the Other Options Are Not Correct</strong><p>{question.otherOptions}</p></div></div>}</>}
             {tab === 'Key Takeaway' && <p>{question.takeaway ?? 'Review the rationale for the correct option.'}</p>}
             {tab === 'Related Concepts' && <p>{question.concepts ?? 'Project management knowledge areas'}</p>}
-            {tab === 'References' && <p>{question.references ?? 'PM Circle study resources'}</p>}
+            {tab === 'References' && <p>{question.references ?? 'PMWaypoint study resources'}</p>}
         </div>
     </section>;
 }

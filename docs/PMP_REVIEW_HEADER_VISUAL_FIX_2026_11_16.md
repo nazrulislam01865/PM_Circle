@@ -1,4 +1,4 @@
-# PM Circle — Exam Review and Shared Header Visual Fix
+# PMWaypoint — Exam Review and Shared Header Visual Fix
 
 **Date:** 2026-11-16  
 **Basis:** The latest supplied `Archive 3(6).zip` and three annotated UI screenshots.  
@@ -36,7 +36,7 @@ Not verified here: full `npm run types:check` and `npm run build` (archive lacks
 
 ## Safe local rollout
 
-From your PM Circle project root, back up current files, apply the changed-files archive while preserving directory paths, then run:
+From your PMWaypoint project root, back up current files, apply the changed-files archive while preserving directory paths, then run:
 
 ```bash
 php tests/Regression/PmpReviewHeaderVisualFixTest.php

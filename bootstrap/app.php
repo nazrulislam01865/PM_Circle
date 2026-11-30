@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Payment callbacks use cryptographic gateway verification, not a browser CSRF session.
         $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
         // The destructive confirmation must match exactly, including whitespace.
-        $middleware->trimStrings(except: [fn (Request $request) => $request->is('activity-log/history')]);
+        $middleware->trimStrings(except: [fn (Request $request) => $request->is('activity-log/history') || ($request->isMethod('DELETE') && preg_match('~^(posts/[^/]+|scenarios/[^/]+/responses/[^/]+)$~D', $request->path()) === 1)]);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->alias([
             'pm.onboarded' => \App\Http\Middleware\EnsureOnboarded::class,

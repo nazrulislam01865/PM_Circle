@@ -1,4 +1,4 @@
-# PM Circle - PMP public-page administration layout refinement
+# PMWaypoint - PMP public-page administration layout refinement
 
 ## Scope
 

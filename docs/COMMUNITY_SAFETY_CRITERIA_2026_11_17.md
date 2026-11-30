@@ -1,8 +1,8 @@
-# PM Circle — Community Safety Criteria (17 November 2026)
+# PMWaypoint — Community Safety Criteria (17 November 2026)
 
 ## Scope and source
 
-Implements the four blocking criteria in the supplied Bengali reference screenshot while preserving the approved post UI and existing modular Laravel 13 architecture. The screenshot calls for Moderations API on text/images, a context-aware second-stage review on ambiguity, Bengali/Banglish keyword variants, and spam/scam heuristics. The approved implementation model for PM Circle remains **GPT-5-nano** with the existing separate `OPENAI_POST_CHECK_API_KEY`; references in the screenshot to another model are treated as review-stage behavior, not permission to change the approved model.
+Implements the four blocking criteria in the supplied Bengali reference screenshot while preserving the approved post UI and existing modular Laravel 13 architecture. The screenshot calls for Moderations API on text/images, a context-aware second-stage review on ambiguity, Bengali/Banglish keyword variants, and spam/scam heuristics. The approved implementation model for PMWaypoint remains **GPT-5-nano** with the existing separate `OPENAI_POST_CHECK_API_KEY`; references in the screenshot to another model are treated as review-stage behavior, not permission to change the approved model.
 
 ### Classification rules
 

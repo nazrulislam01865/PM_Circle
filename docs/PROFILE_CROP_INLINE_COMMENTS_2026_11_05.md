@@ -1,4 +1,4 @@
-# PM Circle — Photo crop, profile fields and reusable comments patch
+# PMWaypoint — Photo crop, profile fields and reusable comments patch
 
 ## Scope
 

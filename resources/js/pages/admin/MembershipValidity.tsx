@@ -68,7 +68,7 @@ export default function MembershipValidity({ prices, signupPlans, member, member
         });
     };
     return <AdminLayout active={url} title="Signup plans & validity" subtitle="Manage Choose Plan cards, available durations and existing complimentary Plus and Pro terms.">
-        <Head title="Signup plans & validity | PM Circle Admin"/>
+        <Head title="Signup plans & validity | PMWaypoint Admin"/>
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status">{flash.status}</p>}
         <div className="pm-course-admin-editor pm-validity-admin">
             <section className="pm-admin-panel pm-course-admin-section">

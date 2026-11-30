@@ -18,9 +18,15 @@ final class DailyChallengeSettings
             && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('scenario_generate', 'daily_challenge_api_key');
     }
 
+    public function isReviewReady(): bool
+    {
+        return (bool) config('pm-ai.enabled') && (bool) config('pm-ai.editorial_enabled')
+            && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('daily_challenge_review', 'daily_challenge_api_key');
+    }
+
     public function closeExpired(): int
     {
-        return DB::table('scenarios')->where('ai_generated', true)
+        return DB::table('scenarios')->whereNotNull('daily_slot')
             ->where('status', 'published')->whereNotNull('expires_at')
             ->where('expires_at', '<=', now())->update(['status' => 'closed', 'updated_at' => now()]);
     }

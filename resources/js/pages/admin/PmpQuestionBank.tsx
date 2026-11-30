@@ -138,7 +138,7 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
 
     return <AdminLayout active="/admin/exam-simulator/pmp/questions" title="PMP exam management"
         subtitle="Manage the question bank, Excel/CSV imports, and simulator rules without modifying ongoing attempts." headingAction={<Link href="/admin/ai/pmp-settings" className="pm-admin-button pm-admin-button-quiet">AI settings</Link>}>
-        <Head title="PMP exam management | PM Circle"/>
+        <Head title="PMP exam management | PMWaypoint"/>
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={17}/>{flash.status}</p>}
         {otherErrors.length > 0 && <div className="pm-admin-notice pm-admin-notice-error" role="alert"><AlertCircle size={18}/><span>{otherErrors.join(' ')}</span></div>}
         <div className="pm-admin-stats pm-pmp-bank-stats">
@@ -283,7 +283,7 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
             <form className="pm-pmp-bank-form" onSubmit={saveQuestion}>
                 <div className="pm-pmp-bank-form-section">
                     <h3>Question classification</h3>
-                    <p>Fields follow the official PM Circle PMP Excel question bank. Question ID must be unique.</p>
+                    <p>Fields follow the official PMWaypoint PMP Excel question bank. Question ID must be unique.</p>
                     <div className="pm-admin-field-grid">
                         <label className="pm-admin-field"><span>Question ID</span><input required maxLength={70} value={question.code} onChange={e => updateQuestion('code', e.target.value)}/></label>
                         <label className="pm-admin-field"><span>Exam Domain</span><select value={question.domain} onChange={e => updateQuestion('domain', e.target.value)}>{domains.map(item => <option key={item}>{item}</option>)}</select></label>

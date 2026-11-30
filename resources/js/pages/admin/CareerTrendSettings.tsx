@@ -99,7 +99,7 @@ export default function CareerTrendSettings({ settings, options, connections }: 
         <button type="submit" form="career-trends-settings" className="pm-admin-button pm-admin-button-primary" disabled={form.processing}>{form.processing ? 'Saving…' : 'Save settings'}</button></div>;
 
     return <AdminLayout title="Career Trends settings" subtitle="Configure how AI drafts and publishes your weekly reports." active="/admin/ai/career-trends" headingAction={actions}>
-        <Head title="Career Trends settings | PM Circle"/>
+        <Head title="Career Trends settings | PMWaypoint"/>
         <form id="career-trends-settings" className="pm-career-settings" onSubmit={event => { event.preventDefault(); form.put('/admin/ai/career-trends', { preserveScroll: true }); }}>
             {form.recentlySuccessful && <p role="status" className="pm-admin-notice pm-admin-notice-success">Settings saved successfully.</p>}
             {form.hasErrors && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Please correct the highlighted settings and try again.</p>}

@@ -13,14 +13,14 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Example content from the PM Circle UI references. Never seed production accounts.
+ * Example content from the PMWaypoint UI references. Never seed production accounts.
  * Existing profile fields are not overwritten; all demo entries are idempotent.
  */
 final class DemoProfileAndDiscussionsSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing']) || ! config('pm-circle.demo_content_enabled')) {
+        if (! app()->environment(['local', 'testing']) || ! config('pmwaypoint.demo_content_enabled')) {
             return;
         }
 
@@ -41,7 +41,7 @@ final class DemoProfileAndDiscussionsSeeder extends Seeder
 
             // Opt-in: fill empty fields for a real local test login without
             // changing its identity, password, existing data or verification state.
-            $targetEmail = trim((string) config('pm-circle.demo_profile_email', ''));
+            $targetEmail = trim((string) config('pmwaypoint.demo_profile_email', ''));
             if ($targetEmail !== '' && $targetEmail !== $sara->email) {
                 $target = User::query()->where('email', $targetEmail)->first();
                 if (! $target) {

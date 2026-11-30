@@ -2,7 +2,7 @@
 
 ## Why the implemented type looked heavier
 
-The approved `PM_Circle_Design_Guidelines (1).html` embeds static Inter weights 400, 600 and 700. It declares a 750 heading weight but explicitly says static builds should use the nearest available face. The application loads 800 too, so `font-weight:750` is able to choose 800 and looks heavier than the supplied right-hand prototype. The guide scope now uses the centralized `--pm-guide-static-h1-weight` (700); the declared guide weight remains available for future variable-font use. No application-wide font is changed.
+The approved `PMWaypoint_Design_Guidelines (1).html` embeds static Inter weights 400, 600 and 700. It declares a 750 heading weight but explicitly says static builds should use the nearest available face. The application loads 800 too, so `font-weight:750` is able to choose 800 and looks heavier than the supplied right-hand prototype. The guide scope now uses the centralized `--pm-guide-static-h1-weight` (700); the declared guide weight remains available for future variable-font use. No application-wide font is changed.
 
 ## Changes
 
@@ -21,6 +21,6 @@ Run `node --test tests/Regression/examPublicSharedGuideLayout.test.mjs tests/Reg
 - 17 targeted JavaScript regression checks: pass.
 - PMP multiple-sample PHP static checks and route/controller PHP lint: pass.
 - Edited TSX files transpilation/syntax: pass; edited CSS parse: pass.
-- Wider Node regression suite: 181 pass, 1 fails because `tests/Regression/activityLogUiGuideline.test.mjs` references an absent root-level `PM_Circle_UI_Style_Guide (4)(8).html` in the original supplied archive. This failure is outside the changed feature.
+- Wider Node regression suite: 181 pass, 1 fails because `tests/Regression/activityLogUiGuideline.test.mjs` references an absent root-level `PMWaypoint_UI_Style_Guide (4)(8).html` in the original supplied archive. This failure is outside the changed feature.
 - Full TypeScript type-check / Vite build: not verifiable in this container, as the project dependencies are not installed and the container uses Node 22.16 (below project tooling minimum).
 - Browser screenshot verification: not completed; headless Chromium failed to start in this runtime. Verify the two public pages visually after installing dependencies and building in your working environment.

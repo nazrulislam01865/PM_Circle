@@ -25,12 +25,12 @@ export default function ResetPassword({ token, email }: Props) {
     }
 
     return (
-        <AuthPageFrame headerPrompt="New to PM Circle?" headerLinkHref="/register" headerLinkLabel="Join free">
+        <AuthPageFrame headerPrompt="New to PMWaypoint?" headerLinkHref="/register" headerLinkLabel="Join free">
             <Head title="Reset password" />
             <section className="pm-auth-card pm-password-reset-card">
                 <div className="pm-auth-intro">
                     <h1>Create a new password</h1>
-                    <p>Choose a secure password for your PM Circle account.</p>
+                    <p>Choose a secure password for your PMWaypoint account.</p>
                 </div>
                 <form onSubmit={submit}>
                     <FormField label="Email address" htmlFor="reset-account-email" error={form.errors.email}>

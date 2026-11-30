@@ -11,11 +11,11 @@ return [
         'secondary_label' => 'Try a sample question',
     ],
     'benefits' => [
-        'heading' => 'What you get with PM Circle',
+        'heading' => 'What you get with PMWaypoint',
         'cards' => [
             ['title' => 'Exam-like practice', 'description' => 'Practice by exam domain and topic with realistic, scenario-based questions from supported exam languages.', 'icon' => 'clipboard-check', 'icon_image' => ''],
             ['title' => 'Daily PM Challenge', 'description' => 'Respond to a daily scenario. Get AI feedback on your comment and see how others approached the same decision.', 'icon' => 'calendar-days', 'icon_image' => ''],
-            ['title' => 'PM Circle Community', 'description' => 'Post questions, reply to discussions and share what you learn with other project managers.', 'icon' => 'users-round', 'icon_image' => ''],
+            ['title' => 'PMWaypoint Community', 'description' => 'Post questions, reply to discussions and share what you learn with other project managers.', 'icon' => 'users-round', 'icon_image' => ''],
             ['title' => 'Learn & Practice', 'description' => 'Explore PMP preparation and courses from project management basics to more advanced topics.', 'icon' => 'book-open', 'icon_image' => ''],
         ],
     ],
@@ -79,13 +79,13 @@ return [
     'testimonials' => [
         'heading' => 'What learners say',
         'items' => [
-            ['name' => 'Learner name', 'role' => 'Project Manager', 'quote' => 'Add an approved learner quote about PM Circle or the exam simulator.', 'image' => '/images/exam/public/learner-avatar-sample.webp'],
+            ['name' => 'Learner name', 'role' => 'Project Manager', 'quote' => 'Add an approved learner quote about PMWaypoint or the exam simulator.', 'image' => '/images/exam/public/learner-avatar-sample.webp'],
             ['name' => 'Learner name', 'role' => 'Project Manager', 'quote' => 'Approved learner feedback will appear here when it is available.', 'image' => '/images/exam/public/learner-avatar-sample.webp'],
             ['name' => 'Learner name', 'role' => 'Project Manager', 'quote' => 'Learner testimonials will be published here after review and approval.', 'image' => '/images/exam/public/learner-avatar-sample.webp'],
         ],
     ],
     'footer' => [
-        'brand_name' => 'PM Circle',
+        'brand_name' => 'PMWaypoint',
         'brand_tagline' => 'by ITQAN',
         'brand_logo' => '',
         'show_brand' => true,
@@ -104,7 +104,7 @@ return [
         'payment_methods' => [
             ['label' => 'stripe'], ['label' => 'SSLCOMMERZ'], ['label' => 'bKash'], ['label' => 'Nagad'],
         ],
-        'copyright_label' => 'PM Circle by ITQAN.',
+        'copyright_label' => 'PMWaypoint by ITQAN.',
         'legal_links' => [
             ['label' => 'Terms of Use', 'href' => '/terms'],
             ['label' => 'Privacy Policy', 'href' => '/privacy'],
@@ -139,6 +139,6 @@ return [
         ],
         'social_icons' => ['linkedin' => '', 'facebook' => '', 'instagram' => '', 'youtube' => ''],
         'legal_notice' => 'PMI® and PMP® are registered marks of Project Management Institute, Inc. CSM® is a registered mark of Scrum Alliance, Inc. BABOK® is a registered mark of International Institute of Business Analysis (IIBA®).',
-        'disclaimer' => 'PM Circle provides independent study and exam preparation resources. Payment methods and plan prices on this preview are illustrative.',
+        'disclaimer' => 'PMWaypoint provides independent study and exam preparation resources. Payment methods and plan prices on this preview are illustrative.',
     ],
 ];

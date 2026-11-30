@@ -4,7 +4,7 @@
 The previous About Us CSS used compact public-home navigation/body/caption typography and a legal-page H1 instead of the approved HTML design guide's About-page typography. The reduced font scale also shortened the banner, feature cards, and whole page, visibly diverging from the user's left-side reference.
 
 ## Scope
-- `resources/css/pm-about.css`: use existing PM Circle guide tokens for full body size, lead text, H1/H2/H3, breadcrumb text, banner padding, and the content section gap. Preserve homepage rail width, color palette, card geometry, responsive breakpoints, and exact page copy.
+- `resources/css/pm-about.css`: use existing PMWaypoint guide tokens for full body size, lead text, H1/H2/H3, breadcrumb text, banner padding, and the content section gap. Preserve homepage rail width, color palette, card geometry, responsive breakpoints, and exact page copy.
 - `tests/Regression/publicAboutPrototype.test.mjs`: add a guard against unintentionally reintroducing compact navigation/caption/legal typography on About Us.
 
 Header, footer, offer bar, other React pages, routes, controllers, data flow, and database are unchanged. No new dependencies, API calls, or database queries.

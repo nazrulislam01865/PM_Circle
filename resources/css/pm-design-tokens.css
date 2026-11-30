@@ -1,9 +1,9 @@
-/* PM Circle centralized design values.
+/* PMWaypoint centralized design values.
    All feature CSS and inline React styles reference these tokens.
    Historical accent variants intentionally keep their exact values to prevent visual changes.
    Do not define fonts, colors or control metrics in feature stylesheets. */
 :root {
-    /* PM_Circle_Design_Guidelines (1)(20261124-091530).html is authoritative
+    /* PMWaypoint_Design_Guidelines (1)(20261124-091530).html is authoritative
        for all type roles across public, member, admin and auth screens.
        Legacy feature CSS references these shared aliases rather than local sizes.
        The dedicated metric caption and 2rem statistic tokens are reserved for dense
@@ -116,7 +116,7 @@
     --reward-icon-bg: #f8ce65;
     --reward-icon-ink: #a56800;
 
-    /* Approved PM_Circle_Design_Guidelines (1).html.
+    /* Approved PMWaypoint_Design_Guidelines (1).html.
        Shared semantic tokens for the exam catalog and any later explicitly approved
        guide-based page. Legacy aliases resolve to the same canonical palette. */
     --pm-guide-font: var(--font-ui);
@@ -161,6 +161,7 @@
     --pm-compose-submit-width: 6rem;
     /* Shared promotional dialog, matched to the guide's accessible dialog pattern. */
     --pm-guide-reward-dialog-width: 37.5rem;
+    --pm-guide-content-delete-dialog-width: 32rem;
     --pm-guide-reward-title-size: var(--pm-guide-text-dialog-title);
     --pm-guide-reward-icon-size: 3.5rem;
     --pm-guide-reward-icon-mobile: 3rem;
@@ -1217,7 +1218,7 @@
     --pm-tone-fffaed2d: #fffaed2d;
 }
 
-/* Interview feature sizing uses the shared PM Circle type, control and color tokens. */
+/* Interview feature sizing uses the shared PMWaypoint type, control and color tokens. */
 :root {
     --pm-interview-max-width: 90rem;
     --pm-interview-card-gap: var(--s4);

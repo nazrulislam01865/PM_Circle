@@ -178,7 +178,7 @@ return [
         'heading' => 'How AI helps you practise',
         'description' => 'Get help with exam preparation, learning and your next career step.',
         'button_label' => 'Explore AI tools',
-        'button_url' => '/learning',
+        'button_url' => '/explore-ai',
         'cards' => [[
                 'title' => 'Explain exam answers',
                 'description' => 'See why an answer is correct and ask follow-up questions after practice.',
@@ -239,7 +239,7 @@ return [
     'resume' => [
         'enabled' => true,
         'title' => 'AI Resume Assistant',
-        'description' => 'Build your PM Circle profile and improve your résumé in one place.',
+        'description' => 'Build your PMWaypoint profile and improve your résumé in one place.',
         'note' => 'One starter AI review with free tokens',
         'button_label' => 'Explore Resume Assistant',
         'button_url' => '/ai-resume-assistant',
@@ -247,7 +247,7 @@ return [
         'flow_heading' => 'How it works',
         'steps' => [[
                 'title' => 'Import résumé',
-                'description' => 'Upload your résumé to create and prefill your PM Circle profile.',
+                'description' => 'Upload your résumé to create and prefill your PMWaypoint profile.',
                 'icon' => 'upload',
             ],
             [
@@ -288,8 +288,8 @@ return [
     'join' => [
         'enabled' => true,
         'heading' => 'Grow with people who do what you do.',
-        'description' => 'Join PM Circle and take your first step in learning, practice, or discussion.',
-        'button_label' => 'Join PM Circle free',
+        'description' => 'Join PMWaypoint and take your first step in learning, practice, or discussion.',
+        'button_label' => 'Join PMWaypoint free',
         'button_url' => '/register',
     ],
 ];

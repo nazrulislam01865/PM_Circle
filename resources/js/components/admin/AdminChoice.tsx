@@ -15,17 +15,18 @@ type Props = {
     invalid?: boolean;
     clearable?: boolean;
     error?: string;
+    errorKey?: string;
     contentClassName?: string;
     portalContainer?: HTMLElement | null;
 };
 
-/** Shared PM Circle admin dropdown: keyboard accessible, consistently sized, and not OS-native. */
-export function AdminChoice({ id, label, value, options, onChange, placeholder = 'Select an option', disabled = false, required = false, invalid = false, clearable = false, error, contentClassName, portalContainer }: Props) {
+/** Shared PMWaypoint admin dropdown: keyboard accessible, consistently sized, and not OS-native. */
+export function AdminChoice({ id, label, value, options, onChange, placeholder = 'Select an option', disabled = false, required = false, invalid = false, clearable = false, error, errorKey, contentClassName, portalContainer }: Props) {
     const clearValue = '__pm_admin_choice_clear__';
     return <div className="pm-admin-field pm-admin-choice-field">
         <label htmlFor={id}>{label}</label>
         <SelectPrimitive.Root value={value} onValueChange={next => onChange(next === clearValue ? '' : next)} disabled={disabled || options.length === 0} required={required}>
-            <SelectPrimitive.Trigger id={id} aria-label={label} aria-invalid={invalid || !!error || undefined} className="pm-admin-choice-trigger">
+            <SelectPrimitive.Trigger id={id} aria-label={label} aria-invalid={invalid || !!error || undefined} aria-describedby={error ? `${id}-error` : undefined} className="pm-admin-choice-trigger">
                 <SelectPrimitive.Value placeholder={options.length ? placeholder : 'No active options available'}/>
                 <SelectPrimitive.Icon asChild><ChevronDown size={17}/></SelectPrimitive.Icon>
             </SelectPrimitive.Trigger>
@@ -43,6 +44,6 @@ export function AdminChoice({ id, label, value, options, onChange, placeholder =
                 </SelectPrimitive.Content>
             </SelectPrimitive.Portal>
         </SelectPrimitive.Root>
-        {error && <small role="alert" className="pm-admin-error">{error}</small>}
+        {error && <small id={`${id}-error`} data-course-error={errorKey} role="alert" className="pm-admin-error">{error}</small>}
     </div>;
 }

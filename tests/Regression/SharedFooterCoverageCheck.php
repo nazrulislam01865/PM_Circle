@@ -22,7 +22,7 @@ $learning = $read('resources/js/components/learning/LearningShared.tsx');
 $visibility = $read('resources/js/components/pm/siteFooterVisibility.ts');
 $css = $read('resources/css/pm-contact.css');
 $memberCss = $read('resources/css/pm-member-shell.css');
-$publicCss = $read('resources/css/pm-circle.css');
+$publicCss = $read('resources/css/pmwaypoint.css');
 $home = $read('resources/js/pages/public/Home.tsx');
 $exam = $read('resources/js/pages/exam/Public.tsx');
 

@@ -93,7 +93,7 @@ final class LegalPageManagementTest extends TestCase
 
     public function test_production_gate_does_not_trust_legacy_publication_flag(): void
     {
-        config(['pm-circle.legal_documents_published' => true]);
+        config(['pmwaypoint.legal_documents_published' => true]);
         $previous = app()->environment();
         app()->instance('env', 'production');
         try {
@@ -119,7 +119,7 @@ final class LegalPageManagementTest extends TestCase
         DB::transaction(function () use ($current): void {
             $this->assertSame($current, LegalPages::verifyAcceptance(['terms_version' => $current['terms'], 'privacy_version' => $current['privacy']]));
         });
-        config(['pm-circle.signup_verification_mode' => 'off']);
+        config(['pmwaypoint.signup_verification_mode' => 'off']);
         $newMember = app(CreateNewUser::class)->create([
             'name' => 'New member', 'email' => 'legal-registration@example.test',
             'password' => 'Strong!Password123', 'password_confirmation' => 'Strong!Password123',

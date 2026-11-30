@@ -1,11 +1,11 @@
 # AI Workspace provider and prototype alignment — 2026-11-25
 
-Base: Archive 7.zip. Reference: supplied revised AI Management HTML, screenshots and PM Circle design guideline.
+Base: Archive 7.zip. Reference: supplied revised AI Management HTML, screenshots and PMWaypoint design guideline.
 
 ## Root cause and changes
 The provider list was hard-coded and Configure navigated to existing feature settings rather than opening a provider editor. The workspace now persists provider profiles, supports Add provider and Configure dialogs, and filters credentials by provider. Existing default OpenAI and Gemini profiles preserve environment-based routing. Additional profiles use trusted fixed adapters. Anthropic is a standby registry entry only, not a live adapter. Active routes cannot be disabled via the provider editor. Adapter identifiers are immutable.
 
-The workspace uses compact shared heading, panel, card, badge, field and modal styles, including three-column provider cards, credential priority and daily spend, model management, usage chart and credential cost breakdown, and health events. Existing PM Circle administration shell and central design tokens are retained; prototype-only banners and fabricated values are not copied.
+The workspace uses compact shared heading, panel, card, badge, field and modal styles, including three-column provider cards, credential priority and daily spend, model management, usage chart and credential cost breakdown, and health events. Existing PMWaypoint administration shell and central design tokens are retained; prototype-only banners and fabricated values are not copied.
 
 ## Data and execution
 Two additive migrations create provider records, associate credentials with providers, and add credential priority, daily budget and moderation attribution fields. Existing credentials are retained. Credential accounting uses the existing budget ledger and reserves estimated spending before supported paid gateway requests; settlement records actual costs when available. Responses-based post moderation uses its existing budget lock and records credential attribution. Omni moderation is exempt; direct CV extraction is outside this accounting path. Earlier usage is not retroactively attributed. Priority is stored but automatic failover is not implemented; tested explicit activation remains necessary. Monthly caps are not implemented. Models are shared by adapter, not duplicated by profile. Gemini execution remains limited to Career Trends. No arbitrary endpoint URLs or unsupported live adapters are permitted.

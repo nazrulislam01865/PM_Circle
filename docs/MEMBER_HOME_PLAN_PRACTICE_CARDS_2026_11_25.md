@@ -1,6 +1,6 @@
 # Member home: Plan & usage and Practice & results
 
-Source: Archive 7(2).zip; approved PM Circle Design Guidelines (1)(9).html (byte-identical to the archived guideline).
+Source: Archive 7(2).zip; approved PMWaypoint Design Guidelines (1)(9).html (byte-identical to the archived guideline).
 
 ## Scope
 

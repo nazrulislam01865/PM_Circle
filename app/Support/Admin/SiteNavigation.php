@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 
 final class SiteNavigation
 {
-    private const CACHE_KEY = 'pm-circle:site-navigation';
+    private const CACHE_KEY = 'pmwaypoint:site-navigation';
 
     private const DEFAULTS = [
         'header' => [

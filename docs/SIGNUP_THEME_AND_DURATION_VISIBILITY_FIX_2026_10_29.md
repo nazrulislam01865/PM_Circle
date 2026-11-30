@@ -2,7 +2,7 @@
 
 ## Cause
 
-The previous signup patch introduced a green-only palette in `resources/css/pm-circle.css`, overriding the PM Circle shared blue theme. This was unauthorized: the reference screenshot showed green, but the actual project uses the centralized blue `--pm-primary` token. The account-creation screen also rendered a duration selector only when the selected plan had *more than one* active price; a paid plan with one active record therefore showed no selector. A plan with no active prices was likewise silent.
+The previous signup patch introduced a green-only palette in `resources/css/pmwaypoint.css`, overriding the PMWaypoint shared blue theme. This was unauthorized: the reference screenshot showed green, but the actual project uses the centralized blue `--pm-primary` token. The account-creation screen also rendered a duration selector only when the selected plan had *more than one* active price; a paid plan with one active record therefore showed no selector. A plan with no active prices was likewise silent.
 
 ## Changes (limited scope)
 

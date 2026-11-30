@@ -1,6 +1,6 @@
 # Member feed performance rollout
 
-Source: PM Circle Performance Implementation Plan v1.0, 26 November 2026. This is a staged implementation, not production capacity certification.
+Source: PMWaypoint Performance Implementation Plan v1.0, 26 November 2026. This is a staged implementation, not production capacity certification.
 
 ## Delivered
 - WP01: independent dashboard props, deferred summaries, targeted feed/check reloads and local retry, with legacy dashboard fallback.

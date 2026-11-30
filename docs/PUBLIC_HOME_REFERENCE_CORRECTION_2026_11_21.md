@@ -1,4 +1,4 @@
-# PM Circle public homepage — screenshot-reference correction (21 Nov 2026)
+# PMWaypoint public homepage — screenshot-reference correction (21 Nov 2026)
 
 ## Scope
 

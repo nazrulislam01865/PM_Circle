@@ -13,7 +13,7 @@ final class SignupVerificationMode
             return 'email';
         }
 
-        $mode = config('pm-circle.signup_verification_mode', 'email');
+        $mode = config('pmwaypoint.signup_verification_mode', 'email');
 
         return in_array($mode, ['email', 'fixed', 'off'], true) ? $mode : 'email';
     }

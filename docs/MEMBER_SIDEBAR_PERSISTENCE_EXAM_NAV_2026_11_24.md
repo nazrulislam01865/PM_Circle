@@ -1,6 +1,6 @@
 # Member sidebar persistence, exam navigation and design audit — 2026-11-24
 
-Baseline: supplied Archive 2(4).zip; design authority: PM_Circle_Design_Guidelines (1).html inside that archive. The requested new exam hierarchy supersedes the previous member prototype's flat exam entries. The other approved groups, Help Centre, member footer and public/admin navigation are unchanged.
+Baseline: supplied Archive 2(4).zip; design authority: PMWaypoint_Design_Guidelines (1).html inside that archive. The requested new exam hierarchy supersedes the previous member prototype's flat exam entries. The other approved groups, Help Centre, member footer and public/admin navigation are unchanged.
 
 ## Implementation
 

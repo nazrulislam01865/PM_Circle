@@ -13,7 +13,7 @@ The original protected PMP workspace remains **GET /exams/pmp** (`exams.pmp.inde
 - `resources/js/pages/exam/Public.tsx`: static Inertia page using `PublicLayout siteLayout`, no API calls.
 - `resources/js/components/exam/PmpPublicSections.tsx`: reusable card and page sections. The sample is a deterministic 90-second client-side question with answer feedback; its AI explanation is only illustrative.
 - `resources/js/components/exam/PmpPublicFooter.tsx`: reference-matched footer variant of existing `SiteFooter`. It does not alter other page footers.
-- `resources/css/pm-pmp-public.css`: page-scoped CSS referencing canonical PM Circle typography, spacing, colors and control tokens. Four/two/one-column responsive layouts and horizontally scrolling plan comparison.
+- `resources/css/pm-pmp-public.css`: page-scoped CSS referencing canonical PMWaypoint typography, spacing, colors and control tokens. Four/two/one-column responsive layouts and horizontally scrolling plan comparison.
 - `public/images/exam/public/`: optimized WebP crops from the user-provided mockup screenshots; no external fetches.
 
 ## Availability and content boundaries

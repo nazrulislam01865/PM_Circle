@@ -1,8 +1,8 @@
-# PM Circle — AI Post Checker and Restricted-Post UI (17 November 2026)
+# PMWaypoint — AI Post Checker and Restricted-Post UI (17 November 2026)
 
 ## Scope and UI matching
 
-This change implements the three supplied Community feed prototypes while preserving the existing PM Circle header, sidebar, avatar, post composer, card components, shared design tokens, and unrelated features.
+This change implements the three supplied Community feed prototypes while preserving the existing PMWaypoint header, sidebar, avatar, post composer, card components, shared design tokens, and unrelated features.
 
 1. **Checking your post:** after submitting a new post, the owner sees a private card with the same post text/attachment and the pale blue "Checking your post..." progress panel. No unapproved post is in the public feed.
 2. **Restricted (N):** rejected posts remain visible to the author under a private red Restricted tab, with the original screenshot's policy notice, a clear reason, masked offending text and/or hidden image, Edit post, and disabled Post again action.

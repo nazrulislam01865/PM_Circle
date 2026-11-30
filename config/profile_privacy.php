@@ -1,7 +1,7 @@
 <?php
 
 // One canonical server-side list for validation, storage, and the profile editor.
-// Labels match the approved PM Circle privacy prototype.
+// Labels match the approved PMWaypoint privacy prototype.
 return [
     'groups' => [
         [

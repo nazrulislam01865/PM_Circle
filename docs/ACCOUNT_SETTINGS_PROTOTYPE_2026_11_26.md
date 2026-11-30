@@ -1,6 +1,6 @@
 # Account settings prototype implementation — 2026-11-26
 
-Base: Archive 3(4).zip. References: PM_Circle_Account_Settings (1)(1).html and PM_Circle_Design_Guidelines (1)(20261126-052231).html.
+Base: Archive 3(4).zip. References: PMWaypoint_Account_Settings (1)(1).html and PMWaypoint_Design_Guidelines (1)(20261126-052231).html.
 
 ## Scope
 

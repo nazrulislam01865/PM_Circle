@@ -18,7 +18,7 @@ const steps: ResumeStep[] = [
     { title: 'Import your résumé', text: 'Upload your résumé to prefill your experience, education, skills, and certifications. Check which sections were imported before continuing.', photo: 'review', source: '/images/resume/import.webp' },
     { title: 'Edit your draft', text: 'Check job titles and dates, fill in missing details, and describe what you contributed to each project.', photo: 'tutor' },
     { title: 'Review AI suggestions', text: 'Compare a suggestion with your original wording. Use it if it reflects what you did, or edit it in your own words.', photo: 'review' },
-    { title: 'Save your résumé and profile', text: 'Save the draft to revisit later. Review the information you want to use to prefill your PM Circle profile.', photo: 'leader' },
+    { title: 'Save your résumé and profile', text: 'Save the draft to revisit later. Review the information you want to use to prefill your PMWaypoint profile.', photo: 'leader' },
     { title: 'Export a copy', text: 'Preview the final layout and download a copy to share with employers.', photo: 'foundations' },
 ];
 
@@ -44,18 +44,18 @@ function ReviewExample({ example }: { example: typeof examples[number] }) {
 export default function AiResumeAssistant() {
     const { auth, memberShell } = usePage<{ auth?: { user?: { is_admin?: boolean } | null }; memberShell?: { featureAccess?: { resume: boolean } } }>().props;
     const isMember = Boolean(auth?.user && !auth.user.is_admin);
-    return <PublicLayout siteLayout homePrototype guideLayout banner={{title: 'AI Resume Assistant', description, parents: [{label: 'AI Tools', href: '/#pm-v2-ai'}], titleId: 'pm-public-resume-title'}}>
+    return <PublicLayout siteLayout homePrototype guideLayout banner={{title: 'AI Resume Assistant', description, parents: [{label: 'AI Tools', href: '/explore-ai'}], titleId: 'pm-public-resume-title'}}>
         <Head title="AI Resume Assistant"><meta name="description" content={description}/></Head>
         <div className="pm-public-resume-page">
             <LegacyPageHeading><section className="pm-terms-banner" aria-labelledby="pm-public-resume-title"><div className="pm-public-resume-wrap">
-                <nav className="pm-terms-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><a href="/#pm-v2-ai">AI Tools</a><span aria-hidden="true">/</span><span aria-current="page">AI Resume Assistant</span></nav>
+                <nav className="pm-terms-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><a href="/explore-ai">AI Tools</a><span aria-hidden="true">/</span><span aria-current="page">AI Resume Assistant</span></nav>
                 <h1 id="pm-public-resume-title">AI Resume Assistant</h1><p>{description}</p>
             </div></section></LegacyPageHeading>
             <div className="pm-public-resume-wrap pm-public-resume-main">
                 <section className="pm-public-resume-split pm-public-resume-feature" aria-labelledby="pm-public-resume-experience"><div className="pm-public-resume-copy">
                     <h2 id="pm-public-resume-experience">Make your experience easier to spot</h2><p>Clear headings help a reader find the right section. Specific achievements help them understand your contribution.</p>
                     <div className="pm-public-resume-studies">{studies.map(study => <StudyCard key={study.value} study={study}/>)}</div>
-                    <p className="pm-public-resume-note">These figures describe the individual studies. PM Circle’s hiring outcomes are yet to be measured.</p>
+                    <p className="pm-public-resume-note">These figures describe the individual studies. PMWaypoint’s hiring outcomes are yet to be measured.</p>
                 </div><HomePhoto photo="leader" source="/images/resume/experience.webp" alt="" className="pm-public-resume-photo" eager/></section>
                 <section aria-labelledby="pm-public-resume-how"><h2 id="pm-public-resume-how">How it works</h2><p className="pm-public-resume-subtitle">Follow a sample résumé from import to export.</p><ol className="pm-public-resume-steps">{steps.map((step, index) => <StepCard key={step.title} step={step} number={index + 1}/>)}</ol></section>
                 <section className="pm-public-resume-review" aria-labelledby="pm-public-resume-review-title"><h2 id="pm-public-resume-review-title">See what an AI review could suggest</h2><p>Four sample résumé bullets from project delivery roles.</p>{examples.map(example => <ReviewExample key={example.title} example={example}/>)}<p className="pm-public-resume-note">Before using a suggestion, verify any added detail, responsibility, or number against your own experience.</p></section>

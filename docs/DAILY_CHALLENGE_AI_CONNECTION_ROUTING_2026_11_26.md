@@ -1,6 +1,6 @@
 # Daily Challenge AI connection and dialog correction
 
-Base: PM_Circle_Full_Automatic_Daily_Challenge_2026-11-26.zip.
+Base: PMWaypoint_Full_Automatic_Daily_Challenge_2026-11-26.zip.
 
 ## Root cause
 The operation dropdown only queried `daily_challenge_api_key` credentials. A verified credential registered under `api_key` (OpenAI Primary) was excluded regardless of its display name or verification status. The same exact-slot restriction existed in route saving and queue-time credential resolution. A credential diagnostic is not proof that the feature's saved route, model, moderation and queue work together.

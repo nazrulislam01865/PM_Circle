@@ -1,6 +1,6 @@
 # Shared member breadcrumbs — 26 November 2026
 
-Base: PM_Circle_Full_Compact_AI_Sidebar_Badges_2026-11-26.zip.
+Base: PMWaypoint_Full_Compact_AI_Sidebar_Badges_2026-11-26.zip.
 
 The authenticated MemberDashboardLayout now renders one non-sticky accessible breadcrumb before the page content. A pure route policy resolves the Home-rooted hierarchy from the actual Inertia URL and existing page props. Course, lesson, member, event and challenge detail labels use existing data; no new server request or query is required. PublicLayout supplies its existing banner metadata as a fallback for other member-view content pages.
 

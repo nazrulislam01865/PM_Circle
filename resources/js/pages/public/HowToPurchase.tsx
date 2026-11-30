@@ -19,7 +19,7 @@ const choices = [
 ] as const;
 
 const membershipSteps: Step[] = [
-    { title: 'Sign in or create an account', description: 'Use the PM Circle account you want the membership on.' },
+    { title: 'Sign in or create an account', description: 'Use the PMWaypoint account you want the membership on.' },
     { title: 'Compare Free, Plus, and Pro', description: 'Check which plan includes the features you need, such as the PMP® Exam Simulator, courses, or AI Interview Preparation.' },
     { title: 'Choose your plan and billing period', description: 'Review the price, billing period, and included benefits before continuing.' },
     { title: 'Complete your payment', description: 'At checkout, review the total and choose an available payment method.' },
@@ -92,8 +92,8 @@ export default function HowToPurchase() {
     const banner: PublicPageBannerData = {
         title: 'How to Purchase',
         titleId: 'purchase-title',
-        description: 'Choose a PM Circle plan for the courses, exam practice, and AI tools you want to use. AI refills are available with Plus and Pro memberships.',
-        eyebrow: 'PM Circle Membership',
+        description: 'Choose a PMWaypoint plan for the courses, exam practice, and AI tools you want to use. AI refills are available with Plus and Pro memberships.',
+        eyebrow: 'PMWaypoint Membership',
         // The member shell already renders the shared breadcrumb above the banner.
         showBreadcrumb: !isMember,
         actions: <><GuideAction href="/pricing">Compare Plans</GuideAction><GuideAction href={refillHref} outline arrow={false}>Refill AI Balance</GuideAction></>,

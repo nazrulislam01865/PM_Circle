@@ -92,6 +92,21 @@ final class CourseDynamicManagementTest extends TestCase
         $this->assertArrayNotHasKey('user_id', $result);
     }
 
+    public function test_browse_courses_exposes_only_public_topic_tags_for_link_search(): void
+    {
+        $course = $this->createCourse();
+        $catalog = app(\App\Domain\Learning\Queries\DemoCourseCatalog::class);
+        $card = collect($catalog->all(null, includeTopicTags: true))->firstWhere('slug', $course->slug);
+        $this->assertSame(['Planning'], $card['topicTags']);
+        $this->assertArrayNotHasKey('presentation', $card);
+        $this->assertArrayNotHasKey('lessons', $card);
+        $this->assertArrayNotHasKey('topicTags', collect($catalog->all(null))->firstWhere('slug', $course->slug));
+        auth()->logout();
+
+        $this->get('/learning?search=Planning')->assertInertia(fn (Assert $page) => $page
+            ->component('learning/Catalog')->where('courses', fn ($courses) => collect($courses)->firstWhere('slug', $course->slug)['topicTags'] === ['Planning']));
+    }
+
     public function test_homepage_reuses_bounded_public_catalog_card_data_and_label(): void
     {
         $course = $this->createCourse();

@@ -1,4 +1,4 @@
-/* Homepage-only prototype details. Shared typography, colours and actions use pm-circle.css. */
+/* Homepage-only prototype details. Shared typography, colours and actions use pmwaypoint.css. */
 .pm-app:has(.pm-home) {
     font-family: var(--font);
 }

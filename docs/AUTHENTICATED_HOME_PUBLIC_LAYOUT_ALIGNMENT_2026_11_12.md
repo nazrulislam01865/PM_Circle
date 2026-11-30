@@ -1,4 +1,4 @@
-# PM Circle — authenticated home alignment with public homepage
+# PMWaypoint — authenticated home alignment with public homepage
 
 ## Scope
 

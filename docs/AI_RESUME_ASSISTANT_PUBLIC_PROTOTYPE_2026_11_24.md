@@ -3,7 +3,7 @@
 - Added `/ai-resume-assistant` as an Inertia static preview; no new page-specific DB, AI or upload request. Existing private profile imports, AI services, permissions and subscription logic are unchanged.
 - Reuses `PublicLayout siteLayout homePrototype guideLayout`, the homepage header/footer/offer, legal banner and breadcrumb styles, `HomePhoto` fallback behavior, existing guide buttons and centralized Inter/type/color/spacing tokens. Page-specific CSS only defines scoped composition and maps roles to existing tokens. Mobile stacks the image panels and review comparisons.
 - Two missing photo crops were extracted from the owner's screenshot (experience and import), optimized as WebP. Four other photographs are reused from existing homepage assets. These source crops have limited resolution; no external image fetches.
-- Two study links point to NBER working paper 30886 and Ladders' 2018 study. Study figures and sample rewrites are illustrative and not PM Circle performance results.
+- Two study links point to NBER working paper 30886 and Ladders' 2018 study. Study figures and sample rewrites are illustrative and not PMWaypoint performance results.
 - Homepage resume CTA defaults to the new route. Existing explicitly configured admin destinations are preserved. If the prior destination was saved as `/careers` or `/register`, select `/ai-resume-assistant` under Admin > Homepage > Opportunities & resume > Resume button destination and save. The existing route validation supports this local path. No migration or seeding needed.
 - Guest CTA links to existing registration/login; signed-in members can open their existing private imports tab.
 

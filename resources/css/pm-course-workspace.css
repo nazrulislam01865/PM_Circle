@@ -309,3 +309,14 @@
     .pm-lesson-workspace .pm-lesson-main .pm-lesson-community-panel { padding: var(--pm-guide-card-padding); }
     .pm-lesson-community-panel .pm-lesson-discussion-intro > p { flex-basis: 100%; }
 }
+
+/* Structured readings retain the exact canonical text used by annotation offsets. */
+.pm-lesson-reading-text .pm-lesson-reading-heading { font: var(--bold) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); color: var(--pm-guide-ink); scroll-margin-block-start: calc(var(--header-height) + var(--pm-member-offer-top, 0px) + var(--s8)); }
+/* Restricted formatting for authored outcomes and transcripts only. */
+.pm-lesson-formatted-text{display:grid;gap:var(--s2);min-width:0;overflow-wrap:anywhere}
+.pm-lesson-formatted-text p{margin:0;white-space:pre-wrap}
+.pm-lesson-formatted-text h3{font:var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);margin:0}
+.pm-lesson-formatted-text h4{font:var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui);margin:0}
+.pm-lesson-formatted-text :is(ul,ol){margin:0;padding-inline-start:var(--s5)}
+.pm-lesson-formatted-text ul{list-style:disc}
+.pm-lesson-formatted-text ol{list-style:decimal}

@@ -12,7 +12,7 @@ class SignupVerificationCode extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your PM Circle verification code');
+        return new Envelope(subject: 'Your PMWaypoint verification code');
     }
 
     public function content(): Content

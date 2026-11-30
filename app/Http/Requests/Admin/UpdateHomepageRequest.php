@@ -37,7 +37,7 @@ final class UpdateHomepageRequest extends FormRequest
                     $rules[$p] = ['present','nullable','integer',Rule::exists('scenarios','id')->where(fn ($query) => $query->where('status','published')->where('published_at','<=',now())->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at','>',now())))];
                 } elseif ($field === 'featured_ids') {
                     $rules[$p] = ['present','array','list','max:2'];
-                    $rules[$p.'.*'] = ['integer','distinct',Rule::exists('users','id')->where(fn ($query) => $query->where('status','active')->where('is_admin',false)->when(config('pm-circle.email_verification_required'), fn ($q) => $q->whereNotNull('email_verified_at'))->whereExists(fn ($q) => $q->selectRaw('1')->from('profiles')->whereColumn('profiles.user_id','users.id')->where('profiles.visibility','public')))];
+                    $rules[$p.'.*'] = ['integer','distinct',Rule::exists('users','id')->where(fn ($query) => $query->where('status','active')->where('is_admin',false)->when(config('pmwaypoint.email_verification_required'), fn ($q) => $q->whereNotNull('email_verified_at'))->whereExists(fn ($q) => $q->selectRaw('1')->from('profiles')->whereColumn('profiles.user_id','users.id')->where('profiles.visibility','public')))];
                 } elseif (is_array($value)) {
                     $rules[$p] = ['required','array','list','min:1','max:'.($field === 'slides' ? 6 : 12)];
                     $walk($value[0], $p.'.*');

@@ -10,13 +10,13 @@ Started from user-supplied `Archive 2(7).zip`. Existing PMP exam scoring, attemp
 - XLSX template columns correspond exactly to `PmpQuestionImporter::HEADERS`. The example row is illustrative and should be replaced before importing real questions.
 - Imports are restricted to `.xlsx` and `.csv` in UI, Form Request, and importer. DOCX is no longer supported.
 - Existing bounded validation, UTF-8 checks, atomic writes, duplicate-code protection, and question answer-key immutability remain.
-- Filename, size limits, selection state, and validation feedback are shown beside the custom accessible picker. It uses PM Circle UI tokens.
+- Filename, size limits, selection state, and validation feedback are shown beside the custom accessible picker. It uses PMWaypoint UI tokens.
 
 ## Shared header
 
 - Home is an icon-only link with an accessible name.
 - Community is a submenu for **Feed** and **Members**, using existing routes and visibility settings.
-- Careers has moved beneath the existing `More PM Circle links` menu alongside Trends. On narrow screens it appears in the expanded mobile menu.
+- Careers has moved beneath the existing `More PMWaypoint links` menu alongside Trends. On narrow screens it appears in the expanded mobile menu.
 - The mobile menu is no longer fixed at 200px. When expanded, the shared header/shell grows in flow, preserving spacing before page content and allowing menu scrolling for short viewports.
 - Shared header, member dashboard and member shell heights follow `--header-height` (currently 5rem desktop / 4rem at <= 880px).
 

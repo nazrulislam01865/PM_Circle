@@ -1,4 +1,4 @@
-# PM Circle - staged onboarding password confirmation fix
+# PMWaypoint - staged onboarding password confirmation fix
 
 ## Root cause
 

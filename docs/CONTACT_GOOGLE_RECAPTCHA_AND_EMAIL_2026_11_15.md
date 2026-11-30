@@ -1,4 +1,4 @@
-# PM Circle: Contact form — reCAPTCHA v2 and existing email service
+# PMWaypoint: Contact form — reCAPTCHA v2 and existing email service
 
 ## What changed
 

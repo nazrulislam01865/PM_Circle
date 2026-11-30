@@ -1,6 +1,6 @@
-# PM Circle — compare plans and access criteria update
+# PMWaypoint — compare plans and access criteria update
 
-Source: PM_Circle_Compare_Plans.xlsm, Feature comparison sheet (38 criteria). The price sheet was reviewed; the existing pricing catalog and subscription records were retained. The 38 labels, categories, and all 114 displayed plan values match the source table exactly. Feature descriptions are carried into the comparison content; explanatory qualifications identify unavailable capabilities.
+Source: PMWaypoint_Compare_Plans.xlsm, Feature comparison sheet (38 criteria). The price sheet was reviewed; the existing pricing catalog and subscription records were retained. The 38 labels, categories, and all 114 displayed plan values match the source table exactly. Feature descriptions are carried into the comparison content; explanatory qualifications identify unavailable capabilities.
 
 ## Changes
 

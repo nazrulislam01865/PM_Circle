@@ -1,7 +1,7 @@
-# PM Circle — comment controls, profile avatars, and Laravel compiled-view directories
+# PMWaypoint — comment controls, profile avatars, and Laravel compiled-view directories
 
 ## Scope and source of truth
-Based on `Archive 8.zip`, the two supplied screenshots, and the shared PM Circle design-system CSS. No unrelated page or schema changes.
+Based on `Archive 8.zip`, the two supplied screenshots, and the shared PMWaypoint design-system CSS. No unrelated page or schema changes.
 
 ## Implemented
 1. **Comment hover and actions.** The shared inline comment Like, Reply, view replies, and Close controls have a visible light blue background at rest, a slightly darker hover background, keyboard focus, disabled and pressed states. The Post/Reply submit button uses the shared primary button color and a clearly distinguishable disabled state. The rules live only in `resources/css/pm-engagement.css`.
@@ -13,7 +13,7 @@ Based on `Archive 8.zip`, the two supplied screenshots, and the shared PM Circle
 No migration. No per-comment avatar query. Member-shell profile is loaded once and reused with `loadMissing()`. The comment preview is bounded, with at most two eager-loaded replies per top-level comment. Uploaded image delivery uses the existing filesystem route, not additional database queries.
 
 ## Local installation
-Copy the changed files from the update ZIP to the existing PM Circle directory; **preserve** `.env`, database, `storage/app/public`, `storage/app/private`, and all user files. If an avatar file was lost during a prior full replacement, source edits cannot recover it: upload it again.
+Copy the changed files from the update ZIP to the existing PMWaypoint directory; **preserve** `.env`, database, `storage/app/public`, `storage/app/private`, and all user files. If an avatar file was lost during a prior full replacement, source edits cannot recover it: upload it again.
 
 ```bash
 cd /Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle

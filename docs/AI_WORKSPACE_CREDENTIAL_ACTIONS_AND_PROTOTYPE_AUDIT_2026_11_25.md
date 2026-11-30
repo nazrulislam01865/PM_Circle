@@ -1,6 +1,6 @@
 # AI Workspace credential actions and prototype audit
 
-Baseline: Archive 8.zip. Reference: PM_Circle_AI_Management_Original_Design_Revised(2).html. Existing PM Circle admin shell and centralized design tokens are retained.
+Baseline: Archive 8.zip. Reference: PMWaypoint_AI_Management_Original_Design_Revised(2).html. Existing PMWaypoint admin shell and centralized design tokens are retained.
 
 ## Root cause and changes
 

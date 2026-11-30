@@ -27,7 +27,9 @@ final class AiEditorialService
             throw new AiFailure('INVALID_PUBLICATION_DATE', 422);
         }
         $slot = 'daily-scenario:'.$date;
-        $time = app(DailyChallengeSettings::class)->get()->publish_time;
+        $settings = app(DailyChallengeSettings::class)->get();
+        if (! \App\Domain\DailyChallenge\Services\WorkspaceRules::eligibleDay($settings, $date) && ! DB::table('ai_editorial_drafts')->where('feature','scenario_generate')->where('slot_key',$slot)->exists()) throw new AiFailure('INELIGIBLE_PUBLICATION_DAY', 422);
+        $time = $settings->publish_time;
         [$hour, $minute] = array_map('intval', explode(':', $time));
         $publishAt = $localDate->setTime($hour, $minute)->utc();
         DB::table('ai_editorial_drafts')->insertOrIgnore([
@@ -51,6 +53,7 @@ final class AiEditorialService
     public function queueScenarioSlot(string $date, ?string $exactTitle = null, bool $manual = false, ?int $actorId = null, bool $archiveRecovery = false): array
     {
         return DB::transaction(function () use ($date, $exactTitle, $manual, $actorId, $archiveRecovery): array {
+            DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->firstOrFail();
             if ($date < now('Asia/Dhaka')->toDateString() && ! ($manual && $archiveRecovery)) {
                 throw new AiFailure('PAST_PUBLICATION_DATE', 422);
             }
@@ -88,6 +91,10 @@ final class AiEditorialService
                 }
                 $attempts = max((int) $draft->generation_attempts, (clone $requests)->count());
                 if ($attempts >= 6) {
+                    return ['draft_id' => $draft->id, 'status' => 'failed', 'retry_limit_reached' => true];
+                }
+                $policySettings = app(DailyChallengeSettings::class)->get();
+                if (! $manual && ($policySettings->generate_time || ! empty($policySettings->workspace_rules)) && $attempts >= 1 + (int) \App\Domain\DailyChallenge\Services\WorkspaceRules::get($policySettings)['retries']) {
                     return ['draft_id' => $draft->id, 'status' => 'failed', 'retry_limit_reached' => true];
                 }
                 // Three additional recovery attempts, spaced farther apart after the original cap.
@@ -226,6 +233,13 @@ final class AiEditorialService
             }
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if ($draft->feature === 'scenario_generate') {
+                if (str_starts_with($draft->slot_key, 'daily-backup:') || str_starts_with($draft->slot_key, 'daily-failed:')) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
+                $policy = app(DailyChallengeSettings::class)->get();
+                if ($policy->generate_time && str_starts_with($draft->slot_key, 'daily-scenario:')) {
+                    $published = $this->publishAutomatedScenario($id, $actor->id);
+                    if (! $published) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
+                    return $published;
+                }
                 $publishedId = $this->persistScenario($draft, $data, $actor->id);
                 $subject = 'scenarios';
             } elseif ($draft->feature === 'trend_draft') {
@@ -273,21 +287,23 @@ final class AiEditorialService
         $policy = app(DailyChallengeSettings::class);
         $settings = $policy->get();
         // Publishing validated, persisted content does not require another provider request.
-        if (! $settings->enabled || ! $settings->auto_publish || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) {
+        if (! $settings->enabled || (! $settings->generate_time && ! $settings->auto_publish) || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) {
             return null;
         }
-        return DB::transaction(function () use ($id, $policy, $archiveActorId): ?int {
+        return DB::transaction(function () use ($id, $policy, $archiveActorId, $settings): ?int {
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->lockForUpdate()->first();
             if (! $draft || $draft->feature !== 'scenario_generate'
-                || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true) || ! $draft->payload_encrypted
+                || ! in_array($draft->status, $settings->auto_publish ? (empty($settings->workspace_rules) && ! $settings->generate_time ? ['pending_review', 'scheduled', 'approved'] : ['scheduled', 'approved']) : ['approved'], true) || ! $draft->payload_encrypted
                 || ! str_starts_with($draft->slot_key, 'daily-scenario:')
                 || ! $draft->publication_at || Carbon::parse($draft->publication_at)->isFuture()) {
                 return null;
             }
+            if (! $settings->auto_publish && ! $draft->reviewed_by) return null;
             $day = substr($draft->slot_key, strlen('daily-scenario:'));
             if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
                 throw new AiFailure('INVALID_PUBLICATION_DATE', 422);
             }
+            if (! \App\Domain\DailyChallenge\Services\WorkspaceRules::eligibleDay($settings, $day) && $archiveActorId === null) return null;
             // Historical slots only enter the archive via an explicit admin recovery.
             $expired = $day < now('Asia/Dhaka')->toDateString() || Carbon::parse($draft->publication_at)
                 ->addHours((int) $policy->get()->expiry_hours)->lessThanOrEqualTo(now());
@@ -307,7 +323,7 @@ final class AiEditorialService
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
             }
-            $scenarioId = $this->persistScenario($draft, $data, null, $archive);
+            $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),
             ]);
@@ -355,7 +371,7 @@ final class AiEditorialService
             'difficulty' => mb_substr($data['difficulty'], 0, 32),
             'focus' => mb_substr($data['focus'], 0, 80), 'minutes' => 10,
             'status' => $archive || $expires->isPast() ? 'closed' : 'published',
-            'rubric_version' => 1, 'ai_generated' => true,
+            'rubric_version' => 1, 'ai_generated' => (bool) ($draft->created_by_ai ?? true),
             'daily_slot' => $slot, 'expires_at' => $expires,
             'published_at' => $publishedAt, 'created_at' => now(), 'updated_at' => now(),
         ]);

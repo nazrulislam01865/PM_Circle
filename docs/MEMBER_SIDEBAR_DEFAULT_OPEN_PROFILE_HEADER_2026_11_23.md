@@ -1,4 +1,4 @@
-# PM Circle member navigation refinement — 2026-11-23
+# PMWaypoint member navigation refinement — 2026-11-23
 
 ## Scope
 - Remove the redundant "My profile" text link from the authenticated shared header.

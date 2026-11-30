@@ -70,7 +70,7 @@ final class CourseLearningController extends Controller
         }
         $records = $progress->records($request->user(), $record->id);
         $summary = $progress->summary($lessons, $records);
-        $questionRecords = $this->question($record, $current)->get(['id', 'prompt', 'options', 'scenario_text', 'scenario_video_url', 'correct_option', 'explanation']);
+        $questionRecords = $this->question($record, $current)->get(['id', 'prompt', 'options', 'scenario_text', 'scenario_video_url', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order']);
         $questions = $questionRecords->map(fn ($question) => [
             'id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options,
             'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url,

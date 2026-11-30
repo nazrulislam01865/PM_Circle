@@ -27,6 +27,7 @@ type CourseShowProps = {
 };
 
 export default function CourseShow({ course, isMember, isAuthenticated, eligible, enrolled, saved, memberTier, practice, resources, nextLesson = 1, reviews = [], ownReview, certificate }: CourseShowProps) {
+    const [activeSection, setActiveSection] = useState<CourseDetailTab>('overview');
     const [submitting, setSubmitting] = useState(false);
     const [saving, setSaving] = useState(false);
     const [shareStatus, setShareStatus] = useState('');
@@ -36,6 +37,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
     useEffect(() => {
         setShareStatus('');
         setShareLink('');
+        setActiveSection('overview');
         return () => {
             shareAttempt.current += 1;
             if (shareTimer.current !== null) clearTimeout(shareTimer.current);
@@ -52,8 +54,10 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
 
     const jump = (tab: CourseDetailTab) => {
         const target = document.getElementById(`course-${tab}`);
-        target?.focus({ preventScroll: true });
-        target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        if (!target) return;
+        setActiveSection(tab);
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     };
     const enroll = () => {
         if (actionLock.current || !isMember || !eligible || enrolled) return;
@@ -112,9 +116,9 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
                     <span aria-current="page">{course.title}</span>
                 </nav>
                 <div className="pm-course-detail-grid">
-                    <CourseDetailHero course={course} isMember={isMember} saved={saved} saving={saving || submitting} onSave={toggleSave} onShare={share} shareStatus={shareStatus} shareLink={shareLink} saveError={saveError} />
+                    <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting} onSave={toggleSave} onShare={share} shareStatus={shareStatus} shareLink={shareLink} saveError={saveError} />
                     <div className="pm-course-detail-main">
-                        <CourseDetailTabs onChange={jump} />
+                        <CourseDetailTabs onChange={jump} active={activeSection} />
                         <CourseDetailOverview course={course} />
                         <CourseDetailCurriculum course={course} canRead={canRead} lessonRoot={root} />
                         <CourseDetailPracticePanel course={course} practice={practice} canRead={canRead} />

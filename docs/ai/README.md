@@ -1,6 +1,6 @@
 # AI backend rollout / safety switches
 
-This module adds **independent PM Circle service credits**. It never converts legacy `pmp_ai_credit_events.tokens` to PM credits and never issues automatic paid credits from demo memberships. Migrating the legacy ledger requires a separately approved, audited conversion.
+This module adds **independent PMWaypoint service credits**. It never converts legacy `pmp_ai_credit_events.tokens` to PM credits and never issues automatic paid credits from demo memberships. Migrating the legacy ledger requires a separately approved, audited conversion.
 
 Feature records, tariffs, price snapshots, chat policies, model allowlists and editable prompts are database managed. New features default disabled, as do OpenAI access, package checkout, the daily editorial schedule and monthly grants. **The candidate 50/150 monthly allocations and example per-action costs in the master plan are not commercial approvals**; all new features remain off until explicitly configured. There is no genuine payment-verification adapter installed; API endpoints cannot mark a credit order paid from a browser callback.
 

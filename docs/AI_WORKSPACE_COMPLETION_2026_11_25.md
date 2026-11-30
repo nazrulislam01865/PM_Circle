@@ -1,6 +1,6 @@
 # AI Workspace completion update — 2026-11-25
 
-Baseline: Archive 9.zip; PM_Circle_AI_Management_Original_Design_Revised(3).html. Existing PM Circle admin layout and centralized design controls retained. A separate additional document was not accessible.
+Baseline: Archive 9.zip; PMWaypoint_AI_Management_Original_Design_Revised(3).html. Existing PMWaypoint admin layout and centralized design controls retained. A separate additional document was not accessible.
 
 ## Page coverage
 

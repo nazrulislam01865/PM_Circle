@@ -18,7 +18,7 @@ final class DashboardOverview
     public function identity(User $user, ?string $previewPlan, string $actualPlan): array
     {
         $user->loadMissing('profile');
-        $isDemo = app()->environment(['local', 'testing']) && config('pm-circle.demo_content_enabled');
+        $isDemo = app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled');
         $preview = $isDemo && in_array($previewPlan, ['free', 'premium', 'pro'], true);
         $plan = $preview ? $previewPlan : ($actualPlan === 'plus' ? 'premium' : $actualPlan);
         $profile = $user->profile;
@@ -31,7 +31,7 @@ final class DashboardOverview
                 'avatar_path' => $profile?->avatar_path, 'completion' => $scores['profile']],
             'reward' => app(ProfileCompletionRewardService::class)->forMember($user, $scores['profile']),
             'scenario' => null,
-            'virtualFeedEnabled' => (bool) config('pm-circle.virtual_feed_enabled', true),
+            'virtualFeedEnabled' => (bool) config('pmwaypoint.virtual_feed_enabled', true),
             'boundedFeedEnabled' => (bool) config('community.bounded_feed_enabled'),
         ];
     }

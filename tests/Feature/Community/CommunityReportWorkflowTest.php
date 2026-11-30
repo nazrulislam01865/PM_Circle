@@ -64,7 +64,7 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->actingAs($other)->getJson('/posts/check-feed')->assertOk()->assertJsonPath('private_count', 0);
         $this->deleteJson("/posts/{$post->id}")->assertForbidden();
         $this->actingAs($owner)->getJson('/posts/check-feed')->assertOk()->assertJsonPath('private_count', 1);
-        $this->deleteJson("/posts/{$post->id}")->assertOk();
+        $this->deleteJson("/posts/{$post->id}", ['confirmation' => 'DELETE'])->assertOk();
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
     }
 }

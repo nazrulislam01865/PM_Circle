@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FileText, Highlighter, Pencil } from 'lucide-react';
+import { LessonFormattedText } from './LessonFormattedText';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation } from './LessonWorkspaceTypes';
 import type { CourseLesson, CourseResourceData } from '@/types/learning';
@@ -17,9 +18,11 @@ export function LessonReading({lesson,annotations,resources,resourceUrl,busy,onA
     const sections=useMemo(()=>{
         const chars=Array.from(lesson.body);
         const ranges=annotations.filter(a=>a.start!==null&&a.kind!=='discussion'&&chars.slice(a.start,a.start+Array.from(a.quote).length).join('')===a.quote);
-        const points=[...new Set([0,chars.length,...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].sort((a,b)=>a-b);
-        return points.slice(0,-1).map((start,i)=>({start,text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
-    },[lesson.body,annotations]);
+        let offset=0;
+        const headings=(lesson.reading_sections ?? []).map((part,index)=>{const start=offset;const end=start+Array.from(part.heading).length;offset=end+1+Array.from(part.body).length+2;return {start,end,index:index+1};});
+        const points=[...new Set([0,chars.length,...headings.flatMap(item=>[item.start,item.end]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].sort((a,b)=>a-b);
+        return points.slice(0,-1).map((start,i)=>({start,heading:headings.find(item=>item.start<=start&&start<item.end),text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
+    },[lesson.body,lesson.reading_sections,annotations]);
     const dismiss=()=>{
         rangeRef.current=null;setSelection(null);setAdding(false);setNote('');setAttempted(false);
         window.getSelection()?.removeAllRanges();
@@ -101,10 +104,10 @@ export function LessonReading({lesson,annotations,resources,resourceUrl,busy,onA
     const openNote=()=>{setNote('');setAttempted(false);setAdding(true);window.getSelection()?.removeAllRanges();};
     const refs=resources.filter(r=>r.kind==='link');const files=resources.filter(r=>r.kind==='file');
     return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-reading-panel"><section id="lesson-reading" className="pm-course-lesson-reading">
-        {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><p>{lesson.learning_outcome}</p></div>}
+        {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><LessonFormattedText text={lesson.learning_outcome}/></div>}
         <h2>{lesson.reading_heading||lesson.title}</h2>
         <p className="pm-learn-v3-meta pm-lesson-inline"><Pencil size={14}/>Select text to highlight it or add a private note.</p>
-        <div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map(part=>part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>)}</div>
+        <div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map(part=><span key={part.start} id={part.heading?.start===part.start?`lesson-reading-section-${part.heading.index}`:undefined} className={part.heading?'pm-lesson-reading-heading':undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>)}</div>
         {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>save('highlight')}><Highlighter aria-hidden="true"/>Highlight</button>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={openNote}><FileText aria-hidden="true"/>Add note</button>

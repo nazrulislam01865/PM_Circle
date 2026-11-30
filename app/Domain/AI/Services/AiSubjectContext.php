@@ -54,10 +54,10 @@ final class AiSubjectContext
             $responseId = (int) ($subject['response_id'] ?? 0);
             $record = DB::table('scenario_responses as sr')
                 ->join('scenarios as s', 's.id', '=', 'sr.scenario_id')
-                ->where('sr.id', $responseId)->where('sr.user_id', $user->id)
+                ->where('sr.id', $responseId)->where('sr.user_id', $user->id)->whereNull('sr.deleted_at')
+                ->where(fn ($branch) => $branch->whereNull('sr.parent_id')->orWhereExists(fn ($root) => $root->selectRaw('1')->from('scenario_responses as root')->whereColumn('root.id', 'sr.parent_id')->whereNull('root.deleted_at')))
                 ->when($feature !== 'daily_challenge_review', fn ($query) => $query->where('s.status', 'published'))
-                ->when($feature === 'daily_challenge_review', fn ($query) => $query->where('s.ai_generated', true)
-                    ->whereNotNull('s.daily_slot')->whereIn('s.status', ['published', 'closed']))
+                ->when($feature === 'daily_challenge_review', fn ($query) => $query->whereNotNull('s.daily_slot')->whereIn('s.status', ['published', 'closed']))
                 ->first(['sr.id', 'sr.parent_id', 'sr.body', 's.id as scenario_id',
                     's.title', 's.situation', 's.known_facts']);
             if (! $record || (in_array($feature, ['scenario_review', 'daily_challenge_review'], true) && $record->parent_id !== null)) {

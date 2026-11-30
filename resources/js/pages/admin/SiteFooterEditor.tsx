@@ -11,7 +11,7 @@ import type { FooterLink, SiteFooterContent as Footer, FooterColumn, FooterSocia
 type RouteChoice = { value: string; label: string };
 type Props = { footer: Footer; version: number; routeChoices: RouteChoice[] };
 type Flag = 'show_brand' | 'show_about' | 'show_social' | 'show_legal' | 'show_notice' | 'show_copyright' | 'show_member_footer' | 'show_member_notice';
-type TextField = 'brand_name' | 'brand_tagline' | 'brand_href' | 'description' | 'notice_label' | 'legal_notice' | 'copyright_label' | 'member_notice_label';
+type TextField = 'brand_tagline' | 'brand_href' | 'description' | 'notice_label' | 'legal_notice' | 'copyright_label' | 'member_notice_label';
 const iconChoices = Object.keys(footerSocialIcons).map(value => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
 
 function RowActions({ label, index, count, move, remove }: { label: string; index: number; count: number; move: (direction: number) => void; remove: () => void }) {
@@ -92,14 +92,10 @@ export default function SiteFooterEditor({ footer, version, routeChoices }: Prop
         {Object.keys(errors).length > 0 && <p className="pm-admin-notice pm-admin-notice-error" role="alert"><AlertCircle size={18}/>{errors.version ?? Object.values(errors)[0]}</p>}
         <fieldset disabled={saving || uploading} className="pm-admin-panel pm-footer-admin-editor" aria-label="Footer settings">
             <section className="pm-footer-admin-section">
-                <div className="pm-admin-section-heading"><h2>Brand and description</h2><p>Change the footer branding without changing the header.</p></div>
+                <div className="pm-admin-section-heading"><h2>Brand and description</h2><p>Logo and brand name are shared across the website.</p></div>
                 {toggle('show_brand', 'Show brand logo and name')}
-                {text('brand_name', 'Brand name')}{text('brand_tagline', 'Brand byline')}{text('brand_href', 'Logo destination', 'route')}
-                <div className="pm-admin-field"><span className="pm-admin-field-label">Footer logo</span>
-                    <HomepageImageUploader variant="icon" value={data.brand_logo ?? ''} fallbackPreview={<span className="pm-footer-admin-logo-mark" aria-hidden="true"/>}
-                        onBusyChange={setUploading} onChange={value => change('brand_logo', value)}/>
-                    {errors['footer.brand_logo'] && <span role="alert" className="pm-admin-error">{errors['footer.brand_logo']}</span>}
-                </div>
+                <p className="pm-admin-hint">Manage the shared logo and favicon in <Link href="/admin/branding">Site branding</Link>.</p>
+                {text('brand_tagline', 'Brand byline')}{text('brand_href', 'Logo destination', 'route')}
                 {toggle('show_about', 'Show description')}{text('description', 'Description', 'textarea')}
             </section>
             <section className="pm-footer-admin-section">

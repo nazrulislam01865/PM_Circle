@@ -1,6 +1,6 @@
 # Course detail labels and centralized UI consistency
 
-Base: PM_Circle_Full_Course_Prototype_Restored_2026-11-26.zip. Latest supplied design guide: PM_Circle_Design_Guidelines (1)(20261126-095422).html.
+Base: PMWaypoint_Full_Course_Prototype_Restored_2026-11-26.zip. Latest supplied design guide: PMWaypoint_Design_Guidelines (1)(20261126-095422).html.
 
 - The upper badge previously displayed `course.category` for ordinary courses and the lower topic list rendered the same value. The course model exposes one category, with no separately managed type or tag columns.
 - `courseDetailLabels.ts` derives a presentation-only course type (Certification preparation for exam courses, Professional development otherwise). The existing catalog category remains the actual topic; existing PMP-specific labels are retained. Case/whitespace-normalized duplicates and empty labels are omitted. No database fields, queries or administrative inputs are added. Exam matching uses whole words rather than accidentally matching words such as examples.

@@ -1,4 +1,4 @@
-# PM Circle - compact edit profile
+# PMWaypoint - compact edit profile
 
 Based on the supplied screenshot and November 26 design guidelines. The default Edit profile tab is a single card with nine sections, section navigation, persisted completion indicator and footer actions. Existing member header/sidebar/footer, profile tabs, typography tokens, form components and authorization are retained.
 

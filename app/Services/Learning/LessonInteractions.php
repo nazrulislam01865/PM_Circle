@@ -21,12 +21,12 @@ final class LessonInteractions
 
     public static function questionVersion(LearningCourseQuestion $question): string
     {
-        return hash('sha256', json_encode($question->only(['prompt','options','correct_option','explanation','scenario_text','scenario_video_url']), JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([...$question->only(['prompt','options','correct_option','explanation','scenario_text','scenario_video_url']), ...array_filter($question->only(['incorrect_feedback','revisit_section_order']), fn ($value) => $value !== null)], JSON_THROW_ON_ERROR));
     }
 
     public function feedback(LearningCourseQuestion $question, string $option): array
     {
-        return ['selected' => $option, 'correct' => $question->correct_option === $option, 'correctOption' => $question->correct_option, 'explanation' => $question->explanation];
+        return ['selected' => $option, 'correct' => $question->correct_option === $option, 'correctOption' => $question->correct_option, 'explanation' => $question->correct_option !== $option ? ($question->incorrect_feedback ?: $question->explanation) : $question->explanation, 'revisitSectionOrder' => $question->revisit_section_order];
     }
 
     public function checked(User $user, LearningCourse $course, array $lesson, Collection $questions): array

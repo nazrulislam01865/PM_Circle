@@ -1,6 +1,6 @@
 # Mobile shared component consistency — 24 November 2026
 
-Baseline: Archive 4(3).zip. The supplied PM Circle HTML design guideline and existing centralized tokens remain the design authority.
+Baseline: Archive 4(3).zip. The supplied PMWaypoint HTML design guideline and existing centralized tokens remain the design authority.
 
 ## Changes
 - Shared Pagination, LinkedPagination and AdjacentPagination controls: common accessible previous/next chevrons, active page, disabled state, 44px minimum target, rounded outline controls and bounded client page windows. Adopted by events, course catalogs, scenario library, members, careers, saved posts and admin lists. Existing server URLs, query parameters and client handlers remain in use. Cursor-based load-more controls remain separate.

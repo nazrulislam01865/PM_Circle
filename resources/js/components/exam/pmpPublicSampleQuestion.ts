@@ -20,7 +20,7 @@ export const pmpPublicSampleQuestion: ExamQuestion = {
     otherOptions: 'A bypasses change control. C requests approval before impact analysis. D changes the schedule before the request has been evaluated.',
     takeaway: 'Evaluate proposed changes through the agreed integrated change control process before approving or implementing them.',
     concepts: 'Integrated change control; stakeholder engagement; scope and schedule impact analysis.',
-    references: 'PM Circle PMP preparation materials and the project change control process.',
+    references: 'PMWaypoint PMP preparation materials and the project change control process.',
 };
 
 export const pmpPublicSampleDurationSeconds = 90;

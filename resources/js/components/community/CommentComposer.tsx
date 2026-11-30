@@ -9,6 +9,7 @@ import type { RequestToJoin } from '@/components/home/HomeEngagement';
 export type SavedComment = {
     id: number;
     viewer_is_author?: boolean;
+    deleted_at?: string | null;
     body: string;
     media_url?: string | null;
     created_at: string;

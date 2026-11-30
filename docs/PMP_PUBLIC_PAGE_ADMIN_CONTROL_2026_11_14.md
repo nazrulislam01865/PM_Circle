@@ -1,4 +1,4 @@
-# PM Circle — PMP Public Page Admin Controls
+# PMWaypoint — PMP Public Page Admin Controls
 
 **Scope:** Only the public PMP landing page and a dedicated admin editor. The paid exam simulator, authentication, pricing table, community, billing, and existing homepage are unchanged.
 

@@ -32,7 +32,7 @@ final class MemberProfileAccessTest extends TestCase
 
     public function test_feed_urls_match_profile_access_for_guest_member_and_owner(): void
     {
-        config()->set('pm-circle.email_verification_required', true);
+        config()->set('pmwaypoint.email_verification_required', true);
         $viewer = $this->member('private');
         $public = $this->member();
         $community = $this->member('members_only');

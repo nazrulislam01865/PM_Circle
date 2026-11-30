@@ -11,7 +11,7 @@ export function MemberSettingsHeading({ title, description }: { title: string; d
     </header>;
 }
 
-/** All authenticated settings pages use the same PM Circle navigation shell. */
+/** All authenticated settings pages use the same PMWaypoint navigation shell. */
 export function MemberSettingsPage({ active, children }: { active: 'security' | 'appearance'; children: ReactNode }) {
     const { memberShell } = usePage<{ memberShell?: DashboardShellData }>().props;
     const shell: DashboardShellData = memberShell ?? {

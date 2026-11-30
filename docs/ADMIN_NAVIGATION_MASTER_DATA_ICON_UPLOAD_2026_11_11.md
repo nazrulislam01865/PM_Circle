@@ -1,11 +1,11 @@
-# PM Circle - Admin navigation, master data and icon upload correction
+# PMWaypoint - Admin navigation, master data and icon upload correction
 
 ## Scope
 
 - Homepage control remains one parent with seven section submenus.
 - Navigation control is a separate parent with its four allowed internal destination categories. It manages links, not dropdown-only master data.
 - Master data now has seven submenus (five icon categories, job locations, employment types). The redundant category list in the main pane has been removed.
-- The admin sidebar is more compact, scrollable on desktop and collapsible on mobile. The editor uses the same PM Circle design tokens and preserves the homepage appearance.
+- The admin sidebar is more compact, scrollable on desktop and collapsible on mobile. The editor uses the same PMWaypoint design tokens and preserves the homepage appearance.
 - Upload or restore PNG/JPG/WebP icon overrides on Master data > icon categories. The original icon code stays unchanged, and the original Lucide icon remains the fallback.
 - The public homepage receives cached icon URLs only, with no new per-card or per-user queries.
 

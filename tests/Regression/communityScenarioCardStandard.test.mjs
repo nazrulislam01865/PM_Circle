@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
-const common = read('resources/css/pm-circle.css');
+const common = read('resources/css/pmwaypoint.css');
 const daily = read('resources/css/pm-daily-challenge.css');
 const posts = read('resources/css/pm-unified-post-card.css');
 const tokens = read('resources/css/pm-design-tokens.css');

@@ -1,4 +1,4 @@
-# PM Circle Interview Question Import — compact dialog UX (21 November 2026)
+# PMWaypoint Interview Question Import — compact dialog UX (21 November 2026)
 
 Scope: `/admin/interview-preparation`, Question bank > Import questions.
 

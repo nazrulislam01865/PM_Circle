@@ -43,7 +43,7 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $activeTab = $request->query('tab', 'overview');
-        if ($activeTab === 'imports' && ! config('pm-circle.profile_resume_imports_visible', false)) {
+        if ($activeTab === 'imports' && ! config('pmwaypoint.profile_resume_imports_visible', false)) {
             return redirect()->route('profile.edit', ['tab' => 'overview']);
         }
         if ($activeTab === 'assistant') {

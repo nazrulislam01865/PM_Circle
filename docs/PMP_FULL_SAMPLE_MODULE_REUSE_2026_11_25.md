@@ -1,6 +1,6 @@
 # PMP public sample — shared full examination presentation
 
-Source: Archive 3(2).zip, 2026-11-25. Existing approved central PM Circle typography and CSS tokens remain the source of truth.
+Source: Archive 3(2).zip, 2026-11-25. Existing approved central PMWaypoint typography and CSS tokens remain the source of truth.
 
 ## Implementation
 

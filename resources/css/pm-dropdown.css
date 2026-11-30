@@ -1,4 +1,4 @@
-/* Reusable PM Circle select control. Popover is portaled, so do not scope to a page. */
+/* Reusable PMWaypoint select control. Popover is portaled, so do not scope to a page. */
 .pm-dropdown-trigger {
     display: flex;
     align-items: center;

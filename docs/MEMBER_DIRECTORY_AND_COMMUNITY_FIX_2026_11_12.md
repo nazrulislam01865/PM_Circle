@@ -1,4 +1,4 @@
-# PM Circle — Members Directory, Community Navigation, Home Cleanup (2026-11-12)
+# PMWaypoint — Members Directory, Community Navigation, Home Cleanup (2026-11-12)
 
 ## Scope
 

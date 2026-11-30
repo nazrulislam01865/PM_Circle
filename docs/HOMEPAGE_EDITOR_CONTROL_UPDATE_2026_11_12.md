@@ -1,4 +1,4 @@
-# PM Circle homepage editor refinements — 2026-11-12
+# PMWaypoint homepage editor refinements — 2026-11-12
 
 ## Requirements implemented
 

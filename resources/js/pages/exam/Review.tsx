@@ -17,7 +17,7 @@ export default function Review({ shell, attempt, questions, responses }: {
     const initial: ReviewFilter = requested === 'incorrect' || requested === 'missed' ? 'missed'
         : requested === 'unanswered' || requested === 'flagged' ? requested : 'all';
     return <ExamPage shell={shell} className="pm-exam-review-page">
-        <Head title="Question Review & Detailed Explanation | PM Circle"/>
+        <Head title="Question Review & Detailed Explanation | PMWaypoint"/>
         <nav className="pm-review-breadcrumb" aria-label="Breadcrumb">
             <Link href="/dashboard/learning">Learn &amp; Practice</Link><span aria-hidden="true">›</span>
             <Link href="/exams/pmp?tab=history">PMP® Exam Simulator</Link><span aria-hidden="true">›</span>

@@ -6,7 +6,8 @@ import { AboutScreen, FindingsScreen, IntroScreen, NextStepScreen, PracticeScree
 import { careerTotal, industries, salaryExamples, supportAreas, type IndustryId, type SalaryMarket, type SupportAreaId } from '@/data/discover-career';
 import { initialProfile, profileFields, reflectionQuestions, requiredProfileFields, type ProfileAnswers, type ProfileField } from '@/data/discover-pm';
 
-const STORAGE_KEY = 'pm-circle-discover-pm-v1';
+const STORAGE_KEY = 'pmwaypoint-discover-pm-v1';
+const LEGACY_STORAGE_KEY = 'pm-circle-discover-pm-v1';
 const stages: DiscoverStage[] = ['intro', 'about', 'explore', 'findings', 'practice', 'next', 'career', 'sample', 'review', 'platform', 'decision'];
 
 type Progress = {
@@ -39,7 +40,7 @@ function isAnswer(value: unknown, optionCount: number): value is number {
 function readProgress(): Progress {
     if (typeof window === 'undefined') return newProgress();
     try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const raw = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_STORAGE_KEY);
         if (!raw) return newProgress();
         const candidate: unknown = JSON.parse(raw);
         if (!candidate || typeof candidate !== 'object') return newProgress();

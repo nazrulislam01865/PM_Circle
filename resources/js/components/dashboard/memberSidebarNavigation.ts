@@ -8,6 +8,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
             { id: 'learning', label: 'My learning', href: '/dashboard/learning?tab=my-learning' },
             { id: 'courses', label: 'Browse courses', href: '/learning' },
             { id: 'certificates', label: 'Certificates', href: '/dashboard/learning/certificates' },
+            { id: 'saved-courses', label: 'Saved courses', href: '/saved-courses' },
         ] },
         { id: 'exams', label: 'Exam Simulator', premium: true, children: [
             { id: 'pmp', label: 'PMP exams', href: '/exams/pmp', premium: true },
@@ -20,7 +21,6 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
         { id: 'resume', label: 'AI Resume Assistant', href: '/settings/profile?tab=assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
         { id: 'badges', label: 'Achievements', href: '/dashboard/features/achievements', premium: true },
-        { id: 'saved-courses', label: 'Saved courses', href: '/saved-courses' },
     ] },
     { title: 'Community', items: [
         { id: 'community', label: 'Community feed', href: '/community' },
@@ -46,7 +46,7 @@ export function memberSidebarContains(entry: MemberSidebarEntry, id: MemberSideb
 }
 
 export function memberSidebarActive(url: string): MemberSidebarId | undefined {
-    const parsed = new URL(url, 'https://pm-circle.local');
+    const parsed = new URL(url, 'https://pmwaypoint.local');
     const path = parsed.pathname.replace(/\/+$/, '') || '/';
     const within = (base: string) => path === base || path.startsWith(`${base}/`);
     if (path === '/dashboard' || path === '/dashboard/home') return parsed.searchParams.get('view') === 'community' ? 'community' : 'home';

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Source: supplied `Archive 8.zip`; visual reference: supplied Learn & Practice screenshot; type/spacing/colors/buttons: supplied `PM_Circle_Design_Guidelines (1)(1).html`.
+Source: supplied `Archive 8.zip`; visual reference: supplied Learn & Practice screenshot; type/spacing/colors/buttons: supplied `PMWaypoint_Design_Guidelines (1)(1).html`.
 
 - Public `/learning` now uses the approved light catalog layout: shared homepage offer/header/footer; breadcrumb/hero; three-question starting-point dialog; six topic chips; filter sidebar; search and sort; five horizontal course cards per page; pagination; closing editorial note.
 - Published course content is still supplied by the **existing** `LearningController@index` and `DemoCourseCatalog::all` flow. No new endpoints, Eloquent queries, migrations, or pricing logic were introduced.

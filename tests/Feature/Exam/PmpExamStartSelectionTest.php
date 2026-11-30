@@ -15,7 +15,7 @@ final class PmpExamStartSelectionTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         config()->set('pm-ai.enabled', false);
         config()->set('pm-pmp.ai_help_enabled', false);
     }

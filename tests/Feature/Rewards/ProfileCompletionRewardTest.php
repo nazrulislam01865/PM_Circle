@@ -19,7 +19,7 @@ final class ProfileCompletionRewardTest extends TestCase
     {
         parent::setUp();
         Cache::flush();
-        config()->set('pm-circle.email_verification_required', true);
+        config()->set('pmwaypoint.email_verification_required', true);
     }
 
     private function member(bool $complete = true): User

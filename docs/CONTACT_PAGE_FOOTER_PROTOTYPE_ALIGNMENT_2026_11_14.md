@@ -1,4 +1,4 @@
-# PM Circle Contact and Footer Prototype Alignment (2026-11-14)
+# PMWaypoint Contact and Footer Prototype Alignment (2026-11-14)
 
 ## Scope
 - Increased the Contact page and reusable footer content container to the wide proportions shown in the supplied contact screenshots.

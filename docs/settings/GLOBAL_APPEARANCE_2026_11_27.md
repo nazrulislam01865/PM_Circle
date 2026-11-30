@@ -1,6 +1,6 @@
 # Global appearance
 
-The existing account appearance choice was browser-scoped and the dark palette was limited to a settings preview. The root HTML dark class now selects the central PM Circle palette in `pm-design-tokens.css` across public, authenticated member, administrator, authentication and exam interfaces. Light mode retains the original color values. Legacy color uses that serve both solid backgrounds and foreground text have separate color roles so filled buttons, status treatments and brand panels retain readability. No layout, business logic, database schema or permission changes are required.
+The existing account appearance choice was browser-scoped and the dark palette was limited to a settings preview. The root HTML dark class now selects the central PMWaypoint palette in `pm-design-tokens.css` across public, authenticated member, administrator, authentication and exam interfaces. Light mode retains the original color values. Legacy color uses that serve both solid backgrounds and foreground text have separate color roles so filled buttons, status treatments and brand panels retain readability. No layout, business logic, database schema or permission changes are required.
 
 ## Behavior
 

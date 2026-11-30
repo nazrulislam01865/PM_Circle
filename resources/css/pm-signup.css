@@ -1,4 +1,4 @@
-/* Signup uses canonical PM Circle tokens. Scoped to avoid changes to other screens. */
+/* Signup uses canonical PMWaypoint tokens. Scoped to avoid changes to other screens. */
 .pm-signup {
     font-family: var(--font);
     color: var(--text);

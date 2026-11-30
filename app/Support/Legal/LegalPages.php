@@ -56,8 +56,8 @@ final class LegalPages
         $privacy = $pages->get('privacy');
 
         return [
-            'terms' => $terms ? self::version($terms) : (string) config('pm-circle.terms_version'),
-            'privacy' => $privacy ? self::version($privacy) : (string) config('pm-circle.privacy_version'),
+            'terms' => $terms ? self::version($terms) : (string) config('pmwaypoint.terms_version'),
+            'privacy' => $privacy ? self::version($privacy) : (string) config('pmwaypoint.privacy_version'),
             'terms_published' => (bool) $terms,
             'privacy_published' => (bool) $privacy,
             'ready' => (bool) $terms && (bool) $privacy,

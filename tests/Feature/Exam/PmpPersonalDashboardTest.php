@@ -16,7 +16,7 @@ final class PmpPersonalDashboardTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         // Legacy AI assertions must not depend on the developer's gateway .env setting.
         config()->set('pm-ai.enabled', false);
         config()->set('pm-pmp.ai_help_enabled', false);

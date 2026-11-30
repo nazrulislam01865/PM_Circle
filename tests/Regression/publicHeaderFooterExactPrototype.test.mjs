@@ -55,7 +55,7 @@ test('homepage footer retains the screenshot copy and existing admin visibility 
     assert.match(read('app/Support/Admin/SiteFooterContent.php'), /Trademark notice\./);
     assert.match(read('resources/js/components/pm/trademarkNotice.ts'), /PMP®, CAPM®, PMI-ACP® and PMI-PBA®/);
     assert.match(footer, /\{content\.legal_notice\}/);
-    assert.match(read('app/Support/Admin/SiteFooterContent.php'), /© PM Circle by ITQAN/);
+    assert.match(read('app/Support/Admin/SiteFooterContent.php'), /© PMWaypoint by ITQAN/);
     assert.match(footer, /content\.show_legal/);
     assert.doesNotMatch(footer, /pm-v2-footer-payments/);
     assert.doesNotMatch(footer, /Homepage design mockup · Sample content/);

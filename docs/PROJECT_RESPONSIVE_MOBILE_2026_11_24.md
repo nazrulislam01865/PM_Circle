@@ -1,6 +1,6 @@
 # Compact device responsive update (24 November 2026)
 
-Baseline: user-supplied Archive 3(3).zip. Existing PM Circle design guide and centralized typography/theme tokens remain authoritative.
+Baseline: user-supplied Archive 3(3).zip. Existing PMWaypoint design guide and centralized typography/theme tokens remain authoritative.
 
 ## Implementation
 - Public homepage header: compact menu at <=1050px, login in menu at <=650px, accessible icon-only search, touch-sized controls, normal-flow offer banner on compact devices so a wrapped promotion cannot obscure sticky header. Dismissing the member offer removes its offset; desktop header remains in place. Duplicate discount suffix is normalized in both offer and reward card.

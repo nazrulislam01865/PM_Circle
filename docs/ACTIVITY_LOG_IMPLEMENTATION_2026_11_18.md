@@ -1,8 +1,8 @@
-# PM Circle — Member Activity Log (18 November 2026)
+# PMWaypoint — Member Activity Log (18 November 2026)
 
 ## Source and scope
 
-Based on `PM_Circle_Three_Level_Member_Navigation_Updated_Project(1).zip`, which already includes the approved three-level authenticated navigation. `Archive 3(8).zip` is the earlier version; its community menu did not yet have the revised navigation. Public pages, the existing header shell, and the footer were not redesigned.
+Based on `PMWaypoint_Three_Level_Member_Navigation_Updated_Project(1).zip`, which already includes the approved three-level authenticated navigation. `Archive 3(8).zip` is the earlier version; its community menu did not yet have the revised navigation. Public pages, the existing header shell, and the footer were not redesigned.
 
 The new `/activity-log` page uses the approved reference layout: profile breadcrumb, page title/subtitle, outline danger action, a white activity card, three dropdown controls, date-section bars, per-type icon circles, exam performance badges, time column, a compact Load more action, and an information strip. Mobile controls/rows use responsive layouts and appropriate labels.
 
@@ -23,7 +23,7 @@ The new `/activity-log` page uses the approved reference layout: profile breadcr
 - `routes/web.php` — protected Activity Log routes.
 - `resources/js/pages/account/ActivityLog.tsx` — page composition and safe filter/load/clear interactions.
 - `resources/js/components/activity/ActivityLogParts.tsx` — reusable select, activity row, date group and information strip.
-- `resources/css/pm-activity-log.css`, `resources/css/app.css` — isolated prototype styling using centralized PM Circle tokens.
+- `resources/css/pm-activity-log.css`, `resources/css/app.css` — isolated prototype styling using centralized PMWaypoint tokens.
 - `resources/js/components/dashboard/memberNavigation.ts` — existing three-layer member navigation destination.
 - `resources/js/components/dashboard/DashboardHeader.tsx` — account dropdown link.
 - `tests/Feature/Activity/MemberActivityLogTest.php`, `tests/Regression/memberNavigation.test.mjs` — authorization, pagination, filters, clear and menu coverage.

@@ -27,12 +27,13 @@ test('removed simulator count, prototype disclaimer and invented ratings have no
 });
 
 test('public course pagination and wide grid show five while member catalog remains four', () => {
+    assert.match(read('resources/js/pages/learning/Catalog.tsx'), /isMember=\{props.isMember\}/);
     assert.match(catalog, /const MEMBER_PAGE_SIZE = 4;/);
     assert.match(catalog, /const PUBLIC_PAGE_SIZE = 5;/);
-    assert.match(catalog, /const pageSize = memberView \? MEMBER_PAGE_SIZE : PUBLIC_PAGE_SIZE/);
+    assert.match(catalog, /const pageSize = isMember \? MEMBER_PAGE_SIZE : PUBLIC_PAGE_SIZE/);
     assert.match(catalog, /Math\.ceil\(filtered\.length \/ pageSize\)/);
     assert.match(catalog, /filtered\.slice\(\(currentPage - 1\) \* pageSize, currentPage \* pageSize\)/);
-    assert.match(catalog, /memberView \? '' : ' pm-learn-v3-results--public'/);
+    assert.match(catalog, /isMember \? '' : ' pm-learn-v3-results--public'/);
     assert.match(courseCss, /@container learning-catalog \(min-width: 70rem\) \{\s*\.pm-learn-v3-results--public \.pm-learn-v3-rows \{ grid-template-columns: repeat\(5,minmax\(0,1fr\)\)/);
     assert.match(courseCss, /\.pm-learn-v3-rows \{ display: grid; grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
 });

@@ -1,6 +1,6 @@
 # PMP workspace centralized typography — 25 November 2026
 
-Base: Archive 2(2).zip. The supplied PM Circle Design Guidelines (1)(3).html is byte-identical to the guide in the archive.
+Base: Archive 2(2).zip. The supplied PMWaypoint Design Guidelines (1)(3).html is byte-identical to the guide in the archive.
 
 ## Root cause and implementation
 The workspace used the central 14px control font as its inherited body font; token references alone do not establish the correct semantic type role. All four tabs now inherit the guide body role (16px/1.6/400), card headings use H3 (18px/1.35/700), subtitle text uses 17px/1.6, labels/buttons use 14px/1.35/650, and supporting metadata/tables use 14px/1.6. Existing 24–32px compact member-workspace title role is intentionally retained instead of the public hero H1. Large numerical statistics use the existing 2rem statistic role rather than a responsive heading role. Existing Inter font loading is unchanged. The start dialog uses the guide's 20–24px dialog heading. Actions and filters use 44px minimum controls, and numeric table columns are right-aligned. The chart uses measured SVG dimensions and scrollable dense series to avoid shrinking text with its viewBox. Container-based layouts accommodate the sidebar and narrow widths. No new independent font scale or new dependencies.

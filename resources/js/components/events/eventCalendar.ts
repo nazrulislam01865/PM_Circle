@@ -11,7 +11,7 @@ export function eventCalendar(event: EventDetail, origin: string): string | null
     if (!start) return null;
     const end = date(event.endsAt);
     const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
-    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PM Circle//Events//EN', 'BEGIN:VEVENT',
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//PMWaypoint//Events//EN', 'BEGIN:VEVENT',
         `UID:${escape(`${event.slug}@${new URL(origin).host}`)}`, `DTSTAMP:${date(new Date().toISOString())}`, `DTSTART:${start}`,
         ...(end && end > start ? [`DTEND:${end}`] : []), `SUMMARY:${escape(event.title)}`,
         `LOCATION:${escape(event.format === 'online' ? 'Online' : [event.venue, event.address, event.location].filter(Boolean).join(', '))}`,

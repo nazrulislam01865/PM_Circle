@@ -25,7 +25,7 @@ final class MemberActivityLogTest extends TestCase
     private function member(): User
     {
         $user = User::factory()->create(['onboarding_step' => 3]);
-        config()->set('pm-circle.temporary_paid_access_enabled', true);
+        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => 'plus', 'created_at' => now(), 'updated_at' => now()]);
         return $user;
     }
@@ -205,7 +205,7 @@ final class MemberActivityLogTest extends TestCase
         $this->get('/admin/audit-log')->assertForbidden();
         $this->actingAs($member)->deleteJson('/activity-log/history', ['confirmation' => 'CLEAR', 'request_id' => (string) Str::uuid()])->assertOk();
         $this->deleteJson('/posts/'.$post->id.'/comments/'.$comment->id)->assertOk();
-        $this->deleteJson('/posts/'.$post->id)->assertOk();
+        $this->deleteJson('/posts/'.$post->id, ['confirmation' => 'DELETE'])->assertOk();
         $this->assertSoftDeleted('comments', ['id' => $comment->id]);
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
         $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $member->id, 'member_id' => $member->id, 'event' => 'comment_deleted', 'subject_id' => $comment->id]);

@@ -57,7 +57,7 @@ test('production signup grants and post-signup demo switching use separate contr
     assert.match(action, /function switchingEnabled\(\)/);
     assert.match(action, /self_service_complimentary_switching_enabled/);
     assert.match(controller, /abort_unless\(SetTemporaryMembership::switchingEnabled\(\), 403\)/);
-    assert.match(read('config/pm-circle.php'), /PMC_SELF_SERVICE_COMPLIMENTARY_SWITCHING_ENABLED', false/);
+    assert.match(read('config/pmwaypoint.php'), /PMC_SELF_SERVICE_COMPLIMENTARY_SWITCHING_ENABLED', false/);
 });
 
 

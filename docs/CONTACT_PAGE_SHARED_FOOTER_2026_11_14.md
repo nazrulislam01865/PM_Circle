@@ -1,4 +1,4 @@
-# PM Circle — Contact page and shared footer
+# PMWaypoint — Contact page and shared footer
 
 ## Scope
 - Public `/contact` page follows the supplied two-column prototype, with a reusable form, Email support card, Live chat offline information panel and compact contact footer.
@@ -13,9 +13,9 @@ Set a **real, verified** support mailbox in the project's local `.env` (never in
 PMC_SUPPORT_EMAIL=your-verified-support-mailbox@example.com
 ```
 
-Then run `php artisan config:clear` (and `php artisan config:cache` if you cache config in deployment). The form is disabled if this address is not configured. This avoids sending to the mockup's example `support@pmcircle.com`, which is **not verified** as an official PM Circle address.
+Then run `php artisan config:clear` (and `php artisan config:cache` if you cache config in deployment). The form is disabled if this address is not configured. This avoids sending to the mockup's example `support@pmcircle.com`, which is **not verified** as an official PMWaypoint address.
 
-Mail delivery uses the existing `EmailService` and whichever provider PM Circle already uses (`PM_MAIL_PROVIDER=e2a` with configured credentials, or the configured Laravel SMTP mailer). A `log`/`array` mailer outside tests is **not** considered actual email delivery.
+Mail delivery uses the existing `EmailService` and whichever provider PMWaypoint already uses (`PM_MAIL_PROVIDER=e2a` with configured credentials, or the configured Laravel SMTP mailer). A `log`/`array` mailer outside tests is **not** considered actual email delivery.
 
 ## Message delivery and privacy
 1. Browser submits validated name/email/topic/subject/message, a checkbox and hidden honeypot to `POST /contact` (throttled).
@@ -28,7 +28,7 @@ No contact-messages database table, admin inbox, polling, or public API is added
 ## Prototype dependencies not invented
 - Live agent messaging is not implemented in the supplied project. The chat launcher displays an accurate offline/help panel and links visitors to the actual contact form. It never falsely reports an agent online.
 - Newsletter signup is not wired to a subscription system and remains disabled rather than pretending to subscribe.
-- Social links must be replaced in the existing PMP footer admin controls with **official PM Circle URLs** before promotion; provided generic platform URLs are not official profiles.
+- Social links must be replaced in the existing PMP footer admin controls with **official PMWaypoint URLs** before promotion; provided generic platform URLs are not official profiles.
 - The footer presents payment **brands only**, without checkout endpoints.
 
 ## Files

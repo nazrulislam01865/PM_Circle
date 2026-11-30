@@ -60,15 +60,25 @@ Artisan::command('ai:prepare-scenarios', function (): void {
     }
     $policy = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class);
     $settings = $policy->get();
-    if (! $settings->enabled || ! $settings->auto_publish || ! $policy->isReady()) return;
+    if (! $settings->enabled || (! $settings->generate_time && ! $settings->auto_publish)) return;
     $service = app(\App\Domain\AI\Services\AiEditorialService::class);
     // Prepare today and tomorrow only, so outages do not exhaust an entire week's budget.
-    for ($offset = 0; $offset <= 1; $offset++) {
+    for ($offset = 0; $offset <= ($settings->generate_time ? 0 : 1); $offset++) {
         $date = now('Asia/Dhaka')->addDays($offset)->toDateString();
+        if (! \App\Domain\DailyChallenge\Services\WorkspaceRules::eligibleDay($settings, $date)) continue;
+        if ($settings->generate_time && (now('Asia/Dhaka')->format('H:i') < $settings->generate_time || now('Asia/Dhaka')->format('H:i') > $settings->publish_time)) continue;
         try {
+            if (! $policy->isReady()) {
+                if ($settings->generate_time) app(\App\Domain\DailyChallenge\Services\WorkspaceFallback::class)->select($date, true);
+                continue;
+            }
             $result = $service->queueScenarioSlot($date);
+            if (isset($result['retry_limit_reached'])) app(\App\Domain\DailyChallenge\Services\WorkspaceFallback::class)->select($date);
             $this->line($date.': '.($result['status'] ?? 'queued'));
         } catch (\App\Domain\AI\Support\AiFailure $failure) {
+            if (in_array($failure->safeCode, ['TOPIC_COOLDOWN','TOPIC_POOL_EMPTY','MODERATION_NOT_CONFIGURED','EDITORIAL_NOT_CONFIGURED','PROVIDER_NOT_CONFIGURED'], true)) {
+                app(\App\Domain\DailyChallenge\Services\WorkspaceFallback::class)->select($date, true);
+            }
             $this->warn($date.': '.$failure->safeCode);
         } catch (\Throwable $failure) {
             report(new \RuntimeException('Daily Challenge admission failed for '.$date.' ('.$failure::class.').'));
@@ -99,7 +109,8 @@ Artisan::command('ai:publish-approved', function (): void {
 
 Artisan::command('daily-challenge:publish', function (): void {
     $policy = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class);
-    if (! $policy->get()->enabled || ! $policy->get()->auto_publish || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return;
+    $settings = $policy->get();
+    if (! $settings->enabled || (! $settings->generate_time && ! $settings->auto_publish) || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return;
     $editorial = app(\App\Domain\AI\Services\AiEditorialService::class);
     $ids = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')
         ->where('feature', 'scenario_generate')->whereIn('status', ['scheduled', 'pending_review', 'approved'])
@@ -114,7 +125,11 @@ Artisan::command('daily-challenge:publish', function (): void {
             report(new \RuntimeException('Daily Challenge slot '.$id.' could not publish: '.$e::class));
         }
     }
-})->purpose('Publish completed AI daily challenge drafts only when administrator enabled automatic publication');
+    $settings = $policy->get();
+    if ($settings->generate_time && now('Asia/Dhaka')->format('H:i') >= $settings->publish_time) {
+        app(\App\Domain\DailyChallenge\Services\WorkspaceFallback::class)->missed(now('Asia/Dhaka')->toDateString());
+    }
+})->purpose('Publish due Daily Challenge drafts according to the configured release rule');
 
 Artisan::command('daily-challenge:expire', function (): void {
     $this->info('Expired challenges closed: '.app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->closeExpired());
@@ -149,8 +164,16 @@ if (config('pm-ai.enabled')) {
 }
 Schedule::command('daily-challenge:expire')->everyMinute()->withoutOverlapping();
 if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
-    Schedule::command('ai:prepare-scenarios')->everyFifteenMinutes()->withoutOverlapping();
-    Schedule::command('daily-challenge:publish')->everyFiveMinutes()->withoutOverlapping();
+    Schedule::command('ai:prepare-scenarios')->everyMinute()->when(function () {
+        $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
+        $clock = now('Asia/Dhaka')->format('H:i');
+        if (! $settings->generate_time) return (int) substr($clock, 3) % 15 === 0;
+        return $clock === $settings->generate_time || $clock === $settings->publish_time || (int) substr($clock, 3) % 15 === 0;
+    })->withoutOverlapping();
+    Schedule::command('daily-challenge:publish')->everyMinute()->when(function () {
+        $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
+        return $settings->generate_time || (int) now('Asia/Dhaka')->format('i') % 5 === 0;
+    })->withoutOverlapping();
 }
 
 // One indexed scan; transport work stays on the existing default queue.

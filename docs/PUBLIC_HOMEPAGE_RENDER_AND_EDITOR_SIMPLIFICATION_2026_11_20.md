@@ -1,4 +1,4 @@
-# PM Circle public homepage render fix and editor simplification (2026-11-20)
+# PMWaypoint public homepage render fix and editor simplification (2026-11-20)
 
 ## Scope
 
@@ -11,7 +11,7 @@ Based on the user-supplied `Archive 8(1).zip` project snapshot. Only the public 
 ## Homepage editor layout
 
 - `resources/js/pages/admin/Homepage.tsx`: uses `pm-admin-home-editor` to scope a simpler editor layout.
-- `resources/css/pm-admin.css`: homepage fields, grouped CTA inputs, and repeatable card fields use a single readable column, limited to 54 rem for comfortable scanning. Existing PM Circle CSS tokens are reused and other admin forms retain their layout.
+- `resources/css/pm-admin.css`: homepage fields, grouped CTA inputs, and repeatable card fields use a single readable column, limited to 54 rem for comfortable scanning. Existing PMWaypoint CSS tokens are reused and other admin forms retain their layout.
 - `resources/js/components/admin/HomepageFields.tsx`: a destination field presents its existing editable path input first; optional suggested pages are available behind a `Choose a suggested page` disclosure instead of always rendering a second dropdown. The value and backend submission format are unchanged. Its other consumer (PMP admin) does not use the `route` field type.
 
 ## Verification

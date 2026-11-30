@@ -1,6 +1,6 @@
-# PM Circle public learning layout and course details — 2026-11-23
+# PMWaypoint public learning layout and course details — 2026-11-23
 
-Source: Archive 9.zip. Visual references: supplied Learn & Practice alignment screenshot, supplied Project Management Foundations details screenshot, and `PM_Circle_Design_Guidelines (1)(2).html`.
+Source: Archive 9.zip. Visual references: supplied Learn & Practice alignment screenshot, supplied Project Management Foundations details screenshot, and `PMWaypoint_Design_Guidelines (1)(2).html`.
 
 ## Changes
 

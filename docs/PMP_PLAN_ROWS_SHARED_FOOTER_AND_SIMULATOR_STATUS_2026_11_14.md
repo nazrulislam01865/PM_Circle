@@ -1,4 +1,4 @@
-# PM Circle: plan rows, shared footer, public simulator status pages
+# PMWaypoint: plan rows, shared footer, public simulator status pages
 
 ## Scope
 

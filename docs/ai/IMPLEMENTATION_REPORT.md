@@ -1,8 +1,8 @@
-# PM Circle — AI Backend Implementation Report
+# PMWaypoint — AI Backend Implementation Report
 
 **Source baseline:** Uploaded `Archive(20261116-130507).zip`.
-**Specification:** `PM_Circle_AI_Implementation_Master_Plan_Chat_Limits_Updated(1).docx`, version 1.1, 16 November 2026.
-**Deliverable:** Source implementation only; **not deployed**, and **not approved for paid production activation**. Original PM Circle frontend and unrelated features were preserved.
+**Specification:** `PMWaypoint_AI_Implementation_Master_Plan_Chat_Limits_Updated(1).docx`, version 1.1, 16 November 2026.
+**Deliverable:** Source implementation only; **not deployed**, and **not approved for paid production activation**. Original PMWaypoint frontend and unrelated features were preserved.
 
 ## Implemented backend
 

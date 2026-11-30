@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react';
 import { WorkspaceConnectionPicker } from './WorkspaceConnectionPicker';
 import { X, CheckCircle2, Circle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ConnectionDialogContent, IntegrationCard, type ConnectionDisplay } from './ConnectionControls';
+import { ConnectionDialogContent, ConnectionStatus, IntegrationCard, type ConnectionDisplay } from './ConnectionControls';
 import { useDiagnosticTest } from './useDiagnosticTest';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import '../../../../css/pm-feature-settings.css';
@@ -30,7 +30,7 @@ export function Actions({ children, form, processing, disabled }: { children?: R
 export function Notices({ saved, errors }: { saved: boolean; errors: object }) {
     return <>{saved && <p role="status" className="pm-admin-notice pm-admin-notice-success">Settings saved successfully.</p>}{Object.keys(errors).length > 0 && <div role="alert" className="pm-admin-notice pm-admin-notice-error">{Object.values(errors).join(' · ')}</div>}</>;
 }
-export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved }: { feature: 'daily-challenge' | 'pmp' | 'feed-moderation'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void }) {
+export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, children }: { feature: 'daily-challenge' | 'pmp' | 'feed-moderation'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
     const [open, setOpen] = useState(false);
     const [routingBusy, setRoutingBusy] = useState(false);
     const operations = feature === 'daily-challenge' ? [{ value: 'scenario_generate', label: 'Daily Challenge generation' }, { value: 'daily_challenge_review', label: 'Daily Challenge review' }] : feature === 'pmp' ? [{ value: 'pmp_explain', label: 'Question explanation' }, { value: 'pmp_followup', label: 'Follow-up tutoring' }] : [{ value: 'feed_moderation', label: 'Feed moderation' }];
@@ -54,9 +54,9 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
     useEffect(() => () => abortTest.current?.abort(), []);
     const dialog = externalRef ?? localRef;
     // A new Inertia settings response supersedes local diagnostics for the old saved configuration.
-    useEffect(() => { setTested(null); setError(''); }, [connection]);
+    useEffect(() => { if (!inline) { setTested(null); setError(''); } }, [connection, inline]);
     const status = tested && tested.model === connection.model ? tested : connection;
-    const dialogStatus = secondary ? (reviewTested ?? operationConnection ?? { ...connection, connected:false, configured:false, credential_name:null, code:'NOT_TESTED', message:'Loading saved operation connection…' }) : (tested ?? operationConnection ?? status);
+    const dialogStatus = inline ? (secondary ? reviewTested : tested) ?? operationConnection ?? { ...connection, connected:false, configured:false, credential_name:null, code:'NOT_TESTED', message:'Loading saved operation connection…' } : secondary ? (reviewTested ?? operationConnection ?? { ...connection, connected:false, configured:false, credential_name:null, code:'NOT_TESTED', message:'Loading saved operation connection…' }) : (tested ?? operationConnection ?? status);
     async function test() {
         if (routingBusy || !operationReady || !dialogStatus.configured) return;
         if (!begin()) return;
@@ -83,9 +83,18 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
     const hint = feature === 'feed-moderation'
         ? (connection.verification === 'moderation' ? 'Test sends a harmless text sample to the existing Omni moderation endpoint. No post or comment is created.' : 'Test runs a small synthetic Responses request and any configured moderation preflight, using the existing moderation and global budgets. No post or comment is created.')
         : 'Test runs a small, budgeted generation request using the saved primary model and its existing moderation policy. It does not create a challenge, exam attempt or member credit charge.';
-    return <Panel title="AI integration"><IntegrationCard connection={status} provider="openai" detail={detail} onManage={() => { setActiveOperation(operations[0].value); setOperationReady(false); setOperationConnection(null); setReviewTested(null); setOpen(true); dialog.current?.showModal(); }}/>
+    const manage = () => { setActiveOperation(operations[0].value); setOperationReady(false); setOperationConnection(null); setReviewTested(null); setOpen(true); dialog.current?.showModal(); };
+    if (inline) return <Panel title="Provider connection" action={<ConnectionStatus connection={dialogStatus}/>}>
+        <div className="pm-dc-form"><small className="pm-admin-hint" role="status">{dialogStatus.message}</small>
+        <WorkspaceConnectionPicker inline operations={operations} onOperationState={onOperationState} portalContainer={null} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); setReviewTested(null); }} onSaved={() => { setTested(null); setReviewTested(null); setError(''); }} operationTestAction={<button type="button" className="pm-admin-button" disabled={busy || routingBusy || retrySeconds > 0 || !operationReady || !dialogStatus.configured} onClick={test}>{busy ? 'Testing…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : review ? 'Test answer review' : 'Test connection'}</button>}/>
+        {error && <p className="pm-admin-error" role="alert">{error}</p>}
+        {retrySeconds > 0 && <p className="pm-admin-hint" role="status">Connection test limit reached. Retry in {retrySeconds}s.</p>}
+        </div>{children}
+    </Panel>;
+    const contents = <>{compact ? <button type="button" className="pm-admin-button" onClick={manage}>{compactLabel}</button> : <IntegrationCard connection={status} provider="openai" detail={detail} onManage={manage}/>}
         <dialog ref={dialog} onClose={() => setOpen(false)} className="pm-career-settings-dialog pm-ai-connection-dialog" aria-labelledby={`${feature}-connection-title`}><div className="pm-career-settings-dialog-head"><h2 id={`${feature}-connection-title`}>Manage connection</h2><button type="button" className="pm-admin-button" aria-label="Close dialog" onClick={() => dialog.current?.close()}><X size={18}/></button></div>
             <ConnectionDialogContent id={`${feature}-provider`} provider="openai" options={[{value:'openai',label:'OpenAI'}]} onChange={() => {}} fixed connection={dialogStatus} testDisabled={!operationReady} testLabel={isDaily ? (review ? 'Test answer review' : 'Test generation') : followup ? 'Test follow-up' : 'Test connection'} operationLabel={isDaily ? (review ? 'Answer review' : 'Daily Challenge generation') : feature === 'pmp' ? (followup ? 'Follow-up tutoring' : 'Question explanation') : undefined} portalContainer={dialog.current} testing={busy} retrySeconds={retrySeconds} error={error} onTest={test} onClose={() => dialog.current?.close()} routingBusy={routingBusy} hint={`${hint} ${isDaily ? 'Tests the selected saved operation.' : 'Tests the saved primary route.'}`}>{open && <WorkspaceConnectionPicker operations={operations} onOperationState={onOperationState} portalContainer={dialog.current} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); router.reload({only:['connection']}); }} onSaved={(code, model) => { setTested(null); setReviewTested(null); setError(''); onRouteSaved?.(code, model); router.reload({ only: feature === 'daily-challenge' ? ['connection', 'readiness'] : feature === 'pmp' ? ['connection', 'features', 'models'] : ['connection'] }); }}/>}</ConnectionDialogContent>
         </dialog>
-    </Panel>;
+    </>;
+    return compact ? contents : <Panel title="AI integration">{contents}</Panel>;
 }

@@ -1,4 +1,4 @@
-# PM Circle — Admin-managed reaction icons (2026-11-20)
+# PMWaypoint — Admin-managed reaction icons (2026-11-20)
 
 ## Scope
 - Admin navigation: **Reaction icons** (`/admin/reaction-icons`)

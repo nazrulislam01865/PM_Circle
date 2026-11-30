@@ -35,7 +35,7 @@ final class LearningCourseManagementTest extends TestCase
     private function payload(array $changes = []): array
     {
         return array_merge([
-            'title' => 'PM Circle Learning Fundamentals',
+            'title' => 'PMWaypoint Learning Fundamentals',
             'summary' => 'Introduction to practical project delivery.',
             'overview' => 'Learn planning, stakeholder communication, and project delivery principles.',
             'category' => 'Project Management',

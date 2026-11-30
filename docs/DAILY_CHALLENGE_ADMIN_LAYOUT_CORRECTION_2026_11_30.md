@@ -1,0 +1,22 @@
+# Daily Challenge admin layout correction — 30 November 2026
+
+This change is based on Archive 4(2).zip and the requested corrections. It affects only the Daily Challenge workspace and its entry in the shared admin sidebar. The original AdminLayout owns the sidebar, header, breadcrumb and page content; no separate workspace header, sidebar or footer is rendered. The existing shared layout does not currently render a standalone footer, so no new footer is introduced.
+
+## Changes
+
+- `resources/js/layouts/admin/AdminLayout.tsx`: expandable Daily Challenge group with Challenges and Setup, matching existing group patterns and remembering the group/active state. Other admin menus and shared header remain unchanged.
+- `resources/js/pages/admin/DailyChallenge.tsx`: uses AdminLayout, removes the Analytics and Comment moderation screens, groups New draft and Generate test draft in the heading action, places labels above controls, and presents Generation template as a full-width card with multiline inputs in a responsive two-column grid. Existing draft, generation, approval, schedule and AI connection actions remain unchanged. The mandatory output requirements are described rather than represented by disabled checkboxes. Difficulty total is shown before saving.
+- `resources/css/pm-daily-challenge-admin.css`: removes the standalone shell styling and the stretched panel rule; Daily Challenge-local form layout corrects inherited horizontal label styles. Container queries use actual content width to adapt grids. Shared typography, colors, controls and spacing tokens are retained.
+- `app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php`: obsolete analytics/moderation URLs redirect to Challenges without executing their old queries. Generation, publication and audit history each use simple pagination of 10 records with distinct page names and stable sort order. Removes the workspace-only response-deletion action.
+- `routes/web.php`, generated `resources/js/actions/App/Http/Controllers/Admin/DailyChallenge/WorkspaceController.ts`: remove the obsolete workspace response-deletion endpoint and corresponding generated helper. Global community moderation and automated AI moderation are unaffected. No member responses or other database data were deleted.
+- `tests/Regression/dailyChallengeStatusActions.test.mjs`, `tests/Regression/dailyChallengeAdminLayout.test.mjs`: update the navigation assertion and add focused source-level checks.
+
+## Verification
+
+PHP syntax validation and TypeScript/TSX parser validation passed. Twelve targeted source-level tests passed. A representative static browser layout (using existing project CSS with the obsolete Daily Challenge rules removed and revised CSS applied) was checked at 1440, 1024, 768 and 390 CSS px: stacked labels, heading alignment, responsive template columns, no document horizontal overflow and the paired header actions at an 8 px gap all passed. This is not a live Laravel/Inertia render or interactive test.
+
+Three additional legacy regression files have four failing checks, reproduced on the unchanged input archive: `adminAiDiagnostics.test.mjs`, `communityAndDailyNavigation.test.mjs` (one old daily scheduling label assertion), and `featureAiSettings.test.mjs` (two old settings assertions). They have not been changed by this correction. Composer/vendor and frontend dependencies were unavailable; npm offline installation failed with ENOTCACHED and the available Node 22.16.0 is below the locked Vite Plus Node 22.18 minimum. Full TypeScript type checking, the production build, and Laravel integration tests were not run successfully. No production deployment was performed.
+
+## Deployment
+
+No new migrations or database changes in this correction. Existing migrations from the input archive remain unchanged. Overlay into the local project, preserving `.env`, `.git`, and persistent storage. Remove/replace stale generated frontend assets through a fresh local build; this source archive deliberately omits `public/build` to avoid delivering outdated assets. Use Node 22.18+ in the Node 22 series, or another supported version from the lockfile. Run `composer install`, `npm ci`, `npm run types:check`, `npm run build`, `php artisan optimize:clear`, and the relevant tests. If applying to a deployment that has not yet received the previous Daily Challenge workspace migration, review pending migrations and apply them using the usual backed-up deployment workflow. Do not seed demo data.

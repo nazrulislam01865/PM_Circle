@@ -1,6 +1,6 @@
 # Community and scenario guideline parity — 2026-11-24
 
-Source: `Archive 2(3).zip` and the supplied `PM_Circle_Design_Guidelines (1)(20261124-093559).html`.
+Source: `Archive 2(3).zip` and the supplied `PMWaypoint_Design_Guidelines (1)(20261124-093559).html`.
 
 ## Scope and findings
 
@@ -23,7 +23,7 @@ Community Feed, Scenario Library and Scenario Detail used the existing shared In
 
 ## Files
 
-- resources/css/pm-circle.css
+- resources/css/pmwaypoint.css
 - resources/css/pm-daily-challenge.css
 - resources/css/pm-feed-scope.css
 - resources/css/pm-member-pages.css

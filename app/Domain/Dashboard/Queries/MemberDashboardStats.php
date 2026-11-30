@@ -15,8 +15,8 @@ final class MemberDashboardStats
         $achievement = app(\App\Domain\Achievements\Queries\MemberAchievements::class)->snapshot($user, includeRecord: false, issueAwards: $paid);
         $posts = $achievement['metrics']['posts'];
         $replies = $achievement['metrics']['replies'];
-        $responses = DB::table('scenario_responses')->where('user_id', $userId)->count();
-        $scenarios = DB::table('scenario_responses')->where('user_id', $userId)->distinct()->count('scenario_id');
+        $responses = \App\Models\ScenarioResponse::query()->where(fn ($branch) => $branch->whereNull('parent_id')->orWhereHas('parent'))->where('user_id', $userId)->count();
+        $scenarios = \App\Models\ScenarioResponse::query()->where(fn ($branch) => $branch->whereNull('parent_id')->orWhereHas('parent'))->where('user_id', $userId)->distinct()->count('scenario_id');
         $activities = DB::table('learning_activity_completions')->where('user_id', $userId)->count();
 
         $minutes = $achievement['metrics']['minutes'];

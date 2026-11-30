@@ -17,7 +17,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
         form.post('/admin/branding', { forceFormData: true, preserveScroll: true, onSuccess: page => {
             const updated = page.props.identity as Identity;
             const next = { revision: updated.revision, logo: null, favicon: null, reset_logo: false, reset_favicon: false };
-            form.setData(next); form.defaults(next);
+            form.setData(next); form.setDefaults(next);
         }});
     }
 

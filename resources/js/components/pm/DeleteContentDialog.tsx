@@ -25,19 +25,19 @@ export function DeleteContentDialog({ open, kind, endpoint, description, onClose
     const typed = kind !== 'comment';
     const dismiss = () => { if (!pending.current) { setConfirmation(''); setError(''); onClose(); } };
     const submit = async () => {
-        if (pending.current || (typed && confirmation !== 'DELETE')) return;
+        if (pending.current || (typed && confirmation.trim().toLowerCase() !== 'delete')) return;
         pending.current = true; setBusy(true); setError('');
         let result: DeleteResult | null = null;
         try {
             const response = await fetch(endpoint, {
                 method: 'DELETE', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
-                ...(typed ? { body: JSON.stringify({ confirmation }) } : {}),
+                ...(typed ? { body: JSON.stringify({ confirmation: confirmation.trim() }) } : {}),
             });
             const data = await response.json().catch(() => null);
             if (!response.ok || data?.deleted !== true) {
                 const retry = response.headers.get('Retry-After');
-                throw new Error(response.status === 419 ? 'Session expired. Refresh and try again.' : response.status === 429 ? `Too many requests. Please retry${retry && /^\d+$/.test(retry) ? ` in ${retry} seconds` : ' later'}.` : response.status === 403 ? 'You cannot delete this content.' : response.status === 404 ? 'This content is no longer available. Refresh the page.' : response.status === 422 ? 'Type DELETE exactly to confirm.' : 'Unable to complete deletion. Please try again.');
+                throw new Error(response.status === 419 ? 'Session expired. Refresh and try again.' : response.status === 429 ? `Too many requests. Please retry${retry && /^\d+$/.test(retry) ? ` in ${retry} seconds` : ' later'}.` : response.status === 403 ? 'You cannot delete this content.' : response.status === 404 ? 'This content is no longer available. Refresh the page.' : response.status === 422 ? 'Type DELETE to confirm (any letter case).' : 'Unable to complete deletion. Please try again.');
             }
             result = data;
         } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to complete deletion.'); }
@@ -60,7 +60,7 @@ export function DeleteContentDialog({ open, kind, endpoint, description, onClose
                 {error && <p role="alert" className="pm-activity-clear-error">{error}</p>}
                 <div className="pm-activity-clear-actions">
                     <button ref={cancel} type="button" className="pm-guide-button is-outline pm-activity-clear-cancel" disabled={busy} onClick={dismiss}>Cancel</button>
-                    <button type="button" className="pm-guide-button pm-activity-clear-submit" disabled={busy || (typed && confirmation !== 'DELETE')} onClick={() => { void submit(); }}>{busy ? 'Deleting…' : `Delete ${kind}`}</button>
+                    <button type="button" className="pm-guide-button pm-activity-clear-submit" disabled={busy || (typed && confirmation.trim().toLowerCase() !== 'delete')} onClick={() => { void submit(); }}>{busy ? 'Deleting…' : `Delete ${kind}`}</button>
                 </div>
             </form>
         </DialogContent>

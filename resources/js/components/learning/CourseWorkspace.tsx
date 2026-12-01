@@ -1,3 +1,4 @@
+import { CourseCoverImage } from './CourseCoverImage';
 import { CourseSavedMarker } from './CourseSavedMarker';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Link, usePage } from '@inertiajs/react';
@@ -33,11 +34,10 @@ export function CourseWorkspaceEmpty({ isMember, title, description }: { isMembe
 
 export function EnrolledCourseCard({ course, root }: { course: EnrolledCourse; root: string }) {
     const completed = course.total > 0 && course.completed === course.total;
-    const fallback = `/images/learning/course-${course.thumbnail}.webp`;
     const detail = `${root}/courses/${encodeURIComponent(course.slug)}`;
     return <article className="pm-learn-v3-course pm-course-enrolled-card">
         {course.saved && <CourseSavedMarker title={course.title} />}
-        <Link href={detail} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}><img key={course.coverUrl || fallback} src={course.coverUrl || fallback} alt="" loading="lazy" decoding="async" onError={event => { const image = event.currentTarget; if (image.getAttribute('src') !== fallback) image.src = fallback; else image.style.visibility = 'hidden'; }}/></Link>
+        <Link href={detail} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}><CourseCoverImage src={course.coverUrl}/></Link>
         <div className="pm-learn-v3-course-body"><span className="pm-learn-v3-meta">{course.category}</span><h3><Link href={detail}>{course.title}</Link></h3>
             <CourseProgress {...course}/>
             <div className="pm-course-workspace-actions">{!course.eligible ? <Link href="/membership" className="pm-guide-button">Upgrade to continue</Link> : course.total > 0 ? <Link href={courseLessonHref(root, course.slug, course.next)} className="pm-guide-button">{completed ? 'Review course' : 'Continue learning'}</Link> : null}

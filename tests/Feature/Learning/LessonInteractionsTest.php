@@ -75,7 +75,41 @@ final class LessonInteractionsTest extends TestCase
         $this->assertDatabaseCount('learning_course_certificates', 1);
     }
 
-    public function test_cues_annotations_and_reviews_are_persistent_and_owner_scoped(): void
+    public function test_knowledge_reset_is_persistent_idempotent_and_scoped_to_the_current_lesson(): void
+    {
+        $course = $this->course();
+        $course->update(['lessons' => [...$course->lessons, ['uid' => (string) Str::uuid(), 'title' => 'Second', 'body' => 'More planning.']]]);
+        $first = $this->question($course, 'FIRST');
+        $second = $this->question($course, 'SECOND');
+        $otherQuestion = $this->question($course, 'OTHER');
+        $otherQuestion->update(['lesson_uid' => $course->lessons[1]['uid']]);
+        $member = $this->member($course);
+        $other = $this->member($course);
+        [$lesson, $otherLesson] = app(CourseLessonProgress::class)->lessons($course);
+        $url = '/learning/courses/'.$course->slug.'/lessons/1';
+        $key = ['lessonKey' => $lesson['key']];
+        $reset = [...$key, 'action' => 'reset-checks'];
+        $this->actingAs($member)->postJson($url.'/check', [...$key, 'question' => $first->id, 'option' => 'B'])->assertOk();
+        $this->postJson($url.'/check', [...$key, 'question' => $second->id, 'option' => 'A'])->assertOk();
+        $this->actingAs($other)->postJson($url.'/check', [...$key, 'question' => $first->id, 'option' => 'A'])->assertOk();
+        $this->actingAs($member)->postJson('/learning/courses/'.$course->slug.'/lessons/2/check', ['lessonKey' => $otherLesson['key'], 'question' => $otherQuestion->id, 'option' => 'A'])->assertOk();
+        $this->postJson($url.'/interact', [...$reset, 'lessonKey' => str_repeat('0', 64)])->assertStatus(409);
+        $this->actingAs($this->member($course, false))->postJson($url.'/interact', $reset)->assertForbidden();
+        $this->actingAs($member)->postJson($url.'/interact', $reset)->assertOk();
+        $this->postJson($url.'/interact', $reset)->assertOk();
+        $this->assertDatabaseMissing('learning_lesson_checks', ['user_id' => $member->id, 'lesson_key' => $lesson['key']]);
+        $this->assertDatabaseHas('learning_lesson_checks', ['user_id' => $other->id, 'lesson_key' => $lesson['key']]);
+        $this->assertDatabaseHas('learning_lesson_checks', ['user_id' => $member->id, 'lesson_key' => $otherLesson['key']]);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->has('workspace.checked', 0));
+        $this->postJson($url.'/complete', $key)->assertUnprocessable();
+        $this->postJson($url.'/check', [...$key, 'question' => $first->id, 'option' => 'A'])->assertOk()->assertJsonPath('correct', true);
+        $this->postJson($url.'/check', [...$key, 'question' => $second->id, 'option' => 'A'])->assertOk();
+        $this->postJson($url.'/complete', $key)->assertOk();
+        $this->postJson($url.'/interact', $reset)->assertOk();
+        $this->assertNotNull(DB::table('learning_course_lesson_progress')->where(['user_id' => $member->id, 'course_id' => $course->id, 'lesson_key' => $lesson['key']])->value('completed_at'));
+    }
+
+    public function test_cues_and_annotations_are_persistent_and_owner_scoped(): void
     {
         $course = $this->course();
         $member = $this->member($course); $other = $this->member($course);
@@ -88,13 +122,28 @@ final class LessonInteractionsTest extends TestCase
         $this->assertDatabaseCount('learning_lesson_cues', 1);
         $this->postJson($url, [...$key, 'action' => 'annotation', 'kind' => 'highlight', 'start' => 0, 'quote' => 'Wrong'])->assertUnprocessable();
         $id = $this->postJson($url, [...$key, 'action' => 'annotation', 'kind' => 'note', 'start' => 0, 'quote' => 'Learn', 'body' => 'Private'])->assertOk()->json('annotations.0.id');
-        $this->postJson($url, [...$key, 'action' => 'review', 'rating' => 3])->assertOk()->assertJsonPath('count', 1);
-        $this->postJson($url, [...$key, 'action' => 'review', 'rating' => 5])->assertOk()->assertJsonPath('count', 1)->assertJsonPath('average', 5);
-        $this->assertDatabaseCount('learning_lesson_reviews', 1);
         $this->actingAs($other)->postJson($url, [...$key, 'action' => 'edit-note', 'id' => $id, 'body' => 'Unauthorized'])->assertNotFound();
         $this->postJson($url, [...$key, 'action' => 'remove-note', 'id' => $id])->assertNotFound();
         $this->get(str_replace('/interact','',$url))->assertInertia(fn (Assert $page) => $page->has('workspace.annotations', 0));
         $this->actingAs($this->member($course, false))->postJson($url, [...$key, 'action' => 'recommend', 'recommended' => true])->assertForbidden();
+    }
+
+    public function test_lesson_review_actions_are_retired_and_historical_ratings_are_not_merged(): void
+    {
+        $course = $this->course();
+        $member = $this->member($course);
+        $lesson = app(CourseLessonProgress::class)->lessons($course)[0];
+        $url = '/learning/courses/'.$course->slug.'/lessons/1';
+        $key = ['lessonKey' => $lesson['key']];
+        DB::table('learning_lesson_reviews')->insert(['course_id' => $course->id, 'lesson_ref' => LessonInteractions::reference($lesson), 'user_id' => $member->id, 'rating' => 2, 'body' => 'Historical', 'status' => 'approved', 'version' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->missing('workspace.reviews'));
+        foreach (['review', 'delete-review', 'reviews'] as $action) {
+            $this->postJson($url.'/interact', [...$key, 'action' => $action, 'rating' => 5])->assertStatus(410);
+        }
+        $this->assertDatabaseHas('learning_lesson_reviews', ['user_id' => $member->id, 'rating' => 2]);
+        $this->assertSame(0, $course->reviews()->count());
+        $this->post('/learning/courses/'.$course->slug.'/reviews', ['rating' => 5])->assertRedirect();
+        $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('course.rating', 5));
     }
 
     public function test_discussion_moderation_visibility_and_thread_scope(): void

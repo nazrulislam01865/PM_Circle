@@ -1,4 +1,4 @@
-import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
+import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
 import type { ReactNode } from 'react';
 import { MessageCircle } from 'lucide-react';
 
@@ -25,7 +25,7 @@ export function ScenarioStoryContent({ scenario, actions }: { scenario: Scenario
 
     return <>
         <div className="pm-scenario-story-heading"><p className="pm-scenario-detail-kicker">{isToday ? "TODAY'S SCENARIO" : 'DAILY CHALLENGE'}</p>{actions}</div>
-        <LegacyPageHeading><h1 className="pm-scenario-detail-title">{scenario.title}</h1></LegacyPageHeading>
+        <h1 className="pm-scenario-detail-title">{scenario.title}</h1>
         <div className="pm-scenario-detail-meta">
             <span>PMWaypoint Editorial</span>
             <span aria-hidden="true">·</span>
@@ -41,6 +41,8 @@ export function ScenarioStoryContent({ scenario, actions }: { scenario: Scenario
         </div>
 
         {scenario.topics?.length > 0 && <p className="pm-scenario-detail-topics">{scenario.topics.join(' · ')}</p>}
+
+        <ScenarioImage scenario={scenario} className="pm-scenario-detail-image" />
 
         <section className="pm-scenario-detail-section" aria-labelledby="scenario-situation-heading">
             <h2 id="scenario-situation-heading">The situation</h2>

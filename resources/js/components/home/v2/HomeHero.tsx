@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ClipboardCheck, BookOpen, UsersRound, LayoutGrid } from 'lucide-react';
 import { useState } from 'react';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
 import { HomePhoto } from './HomePhoto';
@@ -32,9 +32,9 @@ export function HomeHero({ hero }: { hero: HomepagePresentation['hero'] }) {
                     <HomeAction href={slide.secondary_url}>{slide.secondary}</HomeAction></div>
             </div></div>
         </section>
-        {slides.length > 1 && <div className="pm-v2-hero-tabs"><div className={`pm-v2-hero-tabs-inner${slides.length !== 3 ? ' pm-v2-hero-tabs-variable' : ''}`}>
+        {slides.length > 1 && <div className="pm-v2-hero-tabs pm-home-workspace-tabs"><div role="group" aria-label="Choose homepage slide" className={`pm-v2-hero-tabs-inner pm-workspace-tabs${slides.length !== 3 ? ' pm-v2-hero-tabs-variable' : ''}`}>
             <button type="button" aria-label="Previous homepage slide" onClick={() => move(-1)}><ChevronLeft aria-hidden="true"/></button>
-            {slides.map((item, i) => <button type="button" key={i} className={activeIndex === i ? 'is-active' : ''} aria-current={activeIndex === i ? 'true' : undefined} onClick={() => setIndex(i)}>{item.tab}</button>)}
+            {slides.map((item, i) => { const Icon = item.photo === 'exam' ? ClipboardCheck : item.photo === 'scrum' ? BookOpen : item.photo === 'hero-community' ? UsersRound : LayoutGrid; return <button type="button" key={i} className={`pm-workspace-tab${activeIndex === i ? ' is-active' : ''}`} aria-current={activeIndex === i ? 'true' : undefined} onClick={() => setIndex(i)}><Icon aria-hidden="true"/><span>{item.tab}</span></button>; })}
             <button type="button" aria-label="Next homepage slide" onClick={() => move(1)}><ChevronRight aria-hidden="true"/></button>
         </div></div>}
     </>;

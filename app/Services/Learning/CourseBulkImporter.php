@@ -39,7 +39,8 @@ final class CourseBulkImporter
             throw ValidationException::withMessages(['file' => 'Include 1 to 25 courses per file.']);
         }
         $rules = SaveLearningCourseRequest::courseRules(null, $choices);
-        unset($rules['cover_image']);
+        unset($rules['cover_image'], $rules['lesson_images'], $rules['lesson_images.*'], $rules['lesson_image_indices'], $rules['lesson_image_indices.*']);
+        $rules['lessons.*.image_path'] = ['prohibited'];
         $rules['category'][0] = 'nullable';
         $rules['access_tier'][0] = 'nullable';
         $allowed = array_filter(array_keys($rules), fn ($key) => ! str_contains($key, '.'));

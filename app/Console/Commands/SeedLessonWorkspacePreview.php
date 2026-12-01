@@ -26,7 +26,7 @@ final class SeedLessonWorkspacePreview extends Command
             return self::FAILURE;
         }
 
-        if (! Schema::hasTable('learning_lesson_annotations') || ! Schema::hasTable('learning_lesson_reviews')) {
+        if (! Schema::hasTable('learning_lesson_annotations') || ! Schema::hasTable('learning_course_reviews')) {
             $this->error('Run php artisan migrate before creating lesson workspace preview data.');
 
             return self::FAILURE;
@@ -109,6 +109,11 @@ final class SeedLessonWorkspacePreview extends Command
             $this->seedDiscussion($course, $lesson, $fixture, $authors);
         }
 
+        foreach ($authors as $i => $author) {
+            DB::table('learning_demo_course_enrollments')->insertOrIgnore(['user_id' => $author->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
+            $course->reviews()->create(['user_id' => $author->id, 'rating' => 5 - $i, 'body' => $sample['lessons'][0]['review'][$i], 'is_published' => true]);
+        }
+
         return $course;
     }
 
@@ -139,12 +144,9 @@ final class SeedLessonWorkspacePreview extends Command
             ]);
             $parent ??= $id;
         }
-        foreach ($authors as $i => $author) {
+        foreach ($authors as $author) {
             $identity = [...$scope, 'user_id' => $author->id, 'created_at' => $time, 'updated_at' => $time];
             DB::table('learning_lesson_recommendations')->insert($identity);
-            DB::table('learning_lesson_reviews')->insert([
-                ...$identity, 'rating' => 5 - $i, 'body' => $fixture['review'][$i], 'status' => 'approved', 'version' => (string) Str::uuid(),
-            ]);
         }
     }
 

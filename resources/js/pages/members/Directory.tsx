@@ -1,7 +1,7 @@
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, Crown, Search, UsersRound, Zap, Plus } from 'lucide-react';
+import { Check, Crown, Search, UsersRound, Zap, Plus, UserRoundCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
 import { PMDropdown, type PMDropdownOption } from '@/components/pm/PMDropdown';
@@ -103,14 +103,14 @@ export default function Directory({ members, search, filters, filterOptions }: P
                 </div>
             </div>
 
-            <nav className="pm-members-tabs" aria-label="Member lists">
-                <Link href="/members" preserveState preserveScroll className={filters.tab === 'all' ? 'is-active' : ''}
+            <nav className="pm-members-tabs pm-workspace-tabs" aria-label="Member lists">
+                <Link href="/members" preserveState preserveScroll className={`pm-workspace-tab${filters.tab === 'all' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'all' ? 'page' : undefined}
-                    onClick={(event) => { event.preventDefault(); visit({ tab: 'all' }); }}>All members</Link>
+                    onClick={(event) => { event.preventDefault(); visit({ tab: 'all' }); }}><UsersRound aria-hidden="true"/><span>All members</span></Link>
                 <Link href={viewer ? '/members?tab=following' : '/login'} preserveState preserveScroll
-                    className={filters.tab === 'following' ? 'is-active' : ''}
+                    className={`pm-workspace-tab${filters.tab === 'following' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'following' ? 'page' : undefined}
-                    onClick={viewer ? (event) => { event.preventDefault(); visit({ tab: 'following' }); } : undefined}>Following</Link>
+                    onClick={viewer ? (event) => { event.preventDefault(); visit({ tab: 'following' }); } : undefined}><UserRoundCheck aria-hidden="true"/><span>Following</span></Link>
             </nav>
 
             <div className="pm-members-subheading">

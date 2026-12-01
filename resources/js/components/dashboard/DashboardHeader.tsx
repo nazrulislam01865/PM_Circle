@@ -10,7 +10,13 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
     const [searchOpen, setSearchOpen] = useState(false);
     const searchInput = useRef<HTMLInputElement>(null);
     const searchButton = useRef<HTMLButtonElement>(null);
-    const learningSearch = usePage().url.startsWith('/learning');
+    const page = usePage<{ auth?: { user?: { name: string; avatar_path?: string | null; avatar?: string | null } | null } }>();
+    const user = page.props.auth?.user;
+    // The authenticated identity is authoritative, including an explicitly removed photo.
+    // Older page-specific shell projections may omit the avatar entirely.
+    const accountName = user?.name ?? name;
+    const accountAvatar = user?.avatar_path !== undefined ? user.avatar_path : user?.avatar !== undefined ? user.avatar : avatar;
+    const learningSearch = page.url.startsWith('/learning');
     const [menuOpen, setMenuOpen] = useState(false);
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -30,7 +36,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
         </form>
         <div className="pm-dash-header-right">
             <NotificationBell/>
-            <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu"><DashboardAvatar name={name} size={compact ? 32 : 40} demo={isDemo} src={avatar}/><ChevronDown size={17}/></button>
+            <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar}/><ChevronDown size={17}/></button>
             {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href="/settings/profile" role="menuitem" onClick={() => setMenuOpen(false)}><UserRound size={17}/> My profile</Link><Link href="/activity-log" role="menuitem" onClick={() => setMenuOpen(false)}><History size={17}/> Activity Log</Link><Link href="/settings/account" role="menuitem" onClick={() => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><Link href="/logout" method="post" as="button" role="menuitem" onClick={() => setMenuOpen(false)}><LogOut size={17}/> Log out</Link></div>}
         </div>
     </div>;

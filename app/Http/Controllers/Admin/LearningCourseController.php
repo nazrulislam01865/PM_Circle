@@ -151,9 +151,9 @@ final class LearningCourseController extends Controller
         ];
     }
 
-    public function store(SaveLearningCourseRequest $request, CourseAuthoring $authoring, CourseSlugAllocator $slugs): RedirectResponse
+    public function store(SaveLearningCourseRequest $request, CourseAuthoring $authoring, CourseSlugAllocator $slugs, \App\Services\Learning\LessonImages $images): RedirectResponse
     {
-        [$data, $attachments] = $authoring->prepare($request->safe()->except('cover_image'));
+        [$data, $attachments] = $authoring->prepare($request->safe()->except(['cover_image', 'lesson_images', 'lesson_image_indices']));
         $slug = Str::slug($data['title']);
         if ($slug === '' || strlen($slug) > 100) {
             throw ValidationException::withMessages(['title' => 'Choose a title that produces a valid course link.']);
@@ -168,12 +168,14 @@ final class LearningCourseController extends Controller
             throw ValidationException::withMessages(['cover_image' => 'Could not store the course image. Please retry.']);
         }
         try {
-            $course = DB::transaction(function () use ($data, $attachments, $slug, $cover, $authoring): LearningCourse {
+            $course = DB::transaction(function () use ($data, $attachments, $slug, $cover, $authoring, $images, $request): LearningCourse {
+                $data = $images->apply($data, $request->file('lesson_images', []));
                 $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'cover_path' => $cover]);
                 $authoring->attach($course, $attachments);
                 return $course;
             });
         } catch (Throwable $exception) {
+            $images->discard();
             if ($cover) {
                 Storage::disk('public')->delete($cover);
             }
@@ -186,24 +188,26 @@ final class LearningCourseController extends Controller
         return redirect()->route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => 'course-lessons'])->with('status', 'Course created. You can now manage lesson questions and resources.');
     }
 
-    public function update(SaveLearningCourseRequest $request, LearningCourse $course, CourseAuthoring $authoring): RedirectResponse
+    public function update(SaveLearningCourseRequest $request, LearningCourse $course, CourseAuthoring $authoring, \App\Services\Learning\LessonImages $images): RedirectResponse
     {
-        $data = $request->safe()->except('cover_image');
+        $data = $request->safe()->except(['cover_image', 'lesson_images', 'lesson_image_indices']);
         $cover = $request->file('cover_image')?->store('learning/course-covers', 'public');
         if ($request->hasFile('cover_image') && ! $cover) {
             throw ValidationException::withMessages(['cover_image' => 'Could not store the course image. Please retry.']);
         }
         $previousCover = null;
         try {
-            DB::transaction(function () use ($course, $data, $cover, &$previousCover, $authoring): void {
+            DB::transaction(function () use ($course, $data, $cover, &$previousCover, $authoring, $images, $request): void {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
                 $previousCover = $locked->cover_path;
                 [$data, $attachments] = $authoring->prepare($data, $locked->lessons ?? []);
                 $this->ensureContentReferences($locked, $data);
+                $data = $images->apply($data, $request->file('lesson_images', []), $locked->lessons ?? []);
                 $locked->update([...$data, ...($cover ? ['cover_path' => $cover] : [])]);
                 $authoring->attach($locked, $attachments);
             });
         } catch (Throwable $exception) {
+            $images->discard();
             if ($cover) {
                 Storage::disk('public')->delete($cover);
             }
@@ -282,7 +286,7 @@ final class LearningCourseController extends Controller
     public function destroy(Request $request, LearningCourse $course): RedirectResponse|JsonResponse
     {
         abort_unless($request->user()?->is_admin, 403);
-        $request->validate(['confirmation' => ['required', 'string', 'in:DELETE']]);
+        $request->validate(['confirmation' => ['required', 'string', 'regex:/\A\s*DELETE\s*\z/i']]);
         DB::transaction(function () use ($request, $course): void {
             $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
             $locked->update(['is_published' => false]);

@@ -1,6 +1,6 @@
 import { usePublicPageBanner } from '@/components/pm/PublicPageBanner';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Briefcase, MapPin, UserRoundCheck } from 'lucide-react';
+import { ArrowLeft, Briefcase, MapPin, UserRoundCheck, LayoutGrid, FileText } from 'lucide-react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { ProfileHeroPhoto } from '@/components/profile/ProfileHeroPhoto';
 import { ProfileOverviewSections } from '@/components/profile/ProfileOverviewSections';
@@ -37,9 +37,9 @@ export default function Show({ member, overview, posts, activeTab, following, is
                         : (canFollow || following) && <button type="button" className={`pm-btn ${following ? 'pm-btn-secondary' : 'pm-btn-primary'}`} onClick={follow}><UserRoundCheck size={17}/>{following ? 'Following' : canInteract ? 'Follow member' : 'Log in to follow'}</button>}
                 </div>
             </header>
-            <nav className="pm-profile-nav-tabs pm-member-tertiary-sticky" aria-label="Member profile tabs">
-                <Link href={href} className={`pm-profile-tab-item ${activeTab === 'overview' ? 'is-active' : ''}`} aria-current={activeTab === 'overview' ? 'page' : undefined}>Overview</Link>
-                <Link href={postsHref()} className={`pm-profile-tab-item ${activeTab === 'posts' ? 'is-active' : ''}`} aria-current={activeTab === 'posts' ? 'page' : undefined}>Posts</Link>
+            <nav className="pm-profile-nav-tabs pm-member-tertiary-sticky pm-workspace-tabs" aria-label="Member profile tabs">
+                <Link href={href} className={`pm-profile-tab-item pm-workspace-tab ${activeTab === 'overview' ? 'is-active' : ''}`} aria-current={activeTab === 'overview' ? 'page' : undefined}><LayoutGrid aria-hidden="true"/><span>Overview</span></Link>
+                <Link href={postsHref()} className={`pm-profile-tab-item pm-workspace-tab ${activeTab === 'posts' ? 'is-active' : ''}`} aria-current={activeTab === 'posts' ? 'page' : undefined}><FileText aria-hidden="true"/><span>Posts</span></Link>
             </nav>
             <div className="pm-profile-main-col min-w-0 w-full">
                 <div className="pm-hero-card">

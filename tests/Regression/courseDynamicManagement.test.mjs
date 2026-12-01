@@ -44,7 +44,7 @@ test('review approval and aggregate metrics are driven by real learner reviews',
     assert.match(read('app/Http/Controllers/Learning/CourseReviewController.php'), /ensureEnrolled/);
     assert.match(read('app/Http/Controllers/Learning/CourseReviewController.php'), /'is_published' => false/);
     assert.match(read('app/Http/Controllers/Admin/LearningCourseReviewController.php'), /hash_equals/);
-    assert.match(read('app/Domain/Learning/Queries/DemoCourseCatalog.php'), /withAvg\(\['reviews as public_rating'/);
+    assert.match(read('app/Domain/Learning/Queries/DemoCourseCatalog.php'), /withAvg\('reviews as public_rating'/);
 });
 test('large editor forms use a bounded JSON field and centralized controls', () => {
     assert.match(editor, /course_payload: JSON.stringify/);

@@ -24,7 +24,6 @@ export function AuthPageFrame({ children, className = '' }: AuthPageFrameProps) 
         {isGuest ? <HomeHeader /> : <SiteHeader joinLabel="Join free" />}
         <main className="pm-auth-main">
             {children}
-            <p className="pm-auth-bottom">Learn together. Practise daily. Grow your career.</p>
         </main>
         <SiteFooter />
     </div>;

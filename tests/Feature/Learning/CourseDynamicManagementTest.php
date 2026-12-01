@@ -122,7 +122,7 @@ final class CourseDynamicManagementTest extends TestCase
         $this->put($base, [...$payload, 'certificate_enabled' => 'invalid'])->assertSessionHasErrors('certificate_enabled');
     }
 
-    public function test_catalog_uses_real_enrollments_and_published_ratings(): void
+    public function test_catalog_uses_real_enrollments_and_all_ratings(): void
     {
         $course = $this->createCourse();
         $first = $this->member();
@@ -137,8 +137,17 @@ final class CourseDynamicManagementTest extends TestCase
         $course->reviews()->create(['user_id' => $second->id, 'rating' => 1, 'body' => 'Pending review', 'is_published' => false]);
         $result = $tile();
         $this->assertSame(2, $result['learnerCount']);
-        $this->assertSame(5.0, $result['rating']);
-        $this->assertSame(1, $result['reviewCount']);
+        $this->assertSame(3.0, $result['rating']);
+        $this->assertSame(2, $result['reviewCount']);
+        foreach ([2, 3] as $rating) {
+            $member = $this->member();
+            $this->enroll($member, $course);
+            $course->reviews()->create(['user_id' => $member->id, 'rating' => $rating, 'body' => '', 'is_published' => false]);
+        }
+        $this->assertSame(2.75, $tile()['rating']);
+        $this->assertSame(4, $tile()['reviewCount']);
+        $details = $catalog->findPublished($course->slug, true);
+        $this->assertSame(2.75, $catalog->detailData($details)['rating']);
         $this->assertArrayNotHasKey('user_id', $result);
     }
 
@@ -178,7 +187,7 @@ final class CourseDynamicManagementTest extends TestCase
         $this->get('/')->assertInertia(fn (Assert $page) => $page->component('public/Home')
             ->has('courses', 1)->where('courseCardButton', 'Explore course')
             ->where('courses.0.slug', $course->slug)->where('courses.0.learnerCount', 1)
-            ->where('courses.0.reviewCount', 1)->where('courses.0.rating', 5)
+            ->where('courses.0.reviewCount', 2)->where('courses.0.rating', 3)
             ->where('courses.0.saved', false)->where('courses.0.enrolled', false)
             ->missing('courses.0.lessons')->missing('courses.0.user_id'));
     }
@@ -281,7 +290,7 @@ final class CourseDynamicManagementTest extends TestCase
         $this->assertSame(array_reverse($before), array_column($service->lessons($course), 'key'));
     }
 
-    public function test_reviews_require_enrollment_and_moderation_and_replacement_does_not_duplicate(): void
+    public function test_reviews_require_enrollment_publish_rating_and_bound_comments(): void
     {
         $course = $this->createCourse();
         $admin = auth()->user();
@@ -293,14 +302,35 @@ final class CourseDynamicManagementTest extends TestCase
         $review = $course->reviews()->firstOrFail();
         $this->assertFalse($review->is_published);
         auth()->logout();
-        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 0)->has('reviews', 0));
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('course.rating', 5)->has('reviews', 0));
         $moderate = '/admin/learning/courses/'.$course->id.'/reviews/'.$review->id;
         $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Helpful course.')])->assertSessionHasNoErrors()->assertRedirect();
         auth()->logout();
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('reviews.0.body', 'Helpful course.')->missing('reviews.0.user_id'));
-        $this->actingAs($learner)->post($url.'/reviews', ['rating' => 4, 'body' => 'Updated review.'])->assertRedirect();
+        $commentId = json_decode($review->comments, true)[0]['id'];
+        $this->actingAs($learner)->post($url.'/reviews', ['operation' => 'edit', 'comment_id' => $commentId, 'body' => 'Updated review.'])->assertRedirect();
         $this->assertSame(1, $course->reviews()->count());
         $this->assertFalse($review->fresh()->is_published);
         $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Helpful course.')])->assertSessionHasErrors('review');
+        $this->actingAs($learner)->get($url)->assertInertia(fn (Assert $page) => $page->where('ownReview.id', $review->id)->where('ownReview.rating', 5)->has('ownReview.comments', 1));
+        $other = $this->member();
+        $this->actingAs($other)->delete($url.'/reviews')->assertForbidden();
+        $this->enroll($other, $course);
+        $this->delete($url.'/reviews')->assertRedirect();
+        $this->assertSame(1, $course->reviews()->count());
+        $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Updated review.')])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($learner);
+        foreach (range(2, 5) as $number) {
+            $this->post($url.'/reviews', ['operation' => 'add', 'body' => 'Comment '.$number])->assertSessionHasNoErrors();
+        }
+        $this->post($url.'/reviews', ['operation' => 'add', 'body' => 'Comment 6'])->assertSessionHasErrors('body');
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('ownReview.rating', 5)->has('ownReview.comments', 5));
+        $this->post($url.'/reviews', ['operation' => 'remove', 'comment_id' => $commentId])->assertSessionHasNoErrors();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->has('ownReview.comments', 4)->where('course.reviewCount', 1));
+        $this->delete($url.'/reviews')->assertRedirect();
+        $this->assertSame(0, $course->reviews()->count());
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 0)->where('course.rating', null)->where('ownReview', null));
+        $this->post($url.'/reviews', ['rating' => 5])->assertRedirect();
+        $this->assertSame('', $course->reviews()->firstOrFail()->body);
     }
 }

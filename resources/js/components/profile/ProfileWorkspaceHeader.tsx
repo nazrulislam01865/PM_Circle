@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { Eye, Pencil } from 'lucide-react';
+import { Eye, Pencil, LayoutGrid, FileText, Sparkles, Shield, type LucideIcon } from 'lucide-react';
 
 export type ProfileTab = 'overview' | 'edit' | 'imports' | 'privacy' | 'assistant';
 const descriptions: Record<ProfileTab, string> = {
@@ -10,10 +10,10 @@ const descriptions: Record<ProfileTab, string> = {
     privacy: 'Manage your professional profile and who can see it.',
     assistant: 'Manage your professional profile and build your résumé.',
 };
-const tabs: { id: ProfileTab; label: string }[] = [
-    { id: 'overview', label: 'Overview' }, { id: 'edit', label: 'Edit profile' },
-    { id: 'imports', label: 'Resume & imports' }, { id: 'assistant', label: 'AI Resume Assistant' },
-    { id: 'privacy', label: 'Privacy' },
+const tabs: { id: ProfileTab; label: string; icon: LucideIcon }[] = [
+    { id: 'overview', label: 'Overview', icon: LayoutGrid }, { id: 'edit', label: 'Edit profile', icon: Pencil },
+    { id: 'imports', label: 'Resume & imports', icon: FileText }, { id: 'assistant', label: 'AI Resume Assistant', icon: Sparkles },
+    { id: 'privacy', label: 'Privacy', icon: Shield },
 ];
 export function ProfileWorkspaceHeader({ tab, memberId, canUseAssistant, onTab }: { tab: ProfileTab; memberId: number; canUseAssistant: boolean; onTab: (tab: ProfileTab) => void }) {
     const { profileResumeImportsVisible } = usePage<{ profileResumeImportsVisible?: boolean }>().props;
@@ -37,8 +37,8 @@ export function ProfileWorkspaceHeader({ tab, memberId, canUseAssistant, onTab }
                 {(tab === 'overview' || tab === 'assistant') && <button type="button" className="pm-btn pm-btn-primary" onClick={()=>onTab('edit')}><Pencil size={17}/> Edit profile</button>}
             </div>
         </header>
-        <nav ref={tabsRef} className={isEditor ? 'pm-profile-nav-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky'} aria-label="Profile tabs">
-            {tabs.filter(item => (item.id !== 'assistant' || canUseAssistant) && (item.id !== 'imports' || profileResumeImportsVisible === true)).map(item=><button key={item.id} type="button" onClick={()=>onTab(item.id)} className={`pm-profile-tab-item ${tab===item.id?'is-active':''}`} aria-current={tab===item.id?'page':undefined}>{item.label}</button>)}
+        <nav ref={tabsRef} className={isEditor ? 'pm-profile-nav-tabs pm-workspace-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky pm-workspace-tabs'} aria-label="Profile tabs">
+            {tabs.filter(item => (item.id !== 'assistant' || canUseAssistant) && (item.id !== 'imports' || profileResumeImportsVisible === true)).map(item=><button key={item.id} type="button" onClick={()=>onTab(item.id)} className={`pm-profile-tab-item pm-workspace-tab ${tab===item.id?'is-active':''}`} aria-current={tab===item.id?'page':undefined}><item.icon aria-hidden="true"/><span>{item.label}</span></button>)}
         </nav>
     </>;
 }

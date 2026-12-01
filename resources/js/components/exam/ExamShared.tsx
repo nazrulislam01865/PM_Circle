@@ -65,11 +65,11 @@ export function ExamStatus({ total, correct, answered }: { total: number; correc
 
 export function ExamExplanation({ question }: { question: ExamQuestion }) {
     const tabs = ['Explanation', 'Key Takeaway', 'Related Concepts', 'References'] as const;
-    const icons = [<Check key="a" size={19}/>, <Lightbulb key="b" size={19}/>, <Layers key="c" size={19}/>, <CircleHelp key="d" size={19}/>];
+    const icons = [<Check key="a" aria-hidden="true"/>, <Lightbulb key="b" aria-hidden="true"/>, <Layers key="c" aria-hidden="true"/>, <CircleHelp key="d" aria-hidden="true"/>];
     const [tab, setTab] = useState<(typeof tabs)[number]>('Explanation');
     return <section className="pm-exam-explanation">
-        <div className="pm-exam-explanation-tabs" role="tablist" aria-label="Question explanation">
-            {tabs.map((label, index) => <button role="tab" type="button" key={label} aria-selected={tab === label} onClick={() => setTab(label)}>{icons[index]}{label}</button>)}
+        <div className="pm-exam-explanation-tabs pm-workspace-tabs" role="tablist" aria-label="Question explanation">
+            {tabs.map((label, index) => <button className="pm-workspace-tab" role="tab" type="button" key={label} aria-selected={tab === label} onClick={() => setTab(label)}>{icons[index]}<span>{label}</span></button>)}
         </div>
         <div className="pm-exam-explanation-body" role="tabpanel">
             {tab === 'Explanation' && <><div className="pm-exam-correct-note"><Check size={20}/><div><strong>Correct Answer: {question.correct}</strong><p>{question.explanation}</p></div></div>

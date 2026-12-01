@@ -1,3 +1,4 @@
+import { CourseCoverImage } from './CourseCoverImage';
 import { Link } from '@inertiajs/react';
 import { Bookmark, Share2 } from 'lucide-react';
 import type { DemoCourseDetailData, CoursePracticeSettings, CourseResourceData } from '@/types/learning';
@@ -40,7 +41,7 @@ export function PublicCourseDetail(props: Props) {
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
     const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title], summary: undefined }));
     const duration = course.minutes > 0 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hour' : 'hours'}` : 'Self-paced';
-    const cover = course.coverUrl || `/images/learning/course-${course.thumbnail}.webp`;
+    const cover = course.coverUrl;
 
     return <div className="pm-course-public" id="course-details">
         <div className="pm-course-public-wrap">
@@ -81,7 +82,7 @@ export function PublicCourseDetail(props: Props) {
                     </div>}
                 </div>
                 <aside className="pm-course-public-aside" aria-label="Course at a glance">
-                    <img src={cover} alt="" className="pm-course-public-cover" decoding="async" />
+                    <div className="pm-course-public-cover"><CourseCoverImage src={cover} lazy={false}/></div>
                     <h2>Course at a glance</h2>
                     <p className="pm-course-public-duration">{course.lessons.length} lessons · {duration}</p>
                     <div className="pm-course-public-enrollment"><CoursePublicEnrollment {...props}/></div>

@@ -1,10 +1,12 @@
 import { useId, useState } from 'react';
+import { FileText, Lightbulb, Layers3, BookOpen } from 'lucide-react';
 import type { ExamQuestion } from './ExamShared';
 import { answerRationales, takeawayContent, conceptsContent, referenceContent } from './pmpReviewContent';
 
 /** One explanation panel per question. Switching tabs replaces the panel content. */
 const tabs = ['Explanation', 'Key Takeaway', 'Related Concepts', 'References'] as const;
 type Tab = (typeof tabs)[number];
+const icons = [FileText, Lightbulb, Layers3, BookOpen] as const;
 
 export function PmpReviewExplanation({ question }: { question: ExamQuestion }) {
     const [tab, setTab] = useState<Tab>('Explanation');
@@ -88,8 +90,8 @@ export function PmpReviewExplanation({ question }: { question: ExamQuestion }) {
     };
 
     return <section className="pm-review-explanation" data-pm-review-single-panel="2026-11-22" aria-label="Detailed explanation">
-        <div className="pm-review-tabs" role="tablist" aria-label="Explanation sections">
-            {tabs.map((label, index) => <button key={label} id={`${uid}-${index}`} type="button" role="tab"
+        <div className="pm-review-tabs pm-workspace-tabs" role="tablist" aria-label="Explanation sections">
+            {tabs.map((label, index) => { const Icon = icons[index]; return <button className="pm-workspace-tab" key={label} id={`${uid}-${index}`} type="button" role="tab"
                 aria-selected={tab === label} aria-controls={`${uid}-panel`} tabIndex={tab === label ? 0 : -1}
                 onClick={() => setTab(label)} onKeyDown={event => {
                     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
@@ -98,7 +100,7 @@ export function PmpReviewExplanation({ question }: { question: ExamQuestion }) {
                         : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
                     setTab(tabs[next]);
                     document.getElementById(`${uid}-${next}`)?.focus();
-                }}>{label}</button>)}
+                }}><Icon aria-hidden="true"/><span>{label}</span></button>; })}
         </div>
         <div className="pm-review-tab-content" id={`${uid}-panel`} role="tabpanel"
             aria-labelledby={`${uid}-${selected}`} tabIndex={0}>

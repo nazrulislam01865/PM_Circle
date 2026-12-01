@@ -9,8 +9,7 @@
 /* Course title typography is shared with Course Details; the lesson count is metadata. */
 .pm-course-workspace-heading.is-lesson-heading p { font-size: var(--pm-guide-text-meta); }
 .pm-course-workspace :is(h2,h3) { font: var(--bold) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); color: var(--pm-guide-ink); }
-.pm-course-workspace h4, .pm-course-workspace .pm-course-enrolled-card h3 { font: var(--pm-guide-weight-control) var(--pm-guide-text-h4)/var(--pm-guide-line-h4) var(--pm-guide-font); color: var(--pm-guide-ink); }
-.pm-course-workspace .pm-course-enrolled-card h3 { font-weight: var(--bold); }
+.pm-course-workspace h4 { font: var(--pm-guide-weight-control) var(--pm-guide-text-h4)/var(--pm-guide-line-h4) var(--pm-guide-font); color: var(--pm-guide-ink); }
 .pm-course-workspace-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--s3); align-items: stretch; }
 .pm-course-workspace-grid > * { min-width: 0; }
 .pm-course-workspace-filters, .pm-course-workspace-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
@@ -119,12 +118,15 @@
 .pm-lesson-workspace .pm-lesson-question legend { color: var(--pm-guide-ink); font: var(--pm-guide-weight-control) var(--pm-guide-text-body)/var(--pm-guide-line-body) var(--pm-guide-font); margin-block-end: var(--s3); }
 .pm-lesson-workspace .pm-lesson-right-rail h3 { font: var(--pm-guide-weight-h2) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); }
 .pm-lesson-workspace .pm-lesson-main .pm-lesson-reading-panel { padding: var(--pm-guide-card-padding); }
-.pm-lesson-main .pm-lesson-player { aspect-ratio: 16 / 9; max-height: none; border-radius: var(--radius-control); }
+.pm-lesson-main .pm-lesson-player { width:100%; height:auto; aspect-ratio:16 / 9; max-height: min(20rem, 45vh); object-fit:contain; border-radius: var(--radius-control); }
 .pm-lesson-workspace .pm-lesson-shortcuts { gap: var(--s2); }
 .pm-lesson-workspace .pm-lesson-shortcuts .pm-guide-button { flex: 0 1 auto; border-radius: var(--radius-pill); min-height: var(--pm-guide-button-height); border-color: var(--pm-guide-line); }
 .pm-lesson-outcome { display: grid; gap: var(--s1); background: var(--pm-guide-pale); color: var(--pm-guide-body-color); border-radius: var(--radius-control); padding: var(--s3); }
 .pm-lesson-outcome strong { color: var(--pm-guide-ink); font: var(--pm-guide-weight-control) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--pm-guide-font); }
 .pm-lesson-reading-text { user-select: text; overflow-wrap: anywhere; line-height: var(--pm-guide-line-body); }
+.pm-lesson-reading-media { display:grid; gap:var(--s3); min-width:0; white-space:normal; user-select:none; }
+.pm-lesson-reading-text .pm-lesson-reading-media { margin-block:var(--s3); }
+.pm-lesson-reading-media:empty { display:none; }
 .pm-lesson-reading-text ::selection { background: color-mix(in srgb, var(--pm-guide-blue) 28%, var(--pm-guide-white)); color: var(--pm-guide-ink); }
 /* Scroll the real passage below the shared sticky header and offer bar. */
 .pm-lesson-reading-text mark { color: var(--pm-guide-ink); background: var(--pm-guide-amber-bg); scroll-margin-block-start: calc(var(--header-height) + var(--pm-member-offer-top, 0px) + var(--s8)); }
@@ -134,6 +136,7 @@
 .pm-lesson-between { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--s2); }
 .pm-lesson-between > p { flex: 1 1 12rem; }
 .pm-lesson-fit { justify-self:start; }
+.pm-lesson-section .pm-lesson-end { justify-self:end; }
 .pm-lesson-link { display:inline-flex; align-items:center; min-height:var(--pm-guide-button-height); background:none; border:0; padding:0; color:var(--pm-guide-blue); font:inherit; cursor:pointer; text-align:start; text-decoration:underline; text-underline-offset: .16em; justify-self:start; }
 .pm-lesson-references { display:grid; gap:var(--s1); border-top:1px solid var(--pm-guide-line); padding-top:var(--s3); font-size:var(--pm-guide-text-meta); }
 .pm-lesson-references h3 { font:var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); }
@@ -381,3 +384,32 @@
     .pm-lesson-ai-bubble { max-width: 100%; }
     .pm-lesson-ai-prompts .pm-guide-button { flex: 1 1 auto; }
 }
+
+/* Lesson AI context actions remain outside the annotation text root. */
+.pm-lesson-ai-reading-actions { margin-block-start: var(--s3); color: var(--pm-guide-blue); }
+.pm-lesson-ai-reading-actions summary { cursor: pointer; }
+.pm-lesson-ai-reading-actions > div { display: flex; flex-wrap: wrap; gap: var(--s2); margin-block-start: var(--s2); }
+.pm-lesson-ai-reading-actions .pm-guide-button, .pm-lesson-ai-prompts .pm-guide-button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.pm-lesson-ai-practice-heading, .pm-lesson-ai-focus { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); min-width: 0; }
+.pm-lesson-ai-focus { padding: var(--s2) var(--s3); background: var(--pm-guide-pale); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+
+.pm-lesson-practice-host[hidden] { display:none; }
+.pm-lesson-practice-feedback { display:grid; gap:var(--s3); min-width:0; }
+.pm-lesson-practice-feedback .pm-lesson-ai-messages:empty { display:none; }
+
+.pm-lesson-image { display:block; width:100%; max-height:min(20rem, 45vh); height:auto; object-fit:contain; border-radius:var(--pm-guide-radius-sm); }
+.pm-lesson-reading-text .pm-reading-markup { display:none; }
+.pm-lesson-reading-text .pm-reading-bold { font-weight:var(--bold); }
+.pm-lesson-reading-text .pm-reading-italic { font-style:italic; }
+.pm-lesson-reading-text .pm-reading-subheading { font-weight:var(--bold); color:var(--pm-guide-ink); }
+.pm-lesson-reading-text .pm-reading-bullet { font-size:0; }
+.pm-lesson-reading-text .pm-reading-bullet::before { content:"\2022"; font:var(--regular) var(--pm-guide-text-body)/var(--pm-guide-line-body) var(--pm-guide-font); color:var(--pm-guide-blue); }
+
+/* Shared, allowlisted rich-text sizes: match the visual editor and learner rendering. */
+.pm-rich-editor font[size="1"], .pm-lesson-formatted-text .pm-rich-size-12, .pm-lesson-reading-text .pm-rich-size-12 { font-size:0.75rem; line-height:1.5; }
+.pm-rich-editor font[size="2"], .pm-lesson-formatted-text .pm-rich-size-14, .pm-lesson-reading-text .pm-rich-size-14 { font-size:0.875rem; line-height:1.5; }
+.pm-rich-editor font[size="3"], .pm-lesson-formatted-text .pm-rich-size-16, .pm-lesson-reading-text .pm-rich-size-16 { font-size:1rem; line-height:1.5; }
+.pm-rich-editor font[size="4"], .pm-lesson-formatted-text .pm-rich-size-18, .pm-lesson-reading-text .pm-rich-size-18 { font-size:1.125rem; line-height:1.5; }
+.pm-rich-editor font[size="5"], .pm-lesson-formatted-text .pm-rich-size-20, .pm-lesson-reading-text .pm-rich-size-20 { font-size:1.25rem; line-height:1.5; }
+.pm-rich-editor font[size="6"], .pm-lesson-formatted-text .pm-rich-size-24, .pm-lesson-reading-text .pm-rich-size-24 { font-size:1.5rem; line-height:1.5; }
+.pm-rich-editor font[size="7"], .pm-lesson-formatted-text .pm-rich-size-32, .pm-lesson-reading-text .pm-rich-size-32 { font-size:2rem; line-height:1.5; }

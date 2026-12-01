@@ -26,7 +26,7 @@ test('homepage uses actual published course metrics and shared catalog action la
     assert.match(controller, /app\(DemoCourseCatalog::class\)->all\(null, \(int\) \$presentation\['courses'\]\['limit'\]\)/);
     assert.match(controller, /app\(CatalogSettings::class\)->get\(\)\['detail_button'\]/);
     assert.match(query, /'learnerCount' => \(int\) \$course->getAttribute\('learner_count'\)/);
-    assert.match(query, /withAvg\(\['reviews as public_rating' => fn \(\$query\) => \$query->where\('is_published', true\)\]/);
+    assert.match(query, /withAvg\('reviews as public_rating'/);
     assert.match(read('resources/js/pages/admin/Homepage.tsx'), /selected==='courses' && key==='card_button'/);
 });
 test('community heading is before composer and card navigation uses actual widths and gaps', () => {

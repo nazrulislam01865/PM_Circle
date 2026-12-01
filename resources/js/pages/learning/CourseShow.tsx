@@ -41,7 +41,9 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
     useEffect(() => {
         setShareStatus('');
         setShareLink('');
-        setActiveSection('overview');
+        const reviewAnchor = window.location.hash === '#course-reviews';
+        setActiveSection(reviewAnchor ? 'reviews' : 'overview');
+        if (reviewAnchor) requestAnimationFrame(() => document.getElementById('course-reviews')?.scrollIntoView({block:'start'}));
         return () => {
             shareAttempt.current += 1;
             if (shareTimer.current !== null) clearTimeout(shareTimer.current);

@@ -14,7 +14,7 @@ final class AiSubjectContext
 
     /** Never accept client question/answer keys or rubrics. Only explicitly consented editor text is accepted as untrusted CV data. */
     public function resolve(User $user, string $feature, array $subject, ?string $message = null,
-        bool $consent = false, bool $includeResumeText = true): array
+        bool $consent = false, bool $includeResumeText = true, array $lessonLimits = []): array
     {
         if (in_array($feature, ['pmp_explain', 'pmp_followup'], true)) {
             if ($feature === 'pmp_followup' && mb_strlen(trim((string) $message)) < 2) {
@@ -120,7 +120,7 @@ final class AiSubjectContext
                 throw new AiFailure('MESSAGE_REQUIRED', 422);
             }
             if ($feature === AiFeatureCatalog::LESSON_ASSISTANT || isset($subject['course_slug']) || isset($subject['lesson_key'])) {
-                return app(LessonAiContext::class)->resolve($user, $subject, (string) $message);
+                return app(LessonAiContext::class)->resolve($user, $subject, (string) $message, $lessonLimits);
             }
             return ['subject_type' => null, 'subject_id' => null, 'context' => [], 'message' => $message];
         }

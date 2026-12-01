@@ -1,5 +1,5 @@
 /** Locate explicit worked examples without changing the canonical reading text or offsets. */
-export function workedExampleRanges(body: string, sections: { heading: string; body: string }[] = []) {
+export function workedExampleRanges(body: string, sections: { heading: string; body: string }[] = [], plain: (text:string)=>string = text=>text) {
     const heading = /^worked\s+example(?:\s*[:\u2013\u2014-].*)?$/i;
     const ranges: { start: number; end: number; headingEnd?: number }[] = [];
     if (sections.length) {
@@ -9,7 +9,7 @@ export function workedExampleRanges(body: string, sections: { heading: string; b
         for (const section of sections) {
             const headingEnd = start + Array.from(section.heading).length;
             const end = headingEnd + 1 + Array.from(section.body).length;
-            if (heading.test(section.heading.trim())) ranges.push({ start, end });
+            if (heading.test(plain(section.heading).trim())) ranges.push({ start, end });
             start = end + 2;
         }
         return ranges;
@@ -21,12 +21,12 @@ export function workedExampleRanges(body: string, sections: { heading: string; b
     let offset = 0;
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        const title = line.trim().replace(/^#{1,6}\s+/, '');
+        const title = plain(line).trim().replace(/^#{1,6}\s+/, '');
         const length = Array.from(line).length;
         if (heading.test(title) && i + 1 < lines.length) {
             let end = offset + length;
             let j = i + 1;
-            for (; j < lines.length && !/^#{1,6}\s+/.test(lines[j]) && !heading.test(lines[j].trim()); j++) end += 1 + Array.from(lines[j]).length;
+            for (; j < lines.length && !/^#{1,6}\s+/.test(lines[j]) && !heading.test(plain(lines[j]).trim()); j++) end += 1 + Array.from(lines[j]).length;
             // Keep section separators outside the coloured box where possible.
             while (end > offset + length && chars[end - 1] === '\n') end--;
             if (end > offset + length) ranges.push({ start: offset, end, headingEnd: offset + length });
@@ -34,4 +34,15 @@ export function workedExampleRanges(body: string, sections: { heading: string; b
         offset += length + 1;
     }
     return ranges;
+}
+
+/** Media may sit between reading passages; exclude it from canonical annotation offsets. */
+export function readingRangeText(range: Range, media: HTMLElement | null): string {
+    if (!media || !range.intersectsNode(media)) return range.toString();
+    // Callers only pass ranges whose endpoints are outside the media container.
+    const before = range.cloneRange();
+    before.setEndBefore(media);
+    const after = range.cloneRange();
+    after.setStartAfter(media);
+    return before.toString() + after.toString();
 }

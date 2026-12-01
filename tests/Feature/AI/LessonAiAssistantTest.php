@@ -94,7 +94,7 @@ final class LessonAiAssistantTest extends TestCase
         $this->app->instance(AiProvider::class, new class implements AiProvider {
             public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
             {
-                return ['id' => 'lesson-test-reply', 'model' => $model, 'result' => ['answer' => 'Feedback helps prioritise.', 'nextStep' => 'Worked example'], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+                return ['id' => 'lesson-test-reply', 'model' => $model, 'result' => ['answer' => 'Feedback helps prioritise.', 'nextStep' => 'Worked example', 'references' => [1], 'suggested_followups' => ['How can I apply this?']], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
             }
         });
         app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
@@ -114,6 +114,40 @@ final class LessonAiAssistantTest extends TestCase
         $receipt = $this->postJson('/ai/requests', [...$this->input(), 'feature' => 'ask_ai'])->assertAccepted()->json();
         $this->assertDatabaseHas('ai_requests', ['request_uuid' => $receipt['request_id'], 'feature_code' => AiFeatureCatalog::LESSON_ASSISTANT]);
         $this->assertDatabaseHas('ai_conversations', ['id' => $receipt['conversation_id'], 'feature_scope' => 'feature:ask_ai']);
+    }
+
+    public function test_practice_feedback_uses_server_reference_and_separate_session(): void
+    {
+        $lessons = $this->course->lessons;
+        $lessons[0]['practice_scenario'] = ['question' => 'How should you inspect the outcome?', 'answer' => 'Ask stakeholders for feedback and adapt the plan.'];
+        $this->course->update(['lessons' => $lessons]);
+        $this->actingAs($this->member);
+        $subject = [...$this->subject, 'focus' => 'practice_review'];
+        $message = 'Ask the users what worked.';
+        $this->getJson($this->sessionUrl($subject))->assertOk()->assertJsonPath('conversation_id', null);
+        $context = app(LessonAiContext::class)->resolve($this->member, $subject, $message);
+        $this->assertSame('Ask stakeholders for feedback and adapt the plan.', $context['context']['practice_scenario']['sample_answer']);
+        $this->assertSame(0, $context['lesson_limits']['history']);
+        $this->assertStringStartsWith('lprac:', $context['subject_type']);
+        $normal = app(LessonAiContext::class)->resolve($this->member, $this->subject, 'Explain the scenario.');
+        $this->assertArrayNotHasKey('sample_answer', $normal['context']['practice_scenario']);
+        $input = [...$this->input(), 'subject' => $subject, 'message' => $message];
+        $receipt = $this->postJson('/ai/requests', $input)->assertAccepted()->json();
+        $this->postJson('/ai/requests', $input)->assertAccepted()->assertJsonPath('request_id', $receipt['request_id']);
+        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('conversation_id', null);
+        $this->getJson($this->sessionUrl($subject))->assertOk()->assertJsonPath('pending.request_id', $receipt['request_id']);
+        $this->app->instance(AiProvider::class, new class implements AiProvider {
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                \PHPUnit\Framework\Assert::assertStringContainsString('Practice answer assessment', $instructions);
+                \PHPUnit\Framework\Assert::assertSame('Ask stakeholders for feedback and adapt the plan.', $context['context']['practice_scenario']['sample_answer']);
+                \PHPUnit\Framework\Assert::assertSame('Ask the users what worked.', $context['message']);
+                return ['id' => 'practice-test-reply', 'model' => $model, 'result' => ['answer' => 'What you did well: You asked users. Where to improve: Include other stakeholders. How to improve: Adapt the plan using their feedback.', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+            }
+        });
+        app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
+        $this->getJson('/ai/requests/'.$receipt['request_id'])->assertOk()->assertJsonPath('status', 'completed')->assertJsonPath('credits_charged', 2);
+        $this->getJson($this->sessionUrl($subject))->assertOk()->assertJsonPath('messages.0.text', $message)->assertJsonPath('pending', null);
     }
 
     public function test_worker_rechecks_enrollment_before_provider_call(): void

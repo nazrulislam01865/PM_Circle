@@ -97,7 +97,7 @@ final class PostManagementController extends Controller
     public function destroy(Request $request, Post $post): RedirectResponse|JsonResponse
     {
         abort_unless($post->author_id === $request->user()->id, 403);
-        $request->validate(['confirmation' => ['required', 'string', Rule::in(['DELETE'])]]);
+        $request->validate(['confirmation' => ['required', 'string', 'regex:/\A\s*DELETE\s*\z/i']]);
         app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($post, (int) $request->user()->id);
 
         return $request->expectsJson()

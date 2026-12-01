@@ -100,29 +100,33 @@ final class LearningCourseImportController extends Controller
         ]);
     }
 
-    public function saveReview(SaveLearningCourseRequest $request, LearningCourse $course, CourseDraftReview $review): JsonResponse
+    public function saveReview(SaveLearningCourseRequest $request, LearningCourse $course, CourseDraftReview $review, \App\Services\Learning\LessonImages $images): JsonResponse
     {
         $this->assertDraft($request, $course);
         $meta = $request->validate(['revision' => ['required', 'string', 'size:64'], 'finalize' => ['required', 'boolean']]);
         $cover = $request->file('cover_image')?->store('learning/course-covers', 'public');
         if ($request->hasFile('cover_image') && ! $cover) throw ValidationException::withMessages(['cover_image' => 'Could not store the image. Please retry.']);
         $previousCover = null;
+        $lessonImages = [];
         try {
-            $revision = DB::transaction(function () use ($course, $request, $review, $meta, $cover, &$previousCover): string {
+            $revision = DB::transaction(function () use ($course, $request, $review, $meta, $cover, &$previousCover, $images, &$lessonImages): string {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
                 $review->ensureEditable($locked);
                 if (! hash_equals($review->fingerprint($review->payload($locked)), $meta['revision'])) throw ValidationException::withMessages(['course' => 'The draft changed in another window. Reload it before saving.']);
-                $review->save($locked, $request->safe()->except('cover_image'));
+                $data = $images->apply($request->safe()->except(['cover_image', 'lesson_images', 'lesson_image_indices']), $request->file('lesson_images', []), $locked->lessons ?? []);
+                $review->save($locked, $data);
+                $lessonImages = array_map(fn ($lesson) => ['image_path' => $lesson['image_path'] ?? null, 'image_url' => $lesson['image_url'] ?? null], $locked->lessons ?? []);
                 if ($cover) { $previousCover = $locked->cover_path; $locked->update(['cover_path' => $cover]); }
                 return $review->fingerprint($review->payload($locked));
             });
         } catch (Throwable $exception) {
+            $images->discard();
             if ($cover) Storage::disk('public')->delete($cover);
             throw $exception;
         }
         if ($cover && $previousCover) Storage::disk('public')->delete($previousCover);
         $request->session()->put('course_import_drafts.'.$course->id.'.reviewed', $meta['finalize'] ? $revision : null);
-        return response()->json(['revision' => $revision, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
+        return response()->json(['revision' => $revision, 'lessonImages' => $lessonImages, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
     }
 
     public function finalize(Request $request, LearningCourse $course, CourseDraftReview $review): Response|RedirectResponse

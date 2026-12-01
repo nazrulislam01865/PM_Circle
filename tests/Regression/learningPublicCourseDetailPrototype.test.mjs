@@ -54,7 +54,8 @@ test('prototype styles use existing central roles and shared guide controls', ()
     assert.match(courseComponents, /<AdminChoice id="pm-course-practice-scope"/);
     assert.match(courseComponents, /<AdminChoice id="pm-course-practice-topic"/);
     assert.doesNotMatch(courseComponents, /<select\b/);
-    assert.match(courseComponents, /onError=\{event =>/);
+    assert.match(courseComponents, /<CourseCoverImage src=\{course.coverUrl\}/);
+    assert.match(read('resources/js/components/learning/CourseCoverImage.tsx'), /onError=\{event\s*=>/);
 });
 
 test('guests see public overview and admin-authored examples, not protected practice or downloads', () => {

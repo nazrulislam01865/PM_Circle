@@ -1,4 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { UserRound, LockKeyhole, Shield, Bell, BookOpen, UsersRound, Sparkles, CreditCard, FileText, Settings, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
@@ -9,6 +10,8 @@ import { ProgressBar } from '@/components/pm/ProgressBar';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import PasswordInput from '@/components/password-input';
 import { PaymentHistory } from '@/components/settings/PaymentHistory';
+
+const sectionIcons: Record<string, LucideIcon> = { user: UserRound, lock: LockKeyhole, shield: Shield, bell: Bell, book: BookOpen, people: UsersRound, spark: Sparkles, card: CreditCard, file: FileText };
 
 const themeLabel = (mode: Appearance) => mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
 type Balance = { tokens: { configured: boolean; allocated: number; remaining: number }; credits: number };
@@ -103,13 +106,10 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
     return <MemberDashboardLayout dashboard={memberShell}><Head title="Account settings"/>
         <div className="pm-account-page pm-settings-workspace" data-text-size={draft.size === 'Large' ? 'large' : 'default'} data-reduce-motion={String(draft.motion === true)}>
             <header className="pm-settings-heading"><p className="pm-settings-eyebrow">Account / Settings</p><h1>Account settings</h1><p className="pm-account-lead">Manage how you learn, use AI, and share information on PMWaypoint.</p></header>
-            <nav className="pm-pmp-tabs pm-member-tertiary-sticky" aria-label="Settings sections">
-                {sections.map(([name], index) => <span key={name} className="pm-pmp-tab-wrap">
-                    {index > 0 && <span className="pm-pmp-tab-divider" aria-hidden="true"/>}
-                    <button type="button" className={index === active ? 'is-active' : undefined}
+            <nav className="pm-pmp-tabs pm-member-tertiary-sticky pm-workspace-tabs" aria-label="Settings sections">
+                {sections.map(([name, icon], index) => { const Icon = sectionIcons[icon] ?? Settings; return <button key={name} type="button" className={`pm-workspace-tab${index === active ? ' is-active' : ''}`}
                         aria-current={index === active ? 'page' : undefined} aria-controls="settings-section-panel"
-                        disabled={saving} onClick={() => selectSection(index)}>{name}</button>
-                </span>)}
+                        disabled={saving} onClick={() => selectSection(index)}><Icon aria-hidden="true"/><span>{name}</span></button>; })}
             </nav>
             <section id="settings-section-panel" className="pm-settings-panel" aria-labelledby="settings-section-title">
                 <header className="pm-settings-intro"><h2 id="settings-section-title" ref={heading} tabIndex={-1}>{title}</h2><p>{description}</p></header>

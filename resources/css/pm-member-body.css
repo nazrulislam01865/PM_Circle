@@ -84,7 +84,7 @@
 }
 .pm-member-sidebar-layout .pm-dash-body .pm-course-catalog .pm-catalog-hero h1 { color: var(--ink); font-size: var(--text-h1); line-height: var(--line-h1); }
 .pm-member-sidebar-layout .pm-dash-body .pm-course-catalog .pm-catalog-hero p { color: var(--muted); font-size: var(--pm-guide-text-lead); }
-.pm-member-sidebar-layout .pm-dash-body :is(.pm-terms-main, .pm-sim-main, .pm-public-resume-main, .pm-about-content, .pm-event-main, .pm-challenge-container, .pm-course-detail) { padding-block-start: var(--s4); }
+.pm-member-sidebar-layout .pm-dash-body :is(.pm-terms-main, .pm-sim-main, .pm-public-resume-main, .pm-about-content, .pm-event-main, .pm-course-detail) { padding-block-start: var(--s4); }
 .pm-member-sidebar-layout .pm-dash-body .pm-catalog-layout { padding-inline: 0; }
 .pm-member-sidebar-layout .pm-dash-body > *,
 .pm-member-sidebar-layout .pm-dash-body :is(.pm-profile-overview-grid, .pm-catalog-layout, .pm-dash-columns, .pm-two-column, .pm-challenge-layout) > * {

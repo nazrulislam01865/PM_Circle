@@ -214,3 +214,6 @@
 
 /* Shared uploaded brand artwork overrides legacy square-icon layouts. */
 @import './pm-branding.css';
+
+/* Approved course-detail navigation shared by member and public views. */
+@import './pm-workspace-tabs.css';

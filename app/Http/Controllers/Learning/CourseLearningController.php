@@ -92,14 +92,30 @@ final class CourseLearningController extends Controller
             ->map(fn ($resource) => ['id' => $resource->id, 'title' => $resource->title, 'section' => $resource->section_title,
                 'description' => $resource->description, 'kind' => $resource->kind,
                 'isPdf' => $resource->kind === 'file' && strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) === 'pdf'])->all();
+        $imageUrl = ! empty($current['image_path']) ? route('learning.courses.lesson.image', ['course' => $record->slug, 'lesson' => $lesson], false) : ($current['image_url'] ?? null);
+        unset($current['image_path']);
         return Inertia::render('learning/Lesson', [
             'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
-            'lesson' => [...$current, 'position' => $lesson, 'completed' => $summary['lessons'][$lesson - 1]['completed']],
+            'lesson' => [...$current, 'image_url' => $imageUrl, 'practice_scenario' => ! empty($current['practice_scenario']['question']) && ! empty($current['practice_scenario']['answer']) ? ['question' => $current['practice_scenario']['question']] : null, 'position' => $lesson, 'completed' => $summary['lessons'][$lesson - 1]['completed']],
             'progress' => $summary, 'notes' => $records->get($current['key'])?->notes ?? '',
             'question' => $questions[0] ?? null, 'questions' => $questions,
             'resources' => $resources, 'canRead' => true,
             'workspace' => app(LessonInteractions::class)->snapshot($request->user(), $record, $current, $questionRecords),
         ]);
+    }
+
+    public function image(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $record = $this->course($course);
+        $access->ensureEnrolled($request, $record, $plans);
+        $path = $record->lessons[$lesson - 1]['image_path'] ?? null;
+        abort_unless($path && preg_match('~^learning/lesson-images/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$~i', $path), 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        $type = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+            'png' => 'image/png', 'webp' => 'image/webp', default => 'image/jpeg',
+        };
+        return $disk->response($path, null, ['Content-Type' => $type, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
     }
 
     public function complete(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): JsonResponse

@@ -1,16 +1,19 @@
+import { plainFormattedText } from '@/components/learning/readingFormattingRanges';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { requestKey } from '@/lib/request-key';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 
-type Message = { role: 'user' | 'assistant'; text: string; reference?: string | null };
+type Message = { role: 'user' | 'assistant'; text: string; reference?: string | null; references?: number[]; followups?: string[] };
 type Pending = { request_id: string; text: string };
 type Session = { conversation_id: number | null; messages: Message[]; pending: Pending | null; credits: number; max_chars: number };
 type Receipt = { request_id: string; conversation_id: number; status: string; code?: string };
-type RequestState = { status: string; code?: string; result?: { answer: string; nextStep: string } };
-type DraftRequest = { key: string; text: string; language?: 'en' | 'bn' };
+type RequestState = { status: string; code?: string; result?: { answer: string; nextStep: string; references?: number[]; suggested_followups?: string[] } };
+export type LessonAiFocus = { focus?: 'reading' | 'practice' | 'overview' | 'revision' | 'example' | 'practice_review'; reading_section?: number; selection_start?: number; selection_length?: number };
+export type LessonAiInvitation = { text: string; context: LessonAiFocus; label: string };
+type DraftRequest = { key: string; text: string; language?: 'en' | 'bn'; context?: LessonAiFocus };
 
 const pendingStates = ['queued', 'reserved', 'running', 'provider_status_unknown'];
-const prompts = [{ text: 'Explain in simple terms', language: 'en' }, { text: 'Explain in simple Bangla', language: 'bn' }] as const;
+const prompts: { text: string; language?: 'en' | 'bn'; focus: LessonAiFocus['focus'] }[] = [{ text: 'Explain in simple terms', language: 'en', focus: 'overview' }, { text: 'Explain in simple Bangla', language: 'bn', focus: 'overview' }, { text: 'Summarize this lesson', focus: 'overview' }, { text: 'Give a practical example', focus: 'example' }, { text: 'Help me revise', focus: 'revision' }];
 
 function errorText(code?: string, status?: number) {
     if (status === 401 || status === 419) return 'Your session expired. Sign in again and reopen this lesson.';
@@ -23,6 +26,8 @@ function errorText(code?: string, status?: number) {
     if (code === 'PRICE_CHANGED') return 'The AI credit price changed. Refresh the assistant before sending again.';
     if (code === 'CONVERSATION_BUSY') return 'A reply is already being prepared. Refresh the assistant to check it.';
     if (code === 'CONTENT_REJECTED') return 'This question could not be processed. Please ask about the lesson in a different way.';
+    if (code === 'PRACTICE_REFERENCE_CHANGED') return 'The practice scenario changed. Reload the lesson before submitting again.';
+    if (code === 'PRACTICE_REFERENCE_TOO_LONG') return 'The practice reference exceeds the configured AI context limit. Please contact support.';
     if (code === 'MESSAGE_TOO_LONG' || status === 422) return 'Check the length of your question and try again.';
     return 'AI Assistant could not complete the request. Please try again.';
 }
@@ -43,12 +48,16 @@ async function request<T>(url: string, signal: AbortSignal, body?: Record<string
 }
 
 /** A single lesson-scoped chat. Its session is loaded only after the tab is opened. */
-export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, onReference }: {
-    courseSlug: string; lessonKey: string; headings: string[]; visible: boolean; onReference: (section: number) => void;
+export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, onReference, invitation, activeReading, lessonTitle, moduleTitle, practice = false }: {
+    courseSlug: string; lessonKey: string; headings: string[]; visible: boolean; onReference: (section: number) => void; invitation?: LessonAiInvitation | null; activeReading?: number | null; lessonTitle?: string; moduleTitle?: string | null; practice?: boolean;
 }) {
+    const [activated, setActivated] = useState(!practice);
     const [session, setSession] = useState<Session | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!practice);
     const [draft, setDraft] = useState('');
+    const [focus, setFocus] = useState<LessonAiInvitation | null>(null);
+    const draftInput = useRef<HTMLInputElement>(null);
+    useEffect(() => { if (invitation) { setFocus(invitation); setDraft(invitation.text); draftInput.current?.focus({preventScroll:true}); } }, [invitation]);
     const [sending, setSending] = useState(false);
     const [pending, setPending] = useState<Pending | null>(null);
     const [error, setError] = useState('');
@@ -58,10 +67,11 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
     const [pollPaused, setPollPaused] = useState(false);
     const submitLock = useRef(false);
     const controller = useRef<AbortController | null>(null);
-    const url = `/ai/lesson-session?${new URLSearchParams({ course_slug: courseSlug, lesson_key: lessonKey })}`;
+    const url = `/ai/lesson-session?${new URLSearchParams({ course_slug: courseSlug, lesson_key: lessonKey, ...(practice ? {focus:'practice_review'} : {}) })}`;
 
     useEffect(() => () => controller.current?.abort(), []);
     useEffect(() => {
+        if (!activated) return;
         const abort = new AbortController();
         setLoading(true); setSession(null); setError('');
         void request<Session>(url, abort.signal).then(data => {
@@ -70,7 +80,7 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
         }).catch(e => { if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'Could not load AI Assistant.'); })
             .finally(() => { if (!abort.signal.aborted) setLoading(false); });
         return () => abort.abort();
-    }, [url, refresh]);
+    }, [url, refresh, activated]);
 
     useEffect(() => {
         if (!pending || pollPaused) return;
@@ -83,7 +93,7 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
                 if (abort.signal.aborted) return;
                 if (state.status === 'completed' && typeof state.result?.answer === 'string') {
                     const answer = state.result;
-                    setSession(old => old && ({ ...old, pending: null, messages: [...old.messages, { role: 'user', text: pending.text }, { role: 'assistant', text: answer.answer, reference: answer.nextStep }].slice(-60) as Message[] }));
+                    setSession(old => old && ({ ...old, pending: null, messages: [...old.messages, { role: 'user', text: pending.text }, { role: 'assistant', text: answer.answer, reference: answer.nextStep, references: answer.references, followups: answer.suggested_followups }].slice(-60) as Message[] }));
                     setPending(null); setError(''); return;
                 }
                 if (!pendingStates.includes(state.status)) {
@@ -100,21 +110,21 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
         return () => { abort.abort(); clearTimeout(timer); };
     }, [pending, pollPaused, pollVersion]);
 
-    const send = async (text: string, language?: 'en' | 'bn') => {
+    const send = async (text: string, language?: 'en' | 'bn', context?: LessonAiFocus) => {
         if (!session || loading || pending || submitLock.current) return;
         const message = text.trim();
         if (message.length < 2 || Array.from(message).length > session.max_chars) { setError(`Enter a question between 2 and ${session.max_chars} characters.`); return; }
-        const operation = retry ?? { key: requestKey(), text: message, language };
+        const operation = retry ?? { key: requestKey(), text: message, language, context: practice ? {focus:'practice_review'} : context ?? focus?.context ?? (activeReading ? {reading_section: activeReading} : undefined) };
         submitLock.current = true; setSending(true); setError('');
         const abort = new AbortController(); controller.current = abort;
         try {
             const receipt = await request<Receipt>('/ai/requests', abort.signal, {
-                client_request_key: operation.key, feature: 'lesson_ai_assistant', subject: { course_slug: courseSlug, lesson_key: lessonKey, ...(operation.language ? { language: operation.language } : {}) },
+                client_request_key: operation.key, feature: 'lesson_ai_assistant', subject: { course_slug: courseSlug, lesson_key: lessonKey, ...(operation.language ? { language: operation.language } : {}), ...operation.context },
                 ...(session.conversation_id ? { conversation_id: session.conversation_id } : {}), message: operation.text, accepted_max_credits: session.credits,
             });
             if (abort.signal.aborted) return;
             setSession(old => old && ({ ...old, conversation_id: receipt.conversation_id }));
-            setRetry(null); setDraft(''); setPollPaused(false); setPending({ request_id: receipt.request_id, text: operation.text });
+            setRetry(null); setDraft(''); setFocus(null); setPollPaused(false); setPending({ request_id: receipt.request_id, text: operation.text });
         } catch (e) {
             if (abort.signal.aborted) return;
             // An ambiguous network/5xx response must retry the exact same key and message.
@@ -127,24 +137,29 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
         }
     };
     const disabled = loading || !session || sending || !!pending || !!retry;
-    const submit = (event: FormEvent) => { event.preventDefault(); void send(draft); };
+    const submit = (event: FormEvent) => { event.preventDefault(); const language=prompts.find(prompt=>prompt.text===focus?.text)?.language; void send(draft, language); };
     const renderMessage = (message: Message, index: number) => {
-        const section = message.reference ? headings.indexOf(message.reference) + 1 : 0;
-        return <div key={index} className={`pm-lesson-ai-turn is-${message.role}`}><p className="pm-lesson-ai-bubble">{message.text}</p>{message.role === 'assistant' && section > 0 && <button type="button" className="pm-lesson-ai-reference" onClick={() => onReference(section)}>Lesson reference · {headings[section - 1]}</button>}</div>;
+        const legacy = message.reference ? headings.indexOf(message.reference) + 1 : 0;
+        const sections = [...new Set(message.references?.length ? message.references : [legacy])].filter(section=>Number.isInteger(section)&&section>0&&section<=headings.length);
+        return <div key={index} className={`pm-lesson-ai-turn is-${message.role}`}><p className="pm-lesson-ai-bubble">{message.text}</p>{message.role === 'assistant' && sections.map(section=><button key={section} type="button" className="pm-lesson-ai-reference" onClick={() => onReference(section)}>Lesson reference · {plainFormattedText(headings[section - 1])}</button>)}{!practice&&message.role==='assistant'&&index===((session?.messages.length??0)-1)&&!pending&&!!message.followups?.length&&<div className="pm-lesson-ai-prompts">{message.followups.map(text=><button key={text} type="button" className="pm-guide-button is-outline" disabled={disabled} onClick={()=>{setDraft(text);setFocus(null);draftInput.current?.focus();}}>{text}</button>)}</div>}</div>;
     };
-    return <div hidden={!visible} className="pm-lesson-ai-host"><CourseWorkspacePanel className="pm-lesson-section pm-lesson-ai-panel">
-        <div className="pm-lesson-ai-heading"><h2>AI Assistant</h2><p>Ask a question about this lesson.</p></div>
-        <div className="pm-lesson-ai-prompts">{prompts.map(prompt => <button key={prompt.language} type="button" className="pm-guide-button is-outline" disabled={disabled} onClick={() => void send(prompt.text, prompt.language)}>{prompt.text}</button>)}</div>
-        {loading && <p className="pm-learn-v3-meta" role="status">Loading AI Assistant…</p>}
-        <div className="pm-lesson-ai-messages" role="log" aria-live="polite" aria-label="Lesson conversation">{session?.messages.map(renderMessage)}{pending && <><div className="pm-lesson-ai-turn is-user"><p className="pm-lesson-ai-bubble">{pending.text}</p></div><p className="pm-learn-v3-meta" role="status">Preparing your reply…</p></>}</div>
+    const Panel = practice ? 'div' : CourseWorkspacePanel;
+    const messages = <div className="pm-lesson-ai-messages" role="log" aria-live="polite" aria-label={practice?"Practice feedback":"Lesson conversation"}>{practice ? session?.messages.slice(-2).map(renderMessage) : session?.messages.map(renderMessage)}{pending && <><div className="pm-lesson-ai-turn is-user"><p className="pm-lesson-ai-bubble">{pending.text}</p></div><p className="pm-learn-v3-meta" role="status">{practice?'Reviewing your answer…':'Preparing your reply…'}</p></>}</div>;
+    return <div hidden={!visible} className="pm-lesson-ai-host"><Panel className={practice?'pm-lesson-practice-feedback':'pm-lesson-section pm-lesson-ai-panel'}>
+        {!practice&&<><div className="pm-lesson-ai-heading"><h2>AI Assistant</h2><p>Ask a question about this lesson.</p>{lessonTitle&&<p className="pm-learn-v3-meta">{moduleTitle&&`${moduleTitle} · `}{lessonTitle}</p>}</div>
+        <div className="pm-lesson-ai-prompts">{prompts.map(prompt => <button key={prompt.text} type="button" className="pm-guide-button is-outline" disabled={disabled} onClick={() => { setDraft(prompt.text); setFocus({text:prompt.text,context:{focus:prompt.focus},label:'Lesson'}); draftInput.current?.focus(); }}>{prompt.text}</button>)}</div></>}
+        {loading && <p className="pm-learn-v3-meta" role="status">{practice?'Checking AI availability…':'Loading AI Assistant…'}</p>}
+        {!practice&&messages}
         {error && <p className="pm-course-lesson-error" role="alert">{error}</p>}
         {pending && pollPaused && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={() => { setError(''); setPollPaused(false); setPollVersion(v => v + 1); }}>Check status</button>}
         {!pending && retry && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={sending} onClick={() => void send(retry.text, retry.language)}>Retry question</button>}
         {!pending && !retry && error && !loading && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={sending} onClick={() => setRefresh(v => v + 1)}>Refresh assistant</button>}
-        <form className="pm-lesson-ai-form" onSubmit={submit}>
-            <input className="pm-guide-control" aria-label="Ask a question about this lesson" placeholder="Ask a question about this lesson..." value={draft} maxLength={session?.max_chars ?? 2000} disabled={disabled} onChange={event => setDraft(event.target.value)} />
-            <button type="submit" className="pm-guide-button" disabled={disabled || draft.trim().length < 2}>{sending ? 'Sending…' : 'Send'}</button>
+        {focus && <div className="pm-lesson-ai-focus"><span>Context · {focus.label}</span><button type="button" className="pm-lesson-ai-reference" disabled={!!retry||sending} onClick={()=>setFocus(null)}>Clear context</button></div>}
+        <form className={practice?'pm-lesson-form':'pm-lesson-ai-form'} onSubmit={submit}>
+            {practice?<><label className="pm-guide-field-label" htmlFor="practice-answer">Your answer</label><textarea id="practice-answer" className="pm-guide-control" rows={5} placeholder="Write your answer here…" value={draft} maxLength={session?.max_chars ?? 2000} disabled={sending||!!pending||!!retry} onFocus={()=>setActivated(true)} onChange={event=>{setActivated(true);setDraft(event.target.value);}}/></>:<input ref={draftInput} className="pm-guide-control" aria-label="Ask a question about this lesson" placeholder="Ask a question about this lesson..." value={draft} maxLength={session?.max_chars ?? 2000} disabled={disabled} onChange={event => setDraft(event.target.value)} />}
+            <button type="submit" className="pm-guide-button" disabled={disabled || draft.trim().length < 2}>{sending ? 'Sending…' : practice ? 'Submit answer for AI feedback' : 'Send'}</button>
         </form>
-        {session && <p className="pm-learn-v3-meta">{session.credits ? `${session.credits} AI ${session.credits === 1 ? 'credit' : 'credits'} per reply.` : 'No AI credits charged per reply.'} AI explanations are educational guidance.</p>}
-    </CourseWorkspacePanel></div>;
+        {session && <p className="pm-learn-v3-meta">{session.credits ? `${session.credits} AI ${session.credits === 1 ? 'credit' : 'credits'} per ${practice?'assessment':'reply'}.` : `No AI credits charged per ${practice?'assessment':'reply'}.`} {practice?' AI feedback is educational guidance.':' AI explanations are educational guidance.'}</p>}
+        {practice&&(!!session?.messages.length||pending)&&messages}
+    </Panel></div>;
 }

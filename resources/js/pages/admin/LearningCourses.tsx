@@ -68,7 +68,7 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                     <thead><tr><th scope="col">Course</th><th scope="col">Category / Level</th><th scope="col">Duration</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>{courses.data.map(course => <tr key={course.id}>
                         <td><div className="pm-course-admin-table-course">
-                            <img src={course.coverUrl || `/images/learning/course-${course.thumbnail}.webp`} alt="" loading="lazy" decoding="async"/>
+                            {course.coverUrl && <img src={course.coverUrl} alt="" loading="lazy" decoding="async" onError={event=>event.currentTarget.hidden=true}/>}
                             <div><strong>{course.title}</strong><small>{course.slug}</small></div>
                         </div></td>
                         <td><span>{course.category ?? 'Not set'}</span><small>{course.level}</small></td>

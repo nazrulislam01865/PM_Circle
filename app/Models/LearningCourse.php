@@ -79,7 +79,7 @@ final class LearningCourse extends Model
             'thumbnail' => $this->thumbnail,
             'coverUrl' => $this->cover_path ? Storage::disk('public')->url($this->cover_path) : null,
             'accessTier' => $this->access_tier,
-            'rating' => isset($attributes['public_rating']) ? round((float) $attributes['public_rating'], 1) : null,
+            'rating' => isset($attributes['public_rating']) ? round((float) $attributes['public_rating'], 2) : null,
             'reviewCount' => (int) ($attributes['public_review_count'] ?? 0),
         ];
     }

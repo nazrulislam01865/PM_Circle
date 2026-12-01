@@ -43,8 +43,8 @@ final class CourseAssistantConfigurationTest extends TestCase
         $this->putJson($connectionUrl, $assignment)->assertConflict();
         $this->get('/admin/ai/course-assistant-settings')->assertOk()->assertInertia(fn ($page) => $page->where('feature.min_plan', 'pro')->where('feature.credit_tariff', 3));
         $routeBefore = DB::table('ai_workspace_feature_routes')->where('feature_code', $code)->first();
-        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => true, 'min_plan' => 'plus', 'credit_tariff' => 4, 'request_daily_limit' => 8, 'output_token_limit' => 1000])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('ai_features', ['code' => $code, 'enabled' => true, 'min_plan' => 'plus', 'credit_tariff' => 4, 'daily_limit' => 8, 'max_output_tokens' => 1000, 'tariff_version' => 3]);
+        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => true, 'min_plan' => 'plus', 'credit_tariff' => 4, 'request_daily_limit' => 8, 'output_token_limit' => 1000, 'lesson_context_bytes' => 10000, 'lesson_history_messages' => 4])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('ai_features', ['code' => $code, 'enabled' => true, 'min_plan' => 'plus', 'credit_tariff' => 4, 'daily_limit' => 8, 'max_output_tokens' => 1000, 'tariff_version' => 3, 'lesson_context_bytes' => 10000, 'lesson_history_messages' => 4]);
         $this->assertEquals($routeBefore, DB::table('ai_workspace_feature_routes')->where('feature_code', $code)->first());
         $this->get('/admin/ai/workspace/features')->assertOk()->assertInertia(fn ($page) => $page->where('features', fn ($features) => collect($features)->contains(fn ($feature) => $feature['code'] === $code && $feature['min_plan'] === 'plus' && (int) $feature['credit_tariff'] === 4)));
 

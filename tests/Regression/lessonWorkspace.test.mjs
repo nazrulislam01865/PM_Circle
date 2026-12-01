@@ -16,6 +16,7 @@ test('completion and review writes retain server-side guards',()=>{
     assert.match(controller,/count\(\$checked\) !== \$questions->count\(\)/);
     const service=read('app/Services/Learning/LessonInteractions.php');
     assert.match(service,/question_version/);
-    assert.match(service,/\['course_id','lesson_ref','user_id'\]/);
+    assert.match(service,/case 'delete-review':[\s\S]*?abort\(410/);
+    assert.match(read('database/migrations/2026_11_30_000002_add_lesson_workspace_interactions.php'),/unique\(\['course_id','lesson_ref','user_id'\]/);
     assert.match(service,/where\(\$identity\)->where\('id',\$data\['id'\]\)/);
 });

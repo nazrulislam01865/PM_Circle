@@ -45,10 +45,10 @@ final class MemberContentDeletionTest extends TestCase
         $url = '/posts/'.$post->id;
         $this->actingAs($other)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
         $this->actingAs($owner)->deleteJson($url)->assertUnprocessable();
-        foreach (['delete', 'DELETE ', ' DELETE'] as $invalid) {
+        foreach (['deleted', 'DE LETE', ''] as $invalid) {
             $this->deleteJson($url, ['confirmation' => $invalid])->assertUnprocessable();
         }
-        $this->deleteJson($url, ['confirmation' => 'DELETE'])->assertOk();
+        $this->deleteJson($url, ['confirmation' => ' DeLeTe '])->assertOk();
         $this->assertSoftDeleted($post);
         $this->assertDatabaseHas('comments', ['id' => $reply->id, 'body' => 'Keep original discussion']);
         $this->getJson($url.'/comments/preview')->assertNotFound();
@@ -92,8 +92,8 @@ final class MemberContentDeletionTest extends TestCase
         $reply = $scenario->responses()->create(['user_id' => $other->id, 'body' => 'Old reply', 'parent_id' => $answer->id]);
         $url = '/scenarios/'.$scenario->id.'/responses/'.$answer->id;
         $this->actingAs($other)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
-        $this->actingAs($owner)->deleteJson($url, ['confirmation' => 'DELETE '])->assertUnprocessable();
-        $this->deleteJson($url, ['confirmation' => 'DELETE'])->assertOk();
+        $this->actingAs($owner)->deleteJson($url, ['confirmation' => 'DE LETE'])->assertUnprocessable();
+        $this->deleteJson($url, ['confirmation' => ' DeLeTe '])->assertOk();
         $this->assertSoftDeleted($answer);
         $this->assertDatabaseHas('scenario_responses', ['id' => $reply->id, 'body' => 'Old reply']);
         $this->assertDatabaseHas('activity_audit_events', ['event' => 'challenge_answer_deleted', 'subject_id' => $answer->id, 'actor_id' => $owner->id]);

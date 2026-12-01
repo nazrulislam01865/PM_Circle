@@ -20,6 +20,7 @@ final class LessonAiSessionController extends Controller
     {
         $subject = $request->validate([
             'course_slug' => ['required', 'string', 'max:200'],
+            'focus' => ['sometimes', 'in:practice_review'],
             'lesson_key' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/D'],
         ]);
         try {
@@ -42,12 +43,12 @@ final class LessonAiSessionController extends Controller
                 ->first(['id', 'request_uuid', 'payload_encrypted']);
             $messages = DB::table('ai_messages')->where('conversation_id', $conversation)
                 ->whereIn('role', ['user', 'assistant'])
-                ->when($requestRow, fn ($query) => $query->where('request_id', '<>', $requestRow->id))->orderByDesc('id')->limit(60)->get(['role', 'content_encrypted'])
+                ->when($requestRow, fn ($query) => $query->where('request_id', '<>', $requestRow->id))->orderByDesc('id')->limit(($subject['focus'] ?? null) === 'practice_review' ? 2 : 60)->get(['role', 'content_encrypted'])
                 ->reverse()->map(function ($row): array {
                     $content = Crypt::decryptString($row->content_encrypted);
                     if ($row->role === 'assistant') {
                         $data = json_decode($content, true);
-                        return ['role' => 'assistant', 'text' => (string) ($data['answer'] ?? ''), 'reference' => $data['nextStep'] ?? null];
+                        return ['role' => 'assistant', 'text' => (string) ($data['answer'] ?? ''), 'reference' => $data['nextStep'] ?? null, 'references' => $data['references'] ?? [], 'followups' => $data['suggested_followups'] ?? []];
                     }
                     return ['role' => 'user', 'text' => $content];
                 })->values()->all();

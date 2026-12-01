@@ -1,4 +1,6 @@
+import { CourseCoverImage } from './CourseCoverImage';
 import { CourseSavedMarker } from './CourseSavedMarker';
+import { RatingStars } from './RatingStars';
 import { matchesCourseSearch } from './courseCatalogSearch';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -27,11 +29,10 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
         ? course.minutes >= 60 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hr' : 'hrs'}` : `${course.minutes} min`
         : null;
 
-    const fallback = `/images/learning/course-${course.thumbnail}.webp`;
     return <article className="pm-learn-v3-course pm-learn-v3-catalog-card">
         {course.saved && <CourseSavedMarker title={course.title} onRemove={onRemove} busy={busy} />}
         <Link href={href} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}>
-            <img key={course.coverUrl || fallback} src={course.coverUrl || fallback} alt="" loading="lazy" decoding="async" onError={event => { const image = event.currentTarget; if (image.getAttribute('src') !== fallback) image.src = fallback; else image.style.visibility = 'hidden'; }} />
+            <CourseCoverImage src={course.coverUrl}/>
         </Link>
         <div className="pm-learn-v3-course-body">
             <div className="pm-learn-v3-badges"><span className="pm-learn-v3-meta">{course.level}</span><span className={`pm-learn-v3-pill${free ? ' is-free' : ' is-paid'}`}>{free ? 'Free' : 'Paid'}</span></div>
@@ -40,7 +41,7 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
             <div className="pm-learn-v3-course-metrics"><span>{course.category}{duration ? ` · ${duration}` : ''}</span>
                 <div className="pm-learn-v3-course-social">
                     {course.rating != null && !!course.reviewCount
-                        ? <span aria-label={`${course.rating.toFixed(1)} out of 5, ${course.reviewCount} ${course.reviewCount === 1 ? 'review' : 'reviews'}`}><span className="pm-learn-v3-star" aria-hidden="true">★</span> <strong>{course.rating.toFixed(1)}</strong></span>
+                        ? <RatingStars rating={course.rating} showValue size={14}/>
                         : <span>No reviews yet</span>}
                     {course.learnerCount != null && <span> · {course.learnerCount.toLocaleString('en-US')} {course.learnerCount === 1 ? 'learner' : 'learners'}</span>}
                 </div>

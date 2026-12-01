@@ -8,7 +8,7 @@ test('selection actions are anchored to a range and preserve selected text', () 
     assert.match(reading, /range.getClientRects\(\)/);
     assert.match(reading, /createPortal\(<div ref=\{toolbarRef\}/);
     assert.match(reading, /onPointerDown=\{event=>event.preventDefault\(\)\}/);
-    assert.match(reading, /Array.from\(prefix.toString\(\)\).length/);
+    assert.match(reading, /Array.from\(readingRangeText\(prefix,mediaRef.current\)\).length/);
     assert.match(reading, /window.visualViewport/);
     assert.match(css, /\.pm-lesson-selection-toolbar\s*\{\s*position: fixed/);
 });

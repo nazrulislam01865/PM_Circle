@@ -52,7 +52,7 @@ final class AiFeatureCatalog
         return self::FEATURES[$code]['family'] ?? 'feature:unknown';
     }
 
-    public function schema(string $feature): array
+    public function schema(string $feature, int $version = 2): array
     {
         $str = fn () => ['type' => 'string'];
         $strings = fn () => ['type' => 'array', 'items' => $str()];
@@ -63,7 +63,8 @@ final class AiFeatureCatalog
         return match ($feature) {
             'pmp_explain' => $object(['explanation' => $str(), 'nextStep' => $optionalText]),
             'pmp_followup' => $object(['answer' => $str(), 'nextStep' => $optionalText]),
-            'ask_ai', self::LESSON_ASSISTANT => $object(['answer' => $str(), 'nextStep' => $str()]),
+            'ask_ai' => $object(['answer' => $str(), 'nextStep' => $str()]),
+            self::LESSON_ASSISTANT => $version < 2 ? $object(['answer' => $str(), 'nextStep' => $str()]) : $object(['answer' => $str(), 'nextStep' => $str(), 'references' => ['type' => 'array', 'items' => ['type' => 'integer']], 'suggested_followups' => $strings()]),
             'scenario_review', 'scenario_comment_review', 'daily_challenge_review' => $object([
                 'criteria' => ['type' => 'array', 'items' => $object(['key' => $str(),
                     'points' => ['type' => 'integer'], 'evidence' => $str()])],
@@ -86,9 +87,9 @@ final class AiFeatureCatalog
         };
     }
 
-    public function validate(string $feature, array $result, ?array $rubric = null): array
+    public function validate(string $feature, array $result, ?array $rubric = null, int $version = 2): array
     {
-        $this->validateShape($result, $this->schema($feature));
+        $this->validateShape($result, $this->schema($feature, $version));
         if ($feature === 'interview_answer_review') {
             foreach (['strengths', 'improvements'] as $field) {
                 if (count($result[$field]) < 1 || count($result[$field]) > 5 || collect($result[$field])->contains(fn ($item) => mb_strlen($item) > 500)) {

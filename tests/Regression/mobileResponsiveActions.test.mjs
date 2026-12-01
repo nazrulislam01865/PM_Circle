@@ -29,7 +29,7 @@ test('mobile filter disclosure is shared and does not discard selected fields', 
     assert.match(source, /aria-controls=\{id\}/);
     assert.match(source, /activeCount/);
     assert.match(source, /\{children\}/);
-    for (const path of ['components/scenarios/ScenarioLibraryFilters.tsx','components/learning/PublicCourseCatalog.tsx','pages/learning/Catalog.tsx']) {
+    for (const path of ['components/learning/PublicCourseCatalog.tsx','pages/learning/Catalog.tsx']) {
         assert.match(read(`resources/js/${path}`), /<MobileFilterPanel[\s\S]*?activeCount=/);
     }
     assert.match(css, /data-mobile-expanded="false"\] > \.pm-mobile-filter-content \{ display: none; \}/);

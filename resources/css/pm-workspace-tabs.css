@@ -1,0 +1,42 @@
+/* Shared course-detail navigation contract. Opt in explicitly; do not restyle
+   lesson shortcuts, admin tabs, or ordinary action buttons. The member-shell
+   selector matches the specificity of the older workspace layout rules. */
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs {
+    display: flex; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start;
+    gap: var(--s5); width: 100%; min-width: 0; max-width: 100%;
+    padding: 0; box-sizing: border-box; overflow-x: auto;
+    overscroll-behavior-inline: contain; scrollbar-width: thin;
+    border: 0; border-bottom: 1px solid var(--pm-guide-line);
+}
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+    flex: 0 0 auto; min-height: var(--control-touch); min-width: 0;
+    margin: 0; padding: var(--s2) var(--s1); box-sizing: border-box;
+    color: var(--pm-guide-ink); background: transparent; border: 0; border-radius: 0;
+    border-bottom: 3px solid transparent;
+    font: var(--pm-guide-weight-control) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--pm-guide-font);
+    white-space: nowrap; text-decoration: none; cursor: pointer; opacity: 1;
+}
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab svg { display: block; width: var(--icon); height: var(--icon); flex: none; }
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab:is(:hover, .is-active, .active, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [aria-current="location"], [aria-current="true"]) {
+    color: var(--pm-guide-blue); background: transparent; text-decoration: none;
+}
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab:is(.is-active, .active, [aria-selected="true"], [aria-pressed="true"], [aria-current="page"], [aria-current="location"], [aria-current="true"]) {
+    border-bottom-color: var(--pm-guide-blue);
+}
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab::after { content: none; }
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab:focus-visible { outline: 3px solid var(--pm-guide-focus); outline-offset: -3px; }
+:is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab:disabled { color: var(--pm-guide-muted); cursor: default; opacity: .65; }
+/* Feed wrappers still own sticky offsets; the inner nav owns the single divider. */
+.pm-dash-feed-tabs:has(> .pm-workspace-tabs), .pm-community-feed-tabs:has(> .pm-workspace-tabs) { border-bottom: 0; min-width: 0; }
+/* Public hero controls remain separate from the section tabs. */
+.pm-v2-hero-tabs.pm-home-workspace-tabs { background: var(--pm-guide-white); color: var(--pm-guide-ink); }
+.pm-app .pm-home-workspace-tabs .pm-v2-hero-tabs-inner.pm-workspace-tabs { width: var(--pm-v2-container-width); margin-inline: auto; }
+.pm-home-workspace-tabs .pm-v2-hero-tabs-inner > button:not(.pm-workspace-tab) { color: var(--pm-guide-ink); flex: 0 0 var(--control-touch); border-radius: 0; }
+.pm-home-workspace-tabs .pm-v2-hero-tabs-inner > button:not(.pm-workspace-tab):focus-visible { outline: 3px solid var(--pm-guide-focus); outline-offset: -3px; }
+@media (max-width: 768px) {
+    :is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs { gap: var(--s3); }
+}
+@container (max-width: 34rem) {
+    :is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs { gap: var(--s3); }
+}

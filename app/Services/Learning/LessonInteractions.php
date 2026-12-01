@@ -74,7 +74,7 @@ final class LessonInteractions
         $identity = $this->identity($user, $course, $lesson);
         $cards = $this->cards($lesson);
         $cues = DB::table('learning_lesson_cues')->where($identity)->whereIn('card_key', array_column($cards, 'key'))->get(['card_key','due_at'])->mapWithKeys(fn ($row) => [$row->card_key => ['dueAt' => $row->due_at ? \Illuminate\Support\Carbon::parse($row->due_at)->toIso8601String() : null]])->all();
-        return ['cards' => $cards, 'cueState' => (object) $cues, 'checked' => (object) $this->checked($user, $course, $lesson, $questions), 'annotations' => $this->annotations($identity), 'discussion' => $this->discussion($user, $course, $lesson), 'reviews' => $this->reviews($user, $course, $lesson)];
+        return ['cards' => $cards, 'cueState' => (object) $cues, 'checked' => (object) $this->checked($user, $course, $lesson, $questions), 'annotations' => $this->annotations($identity), 'discussion' => $this->discussion($user, $course, $lesson)];
     }
 
     private function annotations(array $identity): array
@@ -116,25 +116,18 @@ final class LessonInteractions
         return ['items'=>$items,'count'=>$count,'next'=>$rows->count()>50 ? $items[49]['id'] : null, ...$this->recommendation($user,$course,$lesson)];
     }
 
-    public function reviews(User $user, LearningCourse $course, array $lesson, int $after = 0): array
-    {
-        $query = DB::table('learning_lesson_reviews')->where($this->scope($course,$lesson));
-        // Ratings themselves are safe to publish; unapproved review text stays private.
-        $stats = (clone $query)->selectRaw('count(*) as total, avg(rating) as average')->first();
-        $own = (clone $query)->where('user_id',$user->id)->first(['id','rating','body','status']);
-        $rows = $query->where('learning_lesson_reviews.id','>',$after)->join('users','users.id','=','learning_lesson_reviews.user_id')->orderBy('learning_lesson_reviews.id')->limit(51)->get(['learning_lesson_reviews.*','users.name']);
-        $items = $rows->take(50)->map(fn ($row) => ['id'=>$row->id,'rating'=>(int)$row->rating,'body'=>$row->status==='approved'||(int)$row->user_id===(int)$user->id?$row->body:null,'status'=>(int)$row->user_id===(int)$user->id?$row->status:'approved','author'=>$row->name,'own'=>(int)$row->user_id===(int)$user->id])->values()->all();
-        return ['items'=>$items,'count'=>(int)$stats->total,'average'=>$stats->average === null ? null : round((float)$stats->average,1),'own'=>$own,'next'=>$rows->count()>50 ? $items[49]['id'] : null];
-    }
-
     public function act(User $user, LearningCourse $course, array $lesson, array $data): array
     {
         $identity = $this->identity($user, $course, $lesson);
         $scope = $this->scope($course, $lesson);
         $memberScope = [...$scope,'user_id'=>$user->id];
         switch ($data['action']) {
+            case 'reset-checks':
+                DB::table('learning_lesson_checks')->where($identity)->delete();
+                return ['message' => 'Knowledge check reset.'];
             case 'discussion': return $this->discussion($user,$course,$lesson,(int)($data['after']??0),$data['focus']??null);
-            case 'reviews': return $this->reviews($user,$course,$lesson,(int)($data['after']??0));
+            case 'reviews':
+                abort(410, 'Reviews are now available on the course page.');
             case 'cue':
                 abort_unless(in_array($data['card'], array_column($this->cards($lesson),'key'),true),404);
                 $card = [...$identity,'card_key'=>$data['card']];
@@ -165,11 +158,8 @@ final class LessonInteractions
                 $id = DB::table('learning_lesson_comments')->insertGetId([...$memberScope,'parent_id'=>$parent,'body'=>$data['body'],'status'=>'approved','version'=>$version,'created_at'=>now(),'updated_at'=>now()]);
                 return $this->discussion($user,$course,$lesson,0,$id);
             case 'review':
-                app(PostCheckPolicy::class)->assertCanContribute($user->id);
-                $version=(string) Str::uuid();
-                $body=$data['body']??null;
-                DB::table('learning_lesson_reviews')->upsert([[...$memberScope,'rating'=>$data['rating'],'body'=>$body,'status'=>'approved','version'=>$version,'created_at'=>now(),'updated_at'=>now()]],['course_id','lesson_ref','user_id'],['rating','body','status','version','updated_at']);
-                return $this->reviews($user,$course,$lesson);
+            case 'delete-review':
+                abort(410, 'Ratings and comments are now managed on the course page.');
             case 'retry':
                 abort(410, 'Automated checking has been retired. Submit a new contribution instead.');
             case 'annotation':

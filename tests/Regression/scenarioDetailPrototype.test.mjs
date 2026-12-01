@@ -40,3 +40,18 @@ test('scoped visual rules use centralized tokens and leave actions intact', () =
         assert.ok(page.includes(label), `Existing interaction altered: ${label}`);
     }
 });
+
+
+test('guest and member details share the in-card title and the same illustration before the situation', () => {
+    const routes = read('routes/web.php');
+    assert.match(routes, /Route::get\('\/scenarios\/\{scenario:slug\}', \[ScenarioController::class, 'show'\]\)/);
+    assert.match(routes, /Route::get\('\/dashboard\/daily-challenge\/\{scenario:slug\}', \[ScenarioController::class, 'show'\]\)/);
+    assert.doesNotMatch(page, /<PublicLayout[^\n]*banner=/);
+    assert.doesNotMatch(story, /LegacyPageHeading/);
+    assert.match(story, /<h1 className="pm-scenario-detail-title">\{scenario.title\}<\/h1>/);
+    assert.match(page, /aria-current="page">\{scenario.title\}/);
+    assert.match(story, /<ScenarioImage scenario=\{scenario\} className="pm-scenario-detail-image" \/>\s*<section className="pm-scenario-detail-section" aria-labelledby="scenario-situation-heading">/);
+    const image = read('resources/js/components/scenarios/ScenarioImage.tsx');
+    assert.match(image, /setSrc\(src === fallbackImage \? null : fallbackImage\)/);
+    assert.match(css, /\.pm-scenario-detail-article \.pm-scenario-detail-image \{[^}]*width: 100%;[^}]*object-fit: cover;[^}]*var\(--radius-control\)/);
+});

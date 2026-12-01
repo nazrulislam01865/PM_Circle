@@ -13,7 +13,7 @@ const context = read('app/Domain/AI/Services/AiSubjectContext.php');
 test('profile tabs remain visible but non-sticky in both editors; section jump is sticky', () => {
     const header = read('resources/js/components/profile/ProfileWorkspaceHeader.tsx');
     assert.match(header, /const isEditor = tab === 'edit' \|\| tab === 'assistant'/);
-    assert.match(header, /<nav ref=\{tabsRef\} className=\{isEditor \? 'pm-profile-nav-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky'\}/);
+    assert.match(header, /<nav ref=\{tabsRef\} className=\{isEditor \? 'pm-profile-nav-tabs pm-workspace-tabs' : 'pm-profile-nav-tabs pm-member-tertiary-sticky pm-workspace-tabs'\}/);
     assert.doesNotMatch(header, /\{!isEditor && <nav/);
     assert.doesNotMatch(header, /\{isEditor && <button/);
     for (const label of ['Overview', 'Edit profile', 'AI Resume Assistant', 'Privacy']) assert.ok(header.includes(`label: '${label}'`));

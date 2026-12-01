@@ -1,5 +1,4 @@
 import { ContentActionMenu } from '@/components/community/ContentActionMenu';
-import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Bookmark,
@@ -229,15 +228,15 @@ export default function Show({ scenario, responses, related }: Props) {
     };
 
     return (
-        <PublicLayout active="/daily-challenge" joinLabel="Join the community" banner={{title: scenario.title, parents: [{label: 'Daily Challenge', href: '/daily-challenge'}]}}>
+        <PublicLayout active="/daily-challenge" joinLabel="Join the community">
             <Head title={`${scenario.title} · PMWaypoint`} />
 
             <div className="pm-container pm-page pm-scenario-detail-page">
                 {/* Breadcrumbs & back navigation */}
-                <LegacyPageHeading><nav className="pm-crumbs" aria-label="Breadcrumb">
-                    <Link href={memberView ? '/dashboard' : '/'}>Home</Link> &nbsp;/&nbsp; <Link href={libraryRoot}>Daily Challenge</Link> &nbsp;/&nbsp;{' '}
-                    <span>Scenario</span>
-                </nav></LegacyPageHeading>
+                <nav className="pm-crumbs" aria-label="Breadcrumb">
+                    <Link href={memberView ? '/dashboard' : '/'}>Home</Link> &nbsp;/&nbsp; <Link href="/learning">Learn &amp; Practice</Link> &nbsp;/&nbsp; <Link href={libraryRoot}>Daily challenge</Link> &nbsp;/&nbsp;{' '}
+                    <span aria-current="page">{scenario.title}</span>
+                </nav>
 
                 <div style={{ marginBottom: 'var(--s4)' }}>
                     <Link href={libraryRoot} className="pm-back" style={{ fontWeight: 'var(--type-weight-semibold)' }}>

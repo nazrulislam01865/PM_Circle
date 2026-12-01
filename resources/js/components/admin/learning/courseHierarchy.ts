@@ -5,7 +5,7 @@ export function newContentId(): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 export function newLesson(module: Module) {
-    return { lesson_id: newContentId(), module_id: module.module_id!, section_title: module.title, topic_title: '', title: '', body: '', lesson_type: 'reading' as const, reference_citations: [], reading_sections: [{heading:'',body:''}] };
+    return { lesson_id: newContentId(), module_id: module.module_id!, section_title: module.title, topic_title: '', title: '', body: '', lesson_type: 'reading' as const, reference_citations: [] };
 }
 export function projectModules<T extends ModuleLesson>(outline: Module[], lessons: T[]) {
     const ordered = outline.flatMap(module => lessons.filter(lesson => lesson.module_id === module.module_id).map(lesson => ({...lesson, section_title:module.title, topic_title:lesson.title})));

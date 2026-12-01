@@ -20,7 +20,7 @@ use Inertia\Response;
 
 class ScenarioController extends Controller
 {
-    /** Public, paginated scenario library. Facets are calculated in two grouped queries. */
+    /** Public, paginated scenario library. Topics are calculated in one grouped query. */
     public function index(Request $request): Response
     {
         $filters = $request->validate([
@@ -68,7 +68,6 @@ class ScenarioController extends Controller
         if ($viewerId) {
             $query->withExists([
                 'reactions as viewer_liked' => fn ($q) => $q->where('user_id', $viewerId)->where('type', 'like'),
-                'reactions as viewer_bookmarked' => fn ($q) => $q->where('user_id', $viewerId)->where('type', 'save'),
             ]);
         }
 
@@ -86,9 +85,6 @@ class ScenarioController extends Controller
             ->where('s.published_at', '<=', now())
             ->selectRaw('topic.value AS name, COUNT(*) AS total')
             ->groupBy('topic.value')->orderByDesc('total')->orderBy('name')->get();
-        $statusCounts = Scenario::query()->whereIn('status', ['published', 'closed'])
-            ->where('published_at', '<=', now())
-            ->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
         $today = now('Asia/Dhaka')->toDateString();
         $latestSlug = Scenario::query()->where('status', 'published')
             ->where('published_at', '<=', now())
@@ -101,10 +97,6 @@ class ScenarioController extends Controller
         return Inertia::render('scenarios/Index', [
             'scenarios' => $scenarios,
             'topics' => $topics,
-            'statusCounts' => [
-                'open' => (int) ($statusCounts['published'] ?? 0),
-                'closed' => (int) ($statusCounts['closed'] ?? 0),
-            ],
             'todaySlug' => $latestSlug,
             'filters' => [
                 'tab' => $tab, 'search' => $search, 'topic' => $topic,
@@ -172,7 +164,7 @@ class ScenarioController extends Controller
         abort_unless(in_array($scenario->status, ['published', 'closed'], true) && $scenario->published_at?->lte(now())
             && $response->scenario_id === $scenario->id && $response->parent_id === null, 404);
         abort_unless($response->user_id === $request->user()->id, 403);
-        $request->validate(['confirmation' => ['required', 'string', Rule::in(['DELETE'])]]);
+        $request->validate(['confirmation' => ['required', 'string', 'regex:/\A\s*DELETE\s*\z/i']]);
         DB::transaction(function () use ($response, $request): void {
             $locked = ScenarioResponse::withTrashed()->whereKey($response->id)->lockForUpdate()->firstOrFail();
             if ($locked->trashed()) return;

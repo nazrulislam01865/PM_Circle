@@ -1,3 +1,4 @@
+import { plainFormattedText } from '@/components/learning/readingFormattingRanges';
 import { Plus, Trash2 } from 'lucide-react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 
@@ -38,7 +39,7 @@ export function LessonKnowledgeChecks({ lessonIndex, errors, canAttach, question
                 <AdminChoice id={`${key}-answer`} label="Correct answer" required value={question.correct_option} options={letters.map(letter => ({ value: letter, label: `Option ${letter}` }))} onChange={correct_option => update(index, { correct_option: correct_option as Letter })} error={errors[`${key}.correct_option`]} errorKey={`${key}.correct_option`}/>
                 <label className="pm-admin-field"><span>Correct answer explanation</span><textarea required aria-invalid={!!errors[`${key}.explanation`] || undefined} aria-describedby={errors[`${key}.explanation`] ? `${key}.explanation-error` : undefined} rows={3} maxLength={20000} value={question.explanation} onChange={e => update(index, { explanation: e.target.value })}/>{fieldError(errors, `${key}.explanation`)}</label>
                 <label className="pm-admin-field"><span>Incorrect answer feedback (optional)</span><textarea rows={3} maxLength={20000} value={question.incorrect_feedback ?? ''} onChange={e=>update(index,{incorrect_feedback:e.target.value})}/>{fieldError(errors,`${key}.incorrect_feedback`)}</label>
-                {readingSections.length>0 && <AdminChoice id={`${key}-revisit`} label="Revisit reading section (optional)" clearable value={String(question.revisit_section_order ?? '')} options={readingSections.map((section,i)=>({value:String(i+1),label:section.heading || `Section ${i+1}`}))} onChange={next=>update(index,{revisit_section_order:next?Number(next):null})} error={errors[`${key}.revisit_section_order`]} errorKey={`${key}.revisit_section_order`}/>}
+                {readingSections.length>0 && <AdminChoice id={`${key}-revisit`} label="Revisit reading section (optional)" clearable value={String(question.revisit_section_order ?? '')} options={readingSections.map((section,i)=>({value:String(i+1),label:plainFormattedText(section.heading) || `Section ${i+1}`}))} onChange={next=>update(index,{revisit_section_order:next?Number(next):null})} error={errors[`${key}.revisit_section_order`]} errorKey={`${key}.revisit_section_order`}/>}
             </div>;
         })}
         {fieldError(errors, prefix)}

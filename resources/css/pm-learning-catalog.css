@@ -199,3 +199,10 @@
 /* Keep actions usable in the narrow member workspace, including list view. */
 .pm-member-legacy-catalog .pm-catalog-course-footer { flex-wrap: wrap; }
 .pm-member-legacy-catalog .pm-catalog-course-action { overflow-wrap: anywhere; }
+
+
+/* Non-course path and practice cards retain their existing compact layout. */
+.pm-catalog-course .pm-catalog-course-cover.is-without-cover { width:auto; height:auto; min-height:0; padding:var(--s2); aspect-ratio:auto; background:transparent; flex:none; }
+.pm-catalog-course-cover.is-without-cover .pm-catalog-course-badge { position:static; }
+
+.pm-catalog-course-cover img[hidden] { display: none !important; }

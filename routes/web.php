@@ -324,6 +324,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::get('/dashboard/learning/courses/{course}/lessons/{lesson}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'show'])->whereNumber('lesson')->name('dashboard.learning.courses.lesson');
     Route::get('/learning/certificates/{reference}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificate'])->whereUuid('reference')->name('learning.certificate.show');
     Route::get('/dashboard/learning/certificates/{reference}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificate'])->whereUuid('reference')->name('dashboard.learning.certificate.show');
+    Route::get('/learning/courses/{course}/lessons/{lesson}/image', [\App\Http\Controllers\Learning\CourseLearningController::class, 'image'])->whereNumber('lesson')->name('learning.courses.lesson.image');
     Route::post('/learning/courses/{course}/lessons/{lesson}/complete', [\App\Http\Controllers\Learning\CourseLearningController::class, 'complete'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.complete');
     Route::post('/learning/courses/{course}/lessons/{lesson}/notes', [\App\Http\Controllers\Learning\CourseLearningController::class, 'notes'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.notes');
     Route::post('/learning/courses/{course}/lessons/{lesson}/check', [\App\Http\Controllers\Learning\CourseLearningController::class, 'check'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.check');
@@ -360,7 +361,8 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::put('/learning/courses/{course}/practice/{attempt}/answer', [CoursePracticeController::class, 'answer'])->middleware('throttle:120,1')->whereNumber('attempt')->name('learning.courses.practice.answer');
     Route::post('/learning/courses/{course}/practice/{attempt}/submit', [CoursePracticeController::class, 'submit'])->middleware('throttle:15,1')->whereNumber('attempt')->name('learning.courses.practice.submit');
     Route::get('/learning/courses/{course}/practice/{attempt}/result', [CoursePracticeController::class, 'result'])->whereNumber('attempt')->name('learning.courses.practice.result');
-    Route::post('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'store'])->middleware('throttle:5,1')->name('learning.courses.reviews.store');
+    Route::post('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'store'])->middleware('throttle:20,1,course-review:')->name('learning.courses.reviews.store');
+    Route::delete('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'destroy'])->middleware('throttle:20,1,course-review:')->name('learning.courses.reviews.destroy');
     Route::get('/learning/courses/{course}/resources/{resource}', [CourseResourceController::class, 'open'])->middleware('throttle:40,1')->whereNumber('resource')->name('learning.courses.resources.open');
     Route::get('/learning/skills-check', [LearningController::class, 'skillsCheck'])->name('learning.skills-check');
     Route::get('/learning/starting-point-result', [LearningController::class, 'startingPointResult'])->name('learning.starting-point-result');

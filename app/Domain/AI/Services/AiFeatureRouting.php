@@ -163,6 +163,7 @@ final class AiFeatureRouting
                 throw ValidationException::withMessages(['enabled' => 'Run the course AI feature migration first.']);
             }
             $settings = $this->catalogSettings($row, $data);
+            $settings += array_intersect_key($data, array_flip(['lesson_context_bytes', 'lesson_history_messages']));
             if (($settings['enabled'] ?? $row->enabled) && (! $this->compatible($feature, 'openai', $row->model) || ! self::price($row->model))) {
                 throw ValidationException::withMessages(['enabled' => 'Assign a compatible approved model with current pricing in AI integration first.']);
             }

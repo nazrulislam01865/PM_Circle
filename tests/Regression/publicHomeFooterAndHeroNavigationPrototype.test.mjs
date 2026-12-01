@@ -21,10 +21,13 @@ test('homepage quick links open the verified public Laravel pages', () => {
     assert.doesNotMatch(hero, /href="#pm-v2-events-title"/);
 });
 
-test('selected hero tab uses bold text without a filled background or border', () => {
-    const css = read('resources/css/pm-home-v2-layout.css');
-    assert.match(css, /\.pm-v2-hero-tabs button\.is-active\s*\{[^}]*font-weight:\s*var\(--bold\);[^}]*opacity:\s*1;/);
-    assert.match(css, /\.pm-v2-hero-tabs button \{[^}]*min-height:\s*var\(--control-touch\);[^}]*border:\s*0;[^}]*background:\s*transparent/);
+test('selected hero tab uses the course-detail underline and shared touch target', () => {
+    const hero = read('resources/js/components/home/v2/HomeHero.tsx');
+    const css = read('resources/css/pm-workspace-tabs.css');
+    assert.match(hero, /pm-v2-hero-tabs-inner pm-workspace-tabs/);
+    assert.match(hero, /pm-workspace-tab\$\{activeIndex === i/);
+    assert.match(css, /border-bottom-color: var\(--pm-guide-blue\)/);
+    assert.match(css, /\.pm-workspace-tab \{[^}]*min-height: var\(--control-touch\)[^}]*background: transparent/);
 });
 
 test('homepage footer uses screenshot-matching links and the approved social icon order', () => {

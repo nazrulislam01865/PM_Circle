@@ -41,7 +41,7 @@
 .pm-course-public-study article { margin-bottom: var(--pm-guide-s3); }
 .pm-course-public-study h4 { font-weight: var(--pm-guide-weight-control); }
 .pm-course-public-aside { min-width: 0; padding: var(--pm-guide-s4); border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-card); background: var(--pm-guide-white); }
-.pm-course-public-cover { display: block; width: 100%; aspect-ratio: var(--pm-guide-course-cover-ratio); object-fit: cover; border-radius: var(--pm-guide-radius-sm); margin-bottom: var(--pm-guide-s3); }
+.pm-course-public-cover { display: block; width: 100%; aspect-ratio: var(--pm-guide-course-cover-ratio); overflow: hidden; background: var(--pm-guide-pale); border-radius: var(--pm-guide-radius-sm); margin-bottom: var(--pm-guide-s3); }
 .pm-course-public-aside h2 { font-size: var(--pm-guide-text-h3); line-height: var(--pm-guide-line-h3); font-weight: var(--pm-guide-weight-h2); margin-bottom: var(--pm-guide-s2); }
 .pm-course-public-duration { margin-bottom: var(--pm-guide-s3) !important; }
 .pm-course-public-enrollment { display: grid; gap: var(--pm-guide-s2); }
@@ -53,3 +53,5 @@
 @media (max-width: 53.125rem) { .pm-course-public-layout { grid-template-columns: minmax(0, 1fr) minmax(14rem, 34%); gap: var(--pm-guide-s4); } }
 @media (max-width: 40.625rem) { .pm-course-public-layout { grid-template-columns: minmax(0, 1fr); } .pm-course-public-aside { order: -1; } }
 @media (max-width: 33.75rem) { .pm-course-public-wrap { width: calc(100% - 2 * var(--pm-guide-gutter-mobile)); } .pm-course-public { padding: var(--pm-guide-s6) 0; } .pm-course-public-heading h1 { overflow-wrap: anywhere; } }
+
+.pm-course-public-cover img { width: 100%; height: 100%; object-fit: cover; }

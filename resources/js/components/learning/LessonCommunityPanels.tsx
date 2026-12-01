@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Highlighter, MessageCircle, Star } from 'lucide-react';
+import { Highlighter, MessageCircle } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CourseWorkspacePanel } from './CourseWorkspace';
-import type { Annotation, ContributionStatus, Discussion, LessonComment, Reviews } from './LessonWorkspaceTypes';
+import type { Annotation, ContributionStatus, Discussion, LessonComment } from './LessonWorkspaceTypes';
 
 export function ContributionMessage({status}: {status:ContributionStatus}) {
     if(status==='approved')return null;
@@ -105,11 +105,3 @@ export function LessonNotes({note,setNote,savedNote,annotations,busy,save,edit,r
     </CourseWorkspacePanel>;
 }
 
-export function LessonReviews({data,busy,error,save,more}: {data:Reviews;busy:boolean;error?:string;save:(rating:number,body:string)=>void;more:()=>void}) {
-    const [rating,setRating]=useState(data.own?.rating??0);const [body,setBody]=useState(data.own?.body??'');
-    const items=data.items;
-    return <CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-reviews">Lesson reviews</h2><div className="pm-lesson-review-summary"><Star size={20} className="pm-lesson-star" fill="currentColor"/><strong>{data.average===null?'Not rated yet':`${data.average.toFixed(1)} / 5`}</strong><span className="pm-learn-v3-meta">{data.count} {data.count===1?'review':'reviews'}</span></div>
-        <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(rating)save(rating,body);}}><fieldset className="pm-lesson-rating"><legend>Rate this lesson</legend><div className="pm-lesson-stars">{[1,2,3,4,5].map(value=><label key={value} className={value<=rating?'is-selected':''}><input type="radio" name="lesson-rating" value={value} checked={rating===value} onChange={()=>setRating(value)} aria-label={`${value} ${value===1?'star':'stars'}`}/><Star size={26} fill={value<=rating?'currentColor':'none'} aria-hidden="true"/></label>)}</div></fieldset><label className="pm-guide-field-label" htmlFor="lesson-review-body">Short comment (optional)</label><textarea id="lesson-review-body" className="pm-guide-control" maxLength={2000} rows={3} value={body} onChange={e=>setBody(e.target.value)}/><div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button" disabled={busy||rating===0}>{data.own?'Update review':'Save review'}</button></div>{data.own&&<ContributionMessage status={data.own.status}/>}</form>
-        {error&&<p role="alert" className="pm-course-lesson-error">{error}</p>}{items.length?items.map(item=><article key={item.id} className="pm-lesson-comment"><div className="pm-lesson-between"><strong>{item.author}{item.own?' (You)':''}</strong><span className="pm-lesson-star" aria-label={`${item.rating} out of 5 stars`}>{'★'.repeat(item.rating)}{'☆'.repeat(5-item.rating)}</span></div>{item.body&&<p className="pm-course-lesson-copy">{item.body}</p>}{item.status!=='approved'&&item.own&&<span className="pm-learn-v3-meta">Private until approved</span>}</article>):<p className="pm-learn-v3-meta">No reviews yet.</p>}{data.next!==null&&<button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={busy} onClick={more}>Load more reviews</button>}
-    </CourseWorkspacePanel>;
-}

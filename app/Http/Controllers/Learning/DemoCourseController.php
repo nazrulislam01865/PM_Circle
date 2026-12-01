@@ -7,6 +7,7 @@ use App\Domain\Learning\Queries\CourseCertificateData;
 use App\Domain\Learning\Queries\DemoCourseCatalog;
 use App\Http\Controllers\Controller;
 use App\Services\Learning\CourseLessonProgress;
+use App\Services\Learning\ReviewComments;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,6 +68,8 @@ final class DemoCourseController extends Controller
             ->where('user_id', $member->id)->where('course_id', $courseModel->id)
             ->first(['reference', 'member_name', 'course_title', 'issued_at']) : null;
 
+        $ownReview = $canRead ? $courseModel->reviews()->where('user_id', $member->id)->first(['id', 'rating', 'body', 'is_published', 'comments']) : null;
+
         return Inertia::render('learning/CourseShow', [
             'certificate' => $certificate ? CourseCertificateData::fromRecord($certificate) : null,
             'course' => [
@@ -92,7 +95,7 @@ final class DemoCourseController extends Controller
             'resources' => $resources,
             'reviews' => $courseModel->public_review_count ? $courseModel->reviews()->where('is_published', true)
                 ->orderByDesc('updated_at')->limit(10)->get(['id', 'rating', 'body'])->all() : [],
-            'ownReview' => $joined && $enrolled && $eligible ? $courseModel->reviews()->where('user_id', $member->id)->first(['rating', 'body', 'is_published']) : null,
+            'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
             'nextLesson' => $joined && $enrolled && $eligible
                 ? $progress->summary($progress->lessons($courseModel), $progress->records($member, $courseModel->id))['next']
                 : 1,

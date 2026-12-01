@@ -57,8 +57,8 @@ final class DemoCourseCatalog
             ->orderBy('learning_courses.sort_order')->orderBy('learning_courses.id')
             ->select(['learning_courses.id', 'learning_courses.slug', 'learning_courses.title', 'learning_courses.summary', 'learning_courses.category', 'learning_courses.level', 'learning_courses.minutes', 'learning_courses.thumbnail', 'learning_courses.cover_path', 'learning_courses.access_tier'])
             ->selectRaw('COALESCE(catalog_learners.learner_count, 0) AS learner_count')
-            ->withCount(['reviews as public_review_count' => fn ($query) => $query->where('is_published', true)])
-            ->withAvg(['reviews as public_rating' => fn ($query) => $query->where('is_published', true)], 'rating');
+            ->withCount('reviews as public_review_count')
+            ->withAvg('reviews as public_rating', 'rating');
     }
 
     /** Minimal lookup for enrollment and bookmarks, without loading course content. */
@@ -84,8 +84,8 @@ final class DemoCourseCatalog
     {
         $query = LearningCourse::query()->where('slug', $slug)->where('is_published', true);
         if ($withReviews) {
-            $query->withCount(['reviews as public_review_count' => fn ($query) => $query->where('is_published', true)])
-                ->withAvg(['reviews as public_rating' => fn ($query) => $query->where('is_published', true)], 'rating')
+            $query->withCount('reviews as public_review_count')
+                ->withAvg('reviews as public_rating', 'rating')
                 ->withCount('recommendations');
             if ($viewerId !== null) {
                 $query->withExists(['recommendations as viewer_recommended' => fn ($query) => $query->where('users.id', $viewerId)]);

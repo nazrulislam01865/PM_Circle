@@ -1,3 +1,4 @@
+import { CourseCoverImage } from './CourseCoverImage';
 import { Link } from '@inertiajs/react';
 import { Bookmark, CheckCircle2, Clock3, LockKeyhole, Play, type LucideIcon } from 'lucide-react';
 
@@ -40,8 +41,8 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
     const ActionIcon = actionIcon;
 
     return <article className={`pm-catalog-course${listView ? ' is-list' : ''}`}>
-        <Link href={course.href} className="pm-catalog-course-cover" aria-label={`View ${course.title}`}>
-            <img src={course.coverUrl || `/images/learning/course-${course.thumbnail}.webp`} alt="" loading="lazy" decoding="async" />
+        <Link href={course.href} className={`pm-catalog-course-cover${course.saveType !== 'course' && !course.coverUrl ? ' is-without-cover' : ''}`} aria-label={`View ${course.title}`}>
+            <CourseCoverImage src={course.coverUrl}/>
             <span className={`pm-catalog-course-badge${free ? ' is-free' : ''}`}>
                 {!free && <LockKeyhole size={12} aria-hidden="true" />}{available ? (free ? 'Free' : course.accessTier === 'paid' ? 'Paid' : course.accessTier.toUpperCase()) : 'Coming soon'}
             </span>

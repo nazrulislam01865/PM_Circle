@@ -182,14 +182,14 @@ final class FeatureConnectionStatus
                 }
                 if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
                     $context = ['context' => ['lesson_title' => 'Synthetic planning lesson', 'reading' => 'A team reviews feedback before deciding what to build next.', 'reading_headings' => ['Feedback']], 'message' => 'Why review feedback?'];
-                    $instructions = 'Internal connection diagnostic only. Answer the fictional lesson question briefly in the required answer field. Return Feedback in nextStep. Do not create learner content.';
+                    $instructions = 'Internal connection diagnostic only. Answer the fictional lesson question briefly in the required answer field. Return Feedback in nextStep, references [1], and an empty suggested_followups array. Do not create learner content.';
                 }
                 $uuid = (string) Str::uuid();
                 $maxOutput = in_array($feature, self::MEMBER_REVIEW_OPERATIONS, true) ? (int) $settings->max_output_tokens : 1024;
                 $id = DB::table('ai_requests')->insertGetId([
                     'request_uuid' => $uuid, 'feature_code' => $code, 'subject_type' => 'feature_connection_test',
                     'subject_id' => $actorId, 'client_key' => $fingerprint, 'status' => 'queued', 'model' => $model, 'provider' => 'openai',
-                    'prompt_version' => $settings->prompt_version, 'max_output_tokens' => $maxOutput,
+                    'prompt_version' => $settings->prompt_version, 'schema_version' => $code === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1, 'max_output_tokens' => $maxOutput,
                     'payload_encrypted' => Crypt::encryptString(json_encode(['context' => $context, 'instructions' => $instructions], JSON_THROW_ON_ERROR)),
                     'model_price_snapshot' => json_encode([...$prices, 'price_id' => $price->id], JSON_THROW_ON_ERROR),
                     'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')), 'created_at' => now(), 'updated_at' => now(),

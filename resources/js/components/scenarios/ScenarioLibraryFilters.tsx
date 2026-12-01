@@ -1,6 +1,6 @@
-import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
-import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { FormField } from '@/components/pm/FormField';
+import { PMDropdown } from '@/components/pm/PMDropdown';
+import type { FormEvent } from 'react';
 
 export type ChallengeFilters = {
     tab: 'library' | 'open' | 'discussed' | 'mine';
@@ -11,41 +11,36 @@ export type ChallengeFilters = {
     sort: 'latest' | 'oldest' | 'discussed';
 };
 
-export function ScenarioLibraryFilters({ filters, topics, statusCounts, onChange, onReset }: {
+const statuses = [{ value: 'all', label: 'All statuses' }, { value: 'open', label: 'Open discussion' }, { value: 'closed', label: 'Closed discussion' }];
+const times = [{ value: 'all', label: 'All time' }, { value: '30d', label: 'Last 30 days' }, { value: '3m', label: 'Last 3 months' }, { value: 'year', label: 'This year' }];
+const sorts = [{ value: 'latest', label: 'Latest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'discussed', label: 'Most discussed' }];
+
+export function ScenarioLibraryFilters({ filters, topics, search, onSearch, onSubmit, onChange, onReset }: {
     filters: ChallengeFilters;
-    topics: { name: string; total: number }[];
-    statusCounts: { open: number; closed: number };
+    topics: { name: string }[];
+    search: string;
+    onSearch: (value: string) => void;
+    onSubmit: (event: FormEvent<HTMLFormElement>) => void;
     onChange: (changes: Partial<ChallengeFilters>) => void;
     onReset: () => void;
 }) {
-    const [showAll, setShowAll] = useState(false);
-    const [expanded, setExpanded] = useState({ topics: true, status: true, time: true });
-    const toggle = (name: keyof typeof expanded) => setExpanded(current => ({ ...current, [name]: !current[name] }));
-    const visibleTopics = showAll ? topics : topics.slice(0, 5);
-    return <MobileFilterPanel className="pm-challenge-filter-panel" label="Filter Scenarios" activeCount={Number(Boolean(filters.topic)) + Number(filters.status !== 'all') + Number(filters.time !== 'all')}>
-        <h2>Filter Scenarios</h2>
-        <div className="pm-challenge-filter-body">
-            <section className="pm-challenge-filter-section">
-                <button className="pm-challenge-filter-heading" type="button" aria-expanded={expanded.topics} onClick={() => toggle('topics')}>Topic {expanded.topics ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}</button>
-                {expanded.topics && <>
-                    <div className="pm-challenge-checks">{visibleTopics.map(topic => <label key={topic.name} className="pm-challenge-check"><input type="checkbox" checked={filters.topic === topic.name} onChange={() => onChange({ topic: filters.topic === topic.name ? '' : topic.name })} /><span>{topic.name}</span><span className="pm-challenge-count">({topic.total})</span></label>)}</div>
-                    {topics.length > 5 && <button type="button" className="pm-challenge-show-more" onClick={() => setShowAll(value => !value)}>{showAll ? 'Show less' : 'Show more'} {showAll ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}</button>}
-                </>}
-            </section>
-            <section className="pm-challenge-filter-section">
-                <button className="pm-challenge-filter-heading" type="button" aria-expanded={expanded.status} onClick={() => toggle('status')}>Status {expanded.status ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}</button>
-                {expanded.status && <div className="pm-challenge-checks">
-                    <label className="pm-challenge-check"><input type="checkbox" checked={filters.status === 'open'} onChange={() => onChange({ status: filters.status === 'open' ? 'all' : 'open', tab: 'library' })}/><span>Open</span><span className="pm-challenge-count">({statusCounts.open})</span></label>
-                    <label className="pm-challenge-check"><input type="checkbox" checked={filters.status === 'closed'} onChange={() => onChange({ status: filters.status === 'closed' ? 'all' : 'closed', tab: 'library' })}/><span>Closed</span><span className="pm-challenge-count">({statusCounts.closed})</span></label>
-                </div>}
-            </section>
-            <section className="pm-challenge-filter-section">
-                <button className="pm-challenge-filter-heading" type="button" aria-expanded={expanded.time} onClick={() => toggle('time')}>Time {expanded.time ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}</button>
-                {expanded.time && <div className="pm-challenge-checks pm-challenge-radios">
-                    {([['all', 'All Time'], ['30d', 'Last 30 Days'], ['3m', 'Last 3 Months'], ['year', 'This Year']] as const).map(([value, label]) => <label className="pm-challenge-check" key={value}><input type="radio" name="challenge-time" checked={filters.time === value} onChange={() => onChange({ time: value })}/><span>{label}</span></label>)}
-                </div>}
-            </section>
-        </div>
-        <div className="pm-challenge-filter-footer"><button type="button" onClick={onReset}><RotateCcw size={18} aria-hidden="true"/> Reset Filters</button></div>
-    </MobileFilterPanel>;
+    const topicOptions = [{ value: 'all', label: 'All topics' }, ...topics.map(topic => ({ value: topic.name, label: topic.name }))];
+    return <form className="pm-challenge-filter-panel" role="search" aria-label="Filter scenarios" onSubmit={onSubmit}>
+        <FormField label="Search" htmlFor="scenario-search">
+            <input id="scenario-search" className="pm-input" name="search" type="search" placeholder="Search scenarios" maxLength={80} value={search} onChange={event => onSearch(event.target.value)} />
+        </FormField>
+        <FormField label="Topic" htmlFor="scenario-topic">
+            <PMDropdown id="scenario-topic" required value={filters.topic || 'all'} options={topicOptions} placeholder="All topics" onValueChange={value => onChange({ topic: value === 'all' ? '' : value })}/>
+        </FormField>
+        <FormField label="Status" htmlFor="scenario-status">
+            <PMDropdown id="scenario-status" required value={filters.tab === 'open' ? 'open' : filters.status} options={statuses} placeholder="All statuses" onValueChange={value => onChange({ status: value as ChallengeFilters['status'], ...(filters.tab === 'open' && value !== 'open' ? { tab: 'library' as const } : {}) })}/>
+        </FormField>
+        <FormField label="Published" htmlFor="scenario-published">
+            <PMDropdown id="scenario-published" required value={filters.time} options={times} placeholder="All time" onValueChange={value => onChange({ time: value as ChallengeFilters['time'] })}/>
+        </FormField>
+        <FormField label="Sort by" htmlFor="scenario-sort">
+            <PMDropdown id="scenario-sort" required value={filters.tab === 'discussed' ? 'discussed' : filters.sort} options={sorts} placeholder="Latest first" onValueChange={value => onChange({ sort: value as ChallengeFilters['sort'], ...(filters.tab === 'discussed' && value !== 'discussed' ? { tab: 'library' as const } : {}) })}/>
+        </FormField>
+        <button type="button" className="pm-button pm-button-outline pm-challenge-reset" onClick={onReset}>Reset filters</button>
+    </form>;
 }

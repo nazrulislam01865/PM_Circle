@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const read = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const catalog = 'app/Domain/AI/Services/AiFeatureCatalog.php';
-test('dedicated course feature uses existing response schema and quota family', () => {
+test('dedicated course feature extends the response schema without changing quota family', () => {
     const result = JSON.parse(execFileSync('php', ['-r', `require '${catalog}'; $c=new App\\Domain\\AI\\Services\\AiFeatureCatalog; echo json_encode([$c->isChat('lesson_ai_assistant'),$c->family('lesson_ai_assistant'),$c->schema('lesson_ai_assistant'),$c->schema('ask_ai')]);`], {encoding:'utf8'}));
-    assert.equal(result[0],true); assert.equal(result[1],'feature:ask_ai'); assert.deepEqual(result[2],result[3]);
+    assert.equal(result[0],true); assert.equal(result[1],'feature:ask_ai'); assert.deepEqual(result[2].required,['answer','nextStep','references','suggested_followups']); assert.deepEqual(result[3].required,['answer','nextStep']);
 });
 test('migration creates only disabled configuration and protects financial history', () => {
     const migration=read('database/migrations/2026_12_01_000001_register_lesson_ai_assistant.php');

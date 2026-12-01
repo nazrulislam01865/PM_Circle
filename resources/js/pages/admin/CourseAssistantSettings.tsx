@@ -6,7 +6,7 @@ import { Actions, CheckField, ConnectionPanel, Field, Notices, Panel, type Conne
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 
 const path = '/admin/ai/course-assistant-settings';
-type Feature = { enabled: boolean; model: string; min_plan: string; daily_limit: number | null; max_output_tokens: number; credit_tariff: number };
+type Feature = { enabled: boolean; model: string; min_plan: string; daily_limit: number | null; max_output_tokens: number; credit_tariff: number; lesson_context_bytes: number | null; lesson_history_messages: number | null };
 type Props = { feature: Feature | null; connection: Connection; gatewayEnabled: boolean; canBudget: boolean };
 
 export default function CourseAssistantSettings({ feature, connection, gatewayEnabled, canBudget }: Props) {
@@ -16,6 +16,8 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
         output_token_limit: String(feature?.max_output_tokens ?? ''),
         request_daily_limit: feature?.daily_limit == null ? '' : String(feature.daily_limit),
         credit_tariff: String(feature?.credit_tariff ?? ''),
+        lesson_context_bytes: String(feature?.lesson_context_bytes ?? 12000),
+        lesson_history_messages: String(feature?.lesson_history_messages ?? 6),
     });
     const disabled = !feature || form.processing;
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -48,6 +50,9 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
                             <Field id="course-ai-daily-limit" label="Daily requests per member"><input id="course-ai-daily-limit" type="number" min={0} max={10000} value={form.data.request_daily_limit} placeholder="No feature cap" disabled={disabled || !canBudget} onChange={e => form.setData('request_daily_limit', e.target.value)}/></Field>
                             <Field id="course-ai-credit-tariff" label="AI credits per request"><input id="course-ai-credit-tariff" type="number" min={0} max={100000} required value={form.data.credit_tariff} disabled={disabled || !canBudget} onChange={e => form.setData('credit_tariff', e.target.value)}/></Field>
                             <Field id="course-ai-output-limit" label="Maximum output tokens"><input id="course-ai-output-limit" type="number" min={50} max={5000} required value={form.data.output_token_limit} disabled={disabled} onChange={e => form.setData('output_token_limit', e.target.value)}/></Field>
+                            <Field id="course-ai-context-limit" label="Maximum lesson context (UTF-8 bytes)"><input id="course-ai-context-limit" type="number" min={6000} max={18000} step={1000} required value={form.data.lesson_context_bytes} disabled={disabled} onChange={e => form.setData('lesson_context_bytes', e.target.value)}/></Field>
+                            <AdminChoice id="course-ai-history-limit" label="Recent conversation messages" value={form.data.lesson_history_messages} options={[0,2,4,6,8,10,12].map(value=>({value:String(value),label:String(value)}))} disabled={disabled} onChange={value=>form.setData('lesson_history_messages',value)}/>
+                            <p className="pm-admin-hint">Short lessons are included in full where they fit; longer lessons use relevant sections. The byte budget is a conservative size limit, not an exact token count.</p>
                             {!canBudget && <p className="pm-admin-hint">Editing credits and daily requests requires AI quota permission.</p>}
                             <p className="pm-admin-hint">Blank daily limit means no additional feature cap; zero blocks new requests. Shared Ask AI reply limits and credit balances still apply.</p>
                             <Link href="/admin/ai/workspace/budget" className="pm-admin-hint">Manage feature spending limits in AI Workspace</Link>

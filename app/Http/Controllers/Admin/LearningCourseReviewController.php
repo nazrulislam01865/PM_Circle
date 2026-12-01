@@ -36,6 +36,6 @@ final class LearningCourseReviewController extends Controller
         if (! $updated->update(['is_published' => $data['is_published'], 'updated_at' => now()])) {
             return back()->withErrors(['review' => 'Review changed. Reload before moderating.']);
         }
-        return back()->with('status', $data['is_published'] ? 'Review published.' : 'Review hidden.');
+        return back()->with('status', $data['is_published'] ? 'Review comments published.' : 'Review comments hidden.');
     }
 }

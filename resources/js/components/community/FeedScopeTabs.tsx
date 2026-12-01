@@ -1,8 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { LockKeyhole } from 'lucide-react';
+import { Bookmark, EyeOff, LayoutGrid, LockKeyhole, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
 
 export type FeedScope = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'private';
 export type FeedScopeCounts = { saved: number; hidden: number; private?: number };
+
+const scopeIcons: Record<FeedScope, LucideIcon> = { all: LayoutGrid, following: UsersRound, mine: UserRound, saved: Bookmark, hidden: EyeOff, private: LockKeyhole };
 
 const baseScopes: { value: FeedScope; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -24,14 +26,14 @@ export function FeedScopeTabs({ active, hrefFor, counts = { saved: 0, hidden: 0 
         ...(counts.hidden > 0 ? [{ value: 'hidden' as const, label: 'Hidden' }] : []),
         ...(showPrivate ? [{ value: 'private' as const, label: counts.private ? `Private (${counts.private})` : 'Private' }] : []),
     ];
-    return <nav className="pm-feed-scope-tabs" aria-label="Filter community posts">
-        {scopes.map(scope => <Link
+    return <nav className="pm-feed-scope-tabs pm-workspace-tabs" aria-label="Filter community posts">
+        {scopes.map(scope => { const Icon = scopeIcons[scope.value]; return <Link
             key={scope.value}
             href={hrefFor(scope.value)}
-            className={`pm-feed-scope-tab ${active === scope.value ? 'active' : ''} ${scope.value === 'private' ? 'pm-feed-scope-private' : ''}`}
+            className={`pm-feed-scope-tab pm-workspace-tab ${active === scope.value ? 'active' : ''} ${scope.value === 'private' ? 'pm-feed-scope-private' : ''}`}
             aria-current={active === scope.value ? 'page' : undefined}
             preserveScroll
             only={only}
-        >{scope.value === 'private' && <LockKeyhole size={15} aria-hidden="true"/>}{scope.label}</Link>)}
+        ><Icon aria-hidden="true"/><span>{scope.label}</span></Link>; })}
     </nav>;
 }

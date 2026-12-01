@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import {
     ArrowRight, Bookmark, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronRight,
-    CircleHelp, Clock3, Coins, FileCheck2, Layers3, Play, Sparkles, Target, RefreshCcw, BarChart3,
+    CircleHelp, Clock3, Coins, FileCheck2, Layers3, Play, Sparkles, Target, RefreshCcw, BarChart3, LayoutGrid, History, type LucideIcon,
 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { examResult, examReview } from '@/components/exam/ExamShared';
@@ -32,20 +32,18 @@ export type PmpAiUsageData = {
 export type PmpTopicRow = { attemptId: number; topic: string; total: number; correct: number };
 export type PmpDashboardTab = 'overview' | 'performance' | 'history' | 'ai';
 
-const tabs: { id: PmpDashboardTab; label: string }[] = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'performance', label: 'Performance' },
-    { id: 'history', label: 'Exam History' },
-    { id: 'ai', label: 'AI Usage' },
+const tabs: { id: PmpDashboardTab; label: string; icon: LucideIcon }[] = [
+    { id: 'overview', label: 'Overview', icon: LayoutGrid },
+    { id: 'performance', label: 'Performance', icon: BarChart3 },
+    { id: 'history', label: 'Exam History', icon: History },
+    { id: 'ai', label: 'AI Usage', icon: Sparkles },
 ];
 
 export function PmpWorkspaceTabs({ active, onChange }: {
     active: PmpDashboardTab; onChange: (next: PmpDashboardTab) => void;
 }) {
-    return <nav className="pm-pmp-tabs pm-member-tertiary-sticky" aria-label="PMP simulator dashboard tabs" role="tablist">
-        {tabs.map((tab, index) => <span key={tab.id} className="pm-pmp-tab-wrap">
-            {index > 0 && <span className="pm-pmp-tab-divider" aria-hidden="true"/>}
-            <button type="button" role="tab" id={`pm-pmp-tab-${tab.id}`}
+    return <nav className="pm-pmp-tabs pm-member-tertiary-sticky pm-workspace-tabs" aria-label="PMP simulator dashboard tabs" role="tablist">
+        {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab" id={`pm-pmp-tab-${tab.id}`}
                 aria-controls="pmp-dashboard-content" aria-selected={active === tab.id}
                 tabIndex={active === tab.id ? 0 : -1}
                 onKeyDown={event => {
@@ -58,9 +56,8 @@ export function PmpWorkspaceTabs({ active, onChange }: {
                     const items = event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
                     items?.[nextIndex]?.focus();
                 }}
-                className={active === tab.id ? 'is-active' : undefined}
-                onClick={() => onChange(tab.id)}>{tab.label}</button>
-        </span>)}
+                className={`pm-workspace-tab${active === tab.id ? ' is-active' : ''}`}
+                onClick={() => onChange(tab.id)}><tab.icon aria-hidden="true"/><span>{tab.label}</span></button>)}
     </nav>;
 }
 

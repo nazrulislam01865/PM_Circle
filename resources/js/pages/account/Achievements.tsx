@@ -1,4 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { LayoutGrid, Award, BookOpen, UserRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
@@ -9,6 +10,7 @@ import type { AchievementBadge, AchievementMember, AchievementRecord, Achievemen
 
 const views = [['overview', 'Overview'], ['collection', 'Badge collection'], ['record', 'Learning record'], ['profile', 'Profile Overview']] as const;
 type View = typeof views[number][0];
+const viewIcons: Record<View, LucideIcon> = { overview: LayoutGrid, collection: Award, record: BookOpen, profile: UserRound };
 const outline = 'pm-button pm-button-sm pm-button-outline';
 function Modal({ children, onClose }: { children: ReactNode; onClose: () => void }) {
     const ref = useRef<HTMLDialogElement>(null);
@@ -59,7 +61,7 @@ export default function Achievements({ snapshot, member }: { snapshot: Achieveme
     const showDetails = (badge: AchievementBadge) => setModal(badge);
     return <PublicLayout guideLayout><Head title={title}/><div className="pm-achievements-page pm-ach-workspace">
         <header className="pm-ach-heading"><nav className="pm-ach-crumb" aria-label="Breadcrumb"><Link href="/dashboard">Home</Link><span>/</span><span>Profile &amp; career</span><span>/</span><span aria-current="page">{profile ? 'My profile' : 'Achievements'}</span></nav><h1>{title}</h1><p>{profile ? 'Member profile preview' : 'Track learning progress and see what unlocks your next badge.'}</p></header>
-        <nav ref={tabsRef} className="pm-ach-tabs" aria-label="Achievement views">{views.map(([key, label]) => <button type="button" key={key} aria-current={view === key ? 'page' : undefined} className={`pm-button pm-button-sm${view === key ? '' : ' pm-button-outline'}`} onClick={() => navigate(key)}>{label}</button>)}</nav>
+        <nav ref={tabsRef} className="pm-ach-tabs pm-workspace-tabs" aria-label="Achievement views">{views.map(([key, label]) => { const Icon = viewIcons[key]; return <button type="button" key={key} aria-current={view === key ? 'page' : undefined} className={`pm-workspace-tab${view === key ? ' is-active' : ''}`} onClick={() => navigate(key)}><Icon aria-hidden="true"/><span>{label}</span></button>; })}</nav>
         {view === 'overview' && <><div className="pm-ach-metrics">{metrics.map(([value, label]) => <div className="pm-ach-metric" key={label}><strong>{value}</strong><span className="pm-ach-meta">{label}</span></div>)}</div>
             <AchievementPanel title="Course certificates" action={<Link className={outline} href="/dashboard/learning/certificates">View all certificates</Link>}>{data.certificates.length ? <div className="pm-ach-badge-grid">{data.certificates.map(certificate => <CertificateCard key={certificate.reference} certificate={certificate} root="/dashboard/learning"/>)}</div> : <p className="pm-ach-empty">No course certificates earned yet.</p>}</AchievementPanel>
             <LearningPathways paths={data.paths} onRecord={() => navigate('record')}/>

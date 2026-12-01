@@ -1,15 +1,18 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { FileText, Highlighter, Pencil } from 'lucide-react';
-import { workedExampleRanges } from './lessonReadingRanges';
+import { FileText, Highlighter, Pencil, Sparkles } from 'lucide-react';
+import { readingFormattingRanges, plainFormattedText } from './readingFormattingRanges';
+import { readingRangeText, workedExampleRanges } from './lessonReadingRanges';
 import { LessonFormattedText } from './LessonFormattedText';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation } from './LessonWorkspaceTypes';
 import type { CourseLesson } from '@/types/learning';
+import type { LessonAiInvitation } from './LessonAiAssistant';
 
-export function LessonReading({lesson,annotations,busy,onAnnotation,error,activeAnnotationId}: {lesson:CourseLesson;annotations:Annotation[];busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null}) {
+export function LessonReading({lesson,annotations,busy,onAnnotation,error,activeAnnotationId,onAskAi,media}: {lesson:CourseLesson;annotations:Annotation[];busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null;onAskAi?:(invitation:LessonAiInvitation)=>void;media?:ReactNode}) {
     const bodyRef=useRef<HTMLDivElement>(null);
+    const mediaRef=useRef<HTMLDivElement>(null);
     const toolbarRef=useRef<HTMLDivElement>(null);
     const rangeRef=useRef<Range|null>(null);
     const [selection,setSelection]=useState<{start:number;quote:string}|null>(null);
@@ -21,13 +24,17 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         const ranges=annotations.filter(a=>a.start!==null&&a.kind!=='discussion'&&chars.slice(a.start,a.start+Array.from(a.quote).length).join('')===a.quote);
         let offset=0;
         const headings=(lesson.reading_sections ?? []).map((part,index)=>{const start=offset;const end=start+Array.from(part.heading).length;offset=end+1+Array.from(part.body).length+2;return {start,end,index:index+1};});
-        const examples=workedExampleRanges(lesson.body,lesson.reading_sections);
-        const points=[...new Set([0,chars.length,...headings.flatMap(item=>[item.start,item.end]),...examples.flatMap(item=>[item.start,item.end,...(item.headingEnd!==undefined?[item.headingEnd]:[])]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].filter(point=>point>=0&&point<=chars.length).sort((a,b)=>a-b);
-        const parts=points.slice(0,-1).map((start,i)=>({start,heading:headings.find(item=>item.start<=start&&start<item.end),legacyHeading:examples.some(item=>item.headingEnd!==undefined&&item.start<=start&&start<item.headingEnd),example:examples.find(item=>item.start<=start&&start<item.end)?.start,text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
+        const examples=workedExampleRanges(lesson.body,lesson.reading_sections,lesson.reading_formatted?plainFormattedText:undefined);
+        const formats=lesson.reading_formatted?readingFormattingRanges(lesson.body):[];
+        const points=[...new Set([0,chars.length,...headings.flatMap(item=>[item.start,item.end]),...formats.flatMap(item=>[item.start,item.end]),...examples.flatMap(item=>[item.start,item.end,...(item.headingEnd!==undefined?[item.headingEnd]:[])]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].filter(point=>point>=0&&point<=chars.length).sort((a,b)=>a-b);
+        const parts=points.slice(0,-1).map((start,i)=>({start,format:formats.filter(item=>item.start<=start&&start<item.end).map(item=>item.className).join(' '),heading:headings.find(item=>item.start<=start&&start<item.end),legacyHeading:examples.some(item=>item.headingEnd!==undefined&&item.start<=start&&start<item.headingEnd),example:examples.find(item=>item.start<=start&&start<item.end)?.start,text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
         const groups:{example:number|undefined;parts:typeof parts}[]=[];
         for(const part of parts){const last=groups.at(-1);if(last&&last.example===part.example)last.parts.push(part);else groups.push({example:part.example,parts:[part]});}
         return groups;
-    },[lesson.body,lesson.reading_sections,annotations]);
+    },[lesson.body,lesson.reading_sections,lesson.reading_formatted,annotations]);
+    const hasReading=!!lesson.body.trim();
+    const exampleIndex=sections.findIndex(group=>group.example!==undefined);
+    const mediaContent=media?<div ref={mediaRef} className="pm-lesson-reading-media">{media}</div>:null;
     const dismiss=()=>{
         rangeRef.current=null;setSelection(null);setAdding(false);setNote('');setAttempted(false);
         window.getSelection()?.removeAllRanges();
@@ -42,13 +49,13 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
                 return;
             }
             const range=current.getRangeAt(0);
-            if(!root.contains(range.startContainer)||!root.contains(range.endContainer)){
+            if(!root.contains(range.startContainer)||!root.contains(range.endContainer)||mediaRef.current?.contains(range.startContainer)||mediaRef.current?.contains(range.endContainer)){
                 rangeRef.current=null;setSelection(null);return;
             }
-            const quote=range.toString();
+            const quote=readingRangeText(range,mediaRef.current);
             if(!quote.trim()){rangeRef.current=null;setSelection(null);return;}
             const prefix=range.cloneRange();prefix.selectNodeContents(root);prefix.setEnd(range.startContainer,range.startOffset);
-            const start=Array.from(prefix.toString()).length;
+            const start=Array.from(readingRangeText(prefix,mediaRef.current)).length;
             // Match the existing server validation and Unicode character offsets.
             if(start>20000||Array.from(quote).length>20000){rangeRef.current=null;setSelection(null);return;}
             const previous=rangeRef.current;
@@ -108,13 +115,16 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
     };
     const openNote=()=>{setNote('');setAttempted(false);setAdding(true);window.getSelection()?.removeAllRanges();};
     return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-reading-panel"><section id="lesson-reading" className="pm-course-lesson-reading">
+        {!hasReading&&mediaContent}
         {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><LessonFormattedText text={lesson.learning_outcome}/></div>}
-        <h2>{lesson.reading_heading||lesson.title}</h2>
-        <p className="pm-learn-v3-meta pm-lesson-inline"><Pencil size={14}/>Select text to highlight it or add a private note.</p>
-        <div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map(group=>{const content=group.parts.map(part=><span key={part.start} id={part.heading?.start===part.start?`lesson-reading-section-${part.heading.index}`:undefined} className={part.heading||part.legacyHeading?'pm-lesson-reading-heading':undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>);return group.example===undefined?<Fragment key={group.parts[0].start}>{content}</Fragment>:<span key={group.parts[0].start} className="pm-lesson-worked-example">{content}</span>;})}</div>
+        {(hasReading||lesson.reading_heading)&&<h2>{lesson.reading_heading||lesson.title}</h2>}
+        {hasReading&&<p className="pm-learn-v3-meta pm-lesson-inline"><Pencil size={14}/>Select text to highlight it or add a private note.</p>}
+        {hasReading&&<div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map((group,index)=>{const content=group.parts.map(part=><span key={part.start} id={part.heading?.start===part.start?`lesson-reading-section-${part.heading.index}`:undefined} className={[part.heading||part.legacyHeading?'pm-lesson-reading-heading':'',part.format].filter(Boolean).join(' ') || undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>);return <Fragment key={group.parts[0].start}>{index===exampleIndex&&mediaContent}{group.example===undefined?content:<span className="pm-lesson-worked-example">{content}</span>}</Fragment>;})}</div>}
+        {hasReading&&exampleIndex===-1&&mediaContent}
         {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>save('highlight')}><Highlighter aria-hidden="true"/>Highlight</button>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={openNote}><FileText aria-hidden="true"/>Add note</button>
+            {onAskAi&&<button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>{onAskAi({text:'Explain this selected passage',context:{focus:'reading',selection_start:selection.start,selection_length:Math.min(2000,Array.from(selection.quote).length)},label:'Selected reading passage'});dismiss();}}><Sparkles aria-hidden="true"/>Ask AI</button>}
         </div>,document.body)}
         {attempted&&!adding&&error&&<p role="alert" className="pm-course-lesson-error">{error}</p>}
         <Dialog open={adding} onOpenChange={open=>{if(!open&&!busy)dismiss();}}>
@@ -128,6 +138,7 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
                 </form>
             </DialogContent>
         </Dialog>
+        {onAskAi&&!!lesson.reading_sections?.length&&<details className="pm-lesson-ai-reading-actions"><summary>Ask AI about a reading section</summary><div>{lesson.reading_sections.map((part,index)=><button key={index} type="button" className="pm-guide-button is-outline" onClick={()=>onAskAi({text:'Explain this reading section',context:{focus:'reading',reading_section:index+1},label:plainFormattedText(part.heading)})}><Sparkles size={15}/>{plainFormattedText(part.heading)}</button>)}</div></details>}
         {lesson.references&&<div className="pm-lesson-references"><h3>References</h3><p className="pm-course-lesson-copy">{lesson.references}</p></div>}
     </section></CourseWorkspacePanel>;
 }

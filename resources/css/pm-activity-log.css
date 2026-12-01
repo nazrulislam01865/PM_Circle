@@ -278,7 +278,7 @@ a.pm-activity-title:hover { text-decoration: underline; color: var(--blue); }
 .pm-activity-clear-icon svg { width: var(--icon); height: var(--icon); }
 .pm-activity-clear-dialog .pm-activity-clear-description { color: var(--muted); font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); }
 .pm-activity-clear-form { display: grid; gap: var(--s4); min-width: 0; }
-.pm-activity-clear-field { display: grid; gap: var(--s1); min-width: 0; }
+.pm-activity-clear-field { display: grid; gap: var(--s3); min-width: 0; }
 .pm-activity-clear-hint { color: var(--muted); font-size: var(--text-sm); }
 .pm-activity-clear-error { color: var(--red); font-size: var(--text-sm); }
 .pm-activity-clear-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); padding-top: var(--s2); }

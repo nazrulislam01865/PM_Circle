@@ -29,12 +29,12 @@ test('Legacy courses with independent topics remain unchanged',()=>{
     const lessons=[{uid:'saved-1',title:'One',section_title:'First',topic_title:'Topic'}];
     assert.deepEqual(adoptModules(outline,lessons),{outline,lessons});
 });
-test('New lessons carry a unique identity and a reading section',()=>{
+test('New lessons carry a unique identity and empty reading content',()=>{
     const a=newLesson(modules[0]); const b=newLesson(modules[0]);
     assert.notEqual(a.lesson_id,b.lesson_id);
     assert.equal(a.module_id,'m1');
     assert.equal(a.lesson_type,'reading');
-    assert.deepEqual(a.reading_sections,[{heading:'',body:''}]);
+    assert.equal(a.body,'');
 });
 test('Takeaway presentation preserves explicitly chosen order',()=>{
     assert.deepEqual(orderedTakeaways(['application','takeaway']),['application','takeaway','example']);

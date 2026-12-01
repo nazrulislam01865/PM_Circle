@@ -46,7 +46,7 @@ final class CourseWorkbookImportTest extends TestCase
         $this->patch('/admin/learning/courses/'.$course->id.'/publish')->assertRedirect();
         DB::table('learning_demo_course_enrollments')->insert(['user_id'=>$member->id,'course_slug'=>$course->slug,'created_at'=>now(),'updated_at'=>now()]);
         $url='/learning/courses/'.$course->slug.'/lessons/1';
-        $this->actingAs($member)->get($url)->assertInertia(fn(Assert $page)=>$page->where('canRead',true)->has('lesson.reading_sections',2)->where('lesson.practice_scenario.answer','Inspect the result.')->where('progress.lessons.0.moduleId','qa-module')->has('progress.lessons.0.readingHeadings',2)->where('lesson.video_url','https://example.com/qa.mp4')->missing('questions.0.correct_option')->missing('questions.0.incorrect_feedback')->missing('lesson.knowledge_checks'));
+        $this->actingAs($member)->get($url)->assertInertia(fn(Assert $page)=>$page->where('canRead',true)->has('lesson.reading_sections',2)->where('lesson.practice_scenario.question','What should you do?')->missing('lesson.practice_scenario.answer')->where('progress.lessons.0.moduleId','qa-module')->has('progress.lessons.0.readingHeadings',2)->where('lesson.video_url','https://example.com/qa.mp4')->missing('questions.0.correct_option')->missing('questions.0.incorrect_feedback')->missing('lesson.knowledge_checks'));
         $key=app(CourseLessonProgress::class)->lessons($course->fresh())[0]['key'];
         $this->postJson($url.'/check',['lessonKey'=>$key,'question'=>$question->id,'option'=>'A'])->assertOk()->assertJsonPath('correct',false)->assertJsonPath('explanation','Incorrect explanation')->assertJsonPath('revisitSectionOrder',2);
     }

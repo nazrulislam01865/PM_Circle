@@ -20,13 +20,14 @@ test('the common public banner uses the approved simulator styles, semantic head
 });
 
 test('active public content routes use the common banner and retain original member headings', () => {
-    for (const path of ['public/About','public/PolicyNotice','public/AiResumeAssistant','public/Support','public/Info','community/Feed','community/PostShow','members/Directory','members/Show','members/Unavailable','learning/Catalog','scenarios/Index','scenarios/Show','events/Index','events/Show','trends/Index','trends/Show','exam/Browse','exam/Public','public/Pricing']) {
+    for (const path of ['public/About','public/PolicyNotice','public/AiResumeAssistant','public/Support','public/Info','community/Feed','community/PostShow','members/Directory','members/Show','members/Unavailable','learning/Catalog','scenarios/Index','events/Index','events/Show','trends/Index','trends/Show','exam/Browse','exam/Public','public/Pricing']) {
         assert.match(read(`resources/js/pages/${path}.tsx`), /<PublicLayout[^\n]*banner=\{\{/, path);
     }
     assert.match(read('resources/js/components/pm/LegalPage.tsx'), /<PublicLayout[^\n]*banner=\{\{/);
     for (const path of ['learning/PublicCourseCatalog','learning/CourseWorkspace']) assert.match(read(`resources/js/components/${path}.tsx`), /<PublicLayout[^\n]*banner=\{\{/);
     assert.doesNotMatch(read('resources/js/pages/public/Home.tsx'), /banner=\{\{/);
     assert.doesNotMatch(read('resources/js/pages/learning/CourseShow.tsx'), /<PublicLayout[^\n]*banner=/);
+    assert.doesNotMatch(read('resources/js/pages/scenarios/Show.tsx'), /<PublicLayout[^\n]*banner=/);
     assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /<h1 id="pm-course-detail-title">/);
 });
 

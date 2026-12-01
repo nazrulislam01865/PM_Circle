@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import { Settings, LockKeyhole, Monitor } from 'lucide-react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
 import type { ReactNode } from 'react';
@@ -22,10 +23,10 @@ export function MemberSettingsPage({ active, children }: { active: 'security' | 
             <header className="pm-member-settings-heading">
                 <h1>Account settings</h1><p>Manage your account and preferences.</p>
             </header>
-            <nav className="pm-member-settings-tabs" aria-label="Account settings">
-                <Link href="/settings/account">All settings</Link>
-                <Link href="/settings/security" className={active === 'security' ? 'is-active' : ''} aria-current={active === 'security' ? 'page' : undefined}>Security</Link>
-                <Link href="/settings/appearance" className={active === 'appearance' ? 'is-active' : ''} aria-current={active === 'appearance' ? 'page' : undefined}>Appearance</Link>
+            <nav className="pm-member-settings-tabs pm-workspace-tabs" aria-label="Account settings">
+                <Link href="/settings/account" className="pm-workspace-tab"><Settings aria-hidden="true"/><span>All settings</span></Link>
+                <Link href="/settings/security" className={`pm-workspace-tab${active === 'security' ? ' is-active' : ''}`} aria-current={active === 'security' ? 'page' : undefined}><LockKeyhole aria-hidden="true"/><span>Security</span></Link>
+                <Link href="/settings/appearance" className={`pm-workspace-tab${active === 'appearance' ? ' is-active' : ''}`} aria-current={active === 'appearance' ? 'page' : undefined}><Monitor aria-hidden="true"/><span>Appearance</span></Link>
             </nav>
             <div className="pm-member-settings-panels">{children}</div>
         </div>

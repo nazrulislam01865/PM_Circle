@@ -142,7 +142,7 @@ final class AiManagementController extends Controller
             $id = DB::table('ai_prompt_versions')->insertGetId([
                 'feature_code' => $data['feature'], 'version' => $version,
                 'template' => $data['template'], 'output_schema' => json_encode($catalog->schema($data['feature'])),
-                'schema_version' => $data['feature'].'-v1',
+                'schema_version' => $data['feature'].($data['feature'] === AiFeatureCatalog::LESSON_ASSISTANT ? '-v2' : '-v1'),
                 'evaluation_reference' => $data['evaluation_reference'],
                 'approved_by' => $request->user()->id, 'published_at' => now(),
                 'created_at' => now(), 'updated_at' => now(),

@@ -8,6 +8,7 @@ import {
     RefreshCw,
     Search,
     Users,
+    LayoutGrid, UserRound, UsersRound,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PostCard, type PostPreview } from '@/components/community/PostCard';
@@ -148,10 +149,10 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                         </div>}
 
                         {isGuest && <div className="pm-community-feed-tabs">
-                            <nav className="pm-feed-scope-tabs" aria-label="Filter community posts">
-                                <Link className="pm-feed-scope-tab active" href="/community" aria-current="page">All</Link>
-                                <Link className="pm-feed-scope-tab" href="/login">Following</Link>
-                                <Link className="pm-feed-scope-tab" href="/login">My posts</Link>
+                            <nav className="pm-feed-scope-tabs pm-workspace-tabs" aria-label="Filter community posts">
+                                <Link className="pm-feed-scope-tab pm-workspace-tab active" href="/community" aria-current="page"><LayoutGrid aria-hidden="true"/><span>All</span></Link>
+                                <Link className="pm-feed-scope-tab pm-workspace-tab" href="/login"><UsersRound aria-hidden="true"/><span>Following</span></Link>
+                                <Link className="pm-feed-scope-tab pm-workspace-tab" href="/login"><UserRound aria-hidden="true"/><span>My posts</span></Link>
                             </nav>
                         </div>}
 

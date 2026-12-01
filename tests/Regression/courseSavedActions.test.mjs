@@ -18,7 +18,10 @@ test('course detail uses post icons after title and server save state', () => {
     assert.match(page, /method: saved \? 'delete' : 'post'/);
     assert.match(page, /navigator\.clipboard\.writeText\(publicUrl\)/);
     assert.match(page, /new URL\(demoCourseHref\(course.slug\), window.location.origin\)/);
-    assert.match(detail, /readOnly value=\{shareLink\}/);
+    assert.match(detail, /readOnly value=\{shareLink \|\| shareUrl\}/);
+    assert.match(detail, /facebook\.com\/sharer/);
+    assert.match(detail, /linkedin\.com\/sharing/);
+    assert.match(detail, /twitter\.com\/intent/);
 });
 test('saved markers use real server state in both course grids', () => {
     for (const path of ['PublicCourseCatalog','CourseWorkspace']) assert.match(read(`resources/js/components/learning/${path}.tsx`), /course.saved && <CourseSavedMarker/);

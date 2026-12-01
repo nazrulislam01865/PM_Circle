@@ -55,7 +55,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         $url = '/admin/learning/courses/'.$course->id;
         $this->actingAs($member)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
         $this->actingAs($admin)->deleteJson($url, ['confirmation' => 'delete'])->assertUnprocessable();
-        $this->deleteJson($url, ['confirmation' => 'DELETE'])->assertOk()->assertJsonPath('deleted', true);
+        $this->deleteJson($url, ['confirmation' => ' dElEtE '])->assertOk()->assertJsonPath('deleted', true);
         $this->assertSoftDeleted('learning_courses', ['id' => $course->id]);
         $this->assertDatabaseHas('learning_courses', ['id' => $course->id, 'is_published' => false]);
         $this->assertDatabaseHas('learning_demo_course_enrollments', ['user_id' => $member->id, 'course_slug' => $course->slug]);

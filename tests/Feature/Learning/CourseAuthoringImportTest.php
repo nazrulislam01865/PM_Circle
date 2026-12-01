@@ -66,6 +66,35 @@ final class CourseAuthoringImportTest extends TestCase
         $this->postJson($url.'/check', ['lessonKey' => $key, 'question' => $question->id, 'option' => 'A'])->assertOk()->assertJsonPath('correct', true);
     }
 
+    public function test_lesson_image_upload_and_https_link_remain_enrollment_scoped(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $data = $this->course('Lesson image authoring');
+        $data['is_published'] = true;
+        $data['lesson_image_indices'] = [0];
+        $admin = $this->user(true);
+        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR), 'lesson_images' => [UploadedFile::fake()->image('lesson.png', 100, 100)]])->assertRedirect()->assertSessionHasNoErrors();
+        $course = LearningCourse::query()->where('slug', 'lesson-image-authoring')->firstOrFail();
+        $path = $course->lessons[0]['image_path'];
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($path);
+        $url = '/learning/courses/'.$course->slug.'/lessons/1';
+        $member = $this->user();
+        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->missing('lesson.image_url'));
+        $this->get($url.'/image')->assertForbidden();
+        DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('lesson.image_url', $url.'/image')->missing('lesson.image_path'));
+        $this->get($url.'/image')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $data['lessons'] = $course->lessons;
+        unset($data['lesson_image_indices']);
+        $data['lessons'][0]['image_url'] = 'http://example.com/invalid.png';
+        $data['lessons'][0]['image_path'] = null;
+        $this->actingAs($admin)->put('/admin/learning/courses/'.$course->id, $data)->assertSessionHasErrors('lessons.0.image_url');
+        $data['lessons'][0]['image_url'] = 'https://example.com/lesson.png';
+        $this->put('/admin/learning/courses/'.$course->id, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('lesson.image_url', 'https://example.com/lesson.png')->missing('lesson.image_path'));
+        $this->get($url.'/image')->assertNotFound();
+    }
+
     public function test_import_is_admin_only_and_all_courses_are_drafts_until_explicitly_published(): void
     {
         $first = $this->course('Bulk authoring first');

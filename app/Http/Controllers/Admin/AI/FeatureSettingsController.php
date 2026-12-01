@@ -69,7 +69,7 @@ final class FeatureSettingsController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_features');
         $code = AiFeatureCatalog::LESSON_ASSISTANT;
-        $feature = DB::table('ai_features')->where('code', $code)->first(['enabled', 'model', 'min_plan', 'daily_limit', 'max_output_tokens', 'credit_tariff']);
+        $feature = DB::table('ai_features')->where('code', $code)->first(['enabled', 'model', 'min_plan', 'daily_limit', 'max_output_tokens', 'credit_tariff', 'lesson_context_bytes', 'lesson_history_messages']);
         return Inertia::render('admin/CourseAssistantSettings', [
             'feature' => $feature,
             'connection' => $connection->status($code, $feature?->model, (bool) $feature?->enabled),
@@ -85,6 +85,8 @@ final class FeatureSettingsController extends Controller
             'enabled' => ['required', 'boolean'],
             'min_plan' => ['required', Rule::in(['plus', 'pro'])],
             'output_token_limit' => ['required', 'integer', 'between:50,5000'],
+            'lesson_context_bytes' => ['sometimes', 'required', 'integer', 'between:6000,18000'],
+            'lesson_history_messages' => ['sometimes', 'required', 'integer', Rule::in([0, 2, 4, 6, 8, 10, 12])],
             'request_daily_limit' => ['sometimes', 'nullable', 'integer', 'between:0,10000'],
             'credit_tariff' => ['sometimes', 'required', 'integer', 'between:0,100000'],
         ]);

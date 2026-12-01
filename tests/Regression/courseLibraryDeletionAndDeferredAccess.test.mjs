@@ -17,7 +17,7 @@ test('course row actions use a portal menu and shared typed deletion dialog', ()
  assert.doesNotMatch(ui, /Questions &amp; resources/);
  assert.match(ui, /<DeleteContentDialog open kind="course"/);
  const dialog=read('resources/js/components/pm/DeleteContentDialog.tsx');
- assert.match(dialog, /confirmation !== 'DELETE'/); assert.match(dialog, /onPaste=/);
+ assert.match(dialog, /confirmation\.trim\(\)\.toLowerCase\(\) !== 'delete'/); assert.match(dialog, /onPaste=/);
 });
 test('nullable access remains private until explicit validated publication', () => {
  assert.match(read('app/Services/Learning/CourseWorkbookMapper.php'), /\$access = \$accessValue === '' \? null/);
@@ -28,7 +28,7 @@ test('nullable access remains private until explicit validated publication', () 
 test('deletion soft-deletes, unpublishes, requires admin and confirmation, and audits', () => {
  const c=read('app/Http/Controllers/Admin/LearningCourseController.php');
  assert.match(c, /function destroy[\s\S]*?abort_unless\(\$request->user\(\)\?->is_admin/);
- assert.match(c, /'in:DELETE'/); assert.match(c, /\$locked->update\(\['is_published' => false\]\);[\s\S]*?\$locked->delete\(\)/);
+ assert.ok(c.includes('DELETE\\s*\\z/i')); assert.match(c, /\$locked->update\(\['is_published' => false\]\);[\s\S]*?\$locked->delete\(\)/);
  assert.match(c, /'event' => 'course_deleted'/);
  assert.match(read('app/Models/LearningCourse.php'), /use SoftDeletes;/);
  assert.match(read('routes/web.php'), /Route::delete\('\/learning\/courses\/\{course\}'/);

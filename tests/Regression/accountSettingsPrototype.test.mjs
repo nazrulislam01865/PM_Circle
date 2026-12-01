@@ -23,13 +23,12 @@ test('settings use the existing member shell, reusable card, sticky horizontal n
     assert.match(page, /<SettingsCard/);
     assert.match(page, /<SettingsRow/);
     assert.match(page, /router\.patch\('\/settings\/account', data/);
-    assert.match(page, /className="pm-pmp-tabs pm-member-tertiary-sticky"/);
-    assert.match(page, /className="pm-pmp-tab-wrap"/);
-    assert.match(page, /index > 0 && <span className="pm-pmp-tab-divider"/);
-    assert.match(page, /className=\{index === active \? 'is-active' : undefined\}/);
+    assert.match(page, /className="pm-pmp-tabs pm-member-tertiary-sticky pm-workspace-tabs"/);
+    assert.doesNotMatch(page, /pm-pmp-tab-wrap|pm-pmp-tab-divider/);
+    assert.match(page, /pm-workspace-tab\$\{index === active \? ' is-active' : ''\}/);
     assert.match(page, /disabled=\{saving\} onClick=\{\(\) => selectSection\(index\)\}/);
     assert.doesNotMatch(css, /\.pm-settings-menu/);
-    assert.match(read('resources/css/pm-pmp-workspace.css'), /\.pm-pmp-tabs\s*\{[^}]*overflow-x: auto/);
+    assert.match(read('resources/css/pm-workspace-tabs.css'), /\.pm-workspace-tabs\s*\{[^}]*overflow-x: auto/);
     assert.match(read('resources/css/pm-member-sidebar-restore.css'), /\.pm-member-sidebar-layout \.pm-member-tertiary-sticky \{ top: calc\(var\(--header-height\) \+ var\(--pm-member-offer-top\)\)/);
     assert.match(css, /\.pm-settings-save-bar\s*\{[^}]*position: sticky/);
     assert.match(read('app/Http/Controllers/Settings/AccountSettingsController.php'), /\$request->validated\(\)/);

@@ -30,7 +30,8 @@ final class SeedLessonWorkspacePreviewTest extends TestCase
         $this->assertFileExists(public_path('demo/learning/delivery-approaches.mp4'));
         $this->assertSame($original, LearningCourse::query()->where('slug', 'pmp-exam-preparation')->firstOrFail()->lessons);
         $this->assertDatabaseCount('learning_lesson_comments', 18);
-        $this->assertDatabaseCount('learning_lesson_reviews', 12);
+        $this->assertDatabaseCount('learning_lesson_reviews', 0);
+        $this->assertDatabaseCount('learning_course_reviews', 6);
         $this->assertDatabaseCount('learning_lesson_recommendations', 12);
         $this->assertDatabaseCount('learning_lesson_cues', 6);
         $this->assertDatabaseCount('learning_lesson_annotations', 6);
@@ -39,12 +40,13 @@ final class SeedLessonWorkspacePreviewTest extends TestCase
         $this->assertDatabaseMissing('learning_demo_course_enrollments', ['user_id' => $other->id]);
         $this->actingAs($member)->get('/learning/courses/'.$course->slug.'/lessons/1')->assertInertia(fn (Assert $page) => $page
             ->where('canRead', true)->has('questions', 3)->has('workspace.cards', 6)
-            ->where('workspace.discussion.count', 3)->where('workspace.reviews.count', 2)->has('workspace.annotations', 2));
+            ->where('workspace.discussion.count', 3)->missing('workspace.reviews')->has('workspace.annotations', 2));
         DB::table('learning_lesson_annotations')->where('user_id', $member->id)->where('course_id', $course->id)->delete();
         $this->artisan('learning:seed-workspace-preview', ['email' => $member->email])->assertSuccessful();
         $this->assertDatabaseCount('learning_lesson_annotations', 4);
         $this->assertDatabaseCount('learning_lesson_comments', 18);
-        $this->assertDatabaseCount('learning_lesson_reviews', 12);
+        $this->assertDatabaseCount('learning_lesson_reviews', 0);
+        $this->assertDatabaseCount('learning_course_reviews', 6);
         $this->assertSame($lesson['key'], app(CourseLessonProgress::class)->lessons($course->fresh())[0]['key']);
         $reading = LearningCourse::query()->where('slug', 'workspace-demo-agile-scrum')->firstOrFail();
         $this->assertEmpty($reading->lessons[0]['video_url'] ?? null);

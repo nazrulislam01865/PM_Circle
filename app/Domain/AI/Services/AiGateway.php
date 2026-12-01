@@ -98,7 +98,8 @@ final class AiGateway
         \Illuminate\Support\Facades\RateLimiter::hit($rateKey, 60);
         $subject = $input['subject'] ?? [];
         $context = $this->contexts->resolve($user, $featureCode, $subject,
-            $message, (bool) ($input['consent'] ?? false), false);
+            $message, (bool) ($input['consent'] ?? false), false,
+            $featureCode === AiFeatureCatalog::LESSON_ASSISTANT ? LessonAiContext::limits($feature) : []);
         $prompt = DB::table('ai_prompt_versions')->where('feature_code', $featureCode)
             ->where('version', $feature->prompt_version)->whereNotNull('published_at')->first();
         if (! $prompt) {
@@ -152,7 +153,7 @@ final class AiGateway
                 'conversation_id' => $conversationId, 'status' => 'queued',
                 'prompt_version' => $feature->prompt_version,
                 'max_output_tokens' => $feature->max_output_tokens, 'tariff_version' => $feature->tariff_version,
-                'schema_version' => 1, 'model' => $feature->model,
+                'schema_version' => $featureCode === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1, 'model' => $feature->model,
                 'estimated_hold' => $feature->credit_tariff,
                 'payload_encrypted' => Crypt::encryptString(json_encode([
                     'subject' => $input['subject'] ?? [], 'consent' => (bool) ($input['consent'] ?? false),

@@ -34,7 +34,7 @@ final class SaveLearningCourseRequest extends FormRequest
         }
         // Nested lecture and curriculum fields are JSON to avoid PHP max_input_vars truncation.
         $this->merge(array_intersect_key($decoded, array_flip([
-            'title', 'summary', 'overview', 'category', 'level', 'minutes', 'access_tier', 'is_published', 'certificate_enabled', 'sort_order', 'presentation', 'objectives', 'outline', 'lessons', 'practice_enabled', 'practice_question_count', 'practice_duration_minutes',
+            'title', 'summary', 'overview', 'category', 'level', 'minutes', 'access_tier', 'is_published', 'certificate_enabled', 'sort_order', 'presentation', 'objectives', 'outline', 'lessons', 'practice_enabled', 'practice_question_count', 'practice_duration_minutes', 'lesson_image_indices',
         ])));
     }
 
@@ -73,6 +73,14 @@ final class SaveLearningCourseRequest extends FormRequest
                 }
                 if (count($expected) !== count($data['lessons']) || $expected !== array_column($data['lessons'], 'lesson_id')) {
                     $validator->errors()->add('lessons', 'Lessons must follow the module order and have unique IDs.');
+                }
+            }
+            foreach ($data['lesson_image_indices'] ?? [] as $index) {
+                if (! isset($data['lesson_images'][$index])) $validator->errors()->add("lesson_images.{$index}", 'The selected image did not arrive. Please retry with fewer or smaller uploads.');
+            }
+            foreach (array_keys($data['lesson_images'] ?? []) as $index) {
+                if (! is_int($index) || ! isset($data['lessons'][$index])) {
+                    $validator->errors()->add('lesson_images', 'An uploaded image must belong to a lesson.');
                 }
             }
             $count = 0;
@@ -190,7 +198,7 @@ final class SaveLearningCourseRequest extends FormRequest
             'outline.*.topics' => ['required', 'array', 'list', 'min:1', 'max:40'],
             'outline.*.topics.*' => ['required', 'string', 'max:200'],
             'lessons' => ['required', 'array', 'list', 'min:1', 'max:100'],
-            'lessons.*' => ['array:uid,lesson_id,module_id,lesson_type,practice_scenario,reference_citations,takeaway_order,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript,knowledge_checks,reference_links,reading_sections'],
+            'lessons.*' => ['array:uid,lesson_id,module_id,lesson_type,practice_scenario,reference_citations,takeaway_order,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript,knowledge_checks,reference_links,reading_sections,reading_formatted,image_path,image_url'],
             'lessons.*.lesson_id' => ['sometimes', 'required', 'string', 'max:100', 'distinct'],
             'lessons.*.module_id' => ['sometimes', 'required', 'string', 'max:100'],
             'lessons.*.lesson_type' => ['sometimes', 'required', Rule::in(['reading', 'video', 'mixed'])],
@@ -205,6 +213,9 @@ final class SaveLearningCourseRequest extends FormRequest
             'lessons.*.section_title' => ['nullable', 'string', 'max:200'],
             'lessons.*.topic_title' => ['nullable', 'string', 'max:200'],
             'lessons.*.title' => ['required', 'string', 'max:200'],
+            'lessons.*.reading_formatted' => ['sometimes', 'boolean'],
+            'lessons.*.image_url' => ['nullable', 'string', 'max:2000', 'url:https'],
+            'lessons.*.image_path' => ['nullable', 'string', 'max:255', 'regex:/^learning\/lesson-images\/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$/i'],
             'lessons.*.body' => ['required', 'string', 'max:20000'],
             'lessons.*.reading_sections' => ['sometimes', 'array', 'list', 'min:1', 'max:40'],
             'lessons.*.reading_sections.*' => ['array:heading,body'],
@@ -252,6 +263,10 @@ final class SaveLearningCourseRequest extends FormRequest
             'lessons.*.reference_links.*.title' => ['required', 'string', 'max:200'],
             'lessons.*.reference_links.*.url' => ['required', 'url:https', 'max:2000'],
             'lessons.*.reference_links.*.description' => ['nullable', 'string', 'max:2000'],
+            'lesson_image_indices' => ['sometimes', 'array', 'list', 'max:100'],
+            'lesson_image_indices.*' => ['required', 'integer', 'between:0,99', 'distinct'],
+            'lesson_images' => ['sometimes', 'array', 'max:100'],
+            'lesson_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072', 'dimensions:max_width=6000,max_height=6000'],
             'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ];
     }

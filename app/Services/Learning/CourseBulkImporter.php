@@ -15,7 +15,7 @@ use JsonException;
 
 final class CourseBulkImporter
 {
-    public function __construct(private CourseAuthoring $authoring) {}
+    public function __construct(private CourseAuthoring $authoring, private CourseSlugAllocator $slugs) {}
 
     public function import(UploadedFile $file, array $defaults = []): int
     {
@@ -86,10 +86,16 @@ final class CourseBulkImporter
             }
             $validated[] = [$slug, $data, $attachments, $sourceIds];
         }
-        $existing = LearningCourse::withTrashed()->whereIn('slug', array_keys($slugs))->pluck('slug')->all();
+        $available = $this->slugs->available(array_keys($slugs));
+        $existing = array_keys(array_filter($available, fn ($slug) => $slug === null));
         if ($existing) {
-            throw ValidationException::withMessages(['file' => 'These course links already exist: '.implode(', ', $existing).'. No courses imported.']);
+            throw ValidationException::withMessages(['file' => 'These courses already exist in the Course library (including drafts): '.implode(', ', $existing).'. Edit or delete the existing course before importing again. No courses imported.']);
         }
+        foreach ($validated as &$entry) {
+            $entry[0] = $available[$entry[0]];
+        }
+        unset($entry);
+
         return $validated;
     }
 

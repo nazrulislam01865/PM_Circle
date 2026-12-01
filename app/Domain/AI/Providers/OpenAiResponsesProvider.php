@@ -97,9 +97,10 @@ final class OpenAiResponsesProvider implements AiProvider
                 'strict' => true, 'schema' => $schema,
             ]],
         ];
-        if (($isPmp || $daily || $careerReview) && str_starts_with($model, 'gpt-5-nano')) {
+        $lessonAssistant = $feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT;
+        if (($isPmp || $daily || $careerReview || $lessonAssistant) && str_starts_with($model, 'gpt-5-nano')) {
             $body['reasoning'] = ['effort' => $daily ? config('pm-ai.daily_challenge_reasoning_effort', 'minimal')
-                : ($careerReview ? 'minimal' : config('pm-ai.pmp_reasoning_effort', 'minimal'))];
+                : (($careerReview || $lessonAssistant) ? 'minimal' : config('pm-ai.pmp_reasoning_effort', 'minimal'))];
             $body['text']['verbosity'] = 'low';
         }
         try {

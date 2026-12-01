@@ -205,7 +205,12 @@ final class CourseDynamicManagementTest extends TestCase
         $this->post($base.'/resources', [...$data, 'lesson_uid' => (string) Str::uuid()])->assertSessionHasErrors('lesson_uid');
         $this->post($base.'/resources', $data)->assertSessionHasNoErrors()->assertRedirect();
         $resource = $course->resources()->firstOrFail();
-        $this->get($base.'/content?tab=resources&lesson='.$uid)->assertInertia(fn (Assert $page) => $page->where('resources.total', 1));
+        $this->get($base.'/content?tab=resources&lesson='.$uid)->assertRedirect(route('admin.learning-courses.edit', ['course' => $course, 'tab' => 'resources', 'lesson' => $uid]));
+        $this->get($base.'/edit')->assertInertia(fn (Assert $page) => $page->component('admin/LearningCourseEditor')->where('lessonContent', null));
+        $this->get($base.'/edit?tab=resources&lesson='.$uid)->assertInertia(fn (Assert $page) => $page
+            ->component('admin/LearningCourseEditor')->where('lessonContent.resources.total', 1)->where('lessonContent.questions.total', 0));
+        $this->get($base.'/edit?tab=resources&lesson='.$course->lessons[1]['uid'])->assertInertia(fn (Assert $page) => $page->where('lessonContent.resources.total', 0));
+        $this->get($base.'/edit?tab=resources&lesson='.Str::uuid())->assertNotFound();
         $payload = $this->payload();
         $payload['lessons'] = [$course->lessons[1]];
         $this->put($base, $payload)->assertSessionHasErrors('lessons');
@@ -218,6 +223,28 @@ final class CourseDynamicManagementTest extends TestCase
         $this->get($url.'/resources/'.$resource->id)->assertRedirect('https://example.org/planning');
         $course->update(['is_published' => false]);
         $this->get($url.'/resources/'.$resource->id)->assertForbidden();
+    }
+
+    public function test_published_resources_from_all_lessons_appear_together_without_leaking_draft_or_cross_lesson_files(): void
+    {
+        $course = $this->createCourse();
+        $base = '/admin/learning/courses/'.$course->id;
+        foreach ([['Planning link', 0, true], ['Quality link', 1, true], ['Draft link', 1, false]] as [$title, $index, $published]) {
+            $this->post($base.'/resources', [
+                'title' => $title, 'section_title' => 'Delivery', 'lesson_uid' => $course->lessons[$index]['uid'],
+                'kind' => 'link', 'url' => 'https://example.org/resource', 'is_published' => $published,
+            ])->assertSessionHasNoErrors()->assertRedirect();
+        }
+        $learner = $this->member();
+        $url = '/learning/courses/'.$course->slug;
+        $this->actingAs($learner)->get($url)->assertInertia(fn (Assert $page) => $page->has('resources', 0));
+        $this->enroll($learner, $course);
+        $this->actingAs($learner)->get($url)->assertInertia(fn (Assert $page) => $page
+            ->has('resources', 2)->where('resources.0.title', 'Planning link')->where('resources.0.lessonTitle', 'Plan a delivery')
+            ->where('resources.1.title', 'Quality link')->where('resources.1.lessonTitle', 'Review quality'));
+        $this->get($url.'/lessons/1')->assertInertia(fn (Assert $page) => $page->has('resources', 1)->where('resources.0.title', 'Planning link'));
+        $this->get($url.'/lessons/2')->assertInertia(fn (Assert $page) => $page->has('resources', 1)->where('resources.0.title', 'Quality link'));
+        $this->get($base.'/edit?tab=resources')->assertForbidden();
     }
 
     public function test_uploaded_lecture_documents_use_private_storage_and_entitlement_gate(): void

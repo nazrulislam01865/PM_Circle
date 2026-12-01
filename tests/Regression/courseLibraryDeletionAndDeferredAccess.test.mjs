@@ -13,7 +13,8 @@ test('courses navigation has both submenus; sample promotion is removed', () => 
 test('course row actions use a portal menu and shared typed deletion dialog', () => {
  const ui=read('resources/js/pages/admin/LearningCourses.tsx');
  assert.match(ui, /<DropdownMenuTrigger asChild>/);
- for(const label of ['Edit','Questions &amp; resources','Reviews','Unpublish','Publish','Delete course']) assert.ok(ui.includes(label));
+ for(const label of ['Edit','Reviews','Unpublish','Publish','Delete course']) assert.ok(ui.includes(label));
+ assert.doesNotMatch(ui, /Questions &amp; resources/);
  assert.match(ui, /<DeleteContentDialog open kind="course"/);
  const dialog=read('resources/js/components/pm/DeleteContentDialog.tsx');
  assert.match(dialog, /confirmation !== 'DELETE'/); assert.match(dialog, /onPaste=/);

@@ -79,7 +79,7 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                             <DropdownMenuTrigger asChild><button type="button" className="pm-admin-button pm-admin-button-quiet pm-course-actions-trigger" disabled={changing !== null || deleting !== null} aria-label={`Actions for ${course.title}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="pm-course-actions-menu">
                                 <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/edit`}><Pencil/> Edit</Link></DropdownMenuItem>
-                                <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/content`}><BookOpen/> Questions &amp; resources</Link></DropdownMenuItem>
+
                                 <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/reviews`}><Star/> Reviews</Link></DropdownMenuItem>
                                 {course.isPublished && <DropdownMenuItem asChild><Link href={`/learning/courses/${encodeURIComponent(course.slug)}`}><Eye/> View course</Link></DropdownMenuItem>}
                                 <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>

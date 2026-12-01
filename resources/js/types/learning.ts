@@ -31,7 +31,7 @@ export type CoursePresentation = { audience?:string; language?:string; source_at
 export type CourseReview = { id: number; rating: number; body: string };
 export type OwnCourseReview = { rating: number; body: string; is_published: boolean };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
-    lessons: { title: string; body: string | null; hasVideo?: boolean; sectionTitle?: string | null; topicTitle?: string | null }[];
+    lessons: { title: string; body: string | null; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null }[];
     certificateEnabled?: boolean;
     presentation?: CoursePresentation;
     overview?: string;
@@ -74,10 +74,11 @@ export const learningPathHref = (slug: string) => `/learning/${slug}`;
 export const learningActivityHref = (slug: string, module: number, activity: number) =>
     `${learningPathHref(slug)}/modules/${module}/activities/${activity}`;
 
-export type CourseLessonSummary = { position: number; title: string; completed: boolean; hasVideo?: boolean };
+export type CourseLessonSummary = { position: number; title: string; completed: boolean; hasVideo?: boolean; moduleId?: string | null; moduleTitle?: string | null; readingHeadings?: string[]; readingTitle?: string | null };
 export type CourseLessonProgress = { lessons: CourseLessonSummary[]; completed: number; total: number; percent: number; next: number };
 export type EnrolledCourse = Omit<DemoCourseData, 'enrolled'> & Omit<CourseLessonProgress, 'lessons'> & { eligible: boolean; certificate: string | null };
 export type CourseCertificate = { reference: string; memberName: string; courseTitle: string; issuedAt: string };
-export type CourseLesson = CourseLessonSummary & { reading_sections?: {heading:string;body:string}[]; learning_outcome?: string | null; reading_heading?: string | null; read_minutes?: number | null; video_seconds?: number | null; transcript?: string | null; key: string; body: string; video_url?: string | null; takeaway?: string | null; when_to_apply?: string | null; example?: string | null; application?: string | null; references?: string | null; faq?: { question: string; answer: string }[] };
+export type TakeawayKey = 'takeaway' | 'example' | 'application';
+export type CourseLesson = CourseLessonSummary & { practice_scenario?: {question:string;answer:string} | null; takeaway_order?: TakeawayKey[]; lesson_type?: 'reading'|'video'|'mixed'; reading_sections?: {heading:string;body:string}[]; learning_outcome?: string | null; reading_heading?: string | null; read_minutes?: number | null; video_seconds?: number | null; transcript?: string | null; key: string; body: string; video_url?: string | null; takeaway?: string | null; when_to_apply?: string | null; example?: string | null; application?: string | null; references?: string | null; faq?: { question: string; answer: string }[] };
 export const courseLearningRoot = (url: string) => url.startsWith('/dashboard/learning') ? '/dashboard/learning' : '/learning';
 export const courseLessonHref = (root: string, slug: string, position: number) => `${root}/courses/${encodeURIComponent(slug)}/lessons/${position}`;

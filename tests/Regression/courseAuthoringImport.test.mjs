@@ -26,7 +26,8 @@ test('bulk import shares validation, rejects duplicates and always writes drafts
     assert.match(importer, /SaveLearningCourseRequest::courseRules/);
     assert.match(importer, /SaveLearningCourseRequest::validateRelationships/);
     assert.match(importer, /\$course\['is_published'\] = false/);
-    assert.match(importer, /whereIn\('slug'/);
+    assert.match(importer, /\$this->slugs->available/);
+    assert.match(read('app/Services/Learning/CourseSlugAllocator.php'), /whereIn\('slug'/);
     assert.match(importer, /DB::transaction/);
     assert.match(read('routes/web.php'), /LearningCourseImportController::class, 'store'\]\)->middleware\('throttle:5,1'\)/);
 });

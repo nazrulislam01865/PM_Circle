@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FileText, Highlighter, Pencil } from 'lucide-react';
+import { workedExampleRanges } from './lessonReadingRanges';
 import { LessonFormattedText } from './LessonFormattedText';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation } from './LessonWorkspaceTypes';
-import type { CourseLesson, CourseResourceData } from '@/types/learning';
+import type { CourseLesson } from '@/types/learning';
 
-export function LessonReading({lesson,annotations,resources,resourceUrl,busy,onAnnotation,error,activeAnnotationId}: {lesson:CourseLesson;annotations:Annotation[];resources:CourseResourceData[];resourceUrl:(id:number)=>string;busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null}) {
+export function LessonReading({lesson,annotations,busy,onAnnotation,error,activeAnnotationId}: {lesson:CourseLesson;annotations:Annotation[];busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null}) {
     const bodyRef=useRef<HTMLDivElement>(null);
     const toolbarRef=useRef<HTMLDivElement>(null);
     const rangeRef=useRef<Range|null>(null);
@@ -20,8 +21,12 @@ export function LessonReading({lesson,annotations,resources,resourceUrl,busy,onA
         const ranges=annotations.filter(a=>a.start!==null&&a.kind!=='discussion'&&chars.slice(a.start,a.start+Array.from(a.quote).length).join('')===a.quote);
         let offset=0;
         const headings=(lesson.reading_sections ?? []).map((part,index)=>{const start=offset;const end=start+Array.from(part.heading).length;offset=end+1+Array.from(part.body).length+2;return {start,end,index:index+1};});
-        const points=[...new Set([0,chars.length,...headings.flatMap(item=>[item.start,item.end]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].sort((a,b)=>a-b);
-        return points.slice(0,-1).map((start,i)=>({start,heading:headings.find(item=>item.start<=start&&start<item.end),text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
+        const examples=workedExampleRanges(lesson.body,lesson.reading_sections);
+        const points=[...new Set([0,chars.length,...headings.flatMap(item=>[item.start,item.end]),...examples.flatMap(item=>[item.start,item.end,...(item.headingEnd!==undefined?[item.headingEnd]:[])]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].filter(point=>point>=0&&point<=chars.length).sort((a,b)=>a-b);
+        const parts=points.slice(0,-1).map((start,i)=>({start,heading:headings.find(item=>item.start<=start&&start<item.end),legacyHeading:examples.some(item=>item.headingEnd!==undefined&&item.start<=start&&start<item.headingEnd),example:examples.find(item=>item.start<=start&&start<item.end)?.start,text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
+        const groups:{example:number|undefined;parts:typeof parts}[]=[];
+        for(const part of parts){const last=groups.at(-1);if(last&&last.example===part.example)last.parts.push(part);else groups.push({example:part.example,parts:[part]});}
+        return groups;
     },[lesson.body,lesson.reading_sections,annotations]);
     const dismiss=()=>{
         rangeRef.current=null;setSelection(null);setAdding(false);setNote('');setAttempted(false);
@@ -102,12 +107,11 @@ export function LessonReading({lesson,annotations,resources,resourceUrl,busy,onA
         onAnnotation({kind,...selection,body:kind==='note'?note.trim():null},dismiss);
     };
     const openNote=()=>{setNote('');setAttempted(false);setAdding(true);window.getSelection()?.removeAllRanges();};
-    const refs=resources.filter(r=>r.kind==='link');const files=resources.filter(r=>r.kind==='file');
     return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-reading-panel"><section id="lesson-reading" className="pm-course-lesson-reading">
         {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><LessonFormattedText text={lesson.learning_outcome}/></div>}
         <h2>{lesson.reading_heading||lesson.title}</h2>
         <p className="pm-learn-v3-meta pm-lesson-inline"><Pencil size={14}/>Select text to highlight it or add a private note.</p>
-        <div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map(part=><span key={part.start} id={part.heading?.start===part.start?`lesson-reading-section-${part.heading.index}`:undefined} className={part.heading?'pm-lesson-reading-heading':undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>)}</div>
+        <div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map(group=>{const content=group.parts.map(part=><span key={part.start} id={part.heading?.start===part.start?`lesson-reading-section-${part.heading.index}`:undefined} className={part.heading||part.legacyHeading?'pm-lesson-reading-heading':undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>);return group.example===undefined?<Fragment key={group.parts[0].start}>{content}</Fragment>:<span key={group.parts[0].start} className="pm-lesson-worked-example">{content}</span>;})}</div>
         {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>save('highlight')}><Highlighter aria-hidden="true"/>Highlight</button>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={openNote}><FileText aria-hidden="true"/>Add note</button>
@@ -124,6 +128,6 @@ export function LessonReading({lesson,annotations,resources,resourceUrl,busy,onA
                 </form>
             </DialogContent>
         </Dialog>
-        {(lesson.references||refs.length>0||files.length>0)&&<div className="pm-lesson-references"><h3>References</h3>{lesson.references&&<p className="pm-course-lesson-copy">{lesson.references}</p>}{refs.length>0&&<ol>{refs.map(resource=><li key={resource.id}><a href={resourceUrl(resource.id)} target="_blank" rel="noopener noreferrer">{resource.title} ↗</a>{resource.description&&<> · {resource.description}</>}</li>)}</ol>}{files.length>0&&<div className="pm-course-lesson-files">{files.map(resource=><a key={resource.id} href={resourceUrl(resource.id)} className="pm-guide-button is-outline"><FileText size={16}/>{resource.title}</a>)}</div>}</div>}
+        {lesson.references&&<div className="pm-lesson-references"><h3>References</h3><p className="pm-course-lesson-copy">{lesson.references}</p></div>}
     </section></CourseWorkspacePanel>;
 }

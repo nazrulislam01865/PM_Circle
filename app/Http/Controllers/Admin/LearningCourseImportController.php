@@ -51,12 +51,16 @@ final class LearningCourseImportController extends Controller
         if ($previous = $request->session()->get('course_import_token')) Cache::forget('course-import:'.$request->user()->id.':'.$previous);
         if (! Cache::put($key, $validated, now()->addMinutes(30))) throw ValidationException::withMessages(['file' => 'Could not retain the validated workbook. Please retry.']);
         $request->session()->put('course_import_token', $token);
-        $stats = ['modules' => 0, 'lessons' => 0, 'cueCards' => 0, 'questions' => 0];
+        $stats = array_fill_keys(['modules', 'lessons', 'practiceScenarios', 'readingSections', 'takeaways', 'cueCards', 'questions', 'references'], 0);
         foreach ($validated as [, $course, $attachments]) {
             $stats['modules'] += count($course['outline']);
             $stats['lessons'] += count($course['lessons']);
+            $stats['practiceScenarios'] += count(array_filter(array_column($course['lessons'], 'practice_scenario')));
             $stats['cueCards'] += array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $course['lessons']));
             $stats['questions'] += array_sum(array_map(fn ($lesson) => count($lesson['questions']), $attachments));
+            $stats['readingSections'] += array_sum(array_map(fn ($lesson) => count($lesson['reading_sections'] ?? []), $course['lessons']));
+            $stats['takeaways'] += array_sum(array_map(fn ($lesson) => count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application'])))), $course['lessons']));
+            $stats['references'] += array_sum(array_map(fn ($lesson) => isset($lesson['reference_citations']) ? count($lesson['reference_citations']) : (empty($lesson['references']) ? 0 : 1), $course['lessons'])) + array_sum(array_map(fn ($lesson) => count($lesson['links']), $attachments));
         }
         return response()->json(['token' => $token, 'filename' => $file->getClientOriginalName(), 'count' => count($validated), 'stats' => $stats]);
     }

@@ -9,14 +9,24 @@ use Illuminate\Support\Str;
 /** Persist new lesson attachments in the existing question and resource banks. */
 final class CourseAuthoring
 {
-    public function prepare(array $data, array $existingLessons = []): array
+    public function prepare(array $data, array $existingLessons = [], bool $matchSourceIds = false): array
     {
         $existing = array_filter(array_column($existingLessons, 'uid'));
+        $bySourceId = [];
+        foreach ($existingLessons as $saved) {
+            if (! empty($saved['lesson_id']) && ! empty($saved['uid'])) $bySourceId[$saved['lesson_id']] = $saved['uid'];
+        }
         $attachments = [];
+        $used = [];
         foreach ($data['lessons'] as &$lesson) {
             if (! in_array($lesson['uid'] ?? null, $existing, true)) {
-                $lesson['uid'] = (string) Str::uuid();
+                $lesson['uid'] = $matchSourceIds && empty($lesson['uid']) && isset($lesson['lesson_id'], $bySourceId[$lesson['lesson_id']])
+                    ? $bySourceId[$lesson['lesson_id']] : (string) Str::uuid();
             }
+            if (isset($used[$lesson['uid']])) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['lessons' => 'A lesson cannot be assigned more than once.']);
+            }
+            $used[$lesson['uid']] = true;
             $attachments[] = [
                 'uid' => $lesson['uid'],
                 'section' => $lesson['section_title'] ?? null,

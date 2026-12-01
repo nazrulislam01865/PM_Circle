@@ -32,6 +32,7 @@ type Props = {
 const aiSettingsLinks = [
     { title: 'Career Trends', href: '/admin/ai/career-trends' },
     { title: 'PMP Exam Simulator AI', href: '/admin/ai/pmp-settings' },
+    { title: 'Course AI Assistant', href: '/admin/ai/course-assistant-settings' },
     { title: 'AI usage management', href: '/admin/ai/usage-management' },
     { title: 'AI refill packages', href: '/admin/ai/refill-packages' },
 ];
@@ -87,7 +88,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     const isPmp = active === '/admin/exam-simulator/pmp';
     const isPmpBank = active === '/admin/exam-simulator/pmp/questions';
     const isAi = aiSettingsLinks.some(item => item.href === active);
-    const isAiWorkspace = active.startsWith('/admin/ai/workspace/');
+    const isAiWorkspace = active.startsWith('/admin/ai/workspace/') && !isAi;
     const [workspaceOpen, setWorkspaceOpen] = useState(() => isAiWorkspace || adminSidebarState.groups.workspace);
     const isCatalogSettings = active === '/admin/learning/courses/catalog-settings';
     const isBulkUpload = active.startsWith('/admin/learning/courses/import');

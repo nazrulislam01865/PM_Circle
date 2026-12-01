@@ -4,19 +4,18 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('course practice and import use a shared action row separate from input fields', () => {
-    const page = read('resources/js/pages/admin/LearningCourseContent.tsx');
-    const settings = page.match(/<form onSubmit=\{savePractice\}[\s\S]*?<\/form>/)?.[0];
+test('practice settings are in the course editor and imports retain their shared action row', () => {
+    const page = read('resources/js/components/admin/learning/LessonContentManager.tsx');
+    const editor = read('resources/js/pages/admin/LearningCourseEditor.tsx');
     const imports = page.match(/<form className="pm-course-content-import"[\s\S]*?<\/form>/)?.[0];
-    assert.ok(settings, 'practice settings form must exist');
     assert.ok(imports, 'import form must exist');
-    assert.match(settings, /pm-course-content-settings-fields/);
-    assert.match(settings, /pm-course-content-actions/);
     assert.match(imports, /pm-course-content-actions/);
-    assert.match(settings, /practice\.practice_question_count/);
-    assert.match(settings, /practice\.practice_duration_minutes/);
     assert.match(imports, /publishAll/);
     assert.match(imports, /importFile/);
+    assert.match(editor, /showCourseSection\('course-practice-settings'\)/);
+    assert.match(editor, /value\.practice_question_count/);
+    assert.match(editor, /value\.practice_duration_minutes/);
+    assert.doesNotMatch(page, /savePractice/);
 });
 
 test('course layout uses token-based grid, consistent labels, and responsive action alignment', () => {

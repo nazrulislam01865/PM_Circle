@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
+use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\FeatureConnectionStatus;
 use App\Http\Controllers\Controller;
 use App\Services\Exam\PmpExamSettings;
@@ -60,6 +62,36 @@ final class FeatureSettingsController extends Controller
                     ['enabled' => (bool) $before->enabled, 'model' => $before->model], $values, 'Administrator updated PMP tutor settings');
             }
         }, 3);
+        return back();
+    }
+
+    public function courseAssistant(Request $request, AiAdminAccess $access, FeatureConnectionStatus $connection): Response
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        $code = AiFeatureCatalog::LESSON_ASSISTANT;
+        $feature = DB::table('ai_features')->where('code', $code)->first(['enabled', 'model', 'min_plan', 'daily_limit', 'max_output_tokens', 'credit_tariff']);
+        return Inertia::render('admin/CourseAssistantSettings', [
+            'feature' => $feature,
+            'connection' => $connection->status($code, $feature?->model, (bool) $feature?->enabled),
+            'gatewayEnabled' => (bool) config('pm-ai.enabled'),
+            'canBudget' => DB::table('ai_admin_permissions')->where('user_id', $request->user()->id)->where('permission', 'ai.manage_quotas')->exists(),
+        ]);
+    }
+
+    public function updateCourseAssistant(Request $request, AiAdminAccess $access, AiFeatureRouting $routing): RedirectResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'min_plan' => ['required', Rule::in(['plus', 'pro'])],
+            'output_token_limit' => ['required', 'integer', 'between:50,5000'],
+            'request_daily_limit' => ['sometimes', 'nullable', 'integer', 'between:0,10000'],
+            'credit_tariff' => ['sometimes', 'required', 'integer', 'between:0,100000'],
+        ]);
+        if (array_key_exists('request_daily_limit', $data) || array_key_exists('credit_tariff', $data)) {
+            $access->authorize($request->user(), 'ai.manage_quotas');
+        }
+        $routing->saveLessonSettings($data, $request->user()->id, $access);
         return back();
     }
 

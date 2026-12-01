@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\DB;
 
 final class AiFeatureCatalog
 {
+    public const LESSON_ASSISTANT = 'lesson_ai_assistant';
+
     public const FEATURES = [
         'pmp_explain' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
         'pmp_followup' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
@@ -14,6 +16,7 @@ final class AiFeatureCatalog
         'daily_challenge_review' => ['family' => 'feature:daily_challenge', 'min_plan' => 'free', 'chat' => false],
         'scenario_comment_review' => ['family' => 'feature:scenario', 'min_plan' => 'plus', 'chat' => false],
         'ask_ai' => ['family' => 'feature:ask_ai', 'min_plan' => 'plus', 'chat' => true],
+        self::LESSON_ASSISTANT => ['family' => 'feature:ask_ai', 'min_plan' => 'plus', 'chat' => true],
         'interview_answer_review' => ['family' => 'feature:interview', 'min_plan' => 'plus', 'chat' => false],
         'resume_analyze' => ['family' => 'feature:resume', 'min_plan' => 'pro', 'chat' => false],
         'resume_rewrite' => ['family' => 'feature:resume', 'min_plan' => 'plus', 'chat' => false],
@@ -60,7 +63,7 @@ final class AiFeatureCatalog
         return match ($feature) {
             'pmp_explain' => $object(['explanation' => $str(), 'nextStep' => $optionalText]),
             'pmp_followup' => $object(['answer' => $str(), 'nextStep' => $optionalText]),
-            'ask_ai' => $object(['answer' => $str(), 'nextStep' => $str()]),
+            'ask_ai', self::LESSON_ASSISTANT => $object(['answer' => $str(), 'nextStep' => $str()]),
             'scenario_review', 'scenario_comment_review', 'daily_challenge_review' => $object([
                 'criteria' => ['type' => 'array', 'items' => $object(['key' => $str(),
                     'points' => ['type' => 'integer'], 'evidence' => $str()])],

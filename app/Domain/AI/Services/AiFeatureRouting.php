@@ -153,6 +153,46 @@ final class AiFeatureRouting
         };
     }
 
+    /** Update lesson behaviour without replacing the independently managed connection route. */
+    public function saveLessonSettings(array $data, int $actor, AiAdminAccess $access): void
+    {
+        $feature = AiFeatureCatalog::LESSON_ASSISTANT;
+        DB::transaction(function () use ($data, $actor, $access, $feature): void {
+            $row = DB::table('ai_features')->where('code', $feature)->lockForUpdate()->first();
+            if (! $row) {
+                throw ValidationException::withMessages(['enabled' => 'Run the course AI feature migration first.']);
+            }
+            $settings = $this->catalogSettings($row, $data);
+            if (($settings['enabled'] ?? $row->enabled) && (! $this->compatible($feature, 'openai', $row->model) || ! self::price($row->model))) {
+                throw ValidationException::withMessages(['enabled' => 'Assign a compatible approved model with current pricing in AI integration first.']);
+            }
+            $this->assertPublishedPrompt($feature, $row, $settings);
+            $settings = array_filter($settings, fn ($value, $key) => ($value === null) !== ($row->{$key} === null) || $value != $row->{$key}, ARRAY_FILTER_USE_BOTH);
+            if (! $settings) return;
+            DB::table('ai_features')->where('id', $row->id)->update([...$settings, 'updated_at' => now()]);
+            $access->audit($actor, 'feature.settings.update', 'ai_features', $row->id,
+                array_intersect_key((array) $row, $settings), $settings, 'Course AI assistant settings updated');
+        }, 3);
+        $this->forget();
+    }
+
+    private function catalogSettings(object $row, array $data): array
+    {
+        $settings = [];
+        foreach (['enabled' => 'enabled', 'request_daily_limit' => 'daily_limit', 'output_token_limit' => 'max_output_tokens', 'credit_tariff' => 'credit_tariff', 'min_plan' => 'min_plan'] as $input => $column) {
+            if (array_key_exists($input, $data)) $settings[$column] = $data[$input];
+        }
+        if (isset($settings['credit_tariff']) && (int) $settings['credit_tariff'] !== (int) $row->credit_tariff) $settings['tariff_version'] = $row->tariff_version + 1;
+        return $settings;
+    }
+
+    private function assertPublishedPrompt(string $feature, object $row, array $settings): void
+    {
+        if (($settings['enabled'] ?? $row->enabled) && ! $row->enabled && ! DB::table('ai_prompt_versions')->where('feature_code', $feature)->where('version', $row->prompt_version)->whereNotNull('published_at')->exists()) {
+            throw ValidationException::withMessages(['enabled' => 'Publish the feature prompt first.']);
+        }
+    }
+
     public function save(string $feature, array $data, int $actor, AiAdminAccess $access): void
     {
         DB::transaction(function () use ($feature, $data, $actor, $access): void {
@@ -198,16 +238,10 @@ final class AiFeatureRouting
                     if (array_key_exists($input, $data)) $values[$column] = $data[$input];
                 }
             }
-            if (isset(AiFeatureCatalog::FEATURES[$feature]) && (array_key_exists('enabled', $data) || in_array($feature, ['resume_analyze', 'resume_rewrite', 'interview_answer_review'], true))) {
+            if (isset(AiFeatureCatalog::FEATURES[$feature]) && (array_key_exists('enabled', $data) || in_array($feature, ['resume_analyze', 'resume_rewrite', 'interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT], true))) {
                 if (! $row) throw ValidationException::withMessages(['primary_model' => 'Run the AI feature migrations first.']);
-                $settings = [];
-                foreach (['enabled' => 'enabled', 'request_daily_limit' => 'daily_limit', 'output_token_limit' => 'max_output_tokens', 'credit_tariff' => 'credit_tariff'] as $input => $column) {
-                    if (array_key_exists($input, $data)) $settings[$column] = $data[$input];
-                }
-                if (($settings['enabled'] ?? $row->enabled) && ! $row->enabled && ! DB::table('ai_prompt_versions')->where('feature_code', $feature)->where('version', $row->prompt_version)->whereNotNull('published_at')->exists()) {
-                    throw ValidationException::withMessages(['enabled' => 'Publish the feature prompt first.']);
-                }
-                if (isset($settings['credit_tariff']) && (int) $settings['credit_tariff'] !== (int) $row->credit_tariff) $settings['tariff_version'] = $row->tariff_version + 1;
+                $settings = $this->catalogSettings($row, $data);
+                $this->assertPublishedPrompt($feature, $row, $settings);
                 $valuesForAudit = $settings;
             }
             $settings = $valuesForAudit ?? [];

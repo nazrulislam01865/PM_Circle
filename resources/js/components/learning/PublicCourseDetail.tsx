@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Bookmark, Share2 } from 'lucide-react';
 import type { DemoCourseDetailData, CoursePracticeSettings, CourseResourceData } from '@/types/learning';
+import { courseLanguageLabel } from './courseLanguageLabel';
 import { CourseDetailPracticePanel, CourseDetailResourcesPanel } from './CourseDetail';
 
 /** Public course view: layout follows the approved course-details prototype.
@@ -70,13 +71,13 @@ export function PublicCourseDetail(props: Props) {
 
                     <section className="pm-course-public-section" id="course-audience" aria-labelledby="course-audience-title">
                         <h2 id="course-audience-title">Who it’s for</h2>
-                        <p>{course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}</p>{course.presentation?.language && <p className="pm-course-public-meta">Language: {course.presentation.language}</p>}{course.presentation?.source_attribution && <p className="pm-course-public-meta">{course.presentation.source_attribution}</p>}
+                        <p>{course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}</p>{course.presentation?.language && <p className="pm-course-public-meta">Language: {courseLanguageLabel(course.presentation.language)}</p>}{course.presentation?.source_attribution && <p className="pm-course-public-meta">{course.presentation.source_attribution}</p>}
                     </section>
 
                     {isMember && <div className="pm-course-public-member-tools">
                         <div className="pm-course-public-utilities"><button type="button" className="pm-guide-button is-outline" onClick={onSave} disabled={saving} aria-pressed={saved}><Bookmark size={16} aria-hidden="true" />{saving ? 'Saving…' : saved ? 'Saved course' : 'Save course'}</button><button type="button" className="pm-guide-button is-outline" onClick={onShare}><Share2 size={16} aria-hidden="true"/> Share</button></div>
                         {shareStatus && <p role="status">{shareStatus}</p>}
-                        {canRead && <><CourseDetailPracticePanel course={course} practice={practice} canRead={canRead}/><CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead}/></>}
+                        {canRead && <><CourseDetailPracticePanel course={course} practice={practice} canRead={canRead}/>{resources.length>0&&<CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead}/>}</>}
                     </div>}
                 </div>
                 <aside className="pm-course-public-aside" aria-label="Course at a glance">

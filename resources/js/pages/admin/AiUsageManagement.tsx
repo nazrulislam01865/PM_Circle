@@ -155,7 +155,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Current usage policies</h2><p>Effective versions are enforced server-side. Changes create future-effective versions; historical usage is preserved.</p></div>
                 <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Plan</th><th>Feature</th><th>Daily / cycle</th><th>Per chat</th><th>Concurrent</th><th>Tokens / cycle</th><th>Next change</th></tr></thead>
                     <tbody>{latestPolicies.map(item => <tr key={`${item.plan}-${item.scope}`}>
-                        <td><strong className="pm-ai-admin-capitalize">{item.plan}</strong></td><td>{item.scope === 'feature:pmp' ? 'PMP tutor' : 'Ask AI'}</td>
+                        <td><strong className="pm-ai-admin-capitalize">{item.plan}</strong></td><td>{item.scope === 'feature:pmp' ? 'PMP tutor' : 'Ask AI / Course Assistant'}</td>
                         <td>{item.active ? `${fmt(item.active.max_daily)} / ${fmt(item.active.max_cycle)}` : 'Not configured'}</td>
                         <td>{item.active ? fmt(item.active.max_per_conversation) : '—'}</td><td>{item.active ? fmt(item.active.max_concurrent) : '—'}</td>
                         <td>{item.scope === 'feature:pmp' ? (item.active ? fmt(item.active.max_cycle_tokens) : '—') : 'Not applicable'}</td>
@@ -171,7 +171,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>How AI limits work</h2><p>Set Plus and Pro independently. These settings govern server-side member usage, not OpenAI API spending or subscription prices.</p></div>
                 <div className="pm-ai-admin-explainer">
                     <div><strong>PMP question tutor</strong><span>Chat about the selected completed PMP exam question and its explanations. This is the feature currently used in the exam review.</span></div>
-                    <div><strong>Ask AI (general assistant)</strong><span>A separate AI conversation feature. Its reply-count rules do not allocate PMP tutoring tokens, and a policy does not enable the feature itself.</span></div>
+                    <div><strong>Ask AI / Course Assistant</strong><span>Shared reply-count rules for general Ask AI and the Course AI Assistant. These do not allocate PMP tutoring tokens or enable either feature.</span></div>
                     <div><strong>Tokens / billing cycle</strong><span>Maximum model input + output tokens for PMP tutoring, including reasoning. The member dashboard shows allocated, used, reserved and remaining tokens.</span></div>
                     <div><strong>Reply & concurrency limits</strong><span>Daily, cycle, per-conversation and in-progress request caps; all are checked by Laravel on each request.</span></div>
                 </div>
@@ -208,7 +208,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                 {selected && <>
                     <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>{selected.member.name} · {selected.plan.toUpperCase()} plan</h2><p>{selected.member.email} · Member #{selected.member.id}</p></div>
                         <div className="pm-ai-admin-member-usage">
-                            {(['pmp', 'ask_ai'] as const).map(feature => { const values = selected.limits[feature]; return <div className="pm-ai-admin-member-feature" key={feature}><h3>{feature === 'pmp' ? 'PMP question tutor' : 'Ask AI (general assistant)'}</h3>
+                            {(['pmp', 'ask_ai'] as const).map(feature => { const values = selected.limits[feature]; return <div className="pm-ai-admin-member-feature" key={feature}><h3>{feature === 'pmp' ? 'PMP question tutor' : 'Ask AI / Course Assistant'}</h3>
                                 {values.enabled ? <>{values.daily && <UsageMeter title="Daily replies" used={values.daily.used} pending={values.daily.pending} limit={values.daily.limit}/>}
                                     {values.cycle && <UsageMeter title="Cycle replies" used={values.cycle.used} pending={values.cycle.pending} limit={values.cycle.limit}/>}
                                     {values.tokens && <><div className="pm-ai-admin-token-summary"><div><span>Allocated</span><strong>{fmt(values.tokens.allocated)}</strong></div><div><span>Used</span><strong>{fmt(values.tokens.used)}</strong></div><div><span>Reserved</span><strong>{fmt(values.tokens.pending)}</strong></div><div><span>Remaining</span><strong>{fmt(values.tokens.remaining)}</strong></div></div><UsageMeter title="Billing-cycle tokens" used={values.tokens.used} pending={values.tokens.pending} limit={values.tokens.allocated}/></>}</>

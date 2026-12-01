@@ -55,6 +55,26 @@ final class SaveLearningCourseRequest extends FormRequest
                     $validator->errors()->add("outline.{$index}.topics", 'Each topic in a section must have a unique name.');
                 }
             }
+            // Module IDs and lesson IDs are workbook identities. Existing UUIDs remain the attachment keys.
+            $modules = collect($data['outline'] ?? [])->keyBy('module_id');
+            $hierarchy = collect($data['outline'] ?? [])->contains(fn ($module) => isset($module['module_id'])) || collect($data['lessons'] ?? [])->contains(fn ($lesson) => isset($lesson['module_id']) || isset($lesson['lesson_id']));
+            if ($hierarchy) {
+                $expected = [];
+                foreach ($data['outline'] as $index => $module) {
+                    if (empty($module['module_id'])) {
+                        $validator->errors()->add("outline.{$index}.module_id", 'Every module needs a unique ID.');
+                        continue;
+                    }
+                    $children = array_values(array_filter($data['lessons'], fn ($lesson) => ($lesson['module_id'] ?? null) === $module['module_id']));
+                    if (! $children || array_column($children, 'title') !== $module['topics']) {
+                        $validator->errors()->add("outline.{$index}.topics", 'Each module must contain its ordered lessons.');
+                    }
+                    foreach ($children as $child) $expected[] = $child['lesson_id'] ?? null;
+                }
+                if (count($expected) !== count($data['lessons']) || $expected !== array_column($data['lessons'], 'lesson_id')) {
+                    $validator->errors()->add('lessons', 'Lessons must follow the module order and have unique IDs.');
+                }
+            }
             $count = 0;
             foreach ($data['lessons'] ?? [] as $index => $lesson) {
                 $section = $lesson['section_title'] ?? null;
@@ -62,11 +82,29 @@ final class SaveLearningCourseRequest extends FormRequest
                 if (isset($lesson['reading_sections']) && \App\Services\Learning\CourseWorkbookMapper::readingBody($lesson['reading_sections']) !== $lesson['body']) {
                     $validator->errors()->add("lessons.{$index}.body", 'Reading sections must match the combined study material.');
                 }
+                if ($hierarchy) {
+                    $module = $modules->get($lesson['module_id'] ?? '');
+                    if (empty($lesson['lesson_id']) || ! $module || $section !== $module['title'] || $topic !== $lesson['title']) {
+                        $validator->errors()->add("lessons.{$index}.module_id", 'Assign this lesson to an existing module.');
+                    }
+                }
+                $type = $lesson['lesson_type'] ?? null;
+                if (($type && $type !== 'reading' && empty($lesson['video_url'])) || ($type === 'reading' && ! empty($lesson['video_url']))) {
+                    $validator->errors()->add("lessons.{$index}.video_url", 'Choose a lesson type that matches its video URL.');
+                }
+                if ($type && empty($lesson['video_url']) && (! empty($lesson['video_seconds']) || ! empty($lesson['transcript']))) {
+                    $validator->errors()->add("lessons.{$index}.video_url", 'Video duration and transcript require a video URL.');
+                }
+                if (isset($lesson['reference_citations'])) {
+                    $text = implode("\n", array_map(fn ($row) => $row['source_title'].(($row['source_locator'] ?? '') !== '' ? ' — '.$row['source_locator'] : ''), $lesson['reference_citations']));
+                    if ($text !== ($lesson['references'] ?? '')) $validator->errors()->add("lessons.{$index}.references", 'Reference citations must match the combined reference text.');
+                }
+                if (isset($lesson['takeaway_order']) && count(array_unique($lesson['takeaway_order'])) !== count($lesson['takeaway_order'])) $validator->errors()->add("lessons.{$index}.takeaway_order", 'Each takeaway category can appear only once.');
                 $questions = $lesson['knowledge_checks'] ?? [];
                 $links = $lesson['reference_links'] ?? [];
                 $count += count($questions) + count($links);
                 if (($section || $topic || $questions || $links) && (! $section || ! $topic || ! in_array($topic, $outline->get($section)['topics'] ?? [], true))) {
-                    $validator->errors()->add("lessons.{$index}.topic_title", 'Select a topic from the selected curriculum section before adding questions or reference links.');
+                    $validator->errors()->add("lessons.{$index}.topic_title", $hierarchy ? 'Select an existing module and enter a lesson title before adding questions or references.' : 'Select a topic from the selected curriculum section before adding questions or reference links.');
                 }
                 foreach ($questions as $qi => $question) {
                     if (isset($question['revisit_section_order']) && $question['revisit_section_order'] > count($lesson['reading_sections'] ?? [])) {
@@ -123,7 +161,8 @@ final class SaveLearningCourseRequest extends FormRequest
             'practice_enabled' => ['sometimes', 'boolean'],
             'practice_question_count' => ['sometimes', 'integer', 'between:1,100'],
             'practice_duration_minutes' => ['sometimes', 'integer', 'between:1,240'],
-            'presentation' => ['sometimes', 'array:type,tags,provider_name,provider_description,faq,practice_examples,audience,language,source_attribution,course_note'],
+            'presentation' => ['sometimes', 'array:source_course_id,type,tags,provider_name,provider_description,faq,practice_examples,audience,language,source_attribution,course_note'],
+            'presentation.source_course_id' => ['nullable', 'string', 'max:100'],
             'presentation.type' => ['required_with:presentation', 'in:Professional development,Certification preparation'],
             'presentation.audience' => ['nullable', 'string', 'max:1000'],
             'presentation.language' => ['nullable', 'string', 'max:50'],
@@ -144,13 +183,24 @@ final class SaveLearningCourseRequest extends FormRequest
             'objectives' => ['required', 'array', 'list', 'min:1', 'max:30'],
             'objectives.*' => ['required', 'string', 'max:300'],
             'outline' => ['required', 'array', 'list', 'min:1', 'max:40'],
-            'outline.*' => ['array:title,topics,summary'],
+            'outline.*' => ['array:module_id,title,topics,summary'],
+            'outline.*.module_id' => ['sometimes', 'required', 'string', 'max:100', 'distinct'],
             'outline.*.title' => ['required', 'string', 'max:200', 'distinct:ignore_case'],
             'outline.*.summary' => ['nullable', 'string', 'max:2000'],
             'outline.*.topics' => ['required', 'array', 'list', 'min:1', 'max:40'],
             'outline.*.topics.*' => ['required', 'string', 'max:200'],
             'lessons' => ['required', 'array', 'list', 'min:1', 'max:100'],
-            'lessons.*' => ['array:uid,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript,knowledge_checks,reference_links,reading_sections'],
+            'lessons.*' => ['array:uid,lesson_id,module_id,lesson_type,practice_scenario,reference_citations,takeaway_order,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript,knowledge_checks,reference_links,reading_sections'],
+            'lessons.*.lesson_id' => ['sometimes', 'required', 'string', 'max:100', 'distinct'],
+            'lessons.*.module_id' => ['sometimes', 'required', 'string', 'max:100'],
+            'lessons.*.lesson_type' => ['sometimes', 'required', Rule::in(['reading', 'video', 'mixed'])],
+            'lessons.*.practice_scenario' => ['sometimes', 'nullable', 'array:question,answer', 'required_array_keys:question,answer'],
+            'lessons.*.practice_scenario.question' => ['required_with:lessons.*.practice_scenario', 'string', 'max:5000'],
+            'lessons.*.practice_scenario.answer' => ['required_with:lessons.*.practice_scenario', 'string', 'max:10000'],
+            'lessons.*.reference_citations' => ['sometimes', 'array', 'list', 'max:30'],
+            'lessons.*.reference_citations.*' => ['array:source_title,source_locator'],
+            'lessons.*.reference_citations.*.source_title' => ['required', 'string', 'max:200'],
+            'lessons.*.reference_citations.*.source_locator' => ['nullable', 'string', 'max:2000'],
             'lessons.*.uid' => ['nullable', 'uuid', 'distinct'],
             'lessons.*.section_title' => ['nullable', 'string', 'max:200'],
             'lessons.*.topic_title' => ['nullable', 'string', 'max:200'],
@@ -169,6 +219,8 @@ final class SaveLearningCourseRequest extends FormRequest
                     $fail('Enter a valid HTTPS video URL.');
                 }
             }],
+            'lessons.*.takeaway_order' => ['sometimes', 'array', 'list', 'max:3'],
+            'lessons.*.takeaway_order.*' => ['required', Rule::in(['takeaway', 'example', 'application'])],
             'lessons.*.takeaway' => ['nullable', 'string', 'max:5000'],
             'lessons.*.when_to_apply' => ['nullable', 'string', 'max:5000'],
             'lessons.*.example' => ['nullable', 'string', 'max:5000'],

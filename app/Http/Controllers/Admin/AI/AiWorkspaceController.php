@@ -18,12 +18,13 @@ use Inertia\Inertia;
 
 final class AiWorkspaceController extends Controller
 {
-    public const PAGES = ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage', 'health', 'audit'];
+    public const PAGES = ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage', 'health', 'audit', 'course-assistant'];
 
     public function index(Request $request, string $section, AiAdminAccess $access, AiWorkspaceCredentials $credentials, AiRuntimeSettings $runtime)
     {
         $access->authorize($request->user(), 'ai.view_workspace');
         abort_unless(in_array($section, self::PAGES, true), 404);
+        if ($section === 'course-assistant') return redirect()->route('admin.ai.course-assistant-settings.index');
         $data = ['section' => $section, 'initialProvider' => 'all'];
         $target = $request->query('slot');
         if ($section === 'keys' && is_string($target) && array_key_exists($target, AiRuntimeSettings::SLOTS)) $data['initialSlot'] = $target;
@@ -72,20 +73,23 @@ final class AiWorkspaceController extends Controller
         return Inertia::render('admin/AiWorkspace', $data);
     }
 
-    private function features(): array
+    private function features(?string $only = null): array
     {
-        $rows = DB::table('ai_features')->get(['code', 'enabled', 'model', 'daily_limit', 'max_output_tokens', 'credit_tariff'])->keyBy('code');
-        $trends = app(CareerTrendSettings::class)->get()['ai_provider'];
-        $dailySettings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
+        $rows = DB::table('ai_features')->when($only, fn ($query) => $query->where('code', $only))->get(['code', 'enabled', 'model', 'daily_limit', 'max_output_tokens', 'credit_tariff', 'min_plan'])->keyBy('code');
+        $trends = $only === null ? app(CareerTrendSettings::class)->get()['ai_provider'] : null;
+        $dailySettings = $only === null ? app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get() : null;
         $result = [];
         foreach (AiFeatureCatalog::FEATURES as $code => $definition) {
+            if ($only !== null && $code !== $only) continue;
             $row = $rows->get($code);
             $daily = in_array($code, ['scenario_generate', 'daily_challenge_review'], true);
             $slot = $daily ? 'daily_challenge_api_key' : ($code === 'trend_draft' && $trends === 'gemini' ? 'gemini_api_key' : 'api_key');
             $href = $daily ? '/admin/ai/daily-challenge' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/career-trends' : '/admin/ai/usage-management'));
+            if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
             if ($code === 'interview_answer_review') $href = '/admin/interview-preparation?tab=settings';
             $result[] = ['code' => $code, 'name' => match ($code) {
                 'scenario_generate' => 'Daily Challenge Generation', 'daily_challenge_review' => 'Daily Challenge Review',
+                AiFeatureCatalog::LESSON_ASSISTANT => 'Course AI Assistant',
                 'interview_answer_review' => 'Interview Preparation · Answer review',
                 'resume_analyze' => 'AI Resume Assistant · Analysis', 'resume_rewrite' => 'AI Resume Assistant · Writing suggestions',
                 'pmp_explain' => 'PMP Exam Explanation', 'pmp_followup' => 'PMP Exam Follow-up', 'trend_draft' => 'Career Trends',
@@ -93,13 +97,15 @@ final class AiWorkspaceController extends Controller
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
                 'model' => $slot === 'gemini_api_key' ? config('pm-ai.gemini_trend_model') : $row?->model,
                 'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
-                'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : $row?->daily_limit, 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'href' => $href];
+                'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : $row?->daily_limit, 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'min_plan' => $row?->min_plan, 'href' => $href];
         }
-        $resumeSettings = app(ResumeExtractionSettings::class);
-        $result[] = ['code' => 'resume_extract', 'name' => 'AI Resume Assistant · Extraction', 'category' => 'Interactive', 'slot' => 'resume_extract_api_key',
+        if ($only === null) {
+            $resumeSettings = app(ResumeExtractionSettings::class);
+            $result[] = ['code' => 'resume_extract', 'name' => 'AI Resume Assistant · Extraction', 'category' => 'Interactive', 'slot' => 'resume_extract_api_key',
             'model' => $resumeSettings->model(), 'enabled' => $resumeSettings->enabled(),
             'daily_limit' => $resumeSettings->dailyLimit(), 'output_token_limit' => $resumeSettings->outputLimit(), 'credit_tariff' => null, 'href' => null];
-        $routes = DB::table('ai_workspace_feature_routes')->get()->keyBy('feature_code');
+        }
+        $routes = DB::table('ai_workspace_feature_routes')->when($only, fn ($query) => $query->where('feature_code', $only))->get()->keyBy('feature_code');
         return array_map(function ($feature) use ($routes) {
             $route = $routes->get($feature['code']);
             return [...$feature, 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'daily_usd' => $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
@@ -240,7 +246,7 @@ final class AiWorkspaceController extends Controller
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
             'connection' => $feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::SLOTS[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
-                'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup',
+                'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', AiFeatureCatalog::LESSON_ASSISTANT => AiFeatureCatalog::LESSON_ASSISTANT,
             }, $operation['model'], $operation['enabled']),
             'credentials' => $options,
             'providers' => array_values(array_map(fn ($profile) => ['value' => (string) $profile['id'], 'label' => $profile['name']], array_filter($profiles, fn ($profile) => $profile['adapter'] === AiRuntimeSettings::SLOTS[$slot]['provider'] && $profile['status'] === 'Active'))),
@@ -284,7 +290,7 @@ final class AiWorkspaceController extends Controller
 
     private function connectionOperation(string $feature): array
     {
-        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft'], true), 404);
+        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
         $provider = $feature === 'trend_draft' ? app(CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
         $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
         $model = match ($feature) {
@@ -302,7 +308,7 @@ final class AiWorkspaceController extends Controller
         $data = $request->validate(['primary_model' => ['required','string','max:80'], 'primary_credential_id' => ['nullable','integer','min:1'], 'backup_credential_id' => ['nullable','integer','min:1'], 'backup_model' => ['nullable','string','max:80'], 'strategy' => ['required',Rule::in(['primary_only','priority_failover'])], 'daily_usd' => ['sometimes','nullable','numeric','min:0','max:100000']]);
         if (array_key_exists('daily_usd', $data)) $access->authorize($request->user(), 'ai.manage_quotas');
         if (isset(AiFeatureCatalog::FEATURES[$feature])) $data += $request->validate(['enabled' => ['sometimes', 'boolean']]);
-        if (in_array($feature, ['resume_extract', 'resume_analyze', 'resume_rewrite', 'interview_answer_review'], true)) {
+        if (in_array($feature, ['resume_extract', 'resume_analyze', 'resume_rewrite', 'interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT], true)) {
             $extract = $feature === 'resume_extract';
             $data += $request->validate([
                 'enabled' => ['sometimes', 'boolean'],
@@ -311,6 +317,9 @@ final class AiWorkspaceController extends Controller
                 'credit_tariff' => $extract ? ['prohibited'] : ['sometimes','required','integer','between:0,100000'],
             ]);
             if (array_key_exists('request_daily_limit', $data) || array_key_exists('credit_tariff', $data)) $access->authorize($request->user(), 'ai.manage_quotas');
+        }
+        if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
+            $data += $request->validate(['min_plan' => ['sometimes', Rule::in(['plus', 'pro'])]]);
         }
         $routing->save($feature, $data, $request->user()->id, $access);
         return response()->json(['message' => 'Feature routing saved.']);

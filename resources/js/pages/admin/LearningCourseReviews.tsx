@@ -17,7 +17,7 @@ export default function LearningCourseReviews({course, reviews}: Props) {
     };
     return <AdminLayout active="/admin/learning/courses" title="Course reviews" subtitle={course.title}>
         <Head title={`Course reviews | ${course.title}`}/>
-        <div className="pm-course-admin-heading"><Link className="pm-admin-button" href="/admin/learning/courses">Course library</Link><Link className="pm-admin-button" href={`${base}/edit`}>Edit course</Link><Link className="pm-admin-button" href={`${base}/content`}>Questions & resources</Link></div>
+        <div className="pm-course-admin-heading"><Link className="pm-admin-button" href="/admin/learning/courses">Course library</Link><Link className="pm-admin-button" href={`${base}/edit`}>Edit course</Link></div>
         {flash?.status && <p role="status" className="pm-admin-notice pm-admin-notice-success">{flash.status}</p>}
         {error && <p role="alert" className="pm-admin-notice pm-admin-notice-error">{error}</p>}
         <section className="pm-admin-panel pm-course-admin-section"><div className="pm-course-admin-section-heading"><h2>Learner reviews</h2><p>Only reviews submitted by enrolled learners can be published. Edited reviews require approval again.</p></div>

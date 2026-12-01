@@ -54,3 +54,8 @@ check($metadata['presentation']['audience'] === 'Professionals' && $metadata['pr
 check($metadata['presentation']['source_attribution'] === 'Source credit and license', 'Course reference maps independently');
 check($metadata['presentation']['course_note'] === 'Independent course', 'Course note maps independently');
 check($short['presentation']['course_note'] === '', 'Legacy workbooks without course note remain valid');
+
+check($short['presentation']['source_course_id'] === 'C1', 'Course source ID survives mapping');
+check($short['outline'][0]['module_id'] === 'M1', 'Module source ID survives mapping');
+check($short['lessons'][0]['lesson_id'] === 'L1' && $short['lessons'][0]['module_id'] === 'M1', 'Lesson source ID and parent survive mapping');
+check($short['lessons'][0]['lesson_type'] === 'reading', 'Explicit lesson type survives mapping');

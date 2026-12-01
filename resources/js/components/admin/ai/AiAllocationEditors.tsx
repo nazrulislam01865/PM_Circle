@@ -52,7 +52,7 @@ export function AiFeatureSelect({ value, onChange, label = 'AI feature' }: {
         <SelectTrigger aria-label={label} className="pm-ai-admin-choice-trigger"><SelectValue /></SelectTrigger>
         <SelectContent position="popper" align="start" className="pm-ai-admin-choice-menu">
             <SelectItem value="feature:pmp">PMP question tutor</SelectItem>
-            <SelectItem value="feature:ask_ai">Ask AI (general assistant)</SelectItem>
+            <SelectItem value="feature:ask_ai">Ask AI / Course Assistant</SelectItem>
         </SelectContent>
     </Select>;
 }

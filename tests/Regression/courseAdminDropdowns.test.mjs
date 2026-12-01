@@ -6,11 +6,9 @@ const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'ut
 
 test('learning dropdowns come from master data, not hardcoded course choices', () => {
     const editor = read('resources/js/pages/admin/LearningCourseEditor.tsx');
-    const content = read('resources/js/pages/admin/LearningCourseContent.tsx');
+    const content = read('resources/js/components/admin/learning/LessonContentManager.tsx');
     const controller = read('app/Http/Controllers/Admin/LearningCourseController.php');
-    const contentController = read('app/Http/Controllers/Admin/LearningCourseContentController.php');
     assert.match(controller, /CourseMasterData::options/);
-    assert.match(contentController, /CourseMasterData::options/);
     assert.match(editor, /dropdowns\.course_category/);
     assert.match(editor, /dropdowns\.course_access/);
     assert.match(content, /course_question_kind/);

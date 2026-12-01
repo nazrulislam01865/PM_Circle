@@ -20,7 +20,7 @@ test('client and server listing pagination share the same control with correct c
     assert.match(shared,/aria-current=\{active \? 'page'/);
     assert.match(shared,/disabled=\{!onClick\}/);
     assert.match(shared,/href=\{link.url\}/);
-    for (const page of ['pages/events/Index.tsx','pages/learning/Catalog.tsx','components/learning/PublicCourseCatalog.tsx','pages/scenarios/Index.tsx','pages/members/Directory.tsx','pages/career/Jobs.tsx','pages/community/SavedPosts.tsx','pages/admin/LearningCourses.tsx','pages/admin/LearningCourseContent.tsx','pages/admin/PmpQuestionBank.tsx','pages/admin/PostModeration.tsx','pages/admin/InterviewCatalog.tsx']) {
+    for (const page of ['pages/events/Index.tsx','pages/learning/Catalog.tsx','components/learning/PublicCourseCatalog.tsx','pages/scenarios/Index.tsx','pages/members/Directory.tsx','pages/career/Jobs.tsx','pages/community/SavedPosts.tsx','pages/admin/LearningCourses.tsx','components/admin/learning/LessonContentManager.tsx','pages/admin/PmpQuestionBank.tsx','pages/admin/PostModeration.tsx','pages/admin/InterviewCatalog.tsx']) {
         assert.match(js(page), /<(?:(?:Adjacent|Linked)?Pagination)\b/,page);
     }
 });

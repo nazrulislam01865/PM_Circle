@@ -78,7 +78,8 @@
     --radius-control: .5rem;
     --radius-card: var(--pm-guide-radius-card);
     --radius-pill: 999px;
-    --header-height: 5rem;
+    --pm-header-base-height: 5rem;
+    --header-height: var(--pm-header-base-height);
     --sidebar-width: 14rem;
     --content-width: 70rem;
     /* Shared public-page content rail (same dimensions as the existing .pm-container). */
@@ -1245,7 +1246,7 @@
 
 /* Mobile header follows one shared height used by its shell and sticky content. */
 @media (max-width: 880px) {
-    :root { --header-height: 4rem; }
+    :root { --pm-header-base-height: 4rem; }
 }
 
 /* Compact settings workspace roles; scoped consumers opt in, other pages unchanged. */
@@ -1289,6 +1290,13 @@
     --pm-member-ai-badge-text: .6875rem;
     --pm-member-ai-badge-icon: .625rem;
     --pm-member-header-height: var(--header-height);
+    --pm-member-slider-max-width: 47rem;
+    --pm-member-slider-row-height: 4.5rem;
+    --pm-member-slider-small-row-height: 7rem;
+    --pm-member-slider-motion-duration: 420ms;
+    --pm-member-slider-motion-easing: cubic-bezier(.22, .61, .36, 1);
+    --pm-member-slider-copy-height: var(--control-touch);
+    --pm-member-slider-copy-compact-height: 3.25rem;
     --pm-member-sidebar-width: var(--pm-member-sidebar-expanded-width);
 }
 

@@ -17,7 +17,7 @@ test('only errors not rendered inline are listed near the save actions', () => {
     assert.match(editor, /querySelectorAll<HTMLElement>\('\[data-course-error\]'\)/);
     assert.match(editor, /keys\.filter\(key => !rendered\.has\(key\)\)/);
     assert.match(editor, /unboundErrorKeys\.filter\(key => errors\[key\]\)/);
-    assert.ok(editor.indexOf('data-course-error-fallback className') < editor.indexOf('id="course-publication"'));
+    assert.ok(editor.indexOf('data-course-error-fallback className') < editor.indexOf('className="pm-admin-panel pm-course-admin-savebar"'));
     assert.match(editor, /scrollToError\.current = true; setErrors\(next\)/);
     assert.match(editor, /target\.scrollIntoView/);
 });

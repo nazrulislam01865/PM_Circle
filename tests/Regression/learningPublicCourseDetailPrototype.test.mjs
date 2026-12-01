@@ -60,7 +60,7 @@ test('prototype styles use existing central roles and shared guide controls', ()
 test('guests see public overview and admin-authored examples, not protected practice or downloads', () => {
     assert.match(courseComponents, /isMember && <button/);
     assert.match(courseComponents, /practice.enabled \? canRead \?/);
-    assert.match(courseComponents, /canRead \? <a href=\{`\/learning\/courses/);
+    assert.match(read('resources/js/components/learning/CourseResourceList.tsx'), /canRead \? <a href=\{`\/learning\/courses/);
     assert.match(courseComponents, /course\.presentation\.practice_examples/);
     assert.doesNotMatch(courseComponents, /sampleMetrics|sample learner/);
     const controller = read('app/Http/Controllers/Learning/DemoCourseController.php');

@@ -34,7 +34,16 @@ final class CourseDraftReview
 
     public function stats(array $data): array
     {
-        return ['modules' => count($data['outline']), 'lessons' => count($data['lessons']), 'cueCards' => array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $data['lessons'])), 'questions' => array_sum(array_map(fn ($lesson) => count($lesson['knowledge_checks'] ?? []), $data['lessons']))];
+        return [
+            'modules' => count($data['outline']),
+            'lessons' => count($data['lessons']),
+            'practiceScenarios' => count(array_filter(array_column($data['lessons'], 'practice_scenario'))),
+            'readingSections' => array_sum(array_map(fn ($lesson) => count($lesson['reading_sections'] ?? []), $data['lessons'])),
+            'takeaways' => array_sum(array_map(fn ($lesson) => count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application'])))), $data['lessons'])),
+            'cueCards' => array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $data['lessons'])),
+            'questions' => array_sum(array_map(fn ($lesson) => count($lesson['knowledge_checks'] ?? []), $data['lessons'])),
+            'references' => array_sum(array_map(fn ($lesson) => (isset($lesson['reference_citations']) ? count($lesson['reference_citations']) : (empty($lesson['references']) ? 0 : 1)) + count($lesson['reference_links'] ?? []), $data['lessons'])),
+        ];
     }
 
     public function verify(LearningCourse $course, array $data): void
@@ -68,7 +77,23 @@ final class CourseDraftReview
     {
         $this->verifyVideo($data);
         $data['is_published'] = false;
-        [$data, $attachments] = $this->authoring->prepare($data, $course->lessons ?? []);
+        [$data, $attachments] = $this->authoring->prepare($data, $course->lessons ?? [], true);
+        $previousLessons = collect($course->lessons ?? [])->keyBy('uid');
+        $removed = $previousLessons->keys()->diff(array_column($data['lessons'], 'uid'))->filter()->values()->all();
+        if ($removed && $course->resources()->whereIn('lesson_uid', $removed)->where('kind', 'file')->exists()) {
+            throw ValidationException::withMessages(['lessons' => 'Move uploaded lesson documents before removing the lesson.']);
+        }
+        // Retain uploaded files and unpublished questions when the module or lesson is renamed.
+        foreach ($data['lessons'] as $lesson) {
+            $previous = $previousLessons->get($lesson['uid']);
+            if (! $previous || empty($lesson['module_id'])) continue;
+            if (($previous['section_title'] ?? null) !== $lesson['section_title'] || ($previous['topic_title'] ?? null) !== $lesson['topic_title']) {
+                $course->questions()->where('lesson_uid', $lesson['uid'])->update(['section_title' => $lesson['section_title'], 'topic_title' => $lesson['topic_title']]);
+            }
+            if (($previous['section_title'] ?? null) !== $lesson['section_title']) {
+                $course->resources()->where('lesson_uid', $lesson['uid'])->update(['section_title' => $lesson['section_title']]);
+            }
+        }
         // Imported draft content has no learner history. Preserve existing row IDs where possible;
         // archive removed items instead of deleting records. Never touch document attachments.
         $questions = $course->questions()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->where('is_published', true)->orderBy('id')->get()->groupBy('lesson_uid');

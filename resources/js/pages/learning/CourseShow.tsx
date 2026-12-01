@@ -135,13 +135,13 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
                 <div className="pm-course-detail-grid">
                     <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting || recommending} onSave={toggleSave} recommended={recommended} recommendCount={recommendCount} recommendationBusy={saving || submitting || recommending} onRecommend={toggleRecommendation} recommendError={recommendError} recommendGuestHref={isMember || isAdmin ? undefined : isAuthenticated ? '/join/step/2' : '/login'} onShare={share} shareStatus={shareStatus} shareLink={shareLink} saveError={saveError} />
                     <div className="pm-course-detail-main">
-                        <CourseDetailTabs onChange={jump} active={activeSection} />
+                        <CourseDetailTabs onChange={jump} active={activeSection === 'resources' && !(canRead && resources.length) ? 'overview' : activeSection} showResources={canRead && resources.length > 0} />
                         <CourseDetailOverview course={course} />
                         <CourseDetailCurriculum course={course} canRead={canRead} lessonRoot={root} />
-                        <CourseDetailPracticePanel course={course} practice={practice} canRead={canRead} />
+                        <CourseDetailPracticePanel course={course} practice={practice} canRead={canRead} lessonRoot={root} />
                         <CourseDetailExtraPanel active="reviews" course={course} practice={practice} reviews={reviews} ownReview={ownReview} canRead={canRead} />
                         <CourseDetailExtraPanel active="questions" course={course} practice={practice} />
-                        <CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead} lessonRoot={root} />
+                        {canRead && resources.length > 0 && <CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead} />}
                     </div>
                     <aside className="pm-course-detail-aside" aria-label="Course enrollment and provider">
                         <CourseAccessCard course={course} practice={practice} resources={resources} isMember={isMember} isAuthenticated={isAuthenticated} isAdmin={isAdmin}

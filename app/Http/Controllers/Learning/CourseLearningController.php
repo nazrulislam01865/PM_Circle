@@ -64,7 +64,7 @@ final class CourseLearningController extends Controller
             return Inertia::render('learning/Lesson', [
                 'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
                 'lesson' => ['title' => $current['title'], 'position' => $lesson, 'completed' => false, 'body' => '', 'key' => ''],
-                'progress' => $progress->summary($lessons, collect()), 'notes' => '', 'question' => null, 'questions' => [], 'resources' => [],
+                'progress' => $progress->summary($lessons, collect(), false), 'notes' => '', 'question' => null, 'questions' => [], 'resources' => [],
                 'canRead' => false,
             ]);
         }
@@ -76,6 +76,10 @@ final class CourseLearningController extends Controller
             'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url,
         ])->all();
         $resources = LearningCourseResource::query()->where('course_id', $record->id)->where('is_published', true)
+            ->where(function ($query) {
+                $query->where(fn ($link) => $link->where('kind', 'link')->whereNotNull('url')->where('url', '<>', ''))
+                    ->orWhere(fn ($file) => $file->where('kind', 'file')->whereNotNull('file_path')->where('file_path', '<>', ''));
+            })
             ->where(function ($query) use ($current): void {
                 $query->where(function ($section) use ($current): void {
                     $section->whereNull('lesson_uid')->where('section_title', $current['section_title'] ?? $current['title']);

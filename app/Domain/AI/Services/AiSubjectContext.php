@@ -115,9 +115,12 @@ final class AiSubjectContext
                     'estimated_input_chars' => $feature === 'resume_analyze' ? 18000 : 5000,
                     'section' => mb_substr($section, 0, 60)], 'message' => $message];
         }
-        if ($feature === 'ask_ai') {
+        if (in_array($feature, ['ask_ai', AiFeatureCatalog::LESSON_ASSISTANT], true)) {
             if (mb_strlen(trim((string) $message)) < 2) {
                 throw new AiFailure('MESSAGE_REQUIRED', 422);
+            }
+            if ($feature === AiFeatureCatalog::LESSON_ASSISTANT || isset($subject['course_slug']) || isset($subject['lesson_key'])) {
+                return app(LessonAiContext::class)->resolve($user, $subject, (string) $message);
             }
             return ['subject_type' => null, 'subject_id' => null, 'context' => [], 'message' => $message];
         }

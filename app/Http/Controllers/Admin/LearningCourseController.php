@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveLearningCourseRequest;
 use App\Models\LearningCourse;
+use App\Models\LearningCourseQuestion;
+use App\Models\LearningCourseResource;
 use App\Services\Learning\CourseAuthoring;
+use App\Services\Learning\CourseSlugAllocator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use App\Support\Admin\CourseMasterData;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -70,10 +74,12 @@ final class LearningCourseController extends Controller
         ]);
     }
 
-    public function edit(LearningCourse $course): Response
+    public function edit(Request $request, LearningCourse $course): Response
     {
         return Inertia::render('admin/LearningCourseEditor', [
-            'dropdowns' => CourseMasterData::options([
+            'lessonContent' => fn () => $request->has('tab') ? $this->editorContentData($request, $course) : null,
+            'editorSection' => $request->query('editor_section'),
+            'dropdowns' => fn () => CourseMasterData::options([
                 'course_category' => $course->category,
                 'course_level' => $course->level,
                 'course_access' => $course->access_tier,
@@ -96,12 +102,65 @@ final class LearningCourseController extends Controller
         ]);
     }
 
-    public function store(SaveLearningCourseRequest $request, CourseAuthoring $authoring): RedirectResponse
+    private function editorContentData(Request $request, LearningCourse $course): array
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:120'],
+            'section' => ['nullable', 'string', 'max:200'],
+            'type' => ['nullable', Rule::in(['all', 'question', 'scenario'])],
+            'lesson' => ['nullable', 'uuid'],
+            'tab' => ['nullable', Rule::in(['questions', 'resources'])],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $section = $filters['section'] ?? '';
+        $type = $filters['type'] ?? 'all';
+        $query = LearningCourseQuestion::query()->where('course_id', $course->id);
+        if ($search !== '') {
+            $query->where(fn ($q) => $q->whereRaw('LOWER(code) LIKE ?', ['%'.mb_strtolower($search).'%'])
+                ->orWhereRaw('LOWER(prompt) LIKE ?', ['%'.mb_strtolower($search).'%']));
+        }
+        if ($section !== '') {
+            $query->where('section_title', $section);
+        }
+        if ($type !== 'all') {
+            $query->where('kind', $type);
+        }
+        $lessonFilter = $filters['lesson'] ?? null;
+        if ($lessonFilter && ! collect($course->lessons ?? [])->contains('uid', $lessonFilter)) {
+            abort(404);
+        }
+        $query->when($lessonFilter, fn ($q) => $q->where('lesson_uid', $lessonFilter));
+        $tab = $filters['tab'] ?? 'questions';
+        $empty = ['data' => [], 'links' => [], 'total' => 0, 'from' => null, 'to' => null];
+        $questions = $tab === 'questions' ? $query->orderBy('id', $lessonFilter ? 'asc' : 'desc')->paginate(15, [
+            'id', 'code', 'section_title', 'topic_title', 'kind', 'difficulty', 'prompt',
+            'options', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order', 'is_published', 'lesson_uid', 'scenario_text', 'scenario_video_url',
+        ], 'page')->withQueryString() : $empty;
+        $resources = $tab === 'resources' ? LearningCourseResource::query()->where('course_id', $course->id)
+            ->when($lessonFilter, fn ($query) => $query->where('lesson_uid', $lessonFilter))
+            ->orderBy('id', $lessonFilter ? 'asc' : 'desc')->paginate(15, [
+                'id', 'title', 'section_title', 'lesson_uid', 'description', 'kind', 'url',
+                'original_name', 'is_published',
+            ], 'resources_page')->withQueryString() : $empty;
+        return [
+            'questions' => $questions,
+            'resources' => $resources,
+            'filters' => ['search' => $search, 'section' => $section, 'type' => $type],
+            'initialTab' => $tab,
+            'initialLesson' => $lessonFilter,
+        ];
+    }
+
+    public function store(SaveLearningCourseRequest $request, CourseAuthoring $authoring, CourseSlugAllocator $slugs): RedirectResponse
     {
         [$data, $attachments] = $authoring->prepare($request->safe()->except('cover_image'));
         $slug = Str::slug($data['title']);
-        if ($slug === '' || strlen($slug) > 100 || LearningCourse::withTrashed()->where('slug', $slug)->exists()) {
-            throw ValidationException::withMessages(['title' => 'Choose a different course title to create a unique link.']);
+        if ($slug === '' || strlen($slug) > 100) {
+            throw ValidationException::withMessages(['title' => 'Choose a title that produces a valid course link.']);
+        }
+        $slug = $slugs->available([$slug])[$slug];
+        if ($slug === null) {
+            throw ValidationException::withMessages(['title' => 'A published or draft course with this link already exists. Edit or delete the existing course first.']);
         }
 
         $cover = $request->file('cover_image')?->store('learning/course-covers', 'public');
@@ -124,7 +183,7 @@ final class LearningCourseController extends Controller
             throw $exception;
         }
 
-        return redirect()->route('admin.learning-courses.content', $course)->with('status', 'Course created. Review your questions and resources here.');
+        return redirect()->route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => 'course-lessons'])->with('status', 'Course created. You can now manage lesson questions and resources.');
     }
 
     public function update(SaveLearningCourseRequest $request, LearningCourse $course, CourseAuthoring $authoring): RedirectResponse
@@ -154,7 +213,7 @@ final class LearningCourseController extends Controller
             Storage::disk('public')->delete($previousCover);
         }
 
-        return redirect()->route('admin.learning-courses.content', $course)->with('status', 'Course updated successfully.');
+        return redirect()->route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => in_array($request->query('editor_section'), ['course-info', 'course-details', 'course-objectives', 'course-outline', 'course-lessons', 'course-provider', 'course-faq', 'course-practice_examples', 'course-practice-settings', 'course-publication'], true) ? $request->query('editor_section') : 'course-info'])->with('status', 'Course updated successfully.');
     }
 
     private function ensureContentReferences(LearningCourse $course, array $data): void
@@ -164,14 +223,15 @@ final class LearningCourseController extends Controller
         if ($removedIds && ($course->resources()->whereIn('lesson_uid', $removedIds)->exists() || $course->questions()->whereIn('lesson_uid', $removedIds)->exists())) {
             throw ValidationException::withMessages(['lessons' => 'Move attached documents and questions before removing this lesson.']);
         }
+        $moduleMode = collect($data['outline'])->every(fn ($module) => ! empty($module['module_id']));
         $oldOutline = collect($course->outline ?? [])->keyBy('title');
         $newOutline = collect($data['outline'])->keyBy('title');
         foreach ($oldOutline as $title => $section) {
-            if (! $newOutline->has($title) && ($course->questions()->where('section_title', $title)->exists() || $course->resources()->where('section_title', $title)->exists())) {
+            if (! $newOutline->has($title) && ($course->questions()->where('section_title', $title)->when($moduleMode, fn ($query) => $query->whereNull('lesson_uid'))->exists() || $course->resources()->where('section_title', $title)->when($moduleMode, fn ($query) => $query->whereNull('lesson_uid'))->exists())) {
                 throw ValidationException::withMessages(['outline' => 'Move questions and resources from the removed or renamed section before saving.']);
             }
             $removedTopics = array_diff($section['topics'] ?? [], $newOutline->get($title)['topics'] ?? []);
-            if ($removedTopics && $course->questions()->where('section_title', $title)->whereIn('topic_title', $removedTopics)->exists()) {
+            if ($removedTopics && $course->questions()->where('section_title', $title)->whereIn('topic_title', $removedTopics)->when($moduleMode, fn ($query) => $query->whereNull('lesson_uid'))->exists()) {
                 throw ValidationException::withMessages(['outline' => 'Move practice questions to another topic before removing or renaming this topic.']);
             }
         }
@@ -182,8 +242,15 @@ final class LearningCourseController extends Controller
             if ($previous && count($previous['reading_sections'] ?? []) > count($lesson['reading_sections'] ?? []) && $course->questions()->where('lesson_uid', $lesson['uid'])->where('revisit_section_order', '>', count($lesson['reading_sections'] ?? []))->exists()) {
                 throw ValidationException::withMessages(['lessons' => 'Reassign knowledge-check revisit links before removing reading sections.']);
             }
-            if ($previous && (($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null) || ($previous['topic_title'] ?? null) !== ($lesson['topic_title'] ?? null)) && $course->questions()->where('lesson_uid', $lesson['uid'])->exists()) {
-                throw ValidationException::withMessages(['lessons' => 'Reassign lesson questions before changing this lesson’s section or topic.']);
+            if ($previous && (($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null) || ($previous['topic_title'] ?? null) !== ($lesson['topic_title'] ?? null))) {
+                if ($moduleMode) {
+                    // The lesson UUID is the attachment identity. Only update its legacy display labels.
+                    $course->questions()->where('lesson_uid', $lesson['uid'])->update([
+                        'section_title' => $lesson['section_title'], 'topic_title' => $lesson['topic_title'],
+                    ]);
+                } elseif ($course->questions()->where('lesson_uid', $lesson['uid'])->exists()) {
+                    throw ValidationException::withMessages(['lessons' => 'Reassign lesson questions before changing this lesson’s section or topic.']);
+                }
             }
             if ($previous && ($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null)
                 && ! empty($lesson['section_title'])) {

@@ -29,7 +29,7 @@ export function SiteHeader({ active, actions, brandHref, joinLabel, authenticate
         const header = <div className="pm-member-exam-navigation pm-member-exam-compact">
             {label && <HomeOfferBar discountLabel={label}/>}
             <DashboardSidebar dashboard={memberShell} open={navigationOpen} close={() => setNavigationOpen(false)} collapsed={false} onToggle={() => setNavigationOpen(value => !value)}/>
-            <MemberCompactHeader dashboard={memberShell} onOpenNavigation={() => setNavigationOpen(true)}/>
+            <MemberCompactHeader dashboard={memberShell} onOpenNavigation={() => setNavigationOpen(true)} showSlider={false}/>
         </div>;
         return <NotificationCenterProvider>{label ? <RewardOfferProvider discountLabel={label} isMember>{header}</RewardOfferProvider> : header}</NotificationCenterProvider>;
     }

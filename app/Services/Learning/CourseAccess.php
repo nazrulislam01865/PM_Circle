@@ -11,7 +11,11 @@ final class CourseAccess
 {
     public function canRead(Request $request, LearningCourse $course, CurrentMemberPlan $plans): bool
     {
-        $user = $request->user();
+        return $this->canReadMember($request->user(), $course, $plans);
+    }
+
+    public function canReadMember(?\App\Models\User $user, LearningCourse $course, CurrentMemberPlan $plans): bool
+    {
         if (! $course->is_published || $course->access_tier === null || ! $user || $user->is_admin || $user->status !== 'active' || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()) {
             return false;
         }

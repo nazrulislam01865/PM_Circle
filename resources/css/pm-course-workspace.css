@@ -109,7 +109,7 @@
 
 /* Lesson workspace: existing member shell, shared panels and design tokens. */
 .pm-lesson-workspace { display: grid; gap: var(--pm-guide-card-gap); min-width: 0; }
-.pm-lesson-workspace .pm-lesson-layout { grid-template-columns: minmax(0, 3.65fr) minmax(12rem, 1fr); }
+.pm-lesson-workspace .pm-lesson-layout { grid-template-columns: minmax(0, 1fr) minmax(18rem, 28%); }
 .pm-lesson-workspace .pm-lesson-main, .pm-lesson-right-rail, .pm-lesson-tab-content { display: grid; gap: var(--pm-guide-card-gap); min-width: 0; align-content: start; }
 .pm-lesson-workspace .pm-lesson-main .pm-course-workspace-panel { gap: var(--pm-guide-card-gap); }
 .pm-lesson-workspace .pm-lesson-main h2 { font: var(--pm-guide-weight-h2) var(--pm-guide-rail-h2)/var(--pm-guide-line-h2) var(--pm-guide-font); }
@@ -320,3 +320,64 @@
 .pm-lesson-formatted-text :is(ul,ol){margin:0;padding-inline-start:var(--s5)}
 .pm-lesson-formatted-text ul{list-style:disc}
 .pm-lesson-formatted-text ol{list-style:decimal}
+
+/* Shared resource rows must also fit the narrower lesson workspace. */
+.pm-lesson-workspace .pm-course-resource-item{flex-wrap:wrap}
+.pm-lesson-workspace .pm-course-resource-item>div{flex:1 1 12rem;overflow-wrap:anywhere}
+@media(max-width:42rem){.pm-lesson-workspace .pm-course-resource-item{align-items:stretch;flex-direction:column}.pm-lesson-workspace .pm-course-resource-item>div{flex:auto}}
+
+/* Hierarchical course rail: current module blue, completed modules permanently green while their lessons remain complete. */
+.pm-lesson-workspace .pm-lesson-layout > .pm-lesson-right-rail { align-self: start; position: sticky; top: calc(var(--header-height) + var(--pm-member-offer-top, 0px) + var(--s4)); }
+.pm-lesson-module-outline, .pm-lesson-module-list, .pm-lesson-module-readings { display: grid; gap: var(--s2); min-width: 0; list-style: none; margin: 0; padding: 0; }
+.pm-lesson-module { border: 1px solid var(--pm-guide-line); border-radius: var(--radius-control); min-width: 0; overflow-wrap: anywhere; }
+.pm-lesson-module.is-current { border-color: var(--pm-guide-hover-border); }
+.pm-lesson-module.is-completed { border-color: var(--pm-guide-editorial-success-border); }
+.pm-lesson-module-toggle { display: flex; align-items: flex-start; gap: var(--s2); width: 100%; min-height: var(--pm-guide-button-height); padding: var(--s2); text-align: left; color: var(--pm-guide-ink); border-radius: var(--radius-control); }
+.pm-lesson-module-toggle > span, .pm-lesson-module-lesson-row a { display: grid; flex: 1; min-width: 0; gap: var(--s1); }
+.pm-lesson-module-toggle strong { font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-body) var(--pm-guide-font); }
+.pm-lesson-module-toggle small, .pm-lesson-module-lesson-row small { font: var(--regular) var(--pm-guide-text-meta)/var(--pm-guide-line-body) var(--pm-guide-font); color: var(--pm-guide-muted); }
+.pm-lesson-module.is-current > .pm-lesson-module-toggle { color: var(--pm-guide-blue); background: var(--pm-guide-pale); }
+.pm-lesson-module.is-completed > .pm-lesson-module-toggle { background: var(--pm-guide-green-bg); color: var(--pm-guide-green); }
+.pm-lesson-module.is-completed > .pm-lesson-module-toggle small, .pm-lesson-module-lesson.is-completed small { color: var(--pm-guide-green); }
+.pm-lesson-module-list { padding: var(--s2); }
+.pm-lesson-module-lesson { min-width: 0; border-radius: var(--radius-control); }
+.pm-lesson-module-lesson-row { display: flex; align-items: flex-start; gap: var(--s1); padding: var(--s1); min-width: 0; border-radius: var(--radius-control); }
+.pm-lesson-module-lesson.is-current > .pm-lesson-module-lesson-row { background: var(--pm-guide-pale); color: var(--pm-guide-blue); }
+.pm-lesson-module-lesson.is-completed > .pm-lesson-module-lesson-row { background: var(--pm-guide-green-bg); color: var(--pm-guide-green); }
+.pm-lesson-module-lesson-row a { font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-body) var(--pm-guide-font); color: inherit; text-decoration: none; padding-block: var(--s1); }
+.pm-lesson-module-expand { display: grid; place-items: center; flex: none; min-height: var(--pm-guide-button-height); width: var(--s7); }
+.pm-lesson-module-outline svg { flex: none; width: var(--s4); height: var(--s4); }
+.pm-lesson-module-readings { gap: 0; margin-inline-start: var(--s4); padding-inline-start: var(--s2); border-inline-start: 1px solid var(--pm-guide-line); }
+.pm-lesson-module-readings :is(a,button) { display: flex; gap: var(--s2); align-items: flex-start; min-height: var(--pm-guide-button-height); width: 100%; padding-block: var(--s2); text-align: left; color: var(--pm-guide-body-color); font: var(--regular) var(--pm-guide-text-meta)/var(--pm-guide-line-body) var(--pm-guide-font); text-decoration: none; overflow-wrap: anywhere; }
+.pm-lesson-module-outline :is(a,button):hover { color: var(--pm-guide-blue); }
+.pm-lesson-practice-answer { border-top: 1px solid var(--pm-guide-line); padding-top: var(--s2); }
+.pm-lesson-practice-answer summary { color: var(--pm-guide-blue); }
+#lesson-practice-scenario { scroll-margin-top: calc(var(--header-height) + var(--pm-member-offer-top, 0px) + var(--s4)); }
+.pm-lesson-module-readings span, .pm-lesson-module-lesson-row a span { min-width: 0; overflow-wrap: anywhere; }
+.pm-lesson-module-outline :is(a,button):focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: 2px; }
+
+
+/* Lesson AI: shared course card and controls, compact prototype conversation. */
+.pm-lesson-ai-host[hidden] { display: none !important; }
+.pm-lesson-ai-host, .pm-lesson-ai-heading, .pm-lesson-ai-messages { min-width: 0; }
+.pm-lesson-ai-heading { display: grid; gap: var(--s1); }
+.pm-lesson-ai-prompts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pm-lesson-ai-messages { display: grid; gap: var(--s3); }
+.pm-lesson-ai-messages:empty { display: none; }
+.pm-lesson-ai-turn { display: grid; gap: var(--s1); justify-items: start; min-width: 0; }
+.pm-lesson-ai-turn.is-user { justify-items: end; }
+.pm-lesson-ai-bubble { max-width: min(100%, 85%); padding: var(--s2) var(--s3); border-radius: var(--radius-control); background: var(--pm-guide-soft); color: var(--pm-guide-body-color); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-lesson-ai-turn.is-user .pm-lesson-ai-bubble { background: var(--pm-guide-pale); }
+.pm-lesson-ai-reference { background: transparent; border: 0; color: var(--pm-guide-muted); text-align: start; padding: 0; cursor: pointer; font: var(--regular) var(--pm-guide-text-meta)/var(--pm-guide-line-body) var(--pm-guide-font); overflow-wrap: anywhere; }
+.pm-lesson-ai-reference:hover { color: var(--pm-guide-blue); text-decoration: underline; }
+.pm-lesson-ai-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); align-items: stretch; min-width: 0; }
+.pm-lesson-ai-form .pm-guide-control { min-width: 0; width: 100%; }
+.pm-lesson-workspace .pm-lesson-ai-form .pm-guide-button { flex: none; }
+.pm-lesson-workspace .pm-lesson-tabbar.pm-feed-scope-tabs { flex-wrap: wrap; overflow-x: visible; gap: var(--s2); }
+.pm-lesson-workspace .pm-lesson-tabbar .pm-feed-scope-tab { flex: 0 1 auto; min-width: 0; }
+/* A worked example uses only the approved pale background, no left stripe or shadow. */
+.pm-lesson-reading-text .pm-lesson-worked-example { display: block; background: var(--pm-guide-pale); border-radius: var(--radius-control); padding: var(--s3); border: 0; box-shadow: none; overflow-wrap: anywhere; }
+@container course-workspace (max-width: 31rem) {
+    .pm-lesson-ai-bubble { max-width: 100%; }
+    .pm-lesson-ai-prompts .pm-guide-button { flex: 1 1 auto; }
+}

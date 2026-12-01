@@ -8,77 +8,23 @@ use App\Http\Requests\Admin\SaveLearningCourseResourceRequest;
 use App\Models\LearningCourse;
 use App\Models\LearningCourseQuestion;
 use App\Models\LearningCourseResource;
-use App\Support\Admin\CourseMasterData;
 use App\Services\Learning\CourseQuestionImporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
-use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
 
 final class LearningCourseContentController extends Controller
 {
-    public function index(Request $request, LearningCourse $course): Response
+    /** Old bookmarks remain valid; the editor is the only management screen. */
+    public function index(Request $request, LearningCourse $course): RedirectResponse
     {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:120'],
-            'section' => ['nullable', 'string', 'max:200'],
-            'type' => ['nullable', Rule::in(['all', 'question', 'scenario'])],
-            'lesson' => ['nullable', 'uuid'],
-            'tab' => ['nullable', Rule::in(['questions', 'resources'])],
-        ]);
-        $search = trim($filters['search'] ?? '');
-        $section = $filters['section'] ?? '';
-        $type = $filters['type'] ?? 'all';
-        $query = LearningCourseQuestion::query()->where('course_id', $course->id);
-        if ($search !== '') {
-            $query->where(fn ($q) => $q->whereRaw('LOWER(code) LIKE ?', ['%'.mb_strtolower($search).'%'])
-                ->orWhereRaw('LOWER(prompt) LIKE ?', ['%'.mb_strtolower($search).'%']));
-        }
-        if ($section !== '') {
-            $query->where('section_title', $section);
-        }
-        if ($type !== 'all') {
-            $query->where('kind', $type);
-        }
-        $lessonFilter = $filters['lesson'] ?? null;
-        if ($lessonFilter && ! collect($course->lessons ?? [])->contains('uid', $lessonFilter)) {
-            abort(404);
-        }
-        $query->when($lessonFilter, fn ($q) => $q->where('lesson_uid', $lessonFilter));
-        $questions = $query->orderByDesc('id')->paginate(15, [
-            'id', 'code', 'section_title', 'topic_title', 'kind', 'difficulty', 'prompt',
-            'options', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order', 'is_published', 'lesson_uid', 'scenario_text', 'scenario_video_url',
-        ], 'page')->withQueryString();
-        $resources = LearningCourseResource::query()->where('course_id', $course->id)
-            ->when($lessonFilter, fn ($query) => $query->where('lesson_uid', $lessonFilter))
-            ->orderByDesc('id')->paginate(15, [
-                'id', 'title', 'section_title', 'lesson_uid', 'description', 'kind', 'url',
-                'original_name', 'is_published',
-            ], 'resources_page')->withQueryString();
-        $counts = LearningCourseQuestion::query()->where('course_id', $course->id)
-            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_published THEN 1 ELSE 0 END) AS published')
-            ->first();
-
-        return Inertia::render('admin/LearningCourseContent', [
-            'course' => [
-                'id' => $course->id, 'slug' => $course->slug, 'title' => $course->title,
-                'outline' => $course->outline ?? [], 'lessons' => collect($course->lessons ?? [])->map(fn ($lesson) => [...collect($lesson)->only(['uid', 'title', 'section_title', 'topic_title'])->all(), 'reading_sections' => array_map(fn ($part) => ['heading' => $part['heading']], $lesson['reading_sections'] ?? [])])->values()->all(), 'practiceEnabled' => $course->practice_enabled,
-                'practiceQuestionCount' => $course->practice_question_count,
-                'practiceDurationMinutes' => $course->practice_duration_minutes,
-            ],
-            'questions' => $questions,
-            'resources' => $resources,
-            'stats' => ['total' => (int) ($counts->total ?? 0), 'published' => (int) ($counts->published ?? 0)],
-            'filters' => ['search' => $search, 'section' => $section, 'type' => $type],
-            'initialTab' => $request->query('tab') === 'resources' ? 'resources' : 'questions',
-            'initialLesson' => $lessonFilter,
-            'dropdowns' => CourseMasterData::options(),
+        return redirect()->route('admin.learning-courses.edit', [
+            'course' => $course, ...$request->only(['tab', 'lesson', 'search', 'section', 'type', 'page', 'resources_page']),
+            'tab' => $request->query('tab', 'questions'),
         ]);
     }
 

@@ -14,7 +14,7 @@ test('three AI screens share Career Trends design tokens and admin controls', ()
 });
 test('PMP settings update only existing tutor enable flags and allowlisted models', () => {
     const controller = read('app/Http/Controllers/Admin/AI/FeatureSettingsController.php');
-    const update = controller.slice(controller.indexOf('public function updatePmp'), controller.indexOf('public function feed'));
+    const update = controller.slice(controller.indexOf('public function updatePmp'), controller.indexOf('public function courseAssistant'));
     assert.match(update, /ai.manage_features/);
     assert.match(update, /lockForUpdate/);
     assert.match(update, /ai_prompt_versions/);

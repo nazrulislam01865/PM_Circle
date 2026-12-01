@@ -34,15 +34,19 @@ final class DemoCourseController extends Controller
                 ->where('is_published', true)->selectRaw('section_title, topic_title, COUNT(*) AS total')
                 ->groupBy('section_title', 'topic_title')->get()->groupBy('section_title')
             : collect();
-        $lessonTitles = collect($record['lessons'])->filter(fn ($lesson) => ! empty($lesson['uid']))->pluck('title', 'uid');
-        $resources = \App\Models\LearningCourseResource::query()->where('course_id', $courseModel->id)
-            ->where('is_published', true)->orderBy('section_title')->orderBy('title')
+        $canRead = $joined && $enrolled && $eligible;
+        $lessonTitles = $canRead ? collect($record['lessons'])->filter(fn ($lesson) => ! empty($lesson['uid']))->pluck('title', 'uid') : collect();
+        $resources = $canRead ? \App\Models\LearningCourseResource::query()->where('course_id', $courseModel->id)
+            ->where('is_published', true)->where(function ($query) {
+                $query->where(fn ($link) => $link->where('kind', 'link')->whereNotNull('url')->where('url', '<>', ''))
+                    ->orWhere(fn ($file) => $file->where('kind', 'file')->whereNotNull('file_path')->where('file_path', '<>', ''));
+            })->orderBy('section_title')->orderBy('title')
             ->get(['id', 'title', 'section_title', 'lesson_uid', 'description', 'kind'])
             ->map(fn ($resource) => [
                 'id' => $resource->id, 'title' => $resource->title,
                 'section' => $resource->section_title, 'lessonTitle' => $resource->lesson_uid ? $lessonTitles->get($resource->lesson_uid) : null, 'description' => $resource->description,
                 'kind' => $resource->kind,
-            ])->all();
+            ])->all() : [];
         $practice = [
             'enabled' => $courseModel->practice_enabled,
             'questionCount' => $courseModel->practice_question_count,
@@ -71,6 +75,7 @@ final class DemoCourseController extends Controller
                     'title' => $lesson['title'],
                     'sectionTitle' => $lesson['section_title'] ?? null, 'topicTitle' => $lesson['topic_title'] ?? null,
                     'hasVideo' => ! empty($lesson['video_url']),
+                    'hasPracticeScenario' => ! empty($lesson['practice_scenario']['question']) && ! empty($lesson['practice_scenario']['answer']),
                     // Server-side gate: no lesson body leaks before enrollment or after a downgrade.
                     'body' => $joined && $enrolled && $eligible ? $lesson['body'] : null,
                 ])->all(),

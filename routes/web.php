@@ -405,6 +405,7 @@ require __DIR__.'/settings.php';
 Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60,1'])
     ->prefix('ai')->name('ai.')->group(function (): void {
         Route::get('/features', [\App\Http\Controllers\AI\AiRequestController::class, 'features'])->name('features');
+        Route::get('/lesson-session', \App\Http\Controllers\AI\LessonAiSessionController::class)->name('lesson-session');
         Route::get('/wallet', [\App\Http\Controllers\AI\AiWalletController::class, 'show'])->name('wallet');
         Route::get('/wallet/ledger', [\App\Http\Controllers\AI\AiWalletController::class, 'ledger'])->name('ledger');
         Route::get('/limits', [\App\Http\Controllers\AI\AiWalletController::class, 'limits'])->name('limits');
@@ -459,6 +460,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/usage', [$management, 'usage'])->name('usage');
         Route::put('/features', [$management, 'saveFeature'])->name('features.save');
         Route::get('/prompts/interview_answer_review', [$management, 'interviewPrompt'])->name('prompts.interview');
+        Route::get('/prompts/lesson_ai_assistant', [$management, 'lessonPrompt'])->name('prompts.lesson');
         Route::post('/prompts', [$management, 'publishPrompt'])->name('prompts.publish');
         Route::post('/model-prices', [$management, 'publishPrice'])->name('model-prices.publish');
         $dashboard = \App\Http\Controllers\Admin\AI\AiUsageDashboardController::class;
@@ -484,10 +486,12 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         $featureSettings = \App\Http\Controllers\Admin\AI\FeatureSettingsController::class;
         Route::get('/pmp-settings', [$featureSettings, 'pmp'])->name('pmp-settings.index');
         Route::put('/pmp-settings', [$featureSettings, 'updatePmp'])->name('pmp-settings.update');
+        Route::get('/course-assistant-settings', [$featureSettings, 'courseAssistant'])->name('course-assistant-settings.index');
+        Route::put('/course-assistant-settings', [$featureSettings, 'updateCourseAssistant'])->name('course-assistant-settings.update');
         Route::post('/feature-connection/{feature}', [$featureSettings, 'connection'])
-            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'pmp-followup', 'resume_analyze', 'resume_rewrite', 'interview_answer_review'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feature-connection');
+            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'pmp-followup', 'resume_analyze', 'resume_rewrite', 'interview_answer_review', 'lesson_ai_assistant'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feature-connection');
         Route::get('/feature-connection/{feature}/{uuid}', [$featureSettings, 'connectionStatus'])
-            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'resume_analyze', 'pmp-followup', 'resume_rewrite', 'interview_answer_review'])->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic-status')->name('feature-connection.status');
+            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'resume_analyze', 'pmp-followup', 'resume_rewrite', 'interview_answer_review', 'lesson_ai_assistant'])->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic-status')->name('feature-connection.status');
         $daily = \App\Http\Controllers\Admin\DailyChallenge\DailyChallengeController::class;
         Route::get('/daily-challenge', [$daily, 'index'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.index');
         $workspaceDaily = \App\Http\Controllers\Admin\DailyChallenge\WorkspaceController::class;

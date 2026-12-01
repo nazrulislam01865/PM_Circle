@@ -1,0 +1,129 @@
+<?php
+
+namespace Tests\Feature\AI;
+
+use App\Domain\AI\Contracts\AiProvider;
+use App\Domain\AI\Services\AiCreditService;
+use App\Domain\AI\Services\AiExecutionService;
+use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\LessonAiContext;
+use App\Models\LearningCourse;
+use App\Models\User;
+use App\Services\Learning\CourseLessonProgress;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class LessonAiAssistantTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $member;
+    private LearningCourse $course;
+    private array $subject;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Queue::fake();
+        config()->set('pm-ai.enabled', true);
+        config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
+        config()->set('pm-ai.api_key', 'test-never-sent');
+        config()->set('pm-ai.global_daily_budget_usd', 10);
+        config()->set('pm-ai.hard_chat_daily', 100);
+        config()->set('pm-ai.hard_chat_cycle', 100);
+        config()->set('pm-ai.hard_chat_conversation', 20);
+        config()->set('pm-ai.hard_chat_concurrent', 3);
+        $this->member = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $plan = DB::table('plans')->insertGetId(['code' => 'plus', 'name' => 'Plus', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $price = DB::table('plan_prices')->insertGetId(['plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT', 'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $this->member->id, 'plan_price_id' => $price, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(29), 'created_at' => now(), 'updated_at' => now()]);
+        $this->course = LearningCourse::query()->create([
+            'slug' => 'lesson-ai-test', 'title' => 'Course', 'summary' => 'Summary', 'overview' => 'Overview', 'category' => 'Project Management', 'level' => 'Beginner', 'minutes' => 30, 'thumbnail' => 1, 'access_tier' => 'free', 'is_published' => true,
+            'objectives' => ['Learn planning'], 'outline' => [['title' => 'Introduction', 'topics' => ['Planning', 'Delivery']]],
+            'lessons' => [
+                ['uid' => (string) Str::uuid(), 'title' => 'Planning', 'body' => "Worked example\nInspect feedback before ordering reports.", 'reading_sections' => [['heading' => 'Worked example', 'body' => 'Inspect feedback before ordering reports.']]],
+                ['uid' => (string) Str::uuid(), 'title' => 'Delivery', 'body' => 'Other lesson content.'],
+            ],
+        ]);
+        DB::table('learning_demo_course_enrollments')->insert(['user_id' => $this->member->id, 'course_slug' => $this->course->slug, 'created_at' => now(), 'updated_at' => now()]);
+        $this->subject = ['course_slug' => $this->course->slug, 'lesson_key' => app(CourseLessonProgress::class)->lessons($this->course)[0]['key']];
+        DB::table('ai_features')->where('code', AiFeatureCatalog::LESSON_ASSISTANT)->update(['enabled' => true, 'credit_tariff' => 2, 'max_output_tokens' => 500]);
+        DB::table('ai_model_prices')->insert(['model' => 'gpt-5-nano', 'effective_from' => now()->subDay(), 'input_usd_per_m' => '0.40', 'cached_input_usd_per_m' => '0.10', 'output_usd_per_m' => '1.60', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_chat_limit_policies')->insert(['version' => 1, 'plan_code' => 'plus', 'feature_scope' => 'feature:ask_ai', 'max_daily' => 5, 'max_cycle' => 40, 'max_per_conversation' => 10, 'max_concurrent' => 3, 'enabled' => true, 'active_from_utc' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
+        app(AiCreditService::class)->grant($this->member->id, 'test', 'lesson-test-grant', 10, now()->addWeek());
+    }
+
+    private function sessionUrl(?array $subject = null): string
+    {
+        return '/ai/lesson-session?'.http_build_query($subject ?? $this->subject);
+    }
+
+    private function input(): array
+    {
+        return ['client_request_key' => (string) Str::uuid(), 'feature' => AiFeatureCatalog::LESSON_ASSISTANT, 'subject' => [...$this->subject, 'language' => 'bn'], 'message' => 'Explain in simple Bangla', 'accepted_max_credits' => 2];
+    }
+
+    public function test_session_requires_enrollment_and_valid_lesson_identity(): void
+    {
+        $other = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $this->actingAs($other)->getJson($this->sessionUrl())->assertNotFound();
+        $this->actingAs($this->member)->getJson($this->sessionUrl([...$this->subject, 'lesson_key' => str_repeat('a', 64)]))->assertNotFound();
+        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('credits', 2)->assertJsonPath('conversation_id', null);
+        $this->assertDatabaseCount('ai_conversations', 0);
+    }
+
+    public function test_idempotent_request_saved_history_and_cross_lesson_isolation(): void
+    {
+        $this->actingAs($this->member);
+        $input = $this->input();
+        $receipt = $this->postJson('/ai/requests', $input)->assertAccepted()->json();
+        $this->postJson('/ai/requests', $input)->assertAccepted()->assertJsonPath('request_id', $receipt['request_id']);
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('pending.request_id', $receipt['request_id']);
+        $this->postJson('/ai/requests', [...$this->input(), 'conversation_id' => $receipt['conversation_id']])->assertConflict()->assertJsonPath('code', 'CONVERSATION_BUSY');
+        $otherSubject = [...$this->subject, 'lesson_key' => app(CourseLessonProgress::class)->lessons($this->course)[1]['key']];
+        $this->postJson('/ai/requests', [...$this->input(), 'subject' => $otherSubject, 'conversation_id' => $receipt['conversation_id']])->assertNotFound();
+        $this->postJson('/ai/requests', [...$this->input(), 'subject' => [], 'conversation_id' => $receipt['conversation_id']])->assertUnprocessable();
+        $context = app(LessonAiContext::class)->resolve($this->member, $input['subject'], $input['message']);
+        $this->assertSame(50, strlen($context['subject_type']));
+        $this->assertSame('bn', $context['context']['requested_language']);
+        $this->assertStringNotContainsString('Other lesson content', json_encode($context));
+        $this->app->instance(AiProvider::class, new class implements AiProvider {
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                return ['id' => 'lesson-test-reply', 'model' => $model, 'result' => ['answer' => 'Feedback helps prioritise.', 'nextStep' => 'Worked example'], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+            }
+        });
+        app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
+        $this->getJson('/ai/requests/'.$receipt['request_id'])->assertOk()->assertJsonPath('status', 'completed')->assertJsonPath('credits_charged', 2);
+        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('messages.0.text', $input['message'])->assertJsonPath('messages.1.text', 'Feedback helps prioritise.')->assertJsonPath('pending', null);
+        $this->getJson($this->sessionUrl($otherSubject))->assertOk()->assertJsonPath('messages', []);
+    }
+
+    public function test_dedicated_configuration_and_legacy_client_cannot_bypass_disabled_feature(): void
+    {
+        $this->actingAs($this->member);
+        DB::table('ai_features')->where('code', AiFeatureCatalog::LESSON_ASSISTANT)->update(['enabled' => false]);
+        $this->getJson($this->sessionUrl())->assertStatus(503)->assertJsonPath('code', 'FEATURE_DISABLED');
+        $this->postJson('/ai/requests', [...$this->input(), 'feature' => 'ask_ai'])->assertStatus(503)->assertJsonPath('code', 'FEATURE_DISABLED');
+        $this->assertDatabaseCount('ai_requests', 0);
+        DB::table('ai_features')->where('code', AiFeatureCatalog::LESSON_ASSISTANT)->update(['enabled' => true]);
+        $receipt = $this->postJson('/ai/requests', [...$this->input(), 'feature' => 'ask_ai'])->assertAccepted()->json();
+        $this->assertDatabaseHas('ai_requests', ['request_uuid' => $receipt['request_id'], 'feature_code' => AiFeatureCatalog::LESSON_ASSISTANT]);
+        $this->assertDatabaseHas('ai_conversations', ['id' => $receipt['conversation_id'], 'feature_scope' => 'feature:ask_ai']);
+    }
+
+    public function test_worker_rechecks_enrollment_before_provider_call(): void
+    {
+        $this->actingAs($this->member);
+        $receipt = $this->postJson('/ai/requests', $this->input())->assertAccepted()->json();
+        DB::table('learning_demo_course_enrollments')->where('user_id', $this->member->id)->delete();
+        $this->mock(AiProvider::class, fn ($mock) => $mock->shouldNotReceive('generate'));
+        app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
+        $this->getJson('/ai/requests/'.$receipt['request_id'])->assertOk()->assertJsonPath('status', 'failed')->assertJsonPath('credits_charged', 0);
+        $this->getJson($this->sessionUrl())->assertNotFound();
+    }
+}

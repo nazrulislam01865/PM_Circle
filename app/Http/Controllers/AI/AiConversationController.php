@@ -49,6 +49,7 @@ final class AiConversationController extends Controller
             $input['subject'] = ['attempt_id' => $context->attempt_id, 'question_id' => $context->question_id];
             $input['feature'] = 'pmp_followup';
         } elseif ($conv->feature_scope === 'feature:ask_ai') {
+            abort_if(\App\Domain\AI\Services\LessonAiContext::isLesson($conv->subject_type), 404);
             $input['feature'] = 'ask_ai';
             $input['subject'] = [];
         } else {

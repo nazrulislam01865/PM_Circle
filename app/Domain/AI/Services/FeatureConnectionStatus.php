@@ -13,7 +13,7 @@ use Throwable;
 /** Feature diagnostics use the production keys and never expose credentials or create user content. */
 final class FeatureConnectionStatus
 {
-    public const MEMBER_REVIEW_OPERATIONS = ['resume_analyze', 'resume_rewrite', 'interview_answer_review'];
+    public const MEMBER_REVIEW_OPERATIONS = ['resume_analyze', 'resume_rewrite', 'interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT];
 
     private function key(string $feature): ?string
     {
@@ -179,6 +179,10 @@ final class FeatureConnectionStatus
                         ? ['context' => ['question' => 'How would you manage a project risk?', 'candidate_answer' => 'I would identify a risk owner and track the mitigation plan.', 'role' => 'Project Manager', 'industry' => 'Software'], 'message' => null]
                         : ['context' => ['resume_excerpt' => 'Coordinated a fictional project schedule and weekly risk reviews.', 'section' => 'Professional summary'], 'message' => null];
                     $instructions = 'Internal connection diagnostic only. Use the fictional data to return brief, constructive educational feedback in every required schema field. Do not invent personal details or change scores.';
+                }
+                if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
+                    $context = ['context' => ['lesson_title' => 'Synthetic planning lesson', 'reading' => 'A team reviews feedback before deciding what to build next.', 'reading_headings' => ['Feedback']], 'message' => 'Why review feedback?'];
+                    $instructions = 'Internal connection diagnostic only. Answer the fictional lesson question briefly in the required answer field. Return Feedback in nextStep. Do not create learner content.';
                 }
                 $uuid = (string) Str::uuid();
                 $maxOutput = in_array($feature, self::MEMBER_REVIEW_OPERATIONS, true) ? (int) $settings->max_output_tokens : 1024;

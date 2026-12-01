@@ -25,6 +25,7 @@ final class CourseWorkbookMapper
     public const OPTIONAL = [
         'Course_FAQ' => ['course_id','item_order','question','answer'],
         'Practice_Examples' => ['course_id','item_order','question','answer'],
+        'Practice_Scenarios' => ['lesson_id','lesson_title','practice_scenario_question','sample_answer'],
     ];
 
     public function map(array $sheets, array $choices, array $defaults = [], ?array &$recordIds = null): array
@@ -50,7 +51,15 @@ final class CourseWorkbookMapper
         $lessonGroups = $this->group($data['Lessons'], 'Lessons', 'module_id', 'lesson_order', $modules);
         $groups = [];
         foreach (['Reading'=>'section_order','Takeaways'=>'takeaway_order','Cue_Cards'=>'card_order','Knowledge_Check'=>'question_order','References'=>'reference_order'] as $sheet=>$order) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'lesson_id', $order, $lessons);
-        foreach (self::OPTIONAL as $sheet=>$_) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'course_id', 'item_order', $courses);
+        foreach (['Course_FAQ', 'Practice_Examples'] as $sheet) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'course_id', 'item_order', $courses);
+        $scenarios = [];
+        foreach ($data['Practice_Scenarios'] as $line => $row) {
+            $id = $row['lesson_id'];
+            if (! isset($lessons[$id]) || isset($scenarios[$id])) $this->fail('Practice_Scenarios', $line, 'Unknown or duplicate lesson ID. Use one practice scenario per lesson.');
+            if ($row['lesson_title'] !== $lessons[$id][1]['lesson_title']) $this->fail('Practice_Scenarios', $line, 'Lesson title must match the Lessons sheet.');
+            if ($row['practice_scenario_question'] === '' || $row['sample_answer'] === '') $this->fail('Practice_Scenarios', $line, 'Provide a practice question and sample answer.');
+            $scenarios[$id] = ['question' => $row['practice_scenario_question'], 'answer' => $row['sample_answer']];
+        }
         $attribution = '';
         if (count($courses) === 1) foreach ($sheets['Start_Here'] ?? [] as $row) if (($row[0] ?? '') === 'Attribution') $attribution = $row[1] ?? '';
         $output = [];
@@ -65,7 +74,7 @@ final class CourseWorkbookMapper
             $level = $this->choice($course['level'], '', $choices['course_level'], 'Courses', $line, 'level');
             $outline = []; $content = []; $minutes = 0; $records = [];
             foreach ($moduleGroups[$id] ?? [] as $module) {
-                $section = ['title'=>$module['module_title'],'topics'=>[], 'summary'=>$module['module_summary']];
+                $section = ['module_id'=>$module['module_id'], 'title'=>$module['module_title'],'topics'=>[], 'summary'=>$module['module_summary']];
                 foreach ($lessonGroups[$module['module_id']] ?? [] as $item) {
                     $lid = $item['lesson_id'];
                     $type = strtolower($item['lesson_type']);
@@ -76,13 +85,15 @@ final class CourseWorkbookMapper
                     if (! $reading) $this->fail('Lessons', $lessons[$lid][0], 'Add at least one Reading row for each lesson.');
                     $body = self::readingBody($reading);
                     $section['topics'][] = $item['lesson_title'];
-                    $lesson = ['section_title'=>$module['module_title'],'topic_title'=>$item['lesson_title'],'title'=>$item['lesson_title'],'body'=>$body,'reading_sections'=>$reading,'reading_heading'=>$item['reading_heading'] ?? '', 'learning_outcome'=>$item['learning_outcomes'],'read_minutes'=>$this->number($item['reading_minutes'], 'Lessons', $lessons[$lid][0], 'reading_minutes'), 'video_url'=>$item['video_url'] ?: null,'video_seconds'=>$this->number($item['video_seconds'], 'Lessons', $lessons[$lid][0], 'video_seconds'), 'transcript'=>$item['transcript'], 'when_to_apply'=>$item['when_to_apply'] ?? '', 'cue_cards'=>[], 'knowledge_checks'=>[], 'reference_links'=>[]];
+                    $lesson = ['lesson_id'=>$lid, 'module_id'=>$module['module_id'], 'lesson_type'=>($type === 'reading' && $item['video_url'] !== '') || in_array($type, ['video+reading','video & reading'], true) ? 'mixed' : $type, 'section_title'=>$module['module_title'],'topic_title'=>$item['lesson_title'],'title'=>$item['lesson_title'],'body'=>$body,'reading_sections'=>$reading,'reading_heading'=>$item['reading_heading'] ?? '', 'learning_outcome'=>$item['learning_outcomes'],'read_minutes'=>$this->number($item['reading_minutes'], 'Lessons', $lessons[$lid][0], 'reading_minutes'), 'video_url'=>$item['video_url'] ?: null,'video_seconds'=>$this->number($item['video_seconds'], 'Lessons', $lessons[$lid][0], 'video_seconds'), 'transcript'=>$item['transcript'], 'when_to_apply'=>$item['when_to_apply'] ?? '', 'cue_cards'=>[], 'knowledge_checks'=>[], 'reference_links'=>[]];
                     $minutes += ($lesson['read_minutes'] ?? max(1, (int) ceil(str_word_count($body)/200))) + (int) ceil(($lesson['video_seconds'] ?? 0)/60);
                     $types = ['definition'=>'takeaway','example'=>'example','practical_implication'=>'application'];
+                    $lesson['takeaway_order'] = [];
                     foreach ($groups['Takeaways'][$lid] ?? [] as $row) {
                         $key = $types[strtolower($row['category'])] ?? null;
                         if (! $key || isset($lesson[$key]) || $row['takeaway_text'] === '') $this->fail('Takeaways', $row['_row'], 'Use each supported category once per lesson, with text.');
                         $lesson[$key] = $row['takeaway_text'];
+                        $lesson['takeaway_order'][] = $key;
                     }
                     foreach ($groups['Cue_Cards'][$lid] ?? [] as $row) $lesson['cue_cards'][] = ['question'=>$row['question'],'answer'=>$row['answer']];
                     foreach ($groups['Knowledge_Check'][$lid] ?? [] as $row) {
@@ -91,12 +102,17 @@ final class CourseWorkbookMapper
                         $lesson['knowledge_checks'][] = ['kind'=>$this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Knowledge_Check', $row['_row'], 'kind'), 'difficulty'=>$this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Knowledge_Check', $row['_row'], 'difficulty'), 'prompt'=>$row['question'],'options'=>['A'=>$row['option_a'],'B'=>$row['option_b'],'C'=>$row['option_c'],'D'=>$row['option_d']], 'correct_option'=>strtoupper($row['correct_option']),'explanation'=>$row['correct_feedback'],'incorrect_feedback'=>$row['incorrect_feedback'] ?: null,'revisit_section_order'=>$revisit,'scenario_text'=>($row['scenario_text'] ?? '') ?: null,'scenario_video_url'=>($row['scenario_video_url'] ?? '') ?: null];
                     }
                     $references = [];
+                    $lesson['reference_citations'] = [];
                     foreach ($groups['References'][$lid] ?? [] as $row) {
                         if ($row['source_title'] === '') $this->fail('References', $row['_row'], 'Source title is required.');
                         if ($row['source_url'] !== '') $lesson['reference_links'][] = ['title'=>$row['source_title'],'description'=>$row['source_locator'],'url'=>$row['source_url']];
-                        else $references[] = $row['source_title'].($row['source_locator'] !== '' ? ' — '.$row['source_locator'] : '');
+                        else {
+                            $lesson['reference_citations'][] = ['source_title'=>$row['source_title'], 'source_locator'=>$row['source_locator']];
+                            $references[] = $row['source_title'].($row['source_locator'] !== '' ? ' — '.$row['source_locator'] : '');
+                        }
                     }
                     $lesson['references'] = implode("\n", $references);
+                    if (isset($scenarios[$lid])) $lesson['practice_scenario'] = $scenarios[$lid];
                     $content[] = $lesson;
                     $records[] = ['lessonId' => $lid, 'moduleId' => $module['module_id']];
                 }
@@ -113,7 +129,7 @@ final class CourseWorkbookMapper
                 $overview = $summary;
                 $summary = $this->shortPreview($summary);
             }
-            $output[] = ['title'=>$course['course_title'],'summary'=>$summary,'overview'=>$overview,'category'=>$category,'level'=>$level,'access_tier'=>$access,'minutes'=>$this->number($course['duration_minutes'] ?? '', 'Courses', $line, 'duration_minutes') ?? max(1,$minutes),'objectives'=>$this->lines($course['course_outcomes']),'outline'=>$outline,'lessons'=>$content,'is_published'=>false,'certificate_enabled'=>$this->boolean($course['certificate_enabled'] ?? '', $line),'practice_enabled'=>$this->boolean($course['practice_enabled'] ?? '', $line),'practice_question_count'=>$this->number($course['practice_question_count'] ?? '', 'Courses', $line, 'practice_question_count') ?? 10,'practice_duration_minutes'=>$this->number($course['practice_duration_minutes'] ?? '', 'Courses', $line, 'practice_duration_minutes') ?? 15,'sort_order'=>$this->number($course['sort_order'] ?? '', 'Courses', $line, 'sort_order') ?? 999,'presentation'=>['type'=>($course['course_type'] ?? '') ?: 'Professional development','tags'=>$this->lines($course['tags'] ?? ''),'provider_name'=>($course['provider_name'] ?? '') ?: 'PMWaypoint by ITQAN','provider_description'=>($course['provider_description'] ?? '') ?: 'Project management learning and exam preparation resources.','audience'=>$course['audience'],'language'=>$course['language'],'source_attribution'=>($course['source_attribution'] ?? '') ?: $attribution,'course_note'=>$course['course_note'] ?? '','faq'=>$pairs('Course_FAQ'),'practice_examples'=>$pairs('Practice_Examples')]];
+            $output[] = ['title'=>$course['course_title'],'summary'=>$summary,'overview'=>$overview,'category'=>$category,'level'=>$level,'access_tier'=>$access,'minutes'=>$this->number($course['duration_minutes'] ?? '', 'Courses', $line, 'duration_minutes') ?? max(1,$minutes),'objectives'=>$this->lines($course['course_outcomes']),'outline'=>$outline,'lessons'=>$content,'is_published'=>false,'certificate_enabled'=>$this->boolean($course['certificate_enabled'] ?? '', $line),'practice_enabled'=>$this->boolean($course['practice_enabled'] ?? '', $line),'practice_question_count'=>$this->number($course['practice_question_count'] ?? '', 'Courses', $line, 'practice_question_count') ?? 10,'practice_duration_minutes'=>$this->number($course['practice_duration_minutes'] ?? '', 'Courses', $line, 'practice_duration_minutes') ?? 15,'sort_order'=>$this->number($course['sort_order'] ?? '', 'Courses', $line, 'sort_order') ?? 999,'presentation'=>['source_course_id'=>$id,'type'=>($course['course_type'] ?? '') ?: 'Professional development','tags'=>$this->lines($course['tags'] ?? ''),'provider_name'=>($course['provider_name'] ?? '') ?: 'PMWaypoint by ITQAN','provider_description'=>($course['provider_description'] ?? '') ?: 'Project management learning and exam preparation resources.','audience'=>$course['audience'],'language'=>$course['language'],'source_attribution'=>($course['source_attribution'] ?? '') ?: $attribution,'course_note'=>$course['course_note'] ?? '','faq'=>$pairs('Course_FAQ'),'practice_examples'=>$pairs('Practice_Examples')]];
         }
         return $output;
     }

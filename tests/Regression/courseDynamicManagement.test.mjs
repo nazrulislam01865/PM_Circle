@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {courseDetailLabels} from '../../resources/js/components/learning/courseDetailLabels.ts';
 const read = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const editor = read('resources/js/pages/admin/LearningCourseEditor.tsx');
-const content = read('resources/js/pages/admin/LearningCourseContent.tsx');
+const content = read('resources/js/components/admin/learning/LessonContentManager.tsx');
 const detail = read('resources/js/components/learning/CourseDetail.tsx');
 const catalog = read('resources/js/components/learning/PublicCourseCatalog.tsx');
 const course = read('app/Http/Controllers/Admin/LearningCourseController.php');
@@ -29,7 +29,7 @@ test('lecture document assignment uses stable ids, course-scoped validation and 
     assert.match(course, /whereIn\('lesson_uid', \$removedIds\)/);
     assert.match(resource, /ensureResourceTarget\(\$locked, \$data\)/);
     assert.match(content, /id="resource-lesson"/);
-    assert.match(editor, /Manage lesson documents/);
+    assert.match(editor, /Manage lesson resources/);
     assert.match(lesson, /orWhere\('lesson_uid', \$current\['uid'\]\)/);
     assert.match(read('app/Http/Controllers/Learning/CourseResourceController.php'), /ensureEnrolled/);
 });

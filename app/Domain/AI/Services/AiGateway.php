@@ -40,6 +40,10 @@ final class AiGateway
     private function admit(User $user, array $input): array
     {
         $featureCode = (string) $input['feature'];
+        // Older compiled lesson clients must not bypass the course-specific settings.
+        if ($featureCode === 'ask_ai' && (isset($input['subject']['course_slug']) || isset($input['subject']['lesson_key']))) {
+            $featureCode = AiFeatureCatalog::LESSON_ASSISTANT;
+        }
         if (in_array($featureCode, ['scenario_generate', 'trend_draft'], true)) {
             throw new AiFailure('FEATURE_UNAVAILABLE', 404);
         }
@@ -244,17 +248,29 @@ final class AiGateway
             return $conversationId;
         }
         $conversationId = (int) ($input['conversation_id'] ?? 0);
+        if (! $conversationId && LessonAiContext::isLesson($context['subject_type'])) {
+            $conversationId = (int) DB::table('ai_conversations')->where('user_id', $user->id)
+                ->where('feature_scope', $this->catalog->family($feature))->where('status', 'active')
+                ->where('subject_type', $context['subject_type'])->where('subject_id', $context['subject_id'])
+                ->orderByDesc('id')->value('id');
+        }
         if ($conversationId) {
             $valid = DB::table('ai_conversations')->where('id', $conversationId)
                 ->where('user_id', $user->id)->where('status', 'active')
-                ->where('feature_scope', $this->catalog->family($feature))->exists();
+                ->where('feature_scope', $this->catalog->family($feature))
+                ->where('subject_type', $context['subject_type'])->where('subject_id', $context['subject_id'])->exists();
             if (! $valid) {
                 throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
+            }
+            if (LessonAiContext::isLesson($context['subject_type']) && DB::table('ai_requests')->where('conversation_id', $conversationId)
+                ->whereIn('status', ['queued', 'running', 'reserved', 'provider_status_unknown'])->exists()) {
+                throw new AiFailure('CONVERSATION_BUSY', 409);
             }
             return $conversationId;
         }
         return DB::table('ai_conversations')->insertGetId([
             'user_id' => $user->id, 'feature_scope' => $this->catalog->family($feature),
+            'subject_type' => $context['subject_type'], 'subject_id' => $context['subject_id'],
             'created_at' => now(), 'updated_at' => now(),
         ]);
     }

@@ -12,7 +12,8 @@ test('outline lesson states use the actual progress and active position', () => 
     assert.match(lesson, /item\.completed && <Check/);
     assert.match(lesson, /item\.completed \? 'Completed'/);
     assert.match(lesson, /<CourseProgress \{\.\.\.status\}/);
-    assert.match(lesson, /status\.lessons\.map/);
+    assert.match(lesson, /<LessonCourseOutline lessons=\{status.lessons\}/);
+    assert.match(read('resources/js/components/learning/LessonCourseOutline.tsx'), /module.lessons.map/);
     assert.match(lesson, /aria-current=\{current \? 'step'/);
     assert.match(rule('.pm-course-lesson-item.is-completed'), /background: var\(--pm-guide-green-bg\); color: var\(--pm-guide-green\)/);
     assert.match(rule('.pm-course-lesson-item.is-active'), /background: var\(--pm-action-blue\)/);

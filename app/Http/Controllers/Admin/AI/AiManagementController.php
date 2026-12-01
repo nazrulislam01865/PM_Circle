@@ -95,12 +95,22 @@ final class AiManagementController extends Controller
 
     public function interviewPrompt(Request $request, AiAdminAccess $access): JsonResponse
     {
+        return $this->activePrompt($request, $access, 'interview_answer_review');
+    }
+
+    public function lessonPrompt(Request $request, AiAdminAccess $access): JsonResponse
+    {
+        return $this->activePrompt($request, $access, AiFeatureCatalog::LESSON_ASSISTANT);
+    }
+
+    private function activePrompt(Request $request, AiAdminAccess $access, string $feature): JsonResponse
+    {
         $access->authorize($request->user(), 'ai.manage_prompts');
         $prompt = DB::table('ai_features as f')->join('ai_prompt_versions as p', function ($join) {
             $join->on('p.feature_code', '=', 'f.code')->on('p.version', '=', 'f.prompt_version');
-        })->where('f.code', 'interview_answer_review')->whereNotNull('p.published_at')
+        })->where('f.code', $feature)->whereNotNull('p.published_at')
             ->first(['p.version', 'p.template', 'p.evaluation_reference']);
-        abort_unless($prompt, 404, 'No active interview review prompt is configured.');
+        abort_unless($prompt, 404, 'No active prompt is configured.');
         return response()->json($prompt);
     }
 
@@ -117,7 +127,7 @@ final class AiManagementController extends Controller
             'expected_version' => ['required_if:activate,true', 'integer', 'min:1'],
         ]);
         if (! empty($data['activate'])) {
-            abort_unless($data['feature'] === 'interview_answer_review', 422);
+            abort_unless(in_array($data['feature'], ['interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT], true), 422);
             $access->authorize($request->user(), 'ai.manage_features');
         }
         $version = DB::transaction(function () use ($request, $data, $catalog, $access): int {

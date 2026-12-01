@@ -4,6 +4,8 @@ import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3
 import { useRef, useState, type ReactNode } from 'react';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview } from '@/types/learning';
 import { courseDetailLabels, isExamCourse, isPmp } from './courseDetailLabels';
+import { CourseResourceList } from './CourseResourceList';
+import { courseLanguageLabel } from './courseLanguageLabel';
 import { courseTopicHref } from './courseCatalogSearch';
 
 export type CourseDetailTab = 'overview' | 'curriculum' | 'practice' | 'reviews' | 'questions' | 'resources';
@@ -27,9 +29,9 @@ export function courseActionError(status: number) {
     return 'Unable to complete this request. Please try again.';
 }
 
-export function CourseDetailTabs({ active, onChange }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void }) {
+export function CourseDetailTabs({ active, onChange, showResources = false }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void; showResources?: boolean }) {
     return <nav className="pm-course-detail-tabs" aria-label="Course details sections">
-        {tabs.map(({ key, label, icon: Icon }) => <button type="button" key={key} className={`pm-course-detail-tab${active === key ? ' is-active' : ''}`} aria-current={active === key ? 'location' : undefined} aria-controls={`course-${key}`} onClick={() => onChange(key)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
+        {tabs.filter(tab => tab.key !== 'resources' || showResources).map(({ key, label, icon: Icon }) => <button type="button" key={key} className={`pm-course-detail-tab${active === key ? ' is-active' : ''}`} aria-current={active === key ? 'location' : undefined} aria-controls={`course-${key}`} onClick={() => onChange(key)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
     </nav>;
 }
 
@@ -95,7 +97,7 @@ export function CourseDetailOverview({ course }: { course: DemoCourseDetailData 
             ['Course language', course.presentation?.language],
             ['Reference', course.presentation?.source_attribution],
             ['Course note', course.presentation?.course_note],
-        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' && value === 'en' ? 'English' : label === 'Course language' && value === 'bn' ? 'Bangla' : value}</p></div>)}
+        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : value}</p></div>)}
     </DetailSection>;
 }
 
@@ -117,7 +119,7 @@ export function CourseDetailCurriculum({ course, canRead, lessonRoot = '/learnin
     </DetailSection>;
 }
 
-export function CourseDetailPracticePanel({ course, practice, canRead }: { course: DemoCourseDetailData; practice: CoursePracticeSettings; canRead: boolean }) {
+export function CourseDetailPracticePanel({ course, practice, canRead, lessonRoot = '/learning' }: { course: DemoCourseDetailData; practice: CoursePracticeSettings; canRead: boolean; lessonRoot?: string }) {
     const [section, setSection] = useState('');
     const [topic, setTopic] = useState('');
     const [starting, setStarting] = useState(false);
@@ -136,8 +138,10 @@ export function CourseDetailPracticePanel({ course, practice, canRead }: { cours
             onFinish: () => { lock.current = false; setStarting(false); },
         });
     };
+    const lessonScenarios = course.lessons.map((lesson,index)=>({lesson,index})).filter(({lesson})=>lesson.hasPracticeScenario);
     return <DetailSection id="practice" title="Practice & Exams" className="pm-course-practice-panel">
         {!!course.presentation?.practice_examples?.length && <><p>Explore these practice examples and suggested responses.</p>{course.presentation.practice_examples.map(({question, answer}, index) => <Disclosure key={index} title={question}><p>{answer}</p></Disclosure>)}</>}
+        {!!lessonScenarios.length && <><p>{lessonScenarios.length} lesson practice {lessonScenarios.length===1?'scenario':'scenarios'} with sample answers.</p>{canRead&&<Disclosure title="Lesson practice scenarios"><ul className="pm-course-detail-resource-notes">{lessonScenarios.map(({lesson,index})=><li key={index}><Link href={`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${index+1}#lesson-practice-scenario`}>{lesson.title}</Link></li>)}</ul></Disclosure>}</>}
         {practice.enabled ? canRead ? <div className="pm-course-detail-practice-controls">
             <p>Practice published questions linked to this course curriculum. Answers are scored automatically, with explanations after submission.</p>
             <div className="pm-course-practice-summary"><span><ClipboardCheck size={18}/>{practice.questionCount} questions</span><span><Clock3 size={18}/>{practice.durationMinutes} minutes</span><span><Layers3 size={18}/>{practice.sections.length} sections</span></div>
@@ -146,19 +150,15 @@ export function CourseDetailPracticePanel({ course, practice, canRead }: { cours
             {!ready && <p className="pm-course-practice-hint">Not enough published questions for this selection.</p>}
             {error && <p role="alert" className="pm-course-practice-error">{error}</p>}
             <button type="button" className="pm-guide-button pm-course-practice-start" onClick={start} disabled={!ready || starting}>{starting ? 'Starting…' : 'Start practice exam'}</button>
-        </div> : <p className="pm-course-detail-locked-note"><LockKeyhole size={16} aria-hidden="true"/> Enroll with eligible membership to start practice.</p> : !course.presentation?.practice_examples?.length && <p>Practice is not published for this course yet.</p>}
+        </div> : <p className="pm-course-detail-locked-note"><LockKeyhole size={16} aria-hidden="true"/> Enroll with eligible membership to start practice.</p> : !course.presentation?.practice_examples?.length && !lessonScenarios.length && <p>Practice is not published for this course yet.</p>}
         {isPmp(course) && <Link href="/exams/pmp" className="pm-guide-button is-outline pm-course-detail-exam-link">Open PMP Exam Simulator</Link>}
     </DetailSection>;
 }
 
-export function CourseDetailResourcesPanel({ course, resources, canRead, lessonRoot = '/learning' }: { course: DemoCourseDetailData; resources: CourseResourceData[]; canRead: boolean; lessonRoot?: string }) {
+export function CourseDetailResourcesPanel({ course, resources, canRead }: { course: DemoCourseDetailData; resources: CourseResourceData[]; canRead: boolean }) {
+    if (!canRead || !resources.length) return null;
     return <DetailSection id="resources" title="Resources">
-        {course.lessons.length > 0 && <><p>{notesLabel(course)} {course.lessons.length === 1 ? 'is' : 'are'} available inside the course player.</p><ul className="pm-course-detail-resource-notes">{course.lessons.map((lesson, index) => <li key={`${index}-${lesson.title}`}>{canRead ? <Link href={`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${index + 1}`}>{lesson.title}</Link> : lesson.title}</li>)}</ul></>}
-        {resources.length > 0 && <div className="pm-course-resource-list">{resources.map(resource => <article key={resource.id} className="pm-course-resource-item">
-            <div><strong>{resource.title}</strong><span>{resource.section}{resource.lessonTitle ? ` · ${resource.lessonTitle}` : ''}{resource.description ? ` · ${resource.description}` : ''}</span></div>
-            {canRead ? <a href={`/learning/courses/${encodeURIComponent(course.slug)}/resources/${resource.id}`} className="pm-guide-button is-outline" target="_blank" rel="noopener noreferrer">{resource.kind === 'file' ? 'Download' : 'Open resource'}</a> : <span className="pm-course-resource-locked"><LockKeyhole size={15} aria-hidden="true"/> Enroll to access</span>}
-        </article>)}</div>}
-        {!course.lessons.length && !resources.length && <p>No resources have been published for this course yet.</p>}
+        <CourseResourceList courseSlug={course.slug} resources={resources} canRead={canRead}/>
     </DetailSection>;
 }
 
@@ -228,7 +228,7 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
         <p>{description}</p>
         <div className="pm-course-detail-access-buttons">{action}<button type="button" className="pm-guide-button is-outline" onClick={onViewCurriculum}>View course outline</button></div>
         {error && <p className="pm-course-practice-error" role="alert">{error}</p>}
-        <ul className="pm-course-detail-perks"><li>{isExamCourse(course) ? 'Self-paced exam-focused study' : 'Self-paced project management study'}</li><li>{notesLabel(course)}</li>{!!course.presentation?.practice_examples?.length && <li>Practice examples</li>}{practice.enabled && practice.available > 0 && <li>Published practice questions</li>}{resources.length > 0 && <li>{resources.length} course {resources.length === 1 ? 'resource' : 'resources'}</li>}{course.certificateEnabled && course.lessons.length > 0 && <li>Completion certificate after completing all lessons</li>}</ul>
+        <ul className="pm-course-detail-perks"><li>{isExamCourse(course) ? 'Self-paced exam-focused study' : 'Self-paced project management study'}</li><li>{notesLabel(course)}</li>{(!!course.presentation?.practice_examples?.length || course.lessons.some(lesson=>lesson.hasPracticeScenario)) && <li>Practice examples</li>}{practice.enabled && practice.available > 0 && <li>Published practice questions</li>}{resources.length > 0 && <li>{resources.length} course {resources.length === 1 ? 'resource' : 'resources'}</li>}{course.certificateEnabled && course.lessons.length > 0 && <li>Completion certificate after completing all lessons</li>}</ul>
     </section>;
 }
 

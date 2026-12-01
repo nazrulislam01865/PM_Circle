@@ -50,7 +50,7 @@ export function LessonReferenceLinks({ lessonIndex, errors, canAttach, allowLink
     const prefix = `lessons.${lessonIndex}.reference_links`;
     const update = (index: number, patch: Partial<ReferenceLinkInput>) => onChange(links.map((item, i) => i === index ? { ...item, ...patch } : item));
     return <div className="pm-course-admin-repeat-card">
-        <div className="pm-course-admin-section-heading"><h3 className="pm-admin-subheading">Reference links</h3><p>Add clickable HTTPS references. Attach documents in Questions &amp; resources after saving.</p></div>
+        <div className="pm-course-admin-section-heading"><h3 className="pm-admin-subheading">Reference links</h3><p>Add clickable HTTPS references. After saving the course, upload documents from the lesson’s Resources manager in Edit course.</p></div>
         {!allowLinks && <p className="pm-admin-error">Reference links are disabled in course master data.</p>}
         {links.map((link, index) => <div className="pm-course-admin-repeat-card" key={index}>
             <div className="pm-course-admin-repeat-card-head"><strong>Reference {index + 1}</strong><button type="button" className="pm-course-admin-remove" onClick={() => onChange(links.filter((_, i) => i !== index))}><Trash2 size={16}/> Remove</button></div>

@@ -15,7 +15,7 @@ final class CourseLessonProgress
     {
         $occurrences = [];
         return array_map(function (array $lesson) use (&$occurrences): array {
-            $placement = array_intersect_key($lesson, array_flip(['uid', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript', 'reading_sections']));
+            $placement = array_intersect_key($lesson, array_flip(['uid', 'module_id', 'practice_scenario', 'takeaway_order', 'lesson_type', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript', 'reading_sections']));
             $lesson = array_filter(array_replace(['title' => '', 'body' => ''], array_intersect_key($lesson, array_flip([
                 'title', 'body', 'video_url', 'takeaway', 'when_to_apply', 'example', 'application', 'references',
             ]))), fn ($value) => is_string($value) && trim($value) !== '');
@@ -33,7 +33,7 @@ final class CourseLessonProgress
             ->where('course_id', $courseId)->get()->keyBy('lesson_key');
     }
 
-    public function summary(array $lessons, Collection $records): array
+    public function summary(array $lessons, Collection $records, bool $includeReading = true): array
     {
         $completed = 0;
         $next = null;
@@ -44,7 +44,11 @@ final class CourseLessonProgress
             if (! $done && $next === null) {
                 $next = $index + 1;
             }
-            $items[] = ['position' => $index + 1, 'title' => $lesson['title'], 'completed' => $done, 'hasVideo' => ! empty($lesson['video_url'])];
+            $items[] = ['position' => $index + 1, 'title' => $lesson['title'], 'completed' => $done, 'hasVideo' => ! empty($lesson['video_url']),
+                'moduleId' => $lesson['module_id'] ?? null, 'moduleTitle' => $lesson['section_title'] ?? null,
+                'readingHeadings' => $includeReading ? array_column($lesson['reading_sections'] ?? [], 'heading') : [],
+                'readingTitle' => $includeReading ? ($lesson['reading_heading'] ?? null) : null,
+            ];
         }
         $total = count($items);
         return ['lessons' => $items, 'completed' => $completed, 'total' => $total,

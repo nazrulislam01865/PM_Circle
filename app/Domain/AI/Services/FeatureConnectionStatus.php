@@ -33,7 +33,7 @@ final class FeatureConnectionStatus
     private function fingerprint(string $feature, ?string $model): string
     {
         return hash_hmac('sha256', json_encode([$feature, $model, $this->key($feature),
-            $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) }, match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' }), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
+            'own-provider-safety-v1', $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) }, match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' }), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
             in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [$this->key($feature), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
             in_array($feature, ['pmp', 'pmp-followup'], true) ? config('pm-ai.pmp_external_moderation') : null,
             ...($feature === AiFeatureCatalog::LESSON_ASSISTANT ? ['nano-safety-v1'] : []),
@@ -42,7 +42,7 @@ final class FeatureConnectionStatus
 
     private function cacheKey(string $feature, ?string $model): string
     {
-        return 'pm:ai-settings:v2:'.$this->fingerprint($feature, $model);
+        return 'pm:ai-settings:v3:'.$this->fingerprint($feature, $model);
     }
 
     private function base(string $feature, ?string $model): array
@@ -88,7 +88,7 @@ final class FeatureConnectionStatus
         $message = match ($code) {
             null => match ($verification) {
                 'generation' => $feature === AiFeatureCatalog::LESSON_ASSISTANT ? 'Nano generation and both Nano safety checks verified successfully.' : 'Primary model generation and configured moderation policy verified successfully.',
-                'moderation' => 'Omni moderation verified successfully with a synthetic sample.',
+                'moderation' => 'Safety classification verified with the selected provider.',
                 default => 'Responses endpoint and configured moderation preflight verified with a budgeted synthetic sample.',
             },
             'FEATURE_DISABLED' => 'Enable the AI gateway and relevant feature before testing.',
@@ -102,7 +102,7 @@ final class FeatureConnectionStatus
             'PROVIDER_MODEL_NOT_FOUND' => 'Model unavailable for this key.',
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
             'PROVIDER_RATE_LIMITED', 'POST_CHECK_RATE_LIMITED', 'MODERATION_RATE_LIMITED' => 'Provider rate limit reached. Try again later.',
-            'MODERATION_UNAVAILABLE', 'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED' => 'Required moderation is unavailable. Check the selected operation credential and moderation permissions.',
+            'MODERATION_UNAVAILABLE', 'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED' => 'Required moderation is unavailable. Check the selected operation credential and Responses or generation permissions.',
             'PROVIDER_STATUS_UNKNOWN' => 'Provider status is uncertain. Check AI usage reconciliation before retrying.',
             'TEST_TIMEOUT' => 'Connection test timed out. Check the AI queue worker.',
             'QUEUE_JOB_FAILED' => 'The AI queue job failed. Check the queue worker and Redis connection.',

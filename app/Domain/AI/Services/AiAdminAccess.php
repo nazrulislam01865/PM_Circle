@@ -7,24 +7,31 @@ use Illuminate\Support\Facades\DB;
 
 final class AiAdminAccess
 {
+    /** Permissions inherited from the existing administrator role. */
+    private const ROLE_PERMISSIONS = [
+        'ai.view_workspace', 'ai.manage_features', 'ai.manage_editorial', 'ai.manage_packages',
+        'ai.view_reports', 'ai.manage_quotas', 'ai.manage_credits', 'ai.manage_prompts', 'ai.manage_prices',
+    ];
+
+    public function allows(User $actor, string $permission): bool
+    {
+        if ($actor->is_admin !== true || $actor->status !== 'active' || $actor->email_verified_at === null) {
+            return false;
+        }
+
+        if (in_array($permission, self::ROLE_PERMISSIONS, true)) {
+            return true;
+        }
+
+        // Unrelated granular privileges retain their existing authorization policy.
+        return DB::table('ai_admin_permissions')
+            ->where('user_id', $actor->id)->where('permission', $permission)->exists();
+    }
+
     public function authorize(User $actor, string $permission): void
     {
-        abort_unless($actor->is_admin === true && $actor->status === 'active' && $actor->email_verified_at !== null,
-            403, 'An active, verified administrator account is required.');
-
-        // Feature settings, editorial workflows and refill catalog management belong to the administrator role.
-        // Keep explicit authorization for direct credit grants and other operational privileges.
-        if (in_array($permission, ['ai.manage_features', 'ai.manage_editorial', 'ai.manage_packages'], true)) {
-            return;
-        }
-
-        if ($permission === 'ai.view_workspace') {
-            return;
-        }
-
-        abort_unless(DB::table('ai_admin_permissions')
-            ->where('user_id', $actor->id)->where('permission', $permission)->exists(),
-            403, 'This AI administrative action requires a separately assigned permission.');
+        abort_unless($this->allows($actor, $permission), 403,
+            'Only active, verified administrators with the required access may perform this action.');
     }
 
     public function audit(?int $actorId, string $action, string $subject, int $id,

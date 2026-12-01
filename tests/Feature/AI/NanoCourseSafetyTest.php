@@ -53,6 +53,39 @@ final class NanoCourseSafetyTest extends TestCase
         }
     }
 
+    public function test_course_question_and_history_are_distinct_turns_and_safety_checks_only_new_input(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push($this->response(['answer' => 'দলের প্রয়োজন অনুযায়ী বোর্ড ব্যবহার করা যায়।', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []]))
+            ->push($this->response(['allowed' => true]))]);
+        $question = 'Explain in simple Bangla';
+        $history = [['role' => 'user', 'content' => 'Why review feedback?'], ['role' => 'assistant', 'content' => 'Feedback improves decisions.']];
+        app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Answer the latest question in Bangla.',
+            ['_ai_feature_code' => AiFeatureCatalog::LESSON_ASSISTANT, 'context' => ['lesson_title' => 'Feedback'], 'history' => $history, 'message' => $question],
+            app(AiFeatureCatalog::class)->schema(AiFeatureCatalog::LESSON_ASSISTANT), 500);
+        $calls = Http::recorded();
+        $this->assertSame($question, $calls[0][0]['input'][0]['content']);
+        $turns = $calls[1][0]['input'];
+        $this->assertStringContainsString('Authorized lesson reference', $turns[0]['content']);
+        $this->assertSame([...$history, ['role' => 'user', 'content' => $question]], array_slice($turns, 1));
+        $this->assertStringContainsString('দলের', json_decode($calls[2][0]['input'][0]['content'], true)['answer']);
+    }
+
+    public function test_rejected_output_has_a_distinct_error_and_records_all_usage(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push($this->response(['answer' => 'Synthetic answer', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []]))
+            ->push($this->response(['allowed' => false]))]);
+        try { $this->generate(); $this->fail('Expected output rejection'); }
+        catch (AiFailure $failure) {
+            $this->assertSame('COURSE_OUTPUT_REJECTED', $failure->safeCode);
+            $this->assertSame(300, $failure->usage['input_tokens']);
+        }
+        Http::assertSentCount(3);
+    }
+
     public function test_rejected_input_never_calls_generation(): void
     {
         Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()->push($this->response(['allowed' => false]))]);

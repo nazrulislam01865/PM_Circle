@@ -1,10 +1,11 @@
-import { Link } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode, RefObject } from 'react';
 
 export function HomeSectionTitle({ id, title, description, action, href, actions }: {
     id: string; title: string; description?: string; action?: string; href?: string; actions?: ReactNode;
 }) {
+    const Link = usePrimaryNavigationLink();
     return <div className="pm-v2-section-heading"><div><h2 id={id}>{title}</h2>{description && <p>{description}</p>}</div>
         {actions ?? (action && href && <Link href={href} className="pm-v2-text-link">{action}</Link>)}</div>;
 }
@@ -12,6 +13,7 @@ export function HomeSectionTitle({ id, title, description, action, href, actions
 export function HomeAction({ children, href, primary = false, className = '' }: {
     children: ReactNode; href: string; primary?: boolean; className?: string;
 }) {
+    const Link = usePrimaryNavigationLink();
     return <Link href={href} className={`pm-v2-button ${primary ? 'pm-v2-button-primary' : ''} ${className}`.trim()}>{children}</Link>;
 }
 

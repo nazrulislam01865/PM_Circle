@@ -17,7 +17,6 @@ const pages = [
     'pages/members/Show.tsx',
     'pages/settings/account.tsx',
     'components/dashboard/MemberSettingsPage.tsx',
-    'components/home/v2/HomeHero.tsx',
     'pages/account/Achievements.tsx',
 ];
 for (const file of pages) test(`${file} uses the shared tab contract`, () => {

@@ -29,11 +29,6 @@
 :is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs > .pm-workspace-tab:disabled { color: var(--pm-guide-muted); cursor: default; opacity: .65; }
 /* Feed wrappers still own sticky offsets; the inner nav owns the single divider. */
 .pm-dash-feed-tabs:has(> .pm-workspace-tabs), .pm-community-feed-tabs:has(> .pm-workspace-tabs) { border-bottom: 0; min-width: 0; }
-/* Public hero controls remain separate from the section tabs. */
-.pm-v2-hero-tabs.pm-home-workspace-tabs { background: var(--pm-guide-white); color: var(--pm-guide-ink); }
-.pm-app .pm-home-workspace-tabs .pm-v2-hero-tabs-inner.pm-workspace-tabs { width: var(--pm-v2-container-width); margin-inline: auto; }
-.pm-home-workspace-tabs .pm-v2-hero-tabs-inner > button:not(.pm-workspace-tab) { color: var(--pm-guide-ink); flex: 0 0 var(--control-touch); border-radius: 0; }
-.pm-home-workspace-tabs .pm-v2-hero-tabs-inner > button:not(.pm-workspace-tab):focus-visible { outline: 3px solid var(--pm-guide-focus); outline-offset: -3px; }
 @media (max-width: 768px) {
     :is(.pm-app.pm-member-sidebar-layout .pm-dash-body, .pm-app) .pm-workspace-tabs { gap: var(--s3); }
 }

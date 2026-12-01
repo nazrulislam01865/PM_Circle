@@ -25,29 +25,21 @@ type CourseShowProps = {
     nextLesson?: number;
     certificate?: CourseCertificate | null;
     reviews?: CourseReview[];
+    ratingDistribution?: number[];
+    hasMoreReviews?: boolean;
     ownReview?: OwnCourseReview | null;
 };
 
-export default function CourseShow({ course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ownReview, certificate }: CourseShowProps) {
+export default function CourseShow({ course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, certificate }: CourseShowProps) {
     const [activeSection, setActiveSection] = useState<CourseDetailTab>('overview');
     const [submitting, setSubmitting] = useState(false);
     const [saving, setSaving] = useState(false);
     const [recommending, setRecommending] = useState(false);
     const [recommendError, setRecommendError] = useState('');
-    const [shareStatus, setShareStatus] = useState('');
-    const [shareLink, setShareLink] = useState('');
-    const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const shareAttempt = useRef(0);
     useEffect(() => {
-        setShareStatus('');
-        setShareLink('');
         const reviewAnchor = window.location.hash === '#course-reviews';
         setActiveSection(reviewAnchor ? 'reviews' : 'overview');
         if (reviewAnchor) requestAnimationFrame(() => document.getElementById('course-reviews')?.scrollIntoView({block:'start'}));
-        return () => {
-            shareAttempt.current += 1;
-            if (shareTimer.current !== null) clearTimeout(shareTimer.current);
-        };
     }, [course.slug]);
     const [enrollmentError, setEnrollmentError] = useState('');
     const [saveError, setSaveError] = useState('');
@@ -103,28 +95,6 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
             onFinish: () => { actionLock.current = false; setRecommending(false); },
         });
     };
-    const share = async () => {
-        const attempt = ++shareAttempt.current;
-        if (shareTimer.current !== null) clearTimeout(shareTimer.current);
-        shareTimer.current = null;
-        setShareStatus('');
-        setShareLink('');
-        // Share the public course URL, never the member-only workspace URL.
-        const publicUrl = new URL(demoCourseHref(course.slug), window.location.origin).href;
-        try {
-            await navigator.clipboard.writeText(publicUrl);
-            if (attempt !== shareAttempt.current) return;
-            setShareStatus('Course link copied.');
-            shareTimer.current = setTimeout(() => {
-                setShareStatus('');
-                shareTimer.current = null;
-            }, 2500);
-        } catch {
-            if (attempt !== shareAttempt.current) return;
-            setShareLink(publicUrl);
-            setShareStatus('Select and copy the course link below.');
-        }
-    };
 
     return <PublicLayout siteLayout guideLayout active="/learning">
         <Head title={`${course.title} | Learn & Practice`} />
@@ -135,13 +105,13 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
                     <span aria-current="page">{course.title}</span>
                 </nav>
                 <div className="pm-course-detail-grid">
-                    <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting || recommending} onSave={toggleSave} recommended={recommended} recommendCount={recommendCount} recommendationBusy={saving || submitting || recommending} onRecommend={toggleRecommendation} recommendError={recommendError} recommendGuestHref={isMember || isAdmin ? undefined : isAuthenticated ? '/join/step/2' : '/login'} onShare={share} shareStatus={shareStatus} shareLink={shareLink} saveError={saveError} />
+                    <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting || recommending} onSave={toggleSave} recommended={recommended} recommendCount={recommendCount} recommendationBusy={saving || submitting || recommending} onRecommend={toggleRecommendation} recommendError={recommendError} recommendGuestHref={isMember || isAdmin ? undefined : isAuthenticated ? '/join/step/2' : '/login'} saveError={saveError} />
                     <div className="pm-course-detail-main">
                         <CourseDetailTabs onChange={jump} active={activeSection === 'resources' && !(canRead && resources.length) ? 'overview' : activeSection} showResources={canRead && resources.length > 0} />
                         <CourseDetailOverview course={course} />
                         <CourseDetailCurriculum course={course} canRead={canRead} lessonRoot={root} />
                         <CourseDetailPracticePanel course={course} practice={practice} canRead={canRead} lessonRoot={root} />
-                        <CourseDetailExtraPanel active="reviews" course={course} practice={practice} reviews={reviews} ownReview={ownReview} canRead={canRead} />
+                        <CourseDetailExtraPanel active="reviews" course={course} practice={practice} reviews={reviews} ratingDistribution={ratingDistribution} hasMoreReviews={hasMoreReviews} ownReview={ownReview} canRead={canRead} />
                         <CourseDetailExtraPanel active="questions" course={course} practice={practice} />
                         {canRead && resources.length > 0 && <CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead} />}
                     </div>

@@ -17,7 +17,7 @@ final class AiComplimentaryGrantService
 
     public function grantDueCycles(?int $onlyUserId = null): int
     {
-        if (! config('pm-ai.enabled') || ! config('pm-ai.allow_demo_credit_grants')
+        if (! config('pm-ai.enabled')
             || ! SetTemporaryMembership::enabled()) {
             return 0;
         }
@@ -31,7 +31,7 @@ final class AiComplimentaryGrantService
             ->where('active_from_utc', '<=', now())
             ->orderByDesc('active_from_utc')->orderByDesc('version')
             ->get()->unique('plan_code')->keyBy('plan_code')
-            ->filter(fn ($allowance) => (int) $allowance->monthly_credits > 0);
+            ->filter(fn ($allowance) => (int) $allowance->monthly_credits > 0 && AiAllowancePolicy::complimentary($allowance));
         if ($allowances->isEmpty()) {
             return 0;
         }
@@ -44,12 +44,6 @@ final class AiComplimentaryGrantService
             ->where('users.is_admin', false)->where('users.status', 'active')
             ->whereNotNull('users.email_verified_at')
             ->when($onlyUserId !== null, fn ($query) => $query->where('temporary_memberships.user_id', $onlyUserId))
-            ->whereNotExists(function ($query) use ($month): void {
-                $query->selectRaw('1')->from('ai_credit_grants as g')
-                    ->whereColumn('g.user_id', 'temporary_memberships.user_id')
-                    ->whereIn('g.source', ['complimentary_cycle', 'admin_adjustment'])
-                    ->whereRaw("g.source_ref = ('complimentary:' || CAST(temporary_memberships.user_id AS TEXT) || ?)", [':'.$month]);
-            })
             ->whereNotExists(function ($query): void {
                 $query->selectRaw('1')->from('subscriptions as s')
                     ->whereColumn('s.user_id', 'temporary_memberships.user_id')
@@ -62,14 +56,14 @@ final class AiComplimentaryGrantService
         $count = 0;
         foreach ($members as $member) {
             $userId = (int) $member->user_id;
-            // A plan or allowance change does not create another grant in this month.
+            // A higher allowance tops up only the difference in the same month.
             $reference = "complimentary:{$userId}:{$month}";
             if (DB::transaction(function () use ($userId, $allowances, $reference, $cycleEnd): bool {
                 // Serialize with other grant runs and temporary membership changes.
                 $user = DB::table('users')->where('id', $userId)->where('is_admin', false)
                     ->where('status', 'active')->whereNotNull('email_verified_at')
                     ->lockForUpdate()->first(['id']);
-                if (! $user || $this->alreadyGranted($userId, $reference) || $cycleEnd->lte(now())) {
+                if (! $user || $cycleEnd->lte(now())) {
                     return false;
                 }
                 $membership = CurrentMemberPlan::activeComplimentaryGrants()
@@ -97,10 +91,10 @@ final class AiComplimentaryGrantService
                     return false;
                 }
                 $amount = (int) $allowance->monthly_credits;
-                $created = $this->credits->grant($userId, 'complimentary_cycle', $reference, $amount, $expires);
+                $created = $this->credits->ensureCycle($userId, 'complimentary_cycle', $reference, $amount, $expires, ['admin_adjustment']);
                 if ($created) {
                     $grantId = DB::table('ai_credit_grants')->where('user_id', $userId)
-                        ->where('source', 'complimentary_cycle')->where('source_ref', $reference)->value('id');
+                        ->where('source', 'complimentary_cycle')->where(fn ($q) => $q->where('source_ref', $reference)->orWhere('source_ref', 'like', $reference.':topup:%'))->latest('id')->value('id');
                     $this->access->audit(null, 'credits.complimentary_cycle', 'ai_credit_grants', (int) $grantId,
                         null, ['user_id' => $userId, 'plan' => $membership->plan_code, 'allowance_id' => $allowance->id,
                             'allowance_version' => $allowance->version, 'credits' => $amount,
@@ -117,11 +111,4 @@ final class AiComplimentaryGrantService
         return $count;
     }
 
-    private function alreadyGranted(int $userId, string $reference): bool
-    {
-        // Also recognize the documented one-off December maintenance grant reference.
-        return DB::table('ai_credit_grants')->where('user_id', $userId)
-            ->whereIn('source', ['complimentary_cycle', 'admin_adjustment'])
-            ->where('source_ref', $reference)->exists();
-    }
 }

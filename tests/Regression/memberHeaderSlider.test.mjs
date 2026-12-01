@@ -29,7 +29,7 @@ test('rotation is cancellable and pauses during interaction, hidden tabs and red
     assert.match(slider, /!paused && !hovered && !focused && !hidden && !reducedMotion/);
     assert.match(slider, /window\.clearTimeout\(timer\)/);
     assert.match(slider, /removeEventListener\('visibilitychange'/);
-    assert.match(slider, /removeEventListener\('change'/);
+    assert.match(slider, /unsubscribeMotion\(\)/);
     assert.match(slider, /aria-current=\{active === index/);
     assert.match(slider, /onClick=\{\(\) => selectSlide\(index\)\}/);
     assert.match(slider, /Pause announcements/);

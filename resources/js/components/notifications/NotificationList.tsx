@@ -6,6 +6,16 @@ function safeUrl(value: string): string {
     return value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard/features/notifications';
 }
 
+function notificationDate(value: string, settings?: { notification_locale?: string; notification_timezone?: string; notification_clock?: string }): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    try {
+        return date.toLocaleString(settings?.notification_locale ?? 'en-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: settings?.notification_timezone ?? 'Asia/Dhaka', hour12: settings?.notification_clock !== '24-hour' });
+    } catch {
+        return date.toLocaleString('en-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' });
+    }
+}
+
 export function NotificationItem({ item, onSelect }: { item: Notification; onSelect?: () => void }) {
     const { markRead } = useNotificationCenter();
     const { auth } = usePage<{ auth?: { user?: { settings?: { notification_locale?: string; notification_timezone?: string; notification_clock?: string } } } }>().props;
@@ -13,7 +23,7 @@ export function NotificationItem({ item, onSelect }: { item: Notification; onSel
     return <Link href={safeUrl(item.url)} className={`pm-notification-item${item.read_at ? '' : ' is-unread'}`}
         onClick={() => { void markRead(item.id); onSelect?.(); }}>
         <span className="pm-notification-icon" aria-hidden="true">{item.type === 'report_removed' ? <Trash2 size={19}/> : item.type === 'report_kept' ? <MessageCircle size={19}/> : <Bell size={17}/>}</span>
-        <span className="pm-notification-copy">{item.title && <strong>{item.title}</strong>}<span>{item.message}</span><small>{new Date(item.created_at).toLocaleString(settings?.notification_locale ?? 'en-BD', { dateStyle: 'medium', timeStyle: 'short', timeZone: settings?.notification_timezone ?? 'Asia/Dhaka', hour12: settings?.notification_clock !== '24-hour' })}</small></span>
+        <span className="pm-notification-copy">{item.title && <strong>{item.title}</strong>}<span>{item.message}</span><small>{notificationDate(item.created_at, settings)}</small></span>
         {!item.read_at && <span className="pm-notification-unread-dot" aria-label="Unread"/>}
         <ChevronRight size={16} aria-hidden="true"/>
     </Link>;

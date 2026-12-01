@@ -140,7 +140,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
                     forceTLS: settings.secure ?? true,
                     enabledTransports: ['ws', 'wss'] as ('ws' | 'wss')[],
                 } : { forceTLS: true }),
-                channelAuthorization: { endpoint: '/broadcasting/auth', transport: 'ajax' },
+                channelAuthorization: { endpoint: '/broadcasting/auth', transport: 'ajax', headers: { 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' } },
             });
             const connection = client;
             const channel = connection.subscribe(channelName);

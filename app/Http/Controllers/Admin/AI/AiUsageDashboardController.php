@@ -20,11 +20,8 @@ final class AiUsageDashboardController extends Controller
     public function index(Request $request, AiAdminAccess $access): Response
     {
         $access->authorize($request->user(), 'ai.view_reports');
-        $permissions = DB::table('ai_admin_permissions')->where('user_id', $request->user()->id)
-            ->whereIn('permission', ['ai.view_reports', 'ai.manage_quotas', 'ai.manage_credits'])
-            ->pluck('permission')->all();
-        $canQuotas = in_array('ai.manage_quotas', $permissions, true);
-        $canCredits = in_array('ai.manage_credits', $permissions, true);
+        $canQuotas = $access->allows($request->user(), 'ai.manage_quotas');
+        $canCredits = $access->allows($request->user(), 'ai.manage_credits');
 
         $since = now()->subDays(30);
         $totals = DB::table('ai_requests')->where('created_at', '>=', $since)
@@ -79,6 +76,10 @@ final class AiUsageDashboardController extends Controller
             'capabilities' => ['quotas' => $canQuotas, 'credits' => $canCredits],
             'configuration' => [
                 'enabled' => (bool) config('pm-ai.enabled'),
+                'subscription_grants_enabled' => (bool) config('pm-ai.subscription_grants_enabled'),
+                'complimentary_grants_enabled' => (bool) config('pm-ai.enabled') && (bool) config('pm-ai.allow_demo_credit_grants')
+                    && \App\Domain\Billing\Actions\SetTemporaryMembership::enabled(),
+                'purchases_enabled' => (bool) config('pm-ai.purchases_enabled'),
                 'hard_limits' => [
                     'daily' => config('pm-ai.hard_chat_daily'),
                     'cycle' => config('pm-ai.hard_chat_cycle'),
@@ -96,10 +97,19 @@ final class AiUsageDashboardController extends Controller
         ]);
     }
 
+    private function authorizeMemberLookup(Request $request, AiAdminAccess $access): bool
+    {
+        // A credit operator can inspect a wallet without receiving quota mutation permission.
+        $permission = $access->allows($request->user(), 'ai.manage_credits')
+            ? 'ai.manage_credits' : 'ai.manage_quotas';
+        $access->authorize($request->user(), $permission);
+        return $permission === 'ai.manage_credits';
+    }
+
     /** Search is opt-in, minimum 2 characters, and never enumerates the entire directory. */
     public function members(Request $request, AiAdminAccess $access): JsonResponse
     {
-        $access->authorize($request->user(), 'ai.manage_quotas');
+        $this->authorizeMemberLookup($request, $access);
         $input = $request->validate(['q' => ['required', 'string', 'min:2', 'max:80']]);
         $needle = mb_strtolower(trim($input['q']));
         $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $needle);
@@ -113,16 +123,24 @@ final class AiUsageDashboardController extends Controller
         return response()->json(['members' => $members]);
     }
 
+    public function syncAllowance(Request $request, int $user, AiAdminAccess $access): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_credits');
+        $member = User::query()->where('is_admin', false)->findOrFail($user);
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
+        return response()->json(['wallet' => app(\App\Domain\AI\Services\AiCreditService::class)->balance($user)]);
+    }
+
     /** Member detail is owner-scoped by an explicit admin permission, with no private prompt text. */
     public function member(Request $request, int $user, AiAdminAccess $access,
         AiChatQuotaService $quotas, CurrentMemberPlan $plans): JsonResponse
     {
-        $access->authorize($request->user(), 'ai.manage_quotas');
+        $canCredits = $this->authorizeMemberLookup($request, $access);
         $member = User::query()->where('is_admin', false)->findOrFail($user);
         $features = [];
         foreach (['pmp' => 'pmp_explain', 'ask_ai' => 'ask_ai'] as $name => $code) {
             try {
-                $features[$name] = $quotas->summary($member, $code);
+                $features[$name] = $quotas->summary($member, $code, includeConcurrent: true);
             } catch (AiFailure $failure) {
                 if (! in_array($failure->safeCode, ['CHAT_POLICY_NOT_CONFIGURED', 'NOT_ENTITLED'], true)) {
                     throw $failure;
@@ -130,12 +148,12 @@ final class AiUsageDashboardController extends Controller
                 $features[$name] = ['enabled' => false, 'code' => $failure->safeCode];
             }
         }
-        $wallet = DB::table('ai_credit_wallets')->where('user_id', $member->id)
-            ->first(['available', 'reserved', 'spent_lifetime']);
+        $wallet = app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $member->id);
         $requests = DB::table('ai_requests')->where('user_id', $member->id)
             ->orderByDesc('id')->limit(15)
             ->get(['request_uuid', 'feature_code', 'status', 'input_tokens', 'output_tokens',
-                'final_charge', 'cost_usd', 'created_at']);
+                'final_charge', 'cost_usd', 'error_code', 'created_at',
+                ...($canCredits ? ['provider_request_id'] : [])]);
 
         return response()->json([
             'member' => $member->only(['id', 'name', 'email']),
@@ -143,6 +161,9 @@ final class AiUsageDashboardController extends Controller
             'limits' => $features,
             'wallet' => $wallet ?? ['available' => 0, 'reserved' => 0, 'spent_lifetime' => 0],
             'requests' => $requests,
+            'grants' => $canCredits ? DB::table('ai_credit_grants')->where('user_id', $member->id)
+                ->orderByDesc('id')->limit(10)
+                ->get(['id', 'source', 'source_ref', 'total', 'available', 'reserved', 'consumed', 'expires_at']) : [],
         ]);
     }
 }

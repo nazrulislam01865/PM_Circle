@@ -323,6 +323,16 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(1, $service->grantDueCycles());
         $this->assertSame(0, $service->grantDueCycles());
         $this->assertSame(1, DB::table('ai_credit_grants')->where('source', 'subscription_cycle')->count());
+        DB::table('ai_plan_allowances')->insert([
+            'plan_code' => 'plus', 'version' => 2, 'monthly_credits' => 80, 'auto_issue' => true,
+            'active_from_utc' => now(), 'approved_by' => $this->member->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        config()->set('pm-ai.subscription_grants_enabled', false);
+        $this->assertSame(1, $service->grantDueCycles());
+        $this->assertSame(0, $service->grantDueCycles());
+        $this->assertSame(80, (int) DB::table('ai_credit_grants')->where('source', 'subscription_cycle')->sum('total'));
+
     }
 
     public function test_exam_chat_read_model_is_owned_and_scoped_to_a_completed_question(): void

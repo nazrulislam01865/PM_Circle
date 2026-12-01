@@ -83,6 +83,26 @@ final class CourseDynamicManagementTest extends TestCase
         $this->put($endpoint, ['recommended' => true])->assertNotFound();
     }
 
+    public function test_card_recommendation_counts_match_detail_and_member_lists(): void
+    {
+        $course = $this->createCourse();
+        $first = $this->member();
+        $second = $this->member();
+        $url = '/learning/courses/'.$course->slug;
+        $this->actingAs($first)->put($url.'/recommendation', ['recommended' => true])->assertRedirect();
+        $this->actingAs($second)->put($url.'/recommendation', ['recommended' => true])->assertRedirect();
+        $this->actingAs($first)->post($url.'/save')->assertRedirect();
+        $this->enroll($first, $course);
+        $catalog = app(\App\Domain\Learning\Queries\DemoCourseCatalog::class);
+        $this->assertSame(2, collect($catalog->all(null))->firstWhere('slug', $course->slug)['recommendCount']);
+        $this->assertSame(2, collect($catalog->all($first))->firstWhere('slug', $course->slug)['recommendCount']);
+        $this->assertSame(2, collect($catalog->savedFor($first)->items())->firstWhere('slug', $course->slug)['recommendCount']);
+        $this->assertSame(2, collect(app(CourseLessonProgress::class)->enrolledCourses($first, 'free'))->firstWhere('slug', $course->slug)['recommendCount']);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('recommendCount', 2));
+        $this->put($url.'/recommendation', ['recommended' => false])->assertRedirect();
+        $this->assertSame(1, collect($catalog->all(null))->firstWhere('slug', $course->slug)['recommendCount']);
+    }
+
     public function test_course_metadata_is_independently_saved_and_returned(): void
     {
         $admin = $this->member(true);
@@ -300,17 +320,16 @@ final class CourseDynamicManagementTest extends TestCase
         $this->enroll($learner, $course);
         $this->post($url.'/reviews', ['rating' => 5, 'body' => 'Helpful course.'])->assertRedirect();
         $review = $course->reviews()->firstOrFail();
-        $this->assertFalse($review->is_published);
+        $this->assertTrue($review->is_published);
         auth()->logout();
-        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('course.rating', 5)->has('reviews', 0));
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('course.rating', 5)->where('ratingDistribution', [0, 0, 0, 0, 1])->where('reviews.0.body', 'Helpful course.')->missing('reviews.0.user_id')->missing('reviews.0.reviewer_name'));
         $moderate = '/admin/learning/courses/'.$course->id.'/reviews/'.$review->id;
-        $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Helpful course.')])->assertSessionHasNoErrors()->assertRedirect();
-        auth()->logout();
-        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('reviews.0.body', 'Helpful course.')->missing('reviews.0.user_id'));
         $commentId = json_decode($review->comments, true)[0]['id'];
         $this->actingAs($learner)->post($url.'/reviews', ['operation' => 'edit', 'comment_id' => $commentId, 'body' => 'Updated review.'])->assertRedirect();
         $this->assertSame(1, $course->reviews()->count());
-        $this->assertFalse($review->fresh()->is_published);
+        $this->assertTrue($review->fresh()->is_published);
+        auth()->logout();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('reviews.0.body', 'Updated review.'));
         $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Helpful course.')])->assertSessionHasErrors('review');
         $this->actingAs($learner)->get($url)->assertInertia(fn (Assert $page) => $page->where('ownReview.id', $review->id)->where('ownReview.rating', 5)->has('ownReview.comments', 1));
         $other = $this->member();
@@ -318,7 +337,12 @@ final class CourseDynamicManagementTest extends TestCase
         $this->enroll($other, $course);
         $this->delete($url.'/reviews')->assertRedirect();
         $this->assertSame(1, $course->reviews()->count());
-        $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Updated review.')])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($admin)->patch($moderate, ['is_published' => false, 'revision' => hash('sha256', '5:Updated review.')])->assertSessionHasNoErrors()->assertRedirect();
+        auth()->logout();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->has('reviews', 0)->where('course.reviewCount', 1));
+        $this->actingAs($learner)->post($url.'/reviews', ['operation' => 'edit', 'comment_id' => $commentId, 'body' => 'Updated while hidden.'])->assertSessionHasNoErrors();
+        $this->assertFalse($review->fresh()->is_published);
+        $this->actingAs($admin)->patch($moderate, ['is_published' => true, 'revision' => hash('sha256', '5:Updated while hidden.')])->assertSessionHasNoErrors()->assertRedirect();
         $this->actingAs($learner);
         foreach (range(2, 5) as $number) {
             $this->post($url.'/reviews', ['operation' => 'add', 'body' => 'Comment '.$number])->assertSessionHasNoErrors();
@@ -332,5 +356,8 @@ final class CourseDynamicManagementTest extends TestCase
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 0)->where('course.rating', null)->where('ownReview', null));
         $this->post($url.'/reviews', ['rating' => 5])->assertRedirect();
         $this->assertSame('', $course->reviews()->firstOrFail()->body);
+        $this->actingAs($other)->post($url.'/reviews', ['rating' => 4, 'body' => 'Good course.'])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 2)->where('course.rating', 4.5)->where('ratingDistribution', [0, 0, 0, 1, 1])->has('reviews', 1)->where('reviews.0.body', 'Good course.'));
     }
 }

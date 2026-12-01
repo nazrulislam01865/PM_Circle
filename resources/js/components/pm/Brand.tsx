@@ -1,4 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useEffect, useState } from 'react';
 
 export type SiteBranding = {
@@ -55,5 +56,6 @@ export function BrandArtwork({ small = false, iconOnly = false, tagline = 'by IT
 }
 
 export function Brand({ small = false, iconOnly = false, href = '/' }: { small?: boolean; iconOnly?: boolean; monogram?: boolean; href?: string }) {
+    const Link = usePrimaryNavigationLink();
     return <Link href={href} className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`} aria-label="PMWaypoint home"><BrandArtwork small={small} iconOnly={iconOnly}/></Link>;
 }

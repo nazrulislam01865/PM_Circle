@@ -143,7 +143,7 @@ final class EventPreviewController extends Controller
                     ->update(['user_id' => $request->user()->id, 'name' => $registration['name'], 'phone' => $registration['phone'], 'role' => $registration['role'], 'updated_at' => now()]);
                 $inserted = $claimed;
             }
-            if ($inserted && $member && ($request->user()->account_preferences['eventNotify'] ?? false)) {
+            if ($inserted && $member && \App\Domain\Notifications\ActivityPreferences::topicEnabled($request->user()->account_preferences ?? [], 'eventNotify')) {
                 $userId = $request->user()->id;
                 DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forEventRegistration($userId, $event->id, $slug));
             }

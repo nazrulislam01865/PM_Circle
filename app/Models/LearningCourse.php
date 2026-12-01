@@ -81,6 +81,7 @@ final class LearningCourse extends Model
             'accessTier' => $this->access_tier,
             'rating' => isset($attributes['public_rating']) ? round((float) $attributes['public_rating'], 2) : null,
             'reviewCount' => (int) ($attributes['public_review_count'] ?? 0),
+            'recommendCount' => (int) ($attributes['recommendations_count'] ?? 0),
         ];
     }
 }

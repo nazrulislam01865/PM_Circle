@@ -20,7 +20,7 @@ final class AiRequestController extends Controller
             $receipt = $gateway->submit($request->user(), $request->validated());
             return response()->json($receipt, in_array($receipt['status'], ['completed', 'failed'], true) ? 200 : 202);
         } catch (AiFailure $e) {
-            return response()->json(['code' => $e->safeCode, 'message' => $this->safeMessage($e->safeCode)], $e->httpStatus);
+            return response()->json(['code' => $e->safeCode, 'message' => $e->safeCode === 'INSUFFICIENT_CREDITS' && isset($e->details['available'], $e->details['required']) ? sprintf('This request needs %d credits; you have %d available.', $e->details['required'], $e->details['available']) : $this->safeMessage($e->safeCode), ...($e->safeCode === 'INSUFFICIENT_CREDITS' ? $e->details : [])], $e->httpStatus);
         }
     }
 
@@ -77,6 +77,7 @@ final class AiRequestController extends Controller
             'RATE_LIMITED' => 'Too many AI submissions in a short time. Try again in one minute.',
 
             'INSUFFICIENT_CREDITS' => 'Your available AI credit balance is insufficient.',
+            'LEDGER_RECONCILIATION_REQUIRED' => 'Your credit balance requires an administrator consistency check. No credits were charged.',
             'PRICE_CHANGED' => 'The credit price changed. Please review and confirm it again.',
             'CONVERSATION_BUSY' => 'A reply is already being prepared. Please check its status.',
             'SUBJECT_NOT_ACCESSIBLE' => 'This lesson is no longer available to your account. Reload the lesson and check your enrollment.',

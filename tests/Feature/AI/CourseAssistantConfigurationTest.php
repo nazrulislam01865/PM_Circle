@@ -23,7 +23,7 @@ final class CourseAssistantConfigurationTest extends TestCase
         $this->assertDatabaseHas('ai_prompt_versions', ['feature_code' => $code, 'version' => 1]);
         DB::table('ai_model_prices')->insert(['model' => 'gpt-5-nano', 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0, 'output_usd_per_m' => 2, 'created_at' => now(), 'updated_at' => now()]);
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
-        foreach (['ai.manage_quotas', 'ai.manage_prompts'] as $permission) {
+        foreach (['ai.manage_prompts'] as $permission) {
             DB::table('ai_admin_permissions')->insert(['user_id' => $admin->id, 'permission' => $permission, 'created_at' => now()]);
         }
         $before = DB::table('ai_features')->where('code', 'ask_ai')->first();
@@ -56,7 +56,10 @@ final class CourseAssistantConfigurationTest extends TestCase
         $this->postJson('/admin/ai/feature-connection/'.$code)->assertOk()->assertJsonPath('pending', true);
         $this->assertDatabaseHas('ai_requests', ['feature_code' => $code, 'subject_type' => 'feature_connection_test', 'user_id' => null]);
         $limited = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
-        $this->actingAs($limited)->putJson('/admin/ai/course-assistant-settings', ['enabled' => false, 'min_plan' => 'plus', 'output_token_limit' => 1000, 'credit_tariff' => 0])->assertForbidden();
+        $this->actingAs($limited)->get('/admin/ai/course-assistant-settings')->assertOk()->assertInertia(fn ($page) => $page->where('canBudget', true));
+        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => false, 'min_plan' => 'plus', 'output_token_limit' => 1000, 'credit_tariff' => 0])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('ai_features', ['code' => $code, 'enabled' => false, 'credit_tariff' => 0]);
+        $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $limited->id]);
         $this->actingAs(User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]));
         $this->putJson('/admin/ai/course-assistant-settings', [])->assertForbidden();
         $this->putJson('/admin/ai/workspace/features/'.$code, [])->assertForbidden();

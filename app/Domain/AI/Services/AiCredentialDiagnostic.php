@@ -57,7 +57,7 @@ final class AiCredentialDiagnostic
                 $valid = $valid && is_numeric($input) && is_numeric($output) && $input > 0 && $output > 0;
                 // Charge actual usage even if the result cannot be validated.
                 $this->usage->settle($id, $input, $output, $cached, $valid ? null : 'INVALID_RESPONSE');
-                return $valid ? ($slot === 'daily_challenge_api_key' ? $this->omni($secret) : 'OPERATION_VERIFIED') : 'INVALID_RESPONSE';
+                return $valid ? 'OPERATION_VERIFIED' : 'INVALID_RESPONSE';
             } catch (Throwable) {
                 $this->usage->unknown($id);
                 return 'PROVIDER_STATUS_UNKNOWN';
@@ -72,7 +72,7 @@ final class AiCredentialDiagnostic
         return match ($slot) {
             'daily_challenge_api_key' => ['scenario_generate', 'gpt-5-nano'],
             'resume_extract_api_key' => ['resume_extract', app(ResumeExtractionSettings::class)->model()],
-            'gemini_api_key' => ['trend_draft', config('pm-ai.gemini_trend_model')],
+            'gemini_api_key' => ['trend_draft', app(TrendAiConnection::class)->model('gemini', null)],
             'anthropic_api_key' => ['pmp_explain', DB::table('ai_workspace_models')->where('enabled', true)->where('capability', 'Text generation')->where('code', 'like', 'claude-%')->orderBy('code')->value('code')],
             'api_key' => $this->openAiTarget($ref),
         };
@@ -106,23 +106,6 @@ final class AiCredentialDiagnostic
     private function client(): \Illuminate\Http\Client\PendingRequest
     {
         return Http::acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(25);
-    }
-
-    private function omni(#[\SensitiveParameter] string $secret): string
-    {
-        try {
-            $response = $this->client()->withToken($secret)->post(config('pm-ai.endpoint').'/moderations', [
-                'model' => 'omni-moderation-latest', 'input' => 'A project team reviewed its delivery schedule.',
-            ]);
-            if (! $response->successful()) return $this->httpCode($response);
-            $flag = $response->json('results.0.flagged');
-            $categories = $response->json('results.0.categories');
-            return is_bool($flag) && is_array($categories) && $categories !== []
-                && collect($categories)->every(fn ($value) => is_bool($value)) && $flag === in_array(true, $categories, true)
-                ? 'OPERATION_VERIFIED' : 'INVALID_RESPONSE';
-        } catch (ConnectionException) {
-            return 'CONNECTION_UNAVAILABLE';
-        }
     }
 
     private function httpCode(\Illuminate\Http\Client\Response $response): string

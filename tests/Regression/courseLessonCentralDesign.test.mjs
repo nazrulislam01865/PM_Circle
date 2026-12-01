@@ -17,7 +17,7 @@ test('course name remains the sole workspace heading and lesson count uses metad
     assert.match(rule('.pm-course-workspace-heading.is-lesson-heading p'), /var\(--pm-guide-text-meta\)/);
 });
 test('lesson content uses section and subordinate typography without changing the sidebar card role', () => {
-    for (const heading of ['Overview', 'Knowledge check', 'Apply what you learned', 'My notes', 'Lesson Q&amp;A', 'Lesson documents']) {
+    for (const heading of ['Overview', 'Knowledge check', 'Apply what you learned', 'All notes', 'Lesson Q&amp;A', 'Lesson documents']) {
         assert.match(lesson, new RegExp(`<h2(?: [^>]+)?>${heading}</h2>`));
     }
     assert.match(lesson, /<h2>\{lesson.title\}<\/h2>/);

@@ -71,13 +71,15 @@ final class AiComplimentaryGrantTest extends TestCase
         $this->assertDatabaseCount('ai_credit_grants', 2);
         $this->assertDatabaseCount('subscriptions', 0);
         $this->allowance('pro', 12000, 2);
+        $this->assertSame(1, $service->grantDueCycles());
         $this->assertSame(0, $service->grantDueCycles());
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 12000]);
         $this->travelTo(Carbon::parse('2026-12-31 18:00:01', 'UTC'));
         app(AiCreditService::class)->expire();
         $this->assertSame(2, $service->grantDueCycles());
         $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 12000]);
         $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $other->id, 'available' => 5000]);
-        $this->assertDatabaseCount('ai_credit_grants', 4);
+        $this->assertDatabaseCount('ai_credit_grants', 5);
     }
 
     public function test_no_grant_when_existing_access_flags_are_disabled(): void

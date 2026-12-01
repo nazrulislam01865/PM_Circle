@@ -58,7 +58,8 @@ final class DemoCourseCatalog
             ->select(['learning_courses.id', 'learning_courses.slug', 'learning_courses.title', 'learning_courses.summary', 'learning_courses.category', 'learning_courses.level', 'learning_courses.minutes', 'learning_courses.thumbnail', 'learning_courses.cover_path', 'learning_courses.access_tier'])
             ->selectRaw('COALESCE(catalog_learners.learner_count, 0) AS learner_count')
             ->withCount('reviews as public_review_count')
-            ->withAvg('reviews as public_rating', 'rating');
+            ->withAvg('reviews as public_rating', 'rating')
+            ->withCount('recommendations');
     }
 
     /** Minimal lookup for enrollment and bookmarks, without loading course content. */

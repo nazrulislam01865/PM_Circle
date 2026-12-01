@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { listenToMediaQuery } from '@/lib/mediaQuery';
 
 export type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
@@ -98,7 +99,8 @@ export function initializeTheme(): void {
     initialized = true;
     currentAppearance = getStoredAppearance();
     applyTheme(currentAppearance);
-    mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+    const preference = mediaQuery();
+    if (preference) listenToMediaQuery(preference, handleSystemThemeChange);
     window.addEventListener('storage', handleStorageChange);
 }
 

@@ -50,8 +50,8 @@
     background: var(--reward-icon-bg); color: var(--reward-icon-ink);
 }
 .pm-sim-reward > div { min-width: 0; flex: 1; }
-.pm-sim-reward strong { display: block; color: var(--pm-guide-ink); font-size: var(--pm-guide-text-body); font-weight: var(--pm-guide-weight-h2); line-height: var(--pm-guide-line-h3); }
-.pm-sim-reward p { color: var(--pm-guide-muted); font-size: var(--pm-guide-text-body); line-height: var(--pm-guide-line-body); }
+.pm-sim-reward strong { display: block; color: var(--pm-guide-ink); font-size: var(--pm-guide-text-h3); font-weight: var(--pm-guide-weight-h2); line-height: var(--pm-guide-line-h3); }
+.pm-sim-reward p { color: var(--pm-guide-muted); font-size: var(--pm-guide-text-body); font-weight: var(--regular); line-height: var(--pm-guide-line-body); }
 
 /* One reusable action style for card, feature, offer, no-results and review controls. */
 .pm-simulators-page .pm-sim-action {

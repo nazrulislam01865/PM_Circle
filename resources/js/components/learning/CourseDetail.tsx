@@ -1,18 +1,18 @@
 import { CourseCoverImage } from './CourseCoverImage';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link, router } from '@inertiajs/react';
-import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Facebook, Linkedin, Folder, Layers3, LayoutGrid, LockKeyhole, Share2, Star, ThumbsUp, type LucideIcon } from 'lucide-react';
+import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Star, ThumbsUp, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview } from '@/types/learning';
 import { courseDetailLabels, isExamCourse, isPmp } from './courseDetailLabels';
 import { CourseResourceList } from './CourseResourceList';
 import { courseLanguageLabel } from './courseLanguageLabel';
 import { courseTopicHref } from './courseCatalogSearch';
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { demoCourseHref } from '@/types/learning';
+import { CourseShareAction } from './CourseShareAction';
 import { LessonFormattedText } from './LessonFormattedText';
 import { ReviewEditor, type ReviewMutation } from './ReviewEditor';
 import { RatingStars } from './RatingStars';
+import { CourseLearnerReviews } from './CourseLearnerReviews';
 
 export type CourseDetailTab = 'overview' | 'curriculum' | 'practice' | 'reviews' | 'questions' | 'resources';
 const tabs: { key: CourseDetailTab; label: string; icon: LucideIcon }[] = [
@@ -51,14 +51,12 @@ function Disclosure({ title, children, open }: { title: ReactNode; children: Rea
     return <details className="pm-course-detail-disclosure" open={open}><summary>{title}</summary><div className="pm-course-detail-disclosure-content">{children}</div></details>;
 }
 
-export function CourseDetailHero({ course, isMember, saved, saving, onSave, onShare, shareStatus, shareLink, saveError, catalogRoot, recommended, recommendCount, recommendationBusy, onRecommend, recommendError, recommendGuestHref }: {
+export function CourseDetailHero({ course, isMember, saved, saving, onSave, saveError, catalogRoot, recommended, recommendCount, recommendationBusy, onRecommend, recommendError, recommendGuestHref }: {
     course: DemoCourseDetailData; isMember: boolean; saved: boolean; saving: boolean; catalogRoot: string;
-    onSave: () => void; onShare: () => void; shareStatus: string; shareLink?: string; saveError?: string;
+    onSave: () => void; saveError?: string;
     recommended: boolean; recommendCount: number; recommendationBusy: boolean; onRecommend: () => void; recommendError?: string; recommendGuestHref?: string;
 }) {
     const { topics } = courseDetailLabels(course);
-    const [shareUrl, setShareUrl] = useState('');
-    const encodedUrl = encodeURIComponent(shareUrl);
     const reviewCount = course.reviewCount ?? 0;
     const rating = course.rating != null && reviewCount > 0 ? course.rating : null;
     const recommendationLabel = `${recommendCount} ${recommendCount === 1 ? 'recommendation' : 'recommendations'}`;
@@ -72,22 +70,7 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, onSh
             <h1 id="pm-course-detail-title">{course.title}</h1>
             <div className="pm-course-detail-actions" aria-label="Course actions">
                 {isMember && <button type="button" className="pm-home-action" onClick={onSave} aria-pressed={saved} disabled={saving} aria-label={saved ? 'Remove saved course' : 'Save course'} title={saved ? 'Remove saved course' : 'Save course'}><Bookmark size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>}
-                <div className="pm-course-share-action">
-                    <Dialog onOpenChange={open => { if (open) setShareUrl(new URL(demoCourseHref(course.slug), window.location.origin).href); }}>
-                        <DialogTrigger asChild><button type="button" className="pm-home-action" aria-label="Share course" title="Share course"><Share2 size={19} aria-hidden="true" /></button></DialogTrigger>
-                        <DialogContent className="pm-guide-public-shell pm-course-share-dialog">
-                            <DialogTitle>Share course</DialogTitle><DialogDescription>Share the public course page.</DialogDescription>
-                            <div className="pm-course-share-options">
-                                <a className="pm-course-social-icon" aria-label="Share on Facebook" title="Facebook" href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`} target="_blank" rel="noopener noreferrer"><Facebook size={24} aria-hidden="true"/></a>
-                                <a className="pm-course-social-icon" aria-label="Share on LinkedIn" title="LinkedIn" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`} target="_blank" rel="noopener noreferrer"><Linkedin size={24} aria-hidden="true"/></a>
-                                <a className="pm-course-social-icon" aria-label="Share on X" title="X" href={`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodeURIComponent(course.title)}`} target="_blank" rel="noopener noreferrer"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.9-7.4L5.4 22H2.2l7.2-8.3L1 2h6.4l4.4 6.7L18.9 2ZM17.8 20h1.7L6.4 4H4.6l13.2 16Z"/></svg></a>
-                            </div>
-                            <label className="pm-guide-field-label">Course link<input className="pm-guide-control" type="url" readOnly value={shareLink || shareUrl} onFocus={event => event.currentTarget.select()} /></label>
-                            <button type="button" className="pm-guide-button" onClick={onShare}>Copy link</button>
-                            <span className={`pm-course-detail-share-status${shareLink ? ' is-fallback' : ''}`} role="status">{shareStatus}</span>
-                        </DialogContent>
-                    </Dialog>
-                </div>
+                <CourseShareAction slug={course.slug} title={course.title}/>
                 <span className="pm-course-detail-hero-rating"><RatingStars rating={rating} showValue/></span>
                 {isMember ? <button type="button" className="pm-home-action pm-course-recommendation" aria-pressed={recommended} aria-label={`${recommended ? 'Remove recommendation' : 'Recommend course'} · ${recommendationLabel}`} title={recommended ? 'Remove recommendation' : 'Recommend course'} disabled={recommendationBusy} onClick={onRecommend}>{recommendationContent}</button>
                     : recommendGuestHref ? <Link className="pm-home-action pm-course-recommendation" href={recommendGuestHref} aria-label={`Sign in or finish joining to recommend · ${recommendationLabel}`} title="Sign in or finish joining to recommend">{recommendationContent}</Link>
@@ -177,7 +160,7 @@ export function CourseDetailResourcesPanel({ course, resources, canRead }: { cou
     </DetailSection>;
 }
 
-export function CourseDetailExtraPanel({ active, course, reviews = [], ownReview, canRead = false }: { active: 'reviews' | 'questions'; course: DemoCourseDetailData; practice: CoursePracticeSettings; reviews?: CourseReview[]; ownReview?: OwnCourseReview | null; canRead?: boolean }) {
+export function CourseDetailExtraPanel({ active, course, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, canRead = false }: { active: 'reviews' | 'questions'; course: DemoCourseDetailData; practice: CoursePracticeSettings; reviews?: CourseReview[]; ratingDistribution?: number[]; hasMoreReviews?: boolean; ownReview?: OwnCourseReview | null; canRead?: boolean }) {
     if (active === 'questions') {
         const faq = [
             ['Is this a video course?', hasVideo(course) ? 'This course includes video and study notes.' : 'This self-paced course uses written study notes. No video is currently listed.'],
@@ -188,12 +171,9 @@ export function CourseDetailExtraPanel({ active, course, reviews = [], ownReview
         const items = [...faq.filter((_, index) => index !== 2 || (isPmp(course) && course.certificateEnabled)), ...(course.presentation?.faq ?? []).map(({question, answer}) => [question, answer])];
         return <DetailSection id="questions" title="Q&A">{items.map(([question, answer], index) => <Disclosure key={index} title={question}><p>{answer}</p></Disclosure>)}</DetailSection>;
     }
-    return <DetailSection id="reviews" title="Reviews">
-        {course.rating != null && !!course.reviewCount && <div className="pm-lesson-review-summary pm-course-detail-meta"><RatingStars rating={course.rating} showValue/><span>{course.reviewCount} {course.reviewCount === 1 ? 'review' : 'reviews'}</span></div>}
+    return <DetailSection id="reviews" title="Learner reviews" className="pm-course-reviews-section">
+        <CourseLearnerReviews course={course} reviews={reviews} distribution={ratingDistribution} hasMore={hasMoreReviews}/>
         {canRead && <CourseReviewForm key={course.slug} course={course} ownReview={ownReview}/>}
-        {reviews.filter(review => review.id !== ownReview?.id).map(review => <blockquote key={review.id}><RatingStars rating={review.rating}/><p className="pm-course-lesson-copy">{review.body}</p><span>Verified enrollment</span></blockquote>)}
-        {!reviews.length && !ownReview && <p>No written reviews are available for this course yet.</p>}
-        {reviews.length === 10 && <p className="pm-course-detail-meta">Showing the latest 10 published reviews.</p>}
     </DetailSection>;
 }
 
@@ -214,7 +194,7 @@ function CourseReviewForm({course, ownReview}: {course: DemoCourseDetailData; ow
             onFinish: () => { lock.current = false; setBusy(false); resolve(succeeded); },
         });
     });
-    return <ReviewEditor title="Rate this course" own={ownReview} busy={busy} error={error} save={data => mutate('post', data)} remove={() => mutate('delete', {})} status={ownReview && !ownReview.is_published ? 'Written comments are visible to others after moderation.' : undefined}/>;
+    return <ReviewEditor title="Rate this course" own={ownReview} busy={busy} error={error} save={data => mutate('post', data)} remove={() => mutate('delete', {})}/>;
 }
 
 export function CourseAccessCard({ course, practice, resources, isMember, isAuthenticated, isAdmin = false, eligible, enrolled, memberTier, submitting, onEnroll, onViewCurriculum, lessonHref, error }: {

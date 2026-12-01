@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
+import { listenToMediaQuery } from '../../resources/js/lib/mediaQuery.ts';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const hook = stripTypeScriptTypes(read('resources/js/hooks/use-appearance.tsx')).replace(/^import[^\n]*\n/m, '').replace(/\bexport\s+/g, '');
+const hook = stripTypeScriptTypes(read('resources/js/hooks/use-appearance.tsx')).replace(/^import[^\n]*\n/gm, '').replace(/\bexport\s+/g, '');
 const earlyScript = read('resources/views/app.blade.php').match(/<script>([\s\S]*?)<\/script>/)[1];
 function browser({ saved = null, cookie = '', mode = 'light', systemDark = false, blocked = false } = {}) {
     const root = { dataset: { appearance: mode }, classList: { toggle: (_, value) => { root.dark = value; } } };
@@ -15,7 +16,7 @@ function browser({ saved = null, cookie = '', mode = 'light', systemDark = false
         document: { documentElement: root, get cookie() { return cookieValue; }, set cookie(value) { if (!blocked) cookieValue = value.split(';')[0]; } },
         window: { matchMedia: () => media, addEventListener: (name, callback) => events.set(name, callback) },
         localStorage: { getItem: () => { if (blocked) throw Error('blocked'); return saved; }, setItem: (_, value) => { if (blocked) throw Error('blocked'); saved = value; } },
-        location: { protocol: 'https:' }, useSyncExternalStore: (_, snapshot) => snapshot(),
+        location: { protocol: 'https:' }, listenToMediaQuery, useSyncExternalStore: (_, snapshot) => snapshot(),
     });
     vm.runInContext(earlyScript, context);
     vm.runInContext(hook + '\ninitializeTheme(); globalThis.readAppearance = useAppearance;', context);

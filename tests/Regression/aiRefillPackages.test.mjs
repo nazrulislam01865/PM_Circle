@@ -11,7 +11,8 @@ test('refill catalog is editable by active verified admins and versioned instead
     assert.match(page, /price_minor: priceMinor, currency: 'BDT'/);
     assert.match(controller, /authorize\(\$request->user\(\), 'ai.manage_packages'\)/);
     const access = read('app/Domain/AI/Services/AiAdminAccess.php');
-    assert.match(access, /in_array\(\$permission, \['ai.manage_features', 'ai.manage_editorial', 'ai.manage_packages'\], true\)/);
+    assert.match(access, /in_array\(\$permission, self::ROLE_PERMISSIONS, true\)/);
+    assert.match(access, /private const ROLE_PERMISSIONS = \[.*'ai.manage_packages'/s);
     assert.ok(access.indexOf("'ai.manage_packages'") < access.indexOf("DB::table('ai_admin_permissions')"));
     assert.match(controller, /authorize\(\$request->user\(\), 'ai.manage_credits'\)/);
     assert.match(controller, /pg_advisory_xact_lock/);

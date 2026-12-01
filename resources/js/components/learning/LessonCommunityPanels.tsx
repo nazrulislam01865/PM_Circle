@@ -88,7 +88,7 @@ function AnnotationItem({item,busy,jump,edit,remove,error}: {item:Annotation;bus
 
 export function LessonNotes({note,setNote,savedNote,annotations,busy,save,edit,remove,jump,error,message,editError}: {note:string;setNote:(value:string)=>void;savedNote:string;annotations:Annotation[];busy:boolean;save:()=>void;edit:(id:number,body:string,done:()=>void)=>void;remove:(id:number)=>void;jump:(item:Annotation)=>void;error?:string;message?:string;editError?:string}) {
     return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-community-panel pm-lesson-notes-panel">
-        <h2 id="lesson-notes">My notes</h2>
+        <h2 id="lesson-notes">All notes</h2>
         <p className="pm-lesson-community-description">Private lesson notes and saved discussion excerpts.</p>
         <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(!busy&&note!==savedNote)save();}}>
             <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor="course-lesson-notes">Your lesson notes</label><textarea className="pm-guide-control" id="course-lesson-notes" rows={3} value={note} maxLength={10000} disabled={busy} onChange={event=>setNote(event.target.value)}/></div>

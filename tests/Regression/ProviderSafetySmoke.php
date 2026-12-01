@@ -1,0 +1,16 @@
+<?php
+require dirname(__DIR__, 2).'/app/Domain/AI/Support/AiFailure.php';
+require dirname(__DIR__, 2).'/app/Domain/AI/Providers/ProviderSafety.php';
+use App\Domain\AI\Providers\ProviderSafety;
+use App\Domain\AI\Support\AiFailure;
+$checks = 0;
+function check(bool $valid): void { global $checks; if (!$valid) throw new RuntimeException('Check failed: '.($checks+1)); $checks++; }
+function result(array $r, int $in=7, int $out=3): array {return ['result'=>$r,'input_tokens'=>$in,'output_tokens'=>$out,'cached_tokens'=>0];}
+$s = new ProviderSafety(); $calls=[];
+$r=$s->run(['message'=>'actual question'],function()use(&$calls){$calls[]='generate';return result(['answer'=>'different answer'],20,8);},function($text,$stage)use(&$calls){$calls[]=$stage;check(str_contains($text,$stage==='input'?'actual question':'different answer'));return result(['allowed'=>true]);});
+check($calls===['input','generate','output']);check($r['input_tokens']===34&&$r['output_tokens']===14);
+try{$s->run([],fn()=>throw new RuntimeException('Generation must not run'),fn()=>result(['allowed'=>false]));throw new RuntimeException('expected rejection');}catch(AiFailure $e){check($e->safeCode==='CONTENT_REJECTED');check($e->usage['input_tokens']===7&&!$e->retrySafe);}
+try{$s->run([],fn()=>result(['answer'=>'x']),fn()=>result(['allowed'=>'yes']));throw new RuntimeException('expected malformed');}catch(AiFailure $e){check($e->safeCode==='MODERATION_UNAVAILABLE');check($e->usage['output_tokens']===3);}
+try{$s->run([],fn()=>throw new AiFailure('PROVIDER_STATUS_UNKNOWN',503),fn()=>result(['allowed'=>true]));throw new RuntimeException('expected unknown');}catch(AiFailure $e){check($e->safeCode==='PROVIDER_STATUS_UNKNOWN');check($e->usage['input_tokens']===7&&!$e->retrySafe);}
+try{$s->run([],fn()=>result(['answer'=>'x']),fn($text,$stage)=>result(['allowed'=>$stage==='input']));throw new RuntimeException('expected output rejection');}catch(AiFailure $e){check($e->safeCode==='CONTENT_REJECTED');check($e->usage['input_tokens']===21);}
+echo "$checks provider safety assertions passed\n";

@@ -7,7 +7,7 @@ Implements the AI Usage Management interface in the existing Laravel 13 + Inerti
 The interface provides:
 
 1. **Overview**: 30-day provider input/output tokens, requests, member-credit consumption, estimated USD cost, current plan quota and next scheduled change, configured system hard ceilings.
-2. **Plan allocations**: versioned Free/Plus/Pro policy creation for PMP tutor or Ask AI: daily/cycle/conversation/concurrent reply limits, and PMP billing-cycle tokens. A separately permissioned Plus/Pro monthly credit allowance editor shows current/scheduled values.
+2. **Plan allocations**: versioned Free/Plus/Pro policy creation for PMP tutor or Ask AI: daily/cycle/conversation/concurrent reply limits, and PMP billing-cycle tokens. A Plus/Pro monthly credit allowance editor shows current/scheduled values.
 3. **Member limits**: explicit bounded member search, effective plan and usage, token allocated/used/pending/remaining, recent request metadata, individual time-limited overrides (including revocation), optional manually audited credit grant.
 4. **Reports & audit**: 30-day per-feature/status cost summary and a bounded administrator audit event list. No private resume, prompts, or AI conversation bodies are displayed.
 
@@ -15,13 +15,9 @@ All writes use the pre-existing JSON endpoints (`AiQuotaAdminController`, `AiCre
 
 ## Security and access
 
-The route group already has `auth`, `pm.admin`, `verified`, and throttling. The page additionally demands `ai.view_reports`. Member search/detail requires `ai.manage_quotas`. Writing quota policies or overrides requires `ai.manage_quotas`; publishing credit allowances and granting individual credits requires `ai.manage_credits`. No permissions are automatically assigned to an administrator. Use the restricted, audited server-console provisioning command:
+The route group retains `auth`, `pm.admin`, `verified`, and throttling. As of the automatic-access update, every active, email-verified administrator inherits `ai.view_reports`, `ai.manage_quotas` and `ai.manage_credits` through `AiAdminAccess`. Reports, member lookup, quota policies, allowances, grants and reconciliation therefore need no separately provisioned permission rows. The same access service determines UI capabilities and server-side authorization. Ordinary members, suspended and unverified administrators remain denied even if historical permission rows exist.
 
-```bash
-php artisan pm-ai:authorize-usage-admin admin@example.com --permissions=reports,quotas,credits --confirm
-```
-
-For read-only access: `--permissions=reports`. For quota management: `--permissions=reports,quotas`. To revoke a permission, use `--revoke --confirm` with the targeted `--permissions`. The command requires an **existing active, verified `is_admin` account**. Execute only from a trusted server shell; the command is not available over HTTP. Every real change is audited.
+The legacy server-console provisioning commands remain for compatibility with granular permissions, but granting or revoking a stored reports/quotas/credits row does not change role-inherited access. To remove this access, remove administrator status or deactivate the account through the established account-management process. Prompt and provider-model-price permissions remain separately scoped.
 
 The admin UI cannot override server hard safety ceilings. An effective plan policy does not by itself grant PMP/Ask AI entitlement or enable an AI feature. Member credit pricing and the OpenAI API project's spending cap are separate controls. A manually granted member credit is unrelated to the provider-token count.
 
@@ -46,7 +42,6 @@ mkdir -p storage/framework/views storage/framework/cache/data storage/framework/
 php artisan migrate:status
 php artisan migrate
 php artisan optimize:clear
-php artisan pm-ai:authorize-usage-admin admin@example.com --permissions=reports,quotas,credits --confirm
 php artisan test --filter=AiUsageDashboardTest
 php artisan test --filter=AiGatewayIntegrityTest
 node --test tests/Regression/aiUsageManagementContract.test.mjs
@@ -63,10 +58,10 @@ PHP syntax checks and Node source contract checks can be executed. Laravel integ
 
 ## Manual acceptance scenarios
 
-1. Login as a normal member, then as an admin without `ai.view_reports`: both must be denied access.
-2. Grant reports only: dashboard loads but member search and writes are denied.
-3. Grant quota management: search a member, inspect PMP tokens and daily/cycle usage, schedule a new Plus/Pro policy and confirm the audit event; verify the scheduled change appears and becomes effective at its timestamp.
+1. Login as a normal member, suspended admin or unverified admin: all must be denied access.
+2. Login as an active verified admin with no AI permission rows: dashboard, lookup and credit/quota actions are available.
+3. As that admin, search a member, inspect PMP tokens and daily/cycle usage, schedule a new Plus/Pro policy and confirm the audit event; verify the scheduled change appears and becomes effective at its timestamp.
 4. Add one partial override, confirm omitted fields inherit the plan; attempt an overlapping override and confirm rejection; revoke with a reason, confirm effective limits revert.
-5. Grant credits with a unique reference; repeat the same reference and confirm it does not double-credit. Ensure only credit-authorized admins can perform the action.
+5. Grant credits with a unique reference; repeat the same reference and confirm it does not double-credit. Ensure only active, verified administrators can perform the action.
 6. Complete a PMP exam and send an AI tutor message, then refresh the admin member view and confirm used/reserved/remaining token counters update, with no exam answer or prompt text exposed.
 7. Check desktop, tablet, and mobile layout, keyboard controls and form validation. Run the full test suite and production build before deployment.

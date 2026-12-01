@@ -103,6 +103,12 @@ final class AiManagementController extends Controller
         return $this->activePrompt($request, $access, AiFeatureCatalog::LESSON_ASSISTANT);
     }
 
+    public function careerPrompt(Request $request, AiAdminAccess $access, string $feature): JsonResponse
+    {
+        abort_unless(in_array($feature, ['resume_analyze', 'resume_rewrite', 'trend_draft'], true), 404);
+        return $this->activePrompt($request, $access, $feature);
+    }
+
     private function activePrompt(Request $request, AiAdminAccess $access, string $feature): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_prompts');
@@ -127,7 +133,7 @@ final class AiManagementController extends Controller
             'expected_version' => ['required_if:activate,true', 'integer', 'min:1'],
         ]);
         if (! empty($data['activate'])) {
-            abort_unless(in_array($data['feature'], ['interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT], true), 422);
+            abort_unless(in_array($data['feature'], ['interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT, 'resume_analyze', 'resume_rewrite', 'trend_draft'], true), 422);
             $access->authorize($request->user(), 'ai.manage_features');
         }
         $version = DB::transaction(function () use ($request, $data, $catalog, $access): int {

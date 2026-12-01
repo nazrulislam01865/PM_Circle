@@ -1,4 +1,5 @@
 import { CourseCoverImage } from './CourseCoverImage';
+import { CourseCardSocial } from './CourseCardSocial';
 import { CourseSavedMarker } from './CourseSavedMarker';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Link, usePage } from '@inertiajs/react';
@@ -40,6 +41,7 @@ export function EnrolledCourseCard({ course, root }: { course: EnrolledCourse; r
         <Link href={detail} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}><CourseCoverImage src={course.coverUrl}/></Link>
         <div className="pm-learn-v3-course-body"><span className="pm-learn-v3-meta">{course.category}</span><h3><Link href={detail}>{course.title}</Link></h3>
             <CourseProgress {...course}/>
+            <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>
             <div className="pm-course-workspace-actions">{!course.eligible ? <Link href="/membership" className="pm-guide-button">Upgrade to continue</Link> : course.total > 0 ? <Link href={courseLessonHref(root, course.slug, course.next)} className="pm-guide-button">{completed ? 'Review course' : 'Continue learning'}</Link> : null}
                 <Link href={detail} className="pm-guide-button is-outline">Course details</Link>{course.certificate && <Link href={`${root}/certificates/${course.certificate}`} className="pm-guide-button is-outline">Certificate</Link>}
             </div>

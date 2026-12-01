@@ -107,13 +107,31 @@ final class LessonAiAssistantTest extends TestCase
         $this->app->instance(AiProvider::class, new class implements AiProvider {
             public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
             {
-                return ['id' => 'lesson-test-reply', 'model' => $model, 'result' => ['answer' => 'Feedback helps prioritise.', 'nextStep' => 'Worked example', 'references' => [1], 'suggested_followups' => ['How can I apply this?']], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+                \PHPUnit\Framework\Assert::assertSame('bn', $context['context']['requested_language']);
+                \PHPUnit\Framework\Assert::assertStringContainsString('MANDATORY RESPONSE LANGUAGE: Write the answer and suggested follow-up questions in natural, simple Bangla', $instructions);
+                return ['id' => 'lesson-test-reply', 'model' => $model, 'result' => ['answer' => 'মতামত কাজের অগ্রাধিকার ঠিক করতে সাহায্য করে।', 'nextStep' => 'Worked example', 'references' => [1], 'suggested_followups' => ['কীভাবে এটি প্রয়োগ করব?']], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
             }
         });
         app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
         $this->getJson('/ai/requests/'.$receipt['request_id'])->assertOk()->assertJsonPath('status', 'completed')->assertJsonPath('credits_charged', 2);
-        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('messages.0.text', $input['message'])->assertJsonPath('messages.1.text', 'Feedback helps prioritise.')->assertJsonPath('pending', null);
+        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('messages.0.text', $input['message'])->assertJsonPath('messages.1.text', 'মতামত কাজের অগ্রাধিকার ঠিক করতে সাহায্য করে।')->assertJsonPath('pending', null);
         $this->getJson($this->sessionUrl($otherSubject))->assertOk()->assertJsonPath('messages', []);
+    }
+
+    public function test_typed_bangla_request_cannot_publish_or_charge_for_english_reply(): void
+    {
+        $this->actingAs($this->member);
+        $receipt = $this->postJson('/ai/requests', [...$this->input(), 'subject' => $this->subject])->assertAccepted()->json();
+        $this->app->instance(AiProvider::class, new class implements AiProvider {
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                \PHPUnit\Framework\Assert::assertSame('bn', $context['context']['requested_language']);
+                return ['id' => 'wrong-language', 'model' => $model, 'result' => ['answer' => 'This answer is in English.', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+            }
+        });
+        app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
+        $this->getJson('/ai/requests/'.$receipt['request_id'])->assertOk()->assertJsonPath('status', 'failed')->assertJsonPath('code', 'COURSE_AI_LANGUAGE_MISMATCH')->assertJsonPath('credits_charged', 0);
+        $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('messages', [])->assertJsonPath('pending', null);
     }
 
     public function test_dedicated_configuration_and_legacy_client_cannot_bypass_disabled_feature(): void

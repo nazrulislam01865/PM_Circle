@@ -68,7 +68,24 @@
     flex-shrink: 0;
 }
 .pm-learn-v3-course .pm-learn-v3-meta { font-weight: var(--regular); line-height: var(--pm-guide-line-body); }
-.pm-learn-v3-course-social { min-width: 0; overflow-wrap: anywhere; }
+/* Keep course activity in one compact row; only wrap if the available card
+   width or unusually large counters cannot accommodate accessible controls. */
+.pm-learn-v3-catalog-card .pm-learn-v3-course-metrics { container: course-card-metrics / inline-size; }
+.pm-learn-v3-course-social { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s2); min-width: 0; }
+.pm-learn-v3-course-social > .pm-review-rating { flex: none; flex-wrap: nowrap; gap: var(--s1); }
+.pm-learn-v3-course-social .pm-course-card-learners,
+.pm-learn-v3-course-social .pm-course-card-unrated,
+.pm-learn-v3-course-social .pm-course-card-metric-compact { display: inline-flex; align-items: center; gap: var(--s1); white-space: nowrap; }
+.pm-learn-v3-course-social .pm-course-card-metric-long { display: none; }
+.pm-learn-v3-course-social .pm-course-card-social { display: contents; }
+.pm-learn-v3-course-social .pm-course-share-action { flex: none; }
+.pm-learn-v3-course-social .pm-course-share-action > button { padding: 0; }
+.pm-learn-v3-course-social .pm-course-card-recommendations svg { width: 1em; height: 1em; }
+.pm-learn-v3-course-social .pm-course-card-recommendations strong { color: var(--pm-guide-ink); font-weight: var(--pm-guide-weight-control); }
+@container course-card-metrics (min-width: 22rem) {
+    .pm-learn-v3-course-social .pm-course-card-metric-long { display: inline; }
+    .pm-learn-v3-course-social .pm-course-card-metric-compact { display: none; }
+}
 
 .pm-guide-public-shell .pm-learn-v3 .pm-learn-v3-detail-link.is-outline { width: 100%; margin-top: 0; border-color: var(--pm-guide-hover-border); }
 .pm-guide-public-shell .pm-learn-v3 .pm-learn-v3-detail-link.is-outline:hover { border-color: var(--pm-guide-blue); }

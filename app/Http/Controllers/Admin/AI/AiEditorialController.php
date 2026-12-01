@@ -16,7 +16,7 @@ final class AiEditorialController extends Controller
     public function index(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        return response()->json(DB::table('ai_editorial_drafts')->orderByDesc('id')
+        return response()->json(DB::table('ai_editorial_drafts')->when($request->query('feature') === 'trend_draft', fn ($q) => $q->where('feature', 'trend_draft'))->orderByDesc('id')
             ->select(['id', 'feature', 'slot_key', 'status', 'request_id',
                 'reviewed_by', 'publication_at', 'published_at', 'created_at'])
             ->simplePaginate(30));
@@ -42,6 +42,13 @@ final class AiEditorialController extends Controller
         } catch (AiFailure $e) {
             return response()->json(['code' => $e->safeCode], $e->httpStatus);
         }
+    }
+
+    public function trendSources(Request $request, AiAdminAccess $access): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        return response()->json(DB::table('trend_sources')->where('rights_status', 'verified')->latest('id')
+            ->select(['id', 'canonical_url', 'publisher', 'published_at'])->simplePaginate(30));
     }
 
     public function verifyTrendSource(Request $request, AiAdminAccess $access): JsonResponse
@@ -76,11 +83,12 @@ final class AiEditorialController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         $data = $request->validate([
             'source_ids' => ['required', 'array', 'min:1', 'max:8'],
+            'brief' => ['nullable', 'string', 'max:2000'],
             'source_ids.*' => ['integer', 'min:1', 'distinct'],
             'slot_key' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9:-]+$/'],
         ]);
         try {
-            return response()->json($editorial->createTrendDraft($data['source_ids'], $data['slot_key']), 202);
+            return response()->json($editorial->createTrendDraft($data['source_ids'], $data['slot_key'], $data['brief'] ?? null), 202);
         } catch (AiFailure $e) {
             return response()->json(['code' => $e->safeCode], $e->httpStatus);
         }

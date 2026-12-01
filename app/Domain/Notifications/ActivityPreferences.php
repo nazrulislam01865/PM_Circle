@@ -31,10 +31,16 @@ final class ActivityPreferences
         }
     }
 
+    public static function topicEnabled(array $preferences, string $topic): bool
+    {
+        return (bool) ($preferences[$topic] ?? in_array($topic, [
+            'challengeNotify', 'communityNotify', 'learnNotify', 'examNotify', 'eventNotify', 'usageNotify',
+        ], true));
+    }
+
     public static function allows(array $preferences, string $eventKey, CarbonImmutable $now): bool
     {
-        $topic = self::topic($eventKey);
-        if (! ($preferences[$topic] ?? in_array($topic, ['challengeNotify', 'communityNotify'], true))) return false;
+        if (! self::topicEnabled($preferences, self::topic($eventKey))) return false;
         if (! ($preferences['quiet'] ?? false)) return true;
         $start = $preferences['quietStart'] ?? '22:00';
         $end = $preferences['quietEnd'] ?? '07:00';

@@ -1,4 +1,5 @@
-import { Link } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
+import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 
@@ -14,6 +15,7 @@ const shortcuts = [
 
 /** Compact member announcements; one local timer, with no additional network requests. */
 export function MemberHeaderSlider({ completion }: { completion?: number }) {
+    const Link = usePrimaryNavigationLink();
     const slides = [...shortcuts, {
         title: 'Profile reminder',
         message: typeof completion === 'number' && completion >= 100
@@ -43,10 +45,10 @@ export function MemberHeaderSlider({ completion }: { completion?: number }) {
         const syncVisibility = () => setHidden(document.hidden);
         syncMotion();
         syncVisibility();
-        preference.addEventListener('change', syncMotion);
+        const unsubscribeMotion = listenToMediaQuery(preference, syncMotion);
         document.addEventListener('visibilitychange', syncVisibility);
         return () => {
-            preference.removeEventListener('change', syncMotion);
+            unsubscribeMotion();
             document.removeEventListener('visibilitychange', syncVisibility);
         };
     }, []);

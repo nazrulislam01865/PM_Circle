@@ -59,11 +59,10 @@ final class AccountSettingsController extends Controller
                 'canRevokeOthers' => config('session.driver') === 'database',
             ],
             'canDeleteAccount' => $user->hasVerifiedEmail(),
-            'aiBalance' => Inertia::optional(fn () => [
-                'tokens' => $this->tokenBalance($user),
-                'credits' => (int) DB::table('ai_credit_grants')->where('user_id', $user->id)
-                    ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->sum('available'),
-            ]),
+            'aiBalance' => Inertia::optional(function () use ($user) {
+                app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($user);
+                return ['tokens' => $this->tokenBalance($user), 'credits' => app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $user->id)['available']];
+            }),
         ]);
     }
 

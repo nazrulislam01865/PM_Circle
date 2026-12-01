@@ -74,7 +74,7 @@ final class FeatureSettingsController extends Controller
             'feature' => $feature,
             'connection' => $connection->status($code, $feature?->model, (bool) $feature?->enabled),
             'gatewayEnabled' => (bool) config('pm-ai.enabled'),
-            'canBudget' => DB::table('ai_admin_permissions')->where('user_id', $request->user()->id)->where('permission', 'ai.manage_quotas')->exists(),
+            'canBudget' => $access->allows($request->user(), 'ai.manage_quotas'),
         ]);
     }
 

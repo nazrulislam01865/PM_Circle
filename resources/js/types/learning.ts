@@ -22,13 +22,13 @@ export type DemoCourseData = {
     thumbnail: number;
     coverUrl?: string | null;
     accessTier: 'free' | 'paid' | 'pro';
-    rating?: number | null; reviewCount?: number; learnerCount?: number;
+    rating?: number | null; reviewCount?: number; learnerCount?: number; recommendCount?: number;
     topicTags?: string[];
     enrolled: boolean;
     saved: boolean;
 };
 export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string | null; course_note?:string | null; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: {question: string; answer: string}[] };
-export type CourseReview = { id: number; rating: number; body: string };
+export type CourseReview = { id: number; rating: number; body: string; initials: string; reviewedOn: string | null };
 export type OwnCourseReview = { id: number; rating: number; body: string; is_published: boolean; comments: {id:string;body:string}[] };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
     lessons: { title: string; body: string | null; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null }[];

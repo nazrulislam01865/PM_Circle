@@ -18,7 +18,7 @@ final class TrendAiConnection
     {
         return match ($provider) {
             'openai' => $featureModel,
-            'gemini' => config('pm-ai.gemini_trend_model'),
+            'gemini' => str_starts_with((string) ($configured = app(AiFeatureRouting::class)->route('trend_draft')?->primary_model), 'gemini-') ? $configured : config('pm-ai.gemini_trend_model'),
             default => null,
         };
     }
@@ -34,7 +34,7 @@ final class TrendAiConnection
 
     private function moderationKey(string $provider): ?string
     {
-        return $provider === 'gemini' ? (app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret()) : $this->key('openai');
+        return $this->key($provider);
     }
 
     public function configurationIssue(string $provider, ?string $model): ?string
@@ -57,12 +57,12 @@ final class TrendAiConnection
 
     private function cacheKey(string $provider, ?string $model): string
     {
-        return 'pm:trend-ai:'.$this->fingerprint($provider, $model);
+        return 'pm:trend-ai:v2:'.$this->fingerprint($provider, $model);
     }
 
     private function fingerprint(string $provider, ?string $model): string
     {
-        return hash_hmac('sha256', json_encode([$provider, $model, $this->key($provider), $this->moderationKey($provider), app(AiFeatureRouting::class)->primaryAccounting('trend_draft', AiFeatureRouting::slot('trend_draft', $provider))]), (string) config('app.key'));
+        return hash_hmac('sha256', json_encode(['own-provider-safety-v2', $provider, $model, $this->key($provider), $this->moderationKey($provider), app(AiFeatureRouting::class)->primaryAccounting('trend_draft', AiFeatureRouting::slot('trend_draft', $provider))]), (string) config('app.key'));
     }
 
     public function assertCurrent(object $request): void
@@ -201,7 +201,7 @@ final class TrendAiConnection
             'MODERATION_AUTH_FAILED' => 'Moderation API authentication failed.',
             'MODERATION_PERMISSION_DENIED' => 'Moderation key lacks required permissions.',
             'MODERATION_RATE_LIMITED' => 'Moderation API rate limit reached.',
-            'MODERATION_UNAVAILABLE' => 'Required moderation is unavailable. Check the moderation key and its permissions.',
+            'MODERATION_UNAVAILABLE' => 'Required moderation is unavailable. Check the selected provider credential and generation access.',
             'PROVIDER_UNAVAILABLE', 'PROVIDER_STATUS_UNKNOWN' => 'Provider did not respond successfully. Check network access or provider availability.',
             default => 'Provider returned an unsuccessful or invalid response ('.$issue.').',
         };

@@ -14,15 +14,14 @@ final class AiWalletController extends Controller
     public function show(Request $request): JsonResponse
     {
         $userId = $request->user()->id;
-        $wallet = DB::table('ai_credit_wallets')->where('user_id', $userId)->first();
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($request->user());
+        $wallet = app(\App\Domain\AI\Services\AiCreditService::class)->balance($userId);
         $grants = DB::table('ai_credit_grants')->where('user_id', $userId)
             ->where(fn ($q) => $q->where('available', '>', 0)->orWhere('reserved', '>', 0))
             ->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')
             ->orderBy('expires_at')->limit(30)
             ->get(['source', 'available', 'reserved', 'expires_at']);
-        return response()->json(['available' => (int) ($wallet?->available ?? 0),
-            'reserved' => (int) ($wallet?->reserved ?? 0),
-            'spent_lifetime' => (int) ($wallet?->spent_lifetime ?? 0), 'grants' => $grants]);
+        return response()->json([...$wallet, 'grants' => $grants]);
     }
 
     public function ledger(Request $request): JsonResponse
@@ -40,8 +39,8 @@ final class AiWalletController extends Controller
         try {
             $feature = $validated['feature'] === 'pmp' ? 'pmp_explain' : 'ask_ai';
             $result = $quotas->summary($request->user(), $feature, $validated['conversation_id'] ?? null);
-            $result['credits_available'] = (int) (DB::table('ai_credit_wallets')
-                ->where('user_id', $request->user()->id)->value('available') ?? 0);
+            app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($request->user());
+            $result['credits_available'] = app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $request->user()->id)['available'];
             return response()->json($result);
         } catch (AiFailure $e) {
             return response()->json(['enabled' => false, 'code' => $e->safeCode], $e->httpStatus);

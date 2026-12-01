@@ -18,7 +18,7 @@ function NotificationPageBody() {
 }
 
 export default function Notifications() {
-    return <ContentPage title="All notifications" subtitle="Activity on your posts, replies, follows and moderation reports.">
+    return <ContentPage title="All notifications" subtitle="Your learning, exam, event, AI usage and community activity updates.">
         <NotificationPageBody/>
     </ContentPage>;
 }

@@ -463,12 +463,14 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::put('/features', [$management, 'saveFeature'])->name('features.save');
         Route::get('/prompts/interview_answer_review', [$management, 'interviewPrompt'])->name('prompts.interview');
         Route::get('/prompts/lesson_ai_assistant', [$management, 'lessonPrompt'])->name('prompts.lesson');
+        Route::get('/prompts/career/{feature}', [$management, 'careerPrompt'])->name('prompts.career');
         Route::post('/prompts', [$management, 'publishPrompt'])->name('prompts.publish');
         Route::post('/model-prices', [$management, 'publishPrice'])->name('model-prices.publish');
         $dashboard = \App\Http\Controllers\Admin\AI\AiUsageDashboardController::class;
         Route::get('/usage-management', [$dashboard, 'index'])->name('usage-management');
         Route::get('/usage-management/members', [$dashboard, 'members'])
             ->middleware('throttle:20,1')->name('usage-management.members');
+        Route::post('/usage-management/members/{user}/sync-allowance', [$dashboard, 'syncAllowance'])->whereNumber('user')->name('usage-management.sync-allowance');
         Route::get('/usage-management/members/{user}', [$dashboard, 'member'])
             ->whereNumber('user')->middleware('throttle:20,1')->name('usage-management.member');
         Route::get('/chat-limits', [$limits, 'index'])->name('chat-limits');
@@ -514,6 +516,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/editorial', [$editorial, 'index'])->name('editorial');
         Route::post('/editorial/scenarios', [$editorial, 'generateScenario'])->name('editorial.scenarios');
         Route::post('/editorial/trends', [$editorial, 'generateTrend'])->name('editorial.trends');
+        Route::get('/editorial/trend-sources', [$editorial, 'trendSources'])->name('editorial.sources.index');
         Route::post('/editorial/trend-sources', [$editorial, 'verifyTrendSource'])->name('editorial.sources');
         Route::post('/editorial/scenarios/{scenario}/rubrics', [$editorial, 'publishRubric'])
             ->whereNumber('scenario')->name('editorial.rubric');

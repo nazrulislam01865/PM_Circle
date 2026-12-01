@@ -10,7 +10,9 @@ test('AI usage dashboard is authenticated, admin-only and read-only', () => {
     assert.match(routes, /middleware\(\['auth', 'pm\.admin', 'verified'/);
     assert.match(routes, /usage-management', \[\$dashboard, 'index'\]/);
     assert.match(controller, /authorize\(\$request->user\(\), 'ai\.view_reports'\)/);
-    assert.match(controller, /authorize\(\$request->user\(\), 'ai\.manage_quotas'\)/);
+    assert.match(controller, /authorizeMemberLookup/);
+    assert.match(controller, /'ai\.manage_credits' : 'ai\.manage_quotas'/);
+    assert.doesNotMatch(controller, /DB::table\('ai_admin_permissions'\)/);
     assert.match(controller, /orderByDesc\('id'\)->limit\(15\)/);
     assert.doesNotMatch(controller, /payload_encrypted|result_encrypted/);
 });
@@ -48,11 +50,12 @@ test('AI permission provisioning demands explicit confirmation and is audited', 
 test('Plus and Pro have independent plan and credit editors with explicit token labels', () => {
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
     const editor = read('resources/js/components/admin/ai/AiAllocationEditors.tsx');
-    assert.match(page, /\(\['plus', 'pro'\] as const\)\.map\(plan => <AiPlanPolicyEditor/);
-    assert.match(page, /\(\['plus', 'pro'\] as const\)\.map\(plan => capabilities\.credits/);
+    assert.match(page, /latestAllowances\.map\(\(\{ plan, record, upcoming \}\)/);
+    assert.match(page, /<AiPlanPolicyEditor plan=\{plan\}/);
+    assert.match(page, /<AiMonthlyCreditEditor plan=\{plan\}/);
     assert.match(editor, /plan_code: plan, feature_scope: scope/);
     assert.match(editor, /Tokens \/ billing cycle/);
-    assert.match(page, /User-based AI usage and allocation/);
+    assert.match(page, /Grant extra AI credits/);
     assert.match(page, /pm-ai-admin-token-summary/);
 });
 
@@ -62,7 +65,7 @@ test('feature selector uses existing accessible Radix UI instead of native overl
     assert.match(editor, /SelectTrigger aria-label=\{label\}/);
     assert.match(editor, /SelectContent position="popper"/);
     assert.match(page, /<AiFeatureSelect value=\{override\.feature_scope/);
-    assert.match(editor, /Ask AI \(general assistant\)/);
+    assert.match(editor, /Ask AI \/ Course Assistant/);
 });
 
 test('audit reasons remain required but have no eight-character minimum', () => {
@@ -82,4 +85,19 @@ test('AI usage refresh uses Inertia reload options supported by the installed ro
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
     assert.match(page, /router\.reload\(\{ only: \['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit'\] \}\)/);
     assert.doesNotMatch(page, /router\.reload\(\{[^}]*preserveScroll/s);
+});
+
+test('AI allocation and budget capabilities inherit the verified admin role without permission-row lookups', () => {
+    const access = read('app/Domain/AI/Services/AiAdminAccess.php');
+    const role = access.slice(access.indexOf('private const ROLE_PERMISSIONS'), access.indexOf('public function allows'));
+    for (const permission of ['ai.view_reports', 'ai.manage_quotas', 'ai.manage_credits']) assert.ok(role.includes(`'${permission}'`));
+    assert.match(access, /\$actor->is_admin !== true \|\| \$actor->status !== 'active' \|\| \$actor->email_verified_at === null/);
+    assert.match(access, /in_array\(\$permission, self::ROLE_PERMISSIONS, true\)\) \{\s*return true;/);
+    assert.match(access, /abort_unless\(\$this->allows\(\$actor, \$permission\), 403/);
+    for (const permission of ['ai.manage_prompts', 'ai.manage_prices']) assert.ok(role.includes(`'${permission}'`));
+    for (const name of ['AiUsageDashboardController', 'AiWorkspaceController', 'FeatureSettingsController']) {
+        const controller = read(`app/Http/Controllers/Admin/AI/${name}.php`);
+        assert.match(controller, /\$access->allows\(\$request->user\(\), 'ai.manage_quotas'\)/);
+        assert.doesNotMatch(controller, /DB::table\('ai_admin_permissions'\)/);
+    }
 });

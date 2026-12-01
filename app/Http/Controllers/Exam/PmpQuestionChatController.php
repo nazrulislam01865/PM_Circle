@@ -73,6 +73,7 @@ final class PmpQuestionChatController extends Controller
             }
         }
 
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($user);
         return response()->json([
             'conversation_id' => $conversationId ? (int) $conversationId : null,
             'first_completed' => $firstCompleted,
@@ -80,8 +81,7 @@ final class PmpQuestionChatController extends Controller
             'pending' => $pending ? [
                 'request_id' => $pending->request_uuid, 'status' => $pending->status,
             ] : null,
-            'credits_available' => (int) (DB::table('ai_credit_wallets')
-                ->where('user_id', $user->id)->value('available') ?? 0),
+            'credits_available' => app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $user->id)['available'],
             'features' => [
                 'pmp_explain' => ['enabled' => (bool) (config('pm-ai.enabled') && $explain?->enabled),
                     'cost' => (int) ($explain?->credit_tariff ?? 0),

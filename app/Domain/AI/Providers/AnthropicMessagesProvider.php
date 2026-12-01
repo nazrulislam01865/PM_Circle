@@ -14,6 +14,15 @@ final class AnthropicMessagesProvider implements AiProvider
 {
     public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
     {
+        if (! $useExternalModeration) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
+        return app(ProviderSafety::class)->run($context,
+            fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
+            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
+                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true));
+    }
+
+    private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
+    {
         $feature = $context['_ai_feature_code'] ?? null;
         if (! in_array($feature, ['pmp_explain','pmp_followup','scenario_review','scenario_comment_review','ask_ai','trend_draft'], true) || ! preg_match('/^claude-[A-Za-z0-9.-]{1,70}$/D', $model)) throw new AiFailure('FEATURE_UNAVAILABLE', 503);
         unset($context['_ai_feature_code'], $context['_connection_diagnostic']);
@@ -21,10 +30,8 @@ final class AnthropicMessagesProvider implements AiProvider
         $key = $runtime->credential('anthropic_api_key');
         if (! $key) throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-        // Independent input/output moderation is mandatory for the backup adapter.
-        $this->moderate($message);
         try {
-            $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout((int) config('pm-ai.timeout_seconds', 25))->post('https://api.anthropic.com/v1/messages', [
+            $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds', 25)))->post('https://api.anthropic.com/v1/messages', [
                 'model' => $model, 'max_tokens' => $maxOutputTokens, 'system' => $instructions,
                 'messages' => [['role' => 'user', 'content' => $message]],
                 'tools' => [['name' => 'pmwaypoint_structured_answer', 'description' => 'Return the requested answer as structured data only.', 'input_schema' => $schema]],
@@ -43,17 +50,7 @@ final class AnthropicMessagesProvider implements AiProvider
         if (! is_int($in) || ! is_int($out) || $in < 0 || $out < 0 || data_get($data, 'usage.cache_creation_input_tokens', 0) > 0 || data_get($data, 'usage.cache_read_input_tokens', 0) > 0) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
         $metered = ['input_tokens' => $in, 'cached_tokens' => 0, 'output_tokens' => $out];
         if (($data['stop_reason'] ?? null) !== 'tool_use' || ! is_array($result) || $in < 1 || $out < 1) throw new AiFailure('INVALID_AI_RESPONSE', 503, usage: $metered);
-        try { $this->moderate(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)); } catch (AiFailure $e) { throw new AiFailure($e->safeCode, $e->httpStatus, usage: $metered); }
         return ['id' => (string) ($data['id'] ?? ''), 'model' => (string) ($data['model'] ?? $model), 'result' => $result, 'input_tokens' => $in, 'cached_tokens' => 0, 'output_tokens' => $out];
     }
 
-    private function moderate(string $text): void
-    {
-        $key = app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret();
-        if (! $key) throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-        try { $response = Http::withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(8)->post(config('pm-ai.endpoint').'/moderations', ['model' => 'omni-moderation-latest', 'input' => $text]); }
-        catch (ConnectionException) { throw new AiFailure('MODERATION_UNAVAILABLE', 503); }
-        if (! $response->successful() || ! is_bool($response->json('results.0.flagged'))) throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-        if ($response->json('results.0.flagged')) throw new AiFailure('CONTENT_REJECTED', 422);
-    }
 }

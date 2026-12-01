@@ -77,7 +77,7 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
         id: `course-${course.slug}`, slug: course.slug, title: course.title, description: course.summary,
         category: course.category, level: course.level, minutes: course.minutes,
         thumbnail: course.thumbnail, coverUrl: course.coverUrl, accessTier: course.accessTier, progress: 0,
-        enrolled: course.enrolled, saveType: 'course',
+        enrolled: course.enrolled, saveType: 'course', recommendCount: course.recommendCount,
         href: memberView ? `${catalogRoot}/courses/${encodeURIComponent(course.slug)}` : demoCourseHref(course.slug), action: course.enrolled && (course.accessTier === 'free' || memberTier === 'pro' || (course.accessTier !== 'pro' && memberTier === 'plus')) ? 'Continue course' : course.enrolled ? 'Upgrade to continue' : 'View course',
     })), [courses, memberTier, memberView, catalogRoot]);
     const pathItems = useMemo<CatalogCard[]>(() => paths.map((path, index) => ({

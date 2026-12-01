@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Plus } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export type PlanCode = 'free' | 'plus' | 'pro';
@@ -9,7 +9,7 @@ export type AiPolicy = {
     max_daily: number; max_cycle: number; max_per_conversation: number; max_concurrent: number;
     max_cycle_tokens: number | null; active_from_utc: string;
 };
-export type AiAllowance = { id: number; plan_code: string; version: number; monthly_credits: number; active_from_utc: string };
+export type AiAllowance = { id: number; plan_code: string; version: number; monthly_credits: number; active_from_utc: string; auto_issue?: boolean | null; include_complimentary?: boolean | null };
 export type AiHardLimits = { daily: number; cycle: number; conversation: number; concurrent: number; pmp_tokens: number };
 
 const fmt = (value: number | string | null | undefined) => Number(value ?? 0).toLocaleString();
@@ -29,8 +29,6 @@ type PolicyDraft = {
 };
 const draftFor = (policies: AiPolicy[], plan: PlanCode, scope: FeatureScope): PolicyDraft => {
     const current = activePolicy(policies, plan, scope);
-    const upcoming = policies.filter(item => item.enabled && item.plan_code === plan && item.feature_scope === scope && utcMillis(item.active_from_utc) > Date.now())
-        .sort((a, b) => utcMillis(a.active_from_utc) - utcMillis(b.active_from_utc))[0];
     return {
         max_daily: current ? String(current.max_daily) : '',
         max_cycle: current ? String(current.max_cycle) : '',
@@ -61,8 +59,9 @@ export function AiPlanPolicyEditor({ plan, policies, limits, busy, onSave }: {
     plan: PlanCode; policies: AiPolicy[]; limits: AiHardLimits; busy: boolean;
     onSave: (plan: PlanCode, payload: Record<string, unknown>) => Promise<void>;
 }) {
-    const [scope, setScope] = useState<FeatureScope>('feature:pmp');
-    const [draft, setDraft] = useState<PolicyDraft>(() => draftFor(policies, plan, 'feature:pmp'));
+    const [scope, setScope] = useState<FeatureScope>('feature:ask_ai');
+    const [scheduled, setScheduled] = useState(false);
+    const [draft, setDraft] = useState<PolicyDraft>(() => draftFor(policies, plan, 'feature:ask_ai'));
     const current = activePolicy(policies, plan, scope);
     const upcoming = policies.filter(item => item.enabled && item.plan_code === plan && item.feature_scope === scope && utcMillis(item.active_from_utc) > Date.now())
         .sort((a, b) => utcMillis(a.active_from_utc) - utcMillis(b.active_from_utc))[0];
@@ -80,18 +79,18 @@ export function AiPlanPolicyEditor({ plan, policies, limits, busy, onSave }: {
             max_daily: Number(draft.max_daily), max_cycle: Number(draft.max_cycle),
             max_per_conversation: Number(draft.max_per_conversation), max_concurrent: Number(draft.max_concurrent),
             ...(scope === 'feature:pmp' ? { max_cycle_tokens: Number(draft.max_cycle_tokens) } : {}),
-            active_from_utc: utcFromLocal(draft.active_from_utc), reason: draft.reason.trim(),
+            ...(scheduled ? { active_from_utc: utcFromLocal(draft.active_from_utc) } : {}), reason: draft.reason.trim(),
         });
     }
     return <article className="pm-ai-admin-plan-card" data-plan={plan}>
-        <div className="pm-ai-admin-plan-header"><div><strong className="pm-ai-admin-plan-name">{plan.toUpperCase()} plan</strong><p>{plan === 'free' ? 'Free members, where separately entitled.' : `Independent ${plan.toUpperCase()} member limits.`}</p></div>
+        <div className="pm-ai-admin-plan-header"><strong className="pm-ai-admin-plan-name">AI reply limits</strong>
             <span className="pm-ai-admin-plan-status">{current ? `Version ${current.version} active` : upcoming ? 'Scheduled' : 'Not configured'}</span>
         </div>
         <form className="pm-ai-admin-form" onSubmit={event => void submit(event)}>
             <Field label="AI feature"><AiFeatureSelect value={scope} onChange={setScope}/></Field>
             <div className="pm-ai-admin-policy-current" aria-live="polite">
-                {current ? <><span>Currently allocated to {plan.toUpperCase()}</span><strong>{scope === 'feature:pmp' ? `${fmt(current.max_cycle_tokens)} provider tokens / cycle` : 'Reply-count limits only'}</strong>
-                    <small>{fmt(current.max_daily)} daily replies · {fmt(current.max_cycle)} cycle replies · {fmt(current.max_per_conversation)} per conversation</small></>
+                {current ? <><span>Currently allocated to {plan.toUpperCase()}</span><strong>{scope === 'feature:pmp' ? `${fmt(current.max_cycle_tokens)} provider tokens / cycle` : 'Course Assistant / Ask AI'}</strong>
+                    <small>{fmt(current.max_daily)} daily replies · {fmt(current.max_cycle)} cycle replies · {fmt(current.max_per_conversation)} per conversation · {fmt(current.max_concurrent)} simultaneous</small></>
                     : <span>No active {scope === 'feature:pmp' ? 'PMP tutor' : 'Ask AI'} limit is configured for {plan.toUpperCase()}.</span>}
                 {upcoming && <small>Next scheduled allocation: {scope === 'feature:pmp' ? `${fmt(upcoming.max_cycle_tokens)} tokens` : `${fmt(upcoming.max_cycle)} replies/cycle`} from {new Date(utcMillis(upcoming.active_from_utc)).toLocaleString()}.</small>}
             </div>
@@ -102,37 +101,45 @@ export function AiPlanPolicyEditor({ plan, policies, limits, busy, onSave }: {
                 {scope === 'feature:pmp' && <Field label="Tokens / billing cycle" hint="Combined provider input + output tokens (reasoning included). This is NOT an OpenAI spending limit.">
                     <input type="number" required min="0" max={limits.pmp_tokens} step="1" value={draft.max_cycle_tokens} onChange={e => setDraft(old => ({ ...old, max_cycle_tokens: e.target.value }))}/>
                 </Field>}
-                <Field label="Effective from (local time)" hint="Scheduled policies do not take effect until this time.">
-                    <input type="datetime-local" required value={draft.active_from_utc} onChange={e => setDraft(old => ({ ...old, active_from_utc: e.target.value }))}/>
+                <Field label="Activation" hint="Save immediately or schedule a future change.">
+                    <Select value={scheduled ? 'scheduled' : 'now'} onValueChange={value => setScheduled(value === 'scheduled')}><SelectTrigger className="pm-ai-admin-choice-trigger" aria-label="Policy activation"><SelectValue /></SelectTrigger><SelectContent className="pm-ai-admin-choice-menu" position="popper"><SelectItem value="now">Immediately</SelectItem><SelectItem value="scheduled">Schedule</SelectItem></SelectContent></Select>
                 </Field>
+                {scheduled && <Field label="Effective from (local time)"><input type="datetime-local" required value={draft.active_from_utc} onChange={e => setDraft(old => ({ ...old, active_from_utc: e.target.value }))}/></Field>}
             </div>
-            <Field label="Reason (audit log)" hint="Required for traceability. There is no minimum character count.">
+            {(fields.some(item => draft[item.key].trim() !== '' && Number(draft[item.key]) === 0) || (scope === 'feature:pmp' && draft.max_cycle_tokens !== '' && Number(draft.max_cycle_tokens) === 0)) && <p role="status" className="pm-admin-notice pm-admin-notice-error">Zero limits can block AI requests. Check daily, cycle, conversation, concurrency and PMP token limits before saving.</p>}
+            <Field label="Reason for change">
                 <textarea required maxLength={500} value={draft.reason} onChange={e => setDraft(old => ({ ...old, reason: e.target.value }))} placeholder="Reason for this change"/>
             </Field>
             <button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={busy}>
-                <Plus size={17}/>{busy ? 'Publishing…' : `Publish ${plan.toUpperCase()} limits`}
+                <Save size={17}/>{busy ? 'Saving…' : 'Save reply limits'}
             </button>
         </form>
     </article>;
 }
 
-export function AiMonthlyCreditEditor({ plan, record, upcoming, busy, onSave }: {
-    plan: 'plus' | 'pro'; record?: AiAllowance; upcoming?: AiAllowance; busy: boolean;
+export function AiMonthlyCreditEditor({ plan, record, upcoming, busy, onSave, complimentaryDefault }: {
+    plan: 'plus' | 'pro'; record?: AiAllowance; upcoming?: AiAllowance; busy: boolean; complimentaryDefault: boolean;
     onSave: (plan: 'plus' | 'pro', payload: Record<string, unknown>) => Promise<void>;
 }) {
     const [credits, setCredits] = useState(() => record ? String(record.monthly_credits) : '');
+    const [autoIssue, setAutoIssue] = useState(record?.auto_issue ?? true);
+    const [complimentary, setComplimentary] = useState(record?.include_complimentary ?? complimentaryDefault);
     const [effective, setEffective] = useState(dateLocal);
+    const [scheduled, setScheduled] = useState(false);
     const [reason, setReason] = useState('');
-    useEffect(() => setCredits(record ? String(record.monthly_credits) : ''), [record]);
+    useEffect(() => { setCredits(record ? String(record.monthly_credits) : ''); setAutoIssue(record?.auto_issue ?? true); setComplimentary(record?.include_complimentary ?? complimentaryDefault); }, [record, complimentaryDefault]);
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        await onSave(plan, { plan_code: plan, monthly_credits: Number(credits), active_from_utc: utcFromLocal(effective), reason: reason.trim() });
+        await onSave(plan, { plan_code: plan, monthly_credits: Number(credits), auto_issue: autoIssue, include_complimentary: complimentary, ...(scheduled ? { active_from_utc: utcFromLocal(effective) } : {}), reason: reason.trim() });
     }
     return <form className="pm-ai-admin-credit-card pm-ai-admin-form" onSubmit={event => void submit(event)}>
-        <div><strong>{plan.toUpperCase()} monthly member credits</strong><p className="pm-admin-hint">Current: {record ? `${fmt(record.monthly_credits)} credits` : 'Not configured'}. Separate from provider tokens.</p>{upcoming && <p className="pm-admin-hint">Next: {fmt(upcoming.monthly_credits)} credits from {new Date(utcMillis(upcoming.active_from_utc)).toLocaleString()}.</p>}</div>
-        <Field label="Credits / month"><input type="number" required min="0" max="100000" step="1" value={credits} onChange={e => setCredits(e.target.value)}/></Field>
-        <Field label="Effective from (local time)"><input type="datetime-local" required value={effective} onChange={e => setEffective(e.target.value)}/></Field>
-        <Field label="Reason (audit log)"><textarea required maxLength={500} value={reason} onChange={e => setReason(e.target.value)}/></Field>
-        <button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={busy}>{busy ? 'Publishing…' : `Publish ${plan.toUpperCase()} credits`}</button>
+        <div><strong>Monthly AI credits</strong><p className="pm-admin-hint">Current: {record ? `${fmt(record.monthly_credits)} credits` : 'Not configured'}. An active increase tops up the current eligible cycle; purchased credits and existing usage are unchanged.</p>{upcoming && <p className="pm-admin-hint">Next: {fmt(upcoming.monthly_credits)} credits from {new Date(utcMillis(upcoming.active_from_utc)).toLocaleString()}.</p>}</div>
+        <Field label="Credits / month" hint="Zero stops new monthly allocations; existing credits are unaffected."><input type="number" required min="0" max="100000" step="1" value={credits} onChange={e => setCredits(e.target.value)}/></Field>
+        <label className="pm-admin-field"><span><input type="checkbox" checked={autoIssue} onChange={e => setAutoIssue(e.target.checked)}/> Automatically allocate to paid members</span></label>
+        <label className="pm-admin-field"><span><input type="checkbox" checked={complimentary} onChange={e => setComplimentary(e.target.checked)}/> Include complimentary members</span></label>
+        <Field label="Activation"><Select value={scheduled ? 'scheduled' : 'now'} onValueChange={value => setScheduled(value === 'scheduled')}><SelectTrigger className="pm-ai-admin-choice-trigger" aria-label="Credit activation"><SelectValue /></SelectTrigger><SelectContent className="pm-ai-admin-choice-menu" position="popper"><SelectItem value="now">Immediately</SelectItem><SelectItem value="scheduled">Schedule</SelectItem></SelectContent></Select></Field>
+        {scheduled && <Field label="Effective from (local time)"><input type="datetime-local" required value={effective} onChange={e => setEffective(e.target.value)}/></Field>}
+        <Field label="Reason for change"><textarea required maxLength={500} value={reason} onChange={e => setReason(e.target.value)}/></Field>
+        <button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={busy}><Save size={17}/>{busy ? 'Saving…' : 'Save monthly credits'}</button>
     </form>;
 }

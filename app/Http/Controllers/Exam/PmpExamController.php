@@ -406,16 +406,7 @@ final class PmpExamController extends Controller
                 return response()->json(['code' => $exception->safeCode], $exception->httpStatus);
             }
         }
-        $item = DB::table('pmp_exam_questions')->where('id', $question)
-            ->first(['id', 'prompt', 'options', 'correct_option', 'explanation']);
-        abort_unless($item, 404);
-        $selected = DB::table('pmp_exam_attempt_answers')
-            ->where('attempt_id', $attempt)->where('question_id', $question)->value('choice');
-        try {
-            return response()->json($ai->explain((int) $request->user()->id, $attempt, $question, $item, $selected));
-        } catch (\RuntimeException $exception) {
-            return response()->json(['message' => 'AI question help is temporarily unavailable. Please try again.'], 503);
-        }
+        return response()->json(['code' => 'FEATURE_DISABLED', 'message' => 'AI question help is disabled.'], 503);
     }
 
     /** Bounded index reads avoid ORDER BY RANDOM() across the entire question bank. */
@@ -529,7 +520,7 @@ final class PmpExamController extends Controller
             'status' => 'completed', 'correct_count' => $correct,
             'finished_at' => now(), 'updated_at' => now(),
         ]);
-        if (request()->user()?->account_preferences['examNotify'] ?? false) {
+        if (\App\Domain\Notifications\ActivityPreferences::topicEnabled(request()->user()?->account_preferences ?? [], 'examNotify')) {
             DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forPmpCompletion($userId, $attempt));
         }
     }

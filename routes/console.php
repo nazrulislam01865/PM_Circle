@@ -179,7 +179,7 @@ if (config('pm-ai.enabled')) {
     Schedule::command('ai:recover')->everyFiveMinutes()->withoutOverlapping();
     Schedule::command('ai:expire-grants')->hourly()->withoutOverlapping();
     Schedule::command('ai:grant-cycles')->everyFifteenMinutes()->withoutOverlapping();
-    if (config('pm-ai.allow_demo_credit_grants') && \App\Domain\Billing\Actions\SetTemporaryMembership::enabled()) {
+    if (\App\Domain\Billing\Actions\SetTemporaryMembership::enabled()) {
         Schedule::command('ai:grant-complimentary')->everyFifteenMinutes()->withoutOverlapping();
     }
 }

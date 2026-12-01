@@ -72,10 +72,16 @@ final class ReviewComments
                     $comments[$index]['body'] = $body;
                 }
             }
-            if ($comments === [] && array_key_exists('is_published', $publication)) $publication['is_published'] = true;
+            // Immediate publication is the default for new course reviews. Preserve
+            // an explicit administrative hide on subsequent member edits.
+            if (! $created && ($publication['is_published'] ?? null) === true) {
+                unset($publication['is_published']);
+            } elseif ($comments === [] && array_key_exists('is_published', $publication)) {
+                $publication['is_published'] = true;
+            }
             $query->update([
                 ...$publication, 'comments' => json_encode($comments, JSON_THROW_ON_ERROR),
-                // Keep the existing admin moderation and legacy readers compatible.
+                // Keep the existing admin review management and legacy readers compatible.
                 'body' => implode("\n\n", array_column($comments, 'body')), 'updated_at' => now(),
             ]);
         });

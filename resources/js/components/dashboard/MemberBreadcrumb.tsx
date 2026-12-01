@@ -1,7 +1,8 @@
-import { Link } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import type { MemberCrumb } from './memberBreadcrumbs';
 
 export function MemberBreadcrumb({ items }: { items: readonly MemberCrumb[] }) {
+    const Link = usePrimaryNavigationLink();
     if (!items.length) return null;
     return <nav className="pm-member-breadcrumb" aria-label="Breadcrumb">
         <ol>{items.map((item, index) => {

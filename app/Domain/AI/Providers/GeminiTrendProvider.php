@@ -14,6 +14,15 @@ final class GeminiTrendProvider implements AiProvider
     public function generate(string $model, string $instructions, array $context,
         array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
     {
+        if (! $useExternalModeration) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
+        return app(ProviderSafety::class)->run($context,
+            fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
+            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
+                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true));
+    }
+
+    private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
+    {
         if (($context['_ai_feature_code'] ?? null) !== 'trend_draft') {
             throw new AiFailure('FEATURE_UNAVAILABLE', 503);
         }
@@ -26,11 +35,9 @@ final class GeminiTrendProvider implements AiProvider
             throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         }
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-        // Mandatory independent moderation for editorial input and output, even when generation uses Gemini.
-        $this->moderate($message);
         try {
-            $response = Http::withHeaders(['x-goog-api-key' => $key])->acceptJson()
-                ->connectTimeout(5)->timeout((int) config('pm-ai.timeout_seconds'))
+            $response = Http::withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
+                ->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds')))
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
                     'systemInstruction' => ['parts' => [['text' => $instructions]]],
                     'contents' => [['role' => 'user', 'parts' => [['text' => $message]]]],
@@ -60,34 +67,9 @@ final class GeminiTrendProvider implements AiProvider
         $metered = ['input_tokens' => $in, 'cached_tokens' => $cached, 'output_tokens' => $out + $thoughts];
         if (data_get($data, 'candidates.0.finishReason') !== 'STOP') throw new AiFailure('INCOMPLETE_AI_RESPONSE', 503, usage: $metered);
         if (! is_array($decoded) || $in < 1 || $out < 1) throw new AiFailure('INVALID_AI_RESPONSE', 503, usage: $metered);
-        try { $this->moderate($answer); } catch (AiFailure $e) { throw new AiFailure($e->safeCode, $e->httpStatus, usage: $metered); }
 
         return ['id' => (string) ($data['responseId'] ?? ''), 'model' => (string) ($data['modelVersion'] ?? $model),
             'result' => $decoded, 'input_tokens' => $in, 'cached_tokens' => $cached, 'output_tokens' => $out + $thoughts];
     }
 
-    private function moderate(string $text): void
-    {
-        $key = app(\App\Domain\AI\Services\AiFeatureRouting::class)->moderationSecret();
-        if (! is_string($key) || trim($key) === '') {
-            throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-        }
-        try {
-            $response = Http::withToken($key)->acceptJson()->connectTimeout(5)
-                ->timeout(8)
-                ->post(config('pm-ai.endpoint').'/moderations', ['model' => 'omni-moderation-latest', 'input' => $text]);
-        } catch (ConnectionException) {
-            throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-        }
-        if (! $response->successful()) {
-            $code = $response->json('error.code');
-            throw new AiFailure(ProviderHttpFailure::moderationCode($response->status(), is_string($code) ? $code : null), 503);
-        }
-        if (! is_bool($response->json('results.0.flagged'))) {
-            throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-        }
-        if ($response->json('results.0.flagged')) {
-            throw new AiFailure('CONTENT_REJECTED', 422);
-        }
-    }
 }

@@ -19,7 +19,7 @@ final class CourseReviewController extends Controller
         $data = $request->validate(ReviewComments::rules());
         app(ReviewComments::class)->write('learning_course_reviews', [
             'course_id' => $record->id, 'user_id' => $request->user()->id,
-        ], $data, ['is_published' => false]);
+        ], $data, ['is_published' => true]);
 
         return back()->with('status', 'Review saved.');
     }

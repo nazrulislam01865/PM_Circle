@@ -26,15 +26,15 @@ final class LearningCourseReviewController extends Controller
     {
         abort_unless($review->course_id === $course->id, 404);
         $data = $request->validate(['is_published' => ['required', 'boolean'], 'revision' => ['required', 'string', 'max:64']]);
-        // Do not approve a review that was edited since the administrator opened it.
+        // Do not change visibility of a review that was edited since the administrator opened it.
         $updated = $course->reviews()->whereKey($review->id)->where('updated_at', $review->updated_at)
             ->where('rating', $review->rating)->where('body', $review->body)
             ->where('is_published', $review->is_published);
         if (! hash_equals(hash('sha256', $review->rating.':'.$review->body), $data['revision'])) {
-            return back()->withErrors(['review' => 'Review changed. Reload before moderating.']);
+            return back()->withErrors(['review' => 'Review changed. Reload before changing visibility.']);
         }
         if (! $updated->update(['is_published' => $data['is_published'], 'updated_at' => now()])) {
-            return back()->withErrors(['review' => 'Review changed. Reload before moderating.']);
+            return back()->withErrors(['review' => 'Review changed. Reload before changing visibility.']);
         }
         return back()->with('status', $data['is_published'] ? 'Review comments published.' : 'Review comments hidden.');
     }

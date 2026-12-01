@@ -25,34 +25,49 @@ final class AiUsageDashboardTest extends TestCase
         return $admin;
     }
 
-    public function test_admin_without_separate_ai_permission_cannot_read_usage_page(): void
+    public function test_ineligible_accounts_cannot_access_ai_allocations_even_with_old_grants(): void
     {
         $this->withoutVite();
-        $member = User::factory()->create(['is_admin' => false]);
-        $this->actingAs($member)->get('/admin/ai/usage-management')->assertForbidden();
-        $this->actingAs($this->administrator([]))->get('/admin/ai/usage-management')
-            ->assertForbidden();
+        foreach ([
+            User::factory()->create(['is_admin' => false]),
+            User::factory()->unverified()->create(['is_admin' => true]),
+            User::factory()->create(['is_admin' => true, 'status' => 'suspended']),
+        ] as $actor) {
+            foreach (['ai.view_reports', 'ai.manage_quotas', 'ai.manage_credits'] as $permission) {
+                DB::table('ai_admin_permissions')->insert([
+                    'user_id' => $actor->id, 'permission' => $permission, 'created_at' => now(),
+                ]);
+            }
+            $this->actingAs($actor)->get('/admin/ai/usage-management')->assertForbidden();
+            $this->getJson('/admin/ai/usage-management/members?q=test')->assertForbidden();
+            $this->postJson('/admin/ai/chat-limits/policies', [])->assertForbidden();
+            $this->postJson('/admin/ai/allowances', [])->assertForbidden();
+            $this->postJson('/admin/ai/credits/grants', [])->assertForbidden();
+            $this->getJson('/admin/ai/credits/reconciliation')->assertForbidden();
+        }
     }
 
-    public function test_read_only_ai_admin_sees_dashboard_but_not_member_lookup(): void
+    public function test_active_verified_admin_has_full_allocation_access_without_separate_grants(): void
     {
         $this->withoutVite();
-        $admin = $this->administrator(['ai.view_reports']);
+        $admin = $this->administrator([]);
         $this->actingAs($admin)->get('/admin/ai/usage-management')
             ->assertOk()->assertInertia(fn ($page) => $page
                 ->component('admin/AiUsageManagement')
-                ->where('capabilities.quotas', false)
-                ->where('capabilities.credits', false)
+                ->where('capabilities.quotas', true)
+                ->where('capabilities.credits', true)
                 ->has('byFeature')
             );
-        $this->getJson('/admin/ai/usage-management/members?q=test')->assertForbidden();
-        $this->postJson('/admin/ai/chat-limits/policies', [])->assertForbidden();
+        $this->getJson('/admin/ai/usage-management/members?q=test')->assertOk();
+        $this->getJson('/admin/ai/credits/reconciliation')->assertOk()->assertJsonPath('auto_repaired', false);
+        $this->postJson('/admin/ai/chat-limits/policies', [])->assertUnprocessable();
+        $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
 
     public function test_quota_admin_can_search_and_preview_one_member_without_private_prompts(): void
     {
         $this->withoutVite();
-        $admin = $this->administrator(['ai.view_reports', 'ai.manage_quotas']);
+        $admin = $this->administrator([]);
         $member = User::factory()->create([
             'name' => 'Jordan Example', 'email' => 'jordan@example.test', 'is_admin' => false,
         ]);
@@ -68,7 +83,7 @@ final class AiUsageDashboardTest extends TestCase
 
     public function test_versioned_limits_override_and_revoke_reuse_the_audited_endpoints(): void
     {
-        $admin = $this->administrator(['ai.view_reports', 'ai.manage_quotas']);
+        $admin = $this->administrator([]);
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($admin);
         $policy = [
@@ -100,7 +115,7 @@ final class AiUsageDashboardTest extends TestCase
 
     public function test_plus_and_pro_pmp_limits_are_independent_with_short_audit_reasons(): void
     {
-        $admin = $this->administrator(['ai.view_reports', 'ai.manage_quotas']);
+        $admin = $this->administrator([]);
         $this->actingAs($admin);
 
         foreach (['plus' => 40000, 'pro' => 120000] as $plan => $tokens) {
@@ -125,7 +140,7 @@ final class AiUsageDashboardTest extends TestCase
 
     public function test_short_reason_for_member_override_and_credit_adjustment_remains_audited(): void
     {
-        $admin = $this->administrator(['ai.view_reports', 'ai.manage_quotas', 'ai.manage_credits']);
+        $admin = $this->administrator([]);
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($admin);
 
@@ -155,7 +170,7 @@ final class AiUsageDashboardTest extends TestCase
 
     public function test_general_ask_ai_policies_cannot_allocate_pmp_only_provider_tokens(): void
     {
-        $admin = $this->administrator(['ai.manage_quotas']);
+        $admin = $this->administrator([]);
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($admin);
         $policy = [
@@ -187,5 +202,49 @@ final class AiUsageDashboardTest extends TestCase
         ])->assertExitCode(0);
         $this->assertSame(2, DB::table('ai_admin_permissions')->where('user_id', $admin->id)->count());
         $this->assertSame(2, DB::table('ai_audit_events')->where('action', 'permission.grant')->count());
+    }
+
+    public function test_admin_can_save_immediate_plan_credits_without_changing_existing_wallets(): void
+    {
+        $admin = $this->administrator([]);
+        $member = User::factory()->create(['is_admin' => false]);
+        $this->actingAs($admin);
+        $this->postJson('/admin/ai/credits/grants', [
+            'user_id' => $member->id, 'credits' => 20,
+            'external_reference' => 'test-existing-wallet', 'reason' => 'Existing balance',
+        ])->assertCreated();
+        $this->postJson('/admin/ai/allowances', [
+            'plan_code' => 'plus', 'monthly_credits' => 120, 'reason' => 'New allowance',
+        ])->assertCreated();
+        $this->postJson('/admin/ai/allowances', [
+            'plan_code' => 'pro', 'monthly_credits' => 300, 'reason' => 'New allowance',
+        ])->assertCreated();
+        $this->assertDatabaseHas('ai_plan_allowances', ['plan_code' => 'plus', 'monthly_credits' => 120]);
+        $this->assertDatabaseHas('ai_plan_allowances', ['plan_code' => 'pro', 'monthly_credits' => 300]);
+        $this->assertTrue(DB::table('ai_plan_allowances')->where('plan_code', 'plus')
+            ->where('monthly_credits', 120)->where('active_from_utc', '<=', now())->exists());
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $member->id, 'available' => 20]);
+        $this->getJson('/admin/ai/usage-management/members/'.$member->id)
+            ->assertOk()->assertJsonPath('wallet.available', 20)->assertJsonPath('grants.0.total', 20);
+        $this->postJson('/admin/ai/chat-limits/policies', [])->assertUnprocessable();
+        $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
+    }
+
+    public function test_immediate_reply_policy_is_effective_without_client_clock(): void
+    {
+        $admin = $this->administrator([]);
+        $this->actingAs($admin);
+        $policy = [
+            'plan_code' => 'plus', 'feature_scope' => 'feature:ask_ai',
+            'max_daily' => 10, 'max_cycle' => 40, 'max_per_conversation' => 10,
+            'max_concurrent' => 1, 'reason' => 'Immediate policy',
+        ];
+        $this->postJson('/admin/ai/chat-limits/policies', $policy)->assertCreated();
+        $this->assertTrue(DB::table('ai_chat_limit_policies')
+            ->where('plan_code', 'plus')->where('feature_scope', 'feature:ask_ai')
+            ->where('max_concurrent', 1)->where('active_from_utc', '<=', now())->exists());
+        $this->postJson('/admin/ai/chat-limits/policies', [
+            ...$policy, 'active_from_utc' => now()->subDay()->toISOString(),
+        ])->assertUnprocessable();
     }
 }

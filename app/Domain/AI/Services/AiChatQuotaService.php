@@ -68,7 +68,7 @@ final class AiChatQuotaService
             if ($cycleStart->gt(now()) || $cycleEnd->lte(now())) {
                 throw new AiFailure('NOT_ENTITLED', 403);
             }
-        } elseif ($details['source'] === 'complimentary' && config('pm-ai.allow_demo_credit_grants')) {
+        } elseif ($details['source'] === 'complimentary' && AiAllowancePolicy::allowsComplimentary($details['code'])) {
             $cycleStart = $local->copy()->startOfMonth()->utc();
             $cycleEnd = $local->copy()->addMonthNoOverflow()->startOfMonth()->utc();
         } else {
@@ -178,7 +178,7 @@ final class AiChatQuotaService
         ]);
     }
 
-    public function summary(User $user, string $feature, ?int $conversationId = null): array
+    public function summary(User $user, string $feature, ?int $conversationId = null, bool $includeConcurrent = false): array
     {
         $policy = $this->policy($user, $feature);
         $windows = $this->windows($user);
@@ -202,6 +202,17 @@ final class AiChatQuotaService
                     'pending' => $pending, 'remaining' => max(0, $allocated - $used - $pending),
                     'reset_at' => $end->toISOString()];
             }
+        }
+        if ($includeConcurrent) {
+            $bucket = DB::table('ai_chat_usage_buckets')->where('user_id', $user->id)
+                ->where('scope_key', $policy['family'])->where('window_kind', 'concurrent')
+                ->where('window_start_utc', Carbon::parse('2000-01-01', 'UTC'))
+                ->first(['completed_count', 'reserved_count']);
+            $result['concurrent'] = [
+                'used' => (int) ($bucket?->completed_count ?? 0),
+                'pending' => (int) ($bucket?->reserved_count ?? 0),
+                'limit' => $policy['limits']['max_concurrent'],
+            ];
         }
         if ($conversationId !== null) {
             $conversation = DB::table('ai_conversations')->where('id', $conversationId)

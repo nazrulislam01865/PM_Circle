@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
 test('copy confirmation lives beside the Share icon, with semantic success color and fallback', () => {
-    const detail = read('resources/js/components/learning/CourseDetail.tsx');
+    const detail = read('resources/js/components/learning/CourseShareAction.tsx');
     assert.match(detail, /className="pm-course-share-action"[\s\S]*?<Share2 size=\{19\}[\s\S]*?role="status">\{shareStatus\}<\/span>/);
     assert.doesNotMatch(detail, /<p className="pm-course-detail-share-status"/);
     const css = read('resources/css/pm-learning-course-detail.css');
@@ -14,7 +14,7 @@ test('copy confirmation lives beside the Share icon, with semantic success color
 });
 
 test('clipboard success expires in 2500 ms, repeated attempts reset it, fallback stays usable', () => {
-    const page = read('resources/js/pages/learning/CourseShow.tsx');
+    const page = read('resources/js/components/learning/CourseShareAction.tsx');
     assert.match(page, /await navigator\.clipboard\.writeText\(publicUrl\);[\s\S]*?setShareStatus\('Course link copied\.'\);[\s\S]*?setTimeout\(\(\) => \{\s*setShareStatus\(''\);[\s\S]*?\}, 2500\)/);
     assert.match(page, /const attempt = \+\+shareAttempt.current;\s*if \(shareTimer.current !== null\) clearTimeout/);
     assert.match(page, /return \(\) => \{\s*shareAttempt.current \+= 1;\s*if \(shareTimer.current !== null\) clearTimeout/);

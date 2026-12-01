@@ -132,7 +132,8 @@ test('workspace models and runtime health use registered adapters and secret-fre
 test('workspace credential diagnostics use real operation endpoints and existing cost accounting', () => {
     const diagnostic = read('app/Domain/AI/Services/AiCredentialDiagnostic.php');
     assert.match(diagnostic, /->post\('https:\/\/api\.openai\.com\/v1\/responses'/);
-    assert.match(diagnostic, /->post\(config\('pm-ai.endpoint'\)\.'\/moderations'/);
+    assert.doesNotMatch(diagnostic, /\/moderations/);
+    assert.match(read('app/Domain/AI/Providers/OpenAiResponsesProvider.php'), /ProviderSafety::class/);
     assert.doesNotMatch(diagnostic, /->get\('https:/);
     for (const check of ['->begin(', '->settle(', '->reject(', '->unknown(', 'withoutRedirecting()', 'provider_status_unknown']) assert.ok(diagnostic.includes(check));
     assert.match(read('app/Domain/AI/Services/AiWorkspaceCredentials.php'), /AiCredentialDiagnostic::class\)->run/);

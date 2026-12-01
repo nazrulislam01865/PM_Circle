@@ -46,10 +46,10 @@ test('optional email channels and delivery frequencies have real persisted and b
     assert.match(read('app/Http/Controllers/Account/NotificationController.php'), /where\('in_app', true\)/);
 });
 
-test('opt-in completion alerts reuse verified completion events and do not query for disabled topics', () => {
-    assert.match(read('app/Services/Learning/CourseLessonProgress.php'), /\$newCompletion && \(\$user->account_preferences\['learnNotify'\] \?\? false\)/);
+test('default-enabled completion alerts reuse verified completion events and do not query for disabled topics', () => {
+    assert.match(read('app/Services/Learning/CourseLessonProgress.php'), /\$newCompletion && .*ActivityPreferences::topicEnabled\(\$user->account_preferences \?\? \[\], 'learnNotify'\)/);
     assert.match(read('app/Http/Controllers/Exam/PmpExamController.php'), /DB::afterCommit\(static fn \(\) => app\([^\n]*forPmpCompletion/);
-    assert.match(read('app/Http/Controllers/PublicSite/EventPreviewController.php'), /\$inserted && \$member && \(\$request->user\(\)->account_preferences\['eventNotify'\] \?\? false\)/);
+    assert.match(read('app/Http/Controllers/PublicSite/EventPreviewController.php'), /\$inserted && \$member && .*ActivityPreferences::topicEnabled\(\$request->user\(\)->account_preferences \?\? \[\], 'eventNotify'\)/);
     const gateway = read('app/Domain/AI/Services/AiGateway.php');
     assert.match(gateway, /catch \(AiFailure \$failure\)[\s\S]*?forAiLimit[\s\S]*?throw \$failure/);
     const list = read('resources/js/components/notifications/NotificationList.tsx');

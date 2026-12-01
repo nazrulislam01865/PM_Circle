@@ -1,4 +1,6 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
+import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { HomeSearch } from './HomeSearch';
@@ -17,11 +19,12 @@ function navigationCurrent(pathname: string, href: string): 'page' | 'location' 
 
 function desktopMouse(pointerType: string) {
     // Match the existing public header's compact navigation breakpoint.
-    return pointerType === 'mouse' && window.matchMedia('(width > 1050px)').matches;
+    return pointerType === 'mouse' && window.matchMedia('(min-width: 1051px) and (hover: hover) and (pointer: fine)').matches;
 }
 
 /** A disclosure button keeps touch navigation independent of native details blur. */
-function HeaderDropdown({ label, items, pathname, active, open, onOpenChange, onNavigate }: { label: string; items: NavigationLink[]; pathname: string; active: boolean; open: boolean; onOpenChange: (open: boolean) => void; onNavigate: () => void }) {
+function HeaderDropdown({ label, items, pathname, active, open, onOpenChange, onNavigate }: { label: string; items: NavigationLink[]; pathname: string; active: boolean; open: boolean; onOpenChange: (open: boolean) => void; onNavigate?: () => void }) {
+    const Link = usePrimaryNavigationLink();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const dropdownId = useId();
 
@@ -31,7 +34,7 @@ function HeaderDropdown({ label, items, pathname, active, open, onOpenChange, on
         onBlur={event => {
             // Safari can report a null relatedTarget while a submenu link is being tapped.
             // Do not hide the link before its click is delivered.
-            if (window.matchMedia('(width > 1050px) and (hover: hover) and (pointer: fine)').matches && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onOpenChange(false);
+            if (window.matchMedia('(min-width: 1051px) and (hover: hover) and (pointer: fine)').matches && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) onOpenChange(false);
         }}
         onKeyDown={event => {
             if (event.key === 'Escape' && open) {
@@ -52,6 +55,7 @@ function HeaderDropdown({ label, items, pathname, active, open, onOpenChange, on
 
 /** The approved public-page header. Existing member navigation remains untouched. */
 export function HomeHeader({ eventsVisible = true, brandOnly = false }: { eventsVisible?: boolean; brandOnly?: boolean }) {
+    const Link = usePrimaryNavigationLink();
     const [menuOpen, setMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -64,6 +68,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
     const pathname = page.url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     const isCurrent = (href: string) => navigationCurrent(pathname, href) !== undefined;
     const close = useCallback(() => { setMenuOpen(false); setSearchOpen(false); setOpenGroup(null); }, []);
+    const closeOnVisit = Link === 'a' ? undefined : close;
     const changeGroup = (group: string, open: boolean) => setOpenGroup(current => open ? group : current === group ? null : current);
 
     useEffect(() => { close(); }, [page.url, brandOnly, close]);
@@ -71,8 +76,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
     // Clear mobile disclosures when changing between desktop and compact navigation.
     useEffect(() => {
         const breakpoint = window.matchMedia('(max-width: 1050px)');
-        breakpoint.addEventListener('change', close);
-        return () => breakpoint.removeEventListener('change', close);
+        return listenToMediaQuery(breakpoint, close);
     }, [close]);
 
     useEffect(() => {
@@ -92,7 +96,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
         const viewport = window.visualViewport;
         const fitMenu = () => {
             const bottom = headerRef.current?.getBoundingClientRect().bottom ?? 0;
-            const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+            const viewportBottom = viewport && viewport.height > 0 ? viewport.offsetTop + viewport.height : window.innerHeight;
             nav.style.setProperty('--pm-public-menu-height', `${Math.max(0, Math.floor(viewportBottom - bottom))}px`);
         };
         fitMenu();
@@ -123,21 +127,21 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
             <Brand />
             {!brandOnly && <>
                 <nav ref={navRef} id={navId} className={`pm-v2-header-nav${menuOpen ? ' is-open' : ''}`} aria-label="Primary navigation">
-                    <HeaderDropdown label="Exam Simulator" pathname={pathname} active={isCurrent('/simulators') || isCurrent('/pricing')} open={openGroup === 'exam'} onOpenChange={open => changeGroup('exam', open)} onNavigate={close} items={[
+                    <HeaderDropdown label="Exam Simulator" pathname={pathname} active={isCurrent('/simulators') || isCurrent('/pricing')} open={openGroup === 'exam'} onOpenChange={open => changeGroup('exam', open)} onNavigate={closeOnVisit} items={[
                         { href: '/simulators', label: 'Browse simulators' },
                         { href: '/pricing', label: 'Compare Plans' },
                     ]}/>
-                    <HeaderDropdown label="Learn & Practice" pathname={pathname} active={isCurrent('/learning')} open={openGroup === 'learning'} onOpenChange={open => changeGroup('learning', open)} onNavigate={close} items={[
+                    <HeaderDropdown label="Learn & Practice" pathname={pathname} active={isCurrent('/learning')} open={openGroup === 'learning'} onOpenChange={open => changeGroup('learning', open)} onNavigate={closeOnVisit} items={[
                         { href: '/learning', label: 'Browse courses' },
                     ]}/>
-                    <HeaderDropdown label="Community" pathname={pathname} active={isCurrent('/community') || isCurrent('/daily-challenge') || (!eventsVisible && isCurrent('/events'))} open={openGroup === 'community'} onOpenChange={open => changeGroup('community', open)} onNavigate={close} items={[
+                    <HeaderDropdown label="Community" pathname={pathname} active={isCurrent('/community') || isCurrent('/daily-challenge') || (!eventsVisible && isCurrent('/events'))} open={openGroup === 'community'} onOpenChange={open => changeGroup('community', open)} onNavigate={closeOnVisit} items={[
                         { href: '/community', label: 'Community feed' },
                         { href: '/daily-challenge', label: 'Daily Challenge' },
                         { href: '/events', label: 'Community events' },
                     ]}/>
-                    <Link href="/pm-trends" onClick={close} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>
-                    {eventsVisible && <Link href="/events" onClick={close} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
-                    {!auth?.user?.is_admin && <Link href="/login" className="pm-v2-mobile-login" onClick={close}>Log in</Link>}
+                    <Link href="/pm-trends" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>
+                    {eventsVisible && <Link href="/events" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
+                    {!auth?.user?.is_admin && <Link href="/login" className="pm-v2-mobile-login" onClick={closeOnVisit}>Log in</Link>}
                 </nav>
                 <div className="pm-v2-header-utilities">
                     <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setOpenGroup(null); setSearchOpen(value => !value); }}>

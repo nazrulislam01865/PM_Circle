@@ -78,12 +78,6 @@ final class AiFeatureRouting
         return $this->primarySecret($feature, 'daily_challenge_api_key');
     }
 
-    /** External safety checks for non-OpenAI providers use the OpenAI primary credential. */
-    public function moderationSecret(): ?string
-    {
-        return app(AiRuntimeSettings::class)->credential('api_key');
-    }
-
     public function primaryAccounting(string $feature, string $slot): ?array
     {
         try { return $this->selectPrimary($feature, $slot) ? app(AiRuntimeSettings::class)->credentialAccounting($slot) : null; }
@@ -209,7 +203,7 @@ final class AiFeatureRouting
             $provider = $feature === 'trend_draft' ? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
             $model = match ($feature) {
                 'resume_extract' => $data['primary_model'] ?? app(ResumeExtractionSettings::class)->model(),
-                default => $feature === 'trend_draft' && $provider === 'gemini' ? config('pm-ai.gemini_trend_model') : ($data['primary_model'] ?? $row?->model),
+                default => $data['primary_model'] ?? ($feature === 'trend_draft' ? app(TrendAiConnection::class)->model($provider, $row?->model) : $row?->model),
             };
             if (! is_string($model) || ! $this->compatible($feature, $provider, $model)) throw ValidationException::withMessages(['primary_model' => 'Choose a compatible approved primary model.']);
             if ((isset(AiFeatureCatalog::FEATURES[$feature]) || $feature === 'resume_extract') && ! self::price($model)) throw ValidationException::withMessages(['primary_model' => 'Publish the approved model price before assigning it.']);
@@ -234,6 +228,7 @@ final class AiFeatureRouting
             if ($backup && (isset(AiFeatureCatalog::FEATURES[$feature]) || $feature === 'resume_extract') && ! self::price($backupModel)) throw ValidationException::withMessages(['backup_model' => 'The backup model requires an approved price.']);
             $values = ['primary_credential_id' => $primary, 'backup_credential_id' => $backup, 'backup_model' => $backupModel, 'strategy' => $data['strategy']];
             if (array_key_exists('daily_usd', $data)) $values['daily_usd'] = $data['daily_usd'];
+            if ($feature === 'trend_draft' && $provider === 'gemini') $values['primary_model'] = $model;
             if ($feature === 'resume_extract') {
                 $values['primary_model'] = $model;
                 foreach (['enabled' => 'enabled_override', 'request_daily_limit' => 'request_daily_limit', 'output_token_limit' => 'output_token_limit'] as $input => $column) {

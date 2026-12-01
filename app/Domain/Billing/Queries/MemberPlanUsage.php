@@ -22,13 +22,12 @@ final class MemberPlanUsage
         $usage = DB::table('ai_requests')->where('user_id', $user->id)
             ->where('status', 'completed')->where('completed_at', '>=', $start)->where('completed_at', '<', $end)
             ->groupBy('feature_code')->select('feature_code')->selectRaw('SUM(input_tokens + output_tokens) AS tokens, COUNT(*) AS requests')->get()->map(fn ($row) => ['feature_code' => $row->feature_code, 'tokens' => (int) $row->tokens, 'requests' => (int) $row->requests]);
-        $credits = DB::table('ai_credit_grants')->where('user_id', $user->id)
-            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->selectRaw('COALESCE(SUM(available), 0) AS available, COALESCE(SUM(reserved), 0) AS reserved')->first();
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($user);
+        $credits = app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $user->id);
         return [
             'plan' => $plan, 'access' => $access, 'tokens' => $tokens,
             'usage' => $usage, 'periodStart' => $start->toISOString(), 'periodEnd' => $end->toISOString(),
-            'credits' => ['available' => (int) $credits->available, 'reserved' => (int) $credits->reserved],
+            'credits' => ['available' => $credits['available'], 'reserved' => $credits['reserved']],
             'interviewSessions' => DB::table('interview_sessions')->where('user_id', $user->id)->where('status', 'completed')->count(),
             'interviewEnabled' => $access['interview'] && (bool) config('pm-interview.enabled'),
             'examAttempts' => DB::table('pmp_exam_attempts')->where('user_id', $user->id)->where('status', 'completed')->count(),

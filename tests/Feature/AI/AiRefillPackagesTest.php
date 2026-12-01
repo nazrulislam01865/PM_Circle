@@ -37,9 +37,9 @@ final class AiRefillPackagesTest extends TestCase
         $id = DB::table('ai_credit_packages')->where('code', 'standard')->value('id');
         $this->postJson('/admin/ai/packages/'.$id.'/disable', ['reason' => 'Retired offer'])->assertOk();
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
-        // Catalog access does not imply permission to grant credits or view reconciliation.
-        $this->postJson('/admin/ai/credits/grants', [])->assertForbidden();
-        $this->getJson('/admin/ai/credits/reconciliation')->assertForbidden();
+        // The administrator role now includes credit grants and reconciliation.
+        $this->postJson('/admin/ai/credits/grants', [])->assertUnprocessable();
+        $this->getJson('/admin/ai/credits/reconciliation')->assertOk();
     }
 
     public function test_members_and_ineligible_admins_cannot_manage_packages(): void

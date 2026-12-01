@@ -45,14 +45,14 @@ final class AiWorkspaceController extends Controller
         }
         if (in_array($section, ['providers', 'models', 'features'], true)) {
             $data['models'] = $this->models();
-            if ($section === 'models') $data['canPrices'] = DB::table('ai_admin_permissions')->where('user_id', $request->user()->id)->where('permission', 'ai.manage_prices')->exists();
+            if ($section === 'models') $data['canPrices'] = $access->allows($request->user(), 'ai.manage_prices');
         }
         if (in_array($section, ['overview', 'budget', 'usage'], true)) {
             $data['usage'] = $this->usage();
             if ($section !== 'usage') $data['budgets'] = $this->budgets($runtime, $data['usage']);
         }
         if (in_array($section, ['overview', 'keys', 'features', 'budget'], true)) {
-            $data['canBudget'] = DB::table('ai_admin_permissions')->where('user_id', $request->user()->id)->where('permission', 'ai.manage_quotas')->exists();
+            $data['canBudget'] = $access->allows($request->user(), 'ai.manage_quotas');
         }
         if ($section === 'audit') {
             $data['audit'] = DB::table('ai_audit_events as e')->leftJoin('users as u', 'u.id', '=', 'e.actor_id')
@@ -95,7 +95,7 @@ final class AiWorkspaceController extends Controller
                 'pmp_explain' => 'PMP Exam Explanation', 'pmp_followup' => 'PMP Exam Follow-up', 'trend_draft' => 'Career Trends',
                 default => ucwords(str_replace('_', ' ', $code)),
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
-                'model' => $slot === 'gemini_api_key' ? config('pm-ai.gemini_trend_model') : $row?->model,
+                'model' => $slot === 'gemini_api_key' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model('gemini', $row?->model) : $row?->model,
                 'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
                 'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : $row?->daily_limit, 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'min_plan' => $row?->min_plan, 'href' => $href];
         }
@@ -114,7 +114,7 @@ final class AiWorkspaceController extends Controller
 
     private function models(): array
     {
-        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), 'omni-moderation-latest', config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')])));
+        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')])));
         $registry = DB::table('ai_workspace_models')->orderBy('code')->get(['id', 'code', 'name', 'enabled', 'availability', 'capability'])->keyBy('code');
         $models = array_values(array_unique([...$environment, ...$registry->keys()->all()]));
         $prices = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())
@@ -149,7 +149,7 @@ final class AiWorkspaceController extends Controller
         DB::transaction(function () use ($data, $id, $request, $access) {
             $before = $id ? DB::table('ai_workspace_models')->where('id', $id)->lockForUpdate()->first() : null;
             if ($id) abort_unless($before && $before->code === $data['code'], 422, 'Model identifiers are immutable. Register a new identifier instead.');
-            abort_if(! $data['enabled'] && in_array($data['code'], [...config('pm-ai.allowed_models', []), 'omni-moderation-latest', config('pm-ai.gemini_trend_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
+            abort_if(! $data['enabled'] && in_array($data['code'], [...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
             if (! $data['enabled']) {
                 abort_if(DB::table('ai_features')->where('model', $data['code'])->where('enabled', true)->exists()
                     || DB::table('ai_workspace_feature_routes')->where(fn ($q) => $q->where('backup_model', $data['code'])->orWhere('primary_model', $data['code']))->exists()
@@ -283,7 +283,7 @@ final class AiWorkspaceController extends Controller
     private function connectionModels(string $feature, string $slot, ?string $current, AiFeatureRouting $routing): array
     {
         $adapter = AiRuntimeSettings::SLOTS[$slot]['provider'];
-        $models = $slot === 'gemini_api_key' ? array_filter([$current]) : app(AiRuntimeSettings::class)->allowedModels();
+        $models = app(AiRuntimeSettings::class)->allowedModels();
         $priced = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())->distinct()->pluck('model')->all();
         return array_values(array_filter($models, fn ($model) => in_array($model, $priced, true) && $routing->compatible($feature, $adapter, $model)));
     }
@@ -294,7 +294,7 @@ final class AiWorkspaceController extends Controller
         $provider = $feature === 'trend_draft' ? app(CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
         $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
         $model = match ($feature) {
-            'trend_draft' => $provider === 'gemini' ? config('pm-ai.gemini_trend_model') : $catalog?->model,
+            'trend_draft' => app(\App\Domain\AI\Services\TrendAiConnection::class)->model($provider, $catalog?->model),
             default => $catalog?->model,
         };
         return ['slot' => AiFeatureRouting::slot($feature, $provider), 'model' => $model, 'enabled' => (bool) $catalog?->enabled,
@@ -308,7 +308,7 @@ final class AiWorkspaceController extends Controller
         $data = $request->validate(['primary_model' => ['required','string','max:80'], 'primary_credential_id' => ['nullable','integer','min:1'], 'backup_credential_id' => ['nullable','integer','min:1'], 'backup_model' => ['nullable','string','max:80'], 'strategy' => ['required',Rule::in(['primary_only','priority_failover'])], 'daily_usd' => ['sometimes','nullable','numeric','min:0','max:100000']]);
         if (array_key_exists('daily_usd', $data)) $access->authorize($request->user(), 'ai.manage_quotas');
         if (isset(AiFeatureCatalog::FEATURES[$feature])) $data += $request->validate(['enabled' => ['sometimes', 'boolean']]);
-        if (in_array($feature, ['resume_extract', 'resume_analyze', 'resume_rewrite', 'interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT], true)) {
+        if ($feature === 'resume_extract' || (isset(AiFeatureCatalog::FEATURES[$feature]) && ! in_array($feature, ['scenario_generate','daily_challenge_review','trend_draft'], true))) {
             $extract = $feature === 'resume_extract';
             $data += $request->validate([
                 'enabled' => ['sometimes', 'boolean'],

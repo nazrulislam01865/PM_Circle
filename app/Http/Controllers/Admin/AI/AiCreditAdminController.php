@@ -115,7 +115,7 @@ final class AiCreditAdminController extends Controller
         $access->authorize($request->user(), 'ai.manage_credits');
         $data = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
-            'credits' => ['required', 'integer', 'min:1', 'max:500'], // Larger corrections need dual control, not a single request.
+            'credits' => ['required', 'integer', 'min:1', 'max:100000'], // Same bounded range as approved plan allowances.
             'external_reference' => ['required', 'string', 'max:110'],
             'expires_at' => ['nullable', 'date', 'after:now'],
             'reason' => ['required', 'string', 'max:500'],
@@ -133,7 +133,7 @@ final class AiCreditAdminController extends Controller
             }
             return $created;
         });
-        return response()->json(['created' => $created], $created ? 201 : 200);
+        return response()->json(['created' => $created, 'wallet' => $credits->balance((int) $data['user_id'])], $created ? 201 : 200);
     }
 
     public function reconcile(Request $request, AiAdminAccess $access): JsonResponse
@@ -175,12 +175,16 @@ final class AiCreditAdminController extends Controller
         $access->authorize($request->user(), 'ai.manage_credits');
         $data = $request->validate(['reason' => ['required', 'string', 'min:15', 'max:500'],
             'upstream_reconciled' => ['required', 'accepted']]);
-        $record = DB::table('ai_requests')->where('request_uuid', $uuid)
-            ->where('status', 'provider_status_unknown')->first();
-        abort_unless($record, 404);
-        $executor->fail($record->id, 'RECONCILED_NO_DELIVERABLE');
-        $access->audit($request->user()->id, 'request.refund_unknown', 'ai_requests',
-            $record->id, ['status' => 'provider_status_unknown'], ['status' => 'failed'], $data['reason']);
+        DB::transaction(function () use ($request, $uuid, $access, $executor, $data): void {
+            $record = DB::table('ai_requests')->where('request_uuid', $uuid)
+                ->where('status', 'provider_status_unknown')->lockForUpdate()->first();
+            abort_unless($record, 404);
+            // Hold the request lock through settlement and the audit write; never release
+            // a request that changed status after the administrator reviewed it.
+            $executor->fail($record->id, 'RECONCILED_NO_DELIVERABLE');
+            $access->audit($request->user()->id, 'request.refund_unknown', 'ai_requests',
+                $record->id, ['status' => 'provider_status_unknown'], ['status' => 'failed'], $data['reason']);
+        }, 3);
         return response()->json(['status' => 'failed', 'credits_released' => true]);
     }
 }

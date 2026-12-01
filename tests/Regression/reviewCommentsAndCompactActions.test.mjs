@@ -12,10 +12,11 @@ test('comment cap is enforced under a row lock, not by the UI alone',()=>{
 test('review textbox remains visible after rating and the edit and delete actions are icon-only',()=>{
  const editor=read('resources/js/components/learning/ReviewEditor.tsx');assert.match(editor,/const limit = 5/);assert.match(editor,/own\?'Post comment':'Save review'/);assert.match(editor,/\{!own && <fieldset/);assert.match(editor,/aria-label="Edit comment"/);assert.match(editor,/aria-label="Delete comment"/);assert.doesNotMatch(read('resources/js/pages/learning/Lesson.tsx'),/>Rate the course</);
 });
-test('public course stars are not blocked by comment moderation, but comment text remains protected',()=>{
+test('course ratings and text publish immediately, with optional manual hide',()=>{
  const catalog=read('app/Domain/Learning/Queries/DemoCourseCatalog.php');assert.match(catalog,/withAvg\('reviews as public_rating', 'rating'\)/);
+ assert.match(read('app/Http/Controllers/Learning/CourseReviewController.php'), /'is_published' => true/);
  const details=read('app/Http/Controllers/Learning/DemoCourseController.php');assert.match(details,/reviews\(\)->where\('is_published', true\)/);
- const hero=read('resources/js/components/learning/CourseDetail.tsx');assert.match(hero,/<RatingStars rating=/);assert.doesNotMatch(hero,/\(pending\)/);assert.match(hero,/aria-label="Share on Facebook"/);assert.match(hero,/aria-label="Share on LinkedIn"/);assert.match(hero,/aria-label="Share on X"/);
+ const hero=read('resources/js/components/learning/CourseDetail.tsx');assert.match(hero,/<RatingStars rating=/);assert.doesNotMatch(hero,/\(pending\)/);const share=read('resources/js/components/learning/CourseShareAction.tsx');assert.match(share,/aria-label="Share on Facebook"/);assert.match(share,/aria-label="Share on LinkedIn"/);assert.match(share,/aria-label="Share on X"/);
 });
 test('only the requested lesson actions and scenario details image are aligned',()=>{
  const cards=read('resources/js/components/learning/LessonStudyCards.tsx');assert.match(cards,/pm-lesson-end[^>]*>[\s\S]*?Check answer/);assert.match(cards,/pm-lesson-end[^>]*>[\s\S]*?Mark lesson complete/);assert.match(read('resources/css/pm-course-workspace.css'),/\.pm-lesson-section \.pm-lesson-end \{ justify-self:end; \}/);

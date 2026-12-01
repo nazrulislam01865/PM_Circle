@@ -1,4 +1,5 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useEffect, useState, type MouseEvent } from 'react';
 import {
     Award, Bookmark, BookOpen, CalendarDays, ClipboardCheck, FileCheck2,
@@ -32,6 +33,8 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
     collapsed: boolean;
     onToggle: () => void;
 }) {
+    const Link = usePrimaryNavigationLink();
+    const closeOnVisit = Link === 'a' ? undefined : close;
     const { url, props } = usePage<{ memberShell?: DashboardShellData }>();
     const access = props.memberShell?.featureAccess ?? dashboard.featureAccess;
     const active = memberSidebarActive(url);
@@ -70,7 +73,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
                 <DialogFooter>{item.id === 'interview' && <DialogClose asChild><Link href="/interview-preparation/results" onClick={close} className="pm-button pm-button-outline">Previous results</Link></DialogClose>}<DialogClose asChild><button type="button" className="pm-button pm-button-outline">Close</button></DialogClose><DialogClose asChild><Link href="/membership" onClick={close} className="pm-button">View Plan &amp; usage</Link></DialogClose></DialogFooter>
             </DialogContent>
         </Dialog>;
-        return <Link key={item.id} href={item.href} onClick={close} className={className}
+        return <Link key={item.id} href={item.href} onClick={closeOnVisit} className={className}
             aria-current={selected ? 'page' : undefined} aria-label={item.label} aria-description={memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={compact ? item.label : undefined}>{content}</Link>;
     };
     const renderEntry = (entry: MemberSidebarEntry) => {

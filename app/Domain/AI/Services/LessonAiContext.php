@@ -49,17 +49,20 @@ final class LessonAiContext
     public static function limits(object $feature): array
     {
         return ['bytes' => max(6000, min(18000, (int) ($feature->lesson_context_bytes ?? 12000))),
-            'history' => max(0, min(12, (int) ($feature->lesson_history_messages ?? 6)))];
+            'history' => max(0, min(12, (int) ($feature->lesson_history_messages ?? 6))),
+            'history_bytes' => max(600, min(1200, (int) ($feature->lesson_history_message_bytes ?? 1200)))];
     }
 
     public function resolve(User $user, array $subject, string $message, array $limits = []): array
     {
         [$course, $lesson, $scope] = $this->authorized($user, $subject);
-        $limits = self::limits((object) ['lesson_context_bytes' => $limits['bytes'] ?? null, 'lesson_history_messages' => $limits['history'] ?? null]);
+        $limits = self::limits((object) ['lesson_context_bytes' => $limits['bytes'] ?? null, 'lesson_history_messages' => $limits['history'] ?? null,
+            // Requests admitted before this change reserved for 600 bytes per message.
+            'lesson_history_message_bytes' => $limits['history_bytes'] ?? 600]);
         $context = self::build((string) $course->title, $lesson, $subject, $message, $limits['bytes']);
         if (($subject['focus'] ?? null) === 'practice_review') $limits['history'] = 0;
         // Reserve against the maximum serialized lesson and history, including Unicode/JSON escaping.
-        $context['estimated_input_chars'] = $limits['bytes'] * 2 + $limits['history'] * 1200 + strlen(json_encode($message, JSON_THROW_ON_ERROR)) + 4000;
+        $context['estimated_input_chars'] = $limits['bytes'] * 2 + $limits['history'] * $limits['history_bytes'] * 2 + strlen(json_encode($message, JSON_THROW_ON_ERROR)) + 4000;
         return ['subject_type' => $scope, 'subject_id' => (int) $course->id, 'context' => $context,
             'lesson_limits' => $limits, 'message' => $message];
     }

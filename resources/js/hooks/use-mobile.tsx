@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { listenToMediaQuery } from '@/lib/mediaQuery';
 
 const MOBILE_BREAKPOINT = 768;
 
@@ -12,11 +13,7 @@ function mediaQueryListener(callback: (event: MediaQueryListEvent) => void) {
         return () => {};
     }
 
-    mql.addEventListener('change', callback);
-
-    return () => {
-        mql.removeEventListener('change', callback);
-    };
+    return listenToMediaQuery(mql, callback);
 }
 
 function isSmallerThanBreakpoint(): boolean {

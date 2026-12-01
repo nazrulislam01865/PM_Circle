@@ -12,16 +12,17 @@ test('weekly study target uses existing spacing token', () => {
 });
 test('course detail uses post icons after title and server save state', () => {
     const detail = read('resources/js/components/learning/CourseDetail.tsx');
-    assert.match(detail, /<h1 id="pm-course-detail-title">[\s\S]*?<div className="pm-course-detail-actions"[\s\S]*?<Bookmark size=\{19\} fill=\{saved \? 'currentColor' : 'none'\}[\s\S]*?<Share2 size=\{19\}/);
+    assert.match(detail, /<h1 id="pm-course-detail-title">[\s\S]*?<div className="pm-course-detail-actions"[\s\S]*?<Bookmark size=\{19\} fill=\{saved \? 'currentColor' : 'none'\}[\s\S]*?<CourseShareAction slug=\{course.slug\}/);
     assert.match(detail, /aria-pressed=\{saved\} disabled=\{saving\}/);
     const page = read('resources/js/pages/learning/CourseShow.tsx');
     assert.match(page, /method: saved \? 'delete' : 'post'/);
-    assert.match(page, /navigator\.clipboard\.writeText\(publicUrl\)/);
-    assert.match(page, /new URL\(demoCourseHref\(course.slug\), window.location.origin\)/);
-    assert.match(detail, /readOnly value=\{shareLink \|\| shareUrl\}/);
-    assert.match(detail, /facebook\.com\/sharer/);
-    assert.match(detail, /linkedin\.com\/sharing/);
-    assert.match(detail, /twitter\.com\/intent/);
+    const share = read('resources/js/components/learning/CourseShareAction.tsx');
+    assert.match(share, /navigator\.clipboard\.writeText\(publicUrl\)/);
+    assert.match(share, /new URL\(demoCourseHref\(slug\), window.location.origin\)/);
+    assert.match(share, /readOnly value=\{shareLink \|\| shareUrl\}/);
+    assert.match(share, /facebook\.com\/sharer/);
+    assert.match(share, /linkedin\.com\/sharing/);
+    assert.match(share, /twitter\.com\/intent/);
 });
 test('saved markers use real server state in both course grids', () => {
     for (const path of ['PublicCourseCatalog','CourseWorkspace']) assert.match(read(`resources/js/components/learning/${path}.tsx`), /course.saved && <CourseSavedMarker/);

@@ -84,7 +84,7 @@ final class CourseLessonProgress
                     'user_id' => $user->id, 'course_id' => $course->id,
                     'course_title' => $course->title, 'completed_at' => $completedAt,
                 ]);
-                if ($newCompletion && ($user->account_preferences['learnNotify'] ?? false)) {
+                if ($newCompletion && \App\Domain\Notifications\ActivityPreferences::topicEnabled($user->account_preferences ?? [], 'learnNotify')) {
                     DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forCourseCompletion($user->id, $course->id));
                 }
                 if ($course->certificate_enabled) {
@@ -113,7 +113,8 @@ final class CourseLessonProgress
             ->orderBy('sort_order')->orderBy('id')
             ->select(['id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier', 'lessons'])
             ->addSelect(['saved_course_id' => DB::table('learning_demo_course_saves')->where('user_id', $user->id)
-                ->whereColumn('course_slug', 'learning_courses.slug')->select('id')->limit(1)])->get();
+                ->whereColumn('course_slug', 'learning_courses.slug')->select('id')->limit(1)])
+            ->withCount('recommendations')->get();
         if ($courses->isEmpty()) {
             return [];
         }

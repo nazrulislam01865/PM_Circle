@@ -131,7 +131,7 @@ final class AiEditorialService
         });
     }
 
-    public function createTrendDraft(array $sourceIds, string $slot): array
+    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null): array
     {
         if (! config('pm-ai.editorial_enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
@@ -141,7 +141,9 @@ final class AiEditorialService
         if ($sources->count() !== count(array_unique($sourceIds)) || $sources->isEmpty()) {
             throw new AiFailure('UNVERIFIED_SOURCES', 422);
         }
-        return DB::transaction(function () use ($slot, $sources): array {
+        $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+        if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
+        return DB::transaction(function () use ($slot, $sources, $settings, $brief): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature' => 'trend_draft', 'slot_key' => $slot,
                 'source_refs_json' => json_encode($sources->pluck('id')->all()),
@@ -153,12 +155,12 @@ final class AiEditorialService
                 return ['draft_id' => $draft->id, 'status' => $draft->status];
             }
             $context = $sources->map(fn ($s) => [
-                'url' => $s->canonical_url, 'publisher' => $s->publisher,
+                'url' => $s->canonical_url, 'publisher' => $s->publisher, 'published_at' => $s->published_at,
                 'excerpt' => mb_substr(Crypt::decryptString($s->excerpt_encrypted), 0, 2200),
             ])->all();
             return ['draft_id' => $draft->id,
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
-                    ['verified_sources' => $context, 'instruction' => 'Use ONLY the verified excerpts.'])];
+                    ['verified_sources' => $context, 'report_settings' => $settings, 'editorial_brief' => $brief, 'week_start' => now($settings['timezone'])->startOfWeek()->toDateString(), 'instruction' => 'Use only the verified excerpts as evidence. Follow the configured language, audience, topics and report structure. Do not invent facts or sources.'])];
         });
     }
 

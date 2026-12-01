@@ -67,7 +67,7 @@ final class RecoverDailyChallengeReview extends Command
             return self::FAILURE;
         }
 
-        $capability = $probe->check();
+        $capability = $probe->check('daily_challenge_review');
         if (! $capability['ok']) {
             $this->error('Access is still blocked: '.$capability['code']
                 .' request_id='.($capability['request_id'] ?? 'n/a').'. Nothing was requeued.');

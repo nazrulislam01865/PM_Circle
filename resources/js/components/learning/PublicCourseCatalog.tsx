@@ -1,6 +1,8 @@
 import { CourseCoverImage } from './CourseCoverImage';
+import { CourseCardSocial } from './CourseCardSocial';
 import { CourseSavedMarker } from './CourseSavedMarker';
 import { RatingStars } from './RatingStars';
+import { Star, Users } from 'lucide-react';
 import { matchesCourseSearch } from './courseCatalogSearch';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -8,6 +10,7 @@ import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
 import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
 import { Head, Link, usePage } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import type { DemoCourseData } from '@/types/learning';
@@ -24,6 +27,7 @@ function matchesTopic(course: DemoCourseData, topic: Topic): boolean {
 }
 
 export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }: { course: DemoCourseData; href: string; buttonLabel: string; onRemove?: () => void; busy?: boolean }) {
+    const Link = usePrimaryNavigationLink();
     const free = course.accessTier === 'free';
     const duration = course.minutes > 0
         ? course.minutes >= 60 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hr' : 'hrs'}` : `${course.minutes} min`
@@ -42,8 +46,9 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
                 <div className="pm-learn-v3-course-social">
                     {course.rating != null && !!course.reviewCount
                         ? <RatingStars rating={course.rating} showValue size={14}/>
-                        : <span>No reviews yet</span>}
-                    {course.learnerCount != null && <span> · {course.learnerCount.toLocaleString('en-US')} {course.learnerCount === 1 ? 'learner' : 'learners'}</span>}
+                        : <span className="pm-course-card-unrated" role="img" aria-label="No reviews yet" title="No reviews yet"><span className="pm-course-card-metric-long">No reviews yet</span><span className="pm-course-card-metric-compact" aria-hidden="true"><Star size={14}/>–</span></span>}
+                    {course.learnerCount != null && <span className="pm-course-card-learners" title={`${course.learnerCount.toLocaleString('en-US')} ${course.learnerCount === 1 ? 'learner' : 'learners'}`} role="img" aria-label={`${course.learnerCount.toLocaleString('en-US')} ${course.learnerCount === 1 ? 'learner' : 'learners'}`}><Users size={14} aria-hidden="true" className="pm-course-card-metric-compact"/><span>{course.learnerCount.toLocaleString('en-US')}</span><span className="pm-course-card-metric-long">{course.learnerCount === 1 ? 'learner' : 'learners'}</span></span>}
+                    {course.slug && <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>}
                 </div>
             </div>
             <Link href={href} className="pm-guide-button is-outline pm-learn-v3-detail-link">{buttonLabel}</Link>

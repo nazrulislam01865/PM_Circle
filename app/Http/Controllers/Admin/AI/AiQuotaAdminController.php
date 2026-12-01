@@ -40,8 +40,7 @@ final class AiQuotaAdminController extends Controller
                 $data['feature'] === 'pmp' ? 'pmp_explain' : 'ask_ai',
                 $data['conversation_id'] ?? null);
             $result['user_id'] = $member->id;
-            $result['credits_available'] = (int) (DB::table('ai_credit_wallets')
-                ->where('user_id', $member->id)->value('available') ?? 0);
+            $result['credits_available'] = app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $member->id)['available'];
             return response()->json($result);
         } catch (\App\Domain\AI\Support\AiFailure $e) {
             return response()->json(['code' => $e->safeCode], $e->httpStatus);
@@ -59,7 +58,7 @@ final class AiQuotaAdminController extends Controller
             'max_per_conversation' => ['required', 'integer', 'min:0', 'max:10000'],
             'max_concurrent' => ['required', 'integer', 'min:0', 'max:100'],
             'max_cycle_tokens' => ['required_if:feature_scope,feature:pmp', 'prohibited_if:feature_scope,feature:ask_ai', 'nullable', 'integer', 'min:0', 'max:250000'],
-            'active_from_utc' => ['required', 'date', 'after_or_equal:now'],
+            'active_from_utc' => ['sometimes', 'required', 'date', 'after_or_equal:now'],
             'reason' => ['required', 'string', 'max:500'],
         ]);
         $version = DB::transaction(function () use ($data, $request, $access): int {
@@ -70,6 +69,7 @@ final class AiQuotaAdminController extends Controller
                 ->where('feature_scope', $data['feature_scope'])->max('version') + 1;
             $id = DB::table('ai_chat_limit_policies')->insertGetId([
                 ...collect($data)->except('reason')->all(), 'version' => $version,
+                'active_from_utc' => $data['active_from_utc'] ?? now(),
                 'enabled' => true, 'approved_by' => $request->user()->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -145,7 +145,9 @@ final class AiQuotaAdminController extends Controller
         $data = $request->validate([
             'plan_code' => ['required', Rule::in(['plus', 'pro'])],
             'monthly_credits' => ['required', 'integer', 'min:0', 'max:100000'],
-            'active_from_utc' => ['required', 'date', 'after_or_equal:now'],
+            'auto_issue' => ['sometimes', 'boolean'],
+            'include_complimentary' => ['sometimes', 'boolean'],
+            'active_from_utc' => ['sometimes', 'required', 'date', 'after_or_equal:now'],
             'reason' => ['required', 'string', 'max:500'],
         ]);
         $version = DB::transaction(function () use ($request, $data, $access): int {
@@ -156,7 +158,9 @@ final class AiQuotaAdminController extends Controller
             $id = DB::table('ai_plan_allowances')->insertGetId([
                 'plan_code' => $data['plan_code'], 'version' => $version,
                 'monthly_credits' => $data['monthly_credits'],
-                'active_from_utc' => $data['active_from_utc'],
+                'auto_issue' => $data['auto_issue'] ?? true,
+                'include_complimentary' => $data['include_complimentary'] ?? (bool) config('pm-ai.allow_demo_credit_grants'),
+                'active_from_utc' => $data['active_from_utc'] ?? now(),
                 'approved_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $access->audit($request->user()->id, 'allowance.publish', 'ai_plan_allowances',

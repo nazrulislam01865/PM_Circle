@@ -57,7 +57,9 @@ final class LessonAiSessionController extends Controller
                 $pending = ['request_id' => $requestRow->request_uuid, 'text' => (string) ($payload['message'] ?? '')];
             }
         }
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($request->user());
         return response()->json([
+            'credits_available' => app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $request->user()->id)['available'],
             'conversation_id' => $conversation, 'messages' => $messages, 'pending' => $pending,
             'credits' => (int) $feature->credit_tariff, 'max_chars' => min(2000, (int) $feature->max_input_chars),
         ])->header('Cache-Control', 'private, no-store');

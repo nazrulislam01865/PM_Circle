@@ -1,3 +1,4 @@
+import { TrendDraftWorkspace } from '@/components/admin/career-trends/TrendDraftWorkspace';
 import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
 import { Head, router, useForm } from '@inertiajs/react';
 import { CalendarDays, Clock3, FileText, ShieldCheck, X } from 'lucide-react';
@@ -133,6 +134,7 @@ export default function CareerTrendSettings({ settings, options, connections }: 
                 </div>
             </div>
         </form>
+        <TrendDraftWorkspace unsaved={form.isDirty} minimum={Number(settings.minimum_sources)}/>
         <dialog ref={dialogRef} onClose={() => setConnectionOpen(false)} className="pm-career-settings-dialog pm-ai-connection-dialog" aria-labelledby="career-dialog-title">
             <div className="pm-career-settings-dialog-head"><h2 id="career-dialog-title">{dialog === 'draft' ? 'Preview draft' : 'Manage connection'}</h2><button type="button" className="pm-admin-button" aria-label="Close dialog" onClick={() => dialogRef.current?.close()}><X size={18}/></button></div>
             {dialog === 'draft' ? <><p className="pm-admin-hint">Template preview only. No AI request is made. Automatic draft generation and scheduled publication are not active.</p><h3>{form.data.title_pattern.replaceAll('{week_start}', schedule.weekStart)}</h3><p>Proposed publication: {schedule.publish} ({form.data.timezone})</p><ul>{options.sections.filter(option => form.data.sections.includes(option.value)).map(option => <li key={option.value}>{option.label}</li>)}</ul></> : <>

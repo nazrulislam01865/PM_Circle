@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { Facebook, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Twitter, Youtube } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { BrandArtwork } from '@/components/pm/Brand';
@@ -20,6 +20,7 @@ export function safeFooterHref(value: string | null): boolean {
 }
 
 export function FooterAnchor({ href, children, className, label }: { href: string; children: ReactNode; className?: string; label?: string }) {
+    const Link = usePrimaryNavigationLink();
     if (!safeFooterHref(href)) return <span className={className}>{children}</span>;
     if (href.startsWith('https://')) return <a href={href} className={className} aria-label={label} target="_blank" rel="noopener noreferrer">{children}</a>;
     if (href.includes('#')) return <a href={href} className={className} aria-label={label}>{children}</a>;

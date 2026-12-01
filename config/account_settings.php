@@ -249,7 +249,7 @@ return json_decode(<<<'JSON'
                         "help": "Receive a notification when you complete a course.",
                         "type": "toggle",
                         "mode": "preference",
-                        "value": false
+                        "value": true
                     },
                     {
                         "id": "examNotify",
@@ -257,7 +257,7 @@ return json_decode(<<<'JSON'
                         "help": "Receive a notification when your PMP exam result is ready.",
                         "type": "toggle",
                         "mode": "preference",
-                        "value": false
+                        "value": true
                     },
                     {
                         "id": "challengeNotify",
@@ -281,7 +281,7 @@ return json_decode(<<<'JSON'
                         "help": "Receive an update when your member event registration is recorded.",
                         "type": "toggle",
                         "mode": "preference",
-                        "value": false
+                        "value": true
                     },
                     {
                         "id": "careerNotify",
@@ -296,7 +296,7 @@ return json_decode(<<<'JSON'
                         "help": "Receive an alert when a centralized AI request is blocked by insufficient credits or PMP tokens (at most once per reason per day).",
                         "type": "toggle",
                         "mode": "preference",
-                        "value": false
+                        "value": true
                     },
                     {
                         "id": "newsletter",

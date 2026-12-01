@@ -65,7 +65,8 @@ final class AccountSettingsEnforcementTest extends TestCase
         $preferences = ['quiet' => true, 'quietStart' => '22:00', 'quietEnd' => '07:00', 'timezone' => 'Asia/Dhaka', 'mail' => true, 'digest' => 'Daily'];
         $this->assertFalse(ActivityPreferences::allows($preferences, 'follow:3', $now));
         $this->assertSame('2026-11-28 02:00:00', ActivityPreferences::emailDue($preferences, $now)->format('Y-m-d H:i:s'));
-        $this->assertFalse(ActivityPreferences::allows([], 'course-completed:3', $now));
+        $this->assertTrue(ActivityPreferences::allows([], 'course-completed:3', $now));
+        $this->assertFalse(ActivityPreferences::allows(['learnNotify' => false], 'course-completed:3', $now));
         $this->assertTrue(ActivityPreferences::allows(['learnNotify' => true], 'course-completed:3', $now));
     }
 

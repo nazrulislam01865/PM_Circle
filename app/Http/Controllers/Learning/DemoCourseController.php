@@ -70,6 +70,16 @@ final class DemoCourseController extends Controller
 
         $ownReview = $canRead ? $courseModel->reviews()->where('user_id', $member->id)->first(['id', 'rating', 'body', 'is_published', 'comments']) : null;
 
+        $ratingDistribution = $courseModel->public_review_count
+            ? $courseModel->reviews()->selectRaw('rating, COUNT(*) AS total')->groupBy('rating')->pluck('total', 'rating')
+            : collect();
+        $writtenReviews = $courseModel->public_review_count
+            ? $courseModel->reviews()->where('is_published', true)->where('body', '<>', '')
+                ->join('users', 'users.id', '=', 'learning_course_reviews.user_id')
+                ->orderByDesc('learning_course_reviews.updated_at')->orderByDesc('learning_course_reviews.id')->limit(11)
+                ->get(['learning_course_reviews.id', 'learning_course_reviews.rating', 'learning_course_reviews.body', 'learning_course_reviews.created_at', 'users.name as reviewer_name'])
+            : collect();
+
         return Inertia::render('learning/CourseShow', [
             'certificate' => $certificate ? CourseCertificateData::fromRecord($certificate) : null,
             'course' => [
@@ -93,8 +103,17 @@ final class DemoCourseController extends Controller
             'memberTier' => $tier,
             'practice' => $practice,
             'resources' => $resources,
-            'reviews' => $courseModel->public_review_count ? $courseModel->reviews()->where('is_published', true)
-                ->orderByDesc('updated_at')->limit(10)->get(['id', 'rating', 'body'])->all() : [],
+            'ratingDistribution' => array_map(fn ($rating) => (int) $ratingDistribution->get($rating, 0), range(1, 5)),
+            'reviews' => $writtenReviews->take(10)->map(function ($review) {
+                $initials = collect(preg_split('/\s+/u', trim((string) $review->reviewer_name), -1, PREG_SPLIT_NO_EMPTY) ?: [])
+                    ->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+
+                return [
+                    'id' => $review->id, 'rating' => $review->rating, 'body' => $review->body,
+                    'initials' => $initials ?: 'L', 'reviewedOn' => $review->created_at?->toDateString(),
+                ];
+            })->values()->all(),
+            'hasMoreReviews' => $writtenReviews->count() > 10,
             'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
             'nextLesson' => $joined && $enrolled && $eligible
                 ? $progress->summary($progress->lessons($courseModel), $progress->records($member, $courseModel->id))['next']

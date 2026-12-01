@@ -21,13 +21,20 @@ test('homepage quick links open the verified public Laravel pages', () => {
     assert.doesNotMatch(hero, /href="#pm-v2-events-title"/);
 });
 
-test('selected hero tab uses the course-detail underline and shared touch target', () => {
+test('homepage slider retains its navy strip and original bold text-only tabs without a shadow', () => {
     const hero = read('resources/js/components/home/v2/HomeHero.tsx');
-    const css = read('resources/css/pm-workspace-tabs.css');
-    assert.match(hero, /pm-v2-hero-tabs-inner pm-workspace-tabs/);
-    assert.match(hero, /pm-workspace-tab\$\{activeIndex === i/);
-    assert.match(css, /border-bottom-color: var\(--pm-guide-blue\)/);
-    assert.match(css, /\.pm-workspace-tab \{[^}]*min-height: var\(--control-touch\)[^}]*background: transparent/);
+    const css = read('resources/css/pm-home-v2-layout.css');
+    assert.doesNotMatch(hero, /pm-workspace-tab|pm-home-workspace-tabs/);
+    assert.match(hero, /pm-v2-hero-tab\$\{activeIndex === i/);
+    assert.match(hero, /onClick=\{\(\) => setIndex\(i\)\}\>\{item.tab\}/);
+    assert.match(css, /\.pm-v2-hero-tabs \{ background: var\(--pm-v2-tabs-bg\)/);
+    assert.match(css, /\.pm-v2-hero-tabs button.is-active \{ font-weight: var\(--bold\); opacity: 1; background: transparent; box-shadow: none; \}/);
+    assert.match(css, /\.pm-v2-hero-tabs button \{[^}]*min-height: var\(--control-touch\)[^}]*border: 0/);
+    assert.match(css, /\.pm-v2-hero-tabs button \{[^}]*font-size: var\(--pm-v2-font-body\);[^}]*font-weight: var\(--medium\)/);
+    assert.match(css, /\.pm-v2-hero-tabs button:focus-visible \{[^}]*outline-offset: -3px/);
+    assert.match(css, /\.pm-v2-hero-tabs-inner \{[^}]*gap: var\(--s4\)[^}]*padding-block: var\(--s2\)/);
+    assert.match(css, /\.pm-home-v2 \.pm-v2-quick-links > \.pm-v2-container \{ width: min\(var\(--pm-v2-prototype-rail\), calc\(100% - 2 \* var\(--pm-guide-gutter\)\)\); \}/);
+    assert.doesNotMatch(read('resources/css/pm-workspace-tabs.css'), /pm-v2-hero-tabs|pm-home-workspace-tabs/);
 });
 
 test('homepage footer uses screenshot-matching links and the approved social icon order', () => {

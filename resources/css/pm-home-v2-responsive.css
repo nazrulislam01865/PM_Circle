@@ -117,7 +117,7 @@
     .pm-v2-offer-bar .pm-v2-offer-link { min-height: var(--control-touch); }
     .pm-home-v2-shell:has(> .pm-v2-offer-bar) > .pm-v2-header { top: 0; }
     .pm-home-v2-shell .pm-v2-header-inner { min-width: 0; gap: var(--s2); padding-block: var(--s2); }
-    .pm-v2-header-nav.is-open { justify-content: flex-start; max-height: var(--pm-public-menu-height, 65dvh); box-sizing: border-box; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+    .pm-v2-header-nav.is-open { justify-content: flex-start; max-height: 65vh; max-height: var(--pm-public-menu-height, 65dvh); box-sizing: border-box; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
     .pm-v2-header-nav :is(a, .pm-v2-nav-trigger) { min-height: var(--control-touch); display: flex; align-items: center; }
     .pm-v2-header-nav .pm-v2-mobile-login { display: none; }
     .pm-v2-header-utilities { flex: none; gap: var(--s1); }

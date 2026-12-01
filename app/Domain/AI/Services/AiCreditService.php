@@ -48,6 +48,36 @@ final class AiCreditService
         }, 3);
     }
 
+    /** Issue only the missing part of a cycle allowance, never restore spent credits.
+     * Serialize on the existing wallet; supplemental grants keep the original cycle reference.
+     */
+    public function ensureCycle(int $userId, string $source, string $reference, int $target,
+        \DateTimeInterface $expiresAt, array $legacySources = []): bool
+    {
+        if ($target < 1 || $expiresAt <= now()) return false;
+        $issuedTotal = fn () => (int) DB::table('ai_credit_grants')->where('user_id', $userId)
+            ->whereIn('source', [$source, ...$legacySources])
+            ->where(fn ($q) => $q->where('source_ref', $reference)->orWhere('source_ref', 'like', $reference.':topup:%'))
+            ->sum('total');
+        if ($issuedTotal() >= $target) return false;
+        return DB::transaction(function () use ($userId, $source, $reference, $target, $expiresAt, $issuedTotal): bool {
+            $this->wallet($userId);
+            $issued = $issuedTotal();
+            if ($issued >= $target) return false;
+            return $this->grant($userId, $source, $issued === 0 ? $reference : $reference.':topup:'.$target,
+                $target - $issued, $expiresAt);
+        }, 3);
+    }
+
+    /** Current spendable balance excludes expired credits even before the expiry job runs. */
+    public function balance(int $userId): array
+    {
+        $grants = DB::table('ai_credit_grants')->where('user_id', $userId)
+            ->selectRaw('COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN available ELSE 0 END), 0) AS available, COALESCE(SUM(reserved), 0) AS reserved, COALESCE(SUM(consumed), 0) AS spent_lifetime', [now()])->first();
+        return ['available' => (int) $grants->available, 'reserved' => (int) $grants->reserved,
+            'spent_lifetime' => (int) $grants->spent_lifetime];
+    }
+
     /** Lock acquired by caller, after quota buckets, before grant rows. */
     public function reserve(int $userId, int $requestId, int $amount): void
     {
@@ -55,14 +85,14 @@ final class AiCreditService
             return;
         }
         $wallet = $this->wallet($userId);
-        if ($wallet->available < $amount) {
-            throw new AiFailure('INSUFFICIENT_CREDITS', 409);
-        }
         $grants = DB::table('ai_credit_grants')->where('user_id', $userId)
             ->where('available', '>', 0)
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->orderByRaw('CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END')
             ->orderBy('expires_at')->orderBy('id')->lockForUpdate()->get();
+        $available = (int) $grants->sum('available');
+        if ($available < $amount) throw new AiFailure('INSUFFICIENT_CREDITS', 409, details: ['available' => $available, 'required' => $amount]);
+        if ((int) $wallet->available < $available) throw new AiFailure('LEDGER_RECONCILIATION_REQUIRED', 503);
         $left = $amount;
         foreach ($grants as $grant) {
             if ($left === 0) {

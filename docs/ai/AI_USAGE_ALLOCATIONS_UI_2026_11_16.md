@@ -63,7 +63,7 @@ npm run types:check
 npm run build
 ```
 
-Open `/admin/ai/usage-management` as an admin with `ai.view_reports`, `ai.manage_quotas` and (for credits) `ai.manage_credits`.
+Open `/admin/ai/usage-management` as an active, email-verified admin. Reports, quota and credit permissions are inherited from that role; no manual provisioning is needed.
 
 Test saving two distinct limits such as 40,000 tokens for Plus and 120,000 for Pro (examples only); confirm they appear in separate records and in the correct plan. For a member, use the **Member usage & overrides** tab and search by name/email, select the user, inspect tokens, and create a specific override. Short audit notes such as "test" should now be accepted. Confirm the Radix dropdown is fully readable on your Mac.
 

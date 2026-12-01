@@ -47,6 +47,32 @@ final class MemberNotificationTest extends TestCase
         $this->actingAs($recipient)->getJson('/notifications/feed')->assertJsonPath('unread_count', 0);
     }
 
+    public function test_own_activity_alerts_are_enabled_by_default_and_private(): void
+    {
+        $member = User::factory()->create(['onboarding_step' => 3, 'account_preferences' => null]);
+        $other = User::factory()->create(['onboarding_step' => 3]);
+        $notifier = app(ActivityNotifier::class);
+        $notifier->forCourseCompletion($member->id, 42);
+        $notifier->forCourseCompletion($member->id, 42);
+        $notifier->forPmpCompletion($member->id, 43);
+        $notifier->forEventRegistration($member->id, 44, 'test-event');
+        $notifier->forAiLimit($member->id, 'INSUFFICIENT_CREDITS');
+        $this->actingAs($member)->getJson('/notifications/feed')->assertOk()->assertJsonPath('unread_count', 4)->assertJsonCount(4, 'items');
+        $this->actingAs($other)->getJson('/notifications/feed')->assertOk()->assertJsonCount(0, 'items');
+        $this->assertSame(4, DB::table('notifications')->where('notifiable_id', $member->id)->count());
+    }
+
+    public function test_own_activity_alerts_respect_explicit_opt_out_and_in_app_preferences(): void
+    {
+        $member = User::factory()->create(['onboarding_step' => 3, 'account_preferences' => ['learnNotify' => false, 'usageNotify' => false]]);
+        $other = User::factory()->create(['onboarding_step' => 3, 'account_preferences' => ['inapp' => false, 'mail' => false]]);
+        $notifier = app(ActivityNotifier::class);
+        $notifier->forCourseCompletion($member->id, 42);
+        $notifier->forAiLimit($member->id, 'INSUFFICIENT_CREDITS');
+        $notifier->forPmpCompletion($other->id, 43);
+        $this->assertDatabaseCount('notifications', 0);
+    }
+
     public function test_reactions_do_not_notify_unpublished_or_muted_posts(): void
     {
         $author = User::factory()->create(['onboarding_step' => 3]);

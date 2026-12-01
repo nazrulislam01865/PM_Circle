@@ -28,7 +28,7 @@ test('notification bell and full page reuse same client state and markup', () =>
     const page = read('resources/js/pages/account/Notifications.tsx');
     const provider = read('resources/js/components/notifications/NotificationCenter.tsx');
     assert.match(bell, /<NotificationList compact/);
-    assert.match(page, /<NotificationList\/>/);
+    assert.match(page, /<NotificationList unreadOnly=\{filter === 'unread'\}\/>/);
     assert.match(provider, /connect\(PusherClient, 'reverb'\)/);
     assert.match(provider, /window\.setInterval/);
 });

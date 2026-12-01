@@ -88,7 +88,7 @@ final class AiWorkspaceTest extends TestCase
         $this->assertSame($row->secret_encrypted, DB::table('ai_workspace_credentials')->where('id', $row->id)->value('secret_encrypted'));
     }
 
-    public function test_model_registry_is_additive_and_budget_preserves_separate_financial_authorization(): void
+    public function test_model_registry_is_additive_and_budget_is_managed_by_verified_admin(): void
     {
         $admin = $this->administrator();
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
@@ -97,10 +97,9 @@ final class AiWorkspaceTest extends TestCase
         $this->assertContains('gpt-test-model', app(AiRuntimeSettings::class)->allowedModels());
         $this->assertContains('gpt-5-nano', app(AiRuntimeSettings::class)->allowedModels());
         $data = ['scope' => 'global_daily_budget_usd', 'daily_usd' => 3];
-        $this->putJson(self::BASE.'/budget', $data)->assertForbidden();
-        DB::table('ai_admin_permissions')->insert(['user_id' => $admin->id, 'permission' => 'ai.manage_quotas', 'created_at' => now()]);
         $this->putJson(self::BASE.'/budget', $data)->assertOk();
         $this->assertSame(3.0, app(AiRuntimeSettings::class)->budget('global_daily_budget_usd'));
+        $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
     public function test_provider_registry_profiles_are_persisted_and_cannot_disable_active_routes(): void
     {
@@ -127,13 +126,11 @@ final class AiWorkspaceTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => false]))->postJson(self::BASE.'/providers', ['name' => 'Forbidden', 'adapter' => 'openai', 'status' => 'Active'])->assertForbidden();
     }
 
-    public function test_credential_budget_requires_financial_permission_and_preserves_priority(): void
+    public function test_credential_budget_uses_admin_role_and_preserves_priority(): void
     {
         $admin = $this->administrator();
         $data = ['name' => 'Budgeted credential', 'slot' => 'api_key', 'enabled' => true, 'priority' => 3, 'daily_budget_usd' => 2.5, 'secret' => 'synthetic-credential-secret'];
-        $this->actingAs($admin)->postJson(self::BASE.'/credentials', $data)->assertForbidden();
-        DB::table('ai_admin_permissions')->insert(['user_id' => $admin->id, 'permission' => 'ai.manage_quotas', 'created_at' => now()]);
-        $this->postJson(self::BASE.'/credentials', $data)->assertOk();
+        $this->actingAs($admin)->postJson(self::BASE.'/credentials', $data)->assertOk();
         $row = DB::table('ai_workspace_credentials')->where('name', $data['name'])->first();
         $this->assertSame(2.5, (float) $row->daily_budget_usd);
         $this->assertSame(3, (int) $row->priority);

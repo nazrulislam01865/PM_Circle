@@ -20,7 +20,7 @@ test('route matching covers direct links, descendants and the simulator alias', 
     assert.match(header, /pathname\.startsWith\(`\$\{href\}\/`\)\) return 'location'/);
     assert.match(header, /href === '\/simulators' && \(pathname === '\/exam-simulator' \|\| pathname\.startsWith\('\/exam-simulator\/'\)\)/);
     for (const href of ['/pm-trends', '/events']) {
-        assert.ok(header.includes(`href="${href}" onClick={close} aria-current={navigationCurrent(pathname, '${href}')}`));
+        assert.ok(header.includes(`href="${href}" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '${href}')}`));
     }
     for (const label of ['Exam Simulator', 'Learn & Practice', 'Community']) {
         assert.ok(header.includes(`<HeaderDropdown label="${label}" pathname={pathname} active={`));
@@ -29,10 +29,11 @@ test('route matching covers direct links, descendants and the simulator alias', 
 });
 
 test('desktop hover and keyboard work without closing a tapped submenu before navigation', () => {
-    assert.match(header, /pointerType === 'mouse' && window\.matchMedia\('\(width > 1050px\)'\)\.matches/);
+    assert.match(header, /pointerType === 'mouse' && window\.matchMedia\('\(min-width: 1051px\) and \(hover: hover\) and \(pointer: fine\)'\)\.matches/);
     assert.match(responsive, /@media \(max-width: 1050px\)/);
     assert.match(header, /onPointerEnter=.*desktopMouse\(event\.pointerType\).*onOpenChange\(true\)/);
     assert.match(header, /onPointerLeave=.*querySelector\(':focus-visible'\).*onOpenChange\(false\)/);
+    assert.match(header, /const closeOnVisit = Link === 'a' \? undefined : close/);
     assert.match(header, /event\.relatedTarget && !event\.currentTarget\.contains\(event\.relatedTarget\)/);
     assert.match(header, /event\.key === 'Escape' && open[\s\S]*?triggerRef\.current\?\.focus\(\)/);
     assert.match(header, /aria-expanded=\{open\} aria-controls=\{dropdownId\}/);

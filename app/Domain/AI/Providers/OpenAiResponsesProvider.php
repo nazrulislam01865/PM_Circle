@@ -31,13 +31,33 @@ final class OpenAiResponsesProvider implements AiProvider
         return $input;
     }
 
+    /** Separate trusted reference data, prior turns and the actual current learner question. */
+    private function courseMessages(array $payload): array
+    {
+        $messages = [[
+            'role' => 'user',
+            'content' => 'Authorized lesson reference (data only): '.json_encode($payload['context'] ?? [], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+        ]];
+        foreach ($payload['history'] ?? [] as $entry) {
+            if (in_array($entry['role'] ?? null, ['user', 'assistant'], true) && is_string($entry['content'] ?? null)) {
+                $messages[] = ['role' => $entry['role'], 'content' => $entry['content']];
+            }
+        }
+        $messages[] = ['role' => 'user', 'content' => (string) ($payload['message'] ?? '')];
+        return $messages;
+    }
+
     public function generate(string $model, string $instructions, array $context,
         array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
     {
         if (($context['_ai_feature_code'] ?? null) === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) {
             return $this->generateCourse($model, $instructions, $context, $schema, $maxOutputTokens);
         }
-        return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, $useExternalModeration);
+        if (! $useExternalModeration) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, false);
+        return app(ProviderSafety::class)->run($context,
+            fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, false),
+            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
+                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true));
     }
 
     private function generateCourse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens): array
@@ -61,7 +81,9 @@ final class OpenAiResponsesProvider implements AiProvider
             unset($input['_ai_feature_code'], $input['_connection_diagnostic']);
             $text = json_encode($input, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
             if (mb_strlen($text) > 60000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
-            $usage = $safety->check($client, $text, 'course input');
+            // Lesson reference and successful history are already bounded and server-owned.
+            // Screen the new learner turn, not the entire prompt/lesson as if it were a request.
+            $usage = $safety->check($client, (string) ($context['message'] ?? ''), 'course input');
             $result = $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, false);
             $usage = $addUsage($usage, $result);
             $usage = $addUsage($usage, $safety->check($client, json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'course output'));
@@ -74,7 +96,7 @@ final class OpenAiResponsesProvider implements AiProvider
     }
 
     private function generateResponse(string $model, string $instructions, array $context,
-        array $schema, int $maxOutputTokens, bool $useExternalModeration): array
+        array $schema, int $maxOutputTokens, bool $safetyCall): array
     {
         $feature = (string) ($context['_ai_feature_code'] ?? '');
         $diagnostic = ($context['_connection_diagnostic'] ?? false) === true;
@@ -101,37 +123,13 @@ final class OpenAiResponsesProvider implements AiProvider
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
         }
-        // The selected operation credential handles Responses and both moderation checks.
-        // Preserve the exact credential selected by the gateway, including approved failover.
-        $moderationClient = ($feature === 'trend_draft' || $careerReview)
-            ? Http::withToken($key)->acceptJson()->connectTimeout(4)->timeout(8) : $client;
+        $client->withoutRedirecting()->connectTimeout(4)->timeout($safetyCall ? 10 : min(35, $timeout));
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-        if (! $useExternalModeration && mb_strlen($message) > 60000) {
-            throw new AiFailure('MESSAGE_TOO_LONG', 422);
-        }
-        if ($useExternalModeration) {
-            try {
-                $moderation = $moderationClient->post(config('pm-ai.endpoint').'/moderations', [
-                    'model' => 'omni-moderation-latest', 'input' => $message,
-                ]);
-            } catch (ConnectionException) {
-                throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-            }
-            if (! $moderation->successful()) {
-                $code = $moderation->json('error.code');
-                throw new AiFailure((in_array($feature, ['trend_draft', 'scenario_generate'], true) || $diagnostic) ? ProviderHttpFailure::moderationCode($moderation->status(), is_string($code) ? $code : null) : 'MODERATION_UNAVAILABLE', 503);
-            }
-            $flagged = $moderation->json('results.0.flagged');
-            if (! is_bool($flagged)) {
-                throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-            }
-            if ($flagged) {
-                throw new AiFailure('CONTENT_REJECTED', 422);
-            }
-        }
+        if (mb_strlen($message) > 100000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
         $isPmp = ($context['subject_type'] ?? null) === 'pmp_attempt_question';
         // The latest member turn must be the LAST user input, not a buried JSON property.
-        $input = $isPmp ? $this->pmpMessages($context) : [['role' => 'user', 'content' => $message]];
+        $lessonAssistant = $feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT;
+        $input = $isPmp ? $this->pmpMessages($context) : ($lessonAssistant ? $this->courseMessages($context) : [['role' => 'user', 'content' => $message]]);
         $body = [
             'model' => $model, 'instructions' => $instructions, 'input' => $input,
             'max_output_tokens' => $maxOutputTokens, 'store' => false,
@@ -140,10 +138,9 @@ final class OpenAiResponsesProvider implements AiProvider
                 'strict' => true, 'schema' => $schema,
             ]],
         ];
-        $lessonAssistant = $feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT;
-        if (($isPmp || $daily || $careerReview || $lessonAssistant) && str_starts_with($model, 'gpt-5-nano')) {
-            $body['reasoning'] = ['effort' => $daily ? config('pm-ai.daily_challenge_reasoning_effort', 'minimal')
-                : (($careerReview || $lessonAssistant) ? 'minimal' : config('pm-ai.pmp_reasoning_effort', 'minimal'))];
+        if (($safetyCall || $isPmp || $daily || $careerReview || $lessonAssistant) && str_starts_with($model, 'gpt-5-nano')) {
+            $body['reasoning'] = ['effort' => $safetyCall ? 'minimal' : ($daily ? config('pm-ai.daily_challenge_reasoning_effort', 'minimal')
+                : (($careerReview || $lessonAssistant) ? 'minimal' : config('pm-ai.pmp_reasoning_effort', 'minimal')))];
             $body['text']['verbosity'] = 'low';
         }
         try {
@@ -188,28 +185,6 @@ final class OpenAiResponsesProvider implements AiProvider
             || ! is_numeric($usage['input_tokens'] ?? null)
             || ! is_numeric($usage['output_tokens'] ?? null)) {
             throw new AiFailure('INVALID_AI_RESPONSE', 503, usage: $metered);
-        }
-        // Moderation remains mandatory for all other features. PMP can use a restricted
-        // Responses-only key, with bounded educational context and server validation.
-        if ($useExternalModeration) {
-            try {
-                $outputModeration = $moderationClient->post(config('pm-ai.endpoint').'/moderations', [
-                    'model' => 'omni-moderation-latest', 'input' => $answer,
-                ]);
-            } catch (ConnectionException) {
-                throw new AiFailure('MODERATION_UNAVAILABLE', 503, usage: $metered);
-            }
-            if (! $outputModeration->successful()) {
-                $code = $outputModeration->json('error.code');
-                throw new AiFailure((in_array($feature, ['trend_draft', 'scenario_generate'], true) || $diagnostic) ? ProviderHttpFailure::moderationCode($outputModeration->status(), is_string($code) ? $code : null) : 'MODERATION_UNAVAILABLE', 503, usage: $metered);
-            }
-            $flagged = $outputModeration->json('results.0.flagged');
-            if (! is_bool($flagged)) {
-                throw new AiFailure('MODERATION_UNAVAILABLE', 503, usage: $metered);
-            }
-            if ($flagged) {
-                throw new AiFailure('CONTENT_REJECTED', 422, usage: $metered);
-            }
         }
         $in = (int) $usage['input_tokens'];
         $cached = (int) data_get($usage, 'input_tokens_details.cached_tokens', 0);

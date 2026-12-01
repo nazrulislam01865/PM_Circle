@@ -1,4 +1,5 @@
 import { CourseCoverImage } from './CourseCoverImage';
+import { CourseCardSocial } from './CourseCardSocial';
 import { Link } from '@inertiajs/react';
 import { Bookmark, CheckCircle2, Clock3, LockKeyhole, Play, type LucideIcon } from 'lucide-react';
 
@@ -17,6 +18,7 @@ export type CatalogCard = {
     href: string;
     action: string;
     activityCount?: number;
+    recommendCount?: number;
     available?: boolean;
     enrolled?: boolean;
     saveType?: 'course' | 'path';
@@ -57,6 +59,7 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
                 <span>{course.level}</span>
             </div>
             {course.progress > 0 && <div className="pm-catalog-course-progress" role="progressbar" aria-label={`${course.title} progress`} aria-valuenow={course.progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${course.progress}%` }} /></div>}
+            {course.saveType === 'course' && course.slug && <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>}
             <div className="pm-catalog-course-footer">
                 {onEnroll && !course.enrolled ? <button type="button" className="pm-catalog-course-action" disabled={enrolling} onClick={() => onEnroll(course)}><ActionIcon size={16} aria-hidden="true" />{enrolling ? 'Enrolling…' : 'Enroll free'}</button>
                     : <Link href={course.href} className="pm-catalog-course-action"><ActionIcon size={16} aria-hidden="true" />{course.action}</Link>}

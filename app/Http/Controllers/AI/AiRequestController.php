@@ -71,6 +71,11 @@ final class AiRequestController extends Controller
     {
         return match ($code) {
             'CHAT_LIMIT_REACHED', 'CONVERSATION_LIMIT_REACHED' => 'Your AI reply limit has been reached.',
+            'COURSE_AI_DAILY_LIMIT', 'FEATURE_DAILY_LIMIT_REACHED' => 'Your daily AI request allowance has been reached.',
+            'COURSE_AI_CYCLE_LIMIT' => 'Your membership cycle AI reply allowance has been reached.',
+            'COURSE_AI_CONCURRENT_LIMIT' => 'Another AI request is pending. Wait for it to finish or check its status.',
+            'RATE_LIMITED' => 'Too many AI submissions in a short time. Try again in one minute.',
+
             'INSUFFICIENT_CREDITS' => 'Your available AI credit balance is insufficient.',
             'PRICE_CHANGED' => 'The credit price changed. Please review and confirm it again.',
             'CONVERSATION_BUSY' => 'A reply is already being prepared. Please check its status.',

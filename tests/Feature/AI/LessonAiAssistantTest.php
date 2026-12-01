@@ -66,6 +66,19 @@ final class LessonAiAssistantTest extends TestCase
         return ['client_request_key' => (string) Str::uuid(), 'feature' => AiFeatureCatalog::LESSON_ASSISTANT, 'subject' => [...$this->subject, 'language' => 'bn'], 'message' => 'Explain in simple Bangla', 'accepted_max_credits' => 2];
     }
 
+    public function test_status_and_session_reads_do_not_consume_submission_throttle(): void
+    {
+        $this->actingAs($this->member);
+        $input = $this->input();
+        $receipt = $this->postJson('/ai/requests', $input)->assertAccepted()->json();
+        for ($i = 0; $i < 10; $i++) {
+            $this->getJson('/ai/requests/'.$receipt['request_id'])->assertOk();
+            $this->getJson($this->sessionUrl())->assertOk();
+        }
+        $this->postJson('/ai/requests', $input)->assertAccepted()->assertJsonPath('request_id', $receipt['request_id']);
+        $this->assertDatabaseCount('ai_requests', 1);
+    }
+
     public function test_session_requires_enrollment_and_valid_lesson_identity(): void
     {
         $other = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);

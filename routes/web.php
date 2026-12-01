@@ -407,20 +407,20 @@ require __DIR__.'/settings.php';
 Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60,1'])
     ->prefix('ai')->name('ai.')->group(function (): void {
         Route::get('/features', [\App\Http\Controllers\AI\AiRequestController::class, 'features'])->name('features');
-        Route::get('/lesson-session', \App\Http\Controllers\AI\LessonAiSessionController::class)->name('lesson-session');
+        Route::get('/lesson-session', \App\Http\Controllers\AI\LessonAiSessionController::class)->withoutMiddleware('throttle:60,1')->middleware('throttle:member-ai-session')->name('lesson-session');
         Route::get('/wallet', [\App\Http\Controllers\AI\AiWalletController::class, 'show'])->name('wallet');
         Route::get('/wallet/ledger', [\App\Http\Controllers\AI\AiWalletController::class, 'ledger'])->name('ledger');
         Route::get('/limits', [\App\Http\Controllers\AI\AiWalletController::class, 'limits'])->name('limits');
         Route::get('/usage', [\App\Http\Controllers\AI\AiRequestController::class, 'history'])->name('usage');
         Route::post('/requests', [\App\Http\Controllers\AI\AiRequestController::class, 'store'])
-            ->middleware('throttle:6,1')->name('requests.store');
+            ->withoutMiddleware('throttle:60,1')->middleware('throttle:member-ai-submit')->name('requests.store');
         Route::get('/requests/{uuid}', [\App\Http\Controllers\AI\AiRequestController::class, 'show'])
-            ->whereUuid('uuid')->name('requests.show');
+            ->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:member-ai-status')->name('requests.show');
         Route::get('/conversations', [\App\Http\Controllers\AI\AiConversationController::class, 'index'])->name('conversations.index');
         Route::get('/conversations/{conversation}', [\App\Http\Controllers\AI\AiConversationController::class, 'show'])
             ->whereNumber('conversation')->name('conversations.show');
         Route::post('/conversations/{conversation}/messages', [\App\Http\Controllers\AI\AiConversationController::class, 'message'])
-            ->whereNumber('conversation')->middleware('throttle:6,1')->name('conversations.messages');
+            ->whereNumber('conversation')->withoutMiddleware('throttle:60,1')->middleware('throttle:member-ai-submit')->name('conversations.messages');
         Route::get('/resume-drafts', [\App\Http\Controllers\AI\AiResumeDraftController::class, 'index'])
             ->name('resume-drafts.index');
         Route::post('/resume-drafts/{draft}/approve', [\App\Http\Controllers\AI\AiResumeDraftController::class, 'approve'])

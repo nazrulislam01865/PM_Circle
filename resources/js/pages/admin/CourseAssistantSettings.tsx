@@ -60,7 +60,7 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
                     </form>
                 </div>
                 <div className="pm-career-settings-column">
-                    <ConnectionPanel feature="lesson_ai_assistant" connection={connection} detail="Use a tested OpenAI credential and an approved priced model from AI Workspace."/>
+                    <ConnectionPanel feature="lesson_ai_assistant" connection={connection} detail="Course AI uses gpt-5-nano for tutoring, practice feedback and both safety checks. Use a tested OpenAI Responses credential from AI Workspace."/>
                     <Panel title="AI Workspace" action={<Link href="/admin/ai/workspace/features">Feature configuration</Link>}>
                         <p className="pm-admin-hint">Connection changes are saved separately through Manage connection. Backup routing and spending limits remain centralized in AI Workspace.</p>
                         <Link href="/admin/ai/workspace/keys">API Key Management</Link>

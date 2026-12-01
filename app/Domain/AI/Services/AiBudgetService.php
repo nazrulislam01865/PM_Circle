@@ -16,6 +16,11 @@ final class AiBudgetService
         $inputChars = max(mb_strlen(json_encode($context, JSON_THROW_ON_ERROR)),
             (int) ($context['context']['estimated_input_chars'] ?? 0));
         $inputEstimate = (int) ceil($inputChars / 2.5) + 800;
+        if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
+            // Reserve for the paid Nano input and output checks as well as the tutor.
+            $inputEstimate = 2 * $inputEstimate + 2 * $maxOutput + 1600;
+            $maxOutput += 2 * \App\Domain\AI\Providers\NanoCourseSafety::MAX_OUTPUT_TOKENS;
+        }
         $usd = max(0.000001, ceil((($inputEstimate * (float) $prices['input']
             + $maxOutput * (float) $prices['output']) / 1000000) * 1.2 * 1000000000) / 1000000000);
         $this->reserveAmount($requestId, $feature, $usd);

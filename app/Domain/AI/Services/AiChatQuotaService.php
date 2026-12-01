@@ -113,6 +113,15 @@ final class AiChatQuotaService
                 ->where('scope_key', $scope)->where('window_kind', $kind)
                 ->where('window_start_utc', $start)->lockForUpdate()->first();
             if ($bucket->completed_count + $bucket->reserved_count >= $limit) {
+                if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
+                    $code = match ($kind) {
+                        'conversation' => 'CONVERSATION_LIMIT_REACHED',
+                        'concurrent' => 'COURSE_AI_CONCURRENT_LIMIT',
+                        'day' => 'COURSE_AI_DAILY_LIMIT',
+                        'cycle' => 'COURSE_AI_CYCLE_LIMIT',
+                    };
+                    throw new AiFailure($code, in_array($kind, ['conversation', 'concurrent'], true) ? 409 : 429);
+                }
                 throw new AiFailure($kind === 'conversation' ? 'CONVERSATION_LIMIT_REACHED' : 'CHAT_LIMIT_REACHED',
                     $kind === 'conversation' ? 409 : 429);
             }

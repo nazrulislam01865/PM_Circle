@@ -36,6 +36,7 @@ final class FeatureConnectionStatus
             $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) }, match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' }), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
             in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [$this->key($feature), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
             in_array($feature, ['pmp', 'pmp-followup'], true) ? config('pm-ai.pmp_external_moderation') : null,
+            ...($feature === AiFeatureCatalog::LESSON_ASSISTANT ? ['nano-safety-v1'] : []),
         ]), (string) config('app.key'));
     }
 
@@ -86,7 +87,7 @@ final class FeatureConnectionStatus
         $verification = $this->verification($feature);
         $message = match ($code) {
             null => match ($verification) {
-                'generation' => 'Primary model generation and configured moderation policy verified successfully.',
+                'generation' => $feature === AiFeatureCatalog::LESSON_ASSISTANT ? 'Nano generation and both Nano safety checks verified successfully.' : 'Primary model generation and configured moderation policy verified successfully.',
                 'moderation' => 'Omni moderation verified successfully with a synthetic sample.',
                 default => 'Responses endpoint and configured moderation preflight verified with a budgeted synthetic sample.',
             },
@@ -137,7 +138,8 @@ final class FeatureConnectionStatus
         if (! config('pm-ai.enabled') || ($feature === 'daily-challenge' && ! config('pm-ai.editorial_enabled'))) {
             return $this->record($feature, $model, 'FEATURE_DISABLED');
         }
-        if (! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true) || str_starts_with($model, 'gemini-')) {
+        if (! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true) || str_starts_with($model, 'gemini-')
+            || ($feature === AiFeatureCatalog::LESSON_ASSISTANT && $model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL)) {
             return $this->record($feature, $model, 'MODEL_NOT_ALLOWLISTED');
         }
         try {

@@ -142,6 +142,7 @@ final class AiFeatureRouting
 
     public function compatible(string $feature, string $adapter, string $model): bool
     {
+        if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) return $adapter === 'openai' && $model === \App\Domain\AI\Providers\NanoCourseSafety::MODEL && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
         if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) return $adapter === 'openai' && $model === 'gpt-5-nano';
         if ($feature === 'resume_extract' && $adapter !== 'openai') return false;
         if (! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)) return false;

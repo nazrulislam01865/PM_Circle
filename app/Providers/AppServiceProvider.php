@@ -113,6 +113,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($actor.':'.$request->route()->getName().':'.$request->route('feature', ''));
         });
 
+        // Status polling and session reads must never consume the paid-request admission counter.
+        RateLimiter::for('member-ai-submit', fn (Request $request) => Limit::perMinute(6)->by((string) $request->user()->getAuthIdentifier()));
+        RateLimiter::for('member-ai-status', fn (Request $request) => Limit::perMinute(60)->by((string) $request->user()->getAuthIdentifier()));
+        RateLimiter::for('member-ai-session', fn (Request $request) => Limit::perMinute(60)->by((string) $request->user()->getAuthIdentifier()));
+
         // Repeated clicks and retries are bounded per member, independent of other routes.
         RateLimiter::for('pmp-exam-start', function (Request $request): array {
             $member = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());

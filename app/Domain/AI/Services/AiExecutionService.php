@@ -280,15 +280,19 @@ final class AiExecutionService
                 try { app(TrendAiConnection::class)->recordCompleted($request, null); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }
             }
         } catch (AiFailure $e) {
-            if (isset($request) && ($e->usage !== null || isset($result))) {
+            if (isset($request) && ($e->usage !== null || isset($result))
+                && ! ($request->feature_code === AiFeatureCatalog::LESSON_ASSISTANT && $e->safeCode === 'PROVIDER_STATUS_UNKNOWN')) {
                 $this->recordProviderUsage($request, $e->usage ?? $result);
             }
             if (isset($request) && $request->feature_code === 'trend_draft' && ($request->subject_type === 'trend_connection_test' || str_starts_with($e->safeCode, 'PROVIDER_') || str_starts_with($e->safeCode, 'MODERATION_') || in_array($e->safeCode, ['INCOMPLETE_AI_RESPONSE', 'INVALID_AI_RESPONSE', 'INVALID_USAGE'], true))) {
                 try { app(TrendAiConnection::class)->recordCompleted($request, $e->safeCode); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }
             }
             if ($e->safeCode === 'PROVIDER_STATUS_UNKNOWN') {
+                $partialUsage = $request->feature_code === AiFeatureCatalog::LESSON_ASSISTANT && $e->usage !== null
+                    ? [...$e->usage, 'cost_usd' => $this->cost($e->usage, json_decode($request->model_price_snapshot, true))] : [];
+                // Keep all reservations until the unknown stage is reconciled. Record only known usage.
                 DB::table('ai_requests')->where('id', $id)->where('status', 'running')->update([
-                    'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
+                    ...$partialUsage, 'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
                     'updated_at' => now(),
                 ]);
                 if ($request->subject_type === 'feature_connection_test') {
@@ -317,7 +321,7 @@ final class AiExecutionService
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         foreach ($routes as $route) {
             $slot = $route['slot'];
-            if (in_array($request->feature_code, ['interview_answer_review', 'resume_analyze', 'resume_rewrite'], true)
+            if (in_array($request->feature_code, ['interview_answer_review', 'resume_analyze', 'resume_rewrite', AiFeatureCatalog::LESSON_ASSISTANT], true)
                 && ! app(AiFeatureRouting::class)->compatible($request->feature_code, $route['provider'], $route['model'])) {
                 $last = new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
                 continue;

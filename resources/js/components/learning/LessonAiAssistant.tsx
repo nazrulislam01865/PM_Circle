@@ -17,7 +17,18 @@ const prompts: { text: string; language?: 'en' | 'bn'; focus: LessonAiFocus['foc
 
 function errorText(code?: string, status?: number) {
     if (status === 401 || status === 419) return 'Your session expired. Sign in again and reopen this lesson.';
-    if (status === 429 || code?.includes('LIMIT_REACHED')) return 'Your AI reply limit has been reached. Please try again later.';
+    if (code === 'FEATURE_DAILY_LIMIT_REACHED') return 'Your daily Course AI request allowance has been reached. It resets at midnight UTC.';
+    if (code === 'COURSE_AI_DAILY_LIMIT') return 'Your shared daily AI reply allowance has been reached. It resets at midnight Dhaka time.';
+    if (code === 'COURSE_AI_CYCLE_LIMIT') return 'Your membership cycle AI reply allowance has been reached. Check Plan & usage.';
+    if (code === 'CONVERSATION_LIMIT_REACHED') return 'The reply allowance for this conversation has been reached.';
+    if (code === 'COURSE_AI_CONCURRENT_LIMIT') return 'Another AI request is pending. Wait for it to finish or check its status.';
+    if (code === 'CHAT_LIMIT_REACHED') return 'Your shared AI reply allowance has been reached. Check Plan & usage.';
+    if (code === 'PROVIDER_QUOTA_EXHAUSTED') return 'The AI provider billing quota has been reached. Please contact support.';
+    if (code === 'PROVIDER_RATE_LIMITED' || code === 'PROVIDER_UNAVAILABLE') return 'The AI provider is temporarily busy. Please try again later.';
+    if (code === 'RATE_LIMITED' || status === 429) return 'Too many requests in a short time. Try again in one minute.';
+    if (['DAILY_AI_BUDGET_REACHED','MONTHLY_AI_BUDGET_REACHED','FEATURE_AI_BUDGET_REACHED'].includes(code ?? '')) return 'The configured AI spending limit has been reached. Please contact support.';
+    if (code?.startsWith('MODERATION_')) return 'The Course AI safety check could not be completed. Your answer was not published. Try again later.';
+    if (code === 'PROVIDER_AUTH_FAILED' || code === 'PROVIDER_PERMISSION_DENIED' || code === 'PROVIDER_MODEL_NOT_FOUND') return 'The Course AI connection needs attention. Please contact support.';
     if (code === 'NOT_ENTITLED') return 'Your current membership does not include AI Assistant. Review your plan and usage.';
     if (code === 'INSUFFICIENT_CREDITS' || status === 402) return 'You do not have enough AI credits. Review your plan and usage.';
     if (code === 'FEATURE_DISABLED' || code === 'FEATURE_UNAVAILABLE' || code === 'PROVIDER_NOT_CONFIGURED') return 'AI Assistant is currently unavailable. Please try again later.';

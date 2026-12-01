@@ -34,6 +34,48 @@ final class OpenAiResponsesProvider implements AiProvider
     public function generate(string $model, string $instructions, array $context,
         array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
     {
+        if (($context['_ai_feature_code'] ?? null) === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) {
+            return $this->generateCourse($model, $instructions, $context, $schema, $maxOutputTokens);
+        }
+        return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, $useExternalModeration);
+    }
+
+    private function generateCourse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens): array
+    {
+        if ($model !== NanoCourseSafety::MODEL) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
+        $key = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->credential('api_key');
+        if (! is_string($key) || $key === '') throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
+        $client = Http::withToken($key)->acceptJson()->connectTimeout(4)->timeout(15);
+        $safety = app(NanoCourseSafety::class);
+        $usage = null;
+        $addUsage = static function (?array $total, ?array $next): ?array {
+            if ($next === null) return $total;
+            return [
+                'input_tokens' => ($total['input_tokens'] ?? 0) + $next['input_tokens'],
+                'cached_tokens' => ($total['cached_tokens'] ?? 0) + $next['cached_tokens'],
+                'output_tokens' => ($total['output_tokens'] ?? 0) + $next['output_tokens'],
+            ];
+        };
+        try {
+            $input = $context;
+            unset($input['_ai_feature_code'], $input['_connection_diagnostic']);
+            $text = json_encode($input, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            if (mb_strlen($text) > 60000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
+            $usage = $safety->check($client, $text, 'course input');
+            $result = $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, false);
+            $usage = $addUsage($usage, $result);
+            $usage = $addUsage($usage, $safety->check($client, json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'course output'));
+            return [...$result, ...$usage];
+        } catch (AiFailure $failure) {
+            $known = $addUsage($usage, $failure->usage);
+            // Never fail over after a paid safety or generation stage has completed.
+            throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known);
+        }
+    }
+
+    private function generateResponse(string $model, string $instructions, array $context,
+        array $schema, int $maxOutputTokens, bool $useExternalModeration): array
+    {
         $feature = (string) ($context['_ai_feature_code'] ?? '');
         $diagnostic = ($context['_connection_diagnostic'] ?? false) === true;
         unset($context['_ai_feature_code'], $context['_connection_diagnostic']);
@@ -54,6 +96,7 @@ final class OpenAiResponsesProvider implements AiProvider
             }
             $timeout = min(45, max(8, (int) $savedTimeout));
         }
+        if ($feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) $timeout = min(30, $timeout);
         $client = Http::withToken($key)->acceptJson()->timeout($timeout);
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
@@ -111,7 +154,7 @@ final class OpenAiResponsesProvider implements AiProvider
         }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            if (in_array($feature, ['trend_draft', 'scenario_generate'], true) || $diagnostic) {
+            if (in_array($feature, ['trend_draft', 'scenario_generate'], true) || $diagnostic || $lessonAssistant) {
                 $code = $response->json('error.code');
                 throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
             }

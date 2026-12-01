@@ -1,0 +1,96 @@
+<?php
+
+namespace Tests\Feature\AI;
+
+use App\Domain\AI\Providers\OpenAiResponsesProvider;
+use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Support\AiFailure;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+final class NanoCourseSafetyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set('pm-ai.api_key', 'synthetic-nano-key');
+        Http::preventStrayRequests();
+    }
+
+    private function response(array $body): array
+    {
+        return ['id' => 'resp_test', 'model' => 'gpt-5-nano', 'status' => 'completed',
+            'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($body, JSON_THROW_ON_ERROR)]]]],
+            'usage' => ['input_tokens' => 100, 'output_tokens' => 20, 'input_tokens_details' => ['cached_tokens' => 10]]];
+    }
+
+    private function generate(): array
+    {
+        return app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Explain the lesson.',
+            ['_ai_feature_code' => AiFeatureCatalog::LESSON_ASSISTANT, 'message' => 'Why review feedback?'],
+            app(AiFeatureCatalog::class)->schema(AiFeatureCatalog::LESSON_ASSISTANT), 500);
+    }
+
+    public function test_all_three_stages_use_nano_and_sum_usage(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push($this->response(['answer' => 'Review feedback to learn.', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []]))
+            ->push($this->response(['allowed' => true]))]);
+        $result = $this->generate();
+        $this->assertSame(300, $result['input_tokens']);
+        $this->assertSame(30, $result['cached_tokens']);
+        $this->assertSame(60, $result['output_tokens']);
+        Http::assertSentCount(3);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertSame('https://api.openai.com/v1/responses', $request->url());
+            $this->assertSame('gpt-5-nano', $request['model']);
+            $this->assertTrue($request->hasHeader('Authorization', 'Bearer synthetic-nano-key'));
+            $this->assertFalse($request['store']);
+        }
+    }
+
+    public function test_rejected_input_never_calls_generation(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()->push($this->response(['allowed' => false]))]);
+        try { $this->generate(); $this->fail('Expected safety rejection'); }
+        catch (AiFailure $failure) {
+            $this->assertSame('CONTENT_REJECTED', $failure->safeCode);
+            $this->assertSame(100, $failure->usage['input_tokens']);
+            $this->assertFalse($failure->retrySafe);
+        }
+        Http::assertSentCount(1);
+    }
+
+    public function test_invalid_output_safety_is_fail_closed_and_metered(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push($this->response(['answer' => 'Feedback', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []]))
+            ->push($this->response(['allowed' => 'true']))]);
+        try { $this->generate(); $this->fail('Expected safety failure'); }
+        catch (AiFailure $failure) {
+            $this->assertSame('MODERATION_UNAVAILABLE', $failure->safeCode);
+            $this->assertSame(300, $failure->usage['input_tokens']);
+            $this->assertFalse($failure->retrySafe);
+        }
+        Http::assertSentCount(3);
+    }
+
+    public function test_provider_quota_failure_after_paid_stage_is_not_retried(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push(['error' => ['code' => 'insufficient_quota']], 429)]);
+        try { $this->generate(); $this->fail('Expected quota failure'); }
+        catch (AiFailure $failure) {
+            $this->assertSame('PROVIDER_QUOTA_EXHAUSTED', $failure->safeCode);
+            $this->assertSame(100, $failure->usage['input_tokens']);
+            $this->assertFalse($failure->retrySafe);
+        }
+        Http::assertSentCount(2);
+    }
+}

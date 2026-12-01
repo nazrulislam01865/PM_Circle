@@ -157,6 +157,7 @@ export default function AiWorkspace({section, providerProfiles = [], credentials
     const slots = credentials.filter(k=>k.source==='environment'&&k.provider===selectedProfile?.adapter).map(k=>({value:k.slot,label:k.pool}));
     const routeModal = modal?.kind==='route'?modal.feature:null;
     const routeModelChoices = (f:Feature, slot:string) => {
+        if (f.code==='lesson_ai_assistant') return models.filter(m=>m.enabled&&m.provider==='openai'&&m.code==='gpt-5-nano'&&m.price).map(m=>({value:m.code,label:m.name}));
         if (['scenario_generate','daily_challenge_review'].includes(f.code)) return f.model?[{value:f.model,label:f.model}]:[];
         const provider = slot==='gemini_api_key'?'gemini':slot==='anthropic_api_key'?'anthropic':'openai';
         if(provider==='gemini'&&f.code!=='trend_draft')return [];

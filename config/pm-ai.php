@@ -42,6 +42,7 @@ return [
     'queue' => env('PM_AI_QUEUE', 'ai-interactive'),
     'editorial_queue' => env('PM_AI_EDITORIAL_QUEUE', 'ai-editorial'),
     'daily_editorial_time' => env('PM_AI_DAILY_DRAFT_TIME', '06:00'),
+    // Permit AI access and monthly plan allowances for eligible complimentary members.
     'allow_demo_credit_grants' => (bool) env('PM_AI_ALLOW_DEMO_CREDIT_GRANTS', false),
     'anthropic_api_key' => env('ANTHROPIC_API_KEY'),
     'global_monthly_budget_usd' => env('PM_AI_GLOBAL_MONTHLY_BUDGET_USD'),

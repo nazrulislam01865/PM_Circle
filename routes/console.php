@@ -54,6 +54,24 @@ Artisan::command('ai:grant-cycles', function (): void {
         app(\App\Domain\AI\Services\AiSubscriptionGrantService::class)->grantDueCycles());
 })->purpose('Idempotently grant approved credits for verified paid subscription cycles');
 
+Artisan::command('ai:grant-complimentary {--user= : Restrict issuance to one eligible member ID}', function (): int {
+    $option = $this->option('user');
+    if ($option !== null && (! preg_match('/\A[1-9][0-9]*\z/', (string) $option)
+        || filter_var($option, FILTER_VALIDATE_INT) === false)) {
+        $this->error('Use a valid positive member ID.');
+
+        return 1;
+    }
+    $count = app(\App\Domain\AI\Services\AiComplimentaryGrantService::class)
+        ->grantDueCycles($option === null ? null : (int) $option);
+    $this->info('New complimentary cycle grants: '.$count);
+    if ($count === 0 && $option !== null) {
+        $this->line('No new grant: check active verified member, complimentary membership, allowance, feature flags and existing monthly grant.');
+    }
+
+    return 0;
+})->purpose('Grant monthly plan credits to eligible complimentary Plus and Pro members');
+
 Artisan::command('ai:prepare-scenarios', function (): void {
     if (! config('pm-ai.editorial_enabled')) {
         return;
@@ -161,6 +179,9 @@ if (config('pm-ai.enabled')) {
     Schedule::command('ai:recover')->everyFiveMinutes()->withoutOverlapping();
     Schedule::command('ai:expire-grants')->hourly()->withoutOverlapping();
     Schedule::command('ai:grant-cycles')->everyFifteenMinutes()->withoutOverlapping();
+    if (config('pm-ai.allow_demo_credit_grants') && \App\Domain\Billing\Actions\SetTemporaryMembership::enabled()) {
+        Schedule::command('ai:grant-complimentary')->everyFifteenMinutes()->withoutOverlapping();
+    }
 }
 Schedule::command('daily-challenge:expire')->everyMinute()->withoutOverlapping();
 if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {

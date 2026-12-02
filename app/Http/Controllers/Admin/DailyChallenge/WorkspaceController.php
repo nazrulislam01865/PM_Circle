@@ -66,11 +66,11 @@ final class WorkspaceController extends Controller
             elseif ($status === 'draft') $drafts->whereIn('ai_editorial_drafts.status', ['pending_review','scheduled']);
             elseif ($status === 'backup') $drafts->where('slot_key', 'like', 'daily-backup:%');
             elseif ($status !== 'all') $drafts->where('ai_editorial_drafts.status', $status);
-            $props['drafts'] = in_array($status, ['published','closed'], true) ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->simplePaginate(20, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','ai_editorial_drafts.created_at','generation_attempts','request_id','r.error_code','r.status as request_status'], 'draft_page')->withQueryString()->through(function ($row) {
+            $props['drafts'] = in_array($status, ['published','closed'], true) ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->simplePaginate(20, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.status as request_status'], 'draft_page')->withQueryString()->through(function ($row) {
                 $content = $this->content($row);
                 return ['id'=>$row->id,'title'=>$content['title'] ?? 'Generation request','topic'=>$content['focus'] ?? ($content['topics'][0] ?? '—'),
                     'difficulty'=>$content['difficulty'] ?? '—','status'=>$row->status,'slot_key'=>$row->slot_key,'publication_at'=>$row->publication_at,
-                    'created_at'=>$row->created_at,'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'request_status'=>$row->request_status];
+                    'created_at'=>$row->created_at,'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'request_status'=>$row->request_status,'cover_status'=>$row->cover_status,'cover_error_code'=>$row->cover_error_code];
             });
             $props['published'] = in_array($status, ['all','published','closed'], true) ? $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->simplePaginate(20, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug'], 'published_page')->withQueryString() : null;
             $props['status'] = $status;

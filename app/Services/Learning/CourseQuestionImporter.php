@@ -95,9 +95,9 @@ final class CourseQuestionImporter
                 'scenario_text' => ['nullable', 'string', 'max:10000'],
                 'scenario_video_url' => ['nullable', 'url:https', 'max:2000'],
                 'prompt' => ['required', 'string', 'max:10000'],
-                'options.*' => ['required', 'string', 'max:3000'],
+                'options.*' => ['required', 'string', 'max:10000'],
                 'correct_option' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
-                'explanation' => ['nullable', 'string', 'max:20000'],
+                'explanation' => ['nullable', 'string', 'max:10000'],
             ]);
             if ($validation->fails() || ! in_array($publish, ['', 'yes', 'no', '1', '0'], true)) {
                 throw ValidationException::withMessages([

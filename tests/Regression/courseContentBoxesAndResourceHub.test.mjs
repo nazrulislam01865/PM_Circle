@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {contentBoxLine,contentBoxRanges,contentBoxStyle,plainFormattedText,readingFormattingRanges} from '../../resources/js/components/learning/readingFormattingRanges.ts';
+import {readingEditorPatch,readingEditorText} from '../../resources/js/components/admin/learning/readingEditor.ts';
+const read=p=>readFileSync(new URL(`../../${p}`,import.meta.url),'utf8');
+const spec='none,e8f2fc,none,0,solid', tag=`[box=${spec}]`;
+test('one box groups the heading, paragraph and list, without changing stored character offsets',()=>{
+    const text=`## ${tag}Follow one cycle\n${tag}A 😀 paragraph.\n- ${tag}First point\n- ${tag}Second point\n## Next section\nOther content`;
+    const patch=readingEditorPatch(text);
+    assert.equal(patch.reading_sections.length,2);
+    assert.equal(patch.reading_sections[0].heading,`${tag}Follow one cycle`);
+    const body=patch.body, ranges=contentBoxRanges(body);
+    assert.equal(ranges.length,1);
+    assert.equal(Array.from(body).slice(ranges[0].start,ranges[0].end).join(''),`${tag}Follow one cycle\n${tag}A 😀 paragraph.\n- ${tag}First point\n- ${tag}Second point`);
+    const markup=readingFormattingRanges(body).filter(range=>range.className==='pm-reading-markup');
+    assert.equal(markup.length,4);
+    for(const range of markup)assert.equal(Array.from(body).slice(range.start,range.end).join(''),tag);
+    assert.equal(plainFormattedText(body),'Follow one cycle\nA 😀 paragraph.\n- First point\n- Second point\n\nNext section\nOther content');
+    assert.equal(readingEditorText({...patch,_readingDraft:undefined}),`## ${tag}Follow one cycle\n${tag}A 😀 paragraph.\n- ${tag}First point\n- ${tag}Second point\n\n## Next section\nOther content`);
+});
+test('box rendering accepts only allowlisted styles, with readable default text',()=>{
+    assert.equal(contentBoxLine(`${tag}Text`).text,'Text');
+    assert.equal(contentBoxStyle(spec).backgroundColor,'#e8f2fc');
+    assert.equal(contentBoxStyle(spec).border,undefined);
+    assert.equal(contentBoxStyle(spec).color,'#172033');
+    assert.equal(contentBoxStyle('none,000000,none,0,solid').color,'#ffffff');
+    assert.equal(contentBoxStyle('123456,ffffff,abcdef,3,dashed').border,'3px dashed #abcdef');
+    assert.equal(contentBoxStyle('none,url(x),none,0,solid'),undefined);
+    assert.equal(contentBoxLine('[box=none,ffffff,abcdef,9,solid]Text').decoration,undefined);
+    assert.equal(contentBoxRanges(`${tag}First\nUnstyled\n${tag}Last`).length,2);
+    assert.equal(contentBoxRanges(`${tag}First\n\n${tag}Last`).length,1);
+});
+test('course resource library reuses lazy lesson-specific management and requires a saved lesson',()=>{
+    const editor=read('resources/js/pages/admin/LearningCourseEditor.tsx');
+    const manager=read('resources/js/components/admin/learning/LessonContentManager.tsx');
+    const request=read('app/Http/Requests/Admin/SaveLearningCourseResourceRequest.php');
+    assert.match(editor,/\['course-resources','Resources',Folder\]/);
+    assert.match(editor,/openLessonContent\('resources',undefined,true\)/);
+    assert.match(editor,/resourceHub onBusyChange/);
+    assert.match(manager,/id="resource-lesson" label="Lesson \/ lecture" required/);
+    assert.match(manager,/id="resource-filter-lesson"/);
+    assert.match(request,/'lesson_uid' => \['required', 'uuid'\]/);
+    assert.match(read('app/Http/Controllers/Admin/LearningCourseContentController.php'),/ensureResourceTarget\(\$locked, \$data\)/);
+});

@@ -1,3 +1,4 @@
+import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { router } from '@inertiajs/react';
 import { Check, ImagePlus, Pencil, Plus, RotateCcw, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -82,7 +83,7 @@ function ReactionRow({ icon }: { icon: IconSetting }) {
                 <input ref={input} className="pm-reaction-manager-file" type="file"
                     id={`reaction-icon-${icon.type}`} accept="image/png,image/jpeg,image/webp" disabled={busy}
                     onChange={event => { setFile(event.target.files?.[0] ?? null); setError(''); setNotice(''); }}/>
-                <button type="button" className="pm-admin-button" disabled={busy} onClick={() => input.current?.click()}>
+                <button type="button" className="pm-admin-button" disabled={busy} onClick={() => input.current?.click()} title={imageUploadGuidance.icon}>
                     <ImagePlus size={16} aria-hidden="true"/>Change image
                 </button>
                 {icon.builtin && icon.url && <button type="button" className="pm-admin-button" disabled={busy} onClick={restore}>
@@ -94,6 +95,7 @@ function ReactionRow({ icon }: { icon: IconSetting }) {
                 </button>}
             </div>
         </div>
+        <p className="pm-reaction-manager-hint">{imageUploadGuidance.icon}</p>
         {file && <form className="pm-reaction-manager-pending" onSubmit={upload}>
             {preview && <img src={preview} alt="New reaction image preview" width="40" height="40"/>}
             <span className="pm-reaction-manager-filename">{file.name}</span>
@@ -159,7 +161,7 @@ function AddReaction({ onClose }: { onClose: () => void }) {
                 {file && <span className="pm-reaction-manager-filename">{file.name}</span>}
             </div>
         </div>
-        <p className="pm-reaction-manager-hint">PNG, JPG, or WebP · 32–1024px · maximum 1 MB. Square, transparent images look best.</p>
+        <p className="pm-reaction-manager-hint">PNG, JPG, or WebP · 32–1024px · maximum 1 MB. {imageUploadGuidance.icon}</p>
         {error && <p className="pm-admin-error" role="alert">{error}</p>}
         <div className="pm-reaction-admin-actions">
             <button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={!file || label.trim().length < 2 || busy}>

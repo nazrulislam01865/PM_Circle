@@ -15,3 +15,6 @@
 .pm-image-upload-actions svg { width: var(--icon); height: var(--icon); flex-shrink: 0; }
 .pm-image-upload-error { color: var(--red); font-size: var(--text-ui); }
 @media (max-width: 40.625rem) { .pm-image-upload-zone { grid-template-columns: minmax(0, 1fr); } .pm-image-upload-preview, .pm-image-upload-placeholder { max-width: 18rem; } }
+
+.pm-media-ratio-hint{font:var(--regular) var(--text-xs)/var(--line-xs) var(--font-ui);color:var(--muted);overflow-wrap:anywhere}
+.pm-comment-ratio-hint{display:block;padding:0 var(--s2) var(--s1)}

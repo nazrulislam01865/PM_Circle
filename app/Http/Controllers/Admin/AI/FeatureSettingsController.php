@@ -87,7 +87,7 @@ final class FeatureSettingsController extends Controller
             'output_token_limit' => ['required', 'integer', 'between:50,5000'],
             'lesson_context_bytes' => ['sometimes', 'required', 'integer', 'between:6000,18000'],
             'lesson_history_messages' => ['sometimes', 'required', 'integer', Rule::in([0, 2, 4, 6, 8, 10, 12])],
-            'request_daily_limit' => ['sometimes', 'nullable', 'integer', 'between:0,10000'],
+            'request_daily_limit' => ['prohibited'],
             'credit_tariff' => ['sometimes', 'required', 'integer', 'between:0,100000'],
         ]);
         if (array_key_exists('request_daily_limit', $data) || array_key_exists('credit_tariff', $data)) {

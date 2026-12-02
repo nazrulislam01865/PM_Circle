@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+test('paid operations do not expose or submit optional caps', () => {
+    const ui = read('resources/js/components/admin/ai/AiFeatureLimitEditor.tsx');
+    assert.match(ui, /row\.shared_credit_wallet \? null : row\.code === 'resume_extract'/);
+    assert.match(ui, /!row\.shared_credit_wallet && <label[^>]*><span>Additional daily provider budget/);
+    assert.match(ui, /if \(!row\.shared_credit_wallet && fields\.daily_usd/);
+    assert.match(ui, /if \(row\.code === 'resume_extract' && fields\.request_daily_limit/);
+    const admin = read('app/Http/Controllers/Admin/AI/AiUsageDashboardController.php');
+    assert.match(admin, /'request_daily_limit' => \$fixed \|\| \$shared \? \['prohibited'\]/);
+    assert.match(admin, /'daily_usd' => \$shared \? \['prohibited'\]/);
+});
+
+test('legacy paid caps cannot block wallet admission and global budget accounting stays intact', () => {
+    const gateway = read('app/Domain/AI/Services/AiGateway.php');
+    assert.match(gateway, /if \(\$featureCode === 'daily_challenge_review' \|\| \(! AiFeatureCatalog::usesSharedCredits\(\$featureCode\) && \$feature->daily_limit !== null\)\)/);
+    const budget = read('app/Domain/AI/Services/AiBudgetService.php');
+    assert.match(budget, /\$featureLimit = AiFeatureCatalog::usesSharedCredits\(\$feature\) \? null :/);
+    assert.match(budget, /\['global-month', \$month, \$runtime->monthlyBudget\(\)\]/);
+    assert.match(budget, /\['global', \$day, \$runtime->budget\('global_daily_budget_usd'\)\]/);
+    assert.match(budget, /\['editorial', \$day, \$runtime->budget\('editorial_budget_usd'\)\]/);
+    assert.match(budget, /public function reserveCredential/);
+});
+
+test('data migration clears only old cap settings and never edits wallets', () => {
+    const migration = read('database/migrations/2026_12_02_000102_clear_paid_ai_feature_caps.php');
+    assert.match(migration, /'resume_rewrite'/);
+    assert.match(migration, /'daily_limit' => null/);
+    assert.match(migration, /'daily_usd' => null/);
+    assert.doesNotMatch(migration, /daily_challenge_review|resume_extract|scenario_generate|trend_draft|ai_credit_wallets|ai_credit_grants|ai_credit_ledger/);
+});

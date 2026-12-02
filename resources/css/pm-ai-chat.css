@@ -1,0 +1,46 @@
+/* Shared AI chat prototype; all colors, typography and spacing come from central tokens. */
+.pm-ai-chat-transcript {
+    display: flex; flex-direction: column; gap: var(--s3); height: var(--pm-ai-chat-height);
+    padding: var(--s5); min-width: 0; overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; background: var(--surface);
+    font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
+}
+.pm-ai-chat-row { display: flex; flex: none; align-items: flex-start; gap: var(--s2); min-width: 0; }
+.pm-ai-chat-row.is-user { justify-content: flex-end; }
+.pm-ai-chat-icon {
+    display: grid; place-items: center; flex: 0 0 var(--pm-ai-chat-icon-size); height: var(--pm-ai-chat-icon-size);
+    background: var(--pm-ai-chat-blue); color: var(--pm-on-solid); border-radius: var(--pm-ai-chat-icon-radius);
+    font-size: var(--icon); line-height: 1;
+}
+.pm-ai-chat-message-content { display: grid; justify-items: start; gap: var(--s1); min-width: 0; max-width: min(86%, calc(100% - var(--pm-ai-chat-icon-size) - var(--s2))); }
+.pm-ai-chat-row.is-user .pm-ai-chat-message-content { justify-items: end; max-width: 86%; }
+.pm-ai-chat-bubble {
+    min-width: 0; max-width: 100%; padding: var(--s2) var(--s3); border: 1px solid var(--pm-ai-chat-line);
+    background: var(--pm-ai-chat-soft); color: var(--ink); border-radius: var(--s1) var(--radius-card) var(--radius-card);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.pm-ai-chat-bubble p { margin: 0; font: inherit; color: inherit; }
+.pm-ai-chat-row.is-user .pm-ai-chat-bubble { border-color: var(--pm-ai-chat-blue); background: var(--pm-ai-chat-blue); color: var(--pm-on-solid); border-radius: var(--radius-card) var(--s1) var(--radius-card) var(--radius-card); }
+.pm-ai-chat-bubble.is-typing { display: inline-flex; align-items: center; gap: var(--s1); height: var(--pm-ai-chat-icon-size); }
+.pm-ai-chat-dot { width: var(--pm-ai-chat-dot-size); height: var(--pm-ai-chat-dot-size); border-radius: var(--radius-pill); background: var(--pm-ai-chat-blue); animation: pm-ai-chat-pulse 1.15s infinite ease-in-out; }
+.pm-ai-chat-dot:nth-of-type(3) { animation-delay: .14s; }
+.pm-ai-chat-dot:nth-of-type(4) { animation-delay: .28s; }
+@keyframes pm-ai-chat-pulse { 0%,55%,100% { transform: translateY(0); opacity: .45; } 25% { transform: translateY(calc(-1 * var(--s1))); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pm-ai-chat-dot { animation: none; } }
+.pm-lesson-workspace .pm-lesson-main .pm-lesson-ai-host .pm-ai-chat-panel { display: block; padding: 0; overflow: hidden; border-radius: var(--pm-guide-radius-feature); }
+.pm-ai-chat-panel .pm-lesson-ai-heading { padding: var(--s4) var(--s5); border-bottom: 1px solid var(--border); }
+.pm-lesson-workspace .pm-lesson-main .pm-ai-chat-panel .pm-lesson-ai-heading h2 { margin: 0; font: var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui); }
+.pm-ai-chat-panel .pm-lesson-ai-heading p { margin: 0; font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui); color: var(--muted); }
+.pm-ai-chat-footer { display: grid; gap: var(--s2); padding: var(--s3) var(--s5) var(--s4); border-top: 1px solid var(--border); min-width: 0; }
+.pm-ai-chat-footer .pm-lesson-ai-form .pm-guide-button { background: var(--pm-ai-chat-blue); border-color: var(--pm-ai-chat-blue); color: var(--pm-on-solid); border-radius: var(--pm-ai-chat-icon-radius); }
+.pm-ai-chat-footer .pm-lesson-ai-form .pm-guide-button:disabled { opacity: .55; cursor: default; }
+.pm-ai-chat-footer .pm-lesson-ai-form .pm-guide-control { border-color: var(--pm-ai-chat-control); border-radius: var(--pm-ai-chat-icon-radius); }
+.pm-ai-chat-footer .pm-lesson-ai-prompts .pm-guide-button { min-height: 0; padding: var(--s1) var(--s2); background: var(--blue-soft); border-color: var(--border); border-radius: var(--radius-control); color: var(--blue); font-weight: var(--regular); }
+.pm-review-ai-chat .pm-ai-chat-transcript { border: 1px solid var(--border); border-radius: var(--radius-control); }
+.pm-review-ai-chat .pm-ai-chat-transcript:has(.pm-review-ai-empty:only-child) { height: auto; min-height: var(--pm-ai-chat-empty-height); background: var(--canvas); }
+.pm-review-ai-chat .pm-ai-chat-bubble .pm-review-ai-next { margin-top: var(--s2); }
+@media (max-width: 38rem) {
+    .pm-ai-chat-transcript, .pm-ai-chat-panel .pm-lesson-ai-heading, .pm-ai-chat-footer { padding-inline: var(--s3); }
+    .pm-ai-chat-message-content { max-width: calc(100% - var(--pm-ai-chat-icon-size) - var(--s2)); }
+    .pm-ai-chat-row.is-user .pm-ai-chat-message-content { max-width: 90%; }
+}

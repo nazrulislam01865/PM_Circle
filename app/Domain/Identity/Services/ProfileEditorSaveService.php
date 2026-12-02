@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\DB;
 /** Stores the approved profile editor in one transaction without altering other profile endpoints. */
 final class ProfileEditorSaveService
 {
-    public function save(User $user, array $data): void
+    public function save(User $user, array $data, bool $partial = false): void
     {
-        DB::transaction(function () use ($user, $data): void {
+        DB::transaction(function () use ($user, $data, $partial): void {
             foreach (['name', 'email'] as $key) {
                 if (! array_key_exists($key, $data)) {
                     continue;
@@ -37,6 +37,12 @@ final class ProfileEditorSaveService
                 if (array_key_exists($key, $data)) {
                     $profile->{$key} = $data[$key];
                 }
+            }
+
+            if (array_key_exists('field_visibility', $data)) {
+                $profile->field_visibility = $partial
+                    ? array_replace($profile->field_visibility ?? [], $data['field_visibility'])
+                    : $data['field_visibility'];
             }
 
             $compact = array_key_exists('compact_details', $data);
@@ -75,17 +81,22 @@ final class ProfileEditorSaveService
                 if (array_key_exists('display_location', $input)) {
                     $details['compact']['display_location'] = $input['display_location'] ?? '';
                 }
-                $details['records'] = array_replace($previous['records'] ?? [], $input['records']);
+                $submittedRecords = $input['records'] ?? [];
+                $details['records'] = array_replace($previous['records'] ?? [], $submittedRecords);
                 // Keep the existing searchable profile columns derived from the visible categories.
-                $skills = [];
-                foreach ($input['records']['skill_groups'] as $group) {
-                    foreach (preg_split('/[,\r\n]+/', (string) ($group['skills'] ?? '')) as $skill) {
-                        $skill = trim($skill);
-                        if ($skill !== '' && mb_strlen($skill) <= 50) $skills[] = $skill;
+                if (array_key_exists('skill_groups', $submittedRecords)) {
+                    $skills = [];
+                    foreach ($submittedRecords['skill_groups'] as $group) {
+                        foreach (preg_split('/[,\r\n]+/', (string) ($group['skills'] ?? '')) as $skill) {
+                            $skill = trim($skill);
+                            if ($skill !== '' && mb_strlen($skill) <= 50) $skills[] = $skill;
+                        }
                     }
+                    $profile->skills = array_slice(array_values(array_unique($skills)), 0, 100);
                 }
-                $profile->skills = array_slice(array_values(array_unique($skills)), 0, 100);
-                $profile->languages = array_values(array_unique(array_map(fn ($entry) => $entry['name'], $input['records']['languages'])));
+                if (array_key_exists('languages', $submittedRecords)) {
+                    $profile->languages = array_values(array_unique(array_map(fn ($entry) => $entry['name'], $submittedRecords['languages'])));
+                }
                 if (array_key_exists('linkedin_url', $data)) {
                     $links = $details['records']['links'] ?? [];
                     $found = false;
@@ -100,17 +111,19 @@ final class ProfileEditorSaveService
                     $details['records']['links'] = array_values($links);
                 }
                 // Awards are JSON records; preserve legacy details using the original row index.
-                $details['records']['awards'] = array_map(function (array $entry) use ($previous): array {
-                    $index = $entry['source_index'] ?? null;
-                    unset($entry['source_index']);
-                    $old = $index === null ? [] : ($previous['records']['awards'][$index] ?? []);
-                    $period = (string) ($entry['period'] ?? '');
-                    $entry['period'] = $period;
-                    if ($period !== (string) ($old['period'] ?? $old['award_month'] ?? '')) {
-                        $entry['award_month'] = preg_match('/^\d{4}-(?:0[1-9]|1[0-2])$/D', $period) ? $period : null;
-                    }
-                    return array_replace($old, $entry);
-                }, $input['records']['awards']);
+                if (array_key_exists('awards', $submittedRecords)) {
+                    $details['records']['awards'] = array_map(function (array $entry) use ($previous): array {
+                        $index = $entry['source_index'] ?? null;
+                        unset($entry['source_index']);
+                        $old = $index === null ? [] : ($previous['records']['awards'][$index] ?? []);
+                        $period = (string) ($entry['period'] ?? '');
+                        $entry['period'] = $period;
+                        if ($period !== (string) ($old['period'] ?? $old['award_month'] ?? '')) {
+                            $entry['award_month'] = preg_match('/^\d{4}-(?:0[1-9]|1[0-2])$/D', $period) ? $period : null;
+                        }
+                        return array_replace($old, $entry);
+                    }, $submittedRecords['awards']);
+                }
             } else {
                 // Detailed saves must not erase compact summary fields.
                 $details = array_replace($previous, $data['editor_details']);
@@ -150,6 +163,9 @@ final class ProfileEditorSaveService
             ];
 
             foreach ($specs as $section => [$relationName, $modelClass, $mapping]) {
+                if ($partial && $aligned && ! array_key_exists($section, $submittedRecords)) {
+                    continue;
+                }
                 $relation = $user->{$relationName}();
                 // Only one lookup per record type; no query per rendered field.
                 $existing = $relation->get()->keyBy('id');

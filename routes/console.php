@@ -114,7 +114,7 @@ Artisan::command('ai:publish-approved', function (): void {
     $drafts = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')
         ->where('feature', 'scenario_generate')->where('status', 'approved')
         ->where('slot_key', 'daily-scenario:'.now('Asia/Dhaka')->toDateString())
-        ->where('publication_at', '<=', now())->orderBy('id')->limit(30)->get();
+        ->where('publication_at', '<=', now())->when(config('pm-ai.daily_cover_enabled'), fn ($q) => $q->where('cover_status', 'ready'))->orderBy('id')->limit(30)->get();
     $service = app(\App\Domain\AI\Services\AiEditorialService::class);
     foreach ($drafts as $draft) {
         $approver = \App\Models\User::find($draft->reviewed_by);
@@ -124,6 +124,24 @@ Artisan::command('ai:publish-approved', function (): void {
     }
 })->purpose('Publish due challenges ONLY after recorded staff approval');
 
+
+Artisan::command('daily-challenge:prepare-covers', function (): void {
+    if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled') || ! config('pm-ai.daily_cover_enabled') || ! app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get()->enabled) return;
+    \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')->where('cover_status', 'running')->where('updated_at', '<', now()->subMinutes(5))->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
+    $ids = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')
+        ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->whereNotNull('payload_encrypted')->whereNull('cover_status')
+        ->where(fn ($q) => $q->whereIn('slot_key', ['daily-scenario:'.now('Asia/Dhaka')->toDateString(), 'daily-scenario:'.now('Asia/Dhaka')->addDay()->toDateString()])->orWhere(fn ($q) => $q->where('archive_recovery', true)->where('slot_key', 'like', 'daily-scenario:%')))
+        ->orderBy('publication_at')->limit(5)->pluck('id');
+    foreach ($ids as $id) \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch((int) $id)->onQueue(config('pm-ai.editorial_queue'));
+})->purpose('Queue one metered cover per eligible daily draft');
+
+Artisan::command('daily-challenge:retry-cover {draft}', function (): void {
+    $id = (int) $this->argument('draft');
+    $changed = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->where('slot_key', 'like', 'daily-scenario:%')
+        ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->where('cover_status', 'failed')->update(['cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null, 'updated_at' => now()]);
+    if (! $changed) { $this->error('Only confirmed failed, unpublished covers may be retried. Reconcile unknown outcomes first.'); return; }
+    \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch($id)->onQueue(config('pm-ai.editorial_queue'));
+})->purpose('Explicitly retry a confirmed failed daily cover');
 
 Artisan::command('daily-challenge:publish', function (): void {
     $policy = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class);
@@ -191,6 +209,7 @@ if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
         if (! $settings->generate_time) return (int) substr($clock, 3) % 15 === 0;
         return $clock === $settings->generate_time || $clock === $settings->publish_time || (int) substr($clock, 3) % 15 === 0;
     })->withoutOverlapping();
+    if (config('pm-ai.daily_cover_enabled')) Schedule::command('daily-challenge:prepare-covers')->everyMinute()->withoutOverlapping();
     Schedule::command('daily-challenge:publish')->everyMinute()->when(function () {
         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
         return $settings->generate_time || (int) now('Asia/Dhaka')->format('i') % 5 === 0;

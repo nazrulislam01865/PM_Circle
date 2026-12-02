@@ -298,7 +298,7 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
                 <div className="pm-pmp-bank-form-section">
                     <h3>Question and answer options</h3>
                     <label className="pm-admin-field"><span>Question</span><textarea required rows={4} maxLength={10000} value={question.prompt} onChange={e => updateQuestion('prompt', e.target.value)}/></label>
-                    <div className="pm-admin-field-grid">{optionKeys.map(key => <label className="pm-admin-field" key={key}><span>Option {key}</span><textarea required rows={3} maxLength={3000} value={question.options[key]}
+                    <div className="pm-admin-field-grid">{optionKeys.map(key => <label className="pm-admin-field" key={key}><span>Option {key}</span><textarea required rows={3} maxLength={10000} value={question.options[key]}
                         onChange={e => setQuestion(current => current ? { ...current, options: { ...current.options, [key]: e.target.value } } : null)}/></label>)}</div>
                     <div className="pm-admin-field-grid">
                         <label className="pm-admin-field"><span>Correct Option</span><select value={question.correct_option} onChange={e => updateQuestion('correct_option', e.target.value as OptionKey)}>{optionKeys.map(key => <option key={key}>{key}</option>)}</select></label>
@@ -307,17 +307,17 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
                 </div>
                 <div className="pm-pmp-bank-form-section">
                     <h3>Explanation and learning feedback</h3>
-                    <label className="pm-admin-field"><span>Why Correct</span><textarea rows={3} maxLength={20000} value={question.explanation ?? ''} onChange={e => updateQuestion('explanation', e.target.value)}/></label>
-                    <div className="pm-admin-field-grid">{optionKeys.map(key => <label className="pm-admin-field" key={key}><span>Rationale {key}</span><textarea rows={3} maxLength={3000}
+                    <label className="pm-admin-field"><span>Why Correct</span><textarea rows={3} maxLength={10000} value={question.explanation ?? ''} onChange={e => updateQuestion('explanation', e.target.value)}/></label>
+                    <div className="pm-admin-field-grid">{optionKeys.map(key => <label className="pm-admin-field" key={key}><span>Rationale {key}</span><textarea rows={3} maxLength={10000}
                         value={question.option_rationales?.[key] ?? ''}
                         onChange={e => setQuestion(current => current ? { ...current,
                             option_rationales: { ...emptyRationales(), ...(current.option_rationales ?? {}), [key]: e.target.value } } : null)}/></label>)}</div>
                     <div className="pm-admin-field-grid">
-                        <label className="pm-admin-field"><span>Key Takeaway</span><textarea rows={3} value={question.takeaway ?? ''} onChange={e => updateQuestion('takeaway', e.target.value)}/></label>
-                        <label className="pm-admin-field"><span>Related Concepts</span><small>Use semicolon-separated names, or one concept per line as Title | Description. Add How they connect: followed by the authored connection on a final line.</small><textarea rows={5} value={question.concepts ?? ''} onChange={e => updateQuestion('concepts', e.target.value)}/></label>
+                        <label className="pm-admin-field"><span>Key Takeaway</span><textarea rows={3} maxLength={10000} value={question.takeaway ?? ''} onChange={e => updateQuestion('takeaway', e.target.value)}/></label>
+                        <label className="pm-admin-field"><span>Related Concepts</span><small>Use semicolon-separated names, or one concept per line as Title | Description. Add How they connect: followed by the authored connection on a final line.</small><textarea rows={5} maxLength={10000} value={question.concepts ?? ''} onChange={e => updateQuestion('concepts', e.target.value)}/></label>
                     </div>
                     {!optionKeys.some(key => Boolean(question.option_rationales?.[key]?.trim())) && Boolean(question.other_options) &&
-                        <label className="pm-admin-field"><span>Legacy other-option explanations</span><textarea rows={2} value={question.other_options ?? ''} onChange={e => updateQuestion('other_options', e.target.value)}/></label>}
+                        <label className="pm-admin-field"><span>Legacy other-option explanations</span><textarea rows={2} maxLength={10000} value={question.other_options ?? ''} onChange={e => updateQuestion('other_options', e.target.value)}/></label>}
                 </div>
                 <div className="pm-pmp-bank-form-section">
                     <h3>Source references and review</h3>

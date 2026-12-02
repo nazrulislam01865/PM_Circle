@@ -14,13 +14,13 @@ type ProfileInputProps = {
 export function ProfileInput({ id, field, value, disabled, error, onChange }: ProfileInputProps) {
     if (field.type === 'checkbox') return (
         <label className="pm-prototype-checkbox" htmlFor={id}>
-            <input id={id} type="checkbox" checked={Boolean(value)} onChange={e => onChange(e.target.checked)} /> {field.label}
+            <input id={id} type="checkbox" checked={Boolean(value)} disabled={disabled} onChange={e => onChange(e.target.checked)} /> {field.label}
         </label>
     );
     return <div className={`pm-prototype-field ${field.full ? 'pm-prototype-field--full' : ''}`}>
         <label htmlFor={id} className="pm-label">{field.label}{field.required && ' *'}</label>
         {field.type === 'textarea' ? (
-            <textarea id={id} className="pm-textarea" rows={3} required={field.required} disabled={disabled} value={String(value ?? '')} maxLength={field.maxLength ?? (field.key === 'about' ? 2000 : 4000)}
+            <textarea id={id} className="pm-textarea" rows={3} placeholder={field.placeholder} required={field.required} disabled={disabled} value={String(value ?? '')} maxLength={field.maxLength ?? (field.key === 'about' ? 2000 : 4000)}
                 aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
                 onChange={e => onChange(e.target.value)} />
         ) : field.type === 'select' ? (
@@ -33,7 +33,7 @@ export function ProfileInput({ id, field, value, disabled, error, onChange }: Pr
             </select>
         ) : (
             <input id={id} className="pm-input" type={field.type === 'month' ? 'month' : field.type === 'url' ? 'url' : field.type === 'email' ? 'email' : field.type === 'tel' ? 'tel' : 'text'}
-                required={field.required} disabled={disabled} maxLength={field.maxLength} value={field.type === 'month' ? monthValue(value) : String(value ?? '')}
+                required={field.required} disabled={disabled} placeholder={field.placeholder} maxLength={field.maxLength} value={field.type === 'month' ? monthValue(value) : String(value ?? '')}
                 aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
                 onClick={field.type === 'month' ? event => {
                     try { event.currentTarget.showPicker?.(); } catch { /* Keep the native picker fallback. */ }

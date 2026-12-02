@@ -1,3 +1,4 @@
+import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Crop, Image as ImageIcon } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -102,7 +103,7 @@ export function ProfileImageCropDialog({ file, kind, onCancel, onConfirm }: {
         <DialogContent className="pm-image-crop-dialog">
             <DialogHeader>
                 <DialogTitle><Crop size={20} aria-hidden="true" /> Adjust {spec.label.toLowerCase()}</DialogTitle>
-                <DialogDescription>Drag the image to position it, then adjust zoom. Review the preview before saving.</DialogDescription>
+                <DialogDescription>Drag the image to position it, then adjust zoom. Review the preview before saving. {imageUploadGuidance[kind==='avatar'?'avatar':'profileCover']}</DialogDescription>
             </DialogHeader>
             <div className="pm-image-crop-scroll">
             {image ? <>

@@ -10,6 +10,7 @@ type ScenarioStory = {
     published_at: string;
     expires_at?: string | null;
     daily_slot?: string | null;
+    cover_image_path?: string | null;
     status: 'published' | 'closed';
     ai_generated: boolean;
 };

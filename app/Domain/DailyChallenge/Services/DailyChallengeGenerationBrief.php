@@ -4,6 +4,7 @@ namespace App\Domain\DailyChallenge\Services;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 
 /** Resolves one focused, date-stable brief from currently active admin-selected choices. */
 final class DailyChallengeGenerationBrief
@@ -54,13 +55,40 @@ final class DailyChallengeGenerationBrief
             $recent = (int) $rules['cooldown'] > 0
                 ? DB::table('scenarios')->whereNotNull('daily_slot')
                     ->where('daily_slot', '>=', Carbon::parse($date)->subDays((int) $rules['cooldown'])->toDateString())
-                    ->where('daily_slot', '<', $date)->pluck('focus')->map(fn ($v) => mb_strtolower(trim($v)))->all()
+                    ->where('daily_slot', '<', $date)->orderByDesc('daily_slot')->pluck('focus')->map(fn ($v) => mb_strtolower(trim($v)))->all()
                 : [];
+            // Include already assigned earlier slots, even when they have not published yet.
+            $lastPinned = null;
+            $lookback = max(1, (int) $rules['cooldown']);
+            $pinned = DB::table('ai_editorial_drafts as d')->join('ai_requests as r', 'r.id', '=', 'd.request_id')
+                ->where('d.feature', 'scenario_generate')->where('d.slot_key', '<', 'daily-scenario:'.$date)
+                ->where('d.slot_key', '>=', 'daily-scenario:'.Carbon::parse($date)->subDays($lookback)->toDateString())
+                ->whereIn('d.status', ['queued', 'pending_review', 'scheduled', 'approved'])
+                ->orderByDesc('d.slot_key')->limit($lookback)->get(['d.slot_key', 'r.payload_encrypted']);
+            foreach ($pinned as $slot) {
+                try {
+                    $payload = json_decode(Crypt::decryptString($slot->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+                    $focus = $payload['context']['context']['editorial_brief']['primary_topic'] ?? null;
+                    if (! is_string($focus) || $focus === '') continue;
+                    $slotDate = substr($slot->slot_key, strlen('daily-scenario:'));
+                    $lastPinned ??= (object) ['focus' => $focus, 'daily_slot' => $slotDate];
+                    if ((int) $rules['cooldown'] > 0) $recent[] = mb_strtolower(trim($focus));
+                } catch (\Throwable) { continue; }
+            }
             $eligible = array_values(array_filter($pool, fn ($v) => ! in_array(mb_strtolower($v), $recent, true)));
             // An unassigned test may preview the template even when every publication topic is cooling down.
             if (! $eligible && ! $test) throw new \App\Domain\AI\Support\AiFailure('TOPIC_COOLDOWN', 422);
             $eligible = $eligible ?: $pool;
-            $selectedTopic = $eligible[$dayIndex % count($eligible)];
+            // Rotate the original ordered pool, rather than indexing a changing filtered list.
+            $last = DB::table('scenarios')->whereNotNull('daily_slot')->where('daily_slot', '<', $date)->orderByDesc('daily_slot')->first(['focus', 'daily_slot']);
+            if ($lastPinned && (! $last || $lastPinned->daily_slot > $last->daily_slot)) $last = $lastPinned;
+            $previousIndex = array_search(mb_strtolower(trim((string) ($last->focus ?? ''))), array_map('mb_strtolower', $pool), true);
+            $daysAhead = $last ? max(1, (int) Carbon::parse($last->daily_slot, 'Asia/Dhaka')->diffInDays(Carbon::parse($date, 'Asia/Dhaka'))) : 1;
+            $offset = $previousIndex === false ? $dayIndex % count($pool) : ($previousIndex + $daysAhead) % count($pool);
+            for ($step = 0; $step < count($pool); $step++) {
+                $candidate = $pool[($offset + $step) % count($pool)];
+                if (in_array($candidate, $eligible, true)) { $selectedTopic = $candidate; break; }
+            }
             $bucket = ($dayIndex * 37) % 100;
             $difficulty = $bucket < $rules['beginner'] ? 'Beginner' : ($bucket < $rules['beginner'] + $rules['intermediate'] ? 'Intermediate' : 'Advanced');
         }

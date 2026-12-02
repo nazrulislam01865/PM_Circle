@@ -43,7 +43,7 @@ class ScenarioController extends Controller
 
         $query = Scenario::query()->whereIn('status', ['published', 'closed'])
             ->whereNotNull('published_at')->where('published_at', '<=', now())
-            ->select(['id', 'slug', 'title', 'summary', 'topics', 'status', 'published_at', 'expires_at', 'daily_slot'])
+            ->select(['id', 'slug', 'title', 'summary', 'topics', 'status', 'published_at', 'expires_at', 'daily_slot', 'cover_image_path'])
             ->withCount([
                 'responses as responses_count' => fn ($q) => $q->whereNull('parent_id'),
                 'reactions as likes_count' => fn ($q) => $q->where('type', 'like'),

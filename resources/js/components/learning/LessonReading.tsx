@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { FileText, Highlighter, Pencil, Sparkles } from 'lucide-react';
-import { readingFormattingRanges, plainFormattedText } from './readingFormattingRanges';
+import { readingFormattingRanges, contentBoxRanges, contentBoxStyle, plainFormattedText, decorationFromClasses, decorationStyle } from './readingFormattingRanges';
 import { readingRangeText, workedExampleRanges } from './lessonReadingRanges';
 import { LessonFormattedText } from './LessonFormattedText';
 import { CourseWorkspacePanel } from './CourseWorkspace';
@@ -26,10 +26,13 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         const headings=(lesson.reading_sections ?? []).map((part,index)=>{const start=offset;const end=start+Array.from(part.heading).length;offset=end+1+Array.from(part.body).length+2;return {start,end,index:index+1};});
         const examples=workedExampleRanges(lesson.body,lesson.reading_sections,lesson.reading_formatted?plainFormattedText:undefined);
         const formats=lesson.reading_formatted?readingFormattingRanges(lesson.body):[];
-        const points=[...new Set([0,chars.length,...headings.flatMap(item=>[item.start,item.end]),...formats.flatMap(item=>[item.start,item.end]),...examples.flatMap(item=>[item.start,item.end,...(item.headingEnd!==undefined?[item.headingEnd]:[])]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].filter(point=>point>=0&&point<=chars.length).sort((a,b)=>a-b);
+        const boxes=lesson.reading_formatted?contentBoxRanges(lesson.body):[];
+        const points=[...new Set([0,chars.length,...boxes.flatMap(box=>[box.start,box.end]),...headings.flatMap(item=>[item.start,item.end]),...formats.flatMap(item=>[item.start,item.end]),...examples.flatMap(item=>[item.start,item.end,...(item.headingEnd!==undefined?[item.headingEnd]:[])]),...ranges.flatMap(a=>[a.start!,a.start!+Array.from(a.quote).length])])].filter(point=>point>=0&&point<=chars.length).sort((a,b)=>a-b);
         const parts=points.slice(0,-1).map((start,i)=>({start,format:formats.filter(item=>item.start<=start&&start<item.end).map(item=>item.className).join(' '),heading:headings.find(item=>item.start<=start&&start<item.end),legacyHeading:examples.some(item=>item.headingEnd!==undefined&&item.start<=start&&start<item.headingEnd),example:examples.find(item=>item.start<=start&&start<item.end)?.start,text:chars.slice(start,points[i+1]).join(''),marks:ranges.filter(a=>a.start!<=start&&a.start!+Array.from(a.quote).length>start)}));
-        const groups:{example:number|undefined;parts:typeof parts}[]=[];
-        for(const part of parts){const last=groups.at(-1);if(last&&last.example===part.example)last.parts.push(part);else groups.push({example:part.example,parts:[part]});}
+        const headingAnchors=new Map<number,number>();
+        for(const part of parts){if(part.heading&&!part.format.split(' ').includes('pm-reading-markup')&&!headingAnchors.has(part.heading.index))headingAnchors.set(part.heading.index,part.start);}
+        const groups:{example:number|undefined;box:typeof boxes[number]|undefined;parts:typeof parts;headingAnchors:Map<number,number>}[]=[];
+        for(const part of parts){const box=boxes.find(item=>item.start<=part.start&&part.start<item.end);const last=groups.at(-1);if(last&&last.box===box&&(box||last.example===part.example)){last.parts.push(part);last.example??=part.example;}else groups.push({example:part.example,box,parts:[part],headingAnchors});}
         return groups;
     },[lesson.body,lesson.reading_sections,lesson.reading_formatted,annotations]);
     const hasReading=!!lesson.body.trim();
@@ -119,7 +122,7 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><LessonFormattedText text={lesson.learning_outcome}/></div>}
         {(hasReading||lesson.reading_heading)&&<h2>{lesson.reading_heading||lesson.title}</h2>}
         {hasReading&&<p className="pm-learn-v3-meta pm-lesson-inline"><Pencil size={14}/>Select text to highlight it or add a private note.</p>}
-        {hasReading&&<div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map((group,index)=>{const content=group.parts.map(part=><span key={part.start} id={part.heading?.start===part.start?`lesson-reading-section-${part.heading.index}`:undefined} className={[part.heading||part.legacyHeading?'pm-lesson-reading-heading':'',part.format].filter(Boolean).join(' ') || undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>);return <Fragment key={group.parts[0].start}>{index===exampleIndex&&mediaContent}{group.example===undefined?content:<span className="pm-lesson-worked-example">{content}</span>}</Fragment>;})}</div>}
+        {hasReading&&<div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map((group,index)=>{const content=group.parts.map(part=><span key={part.start} id={part.heading&&group.headingAnchors.get(part.heading.index)===part.start?`lesson-reading-section-${part.heading.index}`:undefined} style={decorationStyle(decorationFromClasses(part.format.split(' ')))} className={[part.heading||part.legacyHeading?'pm-lesson-reading-heading':'',part.format].filter(Boolean).join(' ') || undefined}>{part.marks.length?<mark key={part.start} data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span key={part.start}>{part.text}</span>}</span>);return <Fragment key={group.parts[0].start}>{index===exampleIndex&&mediaContent}{group.box?<span className="pm-rich-content-box" style={contentBoxStyle(group.box.decoration)}>{content}</span>:group.example===undefined?content:<span className="pm-lesson-worked-example">{content}</span>}</Fragment>;})}</div>}
         {hasReading&&exampleIndex===-1&&mediaContent}
         {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>save('highlight')}><Highlighter aria-hidden="true"/>Highlight</button>

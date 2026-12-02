@@ -48,7 +48,7 @@ test('import and AI reuse existing private backend paths with explicit consent',
     assert.match(ai,/fetch\('\/ai\/requests'/);
     assert.match(ai,/accepted_max_credits:selected\.credits/);
     assert.match(ai,/client_request_key:requestKey\.current/);
-    assert.match(ai,/!consent/);
+    assert.match(ai,/!approved/);
     assert.match(ai,/Use suggestion in draft/);
 });
 test('actual résumé template section order and private persistence contract',()=>{

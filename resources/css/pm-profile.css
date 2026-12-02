@@ -1100,3 +1100,37 @@
     .pm-profile-page .pm-overview-records > .pm-project-card { grid-template-columns: minmax(0, 1fr); }
     .pm-profile-page .pm-overview-records .pm-project-thumb { height: 96px; }
 }
+
+/* Inline overview editing: use the same profile fields and centralized control tokens. */
+.pm-profile-page--overview .pm-inline-header-actions {
+    display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-3); min-width: 0;
+}
+.pm-profile-page--overview .pm-inline-visibility {
+    display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-ui); line-height: var(--line-ui); color: var(--text); white-space: nowrap;
+}
+.pm-profile-page--overview .pm-inline-visibility svg { color: var(--muted); flex-shrink: 0; }
+.pm-inline-editor { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pm-inline-editor :is(.pm-inline-fields,.pm-inline-privacy) { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pm-inline-editor .pm-inline-fields { display: flex; flex-direction: column; gap: var(--space-3); }
+.pm-profile-page--overview .pm-inline-editor .pm-prototype-fields { margin-top: 0; }
+.pm-inline-editor .pm-inline-entry + .pm-inline-entry { border-top: 1px solid var(--divider); padding-top: var(--space-3); }
+.pm-inline-editor .pm-prototype-entry-head { margin-bottom: var(--space-2); }
+.pm-inline-editor .pm-prototype-remove { margin-top: var(--space-1); }
+.pm-inline-editor .pm-inline-add { align-self: flex-start; }
+.pm-inline-editor .pm-inline-privacy { display: flex; align-items: center; flex-wrap: wrap; column-gap: var(--space-4); row-gap: var(--space-2); }
+.pm-inline-editor .pm-inline-privacy legend { float: left; padding: 0; margin: 0; font-size: var(--text-ui); font-weight: var(--bold); line-height: var(--line-ui); }
+.pm-inline-editor .pm-inline-radio-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.pm-inline-editor .pm-inline-radio { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text); font-size: var(--text-ui); line-height: var(--line-ui); cursor: pointer; }
+.pm-inline-editor .pm-inline-radio input { appearance: auto; accent-color: var(--primary); width: var(--pm-control-dimension-16px); height: var(--pm-control-dimension-16px); flex: none; margin: 0; }
+.pm-inline-editor .pm-inline-privacy-note { flex-basis: 100%; font-size: var(--text-sm); line-height: var(--line-sm); color: var(--muted); margin: 0; }
+.pm-inline-editor .pm-inline-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: var(--space-3); border-top: 1px solid var(--divider); padding-top: var(--space-3); }
+.pm-profile-page--overview .pm-inline-header-actions button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 42rem) {
+    .pm-profile-page--overview .pm-inline-header-actions { justify-content: flex-start; }
+    .pm-inline-editor .pm-inline-privacy legend { float: none; margin-bottom: var(--space-2); }
+    .pm-inline-editor .pm-inline-radio-options { gap: var(--space-3); }
+}
+
+@container member-workspace (max-width: 33.75rem) {
+    .pm-profile-page--overview .pm-inline-editor .pm-prototype-fields { grid-template-columns: minmax(0, 1fr); }
+}

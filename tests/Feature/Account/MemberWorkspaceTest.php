@@ -76,8 +76,9 @@ final class MemberWorkspaceTest extends TestCase
         }
     }
 
-    public function test_plan_usage_has_actual_quota_credits_and_member_scoped_usage(): void
+    public function test_plan_usage_has_shared_credits_and_member_scoped_usage(): void
     {
+        config()->set('pm-ai.enabled', false);
         $member = $this->member(); $other = $this->member();
         $this->grantPlan($member, 'plus');
         DB::table('ai_chat_limit_policies')->insert(['version' => 1, 'plan_code' => 'plus', 'feature_scope' => 'feature:pmp', 'max_daily' => 5, 'max_cycle' => 40, 'max_per_conversation' => 10, 'max_concurrent' => 3, 'max_cycle_tokens' => 80000, 'enabled' => true, 'active_from_utc' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
@@ -87,39 +88,41 @@ final class MemberWorkspaceTest extends TestCase
         app(AiCreditService::class)->grant($member->id, 'test', 'workspace', 30);
         foreach ([$member, $other] as $owner) DB::table('ai_requests')->insert(['request_uuid' => (string) Str::uuid(), 'user_id' => $owner->id, 'feature_code' => 'pmp_explain', 'model' => 'gpt-5-nano', 'status' => 'completed', 'payload_encrypted' => 'test', 'input_tokens' => 100, 'output_tokens' => 23, 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         $this->actingAs($member)->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->component('billing/PlanUsage')
-            ->where('tokens.allocated', 80000)->where('tokens.used', 123)->where('tokens.remaining', 79870)->where('credits.available', 30)->where('usage.0.tokens', 123)->where('usage.0.requests', 1));
+            ->where('creditUsage.allocated', 30)->where('creditUsage.used', 0)->where('creditUsage.remaining', 30)->where('credits.available', 30)->where('usage.0.tokens', 123)->where('usage.0.requests', 1));
     }
 
-    public function test_home_plan_cards_use_actual_access_and_token_balance_without_granting_tokens(): void
+    public function test_home_plan_cards_use_actual_access_and_shared_credit_balance(): void
     {
+        config()->set('pm-ai.enabled', false);
         $member = $this->member();
         $this->actingAs($member);
         $this->grantPlan($member, 'free');
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->component('account/Dashboard')
             ->where('dashboard.planUsage.plan', 'free')->where('dashboard.planUsage.examAccess', false)
-            ->where('dashboard.planUsage.tokensRemaining', null));
+            ->where('dashboard.planUsage.creditsRemaining', 0));
         $this->assertDatabaseMissing('ai_chat_usage_buckets', ['user_id' => $member->id]);
         $this->get('/exams/pmp/enter')->assertRedirect(route('pricing'));
         config()->set('pmwaypoint.demo_content_enabled', true);
         $this->get('/dashboard?demo_plan=pro')->assertOk()->assertInertia(fn ($page) => $page
             ->where('dashboard.plan', 'pro')->where('dashboard.planUsage.plan', 'free')
-            ->where('dashboard.planUsage.examAccess', false)->where('dashboard.planUsage.tokensRemaining', null));
+            ->where('dashboard.planUsage.examAccess', false)->where('dashboard.planUsage.creditsRemaining', 0));
 
         $this->grantPlan($member, 'plus');
         DB::table('ai_chat_limit_policies')->where('plan_code', 'plus')->where('feature_scope', 'feature:pmp')->delete();
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page
             ->where('dashboard.planUsage.plan', 'plus')->where('dashboard.planUsage.examAccess', true)
-            ->where('dashboard.planUsage.tokensRemaining', null));
+            ->where('dashboard.planUsage.creditsRemaining', 0));
         DB::table('ai_chat_limit_policies')->insert(['version' => 1, 'plan_code' => 'plus', 'feature_scope' => 'feature:pmp', 'max_daily' => 5, 'max_cycle' => 40, 'max_per_conversation' => 10, 'max_concurrent' => 3, 'max_cycle_tokens' => 80000, 'enabled' => true, 'active_from_utc' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
         config()->set('pm-ai.hard_pmp_cycle_tokens', 100000);
         $start = now('Asia/Dhaka')->startOfMonth()->utc();
         DB::table('ai_chat_usage_buckets')->insert(['user_id' => $member->id, 'scope_key' => 'feature:pmp', 'window_kind' => 'cycle', 'window_start_utc' => $start, 'window_end_utc' => now('Asia/Dhaka')->startOfMonth()->addMonth()->utc(), 'used_tokens' => 123, 'reserved_tokens' => 7]);
+        app(AiCreditService::class)->grant($member->id, 'test', 'home-shared', 30);
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('dashboard.planUsage.tokensRemaining', 79870));
-        $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->where('tokens.remaining', 79870));
+            ->where('dashboard.planUsage.creditsRemaining', 30));
+        $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->where('creditUsage.remaining', 30));
         $this->get('/exams/pmp/enter')->assertRedirect('/exams/pmp');
         DB::table('ai_chat_usage_buckets')->where('user_id', $member->id)->update(['used_tokens' => 80000, 'reserved_tokens' => 0]);
-        $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.planUsage.tokensRemaining', 0));
+        $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.planUsage.creditsRemaining', 30));
         $this->grantPlan($member, 'pro');
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page
             ->where('dashboard.planUsage.plan', 'pro')->where('dashboard.planUsage.examAccess', true));

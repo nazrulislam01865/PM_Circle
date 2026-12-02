@@ -51,7 +51,7 @@ test('optional image and video are passed into the shared reading card in both v
     const reading=read('resources/js/components/learning/LessonReading.tsx');
     assert.match(reading,/exampleIndex=sections.findIndex\(group=>group.example!==undefined\)/);
     assert.ok(reading.indexOf('{!hasReading&&mediaContent}')<reading.indexOf('{lesson.learning_outcome&&'));
-    assert.match(reading,/\{index===exampleIndex&&mediaContent\}\{group.example===undefined\?content:<span className="pm-lesson-worked-example">/);
+    assert.match(reading,/\{index===exampleIndex&&mediaContent\}\{group.box\?<span className="pm-rich-content-box"[\s\S]*?:group.example===undefined\?content:<span className="pm-lesson-worked-example">/);
     assert.ok(reading.indexOf('{hasReading&&exampleIndex===-1&&mediaContent}')<reading.indexOf('{lesson.references&&'));
     assert.match(reading,/readingRangeText\(range,mediaRef.current\)/);
     assert.match(reading,/readingRangeText\(prefix,mediaRef.current\)/);

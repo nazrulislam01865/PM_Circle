@@ -96,7 +96,7 @@ final class LearningCourseImportController extends Controller
         return Inertia::render('admin/LearningCourseEditor', [
             'dropdowns' => CourseMasterData::options(['course_category' => $course->category, 'course_level' => $course->level, 'course_access' => $course->access_tier]),
             'course' => ['id' => $course->id, ...$course->catalogData(), 'overview' => $course->overview, 'presentation' => $course->presentationData(), 'sortOrder' => $course->sort_order, 'objectives' => $course->objectives, 'outline' => $course->outline, 'lessons' => $payload['lessons'], 'isPublished' => false, 'certificateEnabled' => $course->certificate_enabled, 'practiceEnabled' => $course->practice_enabled, 'practiceQuestionCount' => $course->practice_question_count, 'practiceDurationMinutes' => $course->practice_duration_minutes],
-            'bulkReview' => ['sourceIds' => $request->session()->get('course_import_drafts.'.$course->id.'.sourceIds', []), 'revision' => $review->fingerprint($payload), 'drafts' => LearningCourse::query()->whereIn('id', $ids)->where('is_published', false)->get(['id', 'title'])],
+            'bulkReview' => ['documents' => $payload['draft_documents_state'], 'sourceIds' => $request->session()->get('course_import_drafts.'.$course->id.'.sourceIds', []), 'revision' => $review->fingerprint($payload), 'drafts' => LearningCourse::query()->whereIn('id', $ids)->where('is_published', false)->get(['id', 'title'])],
         ]);
     }
 
@@ -104,29 +104,61 @@ final class LearningCourseImportController extends Controller
     {
         $this->assertDraft($request, $course);
         $meta = $request->validate(['revision' => ['required', 'string', 'size:64'], 'finalize' => ['required', 'boolean']]);
+        $documents = $request->validate([
+            'draft_documents' => ['sometimes', 'array', 'max:20'],
+            'draft_documents.*' => ['array', 'list', 'max:20'],
+            'draft_documents.*.*' => ['array:title,description,file'],
+            'draft_documents.*.*.title' => ['required', 'string', 'max:200'],
+            'draft_documents.*.*.description' => ['nullable', 'string', 'max:10000'],
+            'draft_documents.*.*.file' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx', 'extensions:pdf,doc,docx,ppt,pptx,xls,xlsx', 'max:10240'],
+        ])['draft_documents'] ?? [];
+        if ($documents && (! in_array('file', CourseMasterData::values()['course_resource_kind'] ?? [], true) || array_sum(array_map('count', $documents)) > 20)) {
+            throw ValidationException::withMessages(['draft_documents' => 'Document uploads are disabled or exceed 20 files per save.']);
+        }
+        foreach ($documents as $index => $items) {
+            $lesson = $request->input('lessons.'.$index);
+            if (! is_int($index) || ! is_array($lesson) || empty($lesson['section_title']) || empty($lesson['topic_title'])) {
+                throw ValidationException::withMessages(['draft_documents' => 'Select a valid lesson for every document.']);
+            }
+        }
+        $storedDocuments = [];
         $cover = $request->file('cover_image')?->store('learning/course-covers', 'public');
         if ($request->hasFile('cover_image') && ! $cover) throw ValidationException::withMessages(['cover_image' => 'Could not store the image. Please retry.']);
         $previousCover = null;
         $lessonImages = [];
+        $savedDocuments = [];
         try {
-            $revision = DB::transaction(function () use ($course, $request, $review, $meta, $cover, &$previousCover, $images, &$lessonImages): string {
+            $revision = DB::transaction(function () use ($course, $request, $review, $meta, $cover, &$previousCover, $images, &$lessonImages, $documents, &$storedDocuments, &$savedDocuments): string {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
                 $review->ensureEditable($locked);
                 if (! hash_equals($review->fingerprint($review->payload($locked)), $meta['revision'])) throw ValidationException::withMessages(['course' => 'The draft changed in another window. Reload it before saving.']);
                 $data = $images->apply($request->safe()->except(['cover_image', 'lesson_images', 'lesson_image_indices']), $request->file('lesson_images', []), $locked->lessons ?? []);
                 $review->save($locked, $data);
-                $lessonImages = array_map(fn ($lesson) => ['image_path' => $lesson['image_path'] ?? null, 'image_url' => $lesson['image_url'] ?? null], $locked->lessons ?? []);
+                foreach ($documents as $index => $items) {
+                    $lesson = $locked->lessons[$index];
+                    foreach ($items as $i => $document) {
+                        $file = $document['file'];
+                        $path = $file->store('learning/course-resources/'.$locked->id, 'local');
+                        if (! $path) throw ValidationException::withMessages(["draft_documents.{$index}.{$i}.file" => 'Could not store the document. Please retry.']);
+                        $storedDocuments[] = $path;
+                        $locked->resources()->create(['lesson_uid' => $lesson['uid'], 'section_title' => $lesson['section_title'], 'title' => $document['title'], 'description' => $document['description'] ?? null, 'kind' => 'file', 'file_path' => $path, 'original_name' => $file->getClientOriginalName(), 'is_published' => true]);
+                    }
+                }
+                $lessonImages = array_map(fn ($lesson) => ['uid' => $lesson['uid'], 'image_path' => $lesson['image_path'] ?? null, 'image_url' => $lesson['image_url'] ?? null], $locked->lessons ?? []);
                 if ($cover) { $previousCover = $locked->cover_path; $locked->update(['cover_path' => $cover]); }
-                return $review->fingerprint($review->payload($locked));
+                $savedPayload = $review->payload($locked);
+                $savedDocuments = $savedPayload['draft_documents_state'];
+                return $review->fingerprint($savedPayload);
             });
         } catch (Throwable $exception) {
             $images->discard();
+            if ($storedDocuments) Storage::disk('local')->delete($storedDocuments);
             if ($cover) Storage::disk('public')->delete($cover);
             throw $exception;
         }
         if ($cover && $previousCover) Storage::disk('public')->delete($previousCover);
         $request->session()->put('course_import_drafts.'.$course->id.'.reviewed', $meta['finalize'] ? $revision : null);
-        return response()->json(['revision' => $revision, 'lessonImages' => $lessonImages, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
+        return response()->json(['revision' => $revision, 'documents' => $savedDocuments, 'lessonImages' => $lessonImages, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
     }
 
     public function finalize(Request $request, LearningCourse $course, CourseDraftReview $review): Response|RedirectResponse

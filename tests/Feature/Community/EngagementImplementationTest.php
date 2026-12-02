@@ -80,6 +80,22 @@ final class EngagementImplementationTest extends TestCase
         $this->artisan('community:backfill-engagement-stats', ['--verify' => true])->assertExitCode(0);
     }
 
+    public function test_reaction_change_repairs_missing_type_projection_without_losing_reaction(): void
+    {
+        [, $member, $post] = $this->fixture();
+        $action = app(ReactToPost::class);
+        $action->execute($member, $post, 'like', true);
+        DB::table('post_reaction_counts')->where('post_id', $post->id)->where('reaction_type', 'like')->delete();
+
+        $changed = $action->execute($member, $post, 'love', true);
+        $this->assertSame(1, $changed['count']);
+        $this->assertSame(1, $changed['breakdown']['love']);
+        $this->assertSame(0, $changed['breakdown']['like']);
+        $this->assertDatabaseHas('post_reactions', ['post_id' => $post->id, 'user_id' => $member->id, 'type' => 'love']);
+        $this->assertSame(0, $action->execute($member, $post, null, true)['count']);
+        $this->artisan('community:backfill-engagement-stats', ['--verify' => true])->assertExitCode(0);
+    }
+
     public function test_comment_submission_replay_conflict_and_deleted_state(): void
     {
         [, $member, $post] = $this->fixture();

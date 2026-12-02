@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-test('AI Workspace has nine route-backed menu items and retains existing AI settings', () => {
+test('AI Management keeps all nine workspace destinations under task-based navigation', () => {
     const nav = read('resources/js/components/admin/ai/workspace-navigation.ts');
     for (const title of ['AI Overview','AI Providers','API Key Management','AI Models','Feature Configuration','Budget & Token Allocation','Usage & Analytics','Health & Monitoring','Audit Logs']) assert.ok(nav.includes(title));
     const layout = read('resources/js/layouts/admin/AdminLayout.tsx');
     assert.match(layout, /aria-controls="pm-admin-ai-workspace-submenu"/);
-    assert.match(layout, /aiWorkspaceLinks.map/);
-    assert.match(layout, /aiSettingsLinks.map/);
+    assert.match(layout, /aiManagementGroups.map/);
+    assert.match(layout, /\.\.\.aiWorkspaceLinks/);
+    assert.match(layout, /\.\.\.aiSettingsLinks/);
     assert.match(read('routes/web.php'), /workspace\/\{section\}/);
 });
 test('stored credentials are encrypted, write-only, pool bound and tested before activation', () => {
@@ -142,7 +143,7 @@ test('workspace credential diagnostics use real operation endpoints and existing
 
 test('feature configuration shares table columns and preserves every existing action', () => {
     const page = read('resources/js/pages/admin/AiWorkspace.tsx');
-    const section = page.slice(page.indexOf("if (section === 'features')"), page.indexOf("if (section === 'budget')"));
+    const section = page.slice(page.indexOf("if (section === 'features')"), page.indexOf("if (settingsPage) content ="));
     assert.match(section, /<Panel title="Feature routing"[^>]* table>/);
     assert.match(section, /<Table columns=\{\['Feature', 'Primary model \/ key', 'Failover \/ daily limit', 'Status', 'Actions'\]\}/);
     for (const control of ['primaryKey(f)', 'backupKey(f)', 'featureAction(f)', 'Configure route', 'ReviewConnectionTest', "f.enabled ? 'Active' : 'Disabled'"]) assert.ok(section.includes(control), control);

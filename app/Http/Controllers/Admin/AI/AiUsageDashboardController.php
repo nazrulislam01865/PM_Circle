@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiChatQuotaService;
+use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Http\Controllers\Controller;
@@ -94,7 +96,41 @@ final class AiUsageDashboardController extends Controller
             'overrides' => $overrides,
             'allowances' => $allowances,
             'audit' => $audit,
+            'featureLimits' => $canQuotas ? $this->featureLimits() : [],
         ]);
+    }
+
+    private function featureLimits(): array
+    {
+        $routes = DB::table('ai_workspace_feature_routes')->whereIn('feature_code', AiFeatureRouting::codes())->get()->keyBy('feature_code');
+        $rows = DB::table('ai_features')->whereIn('code', array_keys(AiFeatureCatalog::FEATURES))->orderBy('code')->get(['code', 'credit_tariff', 'daily_limit']);
+        $limits = $rows->map(fn ($row) => [
+            'code' => $row->code,
+            'credits' => (int) $row->credit_tariff,
+            'daily_limit' => AiFeatureCatalog::usesSharedCredits($row->code) || $row->daily_limit === null ? null : (int) $row->daily_limit,
+            'daily_usd' => AiFeatureCatalog::usesSharedCredits($row->code) ? null : $routes->get($row->code)?->daily_usd,
+            'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($row->code),
+            'editable_member_limits' => ! in_array($row->code, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true),
+        ])->all();
+        $limits[] = ['code' => 'resume_extract', 'credits' => null, 'daily_limit' => (int) ($routes->get('resume_extract')?->request_daily_limit ?? config('pm-ai.resume_extract_daily_limit', 3)),
+            'daily_usd' => $routes->get('resume_extract')?->daily_usd, 'editable_member_limits' => true, 'shared_credit_wallet' => false];
+        return $limits;
+    }
+
+    public function saveFeatureLimits(Request $request, string $feature, AiAdminAccess $access, AiFeatureRouting $routing): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_quotas');
+        abort_unless(in_array($feature, AiFeatureRouting::codes(), true), 404);
+        $extract = $feature === 'resume_extract';
+        $fixed = in_array($feature, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true);
+        $shared = AiFeatureCatalog::usesSharedCredits($feature);
+        $data = $request->validate([
+            'request_daily_limit' => $fixed || $shared ? ['prohibited'] : ['sometimes', 'required', 'integer', 'between:1,20'],
+            'credit_tariff' => $fixed || $extract ? ['prohibited'] : ['sometimes', 'required', 'integer', 'between:0,100000'],
+            'daily_usd' => $shared ? ['prohibited'] : ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
+        ]);
+        $routing->saveUsageLimits($feature, $data, $request->user()->id, $access);
+        return response()->json(['saved' => true]);
     }
 
     private function authorizeMemberLookup(Request $request, AiAdminAccess $access): bool

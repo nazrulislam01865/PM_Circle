@@ -12,14 +12,28 @@ final class AiWorkspaceCredentials
     public function rows(?array $providerProfiles = null, string|array|null $slotFilter = null): array
     {
         $assignments = DB::table('ai_workspace_slots')->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->pluck('credential_id', 'slot');
-        $primaries = DB::table('ai_workspace_feature_routes')->whereNotNull('primary_credential_id')->pluck('primary_credential_id')->map(fn ($id) => (int) $id)->all();
+        $routes = DB::table('ai_workspace_feature_routes')->whereNotNull('primary_credential_id')->orWhereNotNull('backup_credential_id')->get(['feature_code', 'primary_credential_id', 'backup_credential_id']);
+        $primaries = $routes->whereNotNull('primary_credential_id')->groupBy('primary_credential_id');
+        $backups = $routes->whereNotNull('backup_credential_id')->groupBy('backup_credential_id');
+        $featureNames = [];
+        foreach (AiGuidedConnection::MODULES as $module) {
+            foreach ($module['operations'] as $code) {
+                $featureNames[$code] = match ($code) {
+                    'resume_extract' => 'Resume document extraction',
+                    'resume_analyze', 'resume_rewrite' => 'Resume analysis and writing',
+                    default => $module['label'],
+                };
+            }
+        }
+        $labels = fn ($rows) => $rows?->map(fn ($route) => $featureNames[$route->feature_code] ?? ucwords(str_replace('_', ' ', $route->feature_code)))->unique()->values()->all() ?? [];
         $profiles = $providerProfiles === null ? DB::table('ai_workspace_providers')->get(['id', 'name', 'adapter', 'status', 'is_default']) : collect($providerProfiles)->map(fn ($profile) => (object) $profile);
         $defaults = $profiles->where('is_default', true)->keyBy('adapter');
         $byId = $profiles->keyBy('id');
         $rows = DB::table('ai_workspace_credentials')->whereIn('slot', array_keys(AiRuntimeSettings::SLOTS))->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->orderBy('slot')->orderBy('priority')->orderBy('id')->get([
             'id', 'name', 'slot', 'suffix', 'enabled', 'health_code', 'checked_at', 'provider_id', 'priority', 'daily_budget_usd', 'pool_label',
         ])->map(fn ($row) => [...(array) $row, 'id' => (string) $row->id,
-            'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || in_array((int) $row->id, $primaries, true) ? 'Active' : 'Standby'),
+            'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || $primaries->has($row->id) ? 'Active' : 'Standby'),
+            'primary_features' => $labels($primaries->get($row->id)), 'backup_features' => $labels($backups->get($row->id)),
             'provider_name' => $byId->get($row->provider_id)?->name, 'provider_status' => $byId->get($row->provider_id)?->status,
             'slot_active' => (int) $assignments->get($row->slot) === (int) $row->id, 'source' => 'registry', 'provider' => AiRuntimeSettings::SLOTS[$row->slot]['provider'],
             'pool' => $row->pool_label ?? AiRuntimeSettings::SLOTS[$row->slot]['pool'], 'routing_target' => AiRuntimeSettings::SLOTS[$row->slot]['name']])->all();
@@ -50,9 +64,9 @@ final class AiWorkspaceCredentials
     }
 
     /** Test the actual operation with the supplied credential; no model-list permission is required. */
-    public function probe(string $slot, #[\SensitiveParameter] string $secret, ?array $account = null): string
+    public function probe(string $slot, #[\SensitiveParameter] string $secret, ?array $account = null, ?array $target = null): string
     {
-        return app(AiCredentialDiagnostic::class)->run($slot, $secret, $account ?? ['ref' => 'credential:rotation:'.$slot, 'limit' => null]);
+        return app(AiCredentialDiagnostic::class)->run($slot, $secret, $account ?? ['ref' => 'credential:rotation:'.$slot, 'limit' => null], $target);
     }
 
     private function environmentCacheKey(string $slot): string
@@ -86,9 +100,9 @@ final class AiWorkspaceCredentials
         return $code;
     }
 
-    public function save(#[\SensitiveParameter] array $data, ?int $id, int $actor, AiAdminAccess $access, bool $verified = false): void
+    public function save(#[\SensitiveParameter] array $data, ?int $id, int $actor, AiAdminAccess $access, bool $verified = false): int
     {
-        DB::transaction(function () use ($data, $id, $actor, $access, $verified): void {
+        $savedId = DB::transaction(function () use ($data, $id, $actor, $access, $verified): int {
             $slot = DB::table('ai_workspace_slots')->where('slot', $data['slot'])->lockForUpdate()->first();
             $before = $id ? DB::table('ai_workspace_credentials')->where('id', $id)->lockForUpdate()->first() : null;
             if ($id && (! $before || $before->slot !== $data['slot'])) abort(404);
@@ -119,15 +133,17 @@ final class AiWorkspaceCredentials
             } else DB::table('ai_workspace_credentials')->where('id', $id)->update($values);
             $access->audit($actor, $verified ? 'credential.rotate' : ($before ? 'credential.update' : 'credential.add'), 'ai_workspace_credentials', $id, null,
                 ['slot' => $data['slot'], 'pool_label' => $values['pool_label'] ?? $before?->pool_label, 'provider_id' => $profile->id, 'enabled' => $data['enabled'], 'priority' => $values['priority'] ?? $before?->priority ?? 1, 'daily_budget_usd' => array_key_exists('daily_budget_usd', $values) ? $values['daily_budget_usd'] : $before?->daily_budget_usd], $verified ? 'Replacement operation verified; saved as standby; secret omitted' : 'Credential metadata saved; secret omitted');
+            return (int) $id;
         }, 3);
         app(AiRuntimeSettings::class)->forget();
+        return $savedId;
     }
 
-    public function test(int $id, int $actor, AiAdminAccess $access): string
+    public function test(int $id, int $actor, AiAdminAccess $access, ?array $target = null): string
     {
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
         abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]) && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Select an enabled credential on a non-disabled provider.');
-        $code = $this->probe($row->slot, Crypt::decryptString($row->secret_encrypted), $this->account($row));
+        $code = $this->probe($row->slot, Crypt::decryptString($row->secret_encrypted), $this->account($row), $target);
         if ($code === 'TEST_PENDING') return $code;
         if ($code === 'OPERATION_VERIFIED') Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:'.$id));
         DB::transaction(function () use ($row, $code, $actor, $access): void {
@@ -160,6 +176,17 @@ final class AiWorkspaceCredentials
         }, 3);
         Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:'.$id));
         app(AiRuntimeSettings::class)->forget();
+    }
+
+    public function testAndActivate(string $slot, int $id, int $actor, AiAdminAccess $access): void
+    {
+        $row = DB::table('ai_workspace_credentials')->where('id', $id)->where('slot', $slot)->first();
+        abort_unless($row && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', 'Active')->exists(), 422, 'Choose an enabled credential on an active provider.');
+        if ($row->health_code !== 'OPERATION_VERIFIED' || ! $row->checked_at || ! \Illuminate\Support\Carbon::parse($row->checked_at)->gt(now()->subMinutes(15))) {
+            $code = $this->test($id, $actor, $access);
+            if ($code !== 'OPERATION_VERIFIED') throw ValidationException::withMessages(['credential' => AiCredentialDiagnostic::message($code)]);
+        }
+        $this->activate($slot, $id, $actor, $access);
     }
 
     public function activate(string $slot, ?int $id, int $actor, AiAdminAccess $access): void

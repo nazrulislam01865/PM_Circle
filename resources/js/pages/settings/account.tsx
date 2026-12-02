@@ -14,7 +14,7 @@ import { PaymentHistory } from '@/components/settings/PaymentHistory';
 const sectionIcons: Record<string, LucideIcon> = { user: UserRound, lock: LockKeyhole, shield: Shield, bell: Bell, book: BookOpen, people: UsersRound, spark: Sparkles, card: CreditCard, file: FileText };
 
 const themeLabel = (mode: Appearance) => mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
-type Balance = { tokens: { configured: boolean; allocated: number; remaining: number }; credits: number };
+type Balance = { allocated: number; remaining: number; used: number; reserved: number };
 type Props = { privacyFieldGroups: ProfilePrivacyFieldGroup[]; sections: SettingsSection[]; savedValues: SettingsValues; sessionInfo: { browser: string; canRevokeOthers: boolean }; canDeleteAccount: boolean; aiBalance?: Balance };
 
 export default function AccountSettings({ sections, privacyFieldGroups, savedValues, sessionInfo, canDeleteAccount, aiBalance }: Props) {
@@ -54,14 +54,14 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
         setDraft(previous => previous.theme === previousTheme ? { ...previous, theme: currentTheme } : previous);
     }, [appearance, baseline.theme]);
 
-    // Load only the actual quota/credits when the AI section is first opened.
+    // Refresh only when the member opens AI & usage.
     const loadBalance = () => {
         setBalanceState('loading');
         router.reload({ only: ['aiBalance'], onSuccess: page => { const result = page.props.aiBalance as Balance | undefined; if (result) setCachedBalance(result); setBalanceState(result ? 'done' : 'failed'); }, onError: () => setBalanceState('failed'), onFinish: () => setBalanceState(state => state === 'loading' ? 'failed' : state) });
     };
     const selectSection = (index: number) => {
         setActive(index); setStatus('');
-        if (sections[index][0] === 'AI & usage' && balanceState === 'idle' && !currentBalance) loadBalance();
+        if (sections[index][0] === 'AI & usage' && balanceState !== 'loading') loadBalance();
         requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); });
     };
     const editValue = (key: string, value: string | boolean) => {
@@ -102,7 +102,7 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
         if (field.id === 'delete' || field.id === 'currentDevice' || field.id === 'otherDevice' || field.id === 'invoice') setModal(field.id);
     };
     const planLabel = memberShell.plan === 'premium' ? 'Plus' : memberShell.plan === 'pro' ? 'Pro' : 'Free';
-    const balance = <div className="pm-settings-balance">{currentBalance ? <>{currentBalance.tokens.configured && currentBalance.tokens.allocated > 0 ? <><p><strong>{currentBalance.tokens.remaining.toLocaleString()}</strong> of {currentBalance.tokens.allocated.toLocaleString()} PMP tokens remaining</p><ProgressBar value={currentBalance.tokens.remaining} max={currentBalance.tokens.allocated} label="PMP tokens remaining"/></> : <p>No active PMP token allowance.</p>}<p>Available AI credits: <strong>{currentBalance.credits.toLocaleString()}</strong></p></> : balanceState === 'failed' ? <p>Balance could not be loaded. <button type="button" onClick={loadBalance} className="pm-btn pm-btn-secondary pm-btn-sm">Retry</button></p> : <p role="status">Loading current balance…</p>}</div>;
+    const balance = <div className="pm-settings-balance">{currentBalance ? <><p>Available AI credits: <strong>{currentBalance.remaining.toLocaleString()}</strong></p><ProgressBar value={currentBalance.used} max={currentBalance.allocated} label="Shared AI credits used"/><p>{currentBalance.used.toLocaleString()} used · {currentBalance.reserved.toLocaleString()} reserved</p></> : balanceState === 'failed' ? <p>Balance could not be loaded. <button type="button" onClick={loadBalance} className="pm-btn pm-btn-secondary pm-btn-sm">Retry</button></p> : <p role="status">Loading current balance…</p>}</div>;
     return <MemberDashboardLayout dashboard={memberShell}><Head title="Account settings"/>
         <div className="pm-account-page pm-settings-workspace" data-text-size={draft.size === 'Large' ? 'large' : 'default'} data-reduce-motion={String(draft.motion === true)}>
             <header className="pm-settings-heading"><p className="pm-settings-eyebrow">Account / Settings</p><h1>Account settings</h1><p className="pm-account-lead">Manage how you learn, use AI, and share information on PMWaypoint.</p></header>

@@ -10,6 +10,16 @@
        charts/metrics, not ordinary body, heading, labels or form controls. */
     color-scheme: light;
     --font-ui: "Inter", system-ui, Arial, sans-serif;
+    /* Approved AI chat preview: local semantic variants, not global accent changes. */
+    --pm-ai-chat-blue: #1758d4;
+    --pm-ai-chat-soft: #f3f7ff;
+    --pm-ai-chat-line: #e4ebf6;
+    --pm-ai-chat-control: #cad7eb;
+    --pm-ai-chat-height: 16.5625rem;
+    --pm-ai-chat-icon-size: 2.125rem;
+    --pm-ai-chat-icon-radius: .625rem;
+    --pm-ai-chat-dot-size: .375rem;
+    --pm-ai-chat-empty-height: 7.5rem;
     /* Scaled A4 document typography; never used for application controls. */
     --pm-resume-paper-body: 1.68cqi;
     --pm-resume-paper-name: 3.69cqi;

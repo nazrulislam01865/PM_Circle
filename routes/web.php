@@ -446,8 +446,12 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::post('/workspace/providers', [$workspace, 'saveProvider'])->name('workspace.providers.create');
         Route::put('/workspace/providers/{id}', [$workspace, 'saveProvider'])->whereNumber('id')->name('workspace.providers.update');
         Route::post('/workspace/credentials', [$workspace, 'saveKey'])->name('workspace.credentials.create');
+        Route::post('/workspace/connect', [$workspace, 'prepareGuidedConnection'])->name('workspace.connect.prepare');
+        Route::post('/workspace/connect/{token}/test/{step}', [$workspace, 'testGuidedConnection'])->whereUuid('token')->whereNumber('step')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.connect.test');
+        Route::post('/workspace/connect/{token}/finish', [$workspace, 'finishGuidedConnection'])->whereUuid('token')->name('workspace.connect.finish');
         Route::put('/workspace/credentials/{id}', [$workspace, 'saveKey'])->whereNumber('id')->name('workspace.credentials.update');
         Route::post('/workspace/credentials/activate', [$workspace, 'activateKey'])->name('workspace.credentials.activate');
+        Route::post('/workspace/credentials/test-and-activate', [$workspace, 'testAndActivateKey'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.credentials.test-and-activate');
         Route::post('/workspace/environment/{slot}/rotate', [$workspace, 'rotateEnvironment'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.environment.rotate');
         Route::post('/workspace/environment/{slot}/test', [$workspace, 'testEnvironment'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.environment.test');
         Route::post('/workspace/credentials/{id}/test', [$workspace, 'testKey'])->whereNumber('id')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.credentials.test');
@@ -457,6 +461,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/workspace/connection/{feature}', [$workspace, 'connectionOptions'])->name('workspace.connection.options');
         Route::put('/workspace/connection/{feature}', [$workspace, 'saveConnectionPrimary'])->name('workspace.connection.save');
         Route::put('/workspace/features/{feature}', [$workspace, 'saveFeatureRoute'])->name('workspace.features.save');
+        Route::put('/workspace/assistant-settings/{section}', [$workspace, 'saveAssistantSettings'])->whereIn('section', ['resume-assistant', 'interview-assistant'])->name('workspace.assistant-settings.save');
         Route::put('/workspace/budget', [$workspace, 'saveBudget'])->name('workspace.budget.save');
 
         Route::get('/usage', [$management, 'usage'])->name('usage');
@@ -468,6 +473,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::post('/model-prices', [$management, 'publishPrice'])->name('model-prices.publish');
         $dashboard = \App\Http\Controllers\Admin\AI\AiUsageDashboardController::class;
         Route::get('/usage-management', [$dashboard, 'index'])->name('usage-management');
+        Route::put('/usage-management/feature-limits/{feature}', [$dashboard, 'saveFeatureLimits'])->name('usage-management.feature-limits');
         Route::get('/usage-management/members', [$dashboard, 'members'])
             ->middleware('throttle:20,1')->name('usage-management.members');
         Route::post('/usage-management/members/{user}/sync-allowance', [$dashboard, 'syncAllowance'])->whereNumber('user')->name('usage-management.sync-allowance');

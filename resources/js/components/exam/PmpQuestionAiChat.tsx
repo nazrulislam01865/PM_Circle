@@ -1,3 +1,5 @@
+import { AiChatMessage, AiChatTranscript } from '@/components/ai/AiChatTranscript';
+import { requestKey } from '@/lib/request-key';
 import { usePage } from '@inertiajs/react';
 import { AlertCircle, ChevronDown, ChevronUp, LoaderCircle, MessageCircle, Send, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -63,6 +65,7 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
         if (response.status === 404) throw new Error('This completed exam question is no longer available.');
         throw new Error(describeError(code));
     }
+    if (!data || typeof data !== 'object') throw new Error('The AI server returned an invalid response. Refresh and try again.');
     return data as T;
 }
 
@@ -78,7 +81,8 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
     const [pendingText, setPendingText] = useState('');
     const [sending, setSending] = useState(false);
     const inFlightKey = useRef<string | null>(null);
-    const transcript = useRef<HTMLDivElement | null>(null);
+    const submitLock = useRef(false);
+    const acceptedRequest = useRef(false);
     const mounted = useRef(true);
     const panelId = useId();
     const endpoint = `/exams/pmp/attempts/${attemptId}/questions/${questionId}/ai-chat`;
@@ -93,6 +97,11 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
         if (mounted.current) {
             setSession(data);
             setPending(data.pending);
+            if (!data.pending && acceptedRequest.current) {
+                inFlightKey.current = null;
+                acceptedRequest.current = false;
+                setPendingText('');
+            }
         }
         return data;
     };
@@ -118,9 +127,10 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
                 if (stopped) return;
                 if (state.status === 'completed' || state.status === 'failed' || state.status === 'cancelled') {
                     if (state.status !== 'completed') setError(describeError(state.code ?? 'AI_PROCESSING_FAILED'));
+                    await refresh();
                     setPendingText('');
                     inFlightKey.current = null;
-                    await refresh();
+                    if (state.status === 'completed') setError('');
                     return;
                 }
                 if (state.status === 'provider_status_unknown') {
@@ -139,12 +149,6 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
         return () => { stopped = true; clearTimeout(timer); };
     }, [open, pending?.request_id, endpoint]);
 
-    useEffect(() => {
-        if (!open) return;
-        const element = transcript.current;
-        if (element) element.scrollTop = element.scrollHeight;
-    }, [open, session?.messages.length, pendingText]);
-
     const isFollowup = Boolean(session?.first_completed);
     const feature = isFollowup ? 'pmp_followup' : 'pmp_explain';
     const settings = session?.features[feature];
@@ -158,15 +162,18 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
 
     const send = async (event?: FormEvent) => {
         event?.preventDefault();
-        if (cannotSend || !session) return;
+        if (cannotSend || !session || submitLock.current) return;
         const text = draft.trim();
         if (isFollowup && text.length < 2) { setError('Type a question with at least two characters.'); return; }
         if (text.length > maxChars) { setError(`Keep your message under ${maxChars} characters.`); return; }
+        submitLock.current = true;
+        setPendingText(text);
+        setDraft('');
         setSending(true);
         setError('');
         try {
             // Reuse the same key on a network retry: no duplicate charge or chat slot.
-            const key = inFlightKey.current ?? crypto.randomUUID();
+            const key = inFlightKey.current ?? requestKey();
             inFlightKey.current = key;
             const receipt = await requestJson<AiReceipt>('/ai/requests', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -177,14 +184,16 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
                     accepted_max_credits: settings!.cost,
                 }),
             });
+            acceptedRequest.current = true;
             setDraft('');
             setPendingText(text);
             setPending({ request_id: receipt.request_id, status: receipt.status });
         } catch (e) {
+            setDraft(text);
             setError(e instanceof Error ? e.message : 'Could not send your message.');
             // A changed price requires new explicit consent; never replay the stale price.
             if (e instanceof Error && e.message === errorMessages.PRICE_CHANGED) inFlightKey.current = null;
-        } finally { if (mounted.current) setSending(false); }
+        } finally { submitLock.current = false; if (mounted.current) setSending(false); }
     };
 
     return <section className="pm-pmp-review-ai" aria-label="AI tutoring for this question">
@@ -201,37 +210,28 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
             <header className="pm-review-ai-chat-header">
                 <div><h3><Sparkles size={17} aria-hidden="true"/> PMP Question Tutor</h3>
                     <p>Discuss this completed question, its choices, your answer and the explanation.</p></div>
-                <button type="button" className="pm-review-ai-refresh" disabled={loading}
+                <button type="button" className="pm-review-ai-refresh" disabled={loading || sending}
                     onClick={() => { setError(''); setLoading(true); void refresh().catch(() => setError('Could not refresh chat.')).finally(() => setLoading(false)); }}>
                     Refresh chat
                 </button>
             </header>
             {loading && <p className="pm-review-ai-loading" role="status"><LoaderCircle className="pm-review-ai-spin" size={17}/> Loading your question chat…</p>}
             {session && <>
-                <div className="pm-review-ai-transcript" ref={transcript} role="log" aria-label="Question AI conversation" aria-live="polite" aria-relevant="additions text">
-                    {session.messages.length === 0 && <p className="pm-review-ai-empty">Ask something about this answer, or generate an AI explanation. The tutor will use only this completed question and your selected answer.</p>}
+                <AiChatTranscript label="Question AI conversation" scrollKey={`${session.messages.length}:${Boolean(pending || sending)}:${pendingText}`}>
+                    {session.messages.length === 0 && !pending && !sending && <p className="pm-review-ai-empty">Ask something about this answer, or generate an AI explanation. The tutor will use only this completed question and your selected answer.</p>}
                     {session.messages.map(message => {
                         const content = message.content;
                         const text = typeof content === 'string' ? content : (content.explanation ?? content.answer ?? '');
                         const next = typeof content === 'string' ? null : content.nextStep;
-                        return <div key={message.id} className={`pm-review-ai-message ${message.role === 'user' ? 'is-member' : 'is-tutor'}`}>
-                            <strong>{message.role === 'user' ? 'You' : 'PMWaypoint AI'}</strong>
-                            <p>{text}</p>
-                            {next && <p className="pm-review-ai-next"><strong>Study next:</strong> {next}</p>}
-
-                        </div>;
+                        return <AiChatMessage key={message.id} role={message.role}><p>{text}</p>{next && <p className="pm-review-ai-next"><strong>Study next:</strong> {next}</p>}</AiChatMessage>;
                     })}
-                    {pending && <div className="pm-review-ai-message is-tutor is-pending">
-                        {pendingText && <p className="pm-review-ai-pending-user">Your question: {pendingText}</p>}
-                        <p role="status"><LoaderCircle className="pm-review-ai-spin" size={16} aria-hidden="true"/>
-                            {pending.status === 'provider_status_unknown' ? 'Checking the provider response…' : 'Preparing your AI reply…'}</p>
-                    </div>}
-                </div>
+                    {(pending || sending) && <>{pendingText && <AiChatMessage role="user">{pendingText}</AiChatMessage>}<AiChatMessage role="assistant" typing/></>}
+                </AiChatTranscript>
                 {error && <p className="pm-review-ai-error" role="alert"><AlertCircle size={16} aria-hidden="true"/> {error}</p>}
                 {session.limit_error && <p className="pm-review-ai-notice" role="status">{describeError(session.limit_error)}</p>}
                 {quotaReached && <p className="pm-review-ai-notice" role="status">Your daily, billing-cycle or question chat limit has been reached.</p>}
-                {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your AI balance is running low. Check your available tokens and credits before continuing.</p>}
-                {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your allocated PMP AI tokens are exhausted for this membership cycle.</p>}
+                {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your AI balance or PMP usage limit is running low.</p>}
+                {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your PMP AI usage limit has been reached for this membership cycle.</p>}
                 {settings?.enabled && session.credits_available < settings.cost &&
                     <p className="pm-review-ai-notice" role="status">You need {settings.cost} AI credits for the next reply. Current balance: {session.credits_available}.</p>}
                 {!settings?.enabled && <p className="pm-review-ai-notice" role="status">AI chat for this question is not enabled by the administrator yet. Saved replies remain visible above.</p>}
@@ -240,13 +240,13 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
                     <textarea id={`${panelId}-message`} rows={2} maxLength={maxChars} value={draft}
                         onChange={event => { setDraft(event.target.value); setError(''); inFlightKey.current = null; }}
                         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }}
-                        disabled={Boolean(pending)}
+                        disabled={Boolean(pending) || sending}
                         placeholder={isFollowup ? 'Ask a follow-up about this question…' : 'Ask about the answer or leave blank for an explanation…'} />
                     <div className="pm-review-ai-composer-bottom">
-                        <p>{draft.length}/{maxChars} characters{settings.cost > 0 ? ` · ${settings.cost} credit${settings.cost === 1 ? '' : 's'} per reply` : ''}</p>
+                        <p>{draft.length}/{maxChars} characters · {session.credits_available.toLocaleString()} available credits{settings.cost > 0 ? ` · ${settings.cost} credit${settings.cost === 1 ? '' : 's'} per reply` : ''}</p>
                         <button type="submit" className="pm-review-ai-send" disabled={cannotSend}>
-                            {sending || pending ? <LoaderCircle className="pm-review-ai-spin" size={16} aria-hidden="true"/> : <Send size={16} aria-hidden="true"/>}
-                            {pending ? 'Working…' : settings.cost > 0 ? `${isFollowup ? 'Send' : 'Ask AI'} · ${settings.cost} credit${settings.cost === 1 ? '' : 's'}` : isFollowup ? 'Send' : 'Ask AI'}
+                            <Send size={16} aria-hidden="true"/>
+                            {isFollowup ? 'Send' : 'Ask AI'}
                         </button>
                     </div>
                 </form>}

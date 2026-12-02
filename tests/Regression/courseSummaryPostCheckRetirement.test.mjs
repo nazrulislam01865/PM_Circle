@@ -4,10 +4,10 @@ import { readFileSync, existsSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url),'utf8');
 const exists = path => existsSync(new URL(`../../${path}`, import.meta.url));
 test('summary is bounded in shared editor and server validation; imports reuse the same rules', () => {
-    assert.match(read('resources/js/pages/admin/LearningCourseEditor.tsx'), /maxLength=\{500\} value=\{value.summary\}/);
-    assert.match(read('app/Http/Requests/Admin/SaveLearningCourseRequest.php'), /'summary' => \['required', 'string', 'max:500'\]/);
+    assert.match(read('resources/js/pages/admin/LearningCourseEditor.tsx'), /maxLength=\{5000\} value=\{value.summary\}/);
+    assert.match(read('app/Http/Requests/Admin/SaveLearningCourseRequest.php'), /'summary' => \['required', 'string', 'max:5000'\]/);
     assert.match(read('app/Services/Learning/CourseBulkImporter.php'), /SaveLearningCourseRequest::courseRules/);
-    assert.match(read('app/Models/LearningCourse.php'), /mb_strlen\(\(string\) \$this->summary\) > 500/);
+    assert.match(read('app/Models/LearningCourse.php'), /mb_strlen\(\(string\) \$this->summary\) > 5000/);
 });
 test('cover aligns to the top and the full description remains separate', () => {
     assert.match(read('resources/css/pm-learning-course-detail.css'), /\.pm-course-detail-cover \{[^}]*align-self: start/);

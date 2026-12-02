@@ -128,7 +128,7 @@ class ProfileController extends Controller
                 'avatar_path' => $profile->avatar_path,
                 'open_to_opportunities' => $profile->open_to_opportunities ?? true,
                 'visibility' => $profile->visibility ?: 'members_only',
-                'field_visibility' => $activeTab === 'privacy' ? ProfileFieldPrivacy::choices($profile) : [],
+                'field_visibility' => in_array($activeTab, ['overview', 'privacy'], true) ? ProfileFieldPrivacy::choices($profile) : [],
                 'resume_employer_visibility' => $profile->resume_employer_visibility ?? true,
                 'contact_visibility' => $profile->contact_visibility ?: 'private',
                 'linkedin_url' => $profile->linkedin_url ?? '',
@@ -170,10 +170,10 @@ class ProfileController extends Controller
         $validated = $request->validated();
 
         if (array_key_exists('editor_details', $validated) || array_key_exists('compact_details', $validated)) {
-            app(\App\Domain\Identity\Services\ProfileEditorSaveService::class)->save($user, $validated);
+            app(\App\Domain\Identity\Services\ProfileEditorSaveService::class)->save($user, $validated, $request->input('tab') === 'overview');
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile details updated successfully.')]);
 
-            return redirect()->route('profile.edit', ['tab' => 'edit']);
+            return redirect()->route('profile.edit', ['tab' => $request->input('tab') === 'overview' ? 'overview' : 'edit']);
         }
 
         if (isset($validated['name'])) {
@@ -211,7 +211,9 @@ class ProfileController extends Controller
             'languages',
         ] as $field) {
             if (array_key_exists($field, $validated)) {
-                $profile->{$field} = $validated[$field];
+                $profile->{$field} = $field === 'field_visibility' && $request->input('tab') === 'overview'
+                    ? array_replace($profile->field_visibility ?? [], $validated[$field])
+                    : $validated[$field];
             }
         }
 

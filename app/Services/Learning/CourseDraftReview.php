@@ -15,10 +15,16 @@ final class CourseDraftReview
     public function payload(LearningCourse $course): array
     {
         $questions = $course->questions()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->where('is_published', true)->orderBy('id')->get()->groupBy('lesson_uid');
-        $links = $course->resources()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->where('is_published', true)->where('kind', 'link')->orderBy('id')->get()->groupBy('lesson_uid');
+        $resources = $course->resources()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))
+            ->where(fn ($query) => $query->where('kind', 'file')->orWhere(fn ($links) => $links->where('kind', 'link')->where('is_published', true)))
+            ->orderBy('id')->get(['id', 'lesson_uid', 'title', 'url', 'description', 'kind', 'original_name', 'is_published', 'updated_at']);
+        $links = $resources->where('kind', 'link')->groupBy('lesson_uid');
         $data = $course->only(['title', 'summary', 'overview', 'category', 'level', 'minutes', 'access_tier', 'certificate_enabled', 'sort_order', 'practice_enabled', 'practice_question_count', 'practice_duration_minutes', 'objectives', 'outline', 'lessons']);
         $data['presentation'] = $course->presentationData();
         $data['is_published'] = false;
+        // Include existing document IDs and versions in the draft revision. Retrying a saved
+        // upload with an old revision must not create duplicate resource records.
+        $data['draft_documents_state'] = $resources->where('kind', 'file')->map(fn ($row) => $row->only(['id', 'lesson_uid', 'title', 'description', 'original_name', 'is_published', 'updated_at']))->values()->all();
         foreach ($data['lessons'] as &$lesson) {
             $lesson['knowledge_checks'] = ($questions->get($lesson['uid']) ?? collect())->map(fn ($row) => $row->only(['kind', 'difficulty', 'prompt', 'options', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order', 'scenario_text', 'scenario_video_url']))->values()->all();
             $lesson['reference_links'] = ($links->get($lesson['uid']) ?? collect())->map(fn ($row) => $row->only(['title', 'url', 'description']))->values()->all();

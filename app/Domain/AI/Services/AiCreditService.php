@@ -72,10 +72,26 @@ final class AiCreditService
     /** Current spendable balance excludes expired credits even before the expiry job runs. */
     public function balance(int $userId): array
     {
-        $grants = DB::table('ai_credit_grants')->where('user_id', $userId)
-            ->selectRaw('COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN available ELSE 0 END), 0) AS available, COALESCE(SUM(reserved), 0) AS reserved, COALESCE(SUM(consumed), 0) AS spent_lifetime', [now()])->first();
+        $grants = $this->grantSummary($userId);
         return ['available' => (int) $grants->available, 'reserved' => (int) $grants->reserved,
             'spent_lifetime' => (int) $grants->spent_lifetime];
+    }
+
+    /** Current active-grant allocation plus outstanding reservations from any grant. */
+    public function allocationSummary(int $userId): array
+    {
+        $grants = $this->grantSummary($userId);
+        $available = (int) $grants->available;
+        $used = (int) $grants->active_used;
+        $reserved = (int) $grants->reserved;
+        return ['allocated' => $available + $used + $reserved, 'used' => $used, 'reserved' => $reserved, 'remaining' => $available];
+    }
+
+    private function grantSummary(int $userId): object
+    {
+        $now = now();
+        return DB::table('ai_credit_grants')->where('user_id', $userId)
+            ->selectRaw('COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN available ELSE 0 END), 0) AS available, COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN consumed ELSE 0 END), 0) AS active_used, COALESCE(SUM(reserved), 0) AS reserved, COALESCE(SUM(consumed), 0) AS spent_lifetime', [$now, $now])->first();
     }
 
     /** Lock acquired by caller, after quota buckets, before grant rows. */

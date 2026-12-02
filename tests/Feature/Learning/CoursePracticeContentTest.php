@@ -172,12 +172,14 @@ final class CoursePracticeContentTest extends TestCase
     {
         Storage::fake('local');
         $course = $this->course();
+        $uid = (string) \Illuminate\Support\Str::uuid();
+        $course->update(['lessons' => [['uid' => $uid, 'section_title' => 'Foundations', 'topic_title' => 'Planning', 'title' => 'Lesson', 'body' => 'Private lesson body']]]);
         $other = $course->replicate();
         $other->slug = 'other-course';
         $other->save();
         $admin = $this->user(true);
         $this->actingAs($admin)->post("/admin/learning/courses/{$course->id}/resources", [
-            'title' => 'Study notes', 'section_title' => 'Foundations', 'description' => '',
+            'title' => 'Study notes', 'section_title' => 'Foundations', 'lesson_uid' => $uid, 'description' => '',
             'kind' => 'file', 'file' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'),
             'is_published' => true,
         ])->assertRedirect();

@@ -413,3 +413,8 @@
 .pm-rich-editor font[size="5"], .pm-lesson-formatted-text .pm-rich-size-20, .pm-lesson-reading-text .pm-rich-size-20 { font-size:1.25rem; line-height:1.5; }
 .pm-rich-editor font[size="6"], .pm-lesson-formatted-text .pm-rich-size-24, .pm-lesson-reading-text .pm-rich-size-24 { font-size:1.5rem; line-height:1.5; }
 .pm-rich-editor font[size="7"], .pm-lesson-formatted-text .pm-rich-size-32, .pm-lesson-reading-text .pm-rich-size-32 { font-size:2rem; line-height:1.5; }
+
+/* One full-width callout, shared by the editor, preview and learner reading. */
+.pm-rich-content-box{display:block;box-sizing:border-box;min-width:0;width:100%;padding:var(--s3);margin-block:var(--s2);border-radius:var(--radius-control);overflow-wrap:anywhere}
+.pm-rich-content-box :is(.pm-lesson-reading-heading,.pm-reading-subheading){color:inherit}
+.pm-rich-content-box :is(p,h3,h4,ul,ol)+:is(p,h3,h4,ul,ol){margin-top:var(--s2)}

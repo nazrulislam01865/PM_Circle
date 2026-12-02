@@ -28,14 +28,16 @@ class ProfileUpdateRequest extends FormRequest
             $rules['email'] = ['sometimes', ...$rules['email']];
         }
 
-        $fieldRules = ProfileFieldPrivacy::validationRules();
+        $inline = $this->input('tab') === 'overview';
+        $fieldRules = ProfileFieldPrivacy::validationRules($inline);
 
         return array_merge($rules, $fieldRules, $this->editorRules(), $this->compactRules(), [
             // Basic-profile saves require a valid private contact number. Independent
-            // privacy-only PATCH requests may omit it to preserve existing controls.
+            // section-only and privacy-only PATCH requests may omit it when not editing basic details.
             'phone' => [
                 Rule::requiredIf(fn (): bool => $this->input('tab') === 'edit'
-                    || $this->hasAny(['headline', 'role', 'industry', 'country', 'city', 'about'])),
+                    || $this->hasAny(['headline', 'role', 'industry', 'country', 'city'])
+                    || ($this->has('about') && $this->input('tab') !== 'overview')),
                 'string', 'max:32', 'regex:/^[+()\d\s.-]+$/',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     if (! is_string($value)) return;
@@ -131,7 +133,7 @@ class ProfileUpdateRequest extends FormRequest
             'volunteering' => ['role', 'organization', 'start_month', 'end_month', 'is_current', 'contribution'],
             'languages' => ['name', 'proficiency'],
             'links' => ['label', 'url'],
-            'research' => ['title', 'location', 'team_role', 'period', 'description', 'technical', 'soft'],
+            'research' => ['title', 'location', 'team_role', 'period', 'description', 'technical', 'soft', 'publication_url'],
             'skill_groups' => ['category', 'skills'],
             'interests' => ['title', 'description'],
         ];
@@ -161,7 +163,7 @@ class ProfileUpdateRequest extends FormRequest
                 } elseif (in_array($column, ['start_month', 'end_month', 'issue_month', 'expiry_month', 'completion_month', 'award_month', 'month'], true)) {
                     $rules[$path] = in_array($column, $required[$section] ?? [], true)
                         ? ['required', 'date_format:Y-m'] : ['nullable', 'date_format:Y-m'];
-                } elseif (in_array($column, ['work_url', 'verification_url', 'evidence_url', 'url'], true)) {
+                } elseif (in_array($column, ['work_url', 'verification_url', 'evidence_url', 'url', 'publication_url'], true)) {
                     $rules[$path] = in_array($column, $required[$section] ?? [], true)
                         ? ['required', 'url:http,https', 'max:500'] : ['nullable', 'url:http,https', 'max:500'];
                 } else {
@@ -180,7 +182,7 @@ class ProfileUpdateRequest extends FormRequest
         $sets = [
             'educations' => ['institution', 'location', 'degree', 'period', 'honours', 'courses'],
             'experiences' => ['organization', 'location', 'job_title', 'period', 'responsibilities', 'technical', 'soft'],
-            'research' => ['title', 'location', 'team_role', 'period', 'description', 'technical', 'soft'],
+            'research' => ['title', 'location', 'team_role', 'period', 'description', 'technical', 'soft', 'publication_url'],
             'projects' => ['title', 'location', 'organization', 'period', 'scope', 'technical', 'soft', 'team'],
             'skill_groups' => ['category', 'skills'],
             'awards' => ['period', 'name', 'organization'],
@@ -198,30 +200,33 @@ class ProfileUpdateRequest extends FormRequest
             'experiences' => ['organization' => 150, 'job_title' => 150],
             'projects' => ['title' => 180], 'certifications' => ['name' => 100], 'languages' => ['name' => 50]];
         $relational = ['educations', 'experiences', 'projects', 'certifications'];
+        $inline = $this->input('tab') === 'overview';
         $rules = [
             'editor_details' => ['required', 'array:resume_aligned,portfolio,github,display_location,records'],
             'editor_details.resume_aligned' => ['required', 'accepted'],
             'editor_details.portfolio' => ['nullable', 'string', 'max:255'],
             'editor_details.github' => ['nullable', 'string', 'max:255'],
             'editor_details.display_location' => ['sometimes', 'nullable', 'string', 'max:241'],
-            'editor_details.records' => ['required', 'array:'.implode(',', array_keys($sets))],
+            'editor_details.records' => [$inline ? 'sometimes' : 'required', 'array:'.implode(',', array_keys($sets))],
             'removed_entries' => ['sometimes', 'array:experiences,projects,educations,certifications'],
         ];
         foreach ($sets as $section => $columns) {
             $prefix = 'editor_details.records.'.$section;
             $hasId = in_array($section, $relational, true);
             $allowed = [...$columns, ...($hasId ? ['id'] : []), ...($section === 'awards' ? ['source_index'] : [])];
-            $rules[$prefix] = ['present', 'array', $section === 'languages' ? 'max:20' : 'max:40', 'list'];
+            $rules[$prefix] = [$inline ? 'sometimes' : 'present', 'array', $section === 'languages' ? 'max:20' : 'max:40', 'list'];
             $rules[$prefix.'.*'] = ['required', 'array:'.implode(',', $allowed)];
             if ($hasId) {
                 $rules[$prefix.'.*.id'] = ['sometimes', 'integer', 'min:1', 'distinct'];
-                $rules['removed_entries.'.$section] = ['sometimes', 'array', 'max:40'];
+                $rules['removed_entries.'.$section] = ['sometimes', 'array', 'max:40', Rule::prohibitedIf($inline && ! $this->has($prefix))];
                 $rules['removed_entries.'.$section.'.*'] = ['integer', 'min:1', 'distinct'];
             }
             if ($section === 'awards') $rules[$prefix.'.*.source_index'] = ['sometimes', 'integer', 'min:0', 'max:39', 'distinct'];
             foreach ($columns as $column) {
                 $limit = $limits[$section][$column] ?? (in_array($column, ['honours', 'courses', 'responsibilities', 'description', 'scope', 'skills', 'details'], true) ? 4000 : 255);
-                $rules[$prefix.'.*.'.$column] = [in_array($column, $required[$section], true) ? 'required' : 'nullable', 'string', 'max:'.$limit];
+                $rules[$prefix.'.*.'.$column] = $column === 'publication_url'
+                    ? ['nullable', 'url:http,https', 'max:500']
+                    : [in_array($column, $required[$section], true) ? 'required' : 'nullable', 'string', 'max:'.$limit];
             }
         }
         return $rules;

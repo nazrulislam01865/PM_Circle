@@ -31,7 +31,7 @@ final class AiPmpTokenQuotaService
         // Actual provider usage is recorded exactly at settlement, including reasoning tokens.
         $chars = mb_strlen(json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
         $hold = (int) ceil($chars / 1.5) + $maxOutput
-            + ($feature === 'pmp_followup' ? 5000 : 2000);
+            + ($feature === 'pmp_followup' ? 10000 : 2000);
         $hold = min(30000, max(2500, $hold));
         if ((int) $bucket->used_tokens + (int) $bucket->reserved_tokens + $hold > $allocated) {
             throw new AiFailure('AI_TOKEN_LIMIT_REACHED', 429);

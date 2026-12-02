@@ -21,6 +21,7 @@ function mappedDescription(string $description, ?string $overview, array $metada
         $sheets['Courses'][2][] = $value;
     }
     $sheets['Modules'][2] = ['M1', 'C1', '1', 'Basics', 'Introduction'];
+    $sheets['Lessons'][1] = ['lesson_id','module_id','lesson_order','lesson_title','lesson_type','reading_minutes','learning_outcomes','video_url','video_seconds','transcript'];
     $sheets['Lessons'][2] = ['L1', 'M1', '1', 'First lesson', 'reading', '5', 'Understand the basics', '', '', ''];
     $sheets['Reading'][2] = ['L1', '1', 'Introduction', 'Read the lesson.'];
     return (new CourseWorkbookMapper)->map($sheets, ['course_level' => ['Beginner']])[0];
@@ -59,3 +60,6 @@ check($short['presentation']['source_course_id'] === 'C1', 'Course source ID sur
 check($short['outline'][0]['module_id'] === 'M1', 'Module source ID survives mapping');
 check($short['lessons'][0]['lesson_id'] === 'L1' && $short['lessons'][0]['module_id'] === 'M1', 'Lesson source ID and parent survive mapping');
 check($short['lessons'][0]['lesson_type'] === 'reading', 'Explicit lesson type survives mapping');
+
+$new = mappedDescription(str_repeat('D', 10000), null, ['course_summary' => str_repeat('S', 5000)]);
+check(strlen($new['summary']) === 5000 && strlen($new['overview']) === 10000, 'New workbook preserves independent summary and description at requested lengths');

@@ -93,4 +93,107 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
             $this->assertSame('RESUME_SECTION_REQUIRED', $error->safeCode);
         }
     }
+
+    public function test_related_writing_facts_are_optional_consent_bound_and_counted_in_input_limit(): void
+    {
+        $user = User::factory()->create();
+        $context = app(AiSubjectContext::class);
+        $subject = ['draft' => true, 'section' => 'Responsibilities', 'resume_facts' => 'Technical skills: Jira'];
+        $text = "Track project work.\nPrepare weekly reports.";
+        $result = $context->resolve($user, 'resume_rewrite', $subject, $text, true);
+        $this->assertSame($text, $result['context']['resume_excerpt']);
+        $this->assertSame('Technical skills: Jira', $result['context']['related_resume_facts']);
+        $this->assertSame(mb_strlen($text) + mb_strlen($subject['resume_facts']), $result['context']['estimated_input_chars']);
+        $this->assertArrayNotHasKey('related_resume_facts', $context->resolve($user, 'resume_rewrite', ['draft' => true, 'section' => 'Responsibilities'], $text, true)['context']);
+        $this->assertArrayNotHasKey('related_resume_facts', $context->resolve($user, 'resume_analyze', $subject, $text, true)['context']);
+        foreach ([[$subject, $text, false, 'CONSENT_REQUIRED'], [array_replace($subject, ['resume_facts' => str_repeat('a', 1501)]), $text, true, 'MESSAGE_TOO_LONG'], [array_replace($subject, ['resume_facts' => str_repeat('a', 1001)]), str_repeat('b', 4000), true, 'MESSAGE_TOO_LONG']] as [$input, $message, $consent, $expected]) {
+            try {
+                $context->resolve($user, 'resume_rewrite', $input, $message, $consent);
+                $this->fail('Invalid context was accepted.');
+            } catch (AiFailure $failure) {
+                $this->assertSame($expected, $failure->safeCode);
+            }
+        }
+    }
+
+    public function test_cv_wide_context_is_consent_bound_and_included_in_existing_input_budget(): void
+    {
+        $user = User::factory()->create();
+        $service = app(AiSubjectContext::class);
+        $subject = ['draft' => true, 'section' => 'Responsibilities', 'resume_context' => "education entry 1: Computer Science\nskills entry 1: Jira"];
+        $text = 'Track project work.';
+        $context = $service->resolve($user, 'resume_rewrite', $subject, $text, true)['context'];
+        $this->assertSame($subject['resume_context'], $context['whole_resume_context']);
+        $this->assertSame(mb_strlen($text) + mb_strlen($subject['resume_context']), $context['estimated_input_chars']);
+        $this->assertArrayNotHasKey('whole_resume_context', $service->resolve($user, 'resume_analyze', $subject, $text, true)['context']);
+        foreach ([[$subject, false, 'CONSENT_REQUIRED'], [array_replace($subject, ['resume_context' => str_repeat('a', 4998)]), true, 'MESSAGE_TOO_LONG'], [array_replace($subject, ['resume_facts' => 'Legacy facts']), true, 'SUBJECT_NOT_ACCESSIBLE']] as [$input, $consent, $expected]) {
+            try {
+                $service->resolve($user, 'resume_rewrite', $input, $text, $consent);
+                $this->fail('Invalid context was accepted.');
+            } catch (AiFailure $failure) {
+                $this->assertSame($expected, $failure->safeCode);
+            }
+        }
+    }
+
+    public function test_http_validation_accepts_related_facts_only_for_field_level_resume_writing(): void
+    {
+        $rules = (new \App\Http\Requests\AI\StartAiRequestRequest())->rules();
+        $input = ['client_request_key' => (string) \Illuminate\Support\Str::uuid(), 'feature' => 'resume_rewrite', 'subject' => ['draft' => true, 'section' => 'Responsibilities', 'resume_facts' => 'Jira'], 'message' => 'Track work.', 'consent' => true, 'accepted_max_credits' => 1];
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make($input, $rules)->passes());
+        $input['feature'] = 'resume_analyze';
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make($input, $rules)->fails());
+        $input['feature'] = 'resume_rewrite';
+        $input['subject']['draft'] = false;
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make($input, $rules)->fails());
+    }
+
+
+    public function test_inline_writing_request_passes_cv_context_and_coaching_contract_to_provider_once(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        config()->set(['pm-ai.enabled' => true, 'pm-ai.api_key' => 'synthetic-test-key']);
+        $this->price();
+        $user = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $plan = DB::table('plans')->where('code', 'plus')->value('id') ?? DB::table('plans')->insertGetId(['code' => 'plus', 'name' => 'Plus', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $price = DB::table('plan_prices')->where('plan_id', $plan)->where('active', true)->value('id') ?? DB::table('plan_prices')->insertGetId(['plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT', 'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $user->id, 'plan_price_id' => $price, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['enabled' => true, 'model' => 'gpt-4.1-mini', 'min_plan' => 'plus', 'credit_tariff' => 1, 'daily_limit' => 0]);
+        // Simulate stale legacy limits: neither may prevent spending shared credits.
+        DB::table('ai_workspace_feature_routes')->updateOrInsert(['feature_code' => 'resume_rewrite'], ['daily_usd' => 0, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        app(\App\Domain\AI\Services\AiCreditService::class)->grant($user->id, 'test', 'resume-coaching-test', 100, now()->addWeek());
+        $provider = new class implements \App\Domain\AI\Contracts\AiProvider {
+            public array $calls = [];
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                $this->calls[] = [$instructions, $context, $useExternalModeration];
+                return ['id' => 'synthetic-coaching', 'model' => $model, 'result' => ['suggested_text' => "- Track work in Jira.\n- Prepare weekly reports.", 'reason' => "Specify the reporting audience.\nAdd a measurable outcome if verified."], 'input_tokens' => 3500, 'cached_tokens' => 0, 'output_tokens' => 50, 'generation_tokens' => 1250];
+            }
+        };
+        $this->app->instance(\App\Domain\AI\Contracts\AiProvider::class, $provider);
+        $payload = ['client_request_key' => (string) \Illuminate\Support\Str::uuid(), 'feature' => 'resume_rewrite', 'subject' => ['draft' => true, 'section' => 'Responsibilities', 'resume_context' => 'skills entry 1: Technical skills: Jira'], 'message' => "- Track work.\n- Prepare weekly reports.", 'consent' => true, 'accepted_credit_rate' => 1, 'accepted_max_credits' => 100];
+        $gateway = app(\App\Domain\AI\Services\AiGateway::class);
+        $before = app(\App\Domain\AI\Services\AiCreditService::class)->balance($user->id);
+        $receipt = $gateway->submit($user, $payload);
+        $this->assertGreaterThan(2, $receipt['credits_reserved']);
+        $this->assertSame($receipt['request_id'], $gateway->submit($user, $payload)['request_id']);
+        $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
+        $this->assertDatabaseHas('ai_resume_consents', ['request_id' => $row->id, 'user_id' => $user->id, 'consent_version' => 'ai-resume-draft-v3']);
+        // A rate change after admission must not affect this accepted request.
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['credit_tariff' => 5]);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($row->id);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($row->id);
+        $this->assertCount(1, $provider->calls);
+        [$instructions, $context, $moderated] = $provider->calls[0];
+        $this->assertStringContainsString(\App\Domain\AI\Services\ResumeWritingGuidance::INSTRUCTIONS, $instructions);
+        $this->assertSame('skills entry 1: Technical skills: Jira', $context['context']['whole_resume_context']);
+        $this->assertTrue($moderated);
+        $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'completed', 'final_charge' => 2]);
+        $this->assertSame($before['spent_lifetime'] + 2, app(\App\Domain\AI\Services\AiCreditService::class)->balance($user->id)['spent_lifetime']);
+        $this->assertSame(0, app(\App\Domain\AI\Services\AiCreditService::class)->balance($user->id)['reserved']);
+        $this->assertDatabaseHas('ai_request_allocations', ['request_id' => $row->id, 'charged_amount' => 2, 'released_amount' => $receipt['credits_reserved'] - 2]);
+        $this->assertDatabaseMissing('profile_resumes', ['user_id' => $user->id]);
+        $this->assertDatabaseMissing('ai_resume_drafts', ['user_id' => $user->id]);
+    }
+
 }

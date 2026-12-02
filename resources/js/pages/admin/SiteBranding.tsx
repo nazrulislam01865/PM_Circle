@@ -28,7 +28,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
             {form.errors.revision && <p className="pm-admin-notice pm-admin-notice-error" role="alert">{form.errors.revision}</p>}
             <fieldset disabled={form.processing} className="pm-admin-field-grid pm-branding-upload-grid">
                 <section className="pm-branding-card">
-                    <ImageUploadField id="branding-logo" label="Website logo" file={form.data.logo}
+                    <ImageUploadField imageKind="logo" id="branding-logo" label="Website logo" file={form.data.logo}
                         existingUrl={identity.logo_url} fallbackUrl={defaultBranding.logo_url} canRemoveExisting={identity.custom_logo}
                         removeExisting={form.data.reset_logo} onChange={(file, reset) => {
                             form.clearErrors('logo');
@@ -39,7 +39,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                         selectLabel="Choose logo" removeLabel="Restore default logo" undoLabel="Undo reset"/>
                 </section>
                 <section className="pm-branding-card pm-branding-favicon-card">
-                    <ImageUploadField id="branding-favicon" label="Favicon" file={form.data.favicon}
+                    <ImageUploadField imageKind="favicon" id="branding-favicon" label="Favicon" file={form.data.favicon}
                         existingUrl={identity.favicon_url} fallbackUrl={defaultBranding.favicon_url} canRemoveExisting={identity.custom_favicon}
                         removeExisting={form.data.reset_favicon} onChange={(file, reset) => {
                             form.clearErrors('favicon');

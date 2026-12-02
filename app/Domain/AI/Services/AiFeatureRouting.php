@@ -172,12 +172,48 @@ final class AiFeatureRouting
         $this->forget();
     }
 
+    /** Central usage policy; do not require a working provider to change a safety cap. */
+    public function saveUsageLimits(string $feature, array $data, int $actor, AiAdminAccess $access): void
+    {
+        DB::transaction(function () use ($feature, $data, $actor, $access): void {
+            $row = DB::table('ai_features')->where('code', $feature)->lockForUpdate()->first();
+            $route = DB::table('ai_workspace_feature_routes')->where('feature_code', $feature)->lockForUpdate()->first();
+            if (! $row && $feature !== 'resume_extract') {
+                throw ValidationException::withMessages(['feature' => 'Initialize this AI feature first.']);
+            }
+            $settings = $row && ! in_array($feature, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true)
+                ? $this->catalogSettings($row, $data) : [];
+            $settings = array_filter($settings, fn ($value, $key) => ($value === null) !== ($row->{$key} === null) || $value != $row->{$key}, ARRAY_FILTER_USE_BOTH);
+            $routeValues = array_intersect_key($data, array_flip(['daily_usd']));
+            if (AiFeatureCatalog::usesSharedCredits($feature) && array_key_exists('daily_usd', $routeValues)) {
+                $routeValues['daily_usd'] = null;
+            }
+            if ($feature === 'resume_extract' && array_key_exists('request_daily_limit', $data)) {
+                $routeValues['request_daily_limit'] = $data['request_daily_limit'];
+            }
+            $routeValues = array_filter($routeValues, fn ($value, $key) => ($value === null) !== (($route?->{$key}) === null) || $value != ($route?->{$key}), ARRAY_FILTER_USE_BOTH);
+            if ($settings) {
+                DB::table('ai_features')->where('id', $row->id)->update([...$settings, 'updated_at' => now()]);
+            }
+            if ($routeValues) {
+                DB::table('ai_workspace_feature_routes')->upsert([['feature_code' => $feature, ...$routeValues, 'created_at' => now(), 'updated_at' => now()]], ['feature_code'], [...array_keys($routeValues), 'updated_at']);
+            }
+            if ($settings || $routeValues) {
+                $access->audit($actor, 'feature.usage.update', 'ai_features', $row?->id ?? 0,
+                    [...array_intersect_key((array) $row, $settings), ...array_intersect_key((array) $route, $routeValues)],
+                    [...$settings, ...$routeValues], 'Central AI usage policy updated: '.$feature);
+            }
+        }, 3);
+        $this->forget();
+    }
+
     private function catalogSettings(object $row, array $data): array
     {
         $settings = [];
         foreach (['enabled' => 'enabled', 'request_daily_limit' => 'daily_limit', 'output_token_limit' => 'max_output_tokens', 'credit_tariff' => 'credit_tariff', 'min_plan' => 'min_plan'] as $input => $column) {
             if (array_key_exists($input, $data)) $settings[$column] = $data[$input];
         }
+        if (AiFeatureCatalog::usesSharedCredits($row->code) && array_key_exists('daily_limit', $settings)) $settings['daily_limit'] = null;
         if (isset($settings['credit_tariff']) && (int) $settings['credit_tariff'] !== (int) $row->credit_tariff) $settings['tariff_version'] = $row->tariff_version + 1;
         return $settings;
     }
@@ -186,6 +222,62 @@ final class AiFeatureRouting
     {
         if (($settings['enabled'] ?? $row->enabled) && ! $row->enabled && ! DB::table('ai_prompt_versions')->where('feature_code', $feature)->where('version', $row->prompt_version)->whereNotNull('published_at')->exists()) {
             throw ValidationException::withMessages(['enabled' => 'Publish the feature prompt first.']);
+        }
+    }
+
+    /** Apply only explicitly changed basic settings as one transaction. */
+    public function saveAssistantBasics(array $changes, int $actor, AiAdminAccess $access): void
+    {
+        // Match the existing route writer's lock order and keep a stable operation order.
+        usort($changes, fn ($a, $b) => strcmp($a['code'], $b['code']));
+        try {
+            DB::transaction(function () use ($changes, $actor, $access): void {
+                foreach ($changes as $change) {
+                    $feature = $change['code'];
+                    $extract = $feature === 'resume_extract';
+                    $row = DB::table('ai_features')->where('code', $feature)->lockForUpdate()->first();
+                    $route = DB::table('ai_workspace_feature_routes')->where('feature_code', $feature)->lockForUpdate()->first();
+                    if (! $extract && ! $row) {
+                        throw ValidationException::withMessages(['changes' => 'Initialize the existing AI feature catalog first.']);
+                    }
+                    $model = $extract ? ($route?->primary_model ?? config('pm-ai.resume_extract_model')) : $row->model;
+                    $credential = $route?->primary_credential_id === null ? null : (int) $route->primary_credential_id;
+                    $enabled = (bool) ($extract ? ($route?->enabled_override ?? config('pm-ai.resume_extract_enabled', false)) : $row->enabled);
+                    $expectedCredential = $change['expected_credential_id'] === null ? null : (int) $change['expected_credential_id'];
+                    abort_unless($model === $change['expected_model'] && $credential === $expectedCredential && $enabled === (bool) $change['expected_enabled'], 409, 'Assistant settings changed. Reload this page before saving.');
+                    $nextModel = $change['primary_model'] ?? $model;
+                    $nextCredential = array_key_exists('primary_credential_id', $change) ? ($change['primary_credential_id'] === null ? null : (int) $change['primary_credential_id']) : $credential;
+                    $nextEnabled = array_key_exists('enabled', $change) ? (bool) $change['enabled'] : $enabled;
+                    if ($nextModel === $model && $nextCredential === $credential && $nextEnabled === $enabled) continue;
+
+                    // A misconfigured operation must still be possible to turn off. Do not
+                    // change its connection, quotas or backup merely to disable it.
+                    if (! $nextEnabled && $nextModel === $model && $nextCredential === $credential) {
+                        if ($extract) {
+                            DB::table('ai_workspace_feature_routes')->upsert([['feature_code' => $feature, 'enabled_override' => false, 'created_at' => now(), 'updated_at' => now()]], ['feature_code'], ['enabled_override', 'updated_at']);
+                        } else {
+                            DB::table('ai_features')->where('id', $row->id)->update(['enabled' => false, 'updated_at' => now()]);
+                        }
+                        $access->audit($actor, 'feature.settings.update', 'ai_features', $row?->id ?? 0, ['enabled' => $enabled], ['enabled' => false], 'AI operation disabled: '.$feature);
+                        continue;
+                    }
+                    try {
+                        $this->save($feature, [
+                            'primary_model' => $nextModel, 'primary_credential_id' => $nextCredential,
+                            'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
+                            'strategy' => $route?->strategy ?? 'primary_only', 'enabled' => $nextEnabled,
+                        ], $actor, $access);
+                    } catch (ValidationException $e) {
+                        $name = match ($feature) {
+                            'resume_analyze' => 'Resume analysis', 'resume_rewrite' => 'Writing suggestions',
+                            'resume_extract' => 'Resume extraction', default => 'Interview answer review',
+                        };
+                        throw ValidationException::withMessages(['changes' => $name.': '.implode(' ', array_merge(...array_values($e->errors())))]);
+                    }
+                }
+            }, 3);
+        } finally {
+            $this->forget();
         }
     }
 
@@ -227,7 +319,7 @@ final class AiFeatureRouting
             }
             if ($backup && (isset(AiFeatureCatalog::FEATURES[$feature]) || $feature === 'resume_extract') && ! self::price($backupModel)) throw ValidationException::withMessages(['backup_model' => 'The backup model requires an approved price.']);
             $values = ['primary_credential_id' => $primary, 'backup_credential_id' => $backup, 'backup_model' => $backupModel, 'strategy' => $data['strategy']];
-            if (array_key_exists('daily_usd', $data)) $values['daily_usd'] = $data['daily_usd'];
+            if (array_key_exists('daily_usd', $data)) $values['daily_usd'] = AiFeatureCatalog::usesSharedCredits($feature) ? null : $data['daily_usd'];
             if ($feature === 'trend_draft' && $provider === 'gemini') $values['primary_model'] = $model;
             if ($feature === 'resume_extract') {
                 $values['primary_model'] = $model;

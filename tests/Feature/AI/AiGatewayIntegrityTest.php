@@ -191,7 +191,7 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertDatabaseCount('ai_pmp_token_events', 2);
     }
 
-    public function test_pmp_dashboard_and_usage_endpoint_share_gateway_token_balances(): void
+    public function test_pmp_dashboard_and_usage_endpoint_share_credit_balances(): void
     {
         $this->member->update(['onboarding_step' => 3]);
         $receipt = app(AiGateway::class)->submit($this->member, $this->input());
@@ -216,14 +216,16 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame([['kind' => 'question_explanation', 'tokens' => 150]], $usage['activity']);
 
         $usageResponse = $this->actingAs($this->member)->getJson('/exams/pmp/ai-usage')->assertOk()
-            ->assertJsonPath('used', 150)
-            ->assertJsonPath('remaining', 79850);
+            ->assertJsonPath('used', 2)
+            ->assertJsonPath('remaining', 3)
+            ->assertJsonPath('activity.0.credits', 2)
+            ->assertJsonPath('activity.0.tokens', 150);
         $cacheDirectives = array_map('trim', explode(',', (string) $usageResponse->baseResponse->headers->get('Cache-Control')));
         $this->assertContains('private', $cacheDirectives);
         $this->assertContains('no-store', $cacheDirectives);
         $this->withoutVite();
         $this->get('/exams/pmp')->assertOk()->assertInertia(fn ($page) => $page
-            ->where('aiUsage.used', 150)->where('aiUsage.allocated', 80000));
+            ->where('aiUsage.used', 2)->where('aiUsage.allocated', 5));
 
         $this->actingAs(User::factory()->create(['onboarding_step' => 3]))
             ->getJson('/exams/pmp/ai-usage')->assertForbidden();

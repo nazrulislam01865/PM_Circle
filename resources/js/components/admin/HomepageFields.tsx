@@ -1,10 +1,11 @@
+import { imageUploadGuidance, type ImageUploadKind } from '@/components/pm/imageUploadGuidance';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { referencePhotos, type ReferencePhotoKey } from '@/components/home/v2/reference';
 import { homepageDefaultIcon } from '@/components/home/HomeDefaultIcons';
 
-export type EditorField = { key: string; label: string; imageVariant?: 'portrait' | 'icon'; kind?: 'textarea' | 'select' | 'route' | 'lines' | 'image' | 'fixed-icon'; category?: string; choices?: { value: string; label: string }[] };
+export type EditorField = { key: string; label: string; imageVariant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; kind?: 'textarea' | 'select' | 'route' | 'lines' | 'image' | 'fixed-icon'; category?: string; choices?: { value: string; label: string }[] };
 export type EditorOptions = { id: number; title?: string; name?: string }[];
 
 export function ContentField({ id: fieldId, label, value, onChange, type = 'text', choices, error, hint }: {
@@ -68,7 +69,7 @@ export function RepeatableItems({ title, path, rows, fields, onChange, errors, m
             {(!collapsible || expanded === index) && <div className={`pm-admin-field-grid ${layout === 'stacked' ? 'pm-admin-field-stack' : ''}`}>{fields.map(field => field.kind === 'fixed-icon' ? null : field.kind === 'image'
                 ? <div className="pm-admin-field pm-admin-icon-upload-field" key={field.key}>
                     <span className="pm-admin-field-label">{field.label} · {index + 1} (optional)</span>
-                    <HomepageImageUploader onBusyChange={onUploadBusy} variant={field.imageVariant ?? 'icon'} value={String(row[field.key] ?? '')} onChange={value => setItem(index, field.key, value)}
+                    <HomepageImageUploader onBusyChange={onUploadBusy} variant={field.imageVariant ?? 'icon'} imageKind={field.imageKind} value={String(row[field.key] ?? '')} onChange={value => setItem(index, field.key, value)}
                         fallbackImage={row.photo && typeof row.photo === 'string' && row.photo in referencePhotos ? `/images/home/prototype/${referencePhotos[row.photo as ReferencePhotoKey]}` : undefined}
                         fallbackPreview={(() => {
                             const iconField = fields.find(candidate => candidate.kind === 'fixed-icon');
@@ -103,7 +104,7 @@ export function FeaturedSelector({ label, hint, options, selected, onChange, max
     </div>;
 }
 
-export function HomepageImageUploader({ value, onChange, variant = 'portrait', fallbackPreview, fallbackImage, onBusyChange }: { value: string; onChange: (url: string) => void; variant?: 'portrait' | 'icon'; fallbackPreview?: ReactNode; fallbackImage?: string; onBusyChange?: (busy: boolean) => void }) {
+export function HomepageImageUploader({ value, onChange, imageKind, variant = 'portrait', fallbackPreview, fallbackImage, onBusyChange }: { value: string; onChange: (url: string) => void; variant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; fallbackPreview?: ReactNode; fallbackImage?: string; onBusyChange?: (busy: boolean) => void }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -143,7 +144,7 @@ export function HomepageImageUploader({ value, onChange, variant = 'portrait', f
         <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
             onChange={upload} className="pm-admin-file-input" hidden/>
         {value && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy} onClick={() => onChange('')}>{fallbackImage || fallbackPreview ? 'Use default' : 'Remove image'}</button>}
-        {variant === 'icon' && <small className="pm-admin-hint">36 × 36 px display · transparent PNG recommended · max 2 MB</small>}
+        <small className="pm-admin-hint">{imageUploadGuidance[imageKind??(variant==='icon'?'icon':'card')]} · Max 2 MB</small>
         {error && <span role="alert" className="pm-admin-error">{error}</span>}
     </div>;
 }

@@ -116,3 +116,38 @@
 .pm-ai-workspace-feature-actions>.pm-admin-field{grid-column:1/-1;justify-items:end;gap:var(--s1);text-align:right}
 .pm-ai-workspace-feature-actions>.pm-admin-field>.pm-admin-button{width:min(100%,7.75rem)}
 .pm-ai-workspace-feature-actions>.pm-admin-field>small{max-width:100%;overflow-wrap:anywhere}
+
+/* Task-based AI management uses the existing admin typography and controls. */
+.pm-ai-management-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:var(--s3)}
+.pm-ai-management-card{display:flex;align-items:flex-start;gap:var(--s3);min-width:0;padding:var(--s4);text-decoration:none;color:var(--ink)}
+.pm-ai-management-card:hover{border-color:var(--blue);background:var(--blue-soft)}
+.pm-ai-management-card:focus-visible,.pm-ai-management-back:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.pm-ai-management-card-text{display:grid;gap:var(--s1);flex:1;min-width:0}
+.pm-ai-management-card-text strong,.pm-ai-management-steps strong{font-size:var(--text-ui);font-weight:var(--semibold);line-height:var(--line-ui)}
+.pm-ai-management-card-text>span,.pm-ai-management-steps p{font-size:var(--text-sm);line-height:var(--line-sm);color:var(--muted)}
+.pm-ai-management-arrow{flex:none;color:var(--blue);align-self:center}
+.pm-ai-management-steps{display:grid;gap:var(--s3);margin:0;padding:0;list-style:none}
+.pm-ai-management-steps>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--border)}
+.pm-ai-management-steps>li:last-child{border-bottom:0}
+.pm-ai-management-number{display:grid;place-items:center;flex:none;width:2rem;height:2rem;border-radius:var(--radius-pill);background:var(--blue-soft);color:var(--blue);font-weight:var(--semibold)}
+.pm-ai-management-steps p{margin-top:var(--s1)}
+.pm-ai-management-back{justify-self:start;color:var(--blue);font-size:var(--text-sm);font-weight:var(--semibold)}
+.pm-ai-management-details{min-width:0}
+.pm-ai-management-details>summary{cursor:pointer;color:var(--blue);font-weight:var(--semibold);font-size:var(--text-ui)}
+.pm-ai-management-details[open]>summary{margin-bottom:var(--s4)}
+.pm-ai-management-detail-body{display:grid;gap:var(--s4)}
+@media(max-width:40rem){.pm-ai-management-steps>li{grid-template-columns:auto minmax(0,1fr);align-items:start}.pm-ai-management-steps>li>.pm-admin-button{grid-column:2;justify-self:start;white-space:normal}.pm-ai-management-card{padding:var(--s3)}}
+
+/* Basic assistant setup: shared admin inputs, spacing, type and responsive layout. */
+.pm-ai-assistant-form{min-width:0;max-width:100%}
+.pm-ai-assistant-connection{align-items:start;min-width:0}
+.pm-ai-assistant-section-head{border-top:1px solid var(--border);padding-top:var(--s3)}
+.pm-ai-assistant-operation{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--border);cursor:pointer;min-width:0}
+.pm-ai-assistant-operation>span,.pm-ai-assistant-advanced-row>span{display:grid;gap:var(--s1);min-width:0;overflow-wrap:anywhere}
+.pm-ai-assistant-operation input{flex:none}
+.pm-ai-assistant-extraction{display:grid;gap:var(--s3);padding-top:var(--s2)}
+.pm-ai-assistant-actions{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap;border-top:1px solid var(--border);padding-top:var(--s3)}
+.pm-ai-assistant-advanced-row{border-bottom:1px solid var(--border);padding-bottom:var(--s3)}
+.pm-ai-assistant-prompts{display:grid;gap:var(--s3);border:0;padding:0;min-width:0;margin:0}
+.pm-ai-assistant-form a,.pm-ai-assistant-extraction a{color:var(--blue);font-size:var(--text-sm);font-weight:var(--semibold)}
+@media(max-width:45rem){.pm-ai-assistant-connection{grid-template-columns:1fr}.pm-ai-assistant-actions>.pm-admin-editor-actions{margin-left:auto}}

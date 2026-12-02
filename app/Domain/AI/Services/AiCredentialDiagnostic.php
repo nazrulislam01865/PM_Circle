@@ -18,12 +18,12 @@ final class AiCredentialDiagnostic
     public function __construct(private readonly AiDirectUsage $usage) {}
 
     /** A credential-level capability test is not a complete feature or moderation-policy test. */
-    public function run(string $slot, #[\SensitiveParameter] string $secret, array $account): string
+    public function run(string $slot, #[\SensitiveParameter] string $secret, array $account, ?array $target = null): string
     {
         $lock = Cache::lock('pm:ai-credential-diagnostic:'.hash('sha256', $account['ref']), 90);
         if (! $lock->get()) return 'TEST_PENDING';
         try {
-            [$feature, $model] = $this->target($slot, $account['ref']);
+            [$feature, $model] = $target ?? $this->target($slot, $account['ref']);
             $provider = AiRuntimeSettings::SLOTS[$slot]['provider'];
             if (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)
                 || ! $this->compatible($provider, $model)) return 'MODEL_NOT_CONFIGURED';

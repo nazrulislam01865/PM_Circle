@@ -12,6 +12,12 @@ export const choices = (values: (string | number)[], label: (v: string | number)
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
     return <section className="pm-admin-panel pm-career-settings-panel"><div className="pm-feature-panel-heading"><h2>{title}</h2>{action}</div>{children}</section>;
 }
+/** Optional settings stay in the original form and open automatically on validation errors. */
+export function SettingsDisclosure({ title, children, hasError = false }: { title: string; children: ReactNode; hasError?: boolean }) {
+    const ref = useRef<HTMLDetailsElement>(null);
+    useEffect(() => { if (hasError && ref.current) ref.current.open = true; }, [hasError]);
+    return <details ref={ref} className="pm-admin-panel pm-feature-disclosure" onInvalidCapture={() => { if (ref.current) ref.current.open = true; }}><summary>{title}</summary><div className="pm-feature-disclosure-body">{children}</div></details>;
+}
 export function CheckField({ checked, onChange, children }: { checked: boolean; onChange?: (v: boolean) => void; children: ReactNode }) {
     return <label className="pm-admin-check-row pm-career-settings-check"><input type="checkbox" checked={checked} disabled={!onChange} onChange={e => onChange?.(e.target.checked)}/><span>{children}</span></label>;
 }

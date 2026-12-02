@@ -1,7 +1,9 @@
+import { imageUploadGuidance, type ImageUploadKind } from '@/components/pm/imageUploadGuidance';
 import { FileText, UploadCloud, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 type Props = {
+    imageKind?: ImageUploadKind;
     label: string;
     file: File | null;
     accept: string;
@@ -14,7 +16,7 @@ type Props = {
 };
 
 /** A controlled, accessible single-file picker shared by lesson imports and resources. */
-export function CourseFileUpload({ label, file, accept, maxMb, formats, chooseLabel, onChange, disabled = false, error }: Props) {
+export function CourseFileUpload({ imageKind, label, file, accept, maxMb, formats, chooseLabel, onChange, disabled = false, error }: Props) {
     const id = useId();
     const input = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
@@ -49,7 +51,7 @@ export function CourseFileUpload({ label, file, accept, maxMb, formats, chooseLa
                 <strong>Drag and drop a file here</strong>
                 <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={disabled} onClick={() => input.current?.click()}>{chooseLabel}</button>
             </div>}
-            <small id={`${id}-hint`} className="pm-admin-meta">{formats} · Up to {maxMb} MB</small>
+            <small id={`${id}-hint`} className="pm-admin-meta">{formats} · Up to {maxMb} MB{imageKind && ` · ${imageUploadGuidance[imageKind]}`}</small>
         </div>
         {message && <small id={`${id}-error`} className="pm-admin-error" role="alert">{message}</small>}
     </div>;

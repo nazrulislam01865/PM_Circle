@@ -8,7 +8,11 @@ test('all three operations have workspace-managed configuration and existing set
  const ui=read('resources/js/pages/admin/AiWorkspace.tsx');
  for(const code of ['resume_extract','resume_analyze','resume_rewrite']) assert.ok(admin.includes(code));
  for(const field of ['enabled_override','request_daily_limit','output_token_limit','primary_model']) assert.ok(route.includes(field));
- for(const label of ['Feature status','Daily requests per member','Maximum output tokens','AI credits per request']) assert.ok(ui.includes(label));
+ for(const label of ['Feature status','Maximum output tokens']) assert.ok(ui.includes(label));
+ const limits=read('resources/js/components/admin/ai/AiFeatureLimitEditor.tsx');
+ assert.match(limits,/Additional daily requests per member/);
+ assert.match(limits,/Credits per request/);
+ assert.doesNotMatch(ui,/<span>Daily requests per member<\/span>|<span>AI credits per request<\/span>/);
  assert.match(read('app/Domain/AI/Services/ResumeExtractionSettings.php'), /enabled_override \?\? config/);
  assert.doesNotMatch(read('app/Domain/AI/Services/AiWorkspaceCredentials.php'), /Direct resume extraction has no cost ledger/);
 });

@@ -76,9 +76,14 @@ export default function Index({ shell, availableQuestions, activeQuestionCount, 
             setUsageLoading(false);
         }
     };
+    useEffect(() => {
+        const onFocus = () => { if (active === 'ai' || active === 'overview') void refreshUsage(); };
+        window.addEventListener('focus', onFocus);
+        return () => window.removeEventListener('focus', onFocus);
+    }, [active]);
     const openTab = (next: PmpDashboardTab) => {
         setActive(next);
-        if (next === 'ai') void refreshUsage();
+        if (next === 'ai' || next === 'overview') void refreshUsage();
     };
 
     const { startExam, starting, startError, clearStartError } = useExamStart();

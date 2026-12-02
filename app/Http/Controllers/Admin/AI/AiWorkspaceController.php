@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\AI;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
+use App\Domain\AI\Services\AiGuidedConnection;
 use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Services\ResumeExtractionSettings;
 use App\Domain\AI\Services\AiWorkspaceCredentials;
@@ -18,17 +19,28 @@ use Inertia\Inertia;
 
 final class AiWorkspaceController extends Controller
 {
-    public const PAGES = ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage', 'health', 'audit', 'course-assistant'];
+    public const PAGES = ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage', 'health', 'audit', 'course-assistant', 'resume-assistant', 'interview-assistant', 'connections', 'assistants', 'limits', 'advanced'];
+
+    private const FEATURE_SETTINGS = [
+        'resume-assistant' => ['resume_analyze', 'resume_rewrite', 'resume_extract'],
+        'interview-assistant' => ['interview_answer_review'],
+    ];
 
     public function index(Request $request, string $section, AiAdminAccess $access, AiWorkspaceCredentials $credentials, AiRuntimeSettings $runtime)
     {
         $access->authorize($request->user(), 'ai.view_workspace');
         abort_unless(in_array($section, self::PAGES, true), 404);
         if ($section === 'course-assistant') return redirect()->route('admin.ai.course-assistant-settings.index');
+        // Navigation hubs only need the section name; no AI registry or usage queries.
+        if (in_array($section, ['connections', 'assistants', 'limits', 'advanced'], true)) {
+            return Inertia::render('admin/AiManagementHub', ['section' => $section]);
+        }
+        $featureSettings = self::FEATURE_SETTINGS[$section] ?? null;
         $data = ['section' => $section, 'initialProvider' => 'all'];
         $target = $request->query('slot');
+        if ($section === 'overview' || $featureSettings !== null) $data['gatewayEnabled'] = (bool) config('pm-ai.enabled');
         if ($section === 'keys' && is_string($target) && array_key_exists($target, AiRuntimeSettings::SLOTS)) $data['initialSlot'] = $target;
-        if (in_array($section, ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage'], true)) {
+        if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage'], true)) {
             $data['providerProfiles'] = app(AiWorkspaceProviders::class)->rows();
             $filter = $request->query('provider');
             if (is_string($filter)) {
@@ -36,14 +48,22 @@ final class AiWorkspaceController extends Controller
                 if ($profile) $data['initialProvider'] = $section === 'models' ? $profile['adapter'] : (string) $profile['id'];
             }
         }
-        if (in_array($section, ['overview', 'providers', 'keys', 'features', 'health', 'budget', 'usage'], true)) {
-            $data['credentials'] = $credentials->rows($data['providerProfiles'] ?? null);
+        if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'features', 'health', 'budget', 'usage'], true)) {
+            $slots = match ($section) {
+                'resume-assistant' => ['api_key', 'resume_extract_api_key'],
+                'interview-assistant' => ['api_key'],
+                default => null,
+            };
+            $data['credentials'] = $credentials->rows($data['providerProfiles'] ?? null, $slots);
             if (in_array($section, ['overview', 'keys', 'budget', 'usage'], true)) $data['credentials'] = $this->credentialUsage($data['credentials']);
         }
-        if (in_array($section, ['overview', 'features', 'budget'], true)) {
-            $data['features'] = $this->features();
+        if ($featureSettings !== null || in_array($section, ['overview', 'features', 'budget'], true)) {
+            $data['features'] = $this->features($featureSettings);
         }
-        if (in_array($section, ['providers', 'models', 'features'], true)) {
+        if (in_array($section, ['keys', 'overview'], true)) {
+            $data['guidedConnection'] = app(AiGuidedConnection::class)->options();
+        }
+        if ($featureSettings !== null || in_array($section, ['providers', 'models', 'features', 'keys', 'overview'], true)) {
             $data['models'] = $this->models();
             if ($section === 'models') $data['canPrices'] = $access->allows($request->user(), 'ai.manage_prices');
         }
@@ -51,7 +71,7 @@ final class AiWorkspaceController extends Controller
             $data['usage'] = $this->usage();
             if ($section !== 'usage') $data['budgets'] = $this->budgets($runtime, $data['usage']);
         }
-        if (in_array($section, ['overview', 'keys', 'features', 'budget'], true)) {
+        if ($featureSettings !== null || in_array($section, ['overview', 'keys', 'features', 'budget'], true)) {
             $data['canBudget'] = $access->allows($request->user(), 'ai.manage_quotas');
         }
         if ($section === 'audit') {
@@ -73,20 +93,21 @@ final class AiWorkspaceController extends Controller
         return Inertia::render('admin/AiWorkspace', $data);
     }
 
-    private function features(?string $only = null): array
+    private function features(?array $only = null): array
     {
-        $rows = DB::table('ai_features')->when($only, fn ($query) => $query->where('code', $only))->get(['code', 'enabled', 'model', 'daily_limit', 'max_output_tokens', 'credit_tariff', 'min_plan'])->keyBy('code');
+        $rows = DB::table('ai_features')->when($only !== null, fn ($query) => $query->whereIn('code', $only))->get(['code', 'enabled', 'model', 'daily_limit', 'max_output_tokens', 'credit_tariff', 'min_plan'])->keyBy('code');
         $trends = $only === null ? app(CareerTrendSettings::class)->get()['ai_provider'] : null;
         $dailySettings = $only === null ? app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get() : null;
         $result = [];
         foreach (AiFeatureCatalog::FEATURES as $code => $definition) {
-            if ($only !== null && $code !== $only) continue;
+            if ($only !== null && ! in_array($code, $only, true)) continue;
             $row = $rows->get($code);
             $daily = in_array($code, ['scenario_generate', 'daily_challenge_review'], true);
             $slot = $daily ? 'daily_challenge_api_key' : ($code === 'trend_draft' && $trends === 'gemini' ? 'gemini_api_key' : 'api_key');
-            $href = $daily ? '/admin/ai/daily-challenge' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/career-trends' : '/admin/ai/usage-management'));
+            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/career-trends' : '/admin/ai/usage-management'));
             if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
-            if ($code === 'interview_answer_review') $href = '/admin/interview-preparation?tab=settings';
+            if (in_array($code, self::FEATURE_SETTINGS['resume-assistant'], true)) $href = '/admin/ai/workspace/resume-assistant';
+            if ($code === 'interview_answer_review') $href = '/admin/ai/workspace/interview-assistant';
             $result[] = ['code' => $code, 'name' => match ($code) {
                 'scenario_generate' => 'Daily Challenge Generation', 'daily_challenge_review' => 'Daily Challenge Review',
                 AiFeatureCatalog::LESSON_ASSISTANT => 'Course AI Assistant',
@@ -97,24 +118,24 @@ final class AiWorkspaceController extends Controller
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
                 'model' => $slot === 'gemini_api_key' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model('gemini', $row?->model) : $row?->model,
                 'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
-                'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : $row?->daily_limit, 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'min_plan' => $row?->min_plan, 'href' => $href];
+                'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : (AiFeatureCatalog::usesSharedCredits($code) ? null : $row?->daily_limit), 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'min_plan' => $row?->min_plan, 'href' => $href];
         }
-        if ($only === null) {
+        if ($only === null || in_array('resume_extract', $only, true)) {
             $resumeSettings = app(ResumeExtractionSettings::class);
             $result[] = ['code' => 'resume_extract', 'name' => 'AI Resume Assistant · Extraction', 'category' => 'Interactive', 'slot' => 'resume_extract_api_key',
-            'model' => $resumeSettings->model(), 'enabled' => $resumeSettings->enabled(),
-            'daily_limit' => $resumeSettings->dailyLimit(), 'output_token_limit' => $resumeSettings->outputLimit(), 'credit_tariff' => null, 'href' => null];
+            'model' => $resumeSettings->model(), 'configured_enabled' => $resumeSettings->configuredEnabled(), 'enabled' => $resumeSettings->enabled(),
+            'daily_limit' => $resumeSettings->dailyLimit(), 'output_token_limit' => $resumeSettings->outputLimit(), 'credit_tariff' => null, 'href' => '/admin/ai/workspace/resume-assistant'];
         }
-        $routes = DB::table('ai_workspace_feature_routes')->when($only, fn ($query) => $query->where('feature_code', $only))->get()->keyBy('feature_code');
+        $routes = DB::table('ai_workspace_feature_routes')->when($only !== null, fn ($query) => $query->whereIn('feature_code', $only))->get()->keyBy('feature_code');
         return array_map(function ($feature) use ($routes) {
             $route = $routes->get($feature['code']);
-            return [...$feature, 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'daily_usd' => $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
+            return [...$feature, 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($feature['code']), 'daily_usd' => AiFeatureCatalog::usesSharedCredits($feature['code']) || $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
         }, $result);
     }
 
     private function models(): array
     {
-        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')])));
+        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model'), config('pm-ai.daily_cover_model')])));
         $registry = DB::table('ai_workspace_models')->orderBy('code')->get(['id', 'code', 'name', 'enabled', 'availability', 'capability'])->keyBy('code');
         $models = array_values(array_unique([...$environment, ...$registry->keys()->all()]));
         $prices = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())
@@ -127,7 +148,7 @@ final class AiWorkspaceController extends Controller
             $enabled = $fixed || (bool) $row?->enabled;
             return ['id' => $row?->id, 'code' => $model, 'name' => $row?->name ?? $model,
                 'provider' => str_starts_with($model, 'gemini-') ? 'gemini' : (str_starts_with($model, 'claude-') ? 'anthropic' : 'openai'),
-                'capability' => $row?->capability ?? ($model === 'omni-moderation-latest' ? 'Moderation' : 'Text generation'),
+                'capability' => $row?->capability ?? ($model === config('pm-ai.daily_cover_model') ? 'Image generation' : ($model === 'omni-moderation-latest' ? 'Moderation' : 'Text generation')),
                 'enabled' => $enabled, 'fixed' => $fixed, 'price' => $priced->get($model),
                 'status' => $fixed ? 'Active' : ($row?->availability ?? 'Disabled')];
         }, $models);
@@ -218,7 +239,7 @@ final class AiWorkspaceController extends Controller
         })->all();
         foreach (DB::table('ai_workspace_feature_routes')->whereIn('feature_code', AiFeatureRouting::codes())->get(['feature_code','daily_usd']) as $route) {
             $row = $buckets->get('feature:'.$route->feature_code);
-            $result['feature:'.$route->feature_code] = ['label' => $route->feature_code, 'limit' => $route->daily_usd === null ? null : (float) $route->daily_usd, 'spent' => (float) ($row?->spent_usd ?? 0), 'reserved' => (float) ($row?->reserved_usd ?? 0)];
+            $result['feature:'.$route->feature_code] = ['label' => $route->feature_code, 'limit' => AiFeatureCatalog::usesSharedCredits($route->feature_code) || $route->daily_usd === null ? null : (float) $route->daily_usd, 'spent' => (float) ($row?->spent_usd ?? 0), 'reserved' => (float) ($row?->reserved_usd ?? 0)];
         }
         return $result;
     }
@@ -301,18 +322,40 @@ final class AiWorkspaceController extends Controller
             'primary_credential_id' => DB::table('ai_workspace_feature_routes')->where('feature_code', $feature)->value('primary_credential_id')];
     }
 
+    /** Save a module's basic settings together; advanced routing and quotas stay untouched. */
+    public function saveAssistantSettings(Request $request, string $section, AiAdminAccess $access, AiFeatureRouting $routing)
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        $codes = self::FEATURE_SETTINGS[$section] ?? [];
+        abort_unless($codes, 404);
+        $data = $request->validate([
+            'changes' => ['required', 'array', 'list', 'min:1', 'max:'.count($codes)],
+            'changes.*' => ['required', 'array:code,expected_model,expected_credential_id,expected_enabled,primary_model,primary_credential_id,enabled'],
+            'changes.*.code' => ['required', 'distinct', Rule::in($codes)],
+            'changes.*.expected_model' => ['present', 'nullable', 'string', 'max:80'],
+            'changes.*.expected_credential_id' => ['present', 'nullable', 'integer', 'min:1'],
+            'changes.*.expected_enabled' => ['required', 'boolean'],
+            'changes.*.primary_model' => ['sometimes', 'required', 'string', 'max:80'],
+            'changes.*.primary_credential_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'changes.*.enabled' => ['sometimes', 'boolean'],
+        ]);
+        $routing->saveAssistantBasics($data['changes'], $request->user()->id, $access);
+
+        return response()->json(['message' => 'Assistant settings saved.']);
+    }
+
     public function saveFeatureRoute(Request $request, string $feature, AiAdminAccess $access, AiFeatureRouting $routing)
     {
         $access->authorize($request->user(), 'ai.manage_features');
         abort_unless(in_array($feature, AiFeatureRouting::codes(), true), 404);
-        $data = $request->validate(['primary_model' => ['required','string','max:80'], 'primary_credential_id' => ['nullable','integer','min:1'], 'backup_credential_id' => ['nullable','integer','min:1'], 'backup_model' => ['nullable','string','max:80'], 'strategy' => ['required',Rule::in(['primary_only','priority_failover'])], 'daily_usd' => ['sometimes','nullable','numeric','min:0','max:100000']]);
+        $data = $request->validate(['primary_model' => ['required','string','max:80'], 'primary_credential_id' => ['nullable','integer','min:1'], 'backup_credential_id' => ['nullable','integer','min:1'], 'backup_model' => ['nullable','string','max:80'], 'strategy' => ['required',Rule::in(['primary_only','priority_failover'])], 'daily_usd' => AiFeatureCatalog::usesSharedCredits($feature) ? ['prohibited'] : ['sometimes','nullable','numeric','min:0','max:100000']]);
         if (array_key_exists('daily_usd', $data)) $access->authorize($request->user(), 'ai.manage_quotas');
         if (isset(AiFeatureCatalog::FEATURES[$feature])) $data += $request->validate(['enabled' => ['sometimes', 'boolean']]);
         if ($feature === 'resume_extract' || (isset(AiFeatureCatalog::FEATURES[$feature]) && ! in_array($feature, ['scenario_generate','daily_challenge_review','trend_draft'], true))) {
             $extract = $feature === 'resume_extract';
             $data += $request->validate([
                 'enabled' => ['sometimes', 'boolean'],
-                'request_daily_limit' => ['sometimes', ...($extract ? ['required','integer','between:1,20'] : ['nullable','integer','between:0,10000'])],
+                'request_daily_limit' => $extract ? ['sometimes','required','integer','between:1,20'] : ['prohibited'],
                 'output_token_limit' => ['sometimes', 'required', 'integer', $extract ? 'between:2000,10000' : 'between:50,5000'],
                 'credit_tariff' => $extract ? ['prohibited'] : ['sometimes','required','integer','between:0,100000'],
             ]);
@@ -335,6 +378,34 @@ final class AiWorkspaceController extends Controller
         ]);
         $providers->save($data, $id, $request->user()->id, $access);
         return response()->json(['message' => 'Provider saved.']);
+    }
+
+    public function prepareGuidedConnection(Request $request, AiAdminAccess $access, AiGuidedConnection $setup)
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        abort_unless($request->expectsJson(), 406);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'provider_id' => ['required', 'integer', 'min:1'],
+            'secret' => ['required', 'string', 'min:12', 'max:512', 'regex:/^[!-~]+$/D'],
+            'modules' => ['required', 'array', 'list', 'min:1', 'max:6'],
+            'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(AiGuidedConnection::MODULES))],
+            'fallback_model' => ['nullable', 'string', 'max:80'],
+        ]);
+        return response()->json($setup->prepare($data, $request->user()->id));
+    }
+
+    public function testGuidedConnection(Request $request, string $token, int $step, AiAdminAccess $access, AiGuidedConnection $setup)
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        return response()->json($setup->verify($token, $step, $request->user()->id));
+    }
+
+    public function finishGuidedConnection(Request $request, string $token, AiAdminAccess $access, AiGuidedConnection $setup)
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        $setup->finish($token, $request->user()->id);
+        return response()->json(['message' => 'Connection verified and assigned to the selected AI features. Feature enablement and other connections are unchanged.']);
     }
 
     public function saveKey(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials, ?int $id = null)
@@ -397,6 +468,14 @@ final class AiWorkspaceController extends Controller
         $data = $request->validate(['secret' => ['required','string','min:12','max:512','regex:/^[!-~]+$/D']]);
         $credentials->rotate($id, $data['secret'], $request->user()->id, $access);
         return response()->json(['message' => 'Credential rotated.']);
+    }
+
+    public function testAndActivateKey(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
+    {
+        $access->authorize($request->user(), 'ai.manage_features');
+        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::SLOTS))], 'id' => ['required', 'integer', 'min:1']]);
+        $credentials->testAndActivate($data['slot'], (int) $data['id'], $request->user()->id, $access);
+        return response()->json(['message' => 'Connection verified and activated. Explicit feature assignments are unchanged.']);
     }
 
     public function activateKey(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)

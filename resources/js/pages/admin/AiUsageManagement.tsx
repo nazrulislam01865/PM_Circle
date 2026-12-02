@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Coins, Gauge, Plus, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react';
+import { AiFeatureLimitEditor, type FeatureLimit } from '@/components/admin/ai/AiFeatureLimitEditor';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { AiFeatureSelect, AiMonthlyCreditEditor, AiPlanPolicyEditor, type AiPolicy, type AiAllowance, type AiHardLimits, type FeatureScope, type PlanCode } from '@/components/admin/ai/AiAllocationEditors';
 
@@ -30,6 +31,7 @@ type Props = {
     capabilities: Permission;
     configuration: { enabled: boolean; hard_limits: AiHardLimits; subscription_grants_enabled: boolean; complimentary_grants_enabled: boolean; purchases_enabled: boolean };
     totals: { total_requests: number; input_tokens: number; output_tokens: number; member_credits: number; cost_usd: number | string };
+    featureLimits: FeatureLimit[];
     byFeature: FeatureUsage[]; policies: Policy[]; overrides: Override[]; allowances: Allowance[]; audit: Audit[];
 };
 type Tab = 'overview' | 'plans' | 'members' | 'reports';
@@ -72,7 +74,7 @@ function UsageMeter({ title, used, pending, limit }: { title: string; used: numb
     </div>;
 }
 
-export default function AiUsageManagement({ capabilities, configuration, totals, byFeature, policies, overrides, allowances, audit }: Props) {
+export default function AiUsageManagement({ capabilities, configuration, totals, byFeature, policies, overrides, allowances, audit, featureLimits = [] }: Props) {
     const [tab, setTab] = useState<Tab>(capabilities.credits || capabilities.quotas ? 'plans' : 'overview');
     const [busy, setBusy] = useState<string | null>(null);
     const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -86,7 +88,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
     const [resolution, setResolution] = useState({ uuid: '', reason: '', confirmed: false });
     const [revokeReasons, setRevokeReasons] = useState<Record<number, string>>({});
 
-    const refresh = () => router.reload({ only: ['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit'] });
+    const refresh = () => router.reload({ only: ['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit', 'featureLimits'] });
     async function act<T>(key: string, action: () => Promise<T>, success: string, after?: () => Promise<void> | void) {
         if (busy) return;
         setBusy(key);
@@ -209,8 +211,9 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                 <AiPlanPolicyEditor plan="free" policies={policies} limits={configuration.hard_limits} busy={busy !== null}
                     onSave={(code: PlanCode, data: Record<string, unknown>) => act(`policy-${code}`, () => api('/admin/ai/chat-limits/policies', { method: 'POST', data }), 'Free plan reply limits saved.')}/>
             </details>}
-            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Related AI controls</h2><p>Manage credit prices, feature charges and budgets in the existing admin screens.</p></div>
-                <div className="pm-ai-admin-related"><Link className="pm-admin-button" href="/admin/ai/refill-packages">Refill packages</Link><Link className="pm-admin-button" href="/admin/ai/workspace/features">Feature charges & settings</Link><Link className="pm-admin-button" href="/admin/ai/workspace/budget">Provider budgets</Link></div>
+            {capabilities.quotas && <AiFeatureLimitEditor rows={featureLimits} busy={busy !== null} onSave={(code, data) => act(`feature-limits-${code}`, () => api(`/admin/ai/usage-management/feature-limits/${code}`, { method: 'PUT', data }), 'AI usage limits saved.')}/>}
+            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Related AI controls</h2><p>Manage refill packages and global provider spending limits.</p></div>
+                <div className="pm-ai-admin-related"><Link className="pm-admin-button" href="/admin/ai/refill-packages">Refill packages</Link><Link className="pm-admin-button" href="/admin/ai/workspace/budget">Provider budgets</Link></div>
             </section>
         </>}
         {tab === 'members' && <>

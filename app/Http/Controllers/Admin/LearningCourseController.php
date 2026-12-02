@@ -77,7 +77,7 @@ final class LearningCourseController extends Controller
     public function edit(Request $request, LearningCourse $course): Response
     {
         return Inertia::render('admin/LearningCourseEditor', [
-            'lessonContent' => fn () => $request->has('tab') ? $this->editorContentData($request, $course) : null,
+            'lessonContent' => fn () => ($request->has('tab') || $request->query('editor_section') === 'course-resources') ? $this->editorContentData($request, $course) : null,
             'editorSection' => $request->query('editor_section'),
             'dropdowns' => fn () => CourseMasterData::options([
                 'course_category' => $course->category,
@@ -130,7 +130,7 @@ final class LearningCourseController extends Controller
             abort(404);
         }
         $query->when($lessonFilter, fn ($q) => $q->where('lesson_uid', $lessonFilter));
-        $tab = $filters['tab'] ?? 'questions';
+        $tab = $filters['tab'] ?? ($request->query('editor_section') === 'course-resources' ? 'resources' : 'questions');
         $empty = ['data' => [], 'links' => [], 'total' => 0, 'from' => null, 'to' => null];
         $questions = $tab === 'questions' ? $query->orderBy('id', $lessonFilter ? 'asc' : 'desc')->paginate(15, [
             'id', 'code', 'section_title', 'topic_title', 'kind', 'difficulty', 'prompt',
@@ -217,7 +217,7 @@ final class LearningCourseController extends Controller
             Storage::disk('public')->delete($previousCover);
         }
 
-        return redirect()->route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => in_array($request->query('editor_section'), ['course-info', 'course-details', 'course-objectives', 'course-outline', 'course-lessons', 'course-provider', 'course-faq', 'course-practice_examples', 'course-practice-settings', 'course-publication'], true) ? $request->query('editor_section') : 'course-info'])->with('status', 'Course updated successfully.');
+        return redirect()->route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => in_array($request->query('editor_section'), ['course-info', 'course-details', 'course-objectives', 'course-outline', 'course-lessons', 'course-resources', 'course-provider', 'course-faq', 'course-practice_examples', 'course-practice-settings', 'course-publication'], true) ? $request->query('editor_section') : 'course-info'])->with('status', 'Course updated successfully.');
     }
 
     private function ensureContentReferences(LearningCourse $course, array $data): void

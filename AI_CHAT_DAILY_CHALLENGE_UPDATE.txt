@@ -1,0 +1,18 @@
+PMWaypoint - AI chat and Daily Challenge update
+
+Apply the changed-files archive to the project root, preserving paths. It is sufficient for the exact uploaded source baseline. The full source archive is also provided. Preserve your existing .env, database and storage. Do not replace production storage with an archive.
+
+Build and verify (Node >=22.18 on the 22.x line, PHP 8.4 recommended):
+  npm ci
+  npm run types:check
+  npm run build
+  php artisan optimize:clear
+  php artisan test --filter=EngagementImplementationTest
+  php artisan test --filter=ScenarioDiscussionReplyTest
+  php artisan community:backfill-engagement-stats --verify
+
+Do not run migrations or alter feature flags for this change. The verify command is read-only; if the project uses engagement projections and reports existing mismatches, follow the existing gated backfill procedure before re-enabling projection reads/writes. A failing verify in an installation that has not enabled or populated projections is not itself a new regression.
+
+Verification in the editing environment: PHP lint for six changed PHP files, TSX syntax transpile for four components, Chromium isolated source-CSS layout checks at 320, 480, 768 and 1200 px, 27/28 targeted Node static tests passing (one pre-existing provider moderation regex mismatch, unchanged provider and assertion). npm ci --offline failed due to an uncached dependency; full typecheck/build and Laravel feature tests could not be run (no vendor dependencies). No generated build included: run the build locally or on your deployment builder. No live deployment or API calls performed.
+
+The production labels, existing course suggestions, credit disclosure and PMP controls are preserved, rather than adding prototype demo-only sample replies. The supplied log specifically identifies community post counter drift, not a confirmed scenario endpoint exception. The scenario path is hardened and tested via new feature test source; verify it against your running database.

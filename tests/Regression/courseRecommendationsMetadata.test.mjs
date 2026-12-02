@@ -18,7 +18,7 @@ test('course metadata is independently editable and rendered without empty secti
         assert.ok(mapper.includes(`'${field}'=>`));
     }
     assert.match(detail, /filter\(\(\[, value\]\) => value\?\.trim\(\)\)/);
-    assert.match(request, /'summary' => \['required', 'string', 'max:500'\]/);
+    assert.match(request, /'summary' => \['required', 'string', 'max:5000'\]/);
 });
 test('recommendation state and count are fetched from the existing detail query', () => {
     const query = read('app/Domain/Learning/Queries/DemoCourseCatalog.php');

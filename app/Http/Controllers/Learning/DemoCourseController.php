@@ -91,6 +91,7 @@ final class DemoCourseController extends Controller
                     'hasPracticeScenario' => ! empty($lesson['practice_scenario']['question']) && ! empty($lesson['practice_scenario']['answer']),
                     // Server-side gate: no lesson body leaks before enrollment or after a downgrade.
                     'body' => $joined && $enrolled && $eligible ? $lesson['body'] : null,
+                    'reading_formatted' => (bool) ($lesson['reading_formatted'] ?? false),
                 ])->all(),
             ],
             'isMember' => (bool) $joined,

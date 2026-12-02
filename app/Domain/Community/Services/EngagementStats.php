@@ -2,6 +2,7 @@
 
 namespace App\Domain\Community\Services;
 
+use App\Domain\Community\Exceptions\EngagementProjectionMismatch;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
@@ -97,7 +98,7 @@ final class EngagementStats
             $updates[$name] = DB::raw($name.($delta > 0 ? ' + ' : ' - ').abs($delta));
             if ($delta < 0) $query->where($name, '>=', -$delta);
         }
-        if ($query->update($updates) !== 1) throw new RuntimeException('Missing or inconsistent engagement projection: '.$table);
+        if ($query->update($updates) !== 1) throw new EngagementProjectionMismatch('Missing or inconsistent engagement projection: '.$table);
     }
 
     public static function lockMember(int $userId): void

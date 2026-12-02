@@ -31,13 +31,15 @@ final class ProfileFieldPrivacy
         return $keys;
     }
 
-    /** Both account and profile editors accept the same complete, allowlisted map. */
-    public static function validationRules(): array
+    /** The privacy tab accepts a complete map; inline edits accept allowlisted changes only. */
+    public static function validationRules(bool $partial = false): array
     {
         $keys = self::keys();
-        $rules = ['field_visibility' => ['sometimes', 'required', 'array:'.implode(',', $keys), 'size:'.count($keys)]];
+        $rules = ['field_visibility' => ['sometimes', 'required', 'array:'.implode(',', $keys), $partial ? 'min:1' : 'size:'.count($keys)]];
         foreach ($keys as $key) {
-            $rules['field_visibility.'.$key] = ['required_with:field_visibility', Rule::in(['public', 'community', 'private'])];
+            $rules['field_visibility.'.$key] = $partial
+                ? ['sometimes', 'required', Rule::in(['public', 'community', 'private'])]
+                : ['required_with:field_visibility', Rule::in(['public', 'community', 'private'])];
         }
 
         return $rules;

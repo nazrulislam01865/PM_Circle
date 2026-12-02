@@ -50,7 +50,7 @@ export default function PmpPublicPage({ content, version, selectedSection = 'her
     function image(path: string, label: string, variant: 'portrait' | 'icon' = 'icon') {
         return <div className="pm-admin-field pm-pmp-admin-image" key={path}>
             {label && <span className="pm-admin-field-label">{label}</span>}
-            <HomepageImageUploader variant={variant} value={String(get(path) ?? '')} onChange={value => edit(path, value)}/>
+            <HomepageImageUploader imageKind={variant==='icon'?'icon':'hero'} variant={variant} value={String(get(path) ?? '')} onChange={value => edit(path, value)}/>
             {errors[`content.${path}`] && <span role="alert" className="pm-admin-error">{errors[`content.${path}`]}</span>}
         </div>;
     }

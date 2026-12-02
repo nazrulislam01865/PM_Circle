@@ -189,7 +189,7 @@ final class LearningCourseContentController extends Controller
         if (! collect($course->outline ?? [])->contains('title', $data['section_title'])) {
             throw ValidationException::withMessages(['section_title' => 'The curriculum changed. Reload and select a section.']);
         }
-        if ($data['lesson_uid'] && ! collect($course->lessons ?? [])->contains(fn ($lesson) => ($lesson['uid'] ?? null) === $data['lesson_uid'] && (empty($lesson['section_title']) || $lesson['section_title'] === $data['section_title']))) {
+        if (empty($data['lesson_uid']) || ! collect($course->lessons ?? [])->contains(fn ($lesson) => ($lesson['uid'] ?? null) === $data['lesson_uid'] && ($lesson['section_title'] ?? null) === $data['section_title'])) {
             throw ValidationException::withMessages(['lesson_uid' => 'The lesson changed. Reload and select a lesson.']);
         }
     }

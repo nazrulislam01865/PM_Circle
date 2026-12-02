@@ -1,0 +1,45 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { AdminChoice } from '@/components/admin/AdminChoice';
+
+export type FeatureLimit = { code: string; credits: number | null; daily_limit: number | null; daily_usd: string | number | null; editable_member_limits: boolean; shared_credit_wallet: boolean };
+const labels: Record<string, string> = {
+    lesson_ai_assistant: 'Course AI Assistant', ask_ai: 'Ask AI', pmp_explain: 'PMP question explanations', pmp_followup: 'PMP follow-up tutoring',
+    resume_analyze: 'Résumé analysis', resume_rewrite: 'Résumé writing suggestions', resume_extract: 'Résumé extraction',
+    interview_answer_review: 'Interview answer review', daily_challenge_review: 'Daily Challenge answer review', scenario_generate: 'Daily Challenge generation',
+    trend_draft: 'Career Trends generation', scenario_review: 'Scenario review', scenario_comment_review: 'Scenario comment review',
+};
+const values = (row: FeatureLimit) => ({ credit_tariff: String(row.credits ?? ''), request_daily_limit: String(row.daily_limit ?? ''), daily_usd: String(row.daily_usd ?? '') });
+
+function FeatureForm({ row, busy, onSave }: {row: FeatureLimit; busy: boolean; onSave: (code: string, data: Record<string, number | null>) => Promise<void>}) {
+    const initial = values(row);
+    const [fields, setFields] = useState(initial);
+    useEffect(() => {setFields(values(row));}, [row.code, row.credits, row.daily_limit, row.daily_usd]);
+    const dirty = Object.keys(initial).some(key => fields[key as keyof typeof fields] !== initial[key as keyof typeof fields]);
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (busy || !dirty) return;
+        const data: Record<string, number | null> = {};
+        if (row.editable_member_limits && row.credits !== null && fields.credit_tariff !== initial.credit_tariff) data.credit_tariff = Number(fields.credit_tariff);
+        if (row.code === 'resume_extract' && fields.request_daily_limit !== initial.request_daily_limit) data.request_daily_limit = fields.request_daily_limit === '' ? null : Number(fields.request_daily_limit);
+        if (!row.shared_credit_wallet && fields.daily_usd !== initial.daily_usd) data.daily_usd = fields.daily_usd === '' ? null : Number(fields.daily_usd);
+        void onSave(row.code, data);
+    };
+    return <form className="pm-ai-admin-section" onSubmit={submit}>
+        <div className={row.shared_credit_wallet ? "pm-admin-field-grid pm-admin-field-stack" : "pm-admin-field-grid"}>
+            {row.editable_member_limits && row.credits !== null ? <label className="pm-admin-field"><span>{row.code === 'resume_rewrite' ? 'Credits per 1,000 generation tokens' : 'Credits per request'}</span><input required type="number" min={0} max={100000} value={fields.credit_tariff} disabled={busy} onChange={e=>setFields(old=>({...old,credit_tariff:e.target.value}))}/><small className="pm-admin-hint">{row.code === 'resume_rewrite' ? 'Actual generation usage is charged; unused reserved credits are released.' : 'Deducted from the same member wallet, not a separate allocation.'}</small></label> : <div className="pm-admin-field"><span>Member credit charge</span><strong>{row.credits ?? 0} credits</strong><small className="pm-admin-hint">Existing service policy; not adjustable here.</small></div>}
+            {row.shared_credit_wallet ? null : row.code === 'resume_extract' ? <label className="pm-admin-field"><span>Daily extraction requests per member</span><input type="number" min={1} max={20} required value={fields.request_daily_limit} disabled={busy} onChange={e=>setFields(old=>({...old,request_daily_limit:e.target.value}))}/><small className="pm-admin-hint">Private extraction has a mandatory safety limit.</small></label> : <div className="pm-admin-field"><span>Daily member limit</span><small className="pm-admin-hint">{row.code==='daily_challenge_review'?'Free review limit is managed in Daily Challenge settings.':'Editorial operation; not a member allocation.'}</small></div>}
+            {!row.shared_credit_wallet && <label className="pm-admin-field"><span>Additional daily provider budget (USD)</span><input type="number" min={0} max={100000} step="0.000001" placeholder="Use global budget only" value={fields.daily_usd} disabled={busy} onChange={e=>setFields(old=>({...old,daily_usd:e.target.value}))}/><small className="pm-admin-hint">Blank means no extra feature spending cap; global and credential safeguards still apply.</small></label>}
+        </div>
+        <div className="pm-ai-admin-form-footer"><button type="button" className="pm-admin-button" disabled={busy||!dirty} onClick={()=>setFields(initial)}>Cancel</button><button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy||!dirty}>{busy?'Saving…':'Save usage limits'}</button></div>
+    </form>;
+}
+
+export function AiFeatureLimitEditor({ rows, busy, onSave }: {rows: FeatureLimit[]; busy: boolean; onSave: (code: string, data: Record<string, number | null>) => Promise<void>}) {
+    const [selected, setSelected] = useState(rows[0]?.code ?? '');
+    const row = rows.find(item=>item.code===selected);
+    return <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section" id="feature-limits">
+        <summary>Advanced usage limits &amp; credit charges</summary>
+        <p className="pm-admin-hint">Paid member operations use the shared credit allocation. Only their credit charge is configurable here. Free reviews, editorial operations and private extraction retain their separate safeguards.</p>
+        {rows.length ? <><AdminChoice id="central-ai-feature-limit" label="AI operation" value={selected} options={rows.map(item=>({value:item.code,label:labels[item.code]??item.code}))} onChange={setSelected} disabled={busy}/>{row && <FeatureForm key={row.code} row={row} busy={busy} onSave={onSave}/>}</> : <p>No AI operations are configured.</p>}
+    </details>;
+}

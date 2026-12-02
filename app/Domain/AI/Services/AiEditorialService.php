@@ -183,6 +183,13 @@ final class AiEditorialService
             }
             $version = (int) DB::table('ai_editorial_draft_versions')->where('draft_id', $id)
                 ->max('version') + 1;
+            $resetCover = [];
+            if ($draft->feature === 'scenario_generate' && $draft->payload_encrypted) {
+                $prior = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+                $changedCoverContext = ($prior['title'] ?? null) !== $validated['title'] || ($prior['focus'] ?? null) !== $validated['focus'] || ($prior['situation'] ?? null) !== $validated['situation'];
+                if ($changedCoverContext && in_array($draft->cover_status, ['running', 'unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS', 409);
+                if ($changedCoverContext) $resetCover = ['cover_image_path' => null, 'cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null];
+            }
             $encrypted = Crypt::encryptString(json_encode($validated, JSON_THROW_ON_ERROR));
             DB::table('ai_editorial_draft_versions')->insert([
                 'draft_id' => $id, 'version' => $version,
@@ -190,7 +197,7 @@ final class AiEditorialService
                 'reason' => $reason, 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
-                'payload_encrypted' => $encrypted, 'reviewed_by' => null,
+                ...$resetCover, 'payload_encrypted' => $encrypted, 'reviewed_by' => null,
                 'status' => 'pending_review', 'updated_at' => now(),
             ]);
             $this->access->audit($actor->id, 'editorial.edit', 'ai_editorial_drafts',
@@ -325,6 +332,7 @@ final class AiEditorialService
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
             }
+            if (config('pm-ai.daily_cover_enabled') && $draft->cover_status !== 'ready') return null;
             $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),
@@ -357,6 +365,12 @@ final class AiEditorialService
         }
         $slot = str_starts_with($draft->slot_key, 'daily-scenario:')
             ? substr($draft->slot_key, strlen('daily-scenario:')) : null;
+        $cover = $draft->cover_image_path ?? null;
+        if ($slot && config('pm-ai.daily_cover_enabled') && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
+        if ($cover) {
+            $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);
+            if (! is_string($bytes) || ! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
+        }
         $settings = app(DailyChallengeSettings::class)->get();
         $expires = $slot && $draft->publication_at
             ? Carbon::parse($draft->publication_at)->addHours((int) $settings->expiry_hours)
@@ -365,7 +379,7 @@ final class AiEditorialService
         if ($archive) $expires = $publishedAt->copy();
         $slug = Str::slug($data['title']).'-'.$draft->id;
         $id = DB::table('scenarios')->insertGetId([
-            'slug' => $slug, 'title' => $data['title'],
+            'slug' => $slug, 'title' => $data['title'], 'cover_image_path' => $cover,
             'summary' => $data['summary'],
             'situation' => $data['situation']."\n\n".$data['learner_prompt'],
             'known_facts' => json_encode($data['known_facts'], JSON_THROW_ON_ERROR),

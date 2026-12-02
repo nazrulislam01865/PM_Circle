@@ -89,6 +89,7 @@ type Scenario = {
     status: 'published' | 'closed';
     ai_generated: boolean;
     daily_slot?: string | null;
+    cover_image_path?: string | null;
     expires_at?: string | null;
     reactions_count?: number;
     viewer_reaction?: ReactionType | null;

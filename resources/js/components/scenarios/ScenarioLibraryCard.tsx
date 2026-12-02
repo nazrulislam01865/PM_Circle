@@ -14,6 +14,7 @@ export type LibraryScenario = {
     published_at: string;
     expires_at?: string | null;
     daily_slot?: string | null;
+    cover_image_path?: string | null;
     responses_count: number;
     likes_count: number;
     viewer_liked?: boolean;

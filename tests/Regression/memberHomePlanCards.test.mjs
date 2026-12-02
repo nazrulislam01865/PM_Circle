@@ -22,12 +22,11 @@ test('plan and simulator links use existing protected destinations and real enti
     assert.match(query, /'plan' => \$actualPlan/);
     assert.match(read('app/Http/Controllers/Exam/PmpExamController.php'), /\? to_route\('exams.pmp.index'\)\s*: to_route\('exams.pmp.public'\)/);
 });
-test('quota is read only for entitled users, no sample balance or usage ledger on homepage', () => {
-    assert.match(query, /\$tokens = \$examAccess\s*\? app\(PmpAiUsageReadModel::class\)->summary\(\$user, includeActivity: false\)/);
-    assert.match(query, /\(int\) \$tokens\['remaining'\] : null/);
-    assert.match(cards, /planUsage.tokensRemaining !== null/);
+test('shared credits are visible to all members without an activity query on home', () => {
+    assert.match(query, /MemberAiUsage::class\)->summary\(\$user, includeActivity: false\)/);
+    assert.match(query, /'creditsRemaining' => \$credits\['remaining'\]/);
+    assert.match(cards, /planUsage.creditsRemaining.toLocaleString/);
     assert.doesNotMatch(cards, /8,000|8000|50000|fetch\(/);
-    assert.match(read('app/Domain/AI/Services/PmpAiUsageReadModel.php'), /\$activity = \$includeActivity \? DB::table\('ai_requests'\)/);
 });
 test('new card styles use centralized type, spacing and color tokens and wrap at narrow widths', () => {
     assert.match(css, /flex-wrap:wrap/);

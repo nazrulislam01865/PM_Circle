@@ -122,3 +122,18 @@
 .pm-resume-builder-card.pm-resume-editor { overflow: visible; }
 .pm-resume-editor > .pm-resume-import-head { border-radius: var(--radius-card) var(--radius-card) 0 0; }
 .pm-resume-editor .pm-resume-suggest { margin-top: var(--space-1); }
+
+/* Inline field review uses the same tokens and responsive grid as the résumé editor. */
+.pm-resume-inline-suggestion { display: grid; gap: var(--s3); min-width: 0; margin-top: var(--s2); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--blue-soft); color: var(--ink); }
+.pm-resume-inline-suggestion h4 { margin: 0; font: var(--bold) var(--text-h4)/var(--line-h4) var(--font-ui); color: var(--ink); }
+.pm-resume-inline-label { font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--line-ui) var(--font-ui); color: var(--blue); }
+.pm-resume-inline-suggestion .pm-textarea { min-width: 0; background: var(--surface); }
+.pm-resume-inline-suggestion .pm-resume-builder-actions { justify-content: flex-start; }
+/* Keep the native checkbox centered on the first line, including wrapped consent text. */
+.pm-account-check.pm-resume-consent { display: grid; grid-template-columns: var(--pm-control-dimension-16px) minmax(0, 1fr); align-items: start; gap: var(--s2); min-width: 0; font: var(--regular) var(--text-ui)/var(--line-body) var(--font-ui); }
+.pm-resume-consent > input[type='checkbox'] { width: var(--pm-control-dimension-16px); height: var(--pm-control-dimension-16px); margin: max(0px, calc((1em * var(--line-body) - var(--pm-control-dimension-16px)) / 2)) 0 0; font: inherit; accent-color: var(--primary); }
+.pm-resume-consent > span { min-width: 0; overflow-wrap: anywhere; }
+
+.pm-resume-improvement-ideas { display: grid; gap: var(--s2); }
+.pm-resume-improvement-ideas ul { list-style: disc; padding-inline-start: var(--s5); }
+.pm-resume-improvement-ideas li + li { margin-top: var(--s1); }

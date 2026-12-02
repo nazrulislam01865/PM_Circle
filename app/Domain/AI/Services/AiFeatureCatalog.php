@@ -24,6 +24,12 @@ final class AiFeatureCatalog
         'trend_draft' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
     ];
 
+    /** Paid-member operations use the shared wallet, not additional feature caps. */
+    public static function usesSharedCredits(string $code): bool
+    {
+        return in_array(self::FEATURES[$code]['min_plan'] ?? null, ['plus', 'pro'], true);
+    }
+
     public function get(string $code): object
     {
         if (! array_key_exists($code, self::FEATURES)) {

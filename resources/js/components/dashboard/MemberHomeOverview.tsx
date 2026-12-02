@@ -58,9 +58,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
         {planUsage ? <><OverviewSummaryCard title="Plan & usage" icon={<Wallet aria-hidden="true" />}
             status={<span className="pm-member-overview-summary-pill">{planLabel}</span>}
             href="/membership" action="View usage">
-            <p className="pm-member-overview-summary-copy">{planUsage.tokensRemaining !== null
-                ? `${planUsage.tokensRemaining.toLocaleString('en-US')} AI tokens remaining`
-                : planUsage.examAccess ? 'No active PMP AI token allowance' : 'PMP AI tokens not included'}</p>
+            <p className="pm-member-overview-summary-copy">{`${planUsage.creditsRemaining.toLocaleString('en-US')} AI credits remaining`}</p>
         </OverviewSummaryCard>
 
         <OverviewSummaryCard title="Practice & results" icon={<ClipboardList aria-hidden="true" />}

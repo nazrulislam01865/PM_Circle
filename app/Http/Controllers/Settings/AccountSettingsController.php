@@ -60,8 +60,7 @@ final class AccountSettingsController extends Controller
             ],
             'canDeleteAccount' => $user->hasVerifiedEmail(),
             'aiBalance' => Inertia::optional(function () use ($user) {
-                app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($user);
-                return ['tokens' => $this->tokenBalance($user), 'credits' => app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $user->id)['available']];
+                return app(\App\Domain\AI\Services\MemberAiUsage::class)->summary($user, false);
             }),
         ]);
     }
@@ -76,20 +75,6 @@ final class AccountSettingsController extends Controller
             'data' => $orders->items(), 'page' => $orders->currentPage(),
             'hasMore' => $orders->hasMorePages(),
         ])->header('Cache-Control', 'private, no-store');
-    }
-
-    private function tokenBalance(\App\Models\User $user): array
-    {
-        $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
-        if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plan)) {
-            return ['configured' => false, 'allocated' => 0, 'remaining' => 0];
-        }
-        $legacy = app(\App\Services\AI\PmpQuestionHelpService::class);
-        if ($legacy->enabled()) {
-            $summary = $legacy->summary((int) $user->id);
-            return ['configured' => $summary['allocated'] > 0, 'allocated' => $summary['allocated'], 'remaining' => $summary['remaining']];
-        }
-        return app(\App\Domain\AI\Services\PmpAiUsageReadModel::class)->summary($user, false);
     }
 
     public function update(AccountSettingsRequest $request): RedirectResponse

@@ -21,6 +21,10 @@ return [
     'resume_extract_timeout_seconds' => min(45, max(20, (int) env('PM_AI_RESUME_EXTRACT_TIMEOUT_SECONDS', 45))),
     'resume_extract_max_output_tokens' => min(10000, max(2000, (int) env('PM_AI_RESUME_EXTRACT_MAX_OUTPUT_TOKENS', 6000))),
     'daily_challenge_reasoning_effort' => 'minimal',
+    // Separate image capability, enabled only after approving image pricing and API access.
+    'daily_cover_enabled' => (bool) env('PM_AI_DAILY_COVER_ENABLED', false),
+    'daily_cover_model' => 'gpt-image-2.5-flare',
+    'daily_cover_budget_hold_usd' => (float) env('PM_AI_DAILY_COVER_BUDGET_HOLD_USD', 0.30),
     // Local debugging ONLY: permit generated editorial challenges with a Responses-only key.
     // Never skips moderation for member-submitted answers or in deployed environments.
     'daily_challenge_skip_generation_moderation' => (bool) env('PM_AI_DAILY_CHALLENGE_SKIP_GENERATION_MODERATION', false),
@@ -36,9 +40,9 @@ return [
     'hard_chat_conversation' => max(1, (int) env('PM_AI_HARD_CHAT_CONVERSATION', 100)),
     'hard_chat_concurrent' => max(1, (int) env('PM_AI_HARD_CHAT_CONCURRENT', 3)),
     'hard_pmp_cycle_tokens' => max(1000, (int) env('PM_AI_HARD_PMP_CYCLE_TOKENS', 250000)),
-    'pmp_reasoning_effort' => in_array(env('PM_AI_PMP_REASONING_EFFORT', 'minimal'),
+    'pmp_reasoning_effort' => in_array(env('PM_AI_PMP_REASONING_EFFORT', 'low'),
         ['minimal', 'low', 'medium', 'high'], true)
-        ? env('PM_AI_PMP_REASONING_EFFORT', 'minimal') : 'minimal',
+        ? env('PM_AI_PMP_REASONING_EFFORT', 'low') : 'low',
     'queue' => env('PM_AI_QUEUE', 'ai-interactive'),
     'editorial_queue' => env('PM_AI_EDITORIAL_QUEUE', 'ai-editorial'),
     'daily_editorial_time' => env('PM_AI_DAILY_DRAFT_TIME', '06:00'),

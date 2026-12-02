@@ -232,10 +232,12 @@ final class CourseDynamicManagementTest extends TestCase
         $base = '/admin/learning/courses/'.$course->id;
         $data = ['title' => 'Planning document', 'section_title' => 'Delivery', 'lesson_uid' => $uid, 'kind' => 'link', 'url' => 'https://example.org/planning', 'is_published' => true];
         $this->post($base.'/resources', [...$data, 'lesson_uid' => (string) Str::uuid()])->assertSessionHasErrors('lesson_uid');
+        $this->post($base.'/resources', [...$data, 'lesson_uid' => null])->assertSessionHasErrors('lesson_uid');
         $this->post($base.'/resources', $data)->assertSessionHasNoErrors()->assertRedirect();
         $resource = $course->resources()->firstOrFail();
         $this->get($base.'/content?tab=resources&lesson='.$uid)->assertRedirect(route('admin.learning-courses.edit', ['course' => $course, 'tab' => 'resources', 'lesson' => $uid]));
         $this->get($base.'/edit')->assertInertia(fn (Assert $page) => $page->component('admin/LearningCourseEditor')->where('lessonContent', null));
+        $this->get($base.'/edit?editor_section=course-resources')->assertInertia(fn (Assert $page) => $page->where('editorSection', 'course-resources')->where('lessonContent.initialTab', 'resources')->where('lessonContent.resources.total', 1));
         $this->get($base.'/edit?tab=resources&lesson='.$uid)->assertInertia(fn (Assert $page) => $page
             ->component('admin/LearningCourseEditor')->where('lessonContent.resources.total', 1)->where('lessonContent.questions.total', 0));
         $this->get($base.'/edit?tab=resources&lesson='.$course->lessons[1]['uid'])->assertInertia(fn (Assert $page) => $page->where('lessonContent.resources.total', 0));

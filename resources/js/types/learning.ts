@@ -31,7 +31,7 @@ export type CoursePresentation = { audience?:string; language?:string; source_at
 export type CourseReview = { id: number; rating: number; body: string; initials: string; reviewedOn: string | null };
 export type OwnCourseReview = { id: number; rating: number; body: string; is_published: boolean; comments: {id:string;body:string}[] };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
-    lessons: { title: string; body: string | null; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null }[];
+    lessons: { title: string; body: string | null; reading_formatted?: boolean; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null }[];
     certificateEnabled?: boolean;
     presentation?: CoursePresentation;
     overview?: string;

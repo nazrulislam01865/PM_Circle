@@ -27,7 +27,7 @@ export type PmpPlanDetails = {
 export type PmpAiUsageData = {
     allocated: number; used: number; reserved?: number; remaining: number;
     configured?: boolean; reset_at?: string;
-    activity: { kind: string; tokens: number }[];
+    activity: { kind: string; credits: number; tokens: number }[];
 };
 export type PmpTopicRow = { attemptId: number; topic: string; total: number; correct: number };
 export type PmpDashboardTab = 'overview' | 'performance' | 'history' | 'ai';
@@ -205,12 +205,12 @@ export function PmpOverview({ attempts, planCode, planDetails, targetExamDate, a
                 <p className="pm-pmp-muted">Latest score: <strong>{attemptTotals.latestScore !== null ? `${attemptTotals.latestScore}%` : 'No completed mock yet'}</strong></p>
                 {attemptTotals.practiceCompleted > 0 && <p className="pm-pmp-muted">Focused practice completed: <strong>{attemptTotals.practiceCompleted}</strong></p>}
             </Panel>
-            <Panel><div className="pm-pmp-card-title"><IconTile><Sparkles/></IconTile><h2>AI Tokens</h2></div>
+            <Panel><div className="pm-pmp-card-title"><IconTile><Sparkles/></IconTile><h2>AI credits</h2></div>
                 <div className="pm-pmp-dual-stats"><div><strong>{aiUsage.used.toLocaleString('en-US')}</strong><small>used</small></div>
                     <div><strong>{aiUsage.remaining.toLocaleString('en-US')}</strong><small>remaining</small></div></div>
                 <p className="pm-pmp-muted">{aiUsage.configured === false
-                    ? 'AI token usage has not been configured for this plan.'
-                    : `${aiUsage.allocated.toLocaleString('en-US')} tokens allocated for this billing cycle.`}</p>
+                    ? 'AI credits are not configured for this plan.'
+                    : `${aiUsage.allocated.toLocaleString('en-US')} shared AI credits in your current allocation.`}</p>
                 <button type="button" className="pm-pmp-secondary" onClick={onAi}>View AI Usage</button>
             </Panel>
         </div>
@@ -433,8 +433,12 @@ export function PmpAiUsage({ usage, planDetails, onRefresh, loading = false, err
 }) {
     const percent = usage.allocated ? Math.min(100, Math.round(usage.used / usage.allocated * 100)) : 0;
     const labels: Record<string, { title: string; description: string }> = {
-        question_explanation: { title: 'Question explanations', description: 'AI-powered explanations for practice and mock questions.' },
-        follow_up: { title: 'Follow-up questions', description: 'Clarifying questions about concepts and explanations.' },
+        pmp_explain: { title: 'Question explanations', description: 'AI-powered explanations for practice and mock questions.' },
+        pmp_followup: { title: 'Follow-up questions', description: 'Clarifying questions about concepts and explanations.' },
+        lesson_ai_assistant: { title: 'Course AI Assistant', description: 'Lesson questions and practice feedback.' },
+        resume_rewrite: { title: 'AI Resume Assistant', description: 'Writing suggestions.' },
+        interview_answer_review: { title: 'Interview preparation', description: 'AI feedback.' },
+        daily_challenge_review: { title: 'Daily Challenge', description: 'AI feedback.' },
         study_insights: { title: 'Study insights', description: 'Study guidance and recommendations.' },
     };
     const labelFor = (kind: string) => labels[kind] ?? { title: kind.replace(/_/g, ' '), description: 'Recorded AI activity.' };
@@ -444,12 +448,12 @@ export function PmpAiUsage({ usage, planDetails, onRefresh, loading = false, err
                 <Panel className="pm-pmp-ai-balance">
                     <div className="pm-pmp-ai-lead"><div>
                         <h1>AI usage and refills</h1>
-                        <p>Track your AI token usage for question explanations, follow-up questions, and study insights, and review your current allocation.</p>
+                        <p>Track shared AI credits used across all eligible features, including the PMP tutor.</p>
                     </div>{onRefresh && <button type="button" className="pm-pmp-ai-refresh" onClick={onRefresh} disabled={loading}
                         aria-label="Refresh AI usage" title="Refresh AI usage"><RefreshCcw size={17} className={loading ? 'is-spinning' : ''}/></button>}</div>
                     {error && <p className="pm-pmp-action-error" role="alert">{error}</p>}
                     {usage.configured === false ? <p className="pm-pmp-muted" role="status">
-                        Your PMP token limit is not configured yet. Contact support if you have an eligible active plan.
+                        Your AI credit allocation is not configured yet. Contact support if you have an eligible active plan.
                     </p> : <>
                         <div className="pm-pmp-ai-stats">{[
                             { label: 'Allocated', value: usage.allocated, icon: <Layers3/> },
@@ -458,18 +462,18 @@ export function PmpAiUsage({ usage, planDetails, onRefresh, loading = false, err
                         ].map(item => <div key={item.label}><IconTile>{item.icon}</IconTile><span>
                             <strong>{item.value.toLocaleString('en-US')}</strong><small>{item.label}</small></span></div>)}</div>
                         <div className="pm-pmp-ai-usage"><div><strong>{percent}% usage</strong>
-                            <span>{usage.used.toLocaleString('en-US')} of {usage.allocated.toLocaleString('en-US')} tokens used</span></div>
+                            <span>{usage.used.toLocaleString('en-US')} of {usage.allocated.toLocaleString('en-US')} credits used</span></div>
                             <PercentBar percent={percent}/></div>
                         {Boolean(usage.reserved) && <p className="pm-pmp-muted" role="status">
-                            {(usage.reserved ?? 0).toLocaleString('en-US')} tokens reserved for replies in progress.</p>}
+                            {(usage.reserved ?? 0).toLocaleString('en-US')} credits reserved for replies in progress.</p>}
                     </>}
                 </Panel>
-                <Panel className="pm-pmp-ai-ledger"><h2>Activity ledger</h2><p>Token usage by AI feature in the current reporting period.</p>
-                    <div className="pm-pmp-ai-ledger-head"><span>AI feature</span><span>Tokens used</span></div>
+                <Panel className="pm-pmp-ai-ledger"><h2>Activity ledger</h2><p>Shared credit usage by AI feature this month.</p>
+                    <div className="pm-pmp-ai-ledger-head"><span>AI feature</span><span>Credits used</span></div>
                     {usage.activity.length ? usage.activity.map(item => <div className="pm-pmp-ai-ledger-row" key={item.kind}>
                         <IconTile>{item.kind === 'study_insights' ? <BarChart3/> : <CircleHelp/>}</IconTile>
                         <div><strong>{labelFor(item.kind).title}</strong><small>{labelFor(item.kind).description}</small></div>
-                        <b>{item.tokens.toLocaleString('en-US')}</b></div>)
+                        <b>{item.credits.toLocaleString('en-US')}</b></div>)
                         : <p className="pm-pmp-empty">No completed AI activity recorded for this period.</p>}
                 </Panel>
             </div>

@@ -40,7 +40,7 @@ class ScenarioReactionController extends Controller
 
     public function reactToScenario(Request $request, Scenario $scenario): JsonResponse|RedirectResponse
     {
-        abort_unless(in_array($scenario->status, ['published', 'closed'], true), 404);
+        abort_unless(in_array($scenario->status, ['published', 'closed'], true) && $scenario->published_at?->lte(now()), 404);
         $type = $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes())]])['type'];
 
         // Existing scenario_reactions supports multiple types and 'save'. Locking
@@ -48,9 +48,10 @@ class ScenarioReactionController extends Controller
         // the popular scenario row. Leave any 'save' interaction untouched.
         DB::transaction(function () use ($request, $scenario, $type): void {
             DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first(['id']);
-            DB::table('scenario_reactions')->where('user_id', $request->user()->id)
-                ->where('scenario_id', $scenario->id)->whereIn('type', ReactionIconCatalog::allTypes())->delete();
-            DB::table('scenario_reactions')->insert([
+            $reactions = DB::table('scenario_reactions')->where('user_id', $request->user()->id)
+                ->where('scenario_id', $scenario->id)->whereIn('type', ReactionIconCatalog::allTypes());
+            $reactions->where('type', '!=', $type)->delete();
+            DB::table('scenario_reactions')->insertOrIgnore([
                 'user_id' => $request->user()->id, 'scenario_id' => $scenario->id,
                 'type' => $type, 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -61,9 +62,12 @@ class ScenarioReactionController extends Controller
 
     public function unreactToScenario(Request $request, Scenario $scenario): JsonResponse|RedirectResponse
     {
-        abort_unless(in_array($scenario->status, ['published', 'closed'], true), 404);
-        $scenario->reactions()->where('user_id', $request->user()->id)
-            ->whereIn('type', ReactionIconCatalog::allTypes())->delete();
+        abort_unless(in_array($scenario->status, ['published', 'closed'], true) && $scenario->published_at?->lte(now()), 404);
+        DB::transaction(function () use ($request, $scenario): void {
+            DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first(['id']);
+            $scenario->reactions()->where('user_id', $request->user()->id)
+                ->whereIn('type', ReactionIconCatalog::allTypes())->delete();
+        });
 
         return $this->result($request, null, $scenario->reactions()->whereIn('type', ReactionIconCatalog::allTypes())->count());
     }

@@ -55,7 +55,7 @@ test('responsive page preserves rows, field labels and accessible controls', () 
 });
 test('privacy choices save for the authenticated user with server validation', () => {
   assert.match(jsx, /router\.patch\('\/settings\/profile'/);
-  assert.match(request, /ProfileFieldPrivacy::validationRules\(\)/);
+  assert.match(request, /ProfileFieldPrivacy::validationRules\(\$inline\)/);
   assert.match(read('app/Domain/Identity/Services/ProfileFieldPrivacy.php'), /Rule::in\(\['public', 'community', 'private'\]\)/);
   assert.match(controller, /'field_visibility'\s*,/);
   assert.match(migration, /\$table->jsonb\('field_visibility'\)/);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-type ScenarioImageData = { title: string; topics: string[] };
+type ScenarioImageData = { title: string; topics: string[]; cover_image_path?: string | null };
 
 const fallbackImage = '/images/home/explore-ai/challenge.webp';
 const topicImages: Record<string, string> = {
@@ -9,8 +9,9 @@ const topicImages: Record<string, string> = {
     procurement: 'procurement',
     'risk and change control': 'risk-change-control',
 };
-// Local illustrative thumbnails; scenario records do not have a cover-image field.
+// Generated editorial covers take precedence; existing scenarios retain their local fallbacks.
 function scenarioImage(scenario: ScenarioImageData) {
+    if (scenario.cover_image_path && /^daily-challenges\/[0-9a-f-]+\.webp$/i.test(scenario.cover_image_path)) return `/storage/${scenario.cover_image_path}`;
     if (/\brail(?:way)?\b/i.test(scenario.title)) return '/images/scenarios/rail-pilot.webp';
     for (const topic of scenario.topics ?? []) {
         const key = topic.trim().toLowerCase();

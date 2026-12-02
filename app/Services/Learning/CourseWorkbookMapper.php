@@ -10,7 +10,7 @@ final class CourseWorkbookMapper
     public const HEADERS = [
         'Courses' => ['course_id','course_title','course_description','audience','level','language','course_outcomes'],
         'Modules' => ['module_id','course_id','module_order','module_title','module_summary'],
-        'Lessons' => ['lesson_id','module_id','lesson_order','lesson_title','lesson_type','reading_minutes','learning_outcomes','video_url','video_seconds','transcript'],
+        'Lessons' => ['lesson_id','module_id','lesson_order','lesson_title','lesson_type','learning_outcomes','video_url','video_seconds','transcript'],
         'Reading' => ['lesson_id','section_order','heading','body'],
         'Takeaways' => ['lesson_id','takeaway_order','category','takeaway_text'],
         'Cue_Cards' => ['lesson_id','card_order','question','answer'],
@@ -18,14 +18,15 @@ final class CourseWorkbookMapper
         'References' => ['lesson_id','reference_order','source_title','source_locator','source_url'],
     ];
     public const EXTRA = [
-        'Courses' => ['category','access_tier','duration_minutes','overview','course_type','tags','provider_name','provider_description','certificate_enabled','practice_enabled','practice_question_count','practice_duration_minutes','sort_order','source_attribution','course_note'],
-        'Lessons' => ['reading_heading','when_to_apply'],
+        'Courses' => ['course_summary','category','access_tier','duration_minutes','overview','course_type','tags','provider_name','provider_description','certificate_enabled','practice_enabled','practice_question_count','practice_duration_minutes','sort_order','source_attribution','course_note'],
+        'Lessons' => ['reading_minutes','reading_heading','when_to_apply'],
         'Knowledge_Check' => ['difficulty','kind','scenario_text','scenario_video_url'],
-            ];
+        'Practice_Scenarios' => ['lesson_title'],
+    ];
     public const OPTIONAL = [
         'Course_FAQ' => ['course_id','item_order','question','answer'],
         'Practice_Examples' => ['course_id','item_order','question','answer'],
-        'Practice_Scenarios' => ['lesson_id','lesson_title','practice_scenario_question','sample_answer'],
+        'Practice_Scenarios' => ['lesson_id','practice_scenario_question','sample_answer'],
     ];
 
     public function map(array $sheets, array $choices, array $defaults = [], ?array &$recordIds = null): array
@@ -56,7 +57,7 @@ final class CourseWorkbookMapper
         foreach ($data['Practice_Scenarios'] as $line => $row) {
             $id = $row['lesson_id'];
             if (! isset($lessons[$id]) || isset($scenarios[$id])) $this->fail('Practice_Scenarios', $line, 'Unknown or duplicate lesson ID. Use one practice scenario per lesson.');
-            if ($row['lesson_title'] !== $lessons[$id][1]['lesson_title']) $this->fail('Practice_Scenarios', $line, 'Lesson title must match the Lessons sheet.');
+            if (isset($row['lesson_title']) && $row['lesson_title'] !== '' && $row['lesson_title'] !== $lessons[$id][1]['lesson_title']) $this->fail('Practice_Scenarios', $line, 'Lesson title must match the Lessons sheet.');
             if ($row['practice_scenario_question'] === '' || $row['sample_answer'] === '') $this->fail('Practice_Scenarios', $line, 'Provide a practice question and sample answer.');
             $scenarios[$id] = ['question' => $row['practice_scenario_question'], 'answer' => $row['sample_answer']];
         }
@@ -85,7 +86,7 @@ final class CourseWorkbookMapper
                     if (! $reading) $this->fail('Lessons', $lessons[$lid][0], 'Add at least one Reading row for each lesson.');
                     $body = self::readingBody($reading);
                     $section['topics'][] = $item['lesson_title'];
-                    $lesson = ['lesson_id'=>$lid, 'module_id'=>$module['module_id'], 'lesson_type'=>($type === 'reading' && $item['video_url'] !== '') || in_array($type, ['video+reading','video & reading'], true) ? 'mixed' : $type, 'section_title'=>$module['module_title'],'topic_title'=>$item['lesson_title'],'title'=>$item['lesson_title'],'body'=>$body,'reading_sections'=>$reading,'reading_heading'=>$item['reading_heading'] ?? '', 'learning_outcome'=>$item['learning_outcomes'],'read_minutes'=>$this->number($item['reading_minutes'], 'Lessons', $lessons[$lid][0], 'reading_minutes'), 'video_url'=>$item['video_url'] ?: null,'video_seconds'=>$this->number($item['video_seconds'], 'Lessons', $lessons[$lid][0], 'video_seconds'), 'transcript'=>$item['transcript'], 'when_to_apply'=>$item['when_to_apply'] ?? '', 'cue_cards'=>[], 'knowledge_checks'=>[], 'reference_links'=>[]];
+                    $lesson = ['lesson_id'=>$lid, 'module_id'=>$module['module_id'], 'lesson_type'=>($type === 'reading' && $item['video_url'] !== '') || in_array($type, ['video+reading','video & reading'], true) ? 'mixed' : $type, 'section_title'=>$module['module_title'],'topic_title'=>$item['lesson_title'],'title'=>$item['lesson_title'],'body'=>$body,'reading_sections'=>$reading,'reading_heading'=>$item['reading_heading'] ?? '', 'learning_outcome'=>$item['learning_outcomes'],'read_minutes'=>$this->number($item['reading_minutes'] ?? '', 'Lessons', $lessons[$lid][0], 'reading_minutes'), 'video_url'=>$item['video_url'] ?: null,'video_seconds'=>$this->number($item['video_seconds'], 'Lessons', $lessons[$lid][0], 'video_seconds'), 'transcript'=>$item['transcript'], 'when_to_apply'=>$item['when_to_apply'] ?? '', 'cue_cards'=>[], 'knowledge_checks'=>[], 'reference_links'=>[]];
                     $minutes += ($lesson['read_minutes'] ?? max(1, (int) ceil(str_word_count($body)/200))) + (int) ceil(($lesson['video_seconds'] ?? 0)/60);
                     $types = ['definition'=>'takeaway','example'=>'example','practical_implication'=>'application'];
                     $lesson['takeaway_order'] = [];
@@ -125,7 +126,11 @@ final class CourseWorkbookMapper
             $overview = $course['overview'] ?? '';
             // Older workbooks contain only one description. Preserve the full
             // text in the overview and derive a reviewable card preview.
-            if ($overview === '') {
+            if (array_key_exists('course_summary', $course)) {
+                if (array_key_exists('overview', $course)) $this->fail('Courses', $line, 'Use course_summary and course_description, or the legacy overview format, not both.');
+                $overview = $course['course_description'];
+                $summary = $course['course_summary'];
+            } elseif ($overview === '') {
                 $overview = $summary;
                 $summary = $this->shortPreview($summary);
             }

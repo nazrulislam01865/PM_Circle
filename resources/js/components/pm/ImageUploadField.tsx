@@ -1,7 +1,9 @@
+import { imageUploadGuidance, type ImageUploadKind } from '@/components/pm/imageUploadGuidance';
 import { ImagePlus, UploadCloud, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 type Props = {
+    imageKind?: ImageUploadKind;
     id: string;
     label: string;
     file: File | null;
@@ -24,7 +26,7 @@ type Props = {
 };
 
 /** Select media locally; the parent submits it with its normal form. */
-export function ImageUploadField({ id, label, file, existingUrl, removeExisting, onChange, buttonClass, disabled, error, hint,
+export function ImageUploadField({ imageKind = 'flexible', id, label, file, existingUrl, removeExisting, onChange, buttonClass, disabled, error, hint,
     acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'], maxBytes = 5 * 1024 * 1024,
     invalidFileMessage = 'Choose one JPG, PNG or WebP image up to 5 MB.',
     fallbackUrl, canRemoveExisting = Boolean(existingUrl), removeLabel = 'Remove image', undoLabel = 'Undo removal', selectLabel,
@@ -57,7 +59,7 @@ export function ImageUploadField({ id, label, file, existingUrl, removeExisting,
             {image ? <img className="pm-image-upload-preview" src={image} alt={`${label} preview`}/> : <div className="pm-image-upload-placeholder"><ImagePlus aria-hidden="true"/><span>{removeExisting ? 'Image will be removed when saved' : 'No image selected'}</span></div>}
             <div className="pm-image-upload-info">
                 <strong>{file ? file.name : removeExisting && fallbackUrl ? 'Default image (pending save)' : image ? 'Current image' : 'Drag and drop an image here'}</strong>
-                <small id={`${id}-hint`}>{hint ?? 'JPG, PNG or WebP · Up to 5 MB · Max 6000 × 6000 pixels'}</small>
+                <small id={`${id}-hint`}>{hint ?? 'JPG, PNG or WebP · Up to 5 MB · Max 6000 × 6000 pixels'} · {imageUploadGuidance[imageKind]}</small>
                 <input ref={input} id={id} type="file" hidden accept={acceptedTypes.join(',')} disabled={disabled} onChange={e => { select(e.target.files); e.target.value = ''; }}/>
                 <div className="pm-image-upload-actions">
                     <button className={buttonClass} type="button" disabled={disabled} aria-describedby={`${id}-hint${message ? ` ${id}-error` : ''}`} onClick={() => input.current?.click()}><UploadCloud aria-hidden="true"/>{selectLabel ?? (image ? 'Replace image' : 'Choose image')}</button>

@@ -5,6 +5,7 @@ import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import { FormField } from '@/components/pm/FormField';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResumeAiReview, type ResumeAiProps } from '@/components/profile/ResumeAiReview';
+import { resumeSuggestionContext } from '@/components/profile/resumeSuggestionContext';
 import { ResumeDraftPreview, sampleResume, type ResumeExtra, type ResumeFields } from '@/components/profile/ResumeDraftPreview';
 import { qualityChecks } from '@/components/profile/resumeQuality';
 import { exportResumeDraft, type ResumeExportFormat } from '@/components/profile/resumeExport';
@@ -49,6 +50,9 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
     const [message,setMessage] = useState('');
     const [busy,setBusy] = useState(false);
     const [aiSection,setAiSection] = useState<SuggestionTarget|'analysis'|null>(null);
+    const [suggestionBusy,setSuggestionBusy] = useState(false);
+    const canRewrite = features.some(feature=>feature.code==='resume_rewrite');
+    const editorBusy = busy || suggestionBusy;
     const [uploadFile,setUploadFile] = useState<File|null>(null);
     const [dragging,setDragging] = useState(false);
     const [extracted,setExtracted] = useState<Extracted|null>(null);
@@ -58,10 +62,10 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
     const input = useRef<HTMLInputElement>(null);
     const inFlight = useRef(false);
     const realDraft = useRef<{fields:ResumeFields; document:ResumeDocument}|null>(null);
-    const update = (key: keyof ResumeFields, value: string) => { setData(old=>({...old,[key]:value})); setErrors(old=>({...old,[key]:''})); setMessage(''); };
-    const reset = () => { realDraft.current=null; setData(profile.fields); setCv(profile.document); setVersion(profile.version); setSample(false); setErrors({}); setMessage(''); };
+    const update = (key: keyof ResumeFields, value: string) => { if(key==='summary')setAiSection(old=>old && old!=='analysis' && old.kind==='summary'?null:old); setData(old=>({...old,[key]:value})); setErrors(old=>({...old,[key]:''})); setMessage(''); };
+    const reset = () => { setAiSection(null); realDraft.current=null; setData(profile.fields); setCv(profile.document); setVersion(profile.version); setSample(false); setErrors({}); setMessage(''); };
     const save = (action: 'draft'|'submit') => {
-        if (inFlight.current || sample) return;
+        if (inFlight.current || sample || suggestionBusy) return;
         setSubmitConfirm(false);
         inFlight.current=true; setBusy(true); setErrors({}); setMessage('');
         router.post('/dashboard/resume-assistant', {...data,document:cv,version,action,sync_profile:action==='submit'}, { preserveScroll:true, preserveState: true, onError: messages=>setErrors(messages), onSuccess:page=>{if(action==='submit'){const updated=page.props.profile as Props['profile'];setData(updated.fields);setCv(updated.document);setVersion(updated.version);}setMessage(action==='draft'?'Draft saved for this session.':'Profile submitted.');}, onFinish:()=>{inFlight.current=false;setBusy(false);} });
@@ -74,7 +78,7 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
         finally {exportInFlight.current=false;setExporting(null);}
     };
     const selectFile = (files: FileList | null) => {
-        if (busy || inFlight.current || !files?.length) return;
+        if (editorBusy || inFlight.current || !files?.length) return;
         const file=files[0];
         if (files.length!==1 || !/\.(pdf|docx)$/i.test(file.name) || file.size>5*1024*1024 || file.size===0) {setErrors(old=>({...old,upload:'Choose one non-empty PDF or DOCX file up to 5 MB.'}));return;}
         setErrors(old=>({...old,upload:''}));setExtracted(null);setUploadError('');setUseAiExtraction(false);setUploadFile(file);
@@ -104,7 +108,8 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
         finally {inFlight.current=false;setBusy(false);}
     };
     const applyExtracted = () => {
-        if (!extracted || busy) return;
+        if (!extracted || editorBusy) return;
+        setAiSection(null);
         const fields={...extracted.fields};delete fields.email;
         const base=sample?(realDraft.current?.fields??profile.fields):data;
         const baseCv=sample?(realDraft.current?.document??profile.document):cv;
@@ -114,18 +119,20 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
         document.getElementById('resume-basic')?.scrollIntoView({block:'start'});
     };
     const field = (key:keyof ResumeFields, multiline=false, hint?:string) => <FormField key={key} label={labels[key]} htmlFor={`resume-field-${key}`} error={errors[key]} hint={hint}>
-        {multiline ? <textarea className="pm-textarea" id={`resume-field-${key}`} rows={3} maxLength={limits[key]} disabled={busy} value={data[key]} aria-invalid={!!errors[key]} aria-describedby={errors[key]?`resume-field-${key}-error`:hint?`resume-field-${key}-hint`:undefined} onChange={event=>update(key,event.target.value)}/> : <input className="pm-input" id={`resume-field-${key}`} type={key==='email'?'email':'text'} maxLength={limits[key]} disabled={busy} readOnly={key==='email'&&!sample} value={data[key]} aria-invalid={!!errors[key]} aria-describedby={errors[key]?`resume-field-${key}-error`:hint?`resume-field-${key}-hint`:undefined} onChange={event=>update(key,event.target.value)}/>}
+        {multiline ? <textarea className="pm-textarea" id={`resume-field-${key}`} rows={3} maxLength={limits[key]} disabled={editorBusy} value={data[key]} aria-invalid={!!errors[key]} aria-describedby={errors[key]?`resume-field-${key}-error`:hint?`resume-field-${key}-hint`:undefined} onChange={event=>update(key,event.target.value)}/> : <input className="pm-input" id={`resume-field-${key}`} type={key==='email'?'email':'text'} maxLength={limits[key]} disabled={editorBusy} readOnly={key==='email'&&!sample} value={data[key]} aria-invalid={!!errors[key]} aria-describedby={errors[key]?`resume-field-${key}-error`:hint?`resume-field-${key}-hint`:undefined} onChange={event=>update(key,event.target.value)}/>}
     </FormField>;
-    const suggestSummary = () => <button type="button" className="pm-resume-suggest" onClick={()=>setAiSection({kind:'summary',label:'Professional summary',text:data.summary})} disabled={busy||sample||data.summary.trim().length<2} title={data.summary.trim().length<2?'Enter your own details before requesting a suggestion.':undefined}><Sparkles aria-hidden="true"/> Suggest with AI</button>;
+    const suggestSummary = () => canRewrite && <button type="button" className="pm-resume-suggest" onClick={()=>setAiSection({kind:'summary',label:'Professional summary',text:data.summary})} disabled={editorBusy||sample||data.summary.trim().length<2} title={data.summary.trim().length<2?'Enter your own details before requesting a suggestion.':undefined}><Sparkles aria-hidden="true"/> Suggest with AI</button>;
     const applySuggestion = (target: SuggestionTarget, text: string) => {
-        if (target.kind === 'summary') update('summary',text.slice(0,limits.summary));
+        if (target.kind === 'summary') { if(data.summary!==target.text)return; update('summary',text.slice(0,limits.summary)); }
         else {
+            if(cv[target.section][target.index]?.[target.field]!==target.text)return;
             setCv(old=>({...old,[target.section]:old[target.section].map((row,i)=>i===target.index ? {...row,[target.field]:text.slice(0,4000)} : row)}));
             setErrors(old=>({...old,[`document.${target.section}.${target.index}.${target.field}`]:''}));
             setMessage('');
         }
         setAiSection(null);
     };
+    const inlineSuggestion = (target: SuggestionTarget) => <ResumeAiReview key={target.kind==='summary'?'summary':`${target.section}-${target.index}-${target.field}`} resumes={[]} features={features} draftOnly currentDraft={target.text} cvContext={resumeSuggestionContext(target,data.role,cv,data.summary,Math.max(0,Math.min(features.find(feature=>feature.code==='resume_rewrite')?.max_input_chars??5000,5000)-Array.from(target.text.trim()).length))} initialSection={target.label} maxSuggestionLength={target.kind==='summary'?limits.summary:4000} onBusyChange={setSuggestionBusy} onKeepOriginal={()=>setAiSection(null)} onSuggestion={text=>applySuggestion(target,text)}/>;
     const stale=version!==profile.version;
     const updateContact=(key:ResumeContactKey,value:string)=>{setCv(old=>({...old,[key]:value}));setMessage('');setErrors(old=>({...old,[`document.${key}`]:''}));};
     return <MemberDashboardLayout dashboard={memberShell}><Head title="AI Resume Assistant — PMWaypoint"/>
@@ -134,16 +141,16 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
             <div className="pm-resume-builder">
             {!previewOnly && <ProfileSectionJump sections={jumpSections} targetPrefix="resume-" label="Résumé sections" completion={qualityScore} completionMax={checks.length} completionLabel="Résumé quality"/>}
             {sample && <div className="pm-resume-builder-notice" role="status"><Info aria-hidden="true"/>Demo workspace · Fictional sample data. Changes stay in this browser.</div>}
-            {stale && !sample && <div className="pm-resume-builder-notice" role="alert">Your saved draft predates a profile update. <button type="button" className="pm-button pm-button-outline" onClick={reset}>Reload profile details</button></div>}
+            {stale && !sample && <div className="pm-resume-builder-notice" role="alert">Your saved draft predates a profile update. <button type="button" className="pm-button pm-button-outline" disabled={editorBusy} onClick={reset}>Reload profile details</button></div>}
             {previewOnly ? <div className="pm-resume-preview-only" id="resume-full-preview"><button type="button" className="pm-button pm-button-outline" onClick={()=>setPreviewOnly(false)}>Back to editor</button>{!sample&&<div className="pm-resume-builder-actions"><button type="button" className="pm-button pm-button-outline" disabled={busy||!!exporting} onClick={()=>exportCurrent('pdf')}>{exporting==='pdf'?'Preparing…':'Print / Save as PDF'}</button><button type="button" className="pm-button pm-button-outline" disabled={busy||!!exporting} onClick={()=>exportCurrent('word')}>{exporting==='word'?'Preparing…':'Download Word résumé'}</button></div>}{exportError&&<p className="pm-error" role="alert">{exportError}</p>}<ResumeDraftPreview data={data} document={cv}/>{profileResumeImportsVisible && <Link href="/settings/profile?tab=imports" className="pm-button pm-button-outline">Manage uploaded résumé</Link>}</div> : <>
                 <div className="pm-resume-builder-grid">
                 <div className="pm-resume-builder-card pm-resume-editor">
                     <section className="pm-resume-editor-section pm-resume-import-head" aria-labelledby="resume-import-title">
                         <h3 id="resume-import-title">Import your résumé</h3>
                         <div className="pm-resume-upload-field">
-                            <input ref={input} type="file" accept=".pdf,.docx" hidden disabled={busy} onChange={choose}/>
-                            <button type="button" className={`pm-resume-dropzone${dragging ? ' is-dragging' : ''}`} aria-describedby="resume-import-formats" disabled={busy} onClick={()=>input.current?.click()}
-                                onDragOver={event=>{event.preventDefault();if(!busy)setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={event=>{event.preventDefault();setDragging(false);selectFile(event.dataTransfer.files);}}>
+                            <input ref={input} type="file" accept=".pdf,.docx" hidden disabled={editorBusy} onChange={choose}/>
+                            <button type="button" className={`pm-resume-dropzone${dragging ? ' is-dragging' : ''}`} aria-describedby="resume-import-formats" disabled={editorBusy} onClick={()=>input.current?.click()}
+                                onDragOver={event=>{event.preventDefault();if(!editorBusy)setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={event=>{event.preventDefault();setDragging(false);selectFile(event.dataTransfer.files);}}>
                                 <UploadCloud size={30} aria-hidden="true"/>
                                 <span>Drag and drop your résumé here</span>
                                 <span className="pm-resume-choose">Choose file</span>
@@ -151,19 +158,19 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
                             <small className="pm-resume-upload-hint" id="resume-import-formats">PDF or DOCX · Up to 5 MB</small>
                         </div>
                         <div className="pm-resume-builder-actions pm-resume-import-actions">
-                            <button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>{if(!sample)realDraft.current={fields:data,document:cv};setSample(true);setData({...sampleResume});setCv(sampleDocument());setErrors({});setMessage('');}}>Use sample CV</button>
-                            <button type="button" className="pm-resume-suggest" disabled={busy} onClick={()=>{if(sample){setData(realDraft.current?.fields??profile.fields);setCv(realDraft.current?.document??profile.document);realDraft.current=null;setSample(false);setErrors({});setMessage('');}document.getElementById('resume-field-name')?.focus();}}>{sample?'Return to my résumé':'Enter manually'} <ArrowRight aria-hidden="true"/></button>
+                            <button type="button" className="pm-button pm-button-outline" disabled={editorBusy} onClick={()=>{setAiSection(null);if(!sample)realDraft.current={fields:data,document:cv};setSample(true);setData({...sampleResume});setCv(sampleDocument());setErrors({});setMessage('');}}>Use sample CV</button>
+                            <button type="button" className="pm-resume-suggest" disabled={editorBusy} onClick={()=>{if(sample){setAiSection(null);setData(realDraft.current?.fields??profile.fields);setCv(realDraft.current?.document??profile.document);realDraft.current=null;setSample(false);setErrors({});setMessage('');}document.getElementById('resume-field-name')?.focus();}}>{sample?'Return to my résumé':'Enter manually'} <ArrowRight aria-hidden="true"/></button>
                         </div>
                         {errors.upload && <p className="pm-error" role="alert">{errors.upload}</p>}
                         {message.startsWith('Extracted details')&&<p role="status" className="pm-resume-builder-meta">{message}</p>}
                     </section>
-                    <EditorSection id="basic" icon={<UserRound aria-hidden="true"/>}><div className="pm-resume-field-grid">{resumeIdentityFields.map(([key])=>field(key,false,key==='email'?'Change your account email in Edit profile.':key==='location'?'City, Country':undefined))}{contactFields.map(([key,label])=><FormField key={key} label={label} htmlFor={`resume-contact-${key}`} error={errors[`document.${key}`]}><input id={`resume-contact-${key}`} className="pm-input" maxLength={255} disabled={busy} value={cv[key]??''} onChange={e=>updateContact(key,e.target.value)}/></FormField>)}</div></EditorSection>
-                    <EditorSection id="summary" icon={<FileText aria-hidden="true"/>}>{field('summary',true)}{suggestSummary()}</EditorSection>
-                    {resumeSections.map(section=><EditorSection key={section.id} id={section.id} icon={<FileText aria-hidden="true"/>}><ResumeRepeatableSection section={section} rows={cv[section.id]} errors={errors} disabled={busy} suggestionsDisabled={sample} onSuggest={(index,field,label,text)=>setAiSection({kind:'entry',section:section.id,index,field,label,text})} onChange={rows=>{setCv(old=>({...old,[section.id]:rows}));setErrors(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!key.startsWith(`document.${section.id}.`))));setMessage('');}}/></EditorSection>)}
-                    <section className="pm-resume-editor-footer pm-profile-editor-actions" aria-label="Résumé draft actions"><div><p className="pm-resume-builder-meta">{sample?'Sample data cannot be submitted.':'Review your draft before submitting.'}</p>{message&&<p role="status" className="pm-resume-builder-meta">{message}</p>}{Object.entries(errors).filter(([key,value])=>value&&key!=='upload').length>0&&<p role="alert" className="pm-error">{Object.values(errors).find(Boolean)}</p>}</div><div className="pm-resume-builder-actions"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>router.visit('/settings/profile?tab=overview')}>Cancel</button><button type="button" className="pm-button pm-button-outline" disabled={busy||sample} onClick={()=>save('draft')}>Save draft</button><button type="button" className="pm-button" disabled={busy||sample||stale} onClick={()=>setSubmitConfirm(true)}>{busy?'Saving…':'Submit profile'}</button></div></section>
+                    <EditorSection id="basic" icon={<UserRound aria-hidden="true"/>}><div className="pm-resume-field-grid">{resumeIdentityFields.map(([key])=>field(key,false,key==='email'?'Change your account email in Edit profile.':key==='location'?'City, Country':undefined))}{contactFields.map(([key,label])=><FormField key={key} label={label} htmlFor={`resume-contact-${key}`} error={errors[`document.${key}`]}><input id={`resume-contact-${key}`} className="pm-input" maxLength={255} disabled={editorBusy} value={cv[key]??''} onChange={e=>updateContact(key,e.target.value)}/></FormField>)}</div></EditorSection>
+                    <EditorSection id="summary" icon={<FileText aria-hidden="true"/>}>{field('summary',true)}{suggestSummary()}{!sample&&aiSection&&aiSection!=='analysis'&&aiSection.kind==='summary'&&inlineSuggestion(aiSection)}</EditorSection>
+                    {resumeSections.map(section=><EditorSection key={section.id} id={section.id} icon={<FileText aria-hidden="true"/>}><ResumeRepeatableSection section={section} rows={cv[section.id]} errors={errors} disabled={editorBusy} suggestionsDisabled={sample} onSuggest={canRewrite?(index,field,label,text)=>setAiSection({kind:'entry',section:section.id,index,field,label,text}):undefined} renderSuggestion={(index,field)=>!sample&&aiSection&&aiSection!=='analysis'&&aiSection.kind==='entry'&&aiSection.section===section.id&&aiSection.index===index&&aiSection.field===field?inlineSuggestion(aiSection):null} onChange={rows=>{setAiSection(old=>old&&old!=='analysis'&&old.kind==='entry'&&old.section===section.id?null:old);setCv(old=>({...old,[section.id]:rows}));setErrors(old=>Object.fromEntries(Object.entries(old).filter(([key])=>!key.startsWith(`document.${section.id}.`))));setMessage('');}}/></EditorSection>)}
+                    <section className="pm-resume-editor-footer pm-profile-editor-actions" aria-label="Résumé draft actions"><div><p className="pm-resume-builder-meta">{sample?'Sample data cannot be submitted.':'Review your draft before submitting.'}</p>{message&&<p role="status" className="pm-resume-builder-meta">{message}</p>}{Object.entries(errors).filter(([key,value])=>value&&key!=='upload').length>0&&<p role="alert" className="pm-error">{Object.values(errors).find(Boolean)}</p>}</div><div className="pm-resume-builder-actions"><button type="button" className="pm-button pm-button-outline" disabled={editorBusy} onClick={()=>router.visit('/settings/profile?tab=overview')}>Cancel</button><button type="button" className="pm-button pm-button-outline" disabled={editorBusy||sample} onClick={()=>save('draft')}>Save draft</button><button type="button" className="pm-button" disabled={editorBusy||sample||stale} onClick={()=>setSubmitConfirm(true)}>{busy?'Saving…':'Submit profile'}</button></div></section>
                 </div>
                 <aside className="pm-resume-builder-aside" aria-label="Résumé preview and actions">
-                    {features.some(feature=>feature.code==='resume_analyze')&&<button type="button" className="pm-button pm-button-outline" disabled={busy||sample} onClick={()=>setAiSection('analysis')}><Sparkles aria-hidden="true"/> Review résumé with AI</button>}<button type="button" className="pm-button pm-button-outline" onClick={()=>{editorScroll.current=window.scrollY;setExportError('');setPreviewOnly(true);}}>View full résumé</button><ResumeDraftPreview data={data} document={cv}/>
+                    {features.some(feature=>feature.code==='resume_analyze')&&<button type="button" className="pm-button pm-button-outline" disabled={editorBusy||sample} onClick={()=>setAiSection('analysis')}><Sparkles aria-hidden="true"/> Review résumé with AI</button>}<button type="button" className="pm-button pm-button-outline" disabled={editorBusy} onClick={()=>{setAiSection(null);editorScroll.current=window.scrollY;setExportError('');setPreviewOnly(true);}}>View full résumé</button><ResumeDraftPreview data={data} document={cv}/>
                 </aside>
             </div></>}
             </div>
@@ -184,10 +191,10 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
                 <div className="pm-resume-builder-actions pm-resume-dialog-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>{setUploadFile(null);setExtracted(null);}}>Cancel</button><button type="button" className="pm-button" disabled={busy} onClick={extracted?applyExtracted:upload}>{busy?'Extracting…':extracted?'Use extracted details':useAiExtraction?'Extract with AI':'Extract résumé'}</button></div>
             </DialogContent>
         </Dialog>
-        <Dialog open={aiSection!==null} onOpenChange={open=>{if(!open)setAiSection(null);}}>
+        <Dialog open={aiSection==='analysis'} onOpenChange={open=>{if(!open)setAiSection(null);}}>
             <DialogContent className="pm-resume-builder-dialog">
-                <DialogHeader><DialogTitle>{aiSection==='analysis'?'Review résumé with AI':'Suggest with AI'}</DialogTitle><DialogDescription>{aiSection==='analysis'?'Choose your current editable draft or a saved uploaded résumé. Verify the review against your original CV.':`Improve ${aiSection?.label??'this field'}. Review the suggestion before applying it to this field only.`}</DialogDescription></DialogHeader>
-                {sample?<p>Return to your own résumé before requesting AI assistance.</p>:aiSection==='analysis'?<ResumeAiReview key="analysis" resumes={resumes} features={features} currentDraft={JSON.stringify({role:data.role,company:data.company,summary:data.summary,experience:cv.experience,education:cv.education,projects:cv.projects,research:cv.research,skills:cv.skills,certifications:cv.certifications,achievements:cv.achievements,languages:cv.languages,interests:cv.interests})}/>:aiSection&&<ResumeAiReview key={aiSection.kind==='summary'?'summary':`${aiSection.section}-${aiSection.index}-${aiSection.field}`} resumes={[]} features={features} draftOnly currentDraft={aiSection.text} initialSection={aiSection.label} onSuggestion={text=>applySuggestion(aiSection,text)}/>}
+                <DialogHeader><DialogTitle>Review résumé with AI</DialogTitle><DialogDescription>Choose your current editable draft or a saved uploaded résumé. Verify the review against your original CV.</DialogDescription></DialogHeader>
+                {aiSection==='analysis' && !sample && <ResumeAiReview key="analysis" resumes={resumes} features={features} currentDraft={JSON.stringify({role:data.role,company:data.company,summary:data.summary,experience:cv.experience,education:cv.education,projects:cv.projects,research:cv.research,skills:cv.skills,certifications:cv.certifications,achievements:cv.achievements,languages:cv.languages,interests:cv.interests})}/>}
             </DialogContent>
         </Dialog>
     </MemberDashboardLayout>;

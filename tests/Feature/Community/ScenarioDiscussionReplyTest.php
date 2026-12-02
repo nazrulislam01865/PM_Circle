@@ -76,6 +76,21 @@ final class ScenarioDiscussionReplyTest extends TestCase
                 ->where('responses.data.0.replies.0.reactions.0.type', 'love'));
     }
 
+    public function test_closed_scenario_reaction_is_idempotent_and_keeps_bookmark(): void
+    {
+        $member = $this->member();
+        $scenario = $this->scenario('closed');
+        $url = "/scenarios/{$scenario->id}/reactions";
+        $this->actingAs($member)->post("/scenarios/{$scenario->id}/bookmark");
+        $this->postJson($url, ['type' => 'like'])->assertOk()->assertJsonPath('count', 1);
+        $this->postJson($url, ['type' => 'like'])->assertOk()->assertJsonPath('count', 1);
+        $this->postJson($url, ['type' => 'love'])->assertOk()->assertJsonPath('reaction', 'love')->assertJsonPath('count', 1);
+        $this->deleteJson($url)->assertOk()->assertJsonPath('count', 0);
+        $this->deleteJson($url)->assertOk()->assertJsonPath('count', 0);
+        $this->assertDatabaseHas('scenario_reactions', ['scenario_id' => $scenario->id, 'user_id' => $member->id, 'type' => 'save']);
+        $this->assertDatabaseMissing('scenario_reactions', ['scenario_id' => $scenario->id, 'user_id' => $member->id, 'type' => 'love']);
+    }
+
     public function test_cannot_reply_to_a_reply_or_a_closed_discussion(): void
     {
         $author = $this->member();

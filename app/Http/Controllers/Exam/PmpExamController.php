@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Exam;
 
-use App\Domain\AI\Services\PmpAiUsageReadModel;
+use App\Domain\AI\Services\MemberAiUsage;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Learning\Queries\LearningOverview;
 use App\Http\Controllers\Controller;
@@ -29,7 +29,7 @@ final class PmpExamController extends Controller
             : to_route('exams.pmp.public');
     }
 
-    public function index(Request $request, CurrentMemberPlan $plans, LearningOverview $overview, PmpQuestionHelpService $ai, PmpExamSettings $examSettings, PmpAiUsageReadModel $usage): Response|RedirectResponse
+    public function index(Request $request, CurrentMemberPlan $plans, LearningOverview $overview, PmpExamSettings $examSettings, MemberAiUsage $usage): Response|RedirectResponse
     {
         $plan = $plans->details($request->user());
         if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plan['code'])) return to_route('exams.pmp.public');
@@ -99,7 +99,6 @@ final class PmpExamController extends Controller
             }
         }
 
-        $ai->ensureInitialGrant($userId, $plan['code']);
 
         return Inertia::render('exam/Index', [
             'shell' => $overview->shell($request->user()),
@@ -110,7 +109,7 @@ final class PmpExamController extends Controller
             'planCode' => $plan['code'],
             'planDetails' => $plan,
             'targetExamDate' => DB::table('profiles')->where('user_id', $userId)->value('pmp_target_exam_date'),
-            'aiUsage' => $ai->enabled() ? $ai->summary($userId) : $usage->summary($request->user()),
+            'aiUsage' => $usage->summary($request->user()),
             'attemptTotals' => [
                 'completed' => (int) ($examTotals->completed ?? 0),
                 'inProgress' => (int) ($examTotals->in_progress ?? 0),

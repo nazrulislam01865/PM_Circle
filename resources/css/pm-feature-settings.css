@@ -21,3 +21,10 @@
 .pm-feature-settings .pm-ai-daily-generate { display:grid; gap:var(--s3); margin-bottom:0; }
 .pm-feature-settings .pm-ai-daily-generate > .pm-admin-field { min-width:0; }
 .pm-feature-settings .pm-feature-notices { margin-bottom:var(--s3); }
+
+/* Progressive disclosure for existing module settings. */
+.pm-feature-disclosure{min-width:0}
+.pm-feature-disclosure>summary{cursor:pointer;color:var(--blue);font-weight:var(--semibold);font-size:var(--text-ui)}
+.pm-feature-disclosure-body{display:grid;gap:var(--s3);min-width:0;padding-top:var(--s3)}
+.pm-feature-disclosure-body>.pm-career-settings-panel{border:0;box-shadow:none;padding:0}
+.pm-feature-disclosure-body>.pm-career-settings-panel+.pm-career-settings-panel{border-top:1px solid var(--border);padding-top:var(--s3);border-radius:0}

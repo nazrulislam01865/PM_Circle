@@ -136,17 +136,21 @@ final class PmpQuestionImporter
                 'domain' => ['required', Rule::in(['People', 'Process', 'Business Environment'])],
                 'difficulty' => ['required', Rule::in(['Easy', 'Moderate', 'Hard'])],
                 'prompt' => ['required', 'string', 'max:10000'],
-                'options.*' => ['required', 'string', 'max:3000'],
+                'options.*' => ['required', 'string', 'max:10000'],
                 'correct_option' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
-                'correct_answer_text' => ['required', 'string', 'max:3000'],
-                'explanation' => ['nullable', 'string', 'max:20000'],
+                'correct_answer_text' => ['required', 'string', 'max:10000'],
+                'explanation' => ['nullable', 'string', 'max:10000'],
             ];
+            $rules += ['takeaway' => ['nullable', 'string', 'max:10000'], 'concepts' => ['nullable', 'string', 'max:10000']];
+            if (! $isWorkbook) {
+                $rules += ['other_options' => ['nullable', 'string', 'max:10000'], 'references' => ['nullable', 'string', 'max:10000']];
+            }
             if ($isWorkbook) {
                 $rules += [
                     'eco_task_id' => ['nullable', 'string', 'max:24'],
                     'eco_task_focus' => ['nullable', 'string', 'max:255'],
                     'approach' => ['required', Rule::in(PmpQuestionContent::APPROACHES)],
-                    'option_rationales.*' => ['nullable', 'string', 'max:3000'],
+                    'option_rationales.*' => ['nullable', 'string', 'max:10000'],
                     'pmbok_performance_domain' => ['nullable', 'string', 'max:150'],
                     'legacy_knowledge_area' => ['nullable', 'string', 'max:150'],
                     'industry' => ['nullable', 'string', 'max:120'],

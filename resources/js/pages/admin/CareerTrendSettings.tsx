@@ -1,3 +1,4 @@
+import { SettingsDisclosure } from '@/components/admin/ai/SettingsShared';
 import { TrendDraftWorkspace } from '@/components/admin/career-trends/TrendDraftWorkspace';
 import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
 import { Head, router, useForm } from '@inertiajs/react';
@@ -113,18 +114,18 @@ export default function CareerTrendSettings({ settings, options, connections }: 
                     <SettingsPanel title="Topics & audience">
                         {multi('topics', 'Topics')}{multi('target_levels', 'Target levels')}{choice('market', 'Market')}{choice('language', 'Language')}
                     </SettingsPanel>
-                    <SettingsPanel title="Report template">
+                    <SettingsDisclosure title="Advanced report template" hasError={!!(errorFor('title_pattern') || errorFor('sections'))}><SettingsPanel title="Report template">
                         <div className="pm-admin-field"><label htmlFor="career-trends-title">Title pattern</label><input id="career-trends-title" required maxLength={160} value={form.data.title_pattern} aria-invalid={!!errorFor('title_pattern') || undefined} onChange={e => form.setData('title_pattern', e.target.value)}/>{errorFor('title_pattern') && <small role="alert" className="pm-admin-error">{errorFor('title_pattern')}</small>}</div>
                         <fieldset className="pm-career-settings-sections"><legend>Sections</legend><div>{options.sections.map(option => <CheckField key={option.value} checked={form.data.sections.includes(option.value)} onChange={checked => form.setData('sections', checked ? [...form.data.sections, option.value] : form.data.sections.filter(value => value !== option.value))}>{option.label}</CheckField>)}{errorFor('sections') && <small role="alert" className="pm-admin-error">{errorFor('sections')}</small>}</div></fieldset>
-                    </SettingsPanel>
+                    </SettingsPanel></SettingsDisclosure>
                 </div>
                 <div className="pm-career-settings-column">
                     <SettingsPanel title="AI integration"><IntegrationCard connection={connection} provider={form.data.ai_provider} onManage={() => showDialog('connection')} unsaved={form.data.ai_provider !== settings.ai_provider}/></SettingsPanel>
-                    <SettingsPanel title="Sources & quality">
+                    <SettingsDisclosure title="Advanced sources & quality" hasError={['source_policy','lookback_days','minimum_sources','include_source_links','include_source_dates','insufficient_sources'].some(key=>Object.keys(form.errors).includes(key))}><SettingsPanel title="Sources & quality">
                         {choice('source_policy', 'Sources')}{choice('lookback_days', 'Lookback')}{choice('minimum_sources', 'Minimum sources')}
                         <div className="pm-career-settings-quality-checks"><CheckField checked={form.data.include_source_links} onChange={checked => form.setData('include_source_links', checked)}>Include source links</CheckField><CheckField checked={form.data.include_source_dates} onChange={checked => form.setData('include_source_dates', checked)}>Include source dates</CheckField></div>
                         {choice('insufficient_sources', 'If sources are insufficient')}
-                    </SettingsPanel>
+                    </SettingsPanel></SettingsDisclosure>
                     <SettingsPanel title="Publishing preview"><div className="pm-career-settings-preview" aria-live="polite" title="Proposed schedule; automatic scheduling is not active">
                         <div><FileText aria-hidden="true"/><span>Next draft</span><span>{schedule.draft}</span></div>
                         <div><CalendarDays aria-hidden="true"/><span>Next publish</span><span>{schedule.publish}</span></div>

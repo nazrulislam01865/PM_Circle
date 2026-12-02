@@ -9,7 +9,12 @@ final class ResumeExtractionSettings
 
     public function enabled(): bool
     {
-        return (bool) config('pm-ai.enabled') && (bool) ($this->routing->route('resume_extract')?->enabled_override ?? config('pm-ai.resume_extract_enabled', false));
+        return (bool) config('pm-ai.enabled') && $this->configuredEnabled();
+    }
+
+    public function configuredEnabled(): bool
+    {
+        return (bool) ($this->routing->route('resume_extract')?->enabled_override ?? config('pm-ai.resume_extract_enabled', false));
     }
 
     public function model(): ?string

@@ -1,3 +1,4 @@
+import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { usePage } from '@inertiajs/react';
 import { ImagePlus, Send, Smile, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -157,7 +158,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
                 <div className="pm-comment-tools">
                     <button type="button" title="Insert emoji" aria-label="Insert emoji" aria-expanded={emojiOpen} disabled={!canInteract || busy} onClick={() => setEmojiOpen(open => !open)}><Smile size={19}/></button>
                     {allowMedia && <>
-                        <button type="button" title="Attach an image or GIF" aria-label="Attach an image or GIF" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImagePlus size={19}/></button>
+                        <button type="button" title={`Attach an image or GIF. ${imageUploadGuidance.flexible}`} aria-label="Attach an image or GIF" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImagePlus size={19}/></button>
                         <input type="file" ref={photoInput} hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
                     </>}
                 </div>
@@ -166,6 +167,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
                     <Send size={16} aria-hidden="true"/>{busy ? 'Sending...' : isReply ? 'Reply' : 'Comment'}
                 </button>
             </div>
+            {allowMedia && <small className="pm-media-ratio-hint pm-comment-ratio-hint">{imageUploadGuidance.flexibleShort}</small>}
             {emojiOpen && <div className="pm-comment-emoji-list" role="group" aria-label="Choose an emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onClick={() => { const value = body + emoji; if (rememberDraft(value)) setBody(value); editor.current?.focus(); setEmojiOpen(false); }}>{emoji}</button>)}</div>}
             {(reviewNotice || error) && <div className="pm-comment-feedback-stack">
                 {reviewNotice && <CommentFeedback tone="info" message={reviewNotice}/>}

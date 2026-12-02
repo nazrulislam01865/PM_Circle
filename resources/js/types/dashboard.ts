@@ -13,7 +13,7 @@ export type DashboardData = {
     plan: DashboardPlan; isDemo: boolean; isPreview: boolean;
     member: { id: number; name: string; role: string | null; avatar_path?: string | null; completion: number };
     reward: ProfileRewardData | null;
-    planUsage: { plan: 'free' | 'plus' | 'pro'; examAccess: boolean; tokensRemaining: number | null };
+    planUsage: { plan: 'free' | 'plus' | 'pro'; examAccess: boolean; creditsRemaining: number };
     scenario: { id: number; slug: string; title: string; summary: string } | null;
     learning: { time: string; scenarios: number; level: number; lessonProgress: string };
     overview: {

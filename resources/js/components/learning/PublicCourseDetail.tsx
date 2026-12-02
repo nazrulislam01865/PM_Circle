@@ -1,3 +1,4 @@
+import { LessonFormattedText } from './LessonFormattedText';
 import { CourseCoverImage } from './CourseCoverImage';
 import { Link } from '@inertiajs/react';
 import { Bookmark, Share2 } from 'lucide-react';
@@ -67,7 +68,7 @@ export function PublicCourseDetail(props: Props) {
                             <summary>Module {index + 1} · {section.title}</summary>{section.summary && <p className="pm-course-public-meta">{section.summary}</p>}
                             <ul>{section.topics.map((topic, topicIndex) => <li key={`${topicIndex}-${topic}`}>{topic}</li>)}</ul>
                         </details>)}</div>
-                        {canRead && <section className="pm-course-public-study" aria-label="Enrolled course study notes"><h3>Your study notes</h3>{course.lessons.map((lesson, index) => <article key={`${index}-${lesson.title}`}><h4>{lesson.title}</h4><p>{lesson.body}</p></article>)}</section>}
+                        {canRead && <section className="pm-course-public-study" aria-label="Enrolled course study notes"><h3>Your study notes</h3>{course.lessons.map((lesson, index) => <article key={`${index}-${lesson.title}`}><h4>{lesson.title}</h4>{lesson.reading_formatted && lesson.body ? <LessonFormattedText text={lesson.body}/> : <p>{lesson.body}</p>}</article>)}</section>}
                     </section>
 
                     <section className="pm-course-public-section" id="course-audience" aria-labelledby="course-audience-title">

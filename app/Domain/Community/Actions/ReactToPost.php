@@ -2,6 +2,8 @@
 
 namespace App\Domain\Community\Actions;
 
+use App\Domain\Community\Exceptions\EngagementProjectionMismatch;
+use App\Domain\Community\Services\EngagementReconciliation;
 use App\Domain\Community\Services\EngagementStats;
 use App\Models\Post;
 use App\Models\User;
@@ -37,7 +39,17 @@ final class ReactToPost
                     DB::table('post_reactions')->where('post_id', $post->id)
                         ->where('user_id', $user->id)->update(['type' => $type, 'updated_at' => now()]);
                 }
-                EngagementStats::applyReaction($post->id, $old, $type);
+                try {
+                    EngagementStats::applyReaction($post->id, $old, $type);
+                } catch (EngagementProjectionMismatch $exception) {
+                    // The source change and any partial counter changes are still in
+                    // this transaction under the post lock. Rebuild only this post
+                    // from its authoritative rows; healthy writes keep the fast path.
+                    EngagementReconciliation::process([$post->id], false);
+                    \Illuminate\Support\Facades\Log::warning('Repaired post engagement projection during reaction', [
+                        'post_id' => $post->id, 'reason' => $exception->getMessage(),
+                    ]);
+                }
                 if ($old === null && $type !== null) {
                     DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)
                         ->forPostReaction($user, $post));

@@ -70,7 +70,7 @@
     border-radius: var(--radius-card);
 }
 .pm-challenge-item.is-featured { background: var(--blue-soft); border-color: var(--border); }
-.pm-challenge-image { display: block; position: relative; min-width: 0; min-height: 0; aspect-ratio: 5 / 4; overflow: hidden; border-radius: var(--radius-control); background: var(--canvas); }
+.pm-challenge-image { display: block; position: relative; align-self: start; justify-self: stretch; width: 100%; max-width: 100%; min-width: 0; min-height: 0; aspect-ratio: 5 / 4; overflow: hidden; border-radius: var(--radius-control); background: var(--canvas); }
 .pm-challenge-image img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pm-challenge-item-content { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .pm-challenge-item-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-bottom: var(--s1); color: var(--muted); font-size: var(--text-sm); line-height: var(--line-sm); }
@@ -187,7 +187,8 @@
 .pm-scenario-detail-article .pm-scenario-detail-image {
     display: block;
     width: 100%;
-    height: clamp(10rem, 26vw, 19rem);
+    height: auto;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     object-position: center;
     margin: 0 0 var(--s4);
@@ -336,3 +337,7 @@
     color: var(--muted);
     font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
 }
+
+/* Reaction failures belong in the normal document flow, not over the comments. */
+.pm-scenario-engagement .pm-home-reaction-root:has(.pm-home-reaction-error) { flex-wrap: wrap; }
+.pm-scenario-engagement .pm-home-reaction-error { position: static; flex-basis: 100%; width: auto; max-width: 100%; overflow-wrap: anywhere; }

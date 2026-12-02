@@ -103,7 +103,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('admin-ai-workspace-test', function (Request $request): array {
             $actor = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
-            $target = $request->route()->getName().':'.$request->route('id', $request->route('slot', ''));
+            $target = $request->route()->getName().':'.$request->route('id', $request->route('slot', $request->route('step', '')));
             return [Limit::perMinute(20)->by('workspace:'.$actor), Limit::perMinute(5)->by('workspace:'.$actor.':'.$target)];
         });
 

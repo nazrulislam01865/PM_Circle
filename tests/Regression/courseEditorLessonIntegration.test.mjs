@@ -6,7 +6,7 @@ const editor=read('resources/js/pages/admin/LearningCourseEditor.tsx');
 const manager=read('resources/js/components/admin/learning/LessonContentManager.tsx');
 const controller=read('app/Http/Controllers/Admin/LearningCourseController.php');
 const old=read('app/Http/Controllers/Admin/LearningCourseContentController.php');
-test('all ten course sections are tabs and only active course panel mounts',()=>{
+test('all course sections are tabs and only active course panel mounts',()=>{
  for (const key of ['course-info','course-details','course-objectives','course-outline','course-lessons','course-provider','course-practice-settings','course-publication']) assert.ok(editor.includes(`showCourseSection('${key}')`));
  assert.match(editor,/role="tablist" aria-label="Course editing sections"/);
  assert.match(editor,/aria-selected=\{courseTab===id\}/);
@@ -27,7 +27,7 @@ test('existing lesson content is managed within the selected lesson, not a stand
  assert.ok(!existsSync(new URL('../../resources/js/pages/admin/LearningCourseContent.tsx',import.meta.url)));
 });
 test('lazy, lesson scoped content loading only queries the selected resource or question bank',()=>{
- assert.match(controller,/'lessonContent' => fn \(\) => \$request->has\('tab'\)/);
+ assert.match(controller,/'lessonContent' => fn \(\) => \(\$request->has\('tab'\) \|\| \$request->query\('editor_section'\) === 'course-resources'\)/);
  assert.match(controller,/\$tab === 'questions' \? \$query->orderBy\('id', \$lessonFilter \? 'asc' : 'desc'\)/);
  assert.match(controller,/\$tab === 'resources' \? LearningCourseResource::query/);
  assert.match(controller,/where\('lesson_uid', \$lessonFilter\)/);

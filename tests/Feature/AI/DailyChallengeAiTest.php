@@ -86,6 +86,26 @@ final class DailyChallengeAiTest extends TestCase
         $this->assertNull(DB::table('scenario_rubric_versions')->where('scenario_id', $scenarioId)->value('approved_by'));
     }
 
+    public function test_required_cover_blocks_publication_until_private_image_is_ready(): void
+    {
+        config()->set('pm-ai.daily_cover_enabled', true);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->enable();
+        $id = $this->draft(now('Asia/Dhaka')->toDateString());
+        $service = app(AiEditorialService::class);
+        $this->assertNull($service->publishAutomatedScenario($id));
+        $path = 'daily-challenges/'.Str::uuid().'.webp';
+        // Publication consumes the private asset already validated by the cover job.
+        \Illuminate\Support\Facades\Storage::disk('local')->put($path, 'validated image fixture');
+        DB::table('ai_editorial_drafts')->where('id', $id)->update(['cover_status' => 'ready', 'cover_image_path' => $path]);
+        $scenarioId = $service->publishAutomatedScenario($id);
+        $this->assertNotNull($scenarioId);
+        $this->assertDatabaseHas('scenarios', ['id' => $scenarioId, 'cover_image_path' => $path]);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($path);
+        $this->assertNull($service->publishAutomatedScenario($id));
+    }
+
     public function test_scheduled_draft_waits_until_due_and_publishes_without_staff_review(): void
     {
         $this->enable();

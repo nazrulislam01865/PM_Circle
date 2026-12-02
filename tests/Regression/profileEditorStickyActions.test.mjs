@@ -58,7 +58,7 @@ test('AI suggestions are field-specific and require user confirmation, consent a
     assert.match(assistant, /onSuggestion=\{text=>applySuggestion\(aiSection,text\)\}/);
     assert.doesNotMatch(assistant, /experience\.slice\(0,1\)/);
     assert.match(review, /draftOnly\?\[\]:resumes.map/);
-    assert.match(review, /!consent/);
+    assert.match(review, /!approved/);
     assert.match(review, /accepted_max_credits:selected\.credits/);
     assert.match(review, /Use suggestion in draft/);
 });

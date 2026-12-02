@@ -57,7 +57,7 @@ final class MemberProfileOverview
             'volunteering' => ['volunteering', null, [], ['id', 'role', 'organization', 'start_month', 'end_month', 'is_current', 'contribution']],
             'languages' => ['languages', null, [], ['id', 'name', 'proficiency']],
             'links' => ['portfolio_and_links', null, [], ['id', 'label', 'url']],
-            'research' => ['research_work', null, [], ['title', 'location', 'team_role', 'period', 'description', 'technical', 'soft']],
+            'research' => ['research_work', null, [], ['title', 'location', 'team_role', 'period', 'description', 'technical', 'soft', 'publication_url']],
             'skill_groups' => ['core_skills', null, [], ['category', 'skills']],
             'interests' => ['interests', null, [], ['title', 'description']],
         ];

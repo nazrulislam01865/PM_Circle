@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ProfileInlineEditor, ProfileInlineVisibility, type InlinePrivacy, type InlineSection } from './ProfileInlineEditor';
 import {
     Award, BookOpen, Briefcase, Building2, FileText, GraduationCap,
     Languages, Link as LinkIcon, MapPin, Pencil, Shield, Sparkles, UserCheck, Laptop,
@@ -15,6 +16,7 @@ type Props = {
     featuredProjectId?: number;
     visibleFields?: string[];
     onEdit?: () => void;
+    fieldVisibility?: InlinePrivacy;
 };
 
 const headings: Array<{ key: CollectionKey; icon: typeof Briefcase }> = [
@@ -80,26 +82,43 @@ function ReadOnlyFields({ fields, record, omit = [] }: {
     </dl>;
 }
 
-function OverviewCard({ title, icon: Icon, onEdit, children }: {
+type InlineCard = {
+    section: InlineSection;
+    profile: ProfileData;
+    privacy: InlinePrivacy;
+    editing: boolean;
+    blocked: boolean;
+    onStart: () => void;
+    onClose: () => void;
+    rows?: RowData[];
+};
+
+function OverviewCard({ title, icon: Icon, onEdit, inline, children }: {
     title: string;
     icon: typeof Briefcase;
     onEdit?: () => void;
+    inline?: InlineCard;
     children: ReactNode;
 }) {
     return <section className="pm-card" aria-label={title}>
         <div className="pm-card-body">
             <div className="pm-card-header-row">
                 <h3 className="pm-card-title"><Icon size={20} aria-hidden="true" /> {title}</h3>
-                {onEdit && <button type="button" className="pm-btn-ghost" onClick={onEdit} aria-label={`Edit ${title}`}>
+                {inline ? <div className="pm-inline-header-actions">
+                    <ProfileInlineVisibility section={inline.section} privacy={inline.privacy} />
+                    {!inline.editing && <button type="button" className="pm-btn-ghost" disabled={inline.blocked} onClick={inline.onStart} aria-label={`Edit ${title}`}>
+                        <Pencil size={14} aria-hidden="true" /> Edit
+                    </button>}
+                </div> : onEdit && <button type="button" className="pm-btn-ghost" onClick={onEdit} aria-label={`Edit ${title}`}>
                     <Pencil size={14} aria-hidden="true" /> Edit
                 </button>}
             </div>
-            {children}
+            {inline?.editing ? <ProfileInlineEditor section={inline.section} profile={inline.profile} privacy={inline.privacy} rows={inline.rows} onClose={inline.onClose} /> : children}
         </div>
     </section>;
 }
 
-function CollectionCard({ type, icon, rows, featuredProjectId, originalProjects, onEdit, compact, aligned = false }: {
+function CollectionCard({ type, icon, rows, featuredProjectId, originalProjects, onEdit, compact, inline, aligned = false }: {
     type: CollectionKey;
     icon: typeof Briefcase;
     rows: RowData[];
@@ -107,6 +126,7 @@ function CollectionCard({ type, icon, rows, featuredProjectId, originalProjects,
     originalProjects: RowData[];
     compact?: Partial<Record<CompactDetailKey, string | null>>;
     aligned?: boolean;
+    inline?: InlineCard;
     onEdit?: () => void;
 }) {
     const definition = aligned ? alignedDefinitions[type as keyof typeof alignedDefinitions] : definitions[type];
@@ -124,7 +144,7 @@ function CollectionCard({ type, icon, rows, featuredProjectId, originalProjects,
         publications: [{ key: 'public_speaking', label: 'Public speaking' }],
     };
     const summary = (summaryFields[type] ?? []).filter(field => Boolean(compact?.[field.key]?.trim()));
-    return <OverviewCard title={definition.title} icon={icon} onEdit={onEdit}>
+    return <OverviewCard title={definition.title} icon={icon} onEdit={onEdit} inline={inline}>
         {summary.length > 0 && <ReadOnlyFields fields={summary} record={compact ?? {}} />}
         {ordered.length === 0 && summary.length > 0 ? null : ordered.length === 0
             ? <p className="pm-profile-empty">No {definition.title.toLowerCase()} added yet.</p>
@@ -165,22 +185,28 @@ function CollectionCard({ type, icon, rows, featuredProjectId, originalProjects,
 }
 
 /** The signed-in owner's overview: it mirrors the editor's persisted fields, without new reads. */
-export function ProfileOverviewSections({ profile, featuredProjectId, onEdit, visibleFields }: Props) {
+export function ProfileOverviewSections({ profile, featuredProjectId, onEdit, visibleFields, fieldVisibility }: Props) {
+    const [editingSection, setEditingSection] = useState<InlineSection | null>(null);
+    const inlineCard = (section: InlineSection, rows?: RowData[]): InlineCard | undefined => fieldVisibility ? {
+        section, profile, privacy: fieldVisibility, rows,
+        editing: editingSection === section, blocked: editingSection !== null && editingSection !== section,
+        onStart: () => setEditingSection(section), onClose: () => setEditingSection(null),
+    } : undefined;
     // Owner overview mirrors exactly the editable profile sections, not the private CV.
     if (visibleFields === undefined) {
         const basic = alignedBasic(profile);
         const records = alignedRecords(profile);
         const basicFields: Field[] = resumeBasicFields.map(([key,label])=>({key,label, ...(key === 'linkedin' || key === 'portfolio' || key === 'github' ? {type:'url' as const} : {})}));
         return <>
-            <OverviewCard title="Basic details" icon={UserCheck} onEdit={onEdit}>
+            <OverviewCard title="Basic details" icon={UserCheck} onEdit={onEdit} inline={inlineCard('basic')}>
                 <p className="pm-overview-private-note">Only you can see these contact details on this page.</p>
                 <ReadOnlyFields fields={basicFields} record={basic} />
             </OverviewCard>
-            <OverviewCard title="Personal Profile" icon={Sparkles} onEdit={onEdit}>
+            <OverviewCard title="Personal Profile" icon={Sparkles} onEdit={onEdit} inline={inlineCard('summary')}>
                 {basic.about ? <p className="pm-overview-about">{basic.about}</p> : <p className="pm-profile-empty">No summary added yet.</p>}
             </OverviewCard>
             {alignedCollections.map(key => <CollectionCard key={key} type={key} icon={headings.find(item => item.key === key)?.icon ?? FileText}
-                rows={records[key]} featuredProjectId={featuredProjectId} originalProjects={profile.projects} onEdit={onEdit} aligned />)}
+                rows={records[key]} featuredProjectId={featuredProjectId} originalProjects={profile.projects} onEdit={onEdit} inline={inlineCard(key, records[key])} aligned />)}
         </>;
     }
     const canSee = (field: string) => visibleFields.includes(field);

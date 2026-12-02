@@ -21,7 +21,7 @@ final class OpenAiResponsesProvider implements AiProvider
         foreach ($payload['history'] ?? [] as $entry) {
             if (in_array($entry['role'] ?? null, ['user', 'assistant'], true)
                 && is_string($entry['content'] ?? null)) {
-                $input[] = ['role' => $entry['role'], 'content' => mb_substr($entry['content'], 0, 700)];
+                $input[] = ['role' => $entry['role'], 'content' => mb_substr($entry['content'], 0, 1600)];
             }
         }
         $latest = trim((string) ($payload['message'] ?? ''));

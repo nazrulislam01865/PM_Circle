@@ -1,3 +1,4 @@
+import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { LatestBadgeCards } from '@/components/achievements/AchievementCards';
 import type { AchievementBadge } from '@/components/achievements/types';
 import { useEffect, useState, useRef } from 'react';
@@ -233,7 +234,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
                                 >
                                     <button type="button" className="pm-btn pm-btn-secondary pm-hero-cover-action"
                                         disabled={photoSaving} onClick={() => coverInputRef.current?.click()}
-                                        aria-label={profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'}>
+                                        title={imageUploadGuidance.profileCover} aria-label={profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'}>
                                         <ImagePlus size={16} aria-hidden="true" />
                                         <span>{profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'}</span>
                                     </button>
@@ -245,7 +246,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
                                         <button
                                             type="button"
                                             className="pm-hero-avatar-camera"
-                                            onClick={() => fileInputRef.current?.click()}
+                                            title={imageUploadGuidance.avatar} onClick={() => fileInputRef.current?.click()}
                                             disabled={photoSaving}
                                             aria-label="Update profile picture"
                                         >
@@ -271,7 +272,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
 
                             {/* Every editable profile section, rendered from the saved editor records. */}
                             <ProfileOverviewSections profile={profileData} featuredProjectId={profileData.featured_project?.id}
-                                onEdit={() => changeTab('edit')} />
+                                fieldVisibility={profileData.field_visibility} />
 
                             {/* Learning & Contributions */}
                             <section className="pm-card" aria-labelledby="learning-head">

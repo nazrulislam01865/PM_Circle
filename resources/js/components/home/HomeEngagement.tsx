@@ -147,8 +147,19 @@ export function ReactionPicker({ endpoint, initial, total, version, canInteract,
                 try {
                     // A network failure is ambiguous. Retry the same desired state, never a toggle.
                     const response = await send().catch(() => send());
-                    if (!response.ok) throw new Error(response.status === 419 ? 'Session expired. Refresh and try again.' : 'Unable to save your reaction. Please try again.');
-                    const result: { reaction: ReactionType | null; count: number; breakdown?: Record<string, number>; version?: number | null } = await response.json();
+                    if (!response.ok) {
+                        const message = response.status === 401 || response.status === 419 ? 'Session expired. Refresh and sign in again.'
+                            : response.status === 403 ? 'Your account cannot react to this content.'
+                            : response.status === 404 ? 'This content is no longer available for reactions.'
+                            : response.status === 422 ? 'This reaction is no longer available. Refresh and try again.'
+                            : response.status === 429 ? 'Too many reactions. Please try again shortly.'
+                            : 'Unable to save your reaction. Please try again.';
+                        throw new Error(message);
+                    }
+                    const result: { reaction: ReactionType | null; count: number; breakdown?: Record<string, number>; version?: number | null } | null = await response.json().catch(() => null);
+                    if (!result || (result.reaction !== null && typeof result.reaction !== 'string') || !Number.isInteger(result.count) || result.count < 0) {
+                        throw new Error('Unable to confirm your reaction. Refresh and try again.');
+                    }
                     if (!alive.current) return;
                     if (result.version == null || confirmed.current.version == null || result.version >= confirmed.current.version) {
                         confirmed.current = { reaction: result.reaction, count: result.count, version: result.version ?? null };

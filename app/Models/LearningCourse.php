@@ -72,7 +72,7 @@ final class LearningCourse extends Model
         return [
             'slug' => $this->slug,
             'title' => $this->title,
-            'summary' => mb_strlen((string) $this->summary) > 500 ? rtrim(mb_substr($this->summary, 0, 499)).'…' : $this->summary,
+            'summary' => mb_strlen((string) $this->summary) > 5000 ? rtrim(mb_substr($this->summary, 0, 4999)).'…' : $this->summary,
             'category' => $this->category,
             'level' => $this->level,
             'minutes' => $this->minutes,

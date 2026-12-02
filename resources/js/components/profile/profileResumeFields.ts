@@ -3,7 +3,7 @@ import { resumeSectionNavigation, resumeSections, type ResumeSectionId } from '.
 export type Value = string | boolean | number | null | undefined;
 export type RowData = { id?: number; [key: string]: Value };
 export type CollectionKey = 'experiences' | 'projects' | 'educations' | 'certifications' | 'courses' | 'awards' | 'publications' | 'volunteering' | 'languages' | 'links' | 'research' | 'skill_groups' | 'interests';
-export type Field = { key: string; label: string; type?: 'text' | 'email' | 'tel' | 'textarea' | 'month' | 'select' | 'checkbox' | 'url'; required?: boolean; full?: boolean; maxLength?: number; options?: Array<string | { value: string; label: string }>; disabledWhen?: string };
+export type Field = { key: string; label: string; type?: 'text' | 'email' | 'tel' | 'textarea' | 'month' | 'select' | 'checkbox' | 'url'; required?: boolean; full?: boolean; maxLength?: number; placeholder?: string; options?: Array<string | { value: string; label: string }>; disabledWhen?: string };
 type CollectionDefinition = { title: string; itemTitle: string; addLabel: string; titleField: string; fields: Field[] };
 
 export type CompactDetailKey = 'display_location' | 'employment_period' | 'responsibilities' | 'selected_projects' | 'degree' | 'institution' | 'certification' | 'professional_development' | 'public_speaking';
@@ -42,7 +42,7 @@ export const definitions: Record<CollectionKey, CollectionDefinition> = {
         text('technical', 'Technical skills'), text('soft', 'Soft skills'),
     ] },
     research: { title: 'Research work', itemTitle: 'Research', addLabel: 'Add research entry', titleField: 'title', fields: [
-        text('title', 'Research title', true), text('location', 'Location'), text('team_role', 'Role / research team'),
+        text('title', 'Research title', true), link('publication_url', 'Publication link'), text('location', 'Location'), text('team_role', 'Role / research team'),
         text('period', 'Research period'), area('description', 'Research details'), text('technical', 'Technical skills'), text('soft', 'Soft skills'),
     ] },
     projects: { title: 'Selected projects', itemTitle: 'Project', addLabel: 'Add project', titleField: 'title', fields: [
@@ -123,6 +123,7 @@ export const alignedDefinitions = Object.fromEntries(resumeSections.map(section 
         required: name === 'title' || (name === 'subtitle' && ['education','experience'].includes(section.id)),
         maxLength: section.id === 'education' && ['title','subtitle'].includes(name) ? 180 : section.id === 'experience' && ['title','subtitle'].includes(name) ? 150 : section.id === 'projects' && name === 'title' ? 180 : section.id === 'certifications' && name === 'title' ? 100 : section.id === 'languages' && name === 'title' ? 50 : ['description','courses'].includes(name) ? 4000 : 255,
     }));
+    if (section.id === 'research') fields.splice(1, 0, { key: 'publication_url', label: 'Publication link (optional)', type: 'url', maxLength: 500, placeholder: 'https://' });
     return [key, {...definitions[key], title:section.title, titleField:map.title ?? 'title', fields, addLabel:`Add ${section.id === 'experience' ? 'experience' : section.title.toLowerCase()} entry`}];
 })) as Record<typeof alignedCollections[number], CollectionDefinition>;
 export const navigation = resumeSectionNavigation.map(section => ({id: section.id === 'basic' || section.id === 'summary' ? section.id : resumeCollectionMap[section.id], label:section.label}));
@@ -209,11 +210,13 @@ export function alignedBasic(profile: ProfileData) {
     return {name:profile.name,email:profile.email,role:profile.role,location:profile.editor_details?.compact?.display_location ?? [profile.city,profile.country].filter(Boolean).join(', '),
         headline:profile.headline,phone:profile.phone,portfolio:profile.editor_details?.portfolio ?? '',github:profile.editor_details?.github ?? '',linkedin:profile.linkedin_url,about:profile.about};
 }
-export function alignedPayload(records: Record<CollectionKey, RowData[]>) {
-    return Object.fromEntries(alignedCollections.map(type => [type, records[type].map(row => Object.fromEntries([
+export function alignedCollectionPayload(type: typeof alignedCollections[number], rows: RowData[]) {
+    return rows.map(row => Object.fromEntries([
         ...alignedDefinitions[type].fields.map(field => [field.key, row[field.key] ?? '']),
         ...(row.id != null && ['experiences','projects','educations','certifications'].includes(type) ? [['id',row.id]] : []),
         ...(type === 'awards' && row.source_index != null ? [['source_index',row.source_index]] : []),
-    ]))]));
+    ]));
 }
-
+export function alignedPayload(records: Record<CollectionKey, RowData[]>) {
+    return Object.fromEntries(alignedCollections.map(type => [type, alignedCollectionPayload(type, records[type])]));
+}

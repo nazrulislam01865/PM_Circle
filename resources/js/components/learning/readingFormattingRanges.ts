@@ -1,12 +1,63 @@
 export const richFontSizes = [12, 14, 16, 18, 20, 24, 32] as const;
 export type RichFontSize = typeof richFontSizes[number];
+// Only hex colors, bounded border widths and known styles may reach the DOM.
+const decorationPattern = /^(?:none|[0-9a-f]{6}),(?:none|[0-9a-f]{6}),(?:none|[0-9a-f]{6}),[0-4],(?:solid|dashed|dotted)$/i;
+export const validDecoration = (value:string):boolean => decorationPattern.test(value);
+export const emptyDecoration = 'none,none,none,0,solid';
+export function decorationStyle(value?:string) {
+    if(!value || !validDecoration(value))return undefined;
+    const [color,background,border,width,style]=value.split(',');
+    const hasBorder=border!=='none'&&width!=='0';
+    return {color:color==='none'?undefined:`#${color}`,backgroundColor:background==='none'?undefined:`#${background}`,border:hasBorder?`${width}px ${style} #${border}`:undefined,boxDecorationBreak:hasBorder?'clone' as const:undefined,WebkitBoxDecorationBreak:hasBorder?'clone' as const:undefined};
+}
+/** A block marker is valid only at the start of a formatted line. */
+export function contentBoxLine(text:string) {
+    const match=/^\[box=([^\]\n]+)\]/.exec(text);
+    if(!match||!validDecoration(match[1])||match[1].toLowerCase()===emptyDecoration)return {marker:'',text,decoration:undefined};
+    return {marker:match[0],text:text.slice(match[0].length),decoration:match[1].toLowerCase()};
+}
+export function contentBoxStyle(value?:string) {
+    const style=decorationStyle(value);
+    if(!style)return undefined;
+    // Pastel presets stay readable in dark mode too. Explicit text colors take precedence.
+    const luminance=style.backgroundColor?Array.from({length:3},(_,i)=>parseInt(style.backgroundColor!.slice(1+i*2,3+i*2),16)/255).map(channel=>channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2.4).reduce((sum,channel,i)=>sum+channel*[0.2126,0.7152,0.0722][i],0):undefined;
+    return {color:style.color??(luminance===undefined?undefined:luminance>0.179?'#172033':'#ffffff'),backgroundColor:style.backgroundColor,border:style.border};
+}
+/** Preserve a content box across blank lines (including separators between saved reading sections). */
+export function contentBoxLines(body:string) {
+    const lines=body.split('\n').map(raw=>{const line=richLine(raw.replace(/\r$/,''));return {...line,...contentBoxLine(line.text),raw};});
+    for(let i=0;i<lines.length;){
+        if(lines[i].raw.trim()!==''){i++;continue;}
+        const start=i;while(i<lines.length&&lines[i].raw.trim()==='')i++;
+        const previous=lines[start-1]?.decoration,next=lines[i]?.decoration;
+        if(previous&&previous===next)for(let j=start;j<i;j++)lines[j].decoration=previous;
+    }
+    return lines;
+}
+/** Group adjacent decorated lines while retaining the original Unicode offsets. */
+export function contentBoxRanges(body:string) {
+    const ranges:{start:number;end:number;decoration:string}[]=[];let offset=0;
+    for(const line of contentBoxLines(body)) {
+        const length=Array.from(line.raw).length;const {decoration}=line;
+        const previous=ranges.at(-1);
+        if(decoration){
+            if(previous?.decoration===decoration&&previous.end===offset-1)previous.end=offset+length;
+            else ranges.push({start:offset,end:offset+length,decoration});
+        }
+        offset+=length+1;
+    }
+    return ranges;
+}
+export function decorationFromClasses(classes:string[]) {
+    return classes.filter(name=>name.startsWith('pm-rich-decor-')).at(-1)?.slice('pm-rich-decor-'.length);
+}
 type Format = {start:number;end:number;className:string};
 export type InlinePiece = {start:number;end:number;text:string;classes:string[];markup?:boolean};
 
 /** Restricted inline markup. Only known formatting tokens are interpreted; HTML is always text. */
 export function inlinePieces(text:string):InlinePiece[] {
     const pieces:InlinePiece[]=[];
-    const token=/\\[\\*#\[\-\d]|\[size=(12|14|16|18|20|24|32)\]|\[b\]|\[i\]|\*{1,3}(?!\*)/g;
+    const token=/\\[\\*#\[\-\d]|\[size=(12|14|16|18|20|24|32)\]|\[decor=((?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),[0-4],(?:solid|dashed|dotted))\]|\[b\]|\[i\]|\*{1,3}(?!\*)/g;
     function closing(marker:string,from:number,end:number):number {
         let at=text.indexOf(marker,from);
         while(at>=0&&at+marker.length<=end){
@@ -19,7 +70,8 @@ export function inlinePieces(text:string):InlinePiece[] {
     function push(start:number,end:number,classes:string[],markup=false){
         if(end<=start)return;
         const size=classes.filter(name=>name.startsWith('pm-rich-size-')).at(-1);
-        pieces.push({start,end,text:text.slice(start,end),classes:[...new Set(classes.filter(name=>!name.startsWith('pm-rich-size-'))),...(size?[size]:[])],markup});
+        const decoration=decorationFromClasses(classes);
+        pieces.push({start,end,text:text.slice(start,end),classes:[...new Set(classes.filter(name=>!name.startsWith('pm-rich-size-')&&!name.startsWith('pm-rich-decor-'))),...(size?[size]:[]),...(decoration?[`pm-rich-decor-${decoration}`]:[])],markup});
     }
     function parse(start:number,end:number,classes:string[],depth:number){
         if(depth>12){push(start,end,classes);return;}
@@ -27,10 +79,10 @@ export function inlinePieces(text:string):InlinePiece[] {
         for(let m=pattern.exec(text);m&&m.index<end;m=pattern.exec(text)){
             const at=m.index,open=m[0],after=at+open.length;if(after>end)break;
             if(open.startsWith('\\')){push(cursor,at,classes);push(at,at+1,[],true);push(at+1,after,classes);cursor=after;continue;}
-            const close=m[1]?'[/size]':open==='[b]'?'[/b]':open==='[i]'?'[/i]':open;
+            const close=m[1]?'[/size]':m[2]?'[/decor]':open==='[b]'?'[/b]':open==='[i]'?'[/i]':open;
             const stop=closing(close,after,end);
             if(stop<=after||text.slice(after,stop).includes('\n'))continue;
-            const styles=m[1]?[`pm-rich-size-${m[1]}`]:open==='***'?['pm-reading-bold','pm-reading-italic']:open==='**'||open==='[b]'?['pm-reading-bold']:['pm-reading-italic'];
+            const styles=m[1]?[`pm-rich-size-${m[1]}`]:m[2]?[`pm-rich-decor-${m[2].toLowerCase()}`]:open==='***'?['pm-reading-bold','pm-reading-italic']:open==='**'||open==='[b]'?['pm-reading-bold']:['pm-reading-italic'];
             push(cursor,at,classes);push(at,after,[],true);parse(after,stop,[...classes,...styles],depth+1);push(stop,stop+close.length,[],true);
             cursor=stop+close.length;pattern.lastIndex=cursor;
         }
@@ -40,7 +92,7 @@ export function inlinePieces(text:string):InlinePiece[] {
 }
 
 export function plainFormattedText(text:string):string {
-    return text.split(/\r?\n/).map(line=>inlinePieces(line).filter(piece=>!piece.markup).map(piece=>piece.text).join('')).join('\n');
+    return text.split(/\r?\n/).map(line=>{const {prefix,text}=richLine(line);return inlinePieces(prefix+contentBoxLine(text).text).filter(piece=>!piece.markup).map(piece=>piece.text).join('');}).join('\n');
 }
 
 export function richLine(line:string):{kind:'h3'|'h4'|'ul'|'ol'|'p';prefix:string;text:string} {
@@ -66,8 +118,10 @@ export function readingFormattingRanges(body:string):Format[] {
         const length=Array.from(line).length;const {kind,prefix,text}=richLine(line);
         if(kind==='h3'||kind==='h4')result.push({start:offset,end:offset+prefix.length,className:'pm-reading-markup'},{start:offset+prefix.length,end:offset+length,className:kind==='h4'?'pm-reading-subheading':'pm-lesson-reading-heading'});
         if(kind==='ul')result.push({start:offset,end:offset+1,className:'pm-reading-bullet'});
+        const box=contentBoxLine(text);
         let start=offset+prefix.length;
-        for(const piece of inlinePieces(text)) {
+        if(box.marker){result.push({start,end:start+box.marker.length,className:'pm-reading-markup'});start+=box.marker.length;}
+        for(const piece of inlinePieces(box.text)) {
             const end=start+Array.from(piece.text).length;
             for(const className of piece.markup?['pm-reading-markup']:piece.classes)result.push({start,end,className});
             start=end;

@@ -26,7 +26,10 @@ final class ProviderSafety
             $decision = $classify(json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'output');
             $usage = self::add($usage, $decision);
             $this->assertAllowed($decision);
-            return [...$result, ...$usage];
+            return [...$result, ...$usage,
+                ...(($context['_ai_feature_code'] ?? null) === 'resume_rewrite'
+                    ? ['generation_tokens' => (int) $result['input_tokens'] + (int) $result['output_tokens']] : []),
+            ];
         } catch (AiFailure $failure) {
             $known = self::add($usage, $failure->usage);
             throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known);

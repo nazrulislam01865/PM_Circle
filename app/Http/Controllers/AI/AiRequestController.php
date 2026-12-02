@@ -4,6 +4,7 @@ namespace App\Http\Controllers\AI;
 
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiGateway;
+use App\Domain\AI\Services\ResumeCreditPricing;
 use App\Domain\AI\Support\AiFailure;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AI\StartAiRequestRequest;
@@ -50,11 +51,20 @@ final class AiRequestController extends Controller
         if (! config('pm-ai.enabled')) {
             return response()->json(['enabled' => false, 'features' => []]);
         }
-        $features = DB::table('ai_features')->where('enabled', true)
-            ->whereNotIn('code', ['scenario_generate', 'trend_draft', 'daily_challenge_review'])
-            ->get(['code', 'min_plan', 'credit_tariff', 'tariff_version', 'max_input_chars']);
+        $features = DB::table('ai_features as f')->leftJoin('ai_prompt_versions as p', function ($join) {
+            $join->on('p.feature_code', '=', 'f.code')->on('p.version', '=', 'f.prompt_version');
+        })->where('f.enabled', true)
+            ->whereNotIn('f.code', ['scenario_generate', 'trend_draft', 'daily_challenge_review'])
+            ->get(['f.code', 'f.min_plan', 'f.credit_tariff', 'f.tariff_version', 'f.max_input_chars', 'f.max_output_tokens', 'p.template']);
         $plan = $plans->code($request->user());
-        $features = $features->filter(fn ($f) => \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $f->code, $f->min_plan))->values();
+        $features = $features->filter(fn ($f) => \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $f->code, $f->min_plan))->values()->map(function ($f) {
+            if ($f->code === 'resume_rewrite') {
+                $f->credit_rate = (int) $f->credit_tariff;
+                $f->credit_hold_overhead = ResumeCreditPricing::overhead((string) $f->template, (int) $f->max_output_tokens);
+            }
+            unset($f->template, $f->max_output_tokens);
+            return $f;
+        });
         return response()->json(['enabled' => true, 'features' => $features]);
     }
 

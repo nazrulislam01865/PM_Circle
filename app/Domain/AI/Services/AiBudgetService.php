@@ -32,7 +32,7 @@ final class AiBudgetService
         $runtime = app(AiRuntimeSettings::class);
         $day = now('UTC')->toDateString();
         $month = now('UTC')->startOfMonth()->toDateString();
-        $featureLimit = app(AiFeatureRouting::class)->route($feature)?->daily_usd;
+        $featureLimit = AiFeatureCatalog::usesSharedCredits($feature) ? null : app(AiFeatureRouting::class)->route($feature)?->daily_usd;
         $limits = [
             ['global-month', $month, $runtime->monthlyBudget()],
             ['global', $day, $runtime->budget('global_daily_budget_usd')],

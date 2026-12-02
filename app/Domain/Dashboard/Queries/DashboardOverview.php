@@ -6,7 +6,7 @@ use App\Domain\Community\Queries\FeedQuery;
 use App\Domain\Community\Queries\PostCheckFeed;
 use App\Domain\Community\Queries\FeedTabAvailability;
 use App\Models\User;
-use App\Domain\AI\Services\PmpAiUsageReadModel;
+use App\Domain\AI\Services\MemberAiUsage;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Billing\Queries\MemberFeatureAccess;
 use App\Domain\Billing\Services\ProfileCompletionRewardService;
@@ -60,9 +60,9 @@ final class DashboardOverview
     public function planUsage(User $user, string $actualPlan): array
     {
         $examAccess = MemberFeatureAccess::allowsExamSimulator($actualPlan);
-        $tokens = $examAccess ? app(PmpAiUsageReadModel::class)->summary($user, includeActivity: false) : ['configured' => false];
+        $credits = app(MemberAiUsage::class)->summary($user, includeActivity: false);
         return ['plan' => $actualPlan, 'examAccess' => $examAccess,
-            'tokensRemaining' => $tokens['configured'] && ($tokens['allocated'] ?? 0) > 0 ? (int) $tokens['remaining'] : null];
+            'creditsRemaining' => $credits['remaining']];
     }
 
     public function statistics(User $user, ?string $plan = null): array

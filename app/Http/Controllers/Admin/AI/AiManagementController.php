@@ -43,7 +43,7 @@ final class AiManagementController extends Controller
             'max_output_tokens' => ['required', 'integer', 'between:50,5000'],
             'credit_tariff' => ['required', 'integer', 'between:0,100000'],
             'prompt_version' => ['required', 'integer', 'min:1'],
-            'daily_limit' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'daily_limit' => is_string($request->input('code')) && AiFeatureCatalog::usesSharedCredits($request->input('code')) ? ['prohibited'] : ['nullable', 'integer', 'min:0', 'max:10000'],
             'reason' => ['required', 'string', 'min:8', 'max:500'],
         ]);
         $code = $data['code'];
@@ -169,7 +169,7 @@ final class AiManagementController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_prices');
         $data = $request->validate([
-            'model' => ['required', Rule::in(app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels())],
+            'model' => ['required', Rule::in([...app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), config('pm-ai.daily_cover_model')])],
             'input_usd_per_m' => ['required', 'numeric', 'min:0', 'max:10000'],
             'cached_input_usd_per_m' => ['required', 'numeric', 'min:0', 'max:10000'],
             'output_usd_per_m' => ['required', 'numeric', 'min:0', 'max:10000'],

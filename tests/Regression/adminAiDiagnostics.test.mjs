@@ -44,16 +44,16 @@ test('all diagnostic controls prevent duplicate submissions and handle throttlin
     assert.doesNotMatch(career, /code: 'TEST_FAILED'/);
 });
 
-test('all five AI menu links share a collapsible navigation group without changing existing routes', () => {
+test('all AI links remain accessible in one collapsible management group without changing existing routes', () => {
     const layout = read('resources/js/layouts/admin/AdminLayout.tsx');
-    const group = layout.slice(layout.indexOf('const aiSettingsLinks'), layout.indexOf('export function AdminLayout'));
-    for (const path of ['career-trends', 'daily-challenge', 'pmp-settings', 'usage-management']) {
+    const group = read('resources/js/components/admin/ai/workspace-navigation.ts');
+    for (const path of ['career-trends', 'daily-challenge', 'pmp-settings', 'course-assistant-settings', 'workspace/resume-assistant', 'workspace/interview-assistant', 'usage-management', 'refill-packages']) {
         assert.ok(group.includes(`/admin/ai/${path}`));
         assert.doesNotMatch(layout, new RegExp(`<Link href="/admin/ai/${path}"`));
     }
-    assert.match(layout, /aria-expanded=\{aiOpen\}/);
-    assert.match(layout, /if \(isAi\) setAiOpen\(true\)/);
-    assert.match(layout, /aiSettingsLinks.map/);
+    assert.match(layout, /aria-expanded=\{workspaceOpen\}/);
+    assert.match(layout, /if \(isAiWorkspace\) setWorkspaceOpen\(true\)/);
+    assert.match(layout, /aiManagementGroups.map/);
     assert.match(layout, /const isPmpBank = active === '\/admin\/exam-simulator\/pmp\/questions';/);
     assert.match(layout, /\.\.\.aiSettingsLinks/);
 });

@@ -1,0 +1,43 @@
+import { Link } from '@inertiajs/react';
+import { AdminChoice } from '@/components/admin/AdminChoice';
+import { Notice } from './WorkspaceShared';
+
+export type GuidedOptions = {modules: Record<string, string>; trend_provider: string};
+export type GuidedPlan = {token: string; tests: {label: string; model: string}[]};
+
+type Profile = {id: number; name: string; adapter: string; status: string; supported: boolean};
+type Model = {code: string; name: string; provider: string; capability: string; enabled: boolean; price: unknown};
+
+export function compatibleModules(options: GuidedOptions | undefined, adapter?: string): string[] {
+    if (!options) return [];
+    return Object.keys(options.modules).filter(code => code === 'trends' ? adapter === options.trend_provider : adapter === 'openai');
+}
+
+export function GuidedConnectionFields({options, profiles, models, providerId, name, secret, selected, fallbackModel, plan, progress, busy, portalContainer, onProvider, onName, onSecret, onSelected, onModel}: {
+    options?: GuidedOptions; profiles: Profile[]; models: Model[]; providerId: string; name: string; secret: string;
+    selected: string[]; fallbackModel: string; plan: GuidedPlan | null; progress: string; busy: boolean; portalContainer: HTMLElement | null;
+    onProvider: (value: string) => void; onName: (value: string) => void; onSecret: (value: string) => void;
+    onSelected: (value: string[]) => void; onModel: (value: string) => void;
+}) {
+    const providers = profiles.filter(p => p.supported && p.status === 'Active' && ['openai', 'gemini'].includes(p.adapter) && compatibleModules(options, p.adapter).length > 0);
+    const adapter = providers.find(p => String(p.id) === providerId)?.adapter;
+    const available = compatibleModules(options, adapter);
+    const disabled = busy || !!plan;
+    const modelOptions = models.filter(m => m.provider === adapter && m.enabled && m.price && ['Text generation', 'Vision'].includes(m.capability) && /^(?:gpt-|o[1-9]|gemini-)/.test(m.code));
+    return <>
+        <label className="pm-admin-field"><span>Connection name</span><input required maxLength={100} placeholder="e.g. Main AI connection" value={name} disabled={disabled} onChange={event => onName(event.target.value)}/></label>
+        <AdminChoice id="guided-ai-provider" label="AI provider" required options={providers.map(p => ({value: String(p.id), label: p.name}))} value={providerId} disabled={disabled} portalContainer={portalContainer} onChange={onProvider}/>
+        {!plan && <label className="pm-admin-field"><span>API key</span><input required type="password" autoComplete="new-password" minLength={12} maxLength={512} disabled={busy} value={secret} onChange={event => onSecret(event.target.value)}/><small className="pm-admin-hint">Your key is encrypted and never displayed after saving.</small></label>}
+        <fieldset className="pm-ai-management-detail-body" disabled={disabled}>
+            <legend>Use this connection for</legend>
+            {available.map(code => <label className="pm-admin-check-row pm-ai-assistant-operation" key={code}><span>{options?.modules[code]}</span><input type="checkbox" checked={selected.includes(code)} onChange={event => onSelected(event.target.checked ? [...selected, code] : selected.filter(item => item !== code))}/></label>)}
+            {available.length === 0 && <small className="pm-admin-hint">Select an active provider with compatible features.</small>}
+            {options && adapter && options.trend_provider !== adapter && <small className="pm-admin-hint">Career Trends uses a different provider. Change it in Career Trends settings if needed.</small>}
+        </fieldset>
+        <AdminChoice id="guided-ai-model" label="Model for unconfigured features (optional)" value={fallbackModel} clearable options={modelOptions.map(m => ({value: m.code, label: m.name}))} disabled={disabled} portalContainer={portalContainer} onChange={onModel}/>
+        <small className="pm-admin-hint">Existing approved, priced models are kept. A selected model is used only if a feature's current model is missing, incompatible or unpriced. Course and Daily Challenge keep their required model.</small>
+        {!plan && <Notice>Test &amp; connect saves the encrypted key, runs small paid model-access tests and replaces connections only for the selected features. It does not enable features or change spending limits. Review <Link href="/admin/ai/workspace/budget">spending limits</Link> and <Link href="/admin/ai/workspace/models">model prices</Link> first if needed.</Notice>}
+        {plan && <Notice>The key is saved securely. Existing feature connections stay unchanged until every test passes and setup finishes. If you cancel, the new keys remain on standby.</Notice>}
+        {progress && <p role="status" className="pm-admin-hint" aria-live="polite">{progress}</p>}
+    </>;
+}

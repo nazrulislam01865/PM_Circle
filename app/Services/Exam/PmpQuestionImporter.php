@@ -33,14 +33,14 @@ final class PmpQuestionImporter
             throw ValidationException::withMessages(['file' => 'The header row contains duplicate column names.']);
         }
         $headerLookup = array_flip($headers);
-        $isWorkbook = array_key_exists('question_id', $headerLookup);
+        $isWorkbook = array_key_exists('exam_domain', $headerLookup);
         if ($isWorkbook) {
             $expected = array_map(static fn (string $header): string => strtolower(trim(
                 preg_replace('/[^a-z0-9]+/i', '_', $header), '_'
             )), PmpQuestionContent::WORKBOOK_HEADERS);
-            if ($headers !== $expected) {
+            if ($headers !== $expected && $headers !== array_slice($expected, 1)) {
                 throw ValidationException::withMessages([
-                    'file' => 'The Question Bank must contain exactly the original 30 columns in their original order, with no renamed, missing, or extra columns.',
+                    'file' => 'Use the downloaded Question Bank template (legacy Question ID column is also accepted).',
                 ]);
             }
         }
@@ -49,6 +49,7 @@ final class PmpQuestionImporter
                 PmpQuestionContent::WORKBOOK_HEADERS)
             : ['domain', 'question', 'option_a', 'option_b', 'option_c', 'option_d', 'correct'];
         foreach ($required as $header) {
+            if ($header === 'question_id') continue;
             if (! array_key_exists($header, $headerLookup)) {
                 throw ValidationException::withMessages(['file' => "Missing required column: {$header}. Download the Excel template for the exact headings."]);
             }
@@ -75,7 +76,7 @@ final class PmpQuestionImporter
                 'C' => $value('option_c'), 'D' => $value('option_d'),
             ];
             $prompt = $value('question');
-            $code = $isWorkbook ? $value('question_id') : ($value('code') ?: 'pmp-'.substr(hash('sha256', $prompt), 0, 24));
+            $code = ($isWorkbook ? $value('question_id') : $value('code')) ?: 'pmp-'.substr(hash('sha256', $prompt), 0, 24);
             $data = [
                 'code' => $code,
                 'domain' => $value($isWorkbook ? 'exam_domain' : 'domain'),

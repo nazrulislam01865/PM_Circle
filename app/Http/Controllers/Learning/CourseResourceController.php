@@ -19,7 +19,7 @@ final class CourseResourceController extends Controller
         $record = LearningCourse::query()->where('slug', $course)->firstOrFail();
         abort_unless($resource->course_id === $record->id && $resource->is_published, 404);
         $access->ensureEnrolled($request, $record, $plans);
-        if ($resource->kind === 'link') {
+        if (in_array($resource->kind, ['link', 'reference'], true)) {
             abort_unless(filter_var($resource->url, FILTER_VALIDATE_URL)
                 && in_array(strtolower(parse_url($resource->url, PHP_URL_SCHEME)), ['http', 'https'], true), 404);
             return redirect()->away($resource->url);

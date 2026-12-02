@@ -62,6 +62,35 @@ final class MemberNotificationTest extends TestCase
         $this->assertSame(4, DB::table('notifications')->where('notifiable_id', $member->id)->count());
     }
 
+    public function test_new_learning_activity_notifications_are_private_and_deduplicated(): void
+    {
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $other = User::factory()->create(['onboarding_step' => 3]);
+        $notifier = app(ActivityNotifier::class);
+        for ($i = 0; $i < 2; $i++) {
+            $notifier->forCourseEnrollment($member->id, 'test-course');
+            $notifier->forLessonCompletion($member->id, 42, str_repeat('a', 64), 'Introduction');
+            $notifier->forCoursePracticeCompletion($member->id, 43, 'test-course');
+        }
+        $this->actingAs($member)->getJson('/notifications/feed')->assertOk()->assertJsonPath('unread_count', 3)->assertJsonCount(3, 'items');
+        $this->actingAs($other)->getJson('/notifications/feed')->assertOk()->assertJsonCount(0, 'items');
+        $member->update(['account_preferences' => ['learnNotify' => false, 'examNotify' => false]]);
+        $notifier->forCourseEnrollment($member->id, 'other-course');
+        $notifier->forLessonCompletion($member->id, 42, str_repeat('b', 64), 'Next lesson');
+        $notifier->forCoursePracticeCompletion($member->id, 44, 'test-course');
+        $this->assertDatabaseCount('notifications', 3);
+    }
+
+    public function test_own_post_publication_is_private_and_deduplicated(): void
+    {
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $post = Post::create(['author_id' => $member->id, 'body' => 'My project update', 'visibility' => 'public', 'status' => 'published']);
+        $notifier = app(ActivityNotifier::class);
+        $notifier->forOwnPublishedPost($post);
+        $notifier->forOwnPublishedPost($post);
+        $this->actingAs($member)->getJson('/notifications/feed')->assertOk()->assertJsonPath('unread_count', 1)->assertJsonCount(1, 'items');
+    }
+
     public function test_own_activity_alerts_respect_explicit_opt_out_and_in_app_preferences(): void
     {
         $member = User::factory()->create(['onboarding_step' => 3, 'account_preferences' => ['learnNotify' => false, 'usageNotify' => false]]);

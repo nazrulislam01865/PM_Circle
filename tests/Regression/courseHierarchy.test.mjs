@@ -40,3 +40,15 @@ test('Takeaway presentation preserves explicitly chosen order',()=>{
     assert.deepEqual(orderedTakeaways(['application','takeaway']),['application','takeaway','example']);
     assert.deepEqual(orderedTakeaways(),['takeaway','example','application']);
 });
+
+test('Takeaway table keeps legacy text and treats new empty rows as authoritative', async()=>{
+    const {lessonTakeawayRows}=await import('../../resources/js/components/learning/lessonTakeawayOrder.ts');
+    assert.deepEqual(lessonTakeawayRows({takeaway:'Definition text',example:'Example text',when_to_apply:'Apply when ready'}),[
+        {type:'definition',topic:'',remember:'Definition text'},
+        {type:'example',topic:'',remember:'Example text'},
+        {type:'when_to_apply',topic:'',remember:'Apply when ready'},
+    ]);
+    const rows=[{type:'idea',topic:'First idea',remember:'First detail'},{type:'idea',topic:'Second idea',remember:'Second detail'}];
+    assert.deepEqual(lessonTakeawayRows({takeaway_rows:rows,takeaway:'Old value'}),rows);
+    assert.deepEqual(lessonTakeawayRows({takeaway_rows:[],takeaway:'Old value'}),[]);
+});

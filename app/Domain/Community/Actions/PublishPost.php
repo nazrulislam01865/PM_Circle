@@ -63,6 +63,9 @@ class PublishPost
                     $disk = $post->visibility === 'members' ? 'local' : 'public';
                     DB::afterCommit(static fn () => app(CommunityImageVariants::class)->queue($disk, $storedPath));
                 }
+                if ($post->status === 'published' && \App\Domain\Notifications\ActivityPreferences::topicEnabled($user->account_preferences ?? [], 'communityNotify')) {
+                    DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forOwnPublishedPost($post));
+                }
                 return $post;
             });
         } catch (Throwable $exception) {

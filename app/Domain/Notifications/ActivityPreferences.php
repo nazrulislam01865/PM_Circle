@@ -12,7 +12,9 @@ final class ActivityPreferences
     {
         return match (true) {
             str_starts_with($eventKey, 'scenario-') => 'challengeNotify',
-            str_starts_with($eventKey, 'course-completed:') => 'learnNotify',
+            str_starts_with($eventKey, 'course-completed:'), str_starts_with($eventKey, 'course-enrolled:'),
+            str_starts_with($eventKey, 'lesson-completed:') => 'learnNotify',
+            str_starts_with($eventKey, 'course-practice-completed:') => 'examNotify',
             str_starts_with($eventKey, 'pmp-completed:') => 'examNotify',
             str_starts_with($eventKey, 'event-registration:') => 'eventNotify',
             str_starts_with($eventKey, 'ai-limit:') => 'usageNotify',

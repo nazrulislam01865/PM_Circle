@@ -59,7 +59,7 @@ final class LearningCourseImportController extends Controller
             $stats['cueCards'] += array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $course['lessons']));
             $stats['questions'] += array_sum(array_map(fn ($lesson) => count($lesson['questions']), $attachments));
             $stats['readingSections'] += array_sum(array_map(fn ($lesson) => count($lesson['reading_sections'] ?? []), $course['lessons']));
-            $stats['takeaways'] += array_sum(array_map(fn ($lesson) => count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application'])))), $course['lessons']));
+            $stats['takeaways'] += array_sum(array_map(fn ($lesson) => isset($lesson['takeaway_rows']) ? count($lesson['takeaway_rows']) : count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application', 'when_to_apply'])))), $course['lessons']));
             $stats['references'] += array_sum(array_map(fn ($lesson) => isset($lesson['reference_citations']) ? count($lesson['reference_citations']) : (empty($lesson['references']) ? 0 : 1), $course['lessons'])) + array_sum(array_map(fn ($lesson) => count($lesson['links']), $attachments));
         }
         return response()->json(['token' => $token, 'filename' => $file->getClientOriginalName(), 'count' => count($validated), 'stats' => $stats]);
@@ -127,8 +127,9 @@ final class LearningCourseImportController extends Controller
         $previousCover = null;
         $lessonImages = [];
         $savedDocuments = [];
+        $practiceExamples = [];
         try {
-            $revision = DB::transaction(function () use ($course, $request, $review, $meta, $cover, &$previousCover, $images, &$lessonImages, $documents, &$storedDocuments, &$savedDocuments): string {
+            $revision = DB::transaction(function () use ($course, $request, $review, $meta, $cover, &$previousCover, $images, &$lessonImages, $documents, &$storedDocuments, &$savedDocuments, &$practiceExamples): string {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
                 $review->ensureEditable($locked);
                 if (! hash_equals($review->fingerprint($review->payload($locked)), $meta['revision'])) throw ValidationException::withMessages(['course' => 'The draft changed in another window. Reload it before saving.']);
@@ -148,6 +149,7 @@ final class LearningCourseImportController extends Controller
                 if ($cover) { $previousCover = $locked->cover_path; $locked->update(['cover_path' => $cover]); }
                 $savedPayload = $review->payload($locked);
                 $savedDocuments = $savedPayload['draft_documents_state'];
+                $practiceExamples = $savedPayload['presentation']['practice_examples'] ?? [];
                 return $review->fingerprint($savedPayload);
             });
         } catch (Throwable $exception) {
@@ -158,7 +160,7 @@ final class LearningCourseImportController extends Controller
         }
         if ($cover && $previousCover) Storage::disk('public')->delete($previousCover);
         $request->session()->put('course_import_drafts.'.$course->id.'.reviewed', $meta['finalize'] ? $revision : null);
-        return response()->json(['revision' => $revision, 'documents' => $savedDocuments, 'lessonImages' => $lessonImages, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
+        return response()->json(['revision' => $revision, 'documents' => $savedDocuments, 'lessonImages' => $lessonImages, 'practiceExamples' => $practiceExamples, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
     }
 
     public function finalize(Request $request, LearningCourse $course, CourseDraftReview $review): Response|RedirectResponse
@@ -194,7 +196,7 @@ final class LearningCourseImportController extends Controller
 
     public function template(): BinaryFileResponse
     {
-        return response()->download(resource_path('templates/learning-courses.xlsx'), 'PMWaypoint_Course_Import_Template.xlsx');
+        return response()->download(app(\App\Services\Learning\CourseWorkbookTemplate::class)->create(), 'PMWaypoint_Course_Import_Template.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
     }
 
     public function sample(): BinaryFileResponse

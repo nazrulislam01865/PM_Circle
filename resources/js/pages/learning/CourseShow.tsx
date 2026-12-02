@@ -37,9 +37,17 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
     const [recommending, setRecommending] = useState(false);
     const [recommendError, setRecommendError] = useState('');
     useEffect(() => {
-        const reviewAnchor = window.location.hash === '#course-reviews';
-        setActiveSection(reviewAnchor ? 'reviews' : 'overview');
-        if (reviewAnchor) requestAnimationFrame(() => document.getElementById('course-reviews')?.scrollIntoView({block:'start'}));
+        let frame = 0;
+        const openAnchor = () => {
+            if (window.location.hash !== '#course-reviews') return;
+            setActiveSection('reviews');
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => document.getElementById('course-reviews')?.scrollIntoView({block:'start'}));
+        };
+        setActiveSection('overview');
+        openAnchor();
+        window.addEventListener('hashchange', openAnchor);
+        return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', openAnchor); };
     }, [course.slug]);
     const [enrollmentError, setEnrollmentError] = useState('');
     const [saveError, setSaveError] = useState('');
@@ -107,7 +115,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
                 <div className="pm-course-detail-grid">
                     <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting || recommending} onSave={toggleSave} recommended={recommended} recommendCount={recommendCount} recommendationBusy={saving || submitting || recommending} onRecommend={toggleRecommendation} recommendError={recommendError} recommendGuestHref={isMember || isAdmin ? undefined : isAuthenticated ? '/join/step/2' : '/login'} saveError={saveError} />
                     <div className="pm-course-detail-main">
-                        <CourseDetailTabs onChange={jump} active={activeSection === 'resources' && !(canRead && resources.length) ? 'overview' : activeSection} showResources={canRead && resources.length > 0} />
+                        <CourseDetailTabs onChange={jump} active={activeSection === 'resources' && !(canRead && resources.length) ? 'overview' : activeSection} showResources={canRead && resources.length > 0} showQuestions={!!course.presentation?.faq?.length} />
                         <CourseDetailOverview course={course} />
                         <CourseDetailCurriculum course={course} canRead={canRead} lessonRoot={root} />
                         <CourseDetailPracticePanel course={course} practice={practice} canRead={canRead} lessonRoot={root} />

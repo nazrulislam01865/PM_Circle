@@ -968,3 +968,25 @@
 .pm-rich-decoration-color{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);min-width:0}
 .pm-admin-field .pm-rich-decoration input[type=color]{display:block;width:2rem;min-width:2rem;height:2rem;min-height:2rem;padding:2px;border:1px solid var(--border);border-radius:var(--radius-control);cursor:pointer}
 
+
+/* Shared question editor: pair every answer with its own rationale. */
+.pm-question-answer-fields{display:grid;gap:var(--s3);min-width:0}
+.pm-question-option-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3);min-width:0;border:0;padding:0;margin:0}
+.pm-question-option-list>legend{padding:0;margin-bottom:var(--s2)}
+.pm-question-option-card{display:grid;align-content:start;gap:var(--s2);min-width:0;border:1px solid var(--pm-guide-line);border-radius:var(--radius-card);padding:var(--s3)}
+.pm-question-option-selector{margin:0;min-width:0}
+.pm-question-option-card.is-correct{border-color:var(--pm-guide-green)}
+.pm-question-option-selector .pm-question-option-label{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.pm-question-option-card.is-correct .pm-question-correct-label{color:var(--pm-guide-green)}
+.pm-question-option-card.is-correct .pm-question-option-selector input{accent-color:var(--pm-guide-green)}
+@media(max-width:42rem){.pm-question-option-list{grid-template-columns:minmax(0,1fr)}}
+
+/* Shared document editor: the persisted image width is relative to the reading area. */
+.pm-rich-editor{tab-size:4}
+.pm-rich-editor-image{display:inline-block;position:relative;max-width:100%;vertical-align:middle;cursor:pointer;line-height:0;margin-block:var(--s1)}
+.pm-rich-editor-image img{display:block;width:100%;height:auto;object-fit:contain}
+.pm-rich-editor-image.is-selected{outline:2px solid var(--pm-guide-blue);outline-offset:2px}
+.pm-rich-image-handle{display:none;position:absolute;right:-5px;bottom:-5px;width:12px;height:12px;background:var(--surface);border:2px solid var(--pm-guide-blue);cursor:nwse-resize;touch-action:none}
+.pm-rich-editor-image.is-selected .pm-rich-image-handle{display:block}
+.pm-rich-image-controls{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:end;padding:var(--s2) var(--s3);border-bottom:1px solid var(--pm-guide-line)}
+.pm-rich-image-controls .pm-admin-field{flex:1 1 150px;min-width:0}

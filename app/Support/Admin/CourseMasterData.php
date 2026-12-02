@@ -15,6 +15,7 @@ final class CourseMasterData
         'course_question_kind' => 'Course question types',
         'course_question_difficulty' => 'Course question difficulty',
         'course_resource_kind' => 'Course resource types',
+        'course_takeaway_type' => 'Takeaway types',
     ];
 
     /** @return array<string, array<int, array{value:string,label:string}>> */
@@ -43,6 +44,26 @@ final class CourseMasterData
             $result[$category] ??= [];
         }
         return $result;
+    }
+
+    /** Retain historic types on existing lessons without making them new authoring choices. */
+    public static function historicalTakeawayTypes(array $lesson): array
+    {
+        if (isset($lesson['takeaway_rows'])) {
+            return array_values(array_unique(array_filter(array_column($lesson['takeaway_rows'], 'type'), 'is_string')));
+        }
+        $types = [];
+        foreach (['takeaway' => 'definition', 'example' => 'example', 'application' => 'practical_implication', 'when_to_apply' => 'when_to_apply'] as $field => $type) {
+            if (trim((string) ($lesson[$field] ?? '')) !== '') $types[] = $type;
+        }
+        return $types;
+    }
+
+    public static function takeawayLabels(array $lesson): array
+    {
+        $types = self::historicalTakeawayTypes($lesson);
+        return $types ? MasterDataOption::query()->where('category', 'course_takeaway_type')
+            ->whereIn('value', $types)->pluck('label', 'value')->all() : [];
     }
 
     /** @return array<string, array<int, string>> */

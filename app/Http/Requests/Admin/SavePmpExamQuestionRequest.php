@@ -16,7 +16,6 @@ final class SavePmpExamQuestionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => ['required', 'string', 'max:70', 'regex:/^[a-zA-Z0-9_-]+$/', Rule::unique('pmp_exam_questions', 'code')->ignore($this->route('question'))],
             'domain' => ['required', Rule::in(['People', 'Process', 'Business Environment'])],
             'difficulty' => ['required', Rule::in(['Easy', 'Moderate', 'Hard'])],
             'prompt' => ['required', 'string', 'max:10000'],

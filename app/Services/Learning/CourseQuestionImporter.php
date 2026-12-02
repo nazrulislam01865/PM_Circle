@@ -14,12 +14,16 @@ use Illuminate\Validation\ValidationException;
 /** Small, strict, atomic course-specific importer; no formulas or macros are evaluated. */
 final class CourseQuestionImporter
 {
-    public const HEADERS = [
+    public const LEGACY_HEADERS = [
         'Question ID', 'Curriculum Section', 'Curriculum Topic', 'Type', 'Difficulty',
         'Scenario / Question', 'Option A', 'Option B', 'Option C', 'Option D',
         'Correct Option', 'Explanation', 'Publish',
     ];
 
+    public const LEGACY_LESSON_HEADERS = [...self::LEGACY_HEADERS, 'Scenario Text', 'Scenario Video URL'];
+    public const PREVIOUS_HEADERS = ['Curriculum Section', 'Curriculum Topic', 'Type', 'Difficulty', 'Question Type', 'Scenario / Question', 'Option A', 'Option B', 'Option C', 'Option D', 'Correct Answer', 'Explanation', 'Incorrect Feedback', 'Publish'];
+    public const PREVIOUS_LESSON_HEADERS = [...self::PREVIOUS_HEADERS, 'Scenario Text', 'Scenario Video URL'];
+    public const HEADERS = [...self::PREVIOUS_HEADERS, 'Option A Explanation', 'Option B Explanation', 'Option C Explanation', 'Option D Explanation'];
     public const LESSON_HEADERS = [...self::HEADERS, 'Scenario Text', 'Scenario Video URL'];
 
     public function import(LearningCourse $course, UploadedFile $file, bool $publishAll, ?string $lessonUid = null): int
@@ -33,7 +37,7 @@ final class CourseQuestionImporter
             throw ValidationException::withMessages(['file' => 'Include a header and 1 to 500 questions.']);
         }
         $headers = array_map('trim', $rows[0]);
-        if (! in_array($headers, [self::HEADERS, self::LESSON_HEADERS], true)) {
+        if (! in_array($headers, [self::HEADERS, self::LESSON_HEADERS, self::PREVIOUS_HEADERS, self::PREVIOUS_LESSON_HEADERS, self::LEGACY_HEADERS, self::LEGACY_LESSON_HEADERS], true)) {
             throw ValidationException::withMessages(['file' => 'Use the course or lesson question template.']);
         }
         $width = count($headers);
@@ -61,7 +65,14 @@ final class CourseQuestionImporter
                     throw ValidationException::withMessages(['file' => "Row {$line}: invalid UTF-8 text."]);
                 }
             }
-            [$code, $section, $topic, $kind, $difficulty, $prompt, $a, $b, $c, $d, $correct, $explanation, $publish] = $row;
+            $legacy = in_array($headers, [self::LEGACY_HEADERS, self::LEGACY_LESSON_HEADERS], true);
+            if ($legacy) {
+                [$code, $section, $topic, $kind, $difficulty, $prompt, $a, $b, $c, $d, $correct, $explanation, $publish] = $row;
+                $type = 'single_choice'; $incorrect = ''; $scenario = $row[13] ?? ''; $video = $row[14] ?? '';
+            } else {
+                [$section, $topic, $kind, $difficulty, $type, $prompt, $a, $b, $c, $d, $correct, $explanation, $incorrect, $publish] = $row;
+                $code = ''; $named = array_combine($headers, $row); $scenario = $named['Scenario Text'] ?? ''; $video = $named['Scenario Video URL'] ?? '';
+            }
             if ($target) {
                 if (($section !== '' && $section !== $target['section_title']) || ($topic !== '' && $topic !== $target['topic_title'])) {
                     throw ValidationException::withMessages(['file' => "Row {$line}: section or topic does not match the selected lesson."]);
@@ -70,11 +81,14 @@ final class CourseQuestionImporter
                 $topic = $target['topic_title'];
             }
             $publish = strtolower($publish);
+            $code = $code ?: 'course-'.substr(hash('sha256', json_encode([$lessonUid, $section, $topic, $prompt], JSON_THROW_ON_ERROR)), 0, 40);
             $data = [
                 'course_id' => $course->id,
                 'lesson_uid' => $lessonUid,
-                'scenario_text' => ($row[13] ?? '') ?: null,
-                'scenario_video_url' => ($row[14] ?? '') ?: null,
+                'scenario_text' => $scenario ?: null,
+                'scenario_video_url' => $video ?: null,
+                'question_type' => $type ?: 'single_choice',
+                'incorrect_feedback' => $incorrect ?: null,
                 'code' => $code,
                 'section_title' => $section,
                 'topic_title' => $topic,
@@ -82,10 +96,16 @@ final class CourseQuestionImporter
                 'difficulty' => $difficulty,
                 'prompt' => $prompt,
                 'options' => ['A' => $a, 'B' => $b, 'C' => $c, 'D' => $d],
-                'correct_option' => strtoupper($correct),
+                'correct_option' => $correct,
                 'explanation' => $explanation ?: null,
                 'is_published' => $publishAll || in_array($publish, ['yes', '1'], true),
             ];
+            if (! $legacy && isset($named['Option A Explanation']) && QuestionAnswers::choices($data['question_type'])) {
+                $data['option_explanations'] = [];
+                foreach ($data['question_type'] === 'true_false' ? ['A','B'] : ['A','B','C','D'] as $letter) {
+                    $data['option_explanations'][$letter] = $named['Option '.$letter.' Explanation'];
+                }
+            }
             $validation = Validator::make($data, [
                 'code' => ['required', 'regex:/^[a-zA-Z0-9_-]+$/', 'max:70'],
                 'section_title' => ['required', 'string', 'max:200', Rule::in(array_keys($curriculum))],
@@ -95,8 +115,12 @@ final class CourseQuestionImporter
                 'scenario_text' => ['nullable', 'string', 'max:10000'],
                 'scenario_video_url' => ['nullable', 'url:https', 'max:2000'],
                 'prompt' => ['required', 'string', 'max:10000'],
-                'options.*' => ['required', 'string', 'max:10000'],
-                'correct_option' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
+                'question_type' => ['required', Rule::in(QuestionAnswers::TYPES)],
+                'options.*' => ['nullable', 'string', 'max:10000'],
+                'correct_option' => ['required', 'string', 'max:10000'],
+                'incorrect_feedback' => ['nullable', 'string', 'max:10000'],
+                'option_explanations' => ['nullable', 'array:A,B,C,D'],
+                'option_explanations.*' => ['nullable', 'string', 'max:10000'],
                 'explanation' => ['nullable', 'string', 'max:10000'],
             ]);
             if ($validation->fails() || ! in_array($publish, ['', 'yes', 'no', '1', '0'], true)) {
@@ -104,6 +128,8 @@ final class CourseQuestionImporter
                     'file' => "Row {$line}: ".($validation->errors()->first() ?: 'Publish must be Yes or No.'),
                 ]);
             }
+            if ($errors = QuestionAnswers::errors($data)) throw ValidationException::withMessages(['file' => "Row {$line}: ".reset($errors)]);
+            $data = QuestionAnswers::prepare($data);
             if (isset($codes[$code])) {
                 throw ValidationException::withMessages(['file' => "Row {$line}: duplicate Question ID {$code}."]);
             }
@@ -134,6 +160,7 @@ final class CourseQuestionImporter
             foreach (array_chunk($prepared, 100) as $batch) {
                 DB::table('learning_course_questions')->insert(array_map(static fn (array $row): array => [
                     ...$row, 'options' => json_encode($row['options'], JSON_THROW_ON_ERROR),
+                    'option_explanations' => isset($row['option_explanations']) ? json_encode($row['option_explanations'], JSON_THROW_ON_ERROR) : null,
                     'created_at' => $now, 'updated_at' => $now,
                 ], $batch));
             }
@@ -212,8 +239,8 @@ final class CourseQuestionImporter
                     foreach (str_split($match[0] ?? '') as $letter) {
                         $column = $column * 26 + ord($letter) - 64;
                     }
-                    if ($column < 1 || $column > 15) {
-                        if ($column > 15) {
+                    if ($column < 1 || $column > 20) {
+                        if ($column > 20) {
                             throw ValidationException::withMessages(['file' => 'Excel file contains columns beyond the template.']);
                         }
                         continue;

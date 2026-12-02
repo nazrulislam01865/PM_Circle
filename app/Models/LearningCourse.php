@@ -58,10 +58,7 @@ final class LearningCourse extends Model
             'provider_name' => 'PMWaypoint by ITQAN',
             'provider_description' => 'Project management learning and exam preparation resources.',
             'faq' => [],
-            'practice_examples' => $this->slug === 'pmp-exam-preparation' ? [
-                ['question' => 'What should you do if a sponsor requests a scope change just before release?', 'answer' => 'Check the impact on schedule, risk, and value. Then follow the agreed change process and communicate the decision.'],
-                ['question' => 'How should you respond when two team members disagree on priorities?', 'answer' => 'Understand each person’s concerns and facilitate a decision based on shared project goals.'],
-            ] : [],
+            'practice_examples' => [],
         ], $this->presentation ?? []);
     }
 

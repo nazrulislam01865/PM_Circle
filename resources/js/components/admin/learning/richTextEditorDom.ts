@@ -1,6 +1,7 @@
+import { imageToken, parseRichImage, paragraphFormat, paragraphStyle, type RichImage } from '../../learning/readingFormattingRanges';
 import { contentBoxLines, contentBoxStyle, inlinePieces, richFontSizes, decorationFromClasses, decorationStyle, validDecoration, emptyDecoration, type RichFontSize } from '../../learning/readingFormattingRanges';
 
-type Style = {bold:boolean;italic:boolean;size?:RichFontSize;decoration?:string};
+type Style = {bold:boolean;italic:boolean;underline?:boolean;strike?:boolean;script?:'sup'|'sub';size?:RichFontSize;decoration?:string};
 const base:Style={bold:false,italic:false};
 const blocks=new Set(['P','DIV','H1','H2','H3','H4','H5','H6','LI','UL','OL','BLOCKQUOTE']);
 
@@ -15,12 +16,19 @@ export function renderEditor(root:HTMLElement,value:string) {
             if(!list||list.tagName.toLowerCase()!==line.kind){list=doc.createElement(line.kind);parent.append(list);}
             block=doc.createElement('li');list.append(block);
         }else{list=null;block=doc.createElement(line.kind);parent.append(block);}
-        for(const piece of inlinePieces(decorated.text)){
+        const paragraph=paragraphFormat(decorated.text);
+        Object.assign(block.style,paragraphStyle(paragraph.align,paragraph.indent));block.dataset.indent=String(paragraph.indent);
+        for(const piece of inlinePieces(paragraph.text)){
             if(piece.markup)continue;
+            if(piece.image){block.append(createEditorImage(doc,piece.image));continue;}
             let child:Node=doc.createTextNode(piece.text);
             const wrap=(tag:string)=>{const element=doc.createElement(tag);element.append(child);child=element;return element;};
             if(piece.classes.includes('pm-reading-bold'))wrap('strong');
             if(piece.classes.includes('pm-reading-italic'))wrap('em');
+            if(piece.classes.includes('pm-reading-underline'))wrap('u');
+            if(piece.classes.includes('pm-reading-strike'))wrap('s');
+            if(piece.classes.includes('pm-reading-sup'))wrap('sup');
+            if(piece.classes.includes('pm-reading-sub'))wrap('sub');
             const size=piece.classes.filter(name=>name.startsWith('pm-rich-size-')).at(-1);
             if(size){const index=richFontSizes.indexOf(Number(size.slice(13)) as RichFontSize);if(index>=0)wrap('font').setAttribute('size',String(index+1));}
             const decoration=decorationFromClasses(piece.classes);
@@ -36,6 +44,9 @@ function styleFor(element:HTMLElement,previous:Style):Style {
     const style={...previous};const tag=element.tagName;
     if(tag==='B'||tag==='STRONG')style.bold=true;
     if(tag==='I'||tag==='EM')style.italic=true;
+    if(tag==='U'||element.style.textDecorationLine.includes('underline'))style.underline=true;
+    if(['S','STRIKE','DEL'].includes(tag)||element.style.textDecorationLine.includes('line-through'))style.strike=true;
+    if(tag==='SUP'||tag==='SUB')style.script=tag==='SUP'?'sup':'sub';
     if(element.style.fontWeight)style.bold=element.style.fontWeight==='bold'||Number(element.style.fontWeight)>=600;
     if(element.style.fontStyle)style.italic=element.style.fontStyle==='italic';
     if(tag==='FONT'){
@@ -54,6 +65,9 @@ function formatted(text:string,style:Style):string {
     if(style.bold&&style.italic)result=`[b][i]${result}[/i][/b]`;
     else if(style.bold)result=`[b]${result}[/b]`;
     else if(style.italic)result=`[i]${result}[/i]`;
+    if(style.underline)result=`[u]${result}[/u]`;
+    if(style.strike)result=`[s]${result}[/s]`;
+    if(style.script)result=`[${style.script}]${result}[/${style.script}]`;
     if(style.size)result=`[size=${style.size}]${result}[/size]`;
     if(style.decoration && style.decoration!==emptyDecoration)result=`[decor=${style.decoration}]${result}[/decor]`;
     return result;
@@ -61,20 +75,20 @@ function formatted(text:string,style:Style):string {
 
 /** Serialize browser editing commands back to the existing string-based storage. */
 export function serializeEditor(root:HTMLElement):string {
-    const lines:string[]=[];let runs:{text:string;style:Style}[]=[];
-    let prefix='';let boxSpec:string|undefined;
+    const lines:string[]=[];let runs:{text:string;style:Style;image?:RichImage}[]=[];
+    let prefix='';let boxSpec:string|undefined;let paragraphMarker='';
     const flush=(force=false)=>{
         if(!runs.length&&!force)return;
-        let line=runs.map(run=>formatted(run.text,run.style)).join('');
+        let line=runs.map(run=>run.image?imageToken(run.image):formatted(run.text,run.style)).join('');
         if(!prefix&&/^(?:#{2,3} |- |\d+\. )/.test(line))line=`\\${line}`;
-        lines.push(prefix+(boxSpec&&(line||prefix)?`[box=${boxSpec}]`:'')+line);runs=[];
+        lines.push(prefix+(boxSpec&&(line||prefix)?`[box=${boxSpec}]`:'')+paragraphMarker+line);runs=[];
     };
     const append=(text:string,style:Style)=>{
         const parts=text.replace(/\u00a0/g,' ').split('\n');
         for(let i=0;i<parts.length;i++){
             if(i)flush(true);if(!parts[i])continue;
             const last=runs.at(-1);
-            if(last&&last.style.bold===style.bold&&last.style.italic===style.italic&&last.style.size===style.size&&last.style.decoration===style.decoration)last.text+=parts[i];
+            if(last&&!last.image&&JSON.stringify(last.style)===JSON.stringify(style))last.text+=parts[i];
             else runs.push({text:parts[i],style});
         }
     };
@@ -82,6 +96,7 @@ export function serializeEditor(root:HTMLElement):string {
         if(node.nodeType===3){append(node.textContent??'',style);return;}
         if(node.nodeType!==1)return;
         const el=node as HTMLElement;const tag=el.tagName;
+        if(el.dataset.richImage){const image=readEditorImage(el);if(image)runs.push({text:'',style:base,image});return;}
         if(['SCRIPT','STYLE','IFRAME','OBJECT','IMG','VIDEO','SVG'].includes(tag))return;
         if(tag==='BR'){if(el.nextSibling||el.previousSibling)flush(true);return;}
         const next=styleFor(el,style);
@@ -96,13 +111,15 @@ export function serializeEditor(root:HTMLElement):string {
             flush();prefix=previous;return;
         }
         if(blocks.has(tag)){
-            flush();const before=lines.length,previous=prefix;
+            flush();const before=lines.length,previous=prefix,previousParagraph=paragraphMarker;
+            const align=el.style.textAlign;const indent=Math.max(0,Math.min(6,Number(el.dataset.indent)||0));
+            if(['left','center','right','justify'].includes(align)||indent)paragraphMarker=align==='left'&&!indent?'':`[para=${['center','right','justify'].includes(align)?align:'left'},${indent}]`;
             if(tag==='H1'||tag==='H2'||tag==='H3')prefix='## ';
             else if(tag==='H4'||tag==='H5'||tag==='H6')prefix='### ';
             else if(tag==='LI')prefix=list?.ordered?`${++list.index}. `:'- ';
             // A browser may insert a DIV inside a list item; keep its list prefix.
             for(const child of Array.from(el.childNodes))visit(child,next,list);
-            flush(lines.length===before);prefix=previous;return;
+            flush(lines.length===before);prefix=previous;paragraphMarker=previousParagraph;return;
         }
         for(const child of Array.from(el.childNodes))visit(child,next,list);
     }
@@ -146,3 +163,10 @@ export function decorateContentBlocks(root:HTMLElement,range:Range,value:string)
     else{const box=createContentBox(doc,value);box.append(fragment);anchor.replaceWith(box);}
     return true;
 }
+
+export function createEditorImage(doc:Document,image:RichImage):HTMLSpanElement {
+    const wrapper=doc.createElement('span');wrapper.className='pm-rich-editor-image';wrapper.contentEditable='false';wrapper.dataset.richImage='true';wrapper.dataset.url=image.url;wrapper.dataset.width=String(image.width);wrapper.dataset.alt=image.alt;wrapper.style.width=`${image.width}%`;
+    const img=doc.createElement('img');img.src=image.url;img.alt=image.alt;img.draggable=false;wrapper.append(img);
+    const handle=doc.createElement('span');handle.className='pm-rich-image-handle';handle.setAttribute('aria-hidden','true');wrapper.append(handle);return wrapper;
+}
+export function readEditorImage(el:HTMLElement):RichImage|null {return parseRichImage(imageToken({url:el.dataset.url??'',width:Number(el.dataset.width)||100,alt:el.dataset.alt??''}));}

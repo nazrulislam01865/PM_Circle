@@ -10,6 +10,7 @@ import { courseLanguageLabel } from './courseLanguageLabel';
 import { courseTopicHref } from './courseCatalogSearch';
 import { CourseShareAction } from './CourseShareAction';
 import { LessonFormattedText } from './LessonFormattedText';
+import { PublicPracticeExample } from './PublicPracticeExample';
 import { ReviewEditor, type ReviewMutation } from './ReviewEditor';
 import { RatingStars } from './RatingStars';
 import { CourseLearnerReviews } from './CourseLearnerReviews';
@@ -35,9 +36,9 @@ export function courseActionError(status: number) {
     return 'Unable to complete this request. Please try again.';
 }
 
-export function CourseDetailTabs({ active, onChange, showResources = false }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void; showResources?: boolean }) {
+export function CourseDetailTabs({ active, onChange, showResources = false, showQuestions = false }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void; showResources?: boolean; showQuestions?: boolean }) {
     return <nav className="pm-course-detail-tabs pm-workspace-tabs" aria-label="Course details sections">
-        {tabs.filter(tab => tab.key !== 'resources' || showResources).map(({ key, label, icon: Icon }) => <button type="button" key={key} className={`pm-course-detail-tab pm-workspace-tab${active === key ? ' is-active' : ''}`} aria-current={active === key ? 'location' : undefined} aria-controls={`course-${key}`} onClick={() => onChange(key)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
+        {tabs.filter(tab => (tab.key !== 'resources' || showResources) && (tab.key !== 'questions' || showQuestions)).map(({ key, label, icon: Icon }) => <button type="button" key={key} className={`pm-course-detail-tab pm-workspace-tab${active === key ? ' is-active' : ''}`} aria-current={active === key ? 'location' : undefined} aria-controls={`course-${key}`} onClick={() => onChange(key)}><Icon aria-hidden="true" /><span>{label}</span></button>)}
     </nav>;
 }
 
@@ -51,16 +52,30 @@ function Disclosure({ title, children, open }: { title: ReactNode; children: Rea
     return <details className="pm-course-detail-disclosure" open={open}><summary>{title}</summary><div className="pm-course-detail-disclosure-content">{children}</div></details>;
 }
 
+export function CourseEngagementActions({course,isMember,saved,saving,onSave,recommended,recommendCount,recommendationBusy,onRecommend,recommendGuestHref,hideRating=false}: {
+    course: Pick<DemoCourseDetailData,'slug'|'title'|'rating'|'reviewCount'>; isMember:boolean; saved:boolean; saving:boolean; onSave:()=>void;
+    recommended:boolean; recommendCount:number; recommendationBusy:boolean; onRecommend:()=>void; recommendGuestHref?:string; hideRating?:boolean;
+}) {
+    const reviewCount = course.reviewCount ?? 0;
+    const rating = course.rating != null && reviewCount > 0 ? course.rating : null;
+    const recommendationLabel = `${recommendCount} ${recommendCount === 1 ? 'recommendation' : 'recommendations'}`;
+    const recommendationContent = <><ThumbsUp aria-hidden="true" size={19} fill={recommended ? 'currentColor' : 'none'} /><strong>{recommendCount}</strong></>;
+    return <div className="pm-course-detail-actions" aria-label="Course actions">
+                {isMember && <button type="button" className="pm-home-action" onClick={onSave} aria-pressed={saved} disabled={saving} aria-label={saved ? 'Remove saved course' : 'Save course'} title={saved ? 'Remove saved course' : 'Save course'}><Bookmark size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>}
+                <CourseShareAction slug={course.slug} title={course.title}/>
+                {!hideRating && <span className="pm-course-detail-hero-rating"><RatingStars rating={rating} showValue/></span>}
+                {isMember ? <button type="button" className="pm-home-action pm-course-recommendation" aria-pressed={recommended} aria-label={`${recommended ? 'Remove recommendation' : 'Recommend course'} · ${recommendationLabel}`} title={recommended ? 'Remove recommendation' : 'Recommend course'} disabled={recommendationBusy} onClick={onRecommend}>{recommendationContent}</button>
+                    : recommendGuestHref ? <Link className="pm-home-action pm-course-recommendation" href={recommendGuestHref} aria-label={`Sign in or finish joining to recommend · ${recommendationLabel}`} title="Sign in or finish joining to recommend">{recommendationContent}</Link>
+                    : <span className="pm-course-recommendation" role="img" aria-label={recommendationLabel}>{recommendationContent}</span>}
+            </div>;
+}
+
 export function CourseDetailHero({ course, isMember, saved, saving, onSave, saveError, catalogRoot, recommended, recommendCount, recommendationBusy, onRecommend, recommendError, recommendGuestHref }: {
     course: DemoCourseDetailData; isMember: boolean; saved: boolean; saving: boolean; catalogRoot: string;
     onSave: () => void; saveError?: string;
     recommended: boolean; recommendCount: number; recommendationBusy: boolean; onRecommend: () => void; recommendError?: string; recommendGuestHref?: string;
 }) {
     const { topics } = courseDetailLabels(course);
-    const reviewCount = course.reviewCount ?? 0;
-    const rating = course.rating != null && reviewCount > 0 ? course.rating : null;
-    const recommendationLabel = `${recommendCount} ${recommendCount === 1 ? 'recommendation' : 'recommendations'}`;
-    const recommendationContent = <><ThumbsUp aria-hidden="true" size={19} fill={recommended ? 'currentColor' : 'none'} /><strong>{recommendCount}</strong></>;
     return <header className="pm-course-detail-hero" aria-labelledby="pm-course-detail-title">
         <figure className="pm-course-detail-cover">
             <CourseCoverImage src={course.coverUrl} lazy={false}/>
@@ -68,14 +83,7 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, save
         </figure>
         <div className="pm-course-detail-heading">
             <h1 id="pm-course-detail-title">{course.title}</h1>
-            <div className="pm-course-detail-actions" aria-label="Course actions">
-                {isMember && <button type="button" className="pm-home-action" onClick={onSave} aria-pressed={saved} disabled={saving} aria-label={saved ? 'Remove saved course' : 'Save course'} title={saved ? 'Remove saved course' : 'Save course'}><Bookmark size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>}
-                <CourseShareAction slug={course.slug} title={course.title}/>
-                <span className="pm-course-detail-hero-rating"><RatingStars rating={rating} showValue/></span>
-                {isMember ? <button type="button" className="pm-home-action pm-course-recommendation" aria-pressed={recommended} aria-label={`${recommended ? 'Remove recommendation' : 'Recommend course'} · ${recommendationLabel}`} title={recommended ? 'Remove recommendation' : 'Recommend course'} disabled={recommendationBusy} onClick={onRecommend}>{recommendationContent}</button>
-                    : recommendGuestHref ? <Link className="pm-home-action pm-course-recommendation" href={recommendGuestHref} aria-label={`Sign in or finish joining to recommend · ${recommendationLabel}`} title="Sign in or finish joining to recommend">{recommendationContent}</Link>
-                    : <span className="pm-course-recommendation" role="img" aria-label={recommendationLabel}>{recommendationContent}</span>}
-            </div>
+            <CourseEngagementActions {...{course,isMember,saved,saving,onSave,recommended,recommendCount,recommendationBusy,onRecommend,recommendGuestHref}}/>
             <p className="pm-course-detail-summary">{course.summary}</p>
             <p className="pm-course-detail-facts">{duration(course)} · {course.level} · {notesLabel(course)}</p>
             {topics.length > 0 && <div className="pm-course-detail-topic-row"><span>Topics</span><ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={courseTopicHref(catalogRoot, topic)}>{topic}</Link></li>)}</ul></div>}
@@ -138,7 +146,7 @@ export function CourseDetailPracticePanel({ course, practice, canRead, lessonRoo
     };
     const lessonScenarios = course.lessons.map((lesson,index)=>({lesson,index})).filter(({lesson})=>lesson.hasPracticeScenario);
     return <DetailSection id="practice" title="Practice & Exams" className="pm-course-practice-panel">
-        {!!course.presentation?.practice_examples?.length && <><p>Explore these practice examples and suggested responses.</p>{course.presentation.practice_examples.map(({question, answer}, index) => <Disclosure key={index} title={question}><p>{answer}</p></Disclosure>)}</>}
+        {!!course.presentation?.practice_examples?.length && <><p>Explore these practice examples and suggested responses.</p>{course.presentation.practice_examples.map((example, index) => <Disclosure key={example.id??index} title={example.question}><PublicPracticeExample example={example}/></Disclosure>)}</>}
         {!!lessonScenarios.length && <><p>{lessonScenarios.length} lesson practice {lessonScenarios.length===1?'scenario':'scenarios'} with AI feedback.</p>{canRead&&<Disclosure title="Lesson practice scenarios"><ul className="pm-course-detail-resource-notes">{lessonScenarios.map(({lesson,index})=><li key={index}><Link href={`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${index+1}#lesson-practice-scenario`}>{lesson.title}</Link></li>)}</ul></Disclosure>}</>}
         {practice.enabled ? canRead ? <div className="pm-course-detail-practice-controls">
             <p>Practice published questions linked to this course curriculum. Answers are scored automatically, with explanations after submission.</p>
@@ -162,14 +170,9 @@ export function CourseDetailResourcesPanel({ course, resources, canRead }: { cou
 
 export function CourseDetailExtraPanel({ active, course, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, canRead = false }: { active: 'reviews' | 'questions'; course: DemoCourseDetailData; practice: CoursePracticeSettings; reviews?: CourseReview[]; ratingDistribution?: number[]; hasMoreReviews?: boolean; ownReview?: OwnCourseReview | null; canRead?: boolean }) {
     if (active === 'questions') {
-        const faq = [
-            ['Is this a video course?', hasVideo(course) ? 'This course includes video and study notes.' : 'This self-paced course uses written study notes. No video is currently listed.'],
-            ['Who can enroll?', course.accessTier === 'pro' ? 'This course requires Pro membership.' : course.accessTier === 'paid' ? 'This course is included with eligible Plus and Pro memberships.' : 'PMWaypoint community members can enroll for free.'],
-            ['Does the completion certificate grant PMP certification?', 'The certificate records completion in PMWaypoint. PMP certification is awarded separately through PMI.'],
-            ['What does the study estimate mean?', `${duration(course)} is the catalog estimate, not a guarantee of study time or certification eligibility.`],
-        ];
-        const items = [...faq.filter((_, index) => index !== 2 || (isPmp(course) && course.certificateEnabled)), ...(course.presentation?.faq ?? []).map(({question, answer}) => [question, answer])];
-        return <DetailSection id="questions" title="Q&A">{items.map(([question, answer], index) => <Disclosure key={index} title={question}><p>{answer}</p></Disclosure>)}</DetailSection>;
+        const items = course.presentation?.faq ?? [];
+        if (!items.length) return null;
+        return <DetailSection id="questions" title="Q&A">{items.map(({question, answer}, index) => <Disclosure key={index} title={question}><p>{answer}</p></Disclosure>)}</DetailSection>;
     }
     return <DetailSection id="reviews" title="Learner reviews" className="pm-course-reviews-section">
         <CourseLearnerReviews course={course} reviews={reviews} distribution={ratingDistribution} hasMore={hasMoreReviews}/>
@@ -177,7 +180,7 @@ export function CourseDetailExtraPanel({ active, course, reviews = [], ratingDis
     </DetailSection>;
 }
 
-function CourseReviewForm({course, ownReview}: {course: DemoCourseDetailData; ownReview?: OwnCourseReview | null}) {
+export function CourseReviewForm({course, ownReview, compact=false}: {course: Pick<DemoCourseDetailData,'slug'>; ownReview?: OwnCourseReview | null; compact?:boolean}) {
     const [busy, setBusy] = useState(false);
     const lock = useRef(false);
     const [error, setError] = useState('');
@@ -194,7 +197,7 @@ function CourseReviewForm({course, ownReview}: {course: DemoCourseDetailData; ow
             onFinish: () => { lock.current = false; setBusy(false); resolve(succeeded); },
         });
     });
-    return <ReviewEditor title="Rate this course" own={ownReview} busy={busy} error={error} save={data => mutate('post', data)} remove={() => mutate('delete', {})}/>;
+    return <ReviewEditor title="Rate this course" compact={compact} own={ownReview} busy={busy} error={error} save={data => mutate('post', data)} remove={() => mutate('delete', {})}/>;
 }
 
 export function CourseAccessCard({ course, practice, resources, isMember, isAuthenticated, isAdmin = false, eligible, enrolled, memberTier, submitting, onEnroll, onViewCurriculum, lessonHref, error }: {

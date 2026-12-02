@@ -112,6 +112,9 @@ final class HomepageMasterData
         if (isset($fixed[$category])) {
             return in_array($value, $fixed[$category], true);
         }
+        if ($category === 'course_takeaway_type') {
+            return preg_match('/^[a-z][a-z0-9_]{0,59}$/D', $value) === 1;
+        }
         if (in_array($category, ['course_category', 'course_level'], true)) {
             return mb_strlen($value) <= ($category === 'course_level' ? 20 : 100)
                 && preg_match('/^[^\p{C}<>]*[\p{L}\p{N}][^\p{C}<>]*$/uD', $value) === 1;

@@ -27,7 +27,7 @@ test('course header uses aggregate rating stars, not placeholder reactions or pe
     assert.match(component, /<ThumbsUp[^>]*aria-hidden="true"/);
     assert.match(component, /<strong>\{recommendCount\}<\/strong>/);
     assert.doesNotMatch(component, /likesCount|likeCount/);
-    assert.match(component, /<h1 id="pm-course-detail-title">\{course.title\}<\/h1>[\s\S]*?pm-course-detail-actions[\s\S]*?pm-course-detail-summary[\s\S]*?pm-course-detail-facts[\s\S]*?pm-course-detail-topic-row/);
+    assert.match(component, /<h1 id="pm-course-detail-title">\{course.title\}<\/h1>[\s\S]*?<CourseEngagementActions[\s\S]*?pm-course-detail-summary[\s\S]*?pm-course-detail-facts[\s\S]*?pm-course-detail-topic-row/);
 });
 
 test('details tabs use central typography, touch targets and blue underline, isolated from lesson navigation', () => {

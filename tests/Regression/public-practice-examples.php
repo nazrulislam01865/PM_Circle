@@ -1,0 +1,33 @@
+<?php
+require __DIR__.'/../../app/Services/Learning/QuestionAnswers.php';
+require __DIR__.'/../../app/Services/Learning/PublicPracticeExamples.php';
+require __DIR__.'/../../app/Services/Learning/CourseWorkbookMapper.php';
+use App\Services\Learning\PublicPracticeExamples as Examples;
+use App\Services\Learning\QuestionAnswers as Answers;
+use App\Services\Learning\CourseWorkbookMapper as Mapper;
+function check(bool $ok, string $label): void { if (!$ok) throw new RuntimeException($label); echo "PASS: $label\n"; }
+$options=['A'=>'One','B'=>'Two','C'=>'Three','D'=>'Four'];
+$reasons=['A'=>'Reason A','B'=>'Reason B','C'=>'Reason C','D'=>'Reason D'];
+$single=['question_type'=>'single_choice','options'=>$options,'correct_option'=>'A','option_explanations'=>$reasons];
+check(Examples::errors($single)===[],'single choice');
+check(Examples::errors([...$single,'question_type'=>'multiple_choice','correct_option'=>'A,C'])===[],'multiple choice');
+check(Examples::errors(['question_type'=>'true_false','correct_option'=>'B','option_explanations'=>['A'=>'Reason A','B'=>'Reason B']])===[],'true false');
+foreach(['fill_blank'=>'Accepted','numeric'=>'12.50','open_ended'=>'Sample response'] as $type=>$key) check(Examples::errors(['question_type'=>$type,'correct_option'=>$key])===[],$type);
+check(isset(Examples::errors([...$single,'option_explanations'=>['A'=>'Reason A']])['option_explanations.B']),'missing explanation rejected');
+check(isset(Examples::errors(['question_type'=>'numeric','correct_option'=>'NaN'])['correct_option']),'invalid numeric rejected');
+check(isset(Examples::errors([...$single,'kind'=>'question','scenario_text'=>'Scenario'])['kind']),'scenario contradiction rejected');
+check(Examples::errors(['question'=>'Legacy','answer'=>'Existing response'])===[],'legacy response accepted');
+check(Answers::prepare($single)['option_explanations']===$reasons,'all explanations persisted by shared service');
+$sheets=[];foreach(Mapper::HEADERS as $sheet=>$headers)$sheets[$sheet]=[1=>$headers];
+$sheets['Courses'][2]=['C1','Course','Description','Learners','Beginner','English','Outcome'];
+$sheets['Modules'][2]=['M1','C1','1','Module','Summary'];
+$sheets['Lessons'][2]=['L1','M1','1','Lesson','reading','Outcome','','',''];
+$sheets['Reading'][2]=['L1','1','Heading','Reading body'];
+$choices=['course_level'=>['Beginner'],'course_question_kind'=>['question','scenario'],'course_question_difficulty'=>['Easy','Moderate','Hard']];
+$mapper=new Mapper;
+check($mapper->map($sheets,$choices)[0]['presentation']['practice_examples']===[],'no invented practice examples');
+$sheets['Practice_Examples']=[1=>['course_id','item_order','question','answer'],2=>['C1','1','Legacy','Answer']];
+check($mapper->map($sheets,$choices)[0]['presentation']['practice_examples']===[['question'=>'Legacy','answer'=>'Answer']],'legacy workbook');
+$sheets['Practice_Examples']=[1=>['course_id','item_order','question','question_type','option_a','option_b','option_c','option_d','correct_option','option_a_explanation','option_b_explanation','option_c_explanation','option_d_explanation'],2=>['C1','1','New','single_choice',...array_values($options),'A',...array_values($reasons)]];
+$example=$mapper->map($sheets,$choices)[0]['presentation']['practice_examples'][0];
+check(Examples::errors($example)===[]&&$example['option_explanations']===$reasons,'typed workbook maps every explanation');

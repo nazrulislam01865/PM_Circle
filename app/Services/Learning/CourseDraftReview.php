@@ -16,9 +16,9 @@ final class CourseDraftReview
     {
         $questions = $course->questions()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->where('is_published', true)->orderBy('id')->get()->groupBy('lesson_uid');
         $resources = $course->resources()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))
-            ->where(fn ($query) => $query->where('kind', 'file')->orWhere(fn ($links) => $links->where('kind', 'link')->where('is_published', true)))
+            ->where(fn ($query) => $query->where('kind', 'file')->orWhere(fn ($links) => $links->whereIn('kind', ['link', 'reference'])->where('is_published', true)))
             ->orderBy('id')->get(['id', 'lesson_uid', 'title', 'url', 'description', 'kind', 'original_name', 'is_published', 'updated_at']);
-        $links = $resources->where('kind', 'link')->groupBy('lesson_uid');
+        $links = $resources->whereIn('kind', ['link', 'reference'])->groupBy('lesson_uid');
         $data = $course->only(['title', 'summary', 'overview', 'category', 'level', 'minutes', 'access_tier', 'certificate_enabled', 'sort_order', 'practice_enabled', 'practice_question_count', 'practice_duration_minutes', 'objectives', 'outline', 'lessons']);
         $data['presentation'] = $course->presentationData();
         $data['is_published'] = false;
@@ -26,8 +26,15 @@ final class CourseDraftReview
         // upload with an old revision must not create duplicate resource records.
         $data['draft_documents_state'] = $resources->where('kind', 'file')->map(fn ($row) => $row->only(['id', 'lesson_uid', 'title', 'description', 'original_name', 'is_published', 'updated_at']))->values()->all();
         foreach ($data['lessons'] as &$lesson) {
-            $lesson['knowledge_checks'] = ($questions->get($lesson['uid']) ?? collect())->map(fn ($row) => $row->only(['kind', 'difficulty', 'prompt', 'options', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order', 'scenario_text', 'scenario_video_url']))->values()->all();
-            $lesson['reference_links'] = ($links->get($lesson['uid']) ?? collect())->map(fn ($row) => $row->only(['title', 'url', 'description']))->values()->all();
+            $lesson['knowledge_checks'] = ($questions->get($lesson['uid']) ?? collect())->map(function ($row) {
+                $question = $row->only(['kind', 'difficulty', 'question_type', 'prompt', 'options', 'correct_option', 'explanation', 'incorrect_feedback', 'option_explanations', 'revisit_section_order', 'scenario_text', 'scenario_video_url']);
+                if (trim((string) $row->scenario_text) !== '' || trim((string) $row->scenario_video_url) !== '') {
+                    $question['kind'] = 'scenario';
+                }
+                return $question;
+            })->values()->all();
+            $lesson['reference_links'] = ($links->get($lesson['uid']) ?? collect())->where('kind', 'reference')->map(fn ($row) => $row->only(['title', 'url', 'description']))->values()->all();
+            $lesson['resource_links'] = ($links->get($lesson['uid']) ?? collect())->where('kind', 'link')->map(fn ($row) => $row->only(['title', 'url', 'description']))->values()->all();
         }
         unset($lesson);
         return $data;
@@ -45,7 +52,7 @@ final class CourseDraftReview
             'lessons' => count($data['lessons']),
             'practiceScenarios' => count(array_filter(array_column($data['lessons'], 'practice_scenario'))),
             'readingSections' => array_sum(array_map(fn ($lesson) => count($lesson['reading_sections'] ?? []), $data['lessons'])),
-            'takeaways' => array_sum(array_map(fn ($lesson) => count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application'])))), $data['lessons'])),
+            'takeaways' => array_sum(array_map(fn ($lesson) => isset($lesson['takeaway_rows']) ? count($lesson['takeaway_rows']) : count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application', 'when_to_apply'])))), $data['lessons'])),
             'cueCards' => array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $data['lessons'])),
             'questions' => array_sum(array_map(fn ($lesson) => count($lesson['knowledge_checks'] ?? []), $data['lessons'])),
             'references' => array_sum(array_map(fn ($lesson) => (isset($lesson['reference_citations']) ? count($lesson['reference_citations']) : (empty($lesson['references']) ? 0 : 1)) + count($lesson['reference_links'] ?? []), $data['lessons'])),
@@ -103,13 +110,14 @@ final class CourseDraftReview
         // Imported draft content has no learner history. Preserve existing row IDs where possible;
         // archive removed items instead of deleting records. Never touch document attachments.
         $questions = $course->questions()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->where('is_published', true)->orderBy('id')->get()->groupBy('lesson_uid');
-        $links = $course->resources()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->where('kind', 'link')->where('is_published', true)->orderBy('id')->get()->groupBy('lesson_uid');
+        $links = $course->resources()->whereIn('lesson_uid', array_column($course->lessons ?? [], 'uid'))->whereIn('kind', ['link', 'reference'])->where('is_published', true)->orderBy('id')->get()->groupBy('lesson_uid');
         $pending = [];
         $keepQuestions = [];
         $keepLinks = [];
         foreach ($attachments as $lesson) {
             $new = [...$lesson, 'questions' => [], 'links' => []];
             foreach ($lesson['questions'] as $index => $question) {
+                $question = QuestionAnswers::prepare($question);
                 $row = $questions->get($lesson['uid'])?->get($index);
                 if ($row) {
                     $row->fill([...$question, 'section_title' => $lesson['section'], 'topic_title' => $lesson['topic']]);
@@ -117,8 +125,12 @@ final class CourseDraftReview
                     $keepQuestions[] = $row->id;
                 } else $new['questions'][] = $question;
             }
-            foreach ($lesson['links'] as $index => $link) {
-                $row = $links->get($lesson['uid'])?->get($index);
+            $linkPositions = [];
+            foreach ($lesson['links'] as $link) {
+                $kind = $link['kind'];
+                $index = $linkPositions[$kind] ?? 0;
+                $linkPositions[$kind] = $index + 1;
+                $row = $links->get($lesson['uid'])?->where('kind', $kind)->values()->get($index);
                 if ($row) {
                     $row->fill([...$link, 'section_title' => $lesson['section']]);
                     if ($row->isDirty()) $row->save();

@@ -44,9 +44,11 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
             <p>{course.summary}</p>
             <div className="pm-learn-v3-course-metrics"><span>{course.category}{duration ? ` · ${duration}` : ''}</span>
                 <div className="pm-learn-v3-course-social">
-                    {course.rating != null && !!course.reviewCount
-                        ? <RatingStars rating={course.rating} showValue size={14}/>
-                        : <span className="pm-course-card-unrated" role="img" aria-label="No reviews yet" title="No reviews yet"><span className="pm-course-card-metric-long">No reviews yet</span><span className="pm-course-card-metric-compact" aria-hidden="true"><Star size={14}/>–</span></span>}
+                    <a href={`${href.split('#')[0]}#course-reviews`} className="pm-course-card-rating-link" aria-label={`View ${course.title} ratings and reviews`} title="View course reviews">
+                        {course.rating != null && !!course.reviewCount
+                            ? <RatingStars rating={course.rating} showValue size={14}/>
+                            : <span className="pm-course-card-unrated" title="No reviews yet"><span className="pm-course-card-metric-long">No reviews yet</span><span className="pm-course-card-metric-compact" aria-hidden="true"><Star size={14}/>–</span></span>}
+                    </a>
                     {course.learnerCount != null && <span className="pm-course-card-learners" title={`${course.learnerCount.toLocaleString('en-US')} ${course.learnerCount === 1 ? 'learner' : 'learners'}`} role="img" aria-label={`${course.learnerCount.toLocaleString('en-US')} ${course.learnerCount === 1 ? 'learner' : 'learners'}`}><Users size={14} aria-hidden="true" className="pm-course-card-metric-compact"/><span>{course.learnerCount.toLocaleString('en-US')}</span><span className="pm-course-card-metric-long">{course.learnerCount === 1 ? 'learner' : 'learners'}</span></span>}
                     {course.slug && <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>}
                 </div>

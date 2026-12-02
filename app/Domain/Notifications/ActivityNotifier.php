@@ -69,6 +69,27 @@ final class ActivityNotifier
             route('scenarios.show', $scenarioSlug, false));
     }
 
+    public function forOwnPublishedPost(Post $post): void
+    {
+        if ($post->status !== 'published') return;
+        $this->send($post->author_id, null, 'own-post-published:'.$post->id, 'community', 'Your post has been published.', route('posts.show', $post->id, false));
+    }
+
+    public function forCourseEnrollment(int $userId, string $slug): void
+    {
+        $this->send($userId, null, 'course-enrolled:'.hash('sha256', $slug), 'learning', 'You enrolled in a course. Start learning from your course page.', route('dashboard.learning.courses.show', $slug, false));
+    }
+
+    public function forLessonCompletion(int $userId, int $courseId, string $lessonKey, string $title): void
+    {
+        $this->send($userId, null, 'lesson-completed:'.$courseId.':'.$lessonKey, 'learning', 'You completed the lesson: '.$title, route('dashboard.learning.my-learning', [], false));
+    }
+
+    public function forCoursePracticeCompletion(int $userId, int $attempt, string $slug): void
+    {
+        $this->send($userId, null, 'course-practice-completed:'.$attempt, 'exam', 'Your course practice result is ready.', route('learning.courses.practice.result', ['course' => $slug, 'attempt' => $attempt], false));
+    }
+
     public function forCourseCompletion(int $userId, int $courseId): void
     {
         $this->send($userId, null, 'course-completed:'.$courseId, 'learning', 'You completed a course. View your learning record.', route('dashboard.learning.my-learning', [], false));

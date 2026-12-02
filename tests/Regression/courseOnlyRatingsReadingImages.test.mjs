@@ -27,7 +27,7 @@ test('one course review workflow, without lesson review queries or writes',()=>{
     const service=read('app/Services/Learning/LessonInteractions.php');
     assert.doesNotMatch(service,/learning_lesson_reviews/);
     assert.match(service,/case 'delete-review':[\s\S]*?abort\(410/);
-    assert.match(read('resources/js/pages/learning/Lesson.tsx'),/#course-reviews/);
+    assert.match(read('resources/js/components/learning/LessonCourseEngagement.tsx'),/#course-reviews/);
 });
 test('lesson media is uploaded with bounded files, scoped path validation and enrollment gating',()=>{
     const request=read('app/Http/Requests/Admin/SaveLearningCourseRequest.php');

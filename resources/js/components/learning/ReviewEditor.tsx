@@ -8,9 +8,9 @@ export type ReviewMutation = { rating?: number; body?: string; operation: 'add' 
 type OwnReview = { rating: number; body: string | null; comments: ReviewComment[] };
 const limit = 5;
 
-export function ReviewEditor({ title, own, busy, error, save, remove, status }: {
+export function ReviewEditor({ title, own, busy, error, save, remove, status, compact = false }: {
     title: string; own?: OwnReview | null; busy: boolean; error?: string;
-    save: (data: ReviewMutation) => Promise<boolean>; remove: () => Promise<boolean>; status?: string;
+    save: (data: ReviewMutation) => Promise<boolean>; remove: () => Promise<boolean>; status?: string; compact?:boolean;
 }) {
     const id = useId();
     const [rating, setRating] = useState(0);
@@ -22,15 +22,15 @@ export function ReviewEditor({ title, own, busy, error, save, remove, status }: 
     const comments = own?.comments ?? [];
     const atLimit = comments.length >= limit;
     const iconButton = 'pm-review-icon-action';
-    return <div className="pm-course-review-editor">
-        {own && <div className="pm-lesson-between pm-review-own-rating"><strong>Your rating</strong><div className="pm-review-row-actions"><RatingStars rating={own.rating} size={20}/><button type="button" className={iconButton} disabled={busy} title="Delete rating and comments" aria-label="Delete rating and comments" onClick={()=>{setConfirm('rating');setMessage('');}}><Trash2 size={17}/></button></div></div>}
+    return <div className={`pm-course-review-editor${compact?' is-compact':''}`}>
+        {own && <div className="pm-lesson-between pm-review-own-rating"><strong>Your rating</strong><div className="pm-review-row-actions"><RatingStars rating={own.rating} size={compact?17:20}/><button type="button" className={iconButton} disabled={busy} title="Delete rating and comments" aria-label="Delete rating and comments" onClick={()=>{setConfirm('rating');setMessage('');}}><Trash2 size={17}/></button></div></div>}
         <form className="pm-lesson-form" onSubmit={async event => {
             event.preventDefault();
             if(busy || (!own && !rating) || (own && (!body.trim() || atLimit))) return;
             setMessage('');
             if(await save({operation:'add',...(!own?{rating}:{}),body:body.trim()})){setBody('');setRating(0);setMessage(own?'Comment added.':'Review saved.');}
         }}>
-            {!own && <fieldset className="pm-lesson-rating"><legend>{title}</legend><div className="pm-lesson-stars">{[1,2,3,4,5].map(value => <label key={value} className={value<=rating?'is-selected':''}><input type="radio" name={`${id}-rating`} checked={rating===value} value={value} disabled={busy} onChange={()=>setRating(value)} aria-label={`${value} ${value===1?'star':'stars'}`}/><Star size={26} fill={value<=rating?'currentColor':'none'} aria-hidden="true"/></label>)}</div></fieldset>}
+            {!own && <fieldset className="pm-lesson-rating"><legend>{title}</legend><div className="pm-lesson-stars">{[1,2,3,4,5].map(value => <label key={value} className={value<=rating?'is-selected':''}><input type="radio" name={`${id}-rating`} checked={rating===value} value={value} disabled={busy} onChange={()=>setRating(value)} aria-label={`${value} ${value===1?'star':'stars'}`}/><Star size={compact?20:26} fill={value<=rating?'currentColor':'none'} aria-hidden="true"/></label>)}</div></fieldset>}
             <div className="pm-lesson-between"><label className="pm-guide-field-label" htmlFor={id}>{own?'Write a comment':'Short comment (optional)'}</label><span className="pm-learn-v3-meta">{comments.length}/{limit}</span></div>
             <textarea id={id} className="pm-guide-control" maxLength={2000} rows={3} value={body} disabled={busy||atLimit} placeholder={atLimit?'Comment limit reached. Delete a comment to add another.':undefined} onChange={event=>setBody(event.target.value)}/>
             <div className="pm-course-workspace-actions pm-review-submit"><button type="submit" className="pm-guide-button" disabled={busy||(!own&&!rating)||(!!own&&(!body.trim()||atLimit))}>{busy?'Saving…':own?'Post comment':'Save review'}</button></div>

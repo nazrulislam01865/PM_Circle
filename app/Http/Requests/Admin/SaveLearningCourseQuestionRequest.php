@@ -25,7 +25,6 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
         ] : []);
 
         return [
-            'code' => ['required', 'string', 'regex:/^[a-zA-Z0-9_-]+$/', 'max:70'],
             'section_title' => ['required', 'string', 'max:200', Rule::in($sections)],
             'topic_title' => ['required', 'string', 'max:200', Rule::in($topics)],
             'lesson_uid' => ['nullable', 'uuid'],
@@ -33,6 +32,14 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
             'is_published' => ['required', 'boolean'],
         ];
     }
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if ($validator->errors()->isNotEmpty()) return;
+            foreach (\App\Services\Learning\QuestionAnswers::errors($this->all()) as $field => $message) $validator->errors()->add($field, $message);
+        });
+    }
+
     public static function contentRules(array $choices): array
     {
         return [
@@ -41,14 +48,17 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
             'scenario_text' => ['nullable', 'string', 'max:10000'],
             'scenario_video_url' => ['nullable', 'url:https', 'max:2000'],
             'prompt' => ['required', 'string', 'max:10000'],
-            'options' => ['required', 'array:A,B,C,D'],
-            'options.A' => ['required', 'string', 'max:10000'],
-            'options.B' => ['required', 'string', 'max:10000'],
-            'options.C' => ['required', 'string', 'max:10000'],
-            'options.D' => ['required', 'string', 'max:10000'],
-            'correct_option' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
+            'question_type' => ['sometimes', Rule::in(\App\Services\Learning\QuestionAnswers::TYPES)],
+            'options' => ['sometimes', 'array:A,B,C,D'],
+            'options.A' => ['nullable', 'string', 'max:10000'],
+            'options.B' => ['nullable', 'string', 'max:10000'],
+            'options.C' => ['nullable', 'string', 'max:10000'],
+            'options.D' => ['nullable', 'string', 'max:10000'],
+            'correct_option' => ['required', 'string', 'max:10000'],
             'explanation' => ['nullable', 'string', 'max:10000'],
             'incorrect_feedback' => ['nullable', 'string', 'max:10000'],
+            'option_explanations' => ['nullable', 'array:A,B,C,D'],
+            ...array_fill_keys(['option_explanations.A', 'option_explanations.B', 'option_explanations.C', 'option_explanations.D'], ['nullable', 'string', 'max:10000']),
             'revisit_section_order' => ['nullable', 'integer', 'between:1,40'],
         ];
     }

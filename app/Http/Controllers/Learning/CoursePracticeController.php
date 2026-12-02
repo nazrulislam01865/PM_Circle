@@ -8,6 +8,7 @@ use App\Models\LearningCourse;
 use App\Models\LearningCoursePracticeAttempt;
 use App\Models\LearningCourseQuestion;
 use App\Services\Learning\CourseAccess;
+use App\Services\Learning\QuestionAnswers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,14 +50,14 @@ final class CoursePracticeController extends Controller
         }
         $selected = $query->inRandomOrder()->limit($count)->get([
             'id', 'code', 'kind', 'section_title', 'topic_title', 'prompt', 'options',
-            'correct_option', 'explanation', 'scenario_text', 'scenario_video_url',
+            'correct_option', 'explanation', 'incorrect_feedback', 'option_explanations', 'question_type', 'scenario_text', 'scenario_video_url',
         ]);
         $snapshot = $selected->map(fn (LearningCourseQuestion $question) => [
             'id' => $question->id, 'code' => $question->code, 'kind' => $question->kind,
             'section' => $question->section_title, 'topic' => $question->topic_title,
             'prompt' => $question->prompt, 'options' => $question->options,
             'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url,
-            'correct' => $question->correct_option, 'explanation' => $question->explanation,
+            'correct' => $question->correct_option, 'explanation' => $question->explanation, 'incorrectFeedback' => $question->incorrect_feedback, 'optionExplanations' => $question->option_explanations, 'questionType' => $question->question_type,
         ])->all();
         $now = now();
         $attempt = LearningCoursePracticeAttempt::query()->create([
@@ -81,7 +82,7 @@ final class CoursePracticeController extends Controller
                 'serverNow' => now()->toIso8601String(), 'answers' => $attempt->answers ?? [],
                 'questions' => array_map(static fn (array $question): array => [
                     'id' => $question['id'], 'kind' => $question['kind'], 'section' => $question['section'],
-                    'topic' => $question['topic'], 'prompt' => $question['prompt'], 'options' => $question['options'],
+                    'topic' => $question['topic'], 'prompt' => $question['prompt'], 'options' => $question['options'], 'questionType' => QuestionAnswers::type($question),
                     'scenarioText' => $question['scenarioText'] ?? null, 'scenarioVideoUrl' => $question['scenarioVideoUrl'] ?? null,
                 ], $attempt->questions),
             ],
@@ -93,19 +94,21 @@ final class CoursePracticeController extends Controller
         $this->courseAttempt($request, $course, $attempt, $plans, $access);
         $data = $request->validate([
             'question_id' => ['required', 'integer'],
-            'option' => ['nullable', 'in:A,B,C,D'],
+            'option' => ['nullable', 'string', 'max:10000'],
         ]);
         return DB::transaction(function () use ($attempt, $data): JsonResponse {
             $attempt = LearningCoursePracticeAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
             if ($attempt->status !== 'started' || $attempt->expires_at->isPast()) {
                 return response()->json(['message' => 'Practice time has ended.'], 409);
             }
-            if (! collect($attempt->questions)->contains('id', (int) $data['question_id'])) {
+            $question = collect($attempt->questions)->firstWhere('id', (int) $data['question_id']);
+            if (! $question) {
                 return response()->json(['message' => 'Question does not belong to this attempt.'], 422);
             }
             $answers = $attempt->answers ?? [];
             $key = (string) $data['question_id'];
-            if (! empty($data['option'])) {
+            if (isset($data['option']) && trim($data['option']) !== '') {
+                if (! QuestionAnswers::validAnswer($question, $data['option'])) return response()->json(['message' => 'Enter a valid answer.'], 422);
                 $answers[$key] = $data['option'];
             } else {
                 unset($answers[$key]);
@@ -118,7 +121,7 @@ final class CoursePracticeController extends Controller
     public function submit(Request $request, string $course, LearningCoursePracticeAttempt $attempt, CurrentMemberPlan $plans, CourseAccess $access): RedirectResponse
     {
         $record = $this->courseAttempt($request, $course, $attempt, $plans, $access);
-        DB::transaction(function () use ($attempt): void {
+        DB::transaction(function () use ($attempt, $record): void {
             $attempt = LearningCoursePracticeAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
             if ($attempt->status !== 'started') {
                 return;
@@ -126,6 +129,7 @@ final class CoursePracticeController extends Controller
             // Answers are saved before the deadline; score them even when the timer expires.
             $status = $attempt->expires_at->isPast() ? 'expired' : 'submitted';
             $attempt->update(['status' => $status, 'score' => $this->grade($attempt), 'submitted_at' => now()]);
+            DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forCoursePracticeCompletion($attempt->user_id, $attempt->id, $record->slug));
         }, 3);
         return redirect()->route('learning.courses.practice.result', ['course' => $record->slug, 'attempt' => $attempt->id]);
     }
@@ -134,10 +138,11 @@ final class CoursePracticeController extends Controller
     {
         $record = $this->courseAttempt($request, $course, $attempt, $plans, $access);
         if ($attempt->status === 'started' && $attempt->expires_at->isPast()) {
-            DB::transaction(function () use ($attempt): void {
+            DB::transaction(function () use ($attempt, $record): void {
                 $locked = LearningCoursePracticeAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
                 if ($locked->status === 'started' && $locked->expires_at->isPast()) {
                     $locked->update(['status' => 'expired', 'score' => $this->grade($locked), 'submitted_at' => now()]);
+                    DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forCoursePracticeCompletion($locked->user_id, $locked->id, $record->slug));
                 }
             }, 3);
             $attempt->refresh();
@@ -145,15 +150,16 @@ final class CoursePracticeController extends Controller
         abort_unless($attempt->status !== 'started', 404);
         $questions = array_map(static fn (array $question): array => [
             'id' => $question['id'], 'kind' => $question['kind'], 'section' => $question['section'],
-            'topic' => $question['topic'], 'prompt' => $question['prompt'], 'options' => $question['options'],
+            'topic' => $question['topic'], 'prompt' => $question['prompt'], 'options' => $question['options'], 'questionType' => QuestionAnswers::type($question),
                     'scenarioText' => $question['scenarioText'] ?? null, 'scenarioVideoUrl' => $question['scenarioVideoUrl'] ?? null,
-            'correct' => $question['correct'], 'explanation' => $question['explanation'],
+            'correct' => $question['correct'], 'explanation' => $question['explanation'], 'incorrectFeedback' => $question['incorrectFeedback'] ?? null, 'optionExplanations' => $question['optionExplanations'] ?? null,
+            'verdict' => QuestionAnswers::grade($question, $attempt->answers[(string) $question['id']] ?? null),
         ], $attempt->questions);
         return Inertia::render('learning/CoursePracticeResult', [
             'course' => ['title' => $record->title, 'slug' => $record->slug],
             'attempt' => [
                 'id' => $attempt->id, 'status' => $attempt->status,
-                'score' => $attempt->score, 'total' => count($questions),
+                'score' => $attempt->score, 'total' => count(array_filter($questions, fn ($question) => $question['verdict'] !== null)),
                 'answers' => $attempt->answers ?? [], 'questions' => $questions,
             ],
         ]);
@@ -164,7 +170,7 @@ final class CoursePracticeController extends Controller
         $answers = $attempt->answers ?? [];
         $score = 0;
         foreach ($attempt->questions as $question) {
-            if (($answers[(string) $question['id']] ?? null) === $question['correct']) {
+            if (QuestionAnswers::grade($question, $answers[(string) $question['id']] ?? null) === true) {
                 $score++;
             }
         }

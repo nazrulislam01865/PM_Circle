@@ -9,7 +9,7 @@ test('course-only review surface uses the shared editor, reset only on success a
  assert.match(editor,/Delete your rating/);
  assert.match(read('resources/js/components/learning/CourseDetail.tsx'),/<ReviewEditor title="Rate this course"/);
  assert.doesNotMatch(read('resources/js/components/learning/LessonCommunityPanels.tsx'),/<ReviewEditor/);
- assert.match(read('resources/js/pages/learning/Lesson.tsx'),/#course-reviews/);
+ assert.match(read('resources/js/components/learning/LessonCourseEngagement.tsx'),/#course-reviews/);
  assert.match(read('app/Http/Controllers/Learning/CourseReviewController.php'),/reviews\(\)->where\('user_id', \$request->user\(\)->id\)->delete\(\)/);
  assert.match(read('app/Services/Learning/LessonInteractions.php'),/case 'delete-review':[\s\S]*?abort\(410/);
 });

@@ -20,12 +20,13 @@ final class LessonInteractions
 
     public static function questionVersion(LearningCourseQuestion $question): string
     {
-        return hash('sha256', json_encode([...$question->only(['prompt','options','correct_option','explanation','scenario_text','scenario_video_url']), ...array_filter($question->only(['incorrect_feedback','revisit_section_order']), fn ($value) => $value !== null)], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([...$question->only(['prompt','options','correct_option','explanation','scenario_text','scenario_video_url']), ...array_filter($question->only(['incorrect_feedback','revisit_section_order']), fn ($value) => $value !== null), ...($question->question_type && $question->question_type !== 'single_choice' ? ['question_type' => $question->question_type] : [])], JSON_THROW_ON_ERROR));
     }
 
     public function feedback(LearningCourseQuestion $question, string $option): array
     {
-        return ['selected' => $option, 'correct' => $question->correct_option === $option, 'correctOption' => $question->correct_option, 'explanation' => $question->correct_option !== $option ? ($question->incorrect_feedback ?: $question->explanation) : $question->explanation, 'revisitSectionOrder' => $question->revisit_section_order];
+        $correct = QuestionAnswers::grade($question->toArray(), $option);
+        return ['selected' => $option, 'correct' => $correct, 'correctOption' => $question->correct_option, 'explanation' => $correct === false && ! $question->option_explanations ? ($question->incorrect_feedback ?: $question->explanation) : $question->explanation, 'correctExplanation' => $question->explanation, 'optionExplanations' => $question->option_explanations, 'revisitSectionOrder' => $question->revisit_section_order];
     }
 
     public function checked(User $user, LearningCourse $course, array $lesson, Collection $questions): array
@@ -82,6 +83,33 @@ final class LessonInteractions
         return DB::table('learning_lesson_annotations')->where($identity)->orderBy('id')->get(['id','kind','start_offset','quote','body','comment_id'])->map(fn ($row) => ['id' => $row->id, 'kind' => $row->kind, 'start' => $row->start_offset, 'quote' => $row->quote, 'body' => $row->body, 'commentId' => $row->comment_id])->all();
     }
 
+    /** Course-wide private notes, loaded only when the member opens All notes. */
+    public function courseNotes(User $user, LearningCourse $course): array
+    {
+        $scope = ['user_id' => $user->id, 'course_id' => $course->id];
+        $lessons = app(CourseLessonProgress::class)->lessons($course);
+        $notes = DB::table('learning_course_lesson_progress')->where($scope)
+            ->whereNotNull('notes')->where('notes', '<>', '')->get(['lesson_key', 'notes'])->keyBy('lesson_key');
+        $annotations = DB::table('learning_lesson_annotations')->where($scope)->orderBy('id')
+            ->get(['lesson_key', 'id', 'kind', 'quote', 'body'])->groupBy('lesson_key');
+        $result = [];
+        $seen = [];
+        foreach ($lessons as $index => $lesson) {
+            $key = $lesson['key'];
+            $seen[] = $key;
+            $note = $notes->get($key)?->notes ?? '';
+            $items = $annotations->get($key, collect());
+            if (trim($note) !== '' || $items->isNotEmpty()) {
+                $result[] = ['key' => $key, 'position' => $index + 1, 'title' => $lesson['title'], 'note' => $note, 'annotations' => $items->values()->all()];
+            }
+        }
+        // Retain access to private notes for old content versions; never attach them to an unrelated lesson.
+        foreach (array_diff($notes->keys()->merge($annotations->keys())->unique()->all(), $seen) as $key) {
+            $result[] = ['key' => $key, 'position' => null, 'title' => 'Previous lesson version', 'note' => $notes->get($key)?->notes ?? '', 'annotations' => $annotations->get($key, collect())->values()->all()];
+        }
+        return $result;
+    }
+
     private function visible(string $table, User $user, LearningCourse $course, array $lesson): \Illuminate\Database\Query\Builder
     {
         return DB::table($table)->where($this->scope($course, $lesson))->where(fn ($q) => $q->where($table.'.status','approved')->orWhere($table.'.user_id',$user->id));
@@ -122,6 +150,7 @@ final class LessonInteractions
         $scope = $this->scope($course, $lesson);
         $memberScope = [...$scope,'user_id'=>$user->id];
         switch ($data['action']) {
+            case 'all-notes': return ['lessons' => $this->courseNotes($user, $course)];
             case 'reset-checks':
                 DB::table('learning_lesson_checks')->where($identity)->delete();
                 return ['message' => 'Knowledge check reset.'];

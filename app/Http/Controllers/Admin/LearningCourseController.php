@@ -109,7 +109,7 @@ final class LearningCourseController extends Controller
             'section' => ['nullable', 'string', 'max:200'],
             'type' => ['nullable', Rule::in(['all', 'question', 'scenario'])],
             'lesson' => ['nullable', 'uuid'],
-            'tab' => ['nullable', Rule::in(['questions', 'resources'])],
+            'tab' => ['nullable', Rule::in(['questions', 'resources', 'references'])],
         ]);
         $search = trim($filters['search'] ?? '');
         $section = $filters['section'] ?? '';
@@ -133,10 +133,11 @@ final class LearningCourseController extends Controller
         $tab = $filters['tab'] ?? ($request->query('editor_section') === 'course-resources' ? 'resources' : 'questions');
         $empty = ['data' => [], 'links' => [], 'total' => 0, 'from' => null, 'to' => null];
         $questions = $tab === 'questions' ? $query->orderBy('id', $lessonFilter ? 'asc' : 'desc')->paginate(15, [
-            'id', 'code', 'section_title', 'topic_title', 'kind', 'difficulty', 'prompt',
-            'options', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order', 'is_published', 'lesson_uid', 'scenario_text', 'scenario_video_url',
+            'id', 'code', 'section_title', 'topic_title', 'kind', 'difficulty', 'question_type', 'prompt',
+            'options', 'correct_option', 'explanation', 'incorrect_feedback', 'option_explanations', 'revisit_section_order', 'is_published', 'lesson_uid', 'scenario_text', 'scenario_video_url',
         ], 'page')->withQueryString() : $empty;
-        $resources = $tab === 'resources' ? LearningCourseResource::query()->where('course_id', $course->id)
+        $resources = in_array($tab, ['resources', 'references'], true) ? LearningCourseResource::query()->where('course_id', $course->id)
+            ->when($tab === 'references', fn ($query) => $query->where('kind', 'reference'), fn ($query) => $query->whereIn('kind', ['file', 'link']))
             ->when($lessonFilter, fn ($query) => $query->where('lesson_uid', $lessonFilter))
             ->orderBy('id', $lessonFilter ? 'asc' : 'desc')->paginate(15, [
                 'id', 'title', 'section_title', 'lesson_uid', 'description', 'kind', 'url',
@@ -243,9 +244,6 @@ final class LearningCourseController extends Controller
         $oldLessons = collect($course->lessons ?? [])->keyBy('uid');
         foreach ($data['lessons'] as $lesson) {
             $previous = $oldLessons->get($lesson['uid']);
-            if ($previous && count($previous['reading_sections'] ?? []) > count($lesson['reading_sections'] ?? []) && $course->questions()->where('lesson_uid', $lesson['uid'])->where('revisit_section_order', '>', count($lesson['reading_sections'] ?? []))->exists()) {
-                throw ValidationException::withMessages(['lessons' => 'Reassign knowledge-check revisit links before removing reading sections.']);
-            }
             if ($previous && (($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null) || ($previous['topic_title'] ?? null) !== ($lesson['topic_title'] ?? null))) {
                 if ($moduleMode) {
                     // The lesson UUID is the attachment identity. Only update its legacy display labels.

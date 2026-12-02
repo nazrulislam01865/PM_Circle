@@ -32,14 +32,15 @@ final class CourseAuthoring
                 'section' => $lesson['section_title'] ?? null,
                 'topic' => $lesson['topic_title'] ?? null,
                 'questions' => $lesson['knowledge_checks'] ?? [],
-                'links' => $lesson['reference_links'] ?? [],
+                'links' => [...array_map(fn ($link) => [...$link, 'kind' => 'reference'], $lesson['reference_links'] ?? []), ...array_map(fn ($link) => [...$link, 'kind' => 'link'], $lesson['resource_links'] ?? [])],
             ];
             // Answers belong in the question bank, not the learner-facing lesson JSON.
-            unset($lesson['knowledge_checks'], $lesson['reference_links']);
+            unset($lesson['knowledge_checks'], $lesson['reference_links'], $lesson['resource_links']);
         }
         unset($lesson);
         if (isset($data['presentation'])) {
             $data['presentation'] = array_replace(['tags' => [], 'faq' => [], 'practice_examples' => []], $data['presentation']);
+            $data['presentation']['practice_examples'] = PublicPracticeExamples::prepare($data['presentation']['practice_examples']);
         }
         return [$data, $attachments];
     }
@@ -52,6 +53,7 @@ final class CourseAuthoring
         $now = now();
         foreach ($attachments as $lesson) {
             foreach ($lesson['questions'] as $question) {
+                $question = QuestionAnswers::prepare($question);
                 $questions[] = [
                     'course_id' => $course->id,
                     'lesson_uid' => $lesson['uid'],
@@ -59,12 +61,14 @@ final class CourseAuthoring
                     'topic_title' => $lesson['topic'],
                     'code' => (string) Str::uuid(),
                     'kind' => $question['kind'],
+                    'question_type' => $question['question_type'],
                     'difficulty' => $question['difficulty'],
                     'prompt' => $question['prompt'],
                     'options' => json_encode($question['options'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                     'correct_option' => $question['correct_option'],
                     'explanation' => $question['explanation'] ?? null,
                     'incorrect_feedback' => $question['incorrect_feedback'] ?? null,
+                    'option_explanations' => isset($question['option_explanations']) ? json_encode($question['option_explanations'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
                     'revisit_section_order' => $question['revisit_section_order'] ?? null,
                     'scenario_text' => $question['scenario_text'] ?? null,
                     'scenario_video_url' => $question['scenario_video_url'] ?? null,
@@ -81,7 +85,7 @@ final class CourseAuthoring
                     'section_title' => $lesson['section'],
                     'title' => $link['title'],
                     'description' => $link['description'] ?? null,
-                    'kind' => 'link',
+                    'kind' => $link['kind'],
                     'url' => $link['url'],
                     'is_published' => true,
                     'created_at' => $now,

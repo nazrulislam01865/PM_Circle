@@ -2,6 +2,7 @@ import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, BookOpen, CheckCircle2, Download, FileSpreadsheet, Plus, Save, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { QuestionOptionCard } from '@/components/admin/learning/QuestionOptionCard';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { PmpSampleQuestionSelect, type SampleQuestionOption } from '@/components/admin/PmpSampleQuestionSelect';
 
@@ -102,7 +103,7 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
         const url = question.id ? `/admin/exam-simulator/pmp/questions/${question.id}` : '/admin/exam-simulator/pmp/questions';
         const options = { preserveScroll: true, onSuccess: () => setQuestion(null), onError: setErrors, onFinish: () => setBusy(false) };
         // Store the exact Correct Answer text alongside the letter, as in column M.
-        const payload = { ...question, correct_answer_text: question.options[question.correct_option] };
+        const payload = { ...question, correct_answer_text: question.options[question.correct_option], explanation: question.explanation?.trim() ? question.explanation : (question.option_rationales?.[question.correct_option] ?? '') };
         if (question.id) router.put(url, payload, options);
         else router.post(url, payload, options);
     };
@@ -220,7 +221,7 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
             </form>
         </section> : <>
             <section className="pm-admin-panel pm-pmp-bank-panel">
-                <div className="pm-pmp-bank-heading"><div><h2>Import questions</h2><p>Import up to 1,000 questions using the original 30-column template.</p></div>
+                <div className="pm-pmp-bank-heading"><div><h2>Import questions</h2><p>Import up to 1,000 questions using the current template. Question IDs are generated automatically.</p></div>
                     <a className="pm-admin-button pm-admin-button-quiet" href="/admin/exam-simulator/pmp/questions/template"><Download size={17}/> Download Excel template</a></div>
                 <form onSubmit={importQuestions} className="pm-pmp-bank-import" noValidate>
                     <span className="pm-pmp-import-label" id="pmp-import-label">Question file (Excel .xlsx or CSV .csv)</span>
@@ -283,9 +284,8 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
             <form className="pm-pmp-bank-form" onSubmit={saveQuestion}>
                 <div className="pm-pmp-bank-form-section">
                     <h3>Question classification</h3>
-                    <p>Fields follow the official PMWaypoint PMP Excel question bank. Question ID must be unique.</p>
+                    <p>Fields follow the official PMWaypoint PMP Excel question bank. Question IDs are generated automatically.</p>
                     <div className="pm-admin-field-grid">
-                        <label className="pm-admin-field"><span>Question ID</span><input required maxLength={70} value={question.code} onChange={e => updateQuestion('code', e.target.value)}/></label>
                         <label className="pm-admin-field"><span>Exam Domain</span><select value={question.domain} onChange={e => updateQuestion('domain', e.target.value)}>{domains.map(item => <option key={item}>{item}</option>)}</select></label>
                         <label className="pm-admin-field"><span>ECO Task ID</span><input maxLength={24} value={question.eco_task_id ?? ''} onChange={e => updateQuestion('eco_task_id', e.target.value)}/></label>
                         <label className="pm-admin-field"><span>ECO Task Focus</span><input maxLength={255} value={question.eco_task_focus ?? ''} onChange={e => updateQuestion('eco_task_focus', e.target.value)}/></label>
@@ -298,20 +298,17 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
                 <div className="pm-pmp-bank-form-section">
                     <h3>Question and answer options</h3>
                     <label className="pm-admin-field"><span>Question</span><textarea required rows={4} maxLength={10000} value={question.prompt} onChange={e => updateQuestion('prompt', e.target.value)}/></label>
-                    <div className="pm-admin-field-grid">{optionKeys.map(key => <label className="pm-admin-field" key={key}><span>Option {key}</span><textarea required rows={3} maxLength={10000} value={question.options[key]}
-                        onChange={e => setQuestion(current => current ? { ...current, options: { ...current.options, [key]: e.target.value } } : null)}/></label>)}</div>
-                    <div className="pm-admin-field-grid">
-                        <label className="pm-admin-field"><span>Correct Option</span><select value={question.correct_option} onChange={e => updateQuestion('correct_option', e.target.value as OptionKey)}>{optionKeys.map(key => <option key={key}>{key}</option>)}</select></label>
-                        <label className="pm-admin-field"><span>Correct Answer (Excel column M · stored separately)</span><input readOnly value={question.options[question.correct_option]} aria-label="Correct answer text"/></label>
-                    </div>
+                    <fieldset className="pm-question-option-list"><legend>Answer options (select one correct)</legend>{optionKeys.map(key => {
+                        const correct = question.correct_option === key;
+                        return <QuestionOptionCard key={key} label={`Option ${key}`} name="pmp-correct-option" correct={correct} answer={question.options[key]} explanation={(correct ? question.explanation || question.option_rationales?.[key] : question.option_rationales?.[key]) ?? ''} explanationRequired={false}
+                            onSelect={()=>setQuestion(current=>{if(!current||current.correct_option===key)return current;const rationales={...emptyRationales(),...current.option_rationales};if(!rationales[current.correct_option]?.trim()&&current.explanation?.trim())rationales[current.correct_option]=current.explanation;return {...current,correct_option:key,option_rationales:rationales,explanation:rationales[key]??''};})}
+                            onAnswer={text=>setQuestion(current=>current?{...current,options:{...current.options,[key]:text}}:null)}
+                            onExplanation={text=>setQuestion(current=>current?{...current,option_rationales:{...emptyRationales(),...current.option_rationales,[key]:text},...(current.correct_option===key?{explanation:text}:{})}:null)}
+                            answerError={errors[`options.${key}`]} explanationError={errors[`option_rationales.${key}`] || (correct?errors.explanation:undefined)}/>;
+                    })}</fieldset>
                 </div>
                 <div className="pm-pmp-bank-form-section">
-                    <h3>Explanation and learning feedback</h3>
-                    <label className="pm-admin-field"><span>Why Correct</span><textarea rows={3} maxLength={10000} value={question.explanation ?? ''} onChange={e => updateQuestion('explanation', e.target.value)}/></label>
-                    <div className="pm-admin-field-grid">{optionKeys.map(key => <label className="pm-admin-field" key={key}><span>Rationale {key}</span><textarea rows={3} maxLength={10000}
-                        value={question.option_rationales?.[key] ?? ''}
-                        onChange={e => setQuestion(current => current ? { ...current,
-                            option_rationales: { ...emptyRationales(), ...(current.option_rationales ?? {}), [key]: e.target.value } } : null)}/></label>)}</div>
+                    <h3>Additional learning feedback</h3>
                     <div className="pm-admin-field-grid">
                         <label className="pm-admin-field"><span>Key Takeaway</span><textarea rows={3} maxLength={10000} value={question.takeaway ?? ''} onChange={e => updateQuestion('takeaway', e.target.value)}/></label>
                         <label className="pm-admin-field"><span>Related Concepts</span><small>Use semicolon-separated names, or one concept per line as Title | Description. Add How they connect: followed by the authored connection on a final line.</small><textarea rows={5} maxLength={10000} value={question.concepts ?? ''} onChange={e => updateQuestion('concepts', e.target.value)}/></label>

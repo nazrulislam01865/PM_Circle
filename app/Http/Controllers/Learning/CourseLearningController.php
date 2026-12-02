@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Learning;
 
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Learning\Queries\CourseCertificateData;
+use App\Domain\Learning\Queries\DemoCourseCatalog;
 use App\Http\Controllers\Controller;
 use App\Models\LearningCourse;
 use App\Models\LearningCourseQuestion;
@@ -11,6 +12,7 @@ use App\Models\LearningCourseResource;
 use App\Services\Learning\CourseAccess;
 use App\Services\Learning\CourseLessonProgress;
 use App\Services\Learning\LessonInteractions;
+use App\Services\Learning\ReviewComments;
 use App\Http\Requests\Learning\LessonInteractionRequest;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\JsonResponse;
@@ -51,9 +53,10 @@ final class CourseLearningController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): Response
+    public function show(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress, DemoCourseCatalog $catalog): Response
     {
-        $record = $this->course($course);
+        $record = $catalog->findPublished($course, true, $this->member($request)?->id);
+        abort_unless($record, 404);
         $lessons = $progress->lessons($record);
         $current = $lessons[$lesson - 1] ?? null;
         abort_unless($current, 404);
@@ -70,14 +73,14 @@ final class CourseLearningController extends Controller
         }
         $records = $progress->records($request->user(), $record->id);
         $summary = $progress->summary($lessons, $records);
-        $questionRecords = $this->question($record, $current)->get(['id', 'prompt', 'options', 'scenario_text', 'scenario_video_url', 'correct_option', 'explanation', 'incorrect_feedback', 'revisit_section_order']);
+        $questionRecords = $this->question($record, $current)->get(['id', 'prompt', 'options', 'question_type', 'scenario_text', 'scenario_video_url', 'correct_option', 'explanation', 'incorrect_feedback', 'option_explanations', 'revisit_section_order']);
         $questions = $questionRecords->map(fn ($question) => [
-            'id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options,
+            'id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options, 'questionType' => $question->question_type,
             'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url,
         ])->all();
         $resources = LearningCourseResource::query()->where('course_id', $record->id)->where('is_published', true)
             ->where(function ($query) {
-                $query->where(fn ($link) => $link->where('kind', 'link')->whereNotNull('url')->where('url', '<>', ''))
+                $query->where(fn ($link) => $link->whereIn('kind', ['link', 'reference'])->whereNotNull('url')->where('url', '<>', ''))
                     ->orWhere(fn ($file) => $file->where('kind', 'file')->whereNotNull('file_path')->where('file_path', '<>', ''));
             })
             ->where(function ($query) use ($current): void {
@@ -94,12 +97,28 @@ final class CourseLearningController extends Controller
                 'isPdf' => $resource->kind === 'file' && strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) === 'pdf'])->all();
         $imageUrl = ! empty($current['image_path']) ? route('learning.courses.lesson.image', ['course' => $record->slug, 'lesson' => $lesson], false) : ($current['image_url'] ?? null);
         unset($current['image_path']);
+        // The sidebar uses the same course-level reviews and actions as CourseShow.
+        // Only load private review details for an enrolled, entitled member.
+        $ownReview = $record->reviews()->where('user_id', $request->user()->id)->first(['id', 'rating', 'body', 'is_published', 'comments']);
+        $ratingDistribution = $record->public_review_count
+            ? $record->reviews()->selectRaw('rating, COUNT(*) AS total')->groupBy('rating')->pluck('total', 'rating')
+            : collect();
+        $saved = DB::table('learning_demo_course_saves')->where('user_id', $request->user()->id)->where('course_slug', $record->slug)->exists();
         return Inertia::render('learning/Lesson', [
             'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
             'lesson' => [...$current, 'image_url' => $imageUrl, 'practice_scenario' => ! empty($current['practice_scenario']['question']) && ! empty($current['practice_scenario']['answer']) ? ['question' => $current['practice_scenario']['question']] : null, 'position' => $lesson, 'completed' => $summary['lessons'][$lesson - 1]['completed']],
+            'takeawayLabels' => \App\Support\Admin\CourseMasterData::takeawayLabels($current),
             'progress' => $summary, 'notes' => $records->get($current['key'])?->notes ?? '',
             'question' => $questions[0] ?? null, 'questions' => $questions,
-            'resources' => $resources, 'canRead' => true,
+            'resources' => array_values(array_filter($resources, fn ($row) => $row['kind'] !== 'reference')),
+            'references' => array_values(array_filter($resources, fn ($row) => $row['kind'] === 'reference')), 'canRead' => true,
+            'engagement' => [
+                'saved' => $saved,
+                'recommended' => (bool) $record->viewer_recommended,
+                'recommendCount' => (int) $record->recommendations_count,
+                'ratingDistribution' => array_map(fn ($rating) => (int) $ratingDistribution->get($rating, 0), range(1, 5)),
+                'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
+            ],
             'workspace' => app(LessonInteractions::class)->snapshot($request->user(), $record, $current, $questionRecords),
         ]);
     }
@@ -141,9 +160,9 @@ final class CourseLearningController extends Controller
     public function check(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): JsonResponse
     {
         [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
-        $data = $request->validate(['question' => ['required', 'integer'], 'option' => ['required', 'in:A,B,C,D']]);
+        $data = $request->validate(['question' => ['required', 'integer'], 'option' => ['required', 'string', 'max:10000']]);
         $question = $this->question($record, $current)->whereKey($data['question'])->firstOrFail();
-        if (! array_key_exists($data['option'], $question->options ?? [])) {
+        if (! \App\Services\Learning\QuestionAnswers::validAnswer($question->toArray(), $data['option'])) {
             throw ValidationException::withMessages(['option' => 'Choose an available answer.']);
         }
         return response()->json(app(LessonInteractions::class)->recordCheck($request->user(), $record, $current, $question, $data['option']));

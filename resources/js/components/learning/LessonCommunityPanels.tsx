@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Highlighter, MessageCircle } from 'lucide-react';
+import { Highlighter, MessageCircle, NotebookPen } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation, ContributionStatus, Discussion, LessonComment } from './LessonWorkspaceTypes';
@@ -86,16 +86,27 @@ function AnnotationItem({item,busy,jump,edit,remove,error}: {item:Annotation;bus
     </article>;
 }
 
-export function LessonNotes({note,setNote,savedNote,annotations,busy,save,edit,remove,jump,error,message,editError}: {note:string;setNote:(value:string)=>void;savedNote:string;annotations:Annotation[];busy:boolean;save:()=>void;edit:(id:number,body:string,done:()=>void)=>void;remove:(id:number)=>void;jump:(item:Annotation)=>void;error?:string;message?:string;editError?:string}) {
+export function LessonNotes({note,setNote,savedNote,annotations,busy,save,edit,remove,jump,error,message,editError}: {note:string;setNote:(value:string)=>void;savedNote:string;annotations:Annotation[];busy:boolean;save:(value:string,done?:()=>void)=>void;edit:(id:number,body:string,done:()=>void)=>void;remove:(id:number)=>void;jump:(item:Annotation)=>void;error?:string;message?:string;editError?:string}) {
+    const [editingNote,setEditingNote]=useState(false);
+    const hasSavedNote=Boolean(savedNote.trim());
+    const dirty=note.trim()!==savedNote.trim();
+    const showEditor=!hasSavedNote||editingNote||dirty;
+    const canSave=Boolean(note.trim())&&dirty;
     return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-community-panel pm-lesson-notes-panel">
-        <h2 id="lesson-notes">All notes</h2>
+        <h2 id="lesson-notes">My notes</h2>
         <p className="pm-lesson-community-description">Private lesson notes and saved discussion excerpts.</p>
-        <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(!busy&&note!==savedNote)save();}}>
-            <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor="course-lesson-notes">Your lesson notes</label><textarea className="pm-guide-control" id="course-lesson-notes" rows={3} value={note} maxLength={10000} disabled={busy} onChange={event=>setNote(event.target.value)}/></div>
-            <div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button is-outline" disabled={busy||note===savedNote}>Save notes</button></div>
-            {note!==savedNote?<p className="pm-learn-v3-meta">Unsaved changes</p>:message&&<p className="pm-lesson-note-success" role="status">{message}</p>}
-        </form>
+        {showEditor&&<form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(!busy&&canSave)save(note.trim(),()=>setEditingNote(false));}}>
+            <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor="course-lesson-notes">{hasSavedNote?'Edit lesson note':'Your lesson notes'}</label><textarea className="pm-guide-control" id="course-lesson-notes" rows={3} value={note} maxLength={10000} disabled={busy} onChange={event=>setNote(event.target.value)}/></div>
+            <div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button is-outline" disabled={busy||!canSave}>Save notes</button>{hasSavedNote&&<button type="button" className="pm-guide-button is-outline" disabled={busy} onClick={()=>{setNote(savedNote);setEditingNote(false);}}>Cancel</button>}</div>
+            {dirty&&<p className="pm-learn-v3-meta">Unsaved changes</p>}
+        </form>}
+        {!dirty&&message&&<p className="pm-lesson-note-success" role="status">{message}</p>}
         {error&&<p role="alert" className="pm-course-lesson-error">{error}</p>}
+        {hasSavedNote&&<section className="pm-lesson-notes-group"><h3 className="pm-lesson-inline"><NotebookPen aria-hidden="true"/>Saved lesson note</h3><article className="pm-lesson-note-item">
+            <span className="pm-lesson-note-label">Lesson note</span>
+            <p className="pm-course-lesson-copy pm-course-all-note-copy">{savedNote}</p>
+            <div className="pm-course-workspace-actions"><button type="button" className="pm-guide-button is-outline" disabled={busy||showEditor} onClick={()=>{setEditingNote(true);}}>Edit note</button><button type="button" className="pm-guide-button is-outline" disabled={busy||dirty} onClick={()=>save('',()=>setEditingNote(false))}>Remove</button></div>
+        </article></section>}
         {(['reading','discussion'] as const).map(group=>{
             const isDiscussion=group==='discussion';
             const items=annotations.filter(item=>isDiscussion?item.kind==='discussion':item.kind!=='discussion');

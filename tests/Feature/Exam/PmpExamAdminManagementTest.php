@@ -121,13 +121,12 @@ final class PmpExamAdminManagementTest extends TestCase
             $this->post('/admin/exam-simulator/pmp/questions', $this->question($code))
                 ->assertSessionHasNoErrors();
         }
-        $ids = DB::table('pmp_exam_questions')->whereIn('code', ['sample-one', 'sample-two', 'sample-three'])
-            ->pluck('id', 'code');
+        $ids = DB::table('pmp_exam_questions')->orderBy('id')->pluck('id')->values();
         $this->assertCount(3, $this->getJson('/admin/exam-simulator/pmp/questions/sample-options?domain=Process')->assertOk()->json('questions'));
         $this->assertCount(0, $this->getJson('/admin/exam-simulator/pmp/questions/sample-options?domain=People')->assertOk()->json('questions'));
-        $first = (int) $ids['sample-one'];
-        $second = (int) $ids['sample-two'];
-        $third = (int) $ids['sample-three'];
+        $first = (int) $ids[0];
+        $second = (int) $ids[1];
+        $third = (int) $ids[2];
 
         $this->put('/admin/exam-simulator/pmp/settings', $this->settings([
             'sample_question_ids' => [$second, $first], 'sample_question_id' => $second,
@@ -241,7 +240,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $method = new \ReflectionMethod(\App\Services\Exam\PmpQuestionImporter::class, 'xlsx');
         $rows = $method->invoke(app(\App\Services\Exam\PmpQuestionImporter::class), $template);
         $this->assertCount(1, $rows, 'The downloadable template must have no sample questions.');
-        $this->assertSame(\App\Services\Exam\PmpQuestionContent::WORKBOOK_HEADERS, $rows[0]);
+        $this->assertSame(array_slice(\App\Services\Exam\PmpQuestionContent::WORKBOOK_HEADERS, 1), $rows[0]);
         $this->post('/admin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($template, 'pmwaypoint-pmp-question-template.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),

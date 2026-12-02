@@ -27,7 +27,8 @@ export type DemoCourseData = {
     enrolled: boolean;
     saved: boolean;
 };
-export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string | null; course_note?:string | null; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: {question: string; answer: string}[] };
+export type PublicPracticeExample = { id?: string; question: string; answer?: string | null; kind?: string; difficulty?: string; question_type?: import('@/components/learning/questionAnswerTypes').QuestionType; options?: Record<string,string>; correct_option?: string; option_explanations?: Record<string,string>|null; explanation?: string|null; incorrect_feedback?: string|null; scenario_text?: string|null; scenario_video_url?: string|null };
+export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string | null; course_note?:string | null; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: PublicPracticeExample[] };
 export type CourseReview = { id: number; rating: number; body: string; initials: string; reviewedOn: string | null };
 export type OwnCourseReview = { id: number; rating: number; body: string; is_published: boolean; comments: {id:string;body:string}[] };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
@@ -44,7 +45,7 @@ export type CoursePracticeSettings = {
 };
 export type CourseResourceData = {
     id: number; title: string; section: string; lessonTitle?: string | null; description: string | null;
-    kind: 'link' | 'file';
+    kind: 'link' | 'file' | 'reference';
 };
 export const demoCourseHref = (slug: string) => `/learning/courses/${encodeURIComponent(slug)}`;
 export type LearningActivityData = {
@@ -79,6 +80,8 @@ export type CourseLessonProgress = { lessons: CourseLessonSummary[]; completed: 
 export type EnrolledCourse = Omit<DemoCourseData, 'enrolled'> & Omit<CourseLessonProgress, 'lessons'> & { eligible: boolean; certificate: string | null };
 export type CourseCertificate = { reference: string; memberName: string; courseTitle: string; issuedAt: string };
 export type TakeawayKey = 'takeaway' | 'example' | 'application';
-export type CourseLesson = CourseLessonSummary & { reading_formatted?: boolean; image_url?: string | null; practice_scenario?: {question:string} | null; takeaway_order?: TakeawayKey[]; lesson_type?: 'reading'|'video'|'mixed'; reading_sections?: {heading:string;body:string}[]; learning_outcome?: string | null; reading_heading?: string | null; read_minutes?: number | null; video_seconds?: number | null; transcript?: string | null; key: string; body: string; video_url?: string | null; takeaway?: string | null; when_to_apply?: string | null; example?: string | null; application?: string | null; references?: string | null; faq?: { question: string; answer: string }[] };
+export type TakeawayType = string;
+export type TakeawayRow = { type: TakeawayType; topic?: string | null; remember: string };
+export type CourseLesson = CourseLessonSummary & { takeaway_rows?: TakeawayRow[]; reading_formatted?: boolean; image_url?: string | null; practice_scenario?: {question:string} | null; takeaway_order?: TakeawayKey[]; lesson_type?: 'reading'|'video'|'mixed'; reading_sections?: {heading:string;body:string}[]; learning_outcome?: string | null; reading_heading?: string | null; read_minutes?: number | null; video_seconds?: number | null; transcript?: string | null; key: string; body: string; video_url?: string | null; takeaway?: string | null; when_to_apply?: string | null; example?: string | null; application?: string | null; references?: string | null; faq?: { question: string; answer: string }[] };
 export const courseLearningRoot = (url: string) => url.startsWith('/dashboard/learning') ? '/dashboard/learning' : '/learning';
 export const courseLessonHref = (root: string, slug: string, position: number) => `${root}/courses/${encodeURIComponent(slug)}/lessons/${position}`;

@@ -15,7 +15,7 @@ final class CourseLessonProgress
     {
         $occurrences = [];
         return array_map(function (array $lesson) use (&$occurrences): array {
-            $placement = array_intersect_key($lesson, array_flip(['uid', 'module_id', 'practice_scenario', 'takeaway_order', 'lesson_type', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript', 'reading_sections', 'reading_formatted', 'image_url', 'image_path']));
+            $placement = array_intersect_key($lesson, array_flip(['uid', 'module_id', 'practice_scenario', 'takeaway_order', 'takeaway_rows', 'lesson_type', 'section_title', 'topic_title', 'faq', 'cue_cards', 'learning_outcome', 'reading_heading', 'read_minutes', 'video_seconds', 'transcript', 'reading_sections', 'reading_formatted', 'image_url', 'image_path']));
             $lesson = array_filter(array_replace(['title' => '', 'body' => ''], array_intersect_key($lesson, array_flip([
                 'title', 'body', 'video_url', 'takeaway', 'when_to_apply', 'example', 'application', 'references',
             ]))), fn ($value) => is_string($value) && trim($value) !== '');
@@ -77,6 +77,10 @@ final class CourseLessonProgress
             $completedNow = DB::table('learning_course_lesson_progress')->where($identity)->whereNull('completed_at')
                 ->update(['completed_at' => now(), 'updated_at' => now()]);
             $summary = $this->summary($lessons, $this->records($user, $course->id));
+            if ($completedNow && $summary['completed'] < $summary['total'] && \App\Domain\Notifications\ActivityPreferences::topicEnabled($user->account_preferences ?? [], 'learnNotify')) {
+                $title = (string) (collect($lessons)->firstWhere('key', $key)['title'] ?? 'Lesson');
+                DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forLessonCompletion($user->id, $course->id, $key, $title));
+            }
             if ($completedNow && $summary['total'] > 0 && $summary['completed'] === $summary['total']) {
                 $completedAt = now();
                 // Completion is an achievement even when the course offers no certificate.

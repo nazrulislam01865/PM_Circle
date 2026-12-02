@@ -133,6 +133,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::post('/learning/courses/import/{course}/finalize', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'publish'])->whereNumber('course')->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.finalize.publish');
     Route::get('/learning/courses/import/template', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'template'])->name('learning-courses.import.template');
     Route::get('/learning/courses/create', [LearningCourseController::class, 'create'])->name('learning-courses.create');
+    Route::post('/learning/courses/{course}/editor-media', [\App\Http\Controllers\Learning\CourseEditorMediaController::class, 'upload'])->whereNumber('course')->middleware('throttle:20,1')->name('learning-courses.editor-media.upload');
     Route::post('/learning/courses', [LearningCourseController::class, 'store'])->middleware('throttle:15,1')->name('learning-courses.store');
     Route::get('/learning/courses/{course}/edit', [LearningCourseController::class, 'edit'])->whereNumber('course')->name('learning-courses.edit');
     Route::put('/learning/courses/{course}', [LearningCourseController::class, 'update'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.update');
@@ -192,6 +193,7 @@ Route::get('/community', [PostController::class, 'index'])->name('community.inde
 // Numeric throttles use explicit prefixes so background reads do not consume write quotas.
 Route::get('/community/feed-page', [PostController::class, 'feedPage'])->middleware(['throttle:90,1,community-feed-read:', \App\Http\Middleware\FeedPerformanceTiming::class])->name('community.feed-page');
 Route::get('/learning', [LearningController::class, 'index'])->name('learning.index');
+Route::get('/learning/editor-media/{course}/{scope}/{filename}', [\App\Http\Controllers\Learning\CourseEditorMediaController::class, 'show'])->whereNumber('course')->whereIn('scope', ['public', 'lesson'])->where('filename', '[A-Za-z0-9]{40}\\.(?:jpg|jpeg|png|webp)')->name('learning.editor-media.show');
 Route::get('/learning/courses/{course}', [DemoCourseController::class, 'show'])->name('learning.courses.show');
 Route::get('/learning/my-learning', [\App\Http\Controllers\Learning\CourseLearningController::class, 'index'])->name('learning.my-learning');
 Route::get('/learning/certificates', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificates'])->name('learning.certificates');

@@ -136,12 +136,17 @@ final class DemoCourseController extends Controller
 
         // Paid-labelled courses carry no separate charge for active Plus/Pro subscribers.
         abort_unless($accessTier === 'free' || \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
-        DB::table('learning_demo_course_enrollments')->insertOrIgnore([
+        $inserted = DB::table('learning_demo_course_enrollments')->insertOrIgnore([
             'user_id' => $request->user()->id,
             'course_slug' => $course,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if ($inserted && \App\Domain\Notifications\ActivityPreferences::topicEnabled($request->user()->account_preferences ?? [], 'learnNotify')) {
+            $userId = $request->user()->id;
+            DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forCourseEnrollment($userId, $course));
+        }
 
         return redirect()->route($request->routeIs('dashboard.learning.courses.enroll') ? 'dashboard.learning.courses.show' : 'learning.courses.show', $course);
     }

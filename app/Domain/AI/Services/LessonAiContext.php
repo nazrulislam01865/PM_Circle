@@ -77,7 +77,9 @@ final class LessonAiContext
             'course_title' => $clip($courseTitle, 240), 'module_title' => $clip($lesson['section_title'] ?? '', 240),
             'lesson_title' => $clip($lesson['title'] ?? '', 240),
             'learning_outcome' => $clip($lesson['learning_outcome'] ?? '', 600),
-            'key_takeaways' => array_map(fn ($text) => $clip($text, 350), array_intersect_key($lesson, array_flip(['takeaway', 'when_to_apply', 'example', 'application']))),
+            'key_takeaways' => isset($lesson['takeaway_rows'])
+                ? array_map(fn ($row) => ['type'=>$row['type'], 'topic'=>$clip($row['topic'] ?? '', 120), 'remember'=>$clip($row['remember'], 230)], array_slice($lesson['takeaway_rows'], 0, 4))
+                : array_map(fn ($text) => $clip($text, 350), array_intersect_key($lesson, array_flip(['takeaway', 'when_to_apply', 'example', 'application']))),
             'requested_language' => $subject['language'] ?? null,
             'reading_sections' => [], 'reading_headings' => [], 'cue_cards' => [],
         ];

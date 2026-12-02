@@ -30,9 +30,11 @@ test('review prototype has a dynamic histogram and reviewer cards with date and 
     assert.match(css, /pm-course-reviews-layout \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 2fr\)/);
     assert.match(css, /@container \(max-width: 36rem\)/);
 });
-test('all lesson notes entry points use the requested label', () => {
-    for (const file of ['resources/js/pages/learning/Lesson.tsx', 'resources/js/components/learning/LessonCommunityPanels.tsx']) {
-        assert.match(read(file), /All notes/);
-        assert.doesNotMatch(read(file), /My notes/);
-    }
+test('lesson notes and course-wide notes have distinct entry points', () => {
+    const lesson = read('resources/js/pages/learning/Lesson.tsx');
+    const panels = read('resources/js/components/learning/LessonCommunityPanels.tsx');
+    assert.match(lesson, /id:'notes',label:'My notes'/);
+    assert.match(panels, /id="lesson-notes">My notes<\/h2>/);
+    assert.match(lesson, /content:\(\)=>[^\n]*<button className="pm-lesson-link"[^>]*onClick=\{openAllNotes\}[^>]*>All notes<\/button>/);
+    assert.match(lesson, /panel==='all-notes'\?'left':'bottom'/);
 });

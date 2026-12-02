@@ -1,0 +1,9 @@
+# Lesson key takeaway table
+
+- New repeatable `takeaway_rows` lesson JSON field: `type`, optional `topic`, required `remember`. Maximum 40 rows per lesson; each text field supports 10,000 characters. Categories can repeat.
+- Admin editor reuses `AdminChoice` and `LessonFormatField`; learner view and draft preview share `LessonTakeawayTable` and the restricted formatted-text renderer.
+- Existing legacy takeaway fields are displayed through a compatibility adapter; the explicit rows take precedence, including an empty list. Legacy fields remain stored so existing progress/note keys are not changed by this update. New row edits do not change the existing lesson progress hash.
+- The AI context uses up to four bounded takeaway rows instead of stale legacy values, within its existing budget.
+- Bulk workbook `Takeaways`: `lesson_id`, `takeaway_order`, `category`, `topic_text`, `what_to_remember`. `category` accepts `idea`, `definition`, `example`, `practical_implication`, `when_to_apply`. The old four-column format is still accepted. `when_to_apply` moves from the new Lessons sheet into the takeaway rows. Other workbook sheets, validation and previous question/ref/resource changes are preserved.
+- No schema migration, dependency or additional database query is needed. Image upload still requires an existing saved course and uses the existing access-controlled storage mechanism.
+- Verification: 13 standalone mapper assertions (test-only Laravel exception/mbstring shim in this environment), 16 targeted Node regression tests, PHP and TS/TSX syntax validation, workbook header/validation comparison and visual review of the changed Takeaways and guide rows. Full Laravel integration tests, frontend type checking/build and live browser UI remain unverified because application dependencies are not installed.

@@ -245,16 +245,16 @@ return json_decode(<<<'JSON'
                 [
                     {
                         "id": "learnNotify",
-                        "name": "Course completion updates",
-                        "help": "Receive a notification when you complete a course.",
+                        "name": "Course and lesson updates",
+                        "help": "Receive notifications when you enroll in a course or complete a lesson or course.",
                         "type": "toggle",
                         "mode": "preference",
                         "value": true
                     },
                     {
                         "id": "examNotify",
-                        "name": "PMP simulator results",
-                        "help": "Receive a notification when your PMP exam result is ready.",
+                        "name": "Exam and practice results",
+                        "help": "Receive a notification when your PMP exam or course practice result is ready.",
                         "type": "toggle",
                         "mode": "preference",
                         "value": true
@@ -270,7 +270,7 @@ return json_decode(<<<'JSON'
                     {
                         "id": "communityNotify",
                         "name": "Community activity",
-                        "help": "Receive notifications for community follows, comments, replies and reactions.",
+                        "help": "Receive notifications for your published posts, community follows, comments, replies and reactions.",
                         "type": "toggle",
                         "mode": "preference",
                         "value": true

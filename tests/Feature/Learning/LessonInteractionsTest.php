@@ -146,6 +146,33 @@ final class LessonInteractionsTest extends TestCase
         $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('course.rating', 5));
     }
 
+    public function test_lesson_course_engagement_uses_course_actions_and_private_own_review(): void
+    {
+        $course = $this->course();
+        $member = $this->member($course);
+        $other = $this->member($course);
+        $courseUrl = '/learning/courses/'.$course->slug;
+        $lessonUrl = $courseUrl.'/lessons/1';
+
+        $this->actingAs($member)->get($lessonUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('engagement.saved', false)->where('engagement.recommended', false)
+            ->where('engagement.ownReview', null)->where('course.reviewCount', 0));
+        $this->from($lessonUrl)->post($courseUrl.'/save')->assertRedirect($lessonUrl);
+        $this->from($lessonUrl)->put($courseUrl.'/recommendation', ['recommended' => true])->assertRedirect($lessonUrl);
+        $this->from($lessonUrl)->post($courseUrl.'/reviews', ['operation' => 'add', 'rating' => 4, 'body' => 'Useful course.'])->assertRedirect($lessonUrl);
+        $this->get($lessonUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('engagement.saved', true)->where('engagement.recommended', true)
+            ->where('engagement.recommendCount', 1)->where('course.reviewCount', 1)
+            ->where('engagement.ratingDistribution', [0, 0, 0, 1, 0])->where('engagement.ownReview.rating', 4));
+        $this->get($courseUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('saved', true)->where('recommended', true)->where('ownReview.rating', 4));
+        $this->actingAs($other)->get($lessonUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('engagement.saved', false)->where('engagement.recommended', false)
+            ->where('engagement.ownReview', null)->where('engagement.recommendCount', 1));
+        $this->actingAs($this->member($course, false))->get($lessonUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('canRead', false)->missing('engagement'));
+    }
+
     public function test_discussion_moderation_visibility_and_thread_scope(): void
     {
         Queue::fake([CheckLessonContribution::class]);
@@ -163,5 +190,23 @@ final class LessonInteractionsTest extends TestCase
         $this->postJson($url, [...$key, 'action' => 'comment', 'body' => 'Reply', 'parent' => $id])->assertOk()->assertJsonPath('items.1.parent', $id);
         $this->postJson($url, [...$key, 'action' => 'annotation', 'kind' => 'discussion', 'comment' => $id])->assertOk()->assertJsonPath('annotations.0.quote', 'Private pending comment');
         $this->postJson($url, [...$key, 'action' => 'annotation', 'kind' => 'discussion', 'comment' => $id])->assertOk()->assertJsonCount(1, 'annotations');
+    }
+    public function test_all_notes_contains_only_the_members_notes_across_the_current_course(): void
+    {
+        $course = $this->course();
+        $course->update(['lessons' => [...$course->lessons, ['uid' => (string) Str::uuid(), 'title' => 'Second', 'body' => 'More planning.']]]);
+        $member = $this->member($course);
+        $other = $this->member($course);
+        $progress = app(CourseLessonProgress::class);
+        [$first, $second] = $progress->lessons($course);
+        $progress->saveNotes($member, $course, $first['key'], 'My first note');
+        $progress->saveNotes($member, $course, $second['key'], 'My second note');
+        $progress->saveNotes($other, $course, $second['key'], 'Another member private note');
+        $url = '/learning/courses/'.$course->slug.'/lessons/1/interact';
+        $body = ['lessonKey'=>$first['key'], 'action'=>'all-notes'];
+        $this->actingAs($member)->postJson($url, $body)->assertOk()->assertJsonCount(2, 'lessons')
+            ->assertJsonPath('lessons.0.note', 'My first note')->assertJsonPath('lessons.1.note', 'My second note')
+            ->assertJsonMissing(['note'=>'Another member private note']);
+        $this->actingAs($this->member($course, false))->postJson($url, $body)->assertForbidden();
     }
 }

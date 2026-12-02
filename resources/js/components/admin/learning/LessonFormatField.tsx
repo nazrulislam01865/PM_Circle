@@ -1,26 +1,30 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, Check } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, Check, Underline, Strikethrough, Superscript, Subscript, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, IndentDecrease, Undo2, Redo2, ImagePlus, ArrowRightToLine, Trash2 } from 'lucide-react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { richFontSizes, preserveRichTextSource, emptyDecoration, contentBoxStyle } from '@/components/learning/readingFormattingRanges';
-import { renderEditor, serializeEditor, decorateContentBlocks } from './richTextEditorDom';
+import { editorMediaUrl } from '@/components/learning/readingFormattingRanges';
+import { renderEditor, serializeEditor, decorateContentBlocks, createEditorImage, readEditorImage } from './richTextEditorDom';
 
-const commands = ['Paragraph','Heading','Subheading','Bold','Italic','Bullets','Numbered list'] as const;
+const commands = ['Paragraph','Heading','Subheading','Bold','Italic','Underline','Strike','Superscript','Subscript','Bullets','Numbered list'] as const;
 type Command = typeof commands[number];
-const commandIcons = {Paragraph:Pilcrow,Heading:Heading2,Subheading:Heading3,Bold,Italic,Bullets:List,'Numbered list':ListOrdered};
-const editingCommands:Record<Command,[string,string?]>={Paragraph:['formatBlock','p'],Heading:['formatBlock','h3'],Subheading:['formatBlock','h4'],Bold:['bold'],Italic:['italic'],Bullets:['insertUnorderedList'],'Numbered list':['insertOrderedList']};
+const commandIcons = {Paragraph:Pilcrow,Heading:Heading2,Subheading:Heading3,Bold,Italic,Underline,Strike:Strikethrough,Superscript,Subscript,Bullets:List,'Numbered list':ListOrdered};
+const editingCommands:Record<Command,[string,string?]>={Paragraph:['formatBlock','p'],Heading:['formatBlock','h3'],Subheading:['formatBlock','h4'],Bold:['bold'],Italic:['italic'],Underline:['underline'],Strike:['strikeThrough'],Superscript:['superscript'],Subscript:['subscript'],Bullets:['insertUnorderedList'],'Numbered list':['insertOrderedList']};
 const sizes=richFontSizes.map(size=>({value:String(size),label:`${size} px`}));
 
 /** Visual editor for the existing restricted text format. The editable DOM is owned by the browser. */
-export function LessonFormatField({label,value,onChange,maxLength,rows,error,errorKey,iconToolbar:_iconToolbar=false}:{label:string;value:string;onChange:(value:string)=>void;maxLength:number;rows:number;error?:string;errorKey?:string;iconToolbar?:boolean}) {
+export function LessonFormatField({label,value,onChange,maxLength,rows,error,errorKey,iconToolbar:_iconToolbar=false,courseId,mediaScope='lesson',onUploadBusyChange}:{label:string;value:string;onChange:(value:string)=>void;maxLength:number;rows:number;error?:string;errorKey?:string;iconToolbar?:boolean;courseId?:number;mediaScope?:'public'|'lesson';onUploadBusyChange?:(id:string,busy:boolean)=>void}) {
     const id=useId();const field=useRef<HTMLDivElement>(null);const savedRange=useRef<Range|null>(null);
     const lastValue=useRef<string|null>(null);const lastSerialized=useRef('');const composing=useRef(false);
+    const fileInput=useRef<HTMLInputElement>(null);const selectedImage=useRef<HTMLElement|null>(null);
+    const drag=useRef<{image:HTMLElement;x:number;width:number;container:number}|null>(null);
+    const [imageWidth,setImageWidth]=useState<number|null>(null);const [imageAlt,setImageAlt]=useState('');const [uploading,setUploading]=useState(false);const uploadLock=useRef(false);
     const [message,setMessage]=useState('');const [active,setActive]=useState<Command[]>([]);
     const [decorationOpen,setDecorationOpen]=useState(false);
     const [colors,setColors]=useState({text:'none',background:'#e8f2fc',border:'none'});
     const [borderWidth,setBorderWidth]=useState('0');const [borderStyle,setBorderStyle]=useState('solid');
     useLayoutEffect(()=>{
         const root=field.current;if(!root||lastValue.current===value)return;
-        renderEditor(root,value);lastValue.current=value;lastSerialized.current=serializeEditor(root);savedRange.current=null;
+        renderEditor(root,value);lastValue.current=value;lastSerialized.current=serializeEditor(root);savedRange.current=null;selectedImage.current=null;setImageWidth(null);
     },[value]);
     function remember(){
         const root=field.current;const selection=root?.ownerDocument.getSelection();
@@ -45,7 +49,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
         if(lastSerialized.current===serialized){remember();return;}
         const next=preserveRichTextSource(lastValue.current??'',lastSerialized.current,serialized);
         if(Array.from(next).length>maxLength){
-            renderEditor(root,lastValue.current??'');lastSerialized.current=serializeEditor(root);savedRange.current=null;restore();remember();setMessage(`Maximum ${maxLength} characters.`);return;
+            chooseImage(null);renderEditor(root,lastValue.current??'');lastSerialized.current=serializeEditor(root);savedRange.current=null;restore();remember();setMessage(`Maximum ${maxLength} characters.`);return;
         }
         setMessage('');
         lastSerialized.current=serialized;lastValue.current=next;onChange(next);
@@ -64,6 +68,40 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
             sync();
         }catch{setMessage('Could not apply formatting. Please try again.');}
     }
+    function chooseImage(image:HTMLElement|null){
+        selectedImage.current?.classList.remove('is-selected');selectedImage.current=image;
+        const data=image&&readEditorImage(image);setImageWidth(data?data.width:null);setImageAlt(data?data.alt:'');image?.classList.add('is-selected');
+    }
+    function resizeImage(width:number,commit=true){
+        const image=selectedImage.current;if(!image||!field.current?.contains(image))return;
+        const next=Math.max(10,Math.min(100,Math.round(width)));image.dataset.width=String(next);image.style.width=`${next}%`;setImageWidth(next);if(commit)sync();
+    }
+    function imagePointerDown(event:ReactPointerEvent<HTMLDivElement>){
+        const target=event.target instanceof HTMLElement?event.target:null;const image=target?.closest<HTMLElement>('[data-rich-image]')??null;
+        if(!image){chooseImage(null);return;}chooseImage(image);
+        if(target?.classList.contains('pm-rich-image-handle')){event.preventDefault();const parent=image.parentElement;if(!parent)return;const container=parent.getBoundingClientRect().width;if(container<=0)return;drag.current={image,x:event.clientX,width:image.getBoundingClientRect().width,container};event.currentTarget.setPointerCapture(event.pointerId);}
+    }
+    function imagePointerMove(event:ReactPointerEvent<HTMLDivElement>){const state=drag.current;if(state)resizeImage((state.width+event.clientX-state.x)/state.container*100,false);}
+    function finishResize(){if(drag.current){drag.current=null;sync();}}
+    async function uploadImage(file?:File){
+        if(!file||!courseId||uploadLock.current)return;
+        if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setMessage('Choose a JPG, PNG or WebP image up to 5 MB.');return;}
+        uploadLock.current=true;setUploading(true);onUploadBusyChange?.(id,true);setMessage('');const initial=field.current;
+        try{
+            const body=new FormData();body.append('image',file);body.append('scope',mediaScope);
+            const response=await fetch(`/admin/learning/courses/${courseId}/editor-media`,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??'','X-Requested-With':'XMLHttpRequest'},body});
+            const data=await response.json().catch(()=>null);if(!response.ok||typeof data?.url!=='string'||!editorMediaUrl.test(data.url))throw new Error(response.status===419?'Your session expired. Reload before retrying.':response.status===413?'The image exceeds the server upload limit.':response.status===429?'Too many uploads. Please try again shortly.':response.status===422?(data?.errors?.image?.[0]??'Choose a supported image within the size limits.'):'Image upload failed. Please retry.');
+            if(!initial||field.current!==initial)return;const root=restore();const selection=root?.ownerDocument.getSelection();if(!root||!selection?.rangeCount)return;
+            const range=selection.getRangeAt(0);range.collapse(false);const image=createEditorImage(root.ownerDocument,{url:data.url,width:75,alt:'Course illustration'});range.insertNode(image);range.setStartAfter(image);range.collapse(true);selection.removeAllRanges();selection.addRange(range);sync();if(root.contains(image))chooseImage(image);
+        }catch(error){setMessage(error instanceof Error?error.message:'Image upload failed. Please retry.');}finally{uploadLock.current=false;setUploading(false);onUploadBusyChange?.(id,false);if(fileInput.current)fileInput.current.value='';}
+    }
+    function changeParagraph(align?:string,indentDelta=0){
+        const root=restore();const selection=root?.ownerDocument.getSelection();if(!root||!selection?.rangeCount)return;
+        const range=selection.getRangeAt(0);const elements=Array.from(root.querySelectorAll<HTMLElement>('p,h3,h4,li,div:not([data-content-box])')).filter(el=>range.intersectsNode(el)&&!el.querySelector('p,h3,h4,li,div'));
+        if(!elements.length){execute('formatBlock','p');return;}
+        for(const el of elements){if(align)el.style.textAlign=align;if(indentDelta){const indent=Math.max(0,Math.min(6,(Number(el.dataset.indent)||0)+indentDelta));el.dataset.indent=String(indent);el.style.paddingInlineStart=indent?`${indent*1.5}em`:'';}}
+        sync();
+    }
     const borderEnabled=colors.border!=='none'&&borderWidth!=='0';
     const decorationValue=colors.text==='none'&&colors.background==='none'&&!borderEnabled?emptyDecoration:[colors.text==='none'?'none':colors.text.slice(1),colors.background==='none'?'none':colors.background.slice(1),borderEnabled?colors.border.slice(1):'none',borderEnabled?borderWidth:'0',borderEnabled?borderStyle:'solid'].join(',');
     function openDecoration(){
@@ -77,16 +115,26 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
     function applyDecoration(clear=false){
         const root=restore();const selection=root?.ownerDocument.getSelection();const range=selection?.rangeCount?selection.getRangeAt(0):null;
         if(!root||!range||!decorateContentBlocks(root,range,clear?emptyDecoration:decorationValue)){setMessage('Select the paragraphs you want to decorate, or click inside an existing box.');return;}
-        sync();renderEditor(root,lastValue.current??'');lastSerialized.current=serializeEditor(root);savedRange.current=null;setDecorationOpen(false);
+        sync();chooseImage(null);renderEditor(root,lastValue.current??'');lastSerialized.current=serializeEditor(root);savedRange.current=null;setDecorationOpen(false);
     }
     const presets=[{label:'Blue',color:'#e8f2fc'},{label:'Green',color:'#e7f6ec'},{label:'Yellow',color:'#fff3c4'},{label:'Grey',color:'#f0f2f5'},{label:'None',color:'none'}];
     return <div className="pm-admin-field"><label id={`${id}-label`} htmlFor={id}>{label}</label>
         <div className="pm-import-format">
             <div className="pm-import-format-tools is-icon-toolbar" role="group" aria-label={`${label} formatting`}>
                 {commands.map(command=>{const Icon=commandIcons[command];return <button key={command} type="button" className="pm-admin-button pm-admin-button-quiet" aria-pressed={active.includes(command)} aria-label={command} title={command} onMouseDown={event=>event.preventDefault()} onClick={()=>execute(...editingCommands[command])}><Icon size={18} aria-hidden="true"/></button>;})}
+                {([{label:'Align left',icon:AlignLeft,align:'left'},{label:'Align center',icon:AlignCenter,align:'center'},{label:'Align right',icon:AlignRight,align:'right'},{label:'Justify',icon:AlignJustify,align:'justify'}]).map(({label,icon:Icon,align})=><button key={align} type="button" className="pm-admin-button pm-admin-button-quiet" aria-label={label} title={label} onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(align)}><Icon size={18}/></button>)}
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Increase indent" aria-label="Increase indent" onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(undefined,1)}><IndentIncrease size={18}/></button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Decrease indent" aria-label="Decrease indent" onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(undefined,-1)}><IndentDecrease size={18}/></button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Insert tab" aria-label="Insert tab" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('insertText','\t')}><ArrowRightToLine size={18}/></button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Undo" aria-label="Undo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('undo')}><Undo2 size={18}/></button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Redo" aria-label="Redo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('redo')}><Redo2 size={18}/></button>
+                <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void uploadImage(e.target.files?.[0])}/>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={!courseId||uploading} title={!courseId?'Save the course before uploading images':'Insert image'} onMouseDown={e=>e.preventDefault()} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/>{uploading?'Uploading…':'Image'}</button>
                 <div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-size`} value="" placeholder="Font size" aria-label={`${label} font size`} options={sizes} onValueChange={next=>{const index=richFontSizes.findIndex(size=>String(size)===next);if(index>=0)requestAnimationFrame(()=>execute('fontSize',String(index+1)));}}/></div>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={decorationOpen} onMouseDown={event=>event.preventDefault()} onClick={openDecoration}><Palette size={18} aria-hidden="true"/> Content box</button>
             </div>
+            {!courseId&&<small className="pm-admin-meta">Save the course before uploading images.</small>}
+            {imageWidth!==null&&<div className="pm-rich-image-controls" role="group" aria-label="Selected image formatting"><label className="pm-admin-field"><span>Image width ({imageWidth}%)</span><input type="range" min={10} max={100} value={imageWidth} onChange={e=>resizeImage(Number(e.target.value))}/></label><label className="pm-admin-field"><span>Alternative text</span><input maxLength={200} value={imageAlt} onChange={e=>{const image=selectedImage.current;if(!image)return;setImageAlt(e.target.value);image.dataset.alt=e.target.value;const img=image.querySelector('img');if(img)img.alt=e.target.value;sync();}}/></label><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>{selectedImage.current?.remove();chooseImage(null);sync();}}><Trash2 size={16}/> Remove image</button></div>}
             {decorationOpen&&<div className="pm-rich-decoration" role="group" aria-label="Content box decoration">
                 <div className="pm-rich-decoration-heading"><strong>Content box</strong><small className="pm-admin-meta">Select text to style complete paragraphs as one box. Click inside a box to edit it.</small></div>
                 <div className="pm-rich-decoration-presets" role="group" aria-label="Background presets">{presets.map(preset=><button key={preset.color} type="button" className="pm-rich-decoration-swatch" aria-pressed={colors.background===preset.color} onClick={()=>setColors(old=>({...old,background:preset.color}))}><span style={{backgroundColor:preset.color==='none'?undefined:preset.color}}>{colors.background===preset.color&&<Check size={14}/>}</span>{preset.label}</button>)}<label className="pm-rich-decoration-custom"><input type="color" aria-label="Custom background color" value={colors.background==='none'?'#ffffff':colors.background} onChange={event=>setColors(old=>({...old,background:event.target.value}))}/>Custom</label></div>
@@ -98,7 +146,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 </div></details>
                 <div className="pm-course-admin-row-actions"><button type="button" className="pm-admin-button" onClick={()=>applyDecoration(true)}>Remove box</button><button type="button" className="pm-admin-button pm-admin-button-primary" onClick={()=>applyDecoration()}>Apply box</button></div>
             </div>}
-            <div id={id} ref={field} role="textbox" aria-multiline="true" aria-labelledby={`${id}-label`} aria-invalid={!!error||undefined} aria-describedby={error||message?`${id}-error`:undefined} contentEditable suppressContentEditableWarning spellCheck className="pm-rich-editor" style={{minHeight:`${Math.max(rows,3)*1.5}em`}} onInput={sync} onSelect={remember} onKeyUp={remember} onMouseUp={remember} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;sync();}} onPaste={event=>{event.preventDefault();const text=event.clipboardData.getData('text/plain');if(text){remember();execute('insertText',text);}}} onDrop={event=>event.preventDefault()}/>
+            <div id={id} ref={field} role="textbox" aria-multiline="true" aria-labelledby={`${id}-label`} aria-invalid={!!error||undefined} aria-describedby={error||message?`${id}-error`:undefined} contentEditable suppressContentEditableWarning spellCheck className="pm-rich-editor" style={{minHeight:`${Math.max(rows,3)*1.5}em`}} onPointerDown={imagePointerDown} onPointerMove={imagePointerMove} onPointerUp={finishResize} onPointerCancel={finishResize} onInput={sync} onSelect={remember} onKeyUp={remember} onMouseUp={remember} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;sync();}} onPaste={event=>{event.preventDefault();const clipboard=event.clipboardData;let text=clipboard.getData('text/plain');if(!text.trim()){const html=clipboard.getData('text/html');if(html){const template=event.currentTarget.ownerDocument.createElement('template');template.innerHTML=html;const body=template.content;body.querySelectorAll('script,style,template,noscript,head').forEach(node=>node.remove());body.querySelectorAll('br').forEach(node=>node.replaceWith('\n'));body.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,tr').forEach(node=>node.append('\n'));const extracted=body.textContent??'';if(extracted.trim())text=extracted.trimEnd();}}if(text.trim()){remember();execute('insertText',text);return;}const image=Array.from(clipboard.files).find(file=>file.type.startsWith('image/'));if(image){if(!courseId){setMessage('Save the course before uploading images.');return;}remember();void uploadImage(image);return;}if(text){remember();execute('insertText',text);}}} onDrop={event=>event.preventDefault()}/>
         </div>
         {(error||message)&&<small id={`${id}-error`} className="pm-admin-error" role="alert" data-course-error={error ? errorKey : undefined}>{error||message}</small>}
     </div>;

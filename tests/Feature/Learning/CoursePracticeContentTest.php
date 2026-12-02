@@ -74,7 +74,8 @@ final class CoursePracticeContentTest extends TestCase
         ];
         $this->actingAs($this->user())->post("/admin/learning/courses/{$course->id}/questions", $payload)->assertForbidden();
         $this->actingAs($admin)->post("/admin/learning/courses/{$course->id}/questions", $payload)->assertRedirect();
-        $this->assertDatabaseHas('learning_course_questions', ['course_id' => $course->id, 'code' => 'my-question-1']);
+        $this->assertDatabaseHas('learning_course_questions', ['course_id' => $course->id, 'prompt' => $payload['prompt']]);
+        $this->assertTrue(\Illuminate\Support\Str::isUuid($course->questions()->firstOrFail()->code));
         $this->post("/admin/learning/courses/{$course->id}/questions", [
             ...$payload, 'code' => 'my-question-2', 'topic_title' => 'Unrelated topic',
         ])->assertSessionHasErrors('topic_title');
@@ -85,7 +86,7 @@ final class CoursePracticeContentTest extends TestCase
     {
         $course = $this->course();
         $this->actingAs($this->user(true));
-        $header = implode(',', \App\Services\Learning\CourseQuestionImporter::HEADERS);
+        $header = implode(',', \App\Services\Learning\CourseQuestionImporter::LEGACY_HEADERS);
         $row = 'C-001,Foundations,Stakeholders,scenario,Easy,"What should a PM do?",Assess,Ignore,Wait,Cancel,A,"Explain why",No';
         $invalid = 'C-002,Foundations,Unknown,question,Easy,"What now?",Assess,Ignore,Wait,Cancel,A,"Explain",Yes';
         $this->post("/admin/learning/courses/{$course->id}/questions/import", [
@@ -112,6 +113,7 @@ final class CoursePracticeContentTest extends TestCase
     {
         $course = $this->course();
         $question1 = $this->question($course, 'start-1');
+        $question1->update(['option_explanations'=>['B'=>'PrivateReasonB','C'=>'PrivateReasonC','D'=>'PrivateReasonD']]);
         $this->question($course, 'start-2');
         $member = $this->user();
         $this->actingAs($member)->post("/learning/courses/{$course->slug}/practice/start")->assertForbidden();
@@ -121,7 +123,7 @@ final class CoursePracticeContentTest extends TestCase
         $this->assertCount(2, $attempt->questions);
         $this->assertSame(25, (int) $attempt->started_at->diffInMinutes($attempt->expires_at));
         $this->get("/learning/courses/{$course->slug}/practice/{$attempt->id}")
-            ->assertOk()->assertDontSee('CorrectAnswerSecret');
+            ->assertOk()->assertDontSee('CorrectAnswerSecret')->assertDontSee('PrivateReasonB');
         $this->putJson("/learning/courses/{$course->slug}/practice/{$attempt->id}/answer", [
             'question_id' => $question1->id, 'option' => 'A',
         ])->assertOk()->assertJson(['saved' => true]);
@@ -129,7 +131,7 @@ final class CoursePracticeContentTest extends TestCase
         $this->assertDatabaseHas('learning_course_practice_attempts', [
             'id' => $attempt->id, 'score' => 1, 'status' => 'submitted',
         ]);
-        $this->get("/learning/courses/{$course->slug}/practice/{$attempt->id}/result")->assertOk();
+        $this->get("/learning/courses/{$course->slug}/practice/{$attempt->id}/result")->assertOk()->assertSee('PrivateReasonB')->assertSee('PrivateReasonC')->assertSee('PrivateReasonD');
         $outsider = $this->user();
         $this->actingAs($outsider)->get("/learning/courses/{$course->slug}/practice/{$attempt->id}")->assertNotFound();
     }

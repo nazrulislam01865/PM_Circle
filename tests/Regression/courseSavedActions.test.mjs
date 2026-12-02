@@ -12,7 +12,9 @@ test('weekly study target uses existing spacing token', () => {
 });
 test('course detail uses post icons after title and server save state', () => {
     const detail = read('resources/js/components/learning/CourseDetail.tsx');
-    assert.match(detail, /<h1 id="pm-course-detail-title">[\s\S]*?<div className="pm-course-detail-actions"[\s\S]*?<Bookmark size=\{19\} fill=\{saved \? 'currentColor' : 'none'\}[\s\S]*?<CourseShareAction slug=\{course.slug\}/);
+    assert.match(detail, /<h1 id="pm-course-detail-title">[\s\S]*?<CourseEngagementActions/);
+    const actions = detail.slice(detail.indexOf('export function CourseEngagementActions'), detail.indexOf('export function CourseDetailHero'));
+    assert.match(actions, /<div className="pm-course-detail-actions"[\s\S]*?<Bookmark size=\{19\} fill=\{saved \? 'currentColor' : 'none'\}[\s\S]*?<CourseShareAction slug=\{course.slug\}/);
     assert.match(detail, /aria-pressed=\{saved\} disabled=\{saving\}/);
     const page = read('resources/js/pages/learning/CourseShow.tsx');
     assert.match(page, /method: saved \? 'delete' : 'post'/);

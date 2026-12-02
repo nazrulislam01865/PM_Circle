@@ -41,13 +41,10 @@ final class LearningCourseContentController extends Controller
 
     public function question(SaveLearningCourseQuestionRequest $request, LearningCourse $course): RedirectResponse
     {
-        $data = $request->validated();
+        $data = [...\App\Services\Learning\QuestionAnswers::prepare($request->validated()), 'code' => (string) \Illuminate\Support\Str::uuid()];
         DB::transaction(function () use ($course, $data): void {
             $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
             $this->ensureQuestionTarget($locked, $data);
-            if ($locked->questions()->where('code', $data['code'])->exists()) {
-                throw ValidationException::withMessages(['code' => 'Question ID already exists for this course.']);
-            }
             $locked->questions()->create($data);
         });
         return back()->with('status', 'Question added.');
@@ -56,16 +53,13 @@ final class LearningCourseContentController extends Controller
     public function updateQuestion(SaveLearningCourseQuestionRequest $request, LearningCourse $course, LearningCourseQuestion $question): RedirectResponse
     {
         abort_unless($question->course_id === $course->id, 404);
-        $data = $request->validated();
+        $data = \App\Services\Learning\QuestionAnswers::prepare($request->validated());
         if (! array_key_exists('lesson_uid', $data)) {
             $data['lesson_uid'] = $question->lesson_uid;
         }
         DB::transaction(function () use ($course, $question, $data): void {
             $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
             $this->ensureQuestionTarget($locked, $data);
-            if ($locked->questions()->where('code', $data['code'])->whereKeyNot($question->id)->exists()) {
-                throw ValidationException::withMessages(['code' => 'Question ID already exists for this course.']);
-            }
             $question->update($data);
         });
         return back()->with('status', 'Question updated. Existing practice attempts remain unchanged.');
@@ -133,7 +127,7 @@ final class LearningCourseContentController extends Controller
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
                 $this->ensureResourceTarget($locked, $data);
                 $locked->resources()->create([
-                    ...$data, 'url' => $data['kind'] === 'link' ? $data['url'] : null,
+                    ...$data, 'url' => in_array($data['kind'], ['link', 'reference'], true) ? $data['url'] : null,
                     'file_path' => $path, 'original_name' => $file?->getClientOriginalName(),
                 ]);
             });
@@ -167,7 +161,7 @@ final class LearningCourseContentController extends Controller
                 }
                 $resource->update([
                     ...$data,
-                    'url' => $data['kind'] === 'link' ? $data['url'] : null,
+                    'url' => in_array($data['kind'], ['link', 'reference'], true) ? $data['url'] : null,
                     'file_path' => $data['kind'] === 'file' ? ($path ?: $previous) : null,
                     'original_name' => $data['kind'] === 'file' ? ($file?->getClientOriginalName() ?: $resource->original_name) : null,
                 ]);
@@ -178,7 +172,7 @@ final class LearningCourseContentController extends Controller
             }
             throw $exception;
         }
-        if ($previous && ($path || $data['kind'] === 'link')) {
+        if ($previous && ($path || in_array($data['kind'], ['link', 'reference'], true))) {
             Storage::disk('local')->delete($previous);
         }
         return back()->with('status', 'Resource updated.');

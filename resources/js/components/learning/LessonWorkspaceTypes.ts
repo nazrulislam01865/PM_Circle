@@ -1,5 +1,5 @@
-export type LessonQuestion = { id: number; prompt: string; options: Record<string, string>; scenarioText?: string | null; scenarioVideoUrl?: string | null };
-export type LessonFeedback = { selected: string; correct: boolean; correctOption: string; explanation: string | null; revisitSectionOrder?:number | null };
+export type LessonQuestion = { id: number; prompt: string; questionType?: string; options: Record<string, string>; scenarioText?: string | null; scenarioVideoUrl?: string | null };
+export type LessonFeedback = { selected: string; correct: boolean | null; correctExplanation?:string|null; optionExplanations?:Record<string,string>|null; correctOption: string; explanation: string | null; revisitSectionOrder?:number | null };
 export type Cue = { key: string; question: string; answer: string };
 export type CueState = Record<string, { dueAt: string | null }>;
 export type Annotation = { id: number; kind: 'highlight' | 'note' | 'discussion'; start: number | null; quote: string; body: string | null; commentId: number | null };

@@ -53,3 +53,8 @@
 .pm-course-quiz-explanation{display:grid;gap:var(--s2);padding:var(--s3);background:var(--canvas);border-radius:var(--radius-control);font-size:var(--text-ui)}
 @media(max-width:53rem){.pm-course-quiz-layout{grid-template-columns:1fr}.pm-course-quiz-navigator{order:-1}.pm-course-quiz-numbers{grid-template-columns:repeat(10,minmax(0,1fr))}}
 @media(max-width:42rem){.pm-course-quiz-numbers{grid-template-columns:repeat(5,minmax(0,1fr))}.pm-course-quiz-question,.pm-course-quiz-navigator{padding:var(--s4)}}
+
+/* Typed question answers use the same control tokens as the practice workspace. */
+.pm-course-quiz-answer-field{display:grid;gap:var(--s2);min-width:0;font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui)}
+.pm-course-quiz-answer-control{width:100%;min-width:0;padding:var(--s3);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:var(--text-body)/var(--line-body) var(--font-ui)}
+.pm-course-quiz-answer-control:focus-visible{outline:2px solid var(--blue);outline-offset:2px}

@@ -14,19 +14,22 @@ final class CourseWorkbookMapper
         'Reading' => ['lesson_id','section_order','heading','body'],
         'Takeaways' => ['lesson_id','takeaway_order','category','takeaway_text'],
         'Cue_Cards' => ['lesson_id','card_order','question','answer'],
-        'Knowledge_Check' => ['lesson_id','question_order','question','option_a','option_b','option_c','option_d','correct_option','correct_feedback','incorrect_feedback','revisit_section_order'],
+        'Knowledge_Check' => ['lesson_id','question_order','question','option_a','option_b','option_c','option_d','correct_option','correct_feedback','incorrect_feedback'],
         'References' => ['lesson_id','reference_order','source_title','source_locator','source_url'],
     ];
     public const EXTRA = [
         'Courses' => ['course_summary','category','access_tier','duration_minutes','overview','course_type','tags','provider_name','provider_description','certificate_enabled','practice_enabled','practice_question_count','practice_duration_minutes','sort_order','source_attribution','course_note'],
         'Lessons' => ['reading_minutes','reading_heading','when_to_apply'],
-        'Knowledge_Check' => ['difficulty','kind','scenario_text','scenario_video_url'],
+        'Takeaways' => ['topic_text','what_to_remember'],
+        'Knowledge_Check' => ['revisit_section_order','difficulty','kind','question_type','scenario_text','scenario_video_url','option_a_explanation','option_b_explanation','option_c_explanation','option_d_explanation'],
         'Practice_Scenarios' => ['lesson_title'],
+        'Practice_Examples' => ['answer','kind','difficulty','question_type','scenario_text','scenario_video_url','option_a','option_b','option_c','option_d','correct_option','correct_feedback','incorrect_feedback','option_a_explanation','option_b_explanation','option_c_explanation','option_d_explanation'],
     ];
     public const OPTIONAL = [
         'Course_FAQ' => ['course_id','item_order','question','answer'],
-        'Practice_Examples' => ['course_id','item_order','question','answer'],
+        'Practice_Examples' => ['course_id','item_order','question'],
         'Practice_Scenarios' => ['lesson_id','practice_scenario_question','sample_answer'],
+        'Resources' => ['lesson_id','resource_order','title','description','url'],
     ];
 
     public function map(array $sheets, array $choices, array $defaults = [], ?array &$recordIds = null): array
@@ -36,7 +39,17 @@ final class CourseWorkbookMapper
             if (! isset($sheets[$sheet]) && isset(self::OPTIONAL[$sheet])) { $data[$sheet] = []; continue; }
             $rows = $sheets[$sheet] ?? [];
             $headers = $rows[1] ?? [];
+            $takeawayTable = $sheet === 'Takeaways' && in_array('what_to_remember', $headers, true);
+            if ($takeawayTable) {
+                $required = ['lesson_id', 'takeaway_order', 'category', 'topic_text', 'what_to_remember'];
+            }
             if (array_diff($required, $headers) || array_diff($headers, [...$required, ...(self::EXTRA[$sheet] ?? [])]) || count($headers) !== count(array_unique($headers))) $this->fail($sheet, 1, 'Invalid headers. Use the course template.');
+            if ($sheet === 'Knowledge_Check') {
+                $explanationHeaders = ['option_a_explanation','option_b_explanation','option_c_explanation','option_d_explanation'];
+                if (array_intersect($explanationHeaders, $headers) && array_diff($explanationHeaders, $headers)) {
+                    $this->fail($sheet, 1, 'Include all four option explanation columns, or use the complete legacy template.');
+                }
+            }
             unset($rows[1]);
             foreach ($rows as $line => $row) {
                 if (count($row) > count($headers)) $this->fail($sheet, $line, 'Unexpected column.');
@@ -51,7 +64,7 @@ final class CourseWorkbookMapper
         $moduleGroups = $this->group($data['Modules'], 'Modules', 'course_id', 'module_order', $courses);
         $lessonGroups = $this->group($data['Lessons'], 'Lessons', 'module_id', 'lesson_order', $modules);
         $groups = [];
-        foreach (['Reading'=>'section_order','Takeaways'=>'takeaway_order','Cue_Cards'=>'card_order','Knowledge_Check'=>'question_order','References'=>'reference_order'] as $sheet=>$order) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'lesson_id', $order, $lessons);
+        foreach (['Reading'=>'section_order','Takeaways'=>'takeaway_order','Cue_Cards'=>'card_order','Knowledge_Check'=>'question_order','References'=>'reference_order','Resources'=>'resource_order'] as $sheet=>$order) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'lesson_id', $order, $lessons);
         foreach (['Course_FAQ', 'Practice_Examples'] as $sheet) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'course_id', 'item_order', $courses);
         $scenarios = [];
         foreach ($data['Practice_Scenarios'] as $line => $row) {
@@ -90,17 +103,42 @@ final class CourseWorkbookMapper
                     $minutes += ($lesson['read_minutes'] ?? max(1, (int) ceil(str_word_count($body)/200))) + (int) ceil(($lesson['video_seconds'] ?? 0)/60);
                     $types = ['definition'=>'takeaway','example'=>'example','practical_implication'=>'application'];
                     $lesson['takeaway_order'] = [];
-                    foreach ($groups['Takeaways'][$lid] ?? [] as $row) {
-                        $key = $types[strtolower($row['category'])] ?? null;
-                        if (! $key || isset($lesson[$key]) || $row['takeaway_text'] === '') $this->fail('Takeaways', $row['_row'], 'Use each supported category once per lesson, with text.');
-                        $lesson[$key] = $row['takeaway_text'];
-                        $lesson['takeaway_order'][] = $key;
+                    $takeawayRows = $groups['Takeaways'][$lid] ?? [];
+                    if (in_array('what_to_remember', $sheets['Takeaways'][1], true)) {
+                        $lesson['takeaway_rows'] = [];
+                        if (count($takeawayRows) > 40) $this->fail('Takeaways', end($takeawayRows)['_row'], 'Use at most 40 takeaways per lesson.');
+                        foreach ($takeawayRows as $row) {
+                            $category = $this->choice($row['category'], '', $choices['course_takeaway_type'] ?? [], 'Takeaways', $row['_row'], 'takeaway category');
+                            if ($row['what_to_remember'] === '') $this->fail('Takeaways', $row['_row'], 'Provide what to remember.');
+                            if (mb_strlen($row['topic_text']) > 10000 || mb_strlen($row['what_to_remember']) > 10000) $this->fail('Takeaways', $row['_row'], 'Topic and what to remember must not exceed 10,000 characters each.');
+                            $lesson['takeaway_rows'][] = ['type'=>$category, 'topic'=>$row['topic_text'], 'remember'=>$row['what_to_remember']];
+                        }
+                        if ($lesson['when_to_apply'] !== '') {
+                            if (count($lesson['takeaway_rows']) >= 40) $this->fail('Lessons', $lessons[$lid][0], 'Use at most 40 takeaways per lesson, including when to apply.');
+                            $category = $this->choice('idea', '', $choices['course_takeaway_type'] ?? [], 'Lessons', $lessons[$lid][0], 'takeaway category for legacy when_to_apply');
+                            $lesson['takeaway_rows'][] = ['type'=>$category, 'topic'=>'When to apply', 'remember'=>$lesson['when_to_apply']];
+                        }
+                    } else {
+                        foreach ($takeawayRows as $row) {
+                            $category = $this->choice($row['category'], '', $choices['course_takeaway_type'] ?? [], 'Takeaways', $row['_row'], 'takeaway category');
+                            $key = $types[$category] ?? null;
+                            if (! $key || isset($lesson[$key]) || $row['takeaway_text'] === '') $this->fail('Takeaways', $row['_row'], 'Use each supported category once per lesson, with text.');
+                            $lesson[$key] = $row['takeaway_text'];
+                            $lesson['takeaway_order'][] = $key;
+                        }
                     }
                     foreach ($groups['Cue_Cards'][$lid] ?? [] as $row) $lesson['cue_cards'][] = ['question'=>$row['question'],'answer'=>$row['answer']];
                     foreach ($groups['Knowledge_Check'][$lid] ?? [] as $row) {
-                        $revisit = $this->number($row['revisit_section_order'], 'Knowledge_Check', $row['_row'], 'revisit_section_order');
+                        $revisit = $this->number($row['revisit_section_order'] ?? '', 'Knowledge_Check', $row['_row'], 'revisit_section_order');
                         if ($revisit !== null && ! isset($groups['Reading'][$lid][$revisit])) $this->fail('Knowledge_Check', $row['_row'], 'Revisit section does not exist in this lesson.');
-                        $lesson['knowledge_checks'][] = ['kind'=>$this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Knowledge_Check', $row['_row'], 'kind'), 'difficulty'=>$this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Knowledge_Check', $row['_row'], 'difficulty'), 'prompt'=>$row['question'],'options'=>['A'=>$row['option_a'],'B'=>$row['option_b'],'C'=>$row['option_c'],'D'=>$row['option_d']], 'correct_option'=>strtoupper($row['correct_option']),'explanation'=>$row['correct_feedback'],'incorrect_feedback'=>$row['incorrect_feedback'] ?: null,'revisit_section_order'=>$revisit,'scenario_text'=>($row['scenario_text'] ?? '') ?: null,'scenario_video_url'=>($row['scenario_video_url'] ?? '') ?: null];
+                        $reasons = [];
+                        $questionType = ($row['question_type'] ?? '') ?: 'single_choice';
+                        if (QuestionAnswers::choices($questionType) && array_key_exists('option_a_explanation', $row)) {
+                            foreach ($questionType === 'true_false' ? ['A','B'] : ['A','B','C','D'] as $letter) {
+                                $reasons[$letter] = $row['option_'.strtolower($letter).'_explanation'] ?? '';
+                            }
+                        }
+                        $lesson['knowledge_checks'][] = [...($reasons ? ['option_explanations'=>$reasons] : []), 'kind'=>$this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Knowledge_Check', $row['_row'], 'kind'), 'difficulty'=>$this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Knowledge_Check', $row['_row'], 'difficulty'), 'question_type'=>($row['question_type'] ?? '') ?: 'single_choice','prompt'=>$row['question'],'options'=>['A'=>$row['option_a'],'B'=>$row['option_b'],'C'=>$row['option_c'],'D'=>$row['option_d']], 'correct_option'=>$row['correct_option'],'explanation'=>$row['correct_feedback'],'incorrect_feedback'=>$row['incorrect_feedback'] ?: null,'revisit_section_order'=>$revisit,'scenario_text'=>($row['scenario_text'] ?? '') ?: null,'scenario_video_url'=>($row['scenario_video_url'] ?? '') ?: null];
                     }
                     $references = [];
                     $lesson['reference_citations'] = [];
@@ -113,6 +151,7 @@ final class CourseWorkbookMapper
                         }
                     }
                     $lesson['references'] = implode("\n", $references);
+                    $lesson['resource_links'] = array_map(fn ($row) => ['title'=>$row['title'], 'description'=>$row['description'], 'url'=>$row['url']], array_values($groups['Resources'][$lid] ?? []));
                     if (isset($scenarios[$lid])) $lesson['practice_scenario'] = $scenarios[$lid];
                     $content[] = $lesson;
                     $records[] = ['lessonId' => $lid, 'moduleId' => $module['module_id']];
@@ -134,9 +173,34 @@ final class CourseWorkbookMapper
                 $overview = $summary;
                 $summary = $this->shortPreview($summary);
             }
-            $output[] = ['title'=>$course['course_title'],'summary'=>$summary,'overview'=>$overview,'category'=>$category,'level'=>$level,'access_tier'=>$access,'minutes'=>$this->number($course['duration_minutes'] ?? '', 'Courses', $line, 'duration_minutes') ?? max(1,$minutes),'objectives'=>$this->lines($course['course_outcomes']),'outline'=>$outline,'lessons'=>$content,'is_published'=>false,'certificate_enabled'=>$this->boolean($course['certificate_enabled'] ?? '', $line),'practice_enabled'=>$this->boolean($course['practice_enabled'] ?? '', $line),'practice_question_count'=>$this->number($course['practice_question_count'] ?? '', 'Courses', $line, 'practice_question_count') ?? 10,'practice_duration_minutes'=>$this->number($course['practice_duration_minutes'] ?? '', 'Courses', $line, 'practice_duration_minutes') ?? 15,'sort_order'=>$this->number($course['sort_order'] ?? '', 'Courses', $line, 'sort_order') ?? 999,'presentation'=>['source_course_id'=>$id,'type'=>($course['course_type'] ?? '') ?: 'Professional development','tags'=>$this->lines($course['tags'] ?? ''),'provider_name'=>($course['provider_name'] ?? '') ?: 'PMWaypoint by ITQAN','provider_description'=>($course['provider_description'] ?? '') ?: 'Project management learning and exam preparation resources.','audience'=>$course['audience'],'language'=>$course['language'],'source_attribution'=>($course['source_attribution'] ?? '') ?: $attribution,'course_note'=>$course['course_note'] ?? '','faq'=>$pairs('Course_FAQ'),'practice_examples'=>$pairs('Practice_Examples')]];
+            $output[] = ['title'=>$course['course_title'],'summary'=>$summary,'overview'=>$overview,'category'=>$category,'level'=>$level,'access_tier'=>$access,'minutes'=>$this->number($course['duration_minutes'] ?? '', 'Courses', $line, 'duration_minutes') ?? max(1,$minutes),'objectives'=>$this->lines($course['course_outcomes']),'outline'=>$outline,'lessons'=>$content,'is_published'=>false,'certificate_enabled'=>$this->boolean($course['certificate_enabled'] ?? '', $line),'practice_enabled'=>$this->boolean($course['practice_enabled'] ?? '', $line),'practice_question_count'=>$this->number($course['practice_question_count'] ?? '', 'Courses', $line, 'practice_question_count') ?? 10,'practice_duration_minutes'=>$this->number($course['practice_duration_minutes'] ?? '', 'Courses', $line, 'practice_duration_minutes') ?? 15,'sort_order'=>$this->number($course['sort_order'] ?? '', 'Courses', $line, 'sort_order') ?? 999,'presentation'=>['source_course_id'=>$id,'type'=>($course['course_type'] ?? '') ?: 'Professional development','tags'=>$this->lines($course['tags'] ?? ''),'provider_name'=>($course['provider_name'] ?? '') ?: 'PMWaypoint by ITQAN','provider_description'=>($course['provider_description'] ?? '') ?: 'Project management learning and exam preparation resources.','audience'=>$course['audience'],'language'=>$course['language'],'source_attribution'=>($course['source_attribution'] ?? '') ?: $attribution,'course_note'=>$course['course_note'] ?? '','faq'=>$pairs('Course_FAQ'),'practice_examples'=>array_map(fn ($row) => $this->publicExample($row, $choices), array_values($groups['Practice_Examples'][$id] ?? []))]];
         }
         return $output;
+    }
+
+    private function publicExample(array $row, array $choices): array
+    {
+        $type = $row['question_type'] ?? '';
+        if ($type === '') {
+            if (($row['answer'] ?? '') === '') $this->fail('Practice_Examples', $row['_row'], 'Select a question type and provide its answer, or use the legacy answer column.');
+            return ['question' => $row['question'], 'answer' => $row['answer']];
+        }
+        if (($row['answer'] ?? '') !== '') $this->fail('Practice_Examples', $row['_row'], 'Use correct_option for typed questions; do not duplicate it in the legacy answer column.');
+        if (! in_array($type, QuestionAnswers::TYPES, true)) $this->fail('Practice_Examples', $row['_row'], 'Unknown question type.');
+        $example = ['question' => $row['question'], 'question_type' => $type,
+            'kind' => $this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Practice_Examples', $row['_row'], 'kind'),
+            'difficulty' => $this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Practice_Examples', $row['_row'], 'difficulty'),
+            'scenario_text' => ($row['scenario_text'] ?? '') ?: null, 'scenario_video_url' => ($row['scenario_video_url'] ?? '') ?: null,
+            'correct_option' => $row['correct_option'] ?? '', 'explanation' => ($row['correct_feedback'] ?? '') ?: null,
+            'incorrect_feedback' => ($row['incorrect_feedback'] ?? '') ?: null, 'options' => [], 'option_explanations' => null];
+        if (QuestionAnswers::choices($type)) {
+            $example['option_explanations'] = [];
+            foreach ($type === 'true_false' ? ['A','B'] : ['A','B','C','D'] as $key) {
+                $example['options'][$key] = $type === 'true_false' ? ($key === 'A' ? 'True' : 'False') : ($row['option_'.strtolower($key)] ?? '');
+                $example['option_explanations'][$key] = $row['option_'.strtolower($key).'_explanation'] ?? '';
+            }
+        }
+        return $example;
     }
 
     private function shortPreview(string $description): string

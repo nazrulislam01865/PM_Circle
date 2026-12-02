@@ -87,4 +87,22 @@ final class CourseMasterDataTest extends TestCase
             'category' => 'course_access', 'value' => 'enterprise',
         ]);
     }
+    public function test_takeaway_options_are_managed_by_master_data(): void
+    {
+        $this->assertSame(['idea', 'definition', 'example', 'practical_implication'], CourseMasterData::values()['course_takeaway_type']);
+        $this->post('/admin/master-data', [
+            'category' => 'course_takeaway_type', 'value' => 'case_study', 'label' => 'Case study',
+        ])->assertRedirect();
+        $this->assertContains('case_study', CourseMasterData::values()['course_takeaway_type']);
+        $rule = new \App\Rules\ActiveTakeawayType(CourseMasterData::values()['course_takeaway_type'], []);
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make(['type' => 'case_study'], ['type' => [$rule]])->passes());
+        $this->assertFalse(\Illuminate\Support\Facades\Validator::make(['type' => 'when_to_apply'], ['type' => [$rule]])->passes());
+        MasterDataOption::query()->where('category', 'course_takeaway_type')->where('value', 'case_study')->update(['is_active' => false]);
+        $rule = new \App\Rules\ActiveTakeawayType(CourseMasterData::values()['course_takeaway_type'], ['saved-lesson' => ['case_study']]);
+        $rules = ['lessons.*.takeaway_rows.*.type' => [$rule]];
+        $lesson = ['uid' => 'saved-lesson', 'takeaway_rows' => [['type' => 'case_study']]];
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make(['lessons' => [$lesson]], $rules)->passes());
+        $lesson['uid'] = 'new-lesson';
+        $this->assertFalse(\Illuminate\Support\Facades\Validator::make(['lessons' => [$lesson]], $rules)->passes());
+    }
 }

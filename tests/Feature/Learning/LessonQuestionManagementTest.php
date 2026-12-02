@@ -61,7 +61,8 @@ final class LessonQuestionManagementTest extends TestCase
         $data = $this->question($course, 0, 'LESSON-1');
         $this->actingAs($this->user())->post($url, $data)->assertForbidden();
         $this->actingAs($this->user(true))->post($url, $data)->assertRedirect();
-        $this->assertDatabaseHas('learning_course_questions', ['code' => 'LESSON-1', 'lesson_uid' => $data['lesson_uid']]);
+        $this->assertDatabaseHas('learning_course_questions', ['lesson_uid' => $data['lesson_uid'], 'prompt' => $data['prompt']]);
+        $this->assertTrue(Str::isUuid($course->questions()->sole()->code));
         $this->post($url, [...$data, 'code' => 'INVALID-UID', 'lesson_uid' => (string) Str::uuid()])->assertSessionHasErrors('lesson_uid');
         $this->post($url, [...$data, 'code' => 'INVALID-ANSWER', 'correct_option' => 'E'])->assertSessionHasErrors('correct_option');
         $this->post($url, [...$data, 'code' => 'INVALID-VIDEO', 'scenario_video_url' => 'http://example.com/scenario.mp4'])->assertSessionHasErrors('scenario_video_url');
@@ -72,7 +73,7 @@ final class LessonQuestionManagementTest extends TestCase
     {
         $course = $this->course();
         $url = "/admin/learning/courses/{$course->id}/questions/import";
-        $header = implode(',', CourseQuestionImporter::LESSON_HEADERS);
+        $header = implode(',', CourseQuestionImporter::LEGACY_LESSON_HEADERS);
         $row = 'MCQ-1,,,scenario,Easy,What now?,Plan,Ignore,Wait,Cancel,A,Plan the work.,Yes,Project starts.,https://example.com/scenario.mp4';
         $bad = 'MCQ-2,Introduction,Unknown,scenario,Easy,What now?,Plan,Ignore,Wait,Cancel,A,Plan.,Yes,Project starts.,';
         $this->actingAs($this->user(true));
@@ -110,5 +111,33 @@ final class LessonQuestionManagementTest extends TestCase
         $this->actingAs($this->user(true))->put($url, $settings)->assertRedirect();
         $this->get('/learning')->assertInertia(fn (Assert $page) => $page->where('catalogSettings.title', $settings['title'])->where('catalogSettings.starting_enabled', false));
         $this->actingAs($member)->get('/dashboard/learning')->assertInertia(fn (Assert $page) => $page->where('catalogSettings.topics_enabled', false));
+    }
+    public function test_option_explanations_are_saved_and_revealed_only_after_a_check(): void
+    {
+        $course = $this->course();
+        $url = "/admin/learning/courses/{$course->id}/questions";
+        $data = [...$this->question($course, 0, 'unused'), 'option_explanations' => ['B'=>'Unique reason for B', 'C'=>'Unique reason for C', 'D'=>'Unique reason for D']];
+        $this->actingAs($this->user(true))->post($url, [...$data, 'option_explanations'=>['B'=>'Unique reason for B','D'=>'Unique reason for D']])->assertSessionHasErrors('option_explanations.C');
+        $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect();
+        $question = $course->questions()->sole();
+        $this->assertSame($data['option_explanations'], $question->option_explanations);
+        $member = $this->user();
+        DB::table('learning_demo_course_enrollments')->insert(['user_id'=>$member->id,'course_slug'=>$course->slug,'created_at'=>now(),'updated_at'=>now()]);
+        $lessonUrl = '/learning/courses/'.$course->slug.'/lessons/1';
+        $this->actingAs($member)->get($lessonUrl)->assertInertia(fn (Assert $page) => $page->missing('questions.0.optionExplanations')->missing('questions.0.option_explanations'));
+        $key = app(CourseLessonProgress::class)->lessons($course)[0]['key'];
+        $this->postJson($lessonUrl.'/check', ['lessonKey'=>$key,'question'=>$question->id,'option'=>'C'])->assertOk()->assertJsonPath('optionExplanations.B', 'Unique reason for B')->assertJsonPath('optionExplanations.C','Unique reason for C')->assertJsonPath('optionExplanations.D','Unique reason for D');
+    }
+
+    public function test_new_question_csv_import_preserves_individual_explanations_without_manual_id(): void
+    {
+        $course = $this->course();
+        $url = "/admin/learning/courses/{$course->id}/questions/import";
+        $header = implode(',', CourseQuestionImporter::HEADERS);
+        $row = 'Introduction,Planning,question,Easy,single_choice,What now?,Plan,Ignore,Wait,Cancel,A,Plan the work.,,Yes,,Reason B,Reason C,Reason D';
+        $this->actingAs($this->user(true))->post($url, ['lesson_uid'=>$course->lessons[0]['uid'],'publish_all'=>false,'file'=>UploadedFile::fake()->createWithContent('questions.csv', "$header\n$row\n")])->assertSessionHasNoErrors()->assertRedirect();
+        $question = $course->questions()->sole();
+        $this->assertSame(['B'=>'Reason B','C'=>'Reason C','D'=>'Reason D'],$question->option_explanations);
+        $this->assertStringStartsWith('course-', $question->code);
     }
 }

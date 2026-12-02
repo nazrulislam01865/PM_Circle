@@ -148,9 +148,11 @@
 .pm-lesson-takeaway-table { border:1px solid var(--pm-guide-line); border-radius:var(--radius-control); overflow:hidden; }
 .pm-lesson-takeaway-table table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:var(--pm-guide-text-body); }
 .pm-lesson-takeaway-table :is(th,td) { padding:var(--s3); text-align:start; vertical-align:top; overflow-wrap:anywhere; border-bottom:1px solid var(--pm-guide-line); }
-.pm-lesson-takeaway-table th:first-child { width:27%; }
+.pm-lesson-takeaway-table th:first-child { width:42%; border-inline-end:1px solid var(--pm-guide-line); }
 .pm-lesson-takeaway-table thead th { background:var(--pm-guide-pale); color:var(--pm-guide-ink); font-size:var(--pm-guide-text-meta); }
-.pm-lesson-takeaway-table tbody th { background:var(--pm-guide-soft); color:var(--pm-guide-ink); font-size:var(--pm-guide-text-meta); }
+.pm-lesson-takeaway-table tbody th { color:var(--pm-guide-ink); font-weight:400; }
+.pm-lesson-takeaway-topic { display:grid; gap:var(--s1); min-width:0; }
+.pm-lesson-takeaway-type { color:var(--pm-guide-ink); font-size:var(--pm-guide-text-meta); font-weight:var(--pm-guide-weight-control); }
 .pm-lesson-takeaway-table tbody tr:last-child > * { border-bottom:0; }
 /* The rotor uses an overlapping grid: both faces contribute to the same size.
    Review actions sit outside the card, just as in the approved prototype. */
@@ -418,3 +420,43 @@
 .pm-rich-content-box{display:block;box-sizing:border-box;min-width:0;width:100%;padding:var(--s3);margin-block:var(--s2);border-radius:var(--radius-control);overflow-wrap:anywhere}
 .pm-rich-content-box :is(.pm-lesson-reading-heading,.pm-reading-subheading){color:inherit}
 .pm-rich-content-box :is(p,h3,h4,ul,ol)+:is(p,h3,h4,ul,ol){margin-top:var(--s2)}
+
+.pm-course-all-notes-sheet{max-height:100dvh;width:min(100%,30rem);max-width:100%;border-radius:0;overflow-y:auto}
+.pm-course-all-notes{display:grid;gap:var(--pm-guide-card-gap);min-width:0}
+.pm-course-all-note-copy{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Course actions and full rating editor in the compact lesson rail. */
+.pm-lesson-course-engagement { display:grid; gap:var(--s2); min-width:0; font-size:var(--pm-guide-text-meta); }
+.pm-lesson-course-engagement .pm-course-detail-actions { margin:0; }
+.pm-lesson-course-engagement .pm-course-review-average { font:var(--pm-guide-weight-h2) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); margin-block:0 var(--s1); }
+.pm-lesson-course-engagement .pm-course-review-distribution { margin-block-start:var(--s2); gap:var(--s1); }
+.pm-lesson-course-engagement .pm-course-review-distribution-row { gap:var(--s1); }
+.pm-lesson-course-engagement .pm-course-review-editor.is-compact { margin:0; padding-block-start:var(--s3); border-top:1px solid var(--pm-guide-line); gap:var(--s2); }
+.pm-lesson-course-engagement .pm-lesson-stars { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:var(--s1); }
+.pm-lesson-course-engagement .pm-lesson-stars label { min-width:0; }
+.pm-lesson-course-engagement .pm-guide-field-label,
+.pm-lesson-course-engagement .pm-guide-control,
+.pm-lesson-course-engagement .pm-guide-button,
+.pm-lesson-course-engagement .pm-course-lesson-copy { font-size:var(--pm-guide-text-meta); }
+.pm-lesson-course-engagement .pm-guide-control { width:100%; min-width:0; }
+.pm-lesson-course-engagement .pm-review-comment-line { flex-wrap:wrap; }
+.pm-lesson-course-engagement .pm-review-comment-line > p { flex:1 1 100%; }
+.pm-lesson-course-engagement .pm-review-own-rating { flex-wrap:wrap; }
+.pm-lesson-course-engagement .pm-lesson-link { justify-self:start; }
+@container course-workspace (max-width:52rem) {
+    .pm-lesson-mobile-bar:has(> button:nth-child(3)) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+.pm-lesson-formatted-text,.pm-lesson-reading-text{tab-size:4}
+.pm-rich-image{display:inline-block;max-width:100%;height:auto;vertical-align:middle;margin-block:var(--s1);object-fit:contain}
+.pm-reading-image-source{display:none}
+.pm-rich-reading-paragraph{display:block}
+.pm-reading-underline{text-decoration:underline}
+.pm-reading-strike{text-decoration:line-through}
+.pm-reading-underline.pm-reading-strike{text-decoration:underline line-through}
+.pm-reading-sup{vertical-align:super;font-size:.75em}
+.pm-reading-sub{vertical-align:sub;font-size:.75em}
+.pm-public-practice-example,.pm-public-practice-feedback{display:grid;gap:var(--s3);min-width:0}
+.pm-public-practice-option{border:1px solid var(--pm-guide-line);border-radius:var(--radius-control);padding:var(--s3);overflow-wrap:anywhere}
+.pm-public-practice-option.is-correct{border-color:var(--pm-guide-green)}
+.pm-public-practice-option.is-correct>strong{color:var(--pm-guide-green)}

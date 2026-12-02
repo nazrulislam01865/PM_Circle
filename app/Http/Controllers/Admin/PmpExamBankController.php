@@ -141,7 +141,7 @@ final class PmpExamBankController extends Controller
     public function store(SavePmpExamQuestionRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        $data = PmpQuestionContent::forDatabase($data);
+        $data = PmpQuestionContent::forDatabase([...$data, 'code' => (string) \Illuminate\Support\Str::uuid()]);
         if ($data['is_active'] && $data['review_status'] !== 'Approved') {
             throw ValidationException::withMessages(['review_status' => 'Only approved questions can be activated.']);
         }

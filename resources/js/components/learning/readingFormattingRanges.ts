@@ -1,3 +1,23 @@
+/** Only our own course-scoped raster media URLs can be rendered. No HTML or remote images. */
+export const editorMediaUrl = /^\/learning\/editor-media\/[1-9]\d*\/(?:public|lesson)\/[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/;
+export type RichImage = {url:string;width:number;alt:string};
+export function parseRichImage(token:string):RichImage|null {
+    const match=/^\[image=([^,\]\n]+),(\d{1,3}),([^\]\n]*)\]$/.exec(token);
+    if(!match||!editorMediaUrl.test(match[1]))return null;
+    const width=Number(match[2]);if(width<10||width>100||match[3].length>2400)return null;
+    try{return {url:match[1],width,alt:Array.from(decodeURIComponent(match[3])).slice(0,200).join('')};}catch{return null;}
+}
+export function imageToken(image:RichImage):string {
+    // Encode only valid Unicode scalar values, even when an editor splits a surrogate pair.
+    const alt=Array.from(image.alt).slice(0,200).join('').replace(/[\uD800-\uDFFF]/gu,'\uFFFD');
+    return `[image=${image.url},${Math.max(10,Math.min(100,Math.round(image.width)))},${encodeURIComponent(alt)}]`;
+}
+export function paragraphFormat(text:string){
+    const match=/^\[para=(left|center|right|justify),([0-6])\]/.exec(text);
+    return {marker:match?.[0]??'',text:match?text.slice(match[0].length):text,align:(match?.[1]??'left') as 'left'|'center'|'right'|'justify',indent:Number(match?.[2]??0)};
+}
+export function paragraphStyle(align:ReturnType<typeof paragraphFormat>['align'],indent:number){return {textAlign:align,paddingInlineStart:indent?`${indent*1.5}em`:undefined};}
+
 export const richFontSizes = [12, 14, 16, 18, 20, 24, 32] as const;
 export type RichFontSize = typeof richFontSizes[number];
 // Only hex colors, bounded border widths and known styles may reach the DOM.
@@ -52,12 +72,12 @@ export function decorationFromClasses(classes:string[]) {
     return classes.filter(name=>name.startsWith('pm-rich-decor-')).at(-1)?.slice('pm-rich-decor-'.length);
 }
 type Format = {start:number;end:number;className:string};
-export type InlinePiece = {start:number;end:number;text:string;classes:string[];markup?:boolean};
+export type InlinePiece = {start:number;end:number;text:string;classes:string[];markup?:boolean;image?:RichImage};
 
 /** Restricted inline markup. Only known formatting tokens are interpreted; HTML is always text. */
 export function inlinePieces(text:string):InlinePiece[] {
     const pieces:InlinePiece[]=[];
-    const token=/\\[\\*#\[\-\d]|\[size=(12|14|16|18|20|24|32)\]|\[decor=((?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),[0-4],(?:solid|dashed|dotted))\]|\[b\]|\[i\]|\*{1,3}(?!\*)/g;
+    const token=/\\[\\*#\[\-\d]|\[size=(12|14|16|18|20|24|32)\]|\[decor=((?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),[0-4],(?:solid|dashed|dotted))\]|\[(?:b|i|u|s|sup|sub)\]|\[image=[^\]\n]+\]|\*{1,3}(?!\*)/g;
     function closing(marker:string,from:number,end:number):number {
         let at=text.indexOf(marker,from);
         while(at>=0&&at+marker.length<=end){
@@ -79,10 +99,15 @@ export function inlinePieces(text:string):InlinePiece[] {
         for(let m=pattern.exec(text);m&&m.index<end;m=pattern.exec(text)){
             const at=m.index,open=m[0],after=at+open.length;if(after>end)break;
             if(open.startsWith('\\')){push(cursor,at,classes);push(at,at+1,[],true);push(at+1,after,classes);cursor=after;continue;}
-            const close=m[1]?'[/size]':m[2]?'[/decor]':open==='[b]'?'[/b]':open==='[i]'?'[/i]':open;
+            if(open.startsWith('[image=')){
+                const image=parseRichImage(open);if(!image)continue;
+                push(cursor,at,classes);pieces.push({start:at,end:after,text:open,classes:['pm-reading-inline-image'],image});cursor=after;continue;
+            }
+            const extra:Record<string,string>={'[u]':'pm-reading-underline','[s]':'pm-reading-strike','[sup]':'pm-reading-sup','[sub]':'pm-reading-sub'};
+            const close=m[1]?'[/size]':m[2]?'[/decor]':open==='[b]'?'[/b]':open==='[i]'?'[/i]':extra[open]?`[/${open.slice(1)}`:open;
             const stop=closing(close,after,end);
             if(stop<=after||text.slice(after,stop).includes('\n'))continue;
-            const styles=m[1]?[`pm-rich-size-${m[1]}`]:m[2]?[`pm-rich-decor-${m[2].toLowerCase()}`]:open==='***'?['pm-reading-bold','pm-reading-italic']:open==='**'||open==='[b]'?['pm-reading-bold']:['pm-reading-italic'];
+            const styles=m[1]?[`pm-rich-size-${m[1]}`]:m[2]?[`pm-rich-decor-${m[2].toLowerCase()}`]:extra[open]?[extra[open]]:open==='***'?['pm-reading-bold','pm-reading-italic']:open==='**'||open==='[b]'?['pm-reading-bold']:['pm-reading-italic'];
             push(cursor,at,classes);push(at,after,[],true);parse(after,stop,[...classes,...styles],depth+1);push(stop,stop+close.length,[],true);
             cursor=stop+close.length;pattern.lastIndex=cursor;
         }
@@ -92,7 +117,7 @@ export function inlinePieces(text:string):InlinePiece[] {
 }
 
 export function plainFormattedText(text:string):string {
-    return text.split(/\r?\n/).map(line=>{const {prefix,text}=richLine(line);return inlinePieces(prefix+contentBoxLine(text).text).filter(piece=>!piece.markup).map(piece=>piece.text).join('');}).join('\n');
+    return text.split(/\r?\n/).map(line=>{const {prefix,text}=richLine(line);return inlinePieces(prefix+paragraphFormat(contentBoxLine(text).text).text).filter(piece=>!piece.markup).map(piece=>piece.image?piece.image.alt:piece.text).join('');}).join('\n');
 }
 
 export function richLine(line:string):{kind:'h3'|'h4'|'ul'|'ol'|'p';prefix:string;text:string} {
@@ -121,12 +146,21 @@ export function readingFormattingRanges(body:string):Format[] {
         const box=contentBoxLine(text);
         let start=offset+prefix.length;
         if(box.marker){result.push({start,end:start+box.marker.length,className:'pm-reading-markup'});start+=box.marker.length;}
-        for(const piece of inlinePieces(box.text)) {
+        const paragraph=paragraphFormat(box.text);
+        if(paragraph.marker){result.push({start,end:start+paragraph.marker.length,className:'pm-reading-markup'});start+=paragraph.marker.length;}
+        for(const piece of inlinePieces(paragraph.text)) {
             const end=start+Array.from(piece.text).length;
             for(const className of piece.markup?['pm-reading-markup']:piece.classes)result.push({start,end,className});
             start=end;
         }
         offset+=length+1;
     }
+    return result;
+}
+
+/** Ranges retain canonical source offsets for learner annotations. */
+export function readingParagraphRanges(body:string) {
+    let offset=0;const result:{start:number;end:number;align:ReturnType<typeof paragraphFormat>['align'];indent:number}[]=[];
+    for(const raw of body.split('\n')){const length=Array.from(raw).length;const format=paragraphFormat(contentBoxLine(richLine(raw).text).text);if(format.marker)result.push({start:offset,end:offset+length+1,align:format.align,indent:format.indent});offset+=length+1;}
     return result;
 }

@@ -16,7 +16,7 @@ final class LessonInteractionRequest extends FormRequest
     {
         return [
             'lessonKey' => ['required','string','size:64'],
-            'action' => ['required', Rule::in(['reset-checks','cue','recommend','comment','review','delete-review','annotation','edit-note','remove-note','discussion','reviews','retry'])],
+            'action' => ['required', Rule::in(['all-notes','reset-checks','cue','recommend','comment','review','delete-review','annotation','edit-note','remove-note','discussion','reviews','retry'])],
             ...match ($this->input('action')) {
                 'cue' => ['card' => ['required','string','size:64'], 'result' => ['required',Rule::in(['tried','again','got-it'])]],
                 'recommend' => ['recommended' => ['required','boolean']],

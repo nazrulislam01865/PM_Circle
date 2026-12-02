@@ -49,6 +49,11 @@ final class SaveLearningCourseRequest extends FormRequest
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
+            foreach ($data['presentation']['practice_examples'] ?? [] as $index => $example) {
+                foreach (\App\Services\Learning\PublicPracticeExamples::errors($example) as $field => $message) {
+                    $validator->errors()->add("presentation.practice_examples.{$index}.{$field}", $message);
+                }
+            }
             $outline = collect($data['outline'] ?? [])->keyBy('title');
             foreach ($data['outline'] ?? [] as $index => $section) {
                 if (count(array_unique(array_map(fn ($topic) => mb_strtolower(trim($topic)), $section['topics']))) !== count($section['topics'])) {
@@ -112,18 +117,14 @@ final class SaveLearningCourseRequest extends FormRequest
                 }
                 if (isset($lesson['takeaway_order']) && count(array_unique($lesson['takeaway_order'])) !== count($lesson['takeaway_order'])) $validator->errors()->add("lessons.{$index}.takeaway_order", 'Each takeaway category can appear only once.');
                 $questions = $lesson['knowledge_checks'] ?? [];
-                $links = $lesson['reference_links'] ?? [];
+                $links = [...($lesson['reference_links'] ?? []), ...($lesson['resource_links'] ?? [])];
                 $count += count($questions) + count($links);
                 if (($section || $topic || $questions || $links) && (! $section || ! $topic || ! in_array($topic, $outline->get($section)['topics'] ?? [], true))) {
                     $validator->errors()->add("lessons.{$index}.topic_title", $hierarchy ? 'Select an existing module and enter a lesson title before adding questions or references.' : 'Select a topic from the selected curriculum section before adding questions or reference links.');
                 }
                 foreach ($questions as $qi => $question) {
-                    if (isset($question['revisit_section_order']) && $question['revisit_section_order'] > count($lesson['reading_sections'] ?? [])) {
-                        $validator->errors()->add("lessons.{$index}.knowledge_checks.{$qi}.revisit_section_order", 'Choose an existing reading section.');
-                    }
-                    $options = array_map(fn ($option) => mb_strtolower(trim($option)), $question['options']);
-                    if (count(array_unique($options)) !== 4) {
-                        $validator->errors()->add("lessons.{$index}.knowledge_checks.{$qi}.options", 'Enter four different answer options.');
+                    foreach (\App\Services\Learning\QuestionAnswers::errors($question) as $field => $message) {
+                        $validator->errors()->add("lessons.{$index}.knowledge_checks.{$qi}.{$field}", $message);
                     }
                 }
             }
@@ -158,6 +159,12 @@ final class SaveLearningCourseRequest extends FormRequest
             'course_access' => $course->access_tier,
         ] : []);
 
+        $historicTypes = [];
+        foreach ($course?->lessons ?? [] as $lesson) {
+            if (! empty($lesson['uid'])) $historicTypes[$lesson['uid']] = CourseMasterData::historicalTakeawayTypes($lesson);
+        }
+        $activeTakeawayTypes = $choices['course_takeaway_type'] ?? [];
+
         return [
             'title' => ['required', 'string', 'max:180'],
             'summary' => ['required', 'string', 'max:5000'],
@@ -188,9 +195,22 @@ final class SaveLearningCourseRequest extends FormRequest
             'presentation.faq.*.question' => ['required', 'string', 'max:10000'],
             'presentation.faq.*.answer' => ['required', 'string', 'max:10000'],
             'presentation.practice_examples' => ['sometimes', 'array', 'list', 'max:10'],
-            'presentation.practice_examples.*' => ['array:question,answer'],
+            'presentation.practice_examples.*' => ['array:id,question,answer,kind,difficulty,question_type,options,correct_option,option_explanations,explanation,incorrect_feedback,scenario_text,scenario_video_url'],
+            'presentation.practice_examples.*.id' => ['nullable', 'uuid'],
             'presentation.practice_examples.*.question' => ['required', 'string', 'max:10000'],
-            'presentation.practice_examples.*.answer' => ['required', 'string', 'max:10000'],
+            'presentation.practice_examples.*.answer' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.kind' => ['nullable', Rule::in(['question', 'scenario'])],
+            'presentation.practice_examples.*.difficulty' => ['nullable', Rule::in(['Easy', 'Moderate', 'Hard'])],
+            'presentation.practice_examples.*.question_type' => ['nullable', Rule::in(\App\Services\Learning\QuestionAnswers::TYPES)],
+            'presentation.practice_examples.*.options' => ['nullable', 'array:A,B,C,D'],
+            'presentation.practice_examples.*.options.*' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.correct_option' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.option_explanations' => ['nullable', 'array:A,B,C,D'],
+            'presentation.practice_examples.*.option_explanations.*' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.explanation' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.incorrect_feedback' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.scenario_text' => ['nullable', 'string', 'max:10000'],
+            'presentation.practice_examples.*.scenario_video_url' => ['nullable', 'string', 'max:2000', 'url:https'],
             'objectives' => ['required', 'array', 'list', 'min:1', 'max:30'],
             'objectives.*' => ['required', 'string', 'max:300'],
             'outline' => ['required', 'array', 'list', 'min:1', 'max:40'],
@@ -201,7 +221,7 @@ final class SaveLearningCourseRequest extends FormRequest
             'outline.*.topics' => ['required', 'array', 'list', 'min:1', 'max:40'],
             'outline.*.topics.*' => ['required', 'string', 'max:200'],
             'lessons' => ['required', 'array', 'list', 'min:1', 'max:100'],
-            'lessons.*' => ['array:uid,lesson_id,module_id,lesson_type,practice_scenario,reference_citations,takeaway_order,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript,knowledge_checks,reference_links,reading_sections,reading_formatted,image_path,image_url'],
+            'lessons.*' => ['array:uid,lesson_id,module_id,lesson_type,practice_scenario,reference_citations,takeaway_order,takeaway_rows,section_title,topic_title,title,body,video_url,takeaway,when_to_apply,example,application,references,faq,cue_cards,learning_outcome,reading_heading,read_minutes,video_seconds,transcript,knowledge_checks,reference_links,resource_links,reading_sections,reading_formatted,image_path,image_url'],
             'lessons.*.lesson_id' => ['sometimes', 'required', 'string', 'max:100', 'distinct'],
             'lessons.*.module_id' => ['sometimes', 'required', 'string', 'max:100'],
             'lessons.*.lesson_type' => ['sometimes', 'required', Rule::in(['reading', 'video', 'mixed'])],
@@ -233,6 +253,11 @@ final class SaveLearningCourseRequest extends FormRequest
                     $fail('Enter a valid HTTPS video URL.');
                 }
             }],
+            'lessons.*.takeaway_rows' => ['sometimes', 'array', 'list', 'max:40'],
+            'lessons.*.takeaway_rows.*' => ['required', 'array:type,topic,remember'],
+            'lessons.*.takeaway_rows.*.type' => ['required', 'string', 'max:60', new \App\Rules\ActiveTakeawayType($activeTakeawayTypes, $historicTypes)],
+            'lessons.*.takeaway_rows.*.topic' => ['nullable', 'string', 'max:10000'],
+            'lessons.*.takeaway_rows.*.remember' => ['required', 'string', 'max:10000'],
             'lessons.*.takeaway_order' => ['sometimes', 'array', 'list', 'max:3'],
             'lessons.*.takeaway_order.*' => ['required', Rule::in(['takeaway', 'example', 'application'])],
             'lessons.*.takeaway' => ['nullable', 'string', 'max:10000'],
@@ -254,18 +279,21 @@ final class SaveLearningCourseRequest extends FormRequest
             'lessons.*.cue_cards.*.answer' => ['required', 'string', 'max:10000'],
             'lessons.*.references' => ['nullable', 'string', 'max:5000'],
             'lessons.*.knowledge_checks' => ['sometimes', 'array', 'list', 'max:50'],
-            'lessons.*.knowledge_checks.*' => ['array:kind,difficulty,prompt,options,correct_option,explanation,scenario_text,scenario_video_url,incorrect_feedback,revisit_section_order'],
+            'lessons.*.knowledge_checks.*' => ['array:kind,difficulty,question_type,prompt,options,correct_option,explanation,scenario_text,scenario_video_url,incorrect_feedback,option_explanations,revisit_section_order'],
             ...collect(SaveLearningCourseQuestionRequest::contentRules($choices))->mapWithKeys(fn ($rules, $field) => ['lessons.*.knowledge_checks.*.'.$field => $rules])->all(),
-            'lessons.*.knowledge_checks.*.explanation' => ['required', 'string', 'max:10000'],
-            'lessons.*.reference_links' => ['sometimes', 'array', 'list', 'max:30', function ($attribute, $value, $fail) use ($choices): void {
-                if ($value && ! in_array('link', $choices['course_resource_kind'] ?? [], true)) {
-                    $fail('Reference links are disabled in course master data.');
-                }
-            }],
+            'lessons.*.knowledge_checks.*.explanation' => ['required_if:lessons.*.knowledge_checks.*.question_type,fill_blank,numeric,open_ended', 'nullable', 'string', 'max:10000'],
+            'lessons.*.reference_links' => ['sometimes', 'array', 'list', 'max:30'],
             'lessons.*.reference_links.*' => ['array:title,url,description'],
             'lessons.*.reference_links.*.title' => ['required', 'string', 'max:200'],
             'lessons.*.reference_links.*.url' => ['required', 'url:https', 'max:2000'],
             'lessons.*.reference_links.*.description' => ['nullable', 'string', 'max:10000'],
+            'lessons.*.resource_links' => ['sometimes', 'array', 'list', 'max:30', function ($attribute, $value, $fail) use ($choices): void {
+                if ($value && ! in_array('link', $choices['course_resource_kind'] ?? [], true)) $fail('Resource links are disabled in course master data.');
+            }],
+            'lessons.*.resource_links.*' => ['array:title,url,description'],
+            'lessons.*.resource_links.*.title' => ['required', 'string', 'max:200'],
+            'lessons.*.resource_links.*.url' => ['required', 'url:https', 'max:2000'],
+            'lessons.*.resource_links.*.description' => ['nullable', 'string', 'max:10000'],
             'lesson_image_indices' => ['sometimes', 'array', 'list', 'max:100'],
             'lesson_image_indices.*' => ['required', 'integer', 'between:0,99', 'distinct'],
             'lesson_images' => ['sometimes', 'array', 'max:100'],

@@ -9,6 +9,141 @@ final class SiteFooterContent
 
     public const SOCIAL_ICONS = ['facebook', 'instagram', 'youtube', 'linkedin', 'globe', 'mail', 'link', 'message-circle', 'github', 'twitter'];
 
+    private const PUBLIC_LINK_ADDITIONS = [
+        'Company' => [
+            ['label' => 'Contact Us', 'href' => '/contact'],
+        ],
+        'Learning' => [
+            ['label' => 'Discover Project Management', 'href' => '/discover-pm'],
+            ['label' => 'AI Resume Assistant', 'href' => '/ai-resume-assistant'],
+            ['label' => 'CSM Exam Simulator', 'href' => '/simulators/scrum'],
+        ],
+        'Community' => [
+            ['label' => 'Members', 'href' => '/members'],
+        ],
+    ];
+
+    /** One-time backfill of existing admin-managed columns; never used on a page request. */
+    public static function addMissingPublicLinks(array $footer): array
+    {
+        $destinations = [];
+        $remember = static function (array $links) use (&$destinations): void {
+            foreach ($links as $link) {
+                $href = $link['href'] ?? '';
+                if (is_string($href) && $href !== '') {
+                    $destinations[rtrim($href, '/')] = true;
+                }
+            }
+        };
+        foreach ($footer['columns'] ?? [] as $column) {
+            $remember($column['links'] ?? []);
+        }
+        $remember($footer['bottom_links'] ?? []);
+
+        foreach (self::PUBLIC_LINK_ADDITIONS as $title => $links) {
+            foreach ($footer['columns'] ?? [] as $index => $column) {
+                if (strcasecmp(trim($column['title'] ?? ''), $title) !== 0) {
+                    continue;
+                }
+                // Respect intentionally hidden/empty columns and the existing editor limit.
+                if (! ($column['visible'] ?? false) || empty($column['links'])) {
+                    break;
+                }
+                foreach ($links as $link) {
+                    if (count($footer['columns'][$index]['links']) >= 16) {
+                        break;
+                    }
+                    if (! isset($destinations[$link['href']])) {
+                        $footer['columns'][$index]['links'][] = $link;
+                        $destinations[$link['href']] = true;
+                    }
+                }
+                break;
+            }
+        }
+
+        return $footer;
+    }
+
+    /** One-time Explore AI link repair; leave custom labels and hidden columns intact. */
+    public static function addExploreAiLink(array $footer): array
+    {
+        $found = false;
+        $normalize = static function (array $links) use (&$found): array {
+            foreach ($links as &$link) {
+                $href = $link['href'] ?? '';
+                $label = $link['label'] ?? '';
+                if ($label === 'AI Tools' && $href === '/#pm-v2-ai') {
+                    $link['href'] = $href = '/explore-ai';
+                }
+                if (is_string($href) && rtrim($href, '/') === '/explore-ai') {
+                    $found = true;
+                    if ($label === 'AI Tools') {
+                        $link['label'] = 'Explore AI';
+                    }
+                }
+            }
+            unset($link);
+
+            return $links;
+        };
+        foreach ($footer['columns'] ?? [] as $index => $column) {
+            if (! empty($column['visible']) && ! empty($column['links'])) {
+                $footer['columns'][$index]['links'] = $normalize($column['links']);
+            }
+        }
+        if (! empty($footer['show_legal']) && isset($footer['bottom_links'])) {
+            $footer['bottom_links'] = $normalize($footer['bottom_links']);
+        }
+        if ($found) {
+            return $footer;
+        }
+
+        // Prefer the standard Learning column, or its administrator-renamed equivalent.
+        foreach ([true, false] as $byTitle) {
+            foreach ($footer['columns'] ?? [] as $index => $column) {
+                $links = $column['links'] ?? [];
+                $matches = $byTitle
+                    ? strcasecmp(trim($column['title'] ?? ''), 'Learning') === 0
+                    : in_array('/learning', array_column($links, 'href'), true);
+                if ($matches && ! empty($column['visible']) && $links !== [] && count($links) < 16) {
+                    $footer['columns'][$index]['links'][] = ['label' => 'Explore AI', 'href' => '/explore-ai'];
+
+                    return $footer;
+                }
+            }
+        }
+
+        return $footer;
+    }
+
+    /** One-time removal of retired footer destinations, preserving all other settings. */
+    public static function removeComingSoonLinks(array $footer): array
+    {
+        $removed = ['/simulators/project', '/simulators/business-analysis', '/simulators/capm', '/simulators/pmi-acp'];
+        $filter = static function (array $links) use ($removed): array {
+            return array_values(array_filter($links, static function (array $link) use ($removed): bool {
+                $href = $link['href'] ?? '';
+                $path = is_string($href) ? explode('#', $href, 2)[0] : '';
+
+                return ! in_array(rtrim($path, '/'), $removed, true);
+            }));
+        };
+
+        foreach ($footer['columns'] ?? [] as $index => $column) {
+            if (isset($column['links'])) {
+                $footer['columns'][$index]['links'] = $filter($column['links']);
+            }
+        }
+        foreach (['bottom_links', 'member_links'] as $key) {
+            if (isset($footer[$key])) {
+                $footer[$key] = $filter($footer[$key]);
+            }
+        }
+
+        return $footer;
+    }
+
     /** Resolve former public-page placeholders in saved footer configurations. */
     public static function resolvePurchaseGuide(array $footer): array
     {
@@ -34,10 +169,10 @@ final class SiteFooterContent
         $columns = [
             ['title' => 'Company', 'visible' => true, 'links' => [
                 ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Trends', '/pm-trends')] : [])] : []),
-                ...($support ? [$link('Help Centre', '/help-center')] : []),
+                ...($support ? [$link('Help Centre', '/help-center'), ...self::PUBLIC_LINK_ADDITIONS['Company']] : []),
             ]],
-            ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('AI Tools', '/explore-ai')] : []],
-            ['title' => 'Community', 'visible' => true, 'links' => $explore ? [$link('Community Feed', '/community'), $link('Daily Challenge', '/daily-challenge'), $link('Events', '/events'), $link('Community Guidelines', '/terms#community')] : []],
+            ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('Explore AI', '/explore-ai'), ...self::PUBLIC_LINK_ADDITIONS['Learning']] : []],
+            ['title' => 'Community', 'visible' => true, 'links' => $explore ? [$link('Community Feed', '/community'), $link('Daily Challenge', '/daily-challenge'), $link('Events', '/events'), $link('Community Guidelines', '/terms#community'), ...self::PUBLIC_LINK_ADDITIONS['Community']] : []],
             ['title' => 'Plans & Policies', 'visible' => true, 'links' => [
                 ...($legacy['show_membership'] !== false ? [$link('Compare Plans', '/pricing'), $link('How to Purchase', '/how-to-purchase')] : []),
                 ...($legal ? [$link('Privacy Policy', '/privacy'), $link('Terms and Conditions', '/terms'), $link('Refund Policy', '/refund-policy')] : []),

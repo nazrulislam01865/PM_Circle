@@ -458,6 +458,7 @@
 .pm-if-review summary { cursor:pointer; font-weight:var(--semibold); }
 .pm-if-review > div { margin-top:var(--s2); }
 .pm-if-question-meta { font-size:var(--text-ui); }
+.pm-if-question-tags { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:var(--s2); margin-inline-start:auto; min-width:0; }
 .pm-interview-flow .pm-if-pad > .pm-if-question { font-size:var(--text-h3); line-height:var(--line-h3); }
 .pm-if-score { color:var(--blue); font-size:var(--text-stat); line-height:var(--line-stat); font-variant-numeric:tabular-nums; }
 .pm-if-answer-text { white-space:pre-wrap; }
@@ -466,3 +467,25 @@
 @media(max-width: 600px) { .pm-if-heading { flex-wrap:wrap; } .pm-if-fields { grid-template-columns:minmax(0,1fr); } .pm-if-steps li { flex-direction:column; text-align:center; gap:var(--s1); } .pm-if-pad { padding:var(--s3); } .pm-if-hero { padding:var(--s4); } .pm-interview-flow .pm-if-hero p { max-width:85%; } .pm-if-summary dt { flex-shrink:1; } }
 
 .pm-if-hero-title{white-space:pre-line;overflow-wrap:anywhere}
+
+/* Interview evaluation: compact, actionable feedback using shared tokens and progress bars. */
+.pm-if-evaluate-action { margin-inline-start:auto; display:flex; align-items:center; }
+.pm-if-evaluated { display:inline-flex; align-items:center; gap:var(--s1); color:var(--green); font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui); }
+.pm-if-feedback { background:var(--surface); padding:var(--s4); gap:var(--s3); border-radius:var(--radius-card); }
+.pm-if-feedback-header { display:flex; align-items:center; justify-content:space-between; gap:var(--s2); flex-wrap:wrap; }
+.pm-if-feedback-header .pm-if-score { white-space:nowrap; }
+.pm-if-feedback-header .pm-if-score small { font-size:var(--text-ui); font-weight:var(--regular); color:var(--muted); margin-inline-start:var(--s1); }
+.pm-if-feedback-summary { color:var(--ink); }
+.pm-if-feedback-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s2); }
+.pm-if-feedback-metric { display:grid; gap:var(--s2); padding:var(--s3); background:var(--pm-guide-soft); border:1px solid var(--border); border-radius:var(--radius-control); min-width:0; }
+.pm-if-feedback-metric span { font-variant-numeric:tabular-nums; }
+.pm-if-feedback-section { display:grid; gap:var(--s2); }
+.pm-if-feedback-section h4 { display:flex; align-items:center; gap:var(--s2); font-size:var(--text-h4); line-height:var(--line-h4); font-weight:var(--semibold); }
+.pm-if-feedback-section h4 svg { color:var(--blue); flex:none; }
+.pm-if-feedback-section ul { display:grid; gap:var(--s1); list-style:disc; padding-inline-start:var(--s4); }
+.pm-if-feedback-detail { border-top:1px solid var(--border); padding-block:var(--s2); }
+.pm-if-feedback-detail summary { display:flex; justify-content:space-between; align-items:center; gap:var(--s2); cursor:pointer; font-weight:var(--semibold); list-style:none; color:var(--blue); }
+.pm-if-feedback-detail summary::-webkit-details-marker { display:none; }
+.pm-if-feedback-detail[open] summary svg { transform:rotate(180deg); }
+.pm-if-feedback-detail[open] > :not(summary) { margin-top:var(--s2); }
+@media(max-width:600px) { .pm-if-feedback { padding:var(--s3); } .pm-if-feedback-metrics { grid-template-columns:minmax(0,1fr); } }

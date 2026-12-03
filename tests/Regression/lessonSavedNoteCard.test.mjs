@@ -18,7 +18,7 @@ test('editor only saves nonblank changes and closes after a successful save', ()
     assert.match(notes, /setNote\(savedNote\);setEditingNote\(false\)/);
     assert.match(page, /perform<\{message:string\}>\('notes',\{notes:value\},\(\)=>\{setNote\(value\);setSavedNote\(value\);setMessage\(value\?'Notes saved\.':'Note removed\.'\);done\(\);\},'notes'\)/);
 });
-test('course-wide drawer includes the saved lesson text and note count stays in sync', () => {
+test('course-wide dialog includes the saved lesson text and note count stays in sync', () => {
     assert.match(page, /group.note.trim\(\)&&<article className="pm-lesson-note-item">/);
     assert.match(page, /count:annotations.length\+\(savedNote.trim\(\)\?1:0\)/);
     assert.match(page, /perform<\{lessons:CourseNoteGroup\[\]\}>\('all-notes'/);

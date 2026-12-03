@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Interview;
 
 use App\Domain\Dashboard\Queries\MemberShell;
 use App\Domain\Interview\QuestionCatalog;
-use App\Domain\Interview\PracticeRubric;
 use App\Domain\Interview\PracticeSettings;
 use App\Domain\Interview\InterviewAiReview;
 use App\Services\Resume\ResumeTextExtractor;
@@ -36,7 +35,8 @@ final class InterviewController extends Controller
         // Only the latest completed and resumable session are needed in the right rail.
         $recent = DB::table('interview_sessions as s')->where('s.user_id', $userId)
             ->whereIn('s.status', ['completed', 'in_progress'])
-            ->select(['s.id', 's.industry', 's.role', 's.question_count', 's.overall_score', 's.status', 's.completed_at'])
+            ->select(['s.id', 's.industry', 's.role', 's.question_count', 's.status', 's.completed_at'])
+            ->selectRaw($this->verifiedOverallScore('s'))
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY s.status ORDER BY s.id DESC) as session_rank');
         $recent = DB::query()->fromSub($recent, 'recent')->where('session_rank', 1)
             ->select('recent.*')->selectSub(DB::table('interview_answers as a')->whereColumn('a.interview_session_id', 'recent.id')
@@ -169,7 +169,7 @@ final class InterviewController extends Controller
         ]);
     }
 
-    /** Evaluate a response locally, without AI, credits, queues or polling. */
+    /** Save an answer revision; only the centralized AI worker may score it. */
     public function submit(SubmitAnswerRequest $request, int $session): JsonResponse
     {
         $data = $request->validated();
@@ -189,32 +189,26 @@ final class InterviewController extends Controller
             abort_unless($record->answer_mode === 'both' || $record->answer_mode === $data['mode']
                 || ($record->answer_mode === 'speak' && $data['mode'] === 'type'), 422);
 
-            $prior = DB::table('interview_answers')->where('interview_session_id', $session)
-                ->where('position', $data['position'])->first();
-            // Preserve saved responses on exact retries. Updates replace an answer only
-            // after the edited response has passed validation, without deleting the original.
-            if ($prior && in_array($prior->status, ['submitted', 'pending', 'evaluated', 'skipped'], true)
-                && ($prior->status === 'evaluated' || $prior->status === 'skipped')
-                && trim($prior->answer) === trim($data['answer']) && $prior->mode === $data['mode']) {
-                return $this->answerData($prior->ai_review_request_id ? $this->answersQuery($session)->where('a.id', $prior->id)->first() : $prior); // Exact retry: no duplicate writes.
+            $prior = $this->answersQuery($session)->where('a.position', $data['position'])->first();
+            if ($prior && trim($prior->answer) === $data['answer'] && $prior->mode === $data['mode']
+                && (($prior->status === 'skipped') === ! empty($data['skip']))) {
+                return $this->answerData($prior);
             }
-
+            if ($prior && in_array($prior->review_status, ['queued', 'running', 'reserved', 'provider_status_unknown'], true)) {
+                abort(409, 'An AI evaluation is pending. Check its status before changing your answer.');
+            }
             if (! $prior) {
-                $completed = DB::table('interview_answers')->where('interview_session_id', $session)
-                    ->where('position', '<', $data['position'])
-                    ->whereIn('status', ['submitted', 'pending', 'evaluated', 'skipped'])->count();
+                $completed = $this->scoredAnswers($session)->where('a.position', '<', $data['position'])->count();
                 if ($completed !== $data['position']) {
-                    throw ValidationException::withMessages(['answer' => 'Complete previous questions before submitting this one.']);
+                    throw ValidationException::withMessages(['answer' => 'Evaluate or skip previous questions before submitting this one.']);
                 }
             }
 
-            $question = json_decode($record->questions, true, 512, JSON_THROW_ON_ERROR)[$data['position']];
             $skipped = ! empty($data['skip']);
-            $evaluation = $skipped ? null : PracticeRubric::evaluate($data['answer'], $question);
             $values = [
-                'answer' => $data['answer'], 'mode' => $data['mode'], 'status' => $skipped ? 'skipped' : 'evaluated',
-                'score' => $evaluation['score'] ?? 0, 'evaluation' => $evaluation ? json_encode($evaluation, JSON_THROW_ON_ERROR) : null, 'ai_model' => null,
-                'ai_review_request_id' => null, 'input_tokens' => 0, 'output_tokens' => 0, 'evaluated_at' => $skipped ? null : now(), 'updated_at' => now(),
+                'answer' => $data['answer'], 'mode' => $data['mode'], 'status' => $skipped ? 'skipped' : 'submitted',
+                'score' => $skipped ? 0 : null, 'evaluation' => null, 'ai_model' => null,
+                'ai_review_request_id' => null, 'input_tokens' => 0, 'output_tokens' => 0, 'evaluated_at' => null, 'updated_at' => now(),
             ];
             if ($prior) {
                 $answerId = $prior->id;
@@ -228,7 +222,7 @@ final class InterviewController extends Controller
             return [
                 'id' => $answerId, 'revision' => InterviewAiReview::revision($data['answer'], $data['mode']), 'ai_review' => null,
                 'position' => $data['position'], 'answer' => trim($data['answer']),
-                'mode' => $data['mode'], 'status' => $values['status'], 'score' => $values['score'], 'evaluation' => $evaluation,
+                'mode' => $data['mode'], 'status' => $values['status'], 'score' => $values['score'], 'evaluation' => null,
             ];
         });
 
@@ -240,17 +234,20 @@ final class InterviewController extends Controller
         $record = $this->owned($request, $session);
         abort_unless($position >= 0 && $position < $record->question_count, 404);
         $answer = $this->answersQuery($session)->where('a.position', $position)->first();
-        return response()->json(['answer' => $answer ? $this->answerData($answer) : null]);
+        return response()->json(['answer' => $answer ? $this->answerData($answer) : null])->header('Cache-Control', 'private, no-store');
     }
 
     public function retry(Request $request, int $session, int $position): JsonResponse
     {
-        $record = $this->owned($request, $session);
-        $this->ensureQuestionCount($request, (int) $record->question_count);
-        abort_unless($record->status === 'in_progress', 409);
-        $updated = DB::table('interview_answers')->where('interview_session_id', $session)
-            ->where('position', $position)->whereIn('status', ['submitted', 'pending', 'evaluated', 'failed', 'skipped'])->delete();
-        abort_unless($updated, 409, 'This answer cannot be edited.');
+        DB::transaction(function () use ($request, $session, $position) {
+            $record = DB::table('interview_sessions')->where('id', $session)
+                ->where('user_id', $request->user()->id)->lockForUpdate()->firstOrFail();
+            $this->ensureQuestionCount($request, (int) $record->question_count);
+            abort_unless($record->status === 'in_progress', 409);
+            $answer = $this->answersQuery($session)->where('a.position', $position)->first();
+            abort_unless($answer && ! in_array($answer->review_status, ['queued', 'running', 'reserved', 'provider_status_unknown'], true), 409, 'This answer cannot be edited while AI evaluation is pending.');
+            DB::table('interview_answers')->where('id', $answer->id)->delete();
+        });
         return response()->json(['reset' => true]);
     }
 
@@ -261,15 +258,14 @@ final class InterviewController extends Controller
                 ->where('user_id', $request->user()->id)->lockForUpdate()->firstOrFail();
             if ($record->status === 'completed') return;
             $this->ensureQuestionCount($request, (int) $record->question_count);
-            $summary = DB::table('interview_answers')->where('interview_session_id', $session)
-                ->whereIn('status', ['submitted', 'pending', 'evaluated', 'skipped'])
-                ->selectRaw('COUNT(*) as submitted, COUNT(score) as scored, COALESCE(SUM(score), 0) as total_score')->first();
+            $summary = $this->scoredAnswers($session)
+                ->selectRaw("COUNT(*) as submitted, COUNT(a.score) as scored, COUNT(CASE WHEN a.status = 'evaluated' THEN 1 END) as ai_scored, COALESCE(SUM(a.score), 0) as total_score")->first();
             if ((int) $summary->submitted !== (int) $record->question_count) {
-                throw ValidationException::withMessages(['answer' => 'Answer or skip all questions before viewing your practice summary.']);
+                throw ValidationException::withMessages(['answer' => 'Complete AI evaluation or skip every question before viewing your practice summary.']);
             }
             DB::table('interview_sessions')->where('id', $session)->update([
                 'status' => 'completed',
-                'overall_score' => (int) $summary->scored === (int) $record->question_count ? round((float) $summary->total_score / $record->question_count, 1) : null,
+                'overall_score' => (int) $summary->ai_scored > 0 && (int) $summary->scored === (int) $record->question_count ? round((float) $summary->total_score / $record->question_count, 1) : null,
                 'completed_at' => now(), 'updated_at' => now(),
             ]);
         });
@@ -279,13 +275,13 @@ final class InterviewController extends Controller
     public function results(Request $request, MemberShell $shell, ?int $session = null): Response
     {
         $query = DB::table('interview_sessions')->where('user_id', $request->user()->id)->where('status', 'completed');
-        $columns = ['id', 'industry', 'role', 'profession', 'experience', 'requested_experience', 'target_labels', 'minutes_per_question', 'question_count', 'overall_score', 'completed_at', 'created_at'];
+        $columns = ['id', 'industry', 'role', 'profession', 'experience', 'requested_experience', 'target_labels', 'minutes_per_question', 'question_count', 'completed_at', 'created_at'];
         // The archive does not fetch answer bodies. The review loads only the requested member-owned session.
-        $rows = $session === null ? $query->select($columns)->selectSub(DB::table('interview_answers as a')
+        $rows = $session === null ? $query->select($columns)->selectRaw($this->verifiedOverallScore('interview_sessions'))->selectSub(DB::table('interview_answers as a')
             ->whereColumn('a.interview_session_id', 'interview_sessions.id')->where('a.status', '!=', 'skipped')
             ->where('a.answer', '!=', '')->selectRaw('COUNT(*)'), 'answered_count')->orderByDesc('completed_at')->limit(30)->get()
             ->map(function ($item) { $item->answered_count = (int) $item->answered_count; return $item; }) : [];
-        $selected = $session !== null ? $query->where('id', $session)->first([...$columns, 'questions']) : null;
+        $selected = $session !== null ? $query->where('id', $session)->select([...$columns, 'questions'])->selectRaw($this->verifiedOverallScore('interview_sessions'))->first() : null;
         if ($session !== null) abort_unless($selected, 404);
         $answers = $selected ? $this->answersQuery($selected->id)->orderBy('a.position')->get()->map(fn ($a) => $this->answerData($a))->all() : [];
         $questions = $selected ? json_decode($selected->questions, true, 512, JSON_THROW_ON_ERROR) : [];
@@ -293,7 +289,7 @@ final class InterviewController extends Controller
         $labels = json_decode($selected->target_labels ?? 'null', true) ?? [];
         return Inertia::render('interview/Results', [
             'shell' => $shell->forMember($request->user()), 'history' => $rows,
-            'selected' => $selected, 'answers' => $answers, 'aiReview' => $selected ? app(InterviewAiReview::class)->offer($request->user()) : null, 'questions' => PracticeSettings::publicQuestions($questions), 'archive' => $session === null,
+            'selected' => $selected, 'answers' => $answers, 'questions' => PracticeSettings::publicQuestions($questions), 'archive' => $session === null,
             'industryLabel' => $selected ? ($labels['industry'] ?? QuestionCatalog::INDUSTRIES[$selected->industry] ?? $selected->industry) : null,
             'roleLabel' => $selected ? ($labels['role'] ?? $selected->role) : null,
             'experienceLabel' => $selected ? ($labels['experience'] ?? QuestionCatalog::EXPERIENCE[$selected->experience] ?? $selected->experience) : null,
@@ -347,16 +343,42 @@ final class InterviewController extends Controller
     private function answersQuery(int $session): \Illuminate\Database\Query\Builder
     {
         return DB::table('interview_answers as a')->leftJoin('ai_requests as r', 'r.id', '=', 'a.ai_review_request_id')
-            ->where('a.interview_session_id', $session)->select(['a.id', 'a.position', 'a.answer', 'a.mode', 'a.status', 'a.score', 'a.evaluation', 'r.request_uuid as review_uuid', 'r.status as review_status', 'r.final_charge as review_charge']);
+            ->where('a.interview_session_id', $session)->select(['a.id', 'a.position', 'a.answer', 'a.mode', 'a.status', 'a.score', 'a.evaluation', 'r.request_uuid as review_uuid', 'r.status as review_status', 'r.final_charge as review_charge', 'r.schema_version as review_schema']);
+    }
+
+    private function scoredAnswers(int $session): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('interview_answers as a')->leftJoin('ai_requests as r', 'r.id', '=', 'a.ai_review_request_id')
+            ->where('a.interview_session_id', $session)->where(function ($query) {
+                $query->where('a.status', 'skipped')->orWhere(function ($ai) {
+                    $ai->where('a.status', 'evaluated')->whereNotNull('a.score')
+                        ->where('r.schema_version', '>=', 2)->where('r.status', 'completed');
+                });
+            });
+    }
+
+    /** Keep historical records intact, but never display an old heuristic score as AI output. */
+    private function verifiedOverallScore(string $table): string
+    {
+        return "CASE WHEN EXISTS (SELECT 1 FROM interview_answers a JOIN ai_requests r ON r.id = a.ai_review_request_id
+            WHERE a.interview_session_id = {$table}.id AND a.status = 'evaluated' AND r.schema_version >= 2 AND r.status = 'completed')
+            AND NOT EXISTS (SELECT 1 FROM interview_answers a LEFT JOIN ai_requests r ON r.id = a.ai_review_request_id
+            WHERE a.interview_session_id = {$table}.id AND a.status <> 'skipped'
+            AND (a.status <> 'evaluated' OR a.score IS NULL OR r.id IS NULL OR r.schema_version < 2 OR r.status <> 'completed'))
+            THEN {$table}.overall_score ELSE NULL END AS overall_score";
     }
 
     private function answerData(object $record): array
     {
+        $verified = $record->status === 'evaluated' && (int) ($record->review_schema ?? 0) >= 2 && $record->review_status === 'completed';
+        $status = $record->status === 'skipped' ? 'skipped' : ($verified ? 'evaluated' : 'submitted');
+        if (in_array($record->review_status ?? null, ['queued', 'running', 'reserved', 'provider_status_unknown'], true)) $status = 'pending';
+        if (in_array($record->review_status ?? null, ['failed', 'cancelled'], true) && (int) ($record->review_schema ?? 0) >= 2) $status = 'failed';
         return ['id' => $record->id, 'revision' => InterviewAiReview::revision((string) $record->answer, (string) $record->mode),
-            'ai_review' => ! empty($record->review_uuid) ? ['request_id' => $record->review_uuid, 'status' => $record->review_status, 'credits_charged' => (int) $record->review_charge] : null,
+            'ai_review' => ! empty($record->review_uuid) && ($status === 'pending' || (int) ($record->review_schema ?? 0) >= 2) ? ['request_id' => $record->review_uuid, 'status' => $record->review_status, 'credits_charged' => (int) $record->review_charge] : null,
             'position' => $record->position, 'answer' => $record->answer ?? null,
-            'mode' => $record->mode ?? null, 'status' => $record->status ?? 'submitted',
-            'score' => ($record->score ?? null) === null ? null : (float) $record->score,
-            'evaluation' => ! empty($record->evaluation) ? json_decode($record->evaluation, true) : null];
+            'mode' => $record->mode ?? null, 'status' => $status,
+            'score' => $verified ? (float) $record->score : ($status === 'skipped' ? 0 : null),
+            'evaluation' => $verified && ! empty($record->evaluation) ? json_decode($record->evaluation, true) : null];
     }
 }

@@ -56,15 +56,18 @@ final class InterviewPrototypeFlowTest extends TestCase
         $url = '/interview-preparation/sessions/'.$id;
         $this->postJson($url.'/finish')->assertUnprocessable();
         $this->postJson($url.'/answer', ['position' => 1, 'mode' => 'type', 'skip' => true])->assertUnprocessable();
-        $response = $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'answer' => 'I reviewed risks and communicated the result.'])->assertOk()->assertJsonPath('answer.status', 'evaluated')->json();
+        $response = $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'answer' => 'I reviewed risks and communicated the result.'])->assertOk()->assertJsonPath('answer.status', 'submitted')->assertJsonPath('answer.score', null)->assertJsonPath('answer.evaluation', null)->json();
         $score = $response['answer']['score'];
         $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'answer' => 'I reviewed risks and communicated the result.'])->assertOk()->assertJsonPath('answer.score', $score);
         $this->assertDatabaseCount('interview_answers', 1);
+        $this->postJson($url.'/finish')->assertUnprocessable();
+        $this->postJson($url.'/answer', ['position' => 1, 'mode' => 'type', 'skip' => true])->assertUnprocessable();
+        $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'skip' => true])->assertOk();
         for ($i = 1; $i < 5; $i++) {
             $this->postJson($url.'/answer', ['position' => $i, 'mode' => 'type', 'skip' => true])->assertOk()->assertJsonPath('answer.status', 'skipped')->assertJsonPath('answer.score', 0);
         }
         $this->postJson($url.'/finish')->assertOk();
-        $this->assertDatabaseHas('interview_sessions', ['id' => $id, 'status' => 'completed', 'overall_score' => round($score / 5, 1)]);
+        $this->assertDatabaseHas('interview_sessions', ['id' => $id, 'status' => 'completed', 'overall_score' => null]);
         $this->assertDatabaseCount('interview_ai_usage', 0);
         $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'answer' => 'Changed'])->assertStatus(409);
         $other = $this->member();

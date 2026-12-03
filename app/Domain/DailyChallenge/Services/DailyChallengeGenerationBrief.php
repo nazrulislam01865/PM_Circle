@@ -13,8 +13,9 @@ final class DailyChallengeGenerationBrief
     {
         $settings = app(DailyChallengeSettings::class)->get();
         $rules = WorkspaceRules::get($settings);
+        $keywords = WorkspaceRules::list((string) $rules['keywords'], '/[,\r\n]+/');
         $workspaceActive = WorkspaceRules::active($settings) || $test;
-        $domainValues = $this->storedValues($settings->generation_domains);
+        $domainValues = $keywords ? [] : $this->storedValues($settings->generation_domains);
         $topicValues = $workspaceActive ? [] : $this->storedValues($settings->generation_topics);
         $choices = [
             'daily_challenge_domain' => $domainValues,
@@ -49,7 +50,7 @@ final class DailyChallengeGenerationBrief
         $difficulty = $label('daily_challenge_difficulty', $settings->generation_difficulty);
         // Keep legacy guidance for installations that have not activated the new workspace.
         // Test drafts use the same effective controls as the new workspace, even before the first save.
-        if ($workspaceActive) {
+        if ($workspaceActive && ! $keywords) {
             $pool = WorkspaceRules::topics($settings, $rules);
             if (! $pool) throw new \App\Domain\AI\Support\AiFailure('TOPIC_POOL_EMPTY', 422);
             $recent = (int) $rules['cooldown'] > 0
@@ -89,14 +90,17 @@ final class DailyChallengeGenerationBrief
                 $candidate = $pool[($offset + $step) % count($pool)];
                 if (in_array($candidate, $eligible, true)) { $selectedTopic = $candidate; break; }
             }
+        }
+        if ($workspaceActive) {
             $bucket = ($dayIndex * 37) % 100;
             $difficulty = $bucket < $rules['beginner'] ? 'Beginner' : ($bucket < $rules['beginner'] + $rules['intermediate'] ? 'Intermediate' : 'Advanced');
         }
         return [
             'admin_exact_title' => $exactTitle ? trim($exactTitle) : null,
             'admin_title_direction' => trim((string) ($settings->generation_title_hint ?? '')) ?: null,
-            'primary_domain' => $label('daily_challenge_domain', $domain),
-            'primary_topic' => $selectedTopic,
+            'primary_domain' => $keywords ? null : $label('daily_challenge_domain', $domain),
+            'primary_topic' => $keywords ? null : $selectedTopic,
+            'keywords' => $keywords,
             'difficulty' => $difficulty,
             'approach' => $label('daily_challenge_approach', $settings->generation_approach),
             'editorial_notes' => trim((string) ($settings->generation_notes ?? '')) ?: null,

@@ -64,6 +64,33 @@ final class SiteFooterManagementTest extends TestCase
         $this->assertSame('Our community', PmpPublicContent::load()['footer']['description']);
     }
 
+    public function test_missing_public_links_migration_updates_saved_footer_only_once(): void
+    {
+        $footer = PmpPublicContent::defaults()['footer'];
+        $footer['columns'][0]['links'] = [['label' => 'Our company', 'href' => '/about']];
+        $footer['columns'][1]['links'] = [['label' => 'Courses', 'href' => '/learning']];
+        $footer['columns'][2]['links'] = [['label' => 'Community Feed', 'href' => '/community']];
+        $footer['bottom_links'] = [['label' => 'People directory', 'href' => '/members']];
+        $content = ['hero' => ['title' => 'Existing hero'], 'footer_v2' => $footer];
+        $record = HomePageContent::query()->create(['key' => PmpPublicContent::KEY, 'content' => $content]);
+        $revision = $this->version();
+        PmpPublicContent::load(); // Warm the shared cache before migration.
+
+        $migration = require database_path('migrations/2026_12_03_000102_add_missing_public_footer_links.php');
+        $migration->up();
+        $saved = $record->fresh()->content;
+        $this->assertSame($content['hero'], $saved['hero']);
+        $this->assertSame($footer['bottom_links'], $saved['footer_v2']['bottom_links']);
+        $this->assertSame($footer['member_links'], $saved['footer_v2']['member_links']);
+        $this->assertContains('/contact', array_column($saved['footer_v2']['columns'][0]['links'], 'href'));
+        $this->assertContains('/ai-resume-assistant', array_column(PmpPublicContent::load()['footer']['columns'][1]['links'], 'href'));
+        $this->assertNotContains('/members', array_column($saved['footer_v2']['columns'][2]['links'], 'href'));
+        $this->assertSame($revision + 1, $this->version());
+        $migration->up();
+        $this->assertSame($saved, $record->fresh()->content);
+        $this->assertSame($revision + 1, $this->version());
+    }
+
     public function test_footer_rejects_unsafe_routes_and_external_social_urls(): void
     {
         $this->actingAs($this->admin());

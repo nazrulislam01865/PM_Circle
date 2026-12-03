@@ -11,7 +11,7 @@ final class CatalogSettings
         'description' => 'Find project management courses for your role, your goals, and the work you do.',
         'starting_enabled' => true,
         'starting_title' => 'Find Your Starting Point',
-        'starting_description' => 'Answer three questions to get a course recommendation from this catalog.',
+        'starting_description' => 'Get a suggested course based on your goals and available study time.',
         'starting_button' => 'Find my starting point',
         'topics_enabled' => true,
         'search_placeholder' => 'Agile, risk or stakeholder',
@@ -23,7 +23,11 @@ final class CatalogSettings
     public function get(): array
     {
         $stored = DB::table('learning_catalog_settings')->where('id', 1)->value('content');
-        return array_replace(self::DEFAULTS, array_intersect_key(json_decode($stored ?? '{}', true) ?: [], self::DEFAULTS));
+        $settings = array_replace(self::DEFAULTS, array_intersect_key(json_decode($stored ?? '{}', true) ?: [], self::DEFAULTS));
+        if ($settings['starting_description'] === 'Answer three questions to get a course recommendation from this catalog.') {
+            $settings['starting_description'] = self::DEFAULTS['starting_description'];
+        }
+        return $settings;
     }
 
     public function save(array $data): void

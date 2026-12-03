@@ -92,9 +92,12 @@ final class AiRequestController extends Controller
             'CONVERSATION_BUSY' => 'A reply is already being prepared. Please check its status.',
             'SUBJECT_NOT_ACCESSIBLE' => 'This lesson is no longer available to your account. Reload the lesson and check your enrollment.',
             'MESSAGE_REQUIRED', 'MESSAGE_TOO_LONG' => 'Enter a question within the allowed length.',
+            'NO_MATCHING_COURSES' => 'No published courses match your selections. Try changing a filter.',
+            'NARROW_COURSE_SELECTION' => 'Please select a more specific topic or career level.',
+            'INVALID_STARTING_POINT' => 'Please review your course preferences.',
             'NOT_ENTITLED' => 'Your membership does not include this AI feature.',
             'ANSWER_CHANGED' => 'Your saved answer changed. Reopen it before requesting AI review.',
-            'ANSWER_REVIEW_NOT_READY' => 'Evaluate your answer before requesting AI review.',
+            'ANSWER_REVIEW_NOT_READY' => 'Save a nonempty answer before requesting AI evaluation.',
             'CONSENT_REQUIRED' => 'Explicit permission is required before sending content to AI.',
             default => 'This AI operation is unavailable. Please review its eligibility or try again later.',
         };

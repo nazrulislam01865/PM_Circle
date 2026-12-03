@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const catalog = readFileSync('resources/js/pages/learning/Catalog.tsx', 'utf8');
 const publicPage = readFileSync('resources/js/components/learning/PublicCourseCatalog.tsx', 'utf8');
+const startingPoint = readFileSync('resources/js/components/learning/StartingPoint.tsx', 'utf8');
 const css = readFileSync('resources/css/pm-learning-public.css', 'utf8');
 const tokens = readFileSync('resources/css/pm-design-tokens.css', 'utf8');
 const routes = readFileSync('routes/web.php', 'utf8');
@@ -16,16 +17,17 @@ test('public and member Browse courses share the prototype; other member tabs re
     assert.match(catalog, /router\.visit\(`\$\{catalogRoot\}\?tab=courses`\)/);
     assert.match(publicPage, /<PublicLayout siteLayout homePrototype guideLayout homeOfferLabel=/);
     assert.match(publicPage, /<Head title=\{`\$\{settings.title\} \| PMWaypoint`\}/);
-    assert.match(publicPage, /settings.starting_title/);
+    assert.match(publicPage, /<StartingPoint /);
+    assert.match(startingPoint, /settings.starting_title/);
     assert.doesNotMatch(publicPage, /How we develop our courses/);
     assert.doesNotMatch(css, /pm-learn-v3-course-note/);
 });
 
-test('filters, pagination, three-question result, and empty state are functional', () => {
+test('filters, pagination, five-field AI recommendation and empty state are functional', () => {
     assert.match(publicPage, /const PUBLIC_PAGE_SIZE = 5/);
-    assert.match(publicPage, /const startingQuestions = useMemo\(\(\) => \[/);
-    assert.equal((publicPage.match(/prompt: '/g) ?? []).length, 3);
-    for (const token of ['Search courses', 'Career level', 'All courses', 'Sort by', 'Clear filters', 'settings.empty_title', 'See recommendation']) assert.ok(publicPage.includes(token), token);
+    assert.equal((startingPoint.match(/<AdminChoice /g) ?? []).length, 5);
+    assert.match(startingPoint, /Get AI recommendation/);
+    for (const token of ['Search courses', 'Career level', 'All courses', 'Sort by', 'Clear filters', 'settings.empty_title']) assert.ok(publicPage.includes(token), token);
     assert.match(publicPage, /courses\.filter\(course =>/);
     assert.match(publicPage, /setPage\(1\)/);
 });
@@ -35,7 +37,7 @@ test('published courses use existing DB-backed query, public details and safe as
     assert.match(data, /LearningCourse::query\(\)->where\('is_published', true\)/);
     assert.match(publicPage, /demoCourseHref\(slug\)/);
     assert.match(publicPage, /`\/dashboard\/learning\/courses\/\$\{encodeURIComponent\(slug\)\}`/);
-    assert.match(publicPage, /href=\{courseHref\(recommendation\.slug\)\}/);
+    assert.match(startingPoint, /href=\{courseHref\(course\.slug\)\}/);
     assert.match(publicPage, /const fallback = `\/images\/learning\/course-\$\{course\.thumbnail\}\.webp`/);
     assert.match(publicPage, /src=\{course\.coverUrl \|\| fallback\}/);
     assert.match(publicPage, /onError=\{event =>/);
@@ -50,7 +52,7 @@ test('guide typography, layout rail, colors, buttons and focus are centrally sou
     assert.match(css, /width: var\(--pm-v2-container-width\)/);
     assert.match(css, /font-size: var\(--pm-guide-text-body\)/);
     assert.match(css, /@media \(max-width: 33\.75rem\)/);
-    assert.match(publicPage, /className="pm-guide-button"/);
+    assert.match(startingPoint, /className="pm-guide-button"/);
 });
 
 test('prototype uses horizontal controls, four equal-height tiles and bounded responsive grids', () => {

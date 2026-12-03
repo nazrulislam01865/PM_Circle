@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 
 export const importRoot = '/admin/learning/courses/import';
-export type ImportStats = { modules: number; lessons: number; readingSections: number; practiceScenarios: number; takeaways: number; cueCards: number; questions: number; references: number };
+export type ImportStats = { modules: number; lessons: number; readingSections: number; practiceScenarios: number; takeaways: number; cueCards: number; glossary: number; questions: number; references: number };
 export type ImportDraft = { id: number; title: string };
 export type ImportErrors = Record<string, string>;
 
@@ -10,7 +10,7 @@ export function ImportSteps({ step }: { step: number }) {
 }
 
 export function ImportMetrics({ stats }: { stats: ImportStats }) {
-    return <div className="pm-import-metrics">{([['modules','Modules'],['lessons','Lessons'],['readingSections','Reading sections'],['practiceScenarios','Practice scenarios'],['takeaways','Takeaways'],['cueCards','Cue cards'],['questions','Questions'],['references','References']] as const).map(([key,label]) => <div className="pm-import-metric" key={key}><strong>{stats[key]}</strong><span>{label}</span></div>)}</div>;
+    return <div className="pm-import-metrics">{([['modules','Modules'],['lessons','Lessons'],['readingSections','Reading sections'],['practiceScenarios','Practice scenarios'],['takeaways','Takeaways'],['cueCards','Cue cards'],['glossary','Glossary terms'],['questions','Questions'],['references','References']] as const).map(([key,label]) => <div className="pm-import-metric" key={key}><strong>{stats[key]}</strong><span>{label}</span></div>)}</div>;
 }
 
 export function ImportErrorNotice({ errors }: { errors: ImportErrors }) {

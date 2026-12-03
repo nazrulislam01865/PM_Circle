@@ -81,9 +81,9 @@ test('dictation starts directly, appends editable text, and accepts final result
     h.unmount(); assert.equal(next.aborted, true);
 });
 
-test('dictation supports 6000 characters and safely handles errors and cancellation', () => {
+test('dictation preserves long answers and safely handles errors and cancellation', () => {
     const h = harness(); h.render().start(); let mic = h.current(); mic.onstart(); mic.onresult(result('x'.repeat(7000)));
-    assert.equal(h.text().length, 6000); mic.onerror({ error: 'network' });
+    assert.equal(h.text(), 'Existing answer ' + 'x'.repeat(7000)); mic.onerror({ error: 'network' });
     assert.match(h.render().error, /could not connect/); assert.equal(h.render().state, 'idle');
     h.render().replaceTranscript('New draft'); h.render().start(); mic = h.current();
     h.render().stop(); assert.equal(mic.aborted, true); assert.equal(h.render().state, 'idle');
@@ -98,9 +98,9 @@ test('unsupported and insecure browsers retain typing fallback', () => {
 
 test('practice actions are adjacent and routine instructional copy is removed', () => {
     const practice = read('resources/js/pages/interview/Practice.tsx');
-    const actions = practice.match(/<div className="pm-if-answer-actions">([\s\S]*?)<\/div>/)?.[1] ?? '';
+    const actions = practice.match(/<div className="pm-if-answer-actions">([\s\S]*?)<span className="pm-if-note pm-if-dictation-status"/)?.[1] ?? '';
     assert.equal((actions.match(/<button\b/g) ?? []).length, 2);
-    assert.ok(actions.indexOf('Start dictation') < actions.indexOf('Evaluate answer'));
+    assert.ok(actions.indexOf('Start dictation') < actions.indexOf('Evaluate with AI'));
     assert.match(actions, /onClick=\{\(\) => void save\(\)\}/);
     assert.doesNotMatch(practice, /Evaluate your answer to continue|Return to interview setup/);
     assert.match(practice, /speech.error && <p role="alert"/);

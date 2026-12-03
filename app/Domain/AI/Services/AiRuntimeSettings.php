@@ -10,6 +10,7 @@ final class AiRuntimeSettings
 {
     public const SLOTS = [
         'api_key' => ['name' => 'OpenAI Primary', 'provider' => 'openai', 'pool' => 'Interactive / OpenAI trends'],
+        'editorial_image_api_key' => ['name' => 'Editorial image generation', 'provider' => 'openai', 'pool' => 'Daily Challenge / Career Trends covers'],
         'daily_challenge_api_key' => ['name' => 'Daily Challenge', 'provider' => 'openai', 'pool' => 'Editorial'],
         'anthropic_api_key' => ['name' => 'Anthropic Primary', 'provider' => 'anthropic', 'pool' => 'Approved fallback'],
         'gemini_api_key' => ['name' => 'Gemini Primary', 'provider' => 'gemini', 'pool' => 'Career Trends'],
@@ -44,6 +45,7 @@ final class AiRuntimeSettings
             return $row->enabled && $row->provider_status === 'Active' ? ($this->resolvedSecrets[$slot] ??= Crypt::decryptString($row->secret_encrypted)) : null;
         }
         if ($slot === 'anthropic_api_key' && ! DB::table('ai_workspace_providers')->where('adapter', 'anthropic')->where('is_default', true)->where('status', 'Active')->exists()) return null;
+        if ($slot === 'editorial_image_api_key' && ! DB::table('ai_workspace_providers')->where('adapter', 'openai')->where('is_default', true)->where('status', 'Active')->exists()) return null;
         $key = config('pm-ai.'.$slot);
         return is_string($key) && $key !== '' ? $key : null;
     }
@@ -120,7 +122,7 @@ final class AiRuntimeSettings
     public function allowedModels(): array
     {
         $this->registeredModels ??= DB::table('ai_workspace_models')->where('enabled', true)->whereIn('capability', ['Text generation', 'Vision'])->pluck('code')->all();
-        return array_values(array_unique([...config('pm-ai.allowed_models', []), ...array_filter([config('pm-ai.resume_extract_model'), config('pm-ai.gemini_trend_model')]), ...$this->registeredModels]));
+        return array_values(array_diff(array_unique([...config('pm-ai.allowed_models', []), ...array_filter([config('pm-ai.resume_extract_model'), config('pm-ai.gemini_trend_model')]), ...$this->registeredModels]), [config('pm-ai.daily_cover_model')]));
     }
 
     public function forget(): void

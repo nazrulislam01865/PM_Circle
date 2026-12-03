@@ -13,7 +13,7 @@ type Props = {
 };
 const fmt = (n?: number) => n === undefined ? '—' : Number(n).toLocaleString();
 const date = (s?: string | null) => s ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Dhaka' }).format(new Date(s.replace(' ', 'T') + (/Z$|[+-]\d\d:\d\d$/.test(s) ? '' : 'Z'))) : '—';
-const labels: Record<string, string> = {interview_answer_review: 'Interview Preparation — AI answer review', pmp_explain: 'PMP question explanations', pmp_followup: 'PMP follow-up questions', resume_analyze: 'AI Resume Assistant — analysis', resume_rewrite: 'AI Resume Assistant — rewrite', daily_challenge_review: 'Daily Challenge feedback', scenario_review: 'Scenario review', scenario_comment_review: 'Scenario comment review', ask_ai: 'Ask AI', lesson_ai_assistant: 'Course AI Assistant'};
+const labels: Record<string, string> = {course_starting_point: 'Find Your Starting Point', interview_answer_review: 'Interview Preparation — AI answer review', pmp_explain: 'PMP question explanations', pmp_followup: 'PMP follow-up questions', resume_analyze: 'AI Resume Assistant — analysis', resume_rewrite: 'AI Resume Assistant — rewrite', daily_challenge_review: 'Daily Challenge feedback', scenario_review: 'Scenario review', scenario_comment_review: 'Scenario comment review', ask_ai: 'Ask AI', lesson_ai_assistant: 'Course AI Assistant'};
 export default function PlanUsage({ plan, access, creditUsage, usage, periodStart, periodEnd, credits, examAttempts, interviewSessions, interviewEnabled }: Props) {
     const [refreshing, setRefreshing] = useState(false);
     const [refreshError, setRefreshError] = useState(false);

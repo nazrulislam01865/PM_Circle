@@ -44,7 +44,7 @@ export function VersionedAiPrompt({ feature }: { feature: 'interview_answer_revi
     };
     const error = (key: string) => errors[key] && <small role="alert" className="pm-admin-error">{errors[key]}</small>;
     return <section className="pm-admin-panel">
-        {!lesson && !career && <div className="pm-interview-admin-title"><div><h2>AI answer review</h2><p>Configure the provider, model, credential assignment, availability and credit tariff in the existing AI Workspace. Local practice scores remain deterministic.</p></div><Link className="pm-admin-button" href="/admin/ai/workspace/features"><Settings2 size={17}/> AI Workspace</Link></div>}
+        {!lesson && !career && <div className="pm-interview-admin-title"><div><h2>AI answer review</h2><p>Configure the provider, model, credential assignment, availability and credit tariff in the existing AI Workspace. Scores and personalized feedback come from the configured AI provider.</p></div><Link className="pm-admin-button" href="/admin/ai/workspace/features"><Settings2 size={17}/> AI Workspace</Link></div>}
         <div className="pm-interview-admin-title"><div><h3>{lesson ? 'Lesson assistant instructions' : career ? 'Response instructions' : 'Review instructions'}</h3><p>Publish a new prompt version without changing the AI route, credit tariff or safety rules.</p></div><button type="button" className="pm-admin-button" disabled={busy} onClick={() => void load()}>{prompt ? 'Reload active prompt' : lesson ? 'Edit lesson prompt' : career ? 'Edit instructions' : 'Edit review prompt'}</button></div>
         {prompt && <form noValidate onSubmit={save} className="pm-interview-config">
             <p className="pm-interview-admin-muted">Active version: {prompt.version}</p>

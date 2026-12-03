@@ -27,7 +27,7 @@ final class CourseWorkbookTemplate
                 }
                 $last = max(2, count($options) + 1);
                 $sheet = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:B'.$last.'"/><sheetData>'.$rows.'</sheetData></worksheet>';
-                // The hidden lookup is sheet 14 in the bundled 13-authoring-sheet template.
+                // The hidden lookup is sheet 14; the optional Glossary sheet is appended after it.
                 $workbook = $zip->getFromName('xl/workbook.xml');
                 $updated = preg_replace_callback('~(<definedName name="TakeawayTypes">)[^<]*(</definedName>)~', static fn ($m) => $m[1]."'_TakeawayTypes'!".'$A$2:$A$'.$last.$m[2], (string) $workbook, 1, $count);
                 if ($count !== 1 || $zip->locateName('xl/worksheets/sheet14.xml') === false || ! $zip->addFromString('xl/worksheets/sheet14.xml', $sheet) || ! $zip->addFromString('xl/workbook.xml', $updated)) {

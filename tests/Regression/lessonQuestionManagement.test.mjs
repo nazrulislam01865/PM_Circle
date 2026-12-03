@@ -9,6 +9,7 @@ const lesson = read('resources/js/pages/learning/Lesson.tsx');
 const editor = read('resources/js/pages/admin/LearningCourseEditor.tsx');
 const content = read('resources/js/components/admin/learning/LessonContentManager.tsx');
 const catalog = read('resources/js/components/learning/PublicCourseCatalog.tsx');
+const startingPoint = read('resources/js/components/learning/StartingPoint.tsx');
 const settings = read('app/Services/Learning/CatalogSettings.php');
 test('lesson assignments are explicit and shared topic questions retain their original scope',()=>{
     assert.match(controller,/orWhere\('lesson_uid', \$lesson\['uid'\]\)/);
@@ -39,7 +40,7 @@ test('scenario video uses a shared native player and timed attempts snapshot sce
 test('catalog controls all reach the actual shared catalog and are administrator gated',()=>{
     for(const key of ['title','description','starting_enabled','starting_title','starting_description','starting_button','topics_enabled','search_placeholder','detail_button','empty_title','empty_description']) {
         assert.ok(settings.includes(`'${key}'`),key);
-        assert.ok(catalog.includes(`settings.${key}`),key);
+        assert.ok((catalog + startingPoint).includes(`settings.${key}`),key);
     }
     assert.match(read('app/Http/Controllers/Admin/LearningCatalogSettingsController.php'),/abort_unless\(\$request->user\(\)\?->is_admin, 403\)/);
     assert.match(read('resources/js/layouts/admin/AdminLayout.tsx'),/Browse Courses control/);

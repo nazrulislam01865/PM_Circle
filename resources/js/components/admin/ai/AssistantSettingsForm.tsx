@@ -12,7 +12,7 @@ const labels: Record<string, { title: string; description: string }> = {
     resume_analyze: { title: 'Resume analysis', description: 'Review resume quality and suggest improvements.' },
     resume_rewrite: { title: 'Writing suggestions', description: 'Improve profile and resume content.' },
     resume_extract: { title: 'Resume extraction', description: 'Extract information from uploaded resumes with user consent.' },
-    interview_answer_review: { title: 'Answer review', description: 'Provide AI feedback without changing practice scores.' },
+    interview_answer_review: { title: 'Answer review', description: 'Evaluate answers with AI and provide context-specific scores and suggestions.' },
 };
 const initialDraft = (operations: Operation[]): Record<string, Draft> => Object.fromEntries(operations.map(op => [op.code, {model: op.model, credential: op.primary_credential_id, enabled: op.configured_enabled ?? op.enabled}]));
 const defaultKey = '__default';

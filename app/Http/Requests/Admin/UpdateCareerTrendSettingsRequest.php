@@ -23,6 +23,13 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'automation_enabled' => ['sometimes', 'boolean'],
+            'cover_enabled' => ['sometimes', 'boolean'],
+            'cover_prompt' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'keywords' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'template_tone' => ['sometimes', 'required', 'string', 'max:1000'],
+            'template_summary' => ['sometimes', 'required', 'string', 'max:1000'],
+            'template_body' => ['sometimes', 'required', 'string', 'max:2000'],
             'ai_provider' => ['required', Rule::in(array_keys(TrendAiConnection::PROVIDERS))],
             'publish_time' => ['required', 'date_format:H:i'],
             'title_pattern' => ['required', 'string', 'max:160'],

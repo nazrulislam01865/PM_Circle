@@ -26,6 +26,7 @@ final class CourseWorkbookMapper
         'Practice_Examples' => ['answer','kind','difficulty','question_type','scenario_text','scenario_video_url','option_a','option_b','option_c','option_d','correct_option','correct_feedback','incorrect_feedback','option_a_explanation','option_b_explanation','option_c_explanation','option_d_explanation'],
     ];
     public const OPTIONAL = [
+        'Glossary' => ['lesson_id','term_order','term','meaning'],
         'Course_FAQ' => ['course_id','item_order','question','answer'],
         'Practice_Examples' => ['course_id','item_order','question'],
         'Practice_Scenarios' => ['lesson_id','practice_scenario_question','sample_answer'],
@@ -64,7 +65,7 @@ final class CourseWorkbookMapper
         $moduleGroups = $this->group($data['Modules'], 'Modules', 'course_id', 'module_order', $courses);
         $lessonGroups = $this->group($data['Lessons'], 'Lessons', 'module_id', 'lesson_order', $modules);
         $groups = [];
-        foreach (['Reading'=>'section_order','Takeaways'=>'takeaway_order','Cue_Cards'=>'card_order','Knowledge_Check'=>'question_order','References'=>'reference_order','Resources'=>'resource_order'] as $sheet=>$order) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'lesson_id', $order, $lessons);
+        foreach (['Reading'=>'section_order','Takeaways'=>'takeaway_order','Cue_Cards'=>'card_order','Glossary'=>'term_order','Knowledge_Check'=>'question_order','References'=>'reference_order','Resources'=>'resource_order'] as $sheet=>$order) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'lesson_id', $order, $lessons);
         foreach (['Course_FAQ', 'Practice_Examples'] as $sheet) $groups[$sheet] = $this->group($data[$sheet], $sheet, 'course_id', 'item_order', $courses);
         $scenarios = [];
         foreach ($data['Practice_Scenarios'] as $line => $row) {
@@ -125,6 +126,16 @@ final class CourseWorkbookMapper
                             if (! $key || isset($lesson[$key]) || $row['takeaway_text'] === '') $this->fail('Takeaways', $row['_row'], 'Use each supported category once per lesson, with text.');
                             $lesson[$key] = $row['takeaway_text'];
                             $lesson['takeaway_order'][] = $key;
+                        }
+                    }
+                    $glossaryRows = $groups['Glossary'][$lid] ?? [];
+                    if (count($glossaryRows) > 60) $this->fail('Glossary', end($glossaryRows)['_row'], 'Use at most 60 glossary entries per lesson.');
+                    if ($glossaryRows) {
+                        $lesson['glossary'] = [];
+                        foreach ($glossaryRows as $row) {
+                            if (trim($row['term']) === '' || trim($row['meaning']) === '') $this->fail('Glossary', $row['_row'], 'Provide both term and meaning.');
+                            if (mb_strlen($row['term']) > 200 || mb_strlen($row['meaning']) > 10000) $this->fail('Glossary', $row['_row'], 'Term must not exceed 200 characters and meaning must not exceed 10,000 characters.');
+                            $lesson['glossary'][] = ['term' => $row['term'], 'meaning' => $row['meaning']];
                         }
                     }
                     foreach ($groups['Cue_Cards'][$lid] ?? [] as $row) $lesson['cue_cards'][] = ['question'=>$row['question'],'answer'=>$row['answer']];

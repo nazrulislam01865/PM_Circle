@@ -10,10 +10,10 @@ test('custom mix quotas always sum to the requested question count', () => {
 });
 
 test('custom role profiles and private answer guidance use the same server snapshot', () => {
-    const result = JSON.parse(execFileSync('php', ['-r', `require 'app/Domain/Interview/PracticeSettings.php'; require 'app/Domain/Interview/PracticeRubric.php'; $s=App\\Domain\\Interview\\PracticeSettings::defaults(); $s['role_profiles']=[['role'=>'Lead','profession'=>'Delivery','focus'=>['capacity']]]; $q=['text'=>'How would you manage capacity?','type'=>'General','answer_guidance'=>'Discuss resource availability.']; echo json_encode([App\\Domain\\Interview\\PracticeSettings::roleProfiles($s,['Lead'=>'Lead','Scrum Master'=>'Scrum Master']),App\\Domain\\Interview\\PracticeSettings::publicQuestions([$q]),App\\Domain\\Interview\\PracticeRubric::evaluate('I would review capacity.',$q)]);`], { encoding: 'utf8' }));
+    const result = JSON.parse(execFileSync('php', ['-r', `require 'app/Domain/Interview/PracticeSettings.php'; $s=App\\Domain\\Interview\\PracticeSettings::defaults(); $s['role_profiles']=[['role'=>'Lead','profession'=>'Delivery','focus'=>['capacity']]]; $q=['text'=>'How would you manage capacity?','type'=>'General','answer_guidance'=>'Discuss resource availability.']; echo json_encode([App\\Domain\\Interview\\PracticeSettings::roleProfiles($s,['Lead'=>'Lead','Scrum Master'=>'Scrum Master']),App\\Domain\\Interview\\PracticeSettings::publicQuestions([$q])]);`], { encoding: 'utf8' }));
     assert.equal(result[0][0].profession, 'Delivery'); assert.deepEqual(result[0][0].focus, ['capacity']);
     assert.equal(result[0][1].profession, 'Scrum Master'); assert.equal(result[1][0].answer_guidance, undefined);
-    assert.equal(result[2].suggested_answer, 'Discuss resource availability.');
+    assert.match(read('app/Domain/Interview/InterviewAiReview.php'), /reference_guidance/);
 });
 
 test('admin configuration is used by member start, preview and AI coaching without a separate catalog', () => {

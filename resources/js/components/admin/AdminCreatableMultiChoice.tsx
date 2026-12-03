@@ -20,18 +20,19 @@ export function AdminCreatableMultiChoice({ id, label, options, value, onChange,
     const add = (item: string) => {
         if (value.length >= maxSelections || selectedNames.has(normalized(item)) || selectedNames.has(normalized(names.get(item) ?? item))) return;
         onChange([...value, item]); setQuery(''); setOpen(true);
+        document.getElementById(id)?.focus();
     };
     return <div className="pm-admin-field pm-admin-multi-choice pm-admin-creatable" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
         <label htmlFor={id}>{label}</label>
         <div className="pm-admin-creatable-wrap">
+            {value.length > 0 && <div className="pm-admin-multi-tags">{value.map(item => <span className="pm-admin-multi-tag" key={item}>{names.get(item) ?? item}<button type="button" aria-label={`Remove ${names.get(item) ?? item}`} onClick={() => onChange(value.filter(entry => entry !== item))}><X size={14}/></button></span>)}</div>}
             <div className="pm-admin-multi-inline-control pm-admin-creatable-control">
-                <div className="pm-admin-multi-tags">{value.map(item => <span className="pm-admin-multi-tag" key={item}>{names.get(item) ?? item}<button type="button" aria-label={`Remove ${names.get(item) ?? item}`} onClick={() => onChange(value.filter(entry => entry !== item))}><X size={14}/></button></span>)}
-                    <input id={id} value={query} maxLength={160} placeholder="Type to search or add" autoComplete="off" aria-expanded={open} aria-controls={`${id}-options`} aria-invalid={!!error || undefined} onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setOpen(true); }} onKeyDown={event => {
+                <input id={id} value={query} maxLength={160} placeholder="Type to search or add" autoComplete="off" aria-expanded={open} aria-controls={`${id}-options`} aria-invalid={!!error || undefined} onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setOpen(true); }} onKeyDown={event => {
                         if (event.key === 'Enter') { event.preventDefault(); if (canAdd) add(exact?.value ?? query.trim()); }
                         if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
                         if (event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); requestAnimationFrame(() => document.getElementById(`${id}-options`)?.querySelector('button')?.focus()); }
                     }}/>
-                </div><button type="button" className="pm-admin-choice-trigger" aria-label={`Show ${label} choices`} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={17}/></button>
+                <button type="button" className="pm-admin-choice-trigger" aria-label={`Show ${label} choices`} aria-expanded={open} onClick={() => setOpen(!open)}><ChevronDown size={17}/></button>
             </div>
             {open && <div id={`${id}-options`} className="pm-admin-creatable-options" role="group" aria-label={`${label} suggestions`}>
                 {canAdd && !exact && <button type="button" onClick={() => add(query.trim())}>Add “{query.trim()}”</button>}

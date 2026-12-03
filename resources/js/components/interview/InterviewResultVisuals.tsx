@@ -3,10 +3,10 @@ import { InterviewProgress } from './InterviewShared';
 import { dateLabel, type InterviewAnswer, type InterviewHistory, type Evaluation } from './types';
 
 const categoryFields = [
-    { label: 'PM Knowledge & Concepts', value: (evaluation: Evaluation) => evaluation.pm_knowledge },
-    { label: 'Communication & Clarity', value: (evaluation: Evaluation) => (evaluation.communication + evaluation.clarity) / 2 },
-    { label: 'Leadership & Management', value: (evaluation: Evaluation) => evaluation.leadership },
-    { label: 'Problem Solving', value: (evaluation: Evaluation) => evaluation.problem_solving },
+    { label: 'Relevance', value: (evaluation: Evaluation) => evaluation.criteria.relevance.points },
+    { label: 'Accuracy', value: (evaluation: Evaluation) => evaluation.criteria.accuracy.points },
+    { label: 'Reasoning', value: (evaluation: Evaluation) => evaluation.criteria.reasoning.points },
+    { label: 'Communication', value: (evaluation: Evaluation) => evaluation.criteria.communication.points },
 ];
 
 /** Scores are displayed only if a previous evaluation really provided them. */

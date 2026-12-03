@@ -16,6 +16,9 @@ final class AiSubjectContext
     public function resolve(User $user, string $feature, array $subject, ?string $message = null,
         bool $consent = false, bool $includeResumeText = true, array $lessonLimits = []): array
     {
+        if ($feature === CourseStartingPoint::FEATURE) {
+            return app(CourseStartingPoint::class)->resolve($subject);
+        }
         if (in_array($feature, ['pmp_explain', 'pmp_followup'], true)) {
             if ($feature === 'pmp_followup' && mb_strlen(trim((string) $message)) < 2) {
                 throw new AiFailure('MESSAGE_REQUIRED', 422);

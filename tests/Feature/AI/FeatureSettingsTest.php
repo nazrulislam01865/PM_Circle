@@ -206,7 +206,7 @@ final class FeatureSettingsTest extends TestCase
         $results = [
             'resume_analyze' => ['strengths' => ['Clear experience'], 'improvements' => ['Add detail'], 'role_alignment' => 'Relevant', 'disclaimer' => 'Educational'],
             'resume_rewrite' => ['suggested_text' => 'Coordinated project risk reviews.', 'reason' => 'Concise wording'],
-            'interview_answer_review' => ['summary' => 'Clear approach', 'strengths' => ['Risk owner'], 'improvements' => ['Add outcome'], 'suggested_answer' => 'Track risk mitigation.'],
+            'interview_answer_review' => ['has_substantive_answer' => true, 'summary' => 'Clear approach', 'strengths' => ['Risk owner'], 'improvements' => ['Add outcome'], 'suggested_answer' => 'Track risk mitigation.', 'criteria' => array_fill_keys(['relevance', 'accuracy', 'reasoning', 'communication'], ['points' => 7, 'evidence' => 'Identifies a risk owner.'])],
         ];
         $payload = [];
         Http::fake(function ($request) use (&$payload) {

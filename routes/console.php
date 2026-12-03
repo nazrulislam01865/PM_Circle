@@ -110,11 +110,12 @@ Artisan::command('ai:publish-approved', function (): void {
         return;
     }
     $policy = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class);
-    if (! $policy->get()->enabled || ! $policy->isReady()) return;
+    $settings = $policy->get();
+    if (! $settings->enabled || ! $policy->isReady()) return;
     $drafts = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')
         ->where('feature', 'scenario_generate')->where('status', 'approved')
         ->where('slot_key', 'daily-scenario:'.now('Asia/Dhaka')->toDateString())
-        ->where('publication_at', '<=', now())->when(config('pm-ai.daily_cover_enabled'), fn ($q) => $q->where('cover_status', 'ready'))->orderBy('id')->limit(30)->get();
+        ->where('publication_at', '<=', now())->when(\App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'], fn ($q) => $q->where('cover_status', 'ready'))->orderBy('id')->limit(30)->get();
     $service = app(\App\Domain\AI\Services\AiEditorialService::class);
     foreach ($drafts as $draft) {
         $approver = \App\Models\User::find($draft->reviewed_by);
@@ -126,8 +127,11 @@ Artisan::command('ai:publish-approved', function (): void {
 
 
 Artisan::command('daily-challenge:prepare-covers', function (): void {
-    if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled') || ! config('pm-ai.daily_cover_enabled') || ! app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get()->enabled) return;
+    if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return;
+    $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
+    if (! $settings->enabled || ! \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled']) return;
     \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')->where('cover_status', 'running')->where('updated_at', '<', now()->subMinutes(5))->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
+    if (! app(\App\Domain\AI\Services\EditorialImageConnection::class)->ready()) return;
     $ids = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')
         ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->whereNotNull('payload_encrypted')->whereNull('cover_status')
         ->where(fn ($q) => $q->whereIn('slot_key', ['daily-scenario:'.now('Asia/Dhaka')->toDateString(), 'daily-scenario:'.now('Asia/Dhaka')->addDay()->toDateString()])->orWhere(fn ($q) => $q->where('archive_recovery', true)->where('slot_key', 'like', 'daily-scenario:%')))
@@ -135,13 +139,15 @@ Artisan::command('daily-challenge:prepare-covers', function (): void {
     foreach ($ids as $id) \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch((int) $id)->onQueue(config('pm-ai.editorial_queue'));
 })->purpose('Queue one metered cover per eligible daily draft');
 
-Artisan::command('daily-challenge:retry-cover {draft}', function (): void {
+Artisan::command('daily-challenge:retry-cover {draft} {--trend : Retry a Career Trends cover instead}', function (): void {
+    if (! app(\App\Domain\AI\Services\EditorialImageConnection::class)->ready()) { $this->error('Configure the editorial image connection and pricing first.'); return; }
     $id = (int) $this->argument('draft');
-    $changed = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->where('slot_key', 'like', 'daily-scenario:%')
+    $feature = $this->option('trend') ? 'trend_draft' : 'scenario_generate';
+    $changed = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', $feature)->when($feature === 'scenario_generate', fn ($q) => $q->where('slot_key', 'like', 'daily-scenario:%'))
         ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->where('cover_status', 'failed')->update(['cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null, 'updated_at' => now()]);
     if (! $changed) { $this->error('Only confirmed failed, unpublished covers may be retried. Reconcile unknown outcomes first.'); return; }
-    \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch($id)->onQueue(config('pm-ai.editorial_queue'));
-})->purpose('Explicitly retry a confirmed failed daily cover');
+    \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch($id, $feature)->onQueue(config('pm-ai.editorial_queue'));
+})->purpose('Explicitly retry a confirmed failed editorial cover');
 
 Artisan::command('daily-challenge:publish', function (): void {
     $policy = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class);
@@ -203,13 +209,14 @@ if (config('pm-ai.enabled')) {
 }
 Schedule::command('daily-challenge:expire')->everyMinute()->withoutOverlapping();
 if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
+    Schedule::command('ai:prepare-trends')->everyFifteenMinutes()->withoutOverlapping();
     Schedule::command('ai:prepare-scenarios')->everyMinute()->when(function () {
         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
         $clock = now('Asia/Dhaka')->format('H:i');
         if (! $settings->generate_time) return (int) substr($clock, 3) % 15 === 0;
         return $clock === $settings->generate_time || $clock === $settings->publish_time || (int) substr($clock, 3) % 15 === 0;
     })->withoutOverlapping();
-    if (config('pm-ai.daily_cover_enabled')) Schedule::command('daily-challenge:prepare-covers')->everyMinute()->withoutOverlapping();
+    Schedule::command('daily-challenge:prepare-covers')->everyMinute()->withoutOverlapping();
     Schedule::command('daily-challenge:publish')->everyMinute()->when(function () {
         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
         return $settings->generate_time || (int) now('Asia/Dhaka')->format('i') % 5 === 0;

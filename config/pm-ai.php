@@ -22,6 +22,7 @@ return [
     'resume_extract_max_output_tokens' => min(10000, max(2000, (int) env('PM_AI_RESUME_EXTRACT_MAX_OUTPUT_TOKENS', 6000))),
     'daily_challenge_reasoning_effort' => 'minimal',
     // Separate image capability, enabled only after approving image pricing and API access.
+    'editorial_image_api_key' => env('OPENAI_EDITORIAL_IMAGE_API_KEY'),
     'daily_cover_enabled' => (bool) env('PM_AI_DAILY_COVER_ENABLED', false),
     'daily_cover_model' => 'gpt-image-2.5-flare',
     'daily_cover_budget_hold_usd' => (float) env('PM_AI_DAILY_COVER_BUDGET_HOLD_USD', 0.30),

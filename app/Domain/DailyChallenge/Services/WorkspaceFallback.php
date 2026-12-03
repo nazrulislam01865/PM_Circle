@@ -18,7 +18,7 @@ final class WorkspaceFallback
         return DB::transaction(function () use ($date, $admissionFailed): bool {
             $settings = DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->firstOrFail();
             $rules = WorkspaceRules::get($settings);
-            if (! $settings->enabled || $rules['fallback'] !== 'backup' || ! WorkspaceRules::eligibleDay($settings, $date)
+            if (! $settings->enabled || $rules['fallback'] !== 'backup' || trim((string) $rules['keywords']) !== '' || ! WorkspaceRules::eligibleDay($settings, $date)
                 || $date !== now('Asia/Dhaka')->toDateString() || DB::table('scenarios')->where('daily_slot', $date)->exists()) return false;
             $slot = 'daily-scenario:'.$date;
             $drafts = DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate');

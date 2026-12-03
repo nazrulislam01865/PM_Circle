@@ -154,6 +154,8 @@
 .pm-lesson-takeaway-topic { display:grid; gap:var(--s1); min-width:0; }
 .pm-lesson-takeaway-type { color:var(--pm-guide-ink); font-size:var(--pm-guide-text-meta); font-weight:var(--pm-guide-weight-control); }
 .pm-lesson-takeaway-table tbody tr:last-child > * { border-bottom:0; }
+.pm-lesson-glossary-table th:first-child { width:32%; }
+.pm-lesson-glossary-table td { white-space:pre-line; }
 /* The rotor uses an overlapping grid: both faces contribute to the same size.
    Review actions sit outside the card, just as in the approved prototype. */
 .pm-lesson-cue-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--pm-guide-card-gap); align-items:start; }
@@ -421,8 +423,37 @@
 .pm-rich-content-box :is(.pm-lesson-reading-heading,.pm-reading-subheading){color:inherit}
 .pm-rich-content-box :is(p,h3,h4,ul,ol)+:is(p,h3,h4,ul,ol){margin-top:var(--s2)}
 
-.pm-course-all-notes-sheet{max-height:100dvh;width:min(100%,30rem);max-width:100%;border-radius:0;overflow-y:auto}
-.pm-course-all-notes{display:grid;gap:var(--pm-guide-card-gap);min-width:0}
+/* Course-wide notes use the shared centered dialog, with a stationary header. */
+.pm-course-all-notes-dialog[data-slot="dialog-content"] {
+    display:flex; flex-direction:column; gap:0; padding:0;
+    width:min(42rem,calc(100% - 2 * var(--s3))); max-width:none;
+    max-height:min(80dvh,calc(100dvh - 2 * var(--s3))); overflow:hidden;
+    border:1px solid var(--pm-guide-line); border-radius:var(--radius-card);
+    background:var(--pm-guide-white); box-shadow:var(--pm-guide-dialog-shadow);
+}
+.pm-course-all-notes-header {
+    flex:none; display:grid; gap:var(--s1); padding:var(--s4);
+    padding-inline-end:calc(var(--s4) + var(--pm-guide-button-height) + var(--s2));
+    border-bottom:1px solid var(--pm-guide-line);
+}
+.pm-course-all-notes-header [data-slot="dialog-title"] {
+    color:var(--pm-guide-ink); font:var(--bold) var(--pm-guide-text-dialog-title)/var(--pm-guide-line-h2) var(--pm-guide-font);
+    outline:none;
+}
+.pm-course-all-notes-header [data-slot="dialog-description"] { color:var(--pm-guide-muted); font-size:var(--pm-guide-text-meta); }
+.pm-course-all-notes-close { display:grid; place-items:center; min-width:var(--pm-guide-button-height); min-height:var(--pm-guide-button-height); }
+.pm-course-all-notes { display:grid; align-content:start; gap:var(--s3); min-width:0; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:var(--s4); }
+.pm-course-all-notes .pm-lesson-notes-group { gap:var(--s3); padding:var(--s3); border:1px solid var(--pm-guide-line); border-radius:var(--radius-card); }
+.pm-course-all-notes .pm-lesson-note-item { gap:var(--s2); padding:var(--s3); background:var(--pm-guide-soft); border:0; border-radius:var(--radius-control); }
+.pm-course-all-notes .pm-lesson-note-label { color:var(--pm-guide-muted); font:var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); }
+.pm-course-all-notes .pm-lesson-note-item blockquote { border-radius:0 var(--radius-control) var(--radius-control) 0; background:var(--pm-guide-white); }
+.pm-course-all-notes .pm-lesson-note-item blockquote.is-highlight { background:var(--pm-guide-amber-bg); border-inline-start-color:var(--pm-guide-amber); color:var(--pm-guide-ink); }
+.pm-course-all-notes-state { display:grid; justify-items:center; gap:var(--s3); text-align:center; padding:var(--s6) var(--s3); }
+.pm-course-all-notes-state > svg { color:var(--pm-guide-blue); }
+@media (max-width:30rem) {
+    .pm-course-all-notes-dialog[data-slot="dialog-content"] { max-height:calc(100dvh - 2 * var(--s3)); }
+    .pm-course-all-notes { padding:var(--s3); }
+}
 .pm-course-all-note-copy{white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* Course actions and full rating editor in the compact lesson rail. */

@@ -1,0 +1,21 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const read = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+// Standalone schema/score tests use PHP, with an iconv fallback for mb_strlen only in this dependency-free test harness.
+const testCode = `if (!function_exists('mb_strlen')) { function mb_strlen($s) { return iconv_strlen($s, 'UTF-8'); } }
+require 'app/Domain/AI/Support/AiFailure.php'; require 'app/Domain/Interview/InterviewAiReview.php'; require 'app/Domain/AI/Services/AiFeatureCatalog.php';
+$c=new App\\Domain\\AI\\Services\\AiFeatureCatalog; $code='interview_answer_review';
+$r=['summary'=>'A direct risk response.','strengths'=>[],'improvements'=>['Name the risk owner.'],'suggested_answer'=>'Explain mitigation.','criteria'=>array_fill_keys(['relevance','accuracy','reasoning','communication'],['points'=>0,'evidence'=>'No supporting details.'])];
+$r['criteria']['relevance']['points']=8; $r['criteria']['accuracy']['points']=7; $r['criteria']['reasoning']['points']=6; $r['criteria']['communication']['points']=8;
+$results=['score'=>$c->validate($code,$r,null,2)['score'],'v1'=>array_keys($c->schema($code,1)['properties']),'v2'=>array_keys($c->schema($code,2)['properties'])];
+foreach (['negative','too_high','fraction','missing','fake_score','empty_evidence','too_long','empty_improvements'] as $kind) { $bad=$r; switch($kind){case 'negative':$bad['criteria']['accuracy']['points']=-1;break;case 'too_high':$bad['criteria']['accuracy']['points']=11;break;case 'fraction':$bad['criteria']['accuracy']['points']=7.5;break;case 'missing':unset($bad['criteria']['reasoning']);break;case 'fake_score':$bad['score']=10;break;case 'empty_evidence':$bad['criteria']['accuracy']['evidence']=' ';break;case 'too_long':$bad['criteria']['accuracy']['evidence']=str_repeat('a',601);break;case 'empty_improvements':$bad['improvements']=[];break;} try{$c->validate($code,$bad,null,2);$results[$kind]='accepted';}catch(App\\Domain\\AI\\Support\\AiFailure $e){$results[$kind]=$e->safeCode;} }
+foreach ([0,10] as $points){$r['criteria']=array_fill_keys(array_keys($r['criteria']),['points'=>$points,'evidence'=>'Evidence']);$results['boundary'.$points]=$c->validate($code,$r,null,2)['score'];} echo json_encode($results);`;
+const actual = JSON.parse(execFileSync('php',['-r',testCode],{encoding:'utf8'}));
+test('AI criterion scores are weighted, bounded and validated independently', () => {assert.equal(actual.score,7.2);assert.equal(actual.boundary0,0);assert.equal(actual.boundary10,10);});
+for (const key of ['negative','too_high','fraction','missing','fake_score','empty_evidence','too_long','empty_improvements']) test(`rejects ${key}`,()=>assert.equal(actual[key],'INVALID_AI_RESPONSE'));
+test('legacy in-flight AI reviews use their original schema',()=>{assert.ok(!actual.v1.includes('criteria'));assert.ok(actual.v2.includes('criteria'));});
+test('score settlement is atomic with the shared credit charge',()=>{const exec=read('app/Domain/AI/Services/AiExecutionService.php');assert.ok(exec.indexOf('->persistEvaluation(')<exec.indexOf('$this->credits->finish($row->user_id, $id, $charge)'));const gateway=read('app/Domain/AI/Services/AiGateway.php');assert.match(gateway,/AiMemberAllowance::class/);assert.match(gateway,/! AiFeatureCatalog::usesSharedCredits\(\$featureCode\)/);});
+test('historical local scores are not presented or accepted as evaluated AI answers',()=>{const controller=read('app/Http/Controllers/Interview/InterviewController.php');assert.match(controller,/verifiedOverallScore/);assert.match(controller,/r.schema_version.*>=.*2/);assert.match(controller,/scoredAnswers\(\$session\)/);assert.doesNotMatch(controller,/PracticeRubric::evaluate/);});
+test('actual question and candidate context are bound to the saved revision',()=>{const review=read('app/Domain/Interview/InterviewAiReview.php');for(const field of ['candidate_answer','reference_guidance','question_type','difficulty','requested_experience','profession']) assert.ok(review.includes(field));assert.match(review,/hash_equals\(self::revision/);assert.match(review,/never fabricate candidate experience/);});

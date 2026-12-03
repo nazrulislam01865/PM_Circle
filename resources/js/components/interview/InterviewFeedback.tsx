@@ -23,7 +23,6 @@ export function InterviewFeedback({ evaluation, onRetry, onBack, onNext, last, b
         </div><div className="pm-interview-feedback-right">
             <FeedbackList kind="strength" title="Strengths" items={evaluation.strengths}/>
             <FeedbackList kind="improvement" title="Areas for Improvement" items={evaluation.improvements}/>
-            <FeedbackList kind="suggestion" title="Suggestions to Improve" items={evaluation.suggestions}/>
         </div></div>
         <section className="pm-interview-suggestion"><div className="pm-interview-suggestion-head"><h3><Lightbulb size={19}/>AI Suggested Answer</h3><button type="button" onClick={() => void copy()}><ClipboardCopy size={16}/>{copied ? 'Copied' : 'Copy'}</button></div><p>{evaluation.suggested_answer}</p></section>
         <div className="pm-interview-feedback-actions"><button type="button" className="pm-button pm-button-outline" onClick={onRetry} disabled={busy}><RotateCcw size={18}/>Try Again</button>

@@ -2,7 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, BarChart3, CheckCircle2, Mic2, Sparkles } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
-import type { InterviewShell } from './types';
+import type { Evaluation, InterviewShell } from './types';
 
 export function InterviewPage({ shell, children, title = 'Interview Preparation', className = '' }: { shell: InterviewShell; children: ReactNode; title?: string; className?: string }) {
     return <MemberDashboardLayout dashboard={shell}><Head title={title}/><div className={`pm-interview ${className}`.trim()}>{children}</div></MemberDashboardLayout>;
@@ -37,16 +37,11 @@ export function InterviewEmpty({ heading, message, action = true }: { heading: s
 export function InterviewScoreRows({ rows, max = 10, unit = '/ 10' }: { rows: { label: string; score: number }[]; max?: number; unit?: string }) {
     return <div className="pm-interview-score-rows">{rows.map(row => <div className="pm-interview-score-row" key={row.label}><span>{row.label}</span><InterviewProgress value={row.score} max={max}/><strong>{row.score} {unit}</strong></div>)}</div>;
 }
-export const responseBreakdown = (data: { relevance: number; pm_knowledge: number; clarity: number; communication: number }) => [
-    { label: 'Relevance to Question', score: data.relevance },
-    { label: 'PM Concepts & Best Practices', score: data.pm_knowledge },
-    { label: 'Structure & Clarity', score: data.clarity },
-    { label: 'Communication & Depth', score: data.communication },
+export const responseBreakdown = (data: Evaluation) => [
+    { label: 'Relevance to Question', score: data.criteria.relevance.points },
+    { label: 'Accuracy', score: data.criteria.accuracy.points },
+    { label: 'Reasoning', score: data.criteria.reasoning.points },
+    { label: 'Communication', score: data.criteria.communication.points },
 ];
-export const categoryBreakdown = (data: { relevance: number; pm_knowledge: number; clarity: number; communication: number; leadership: number; problem_solving: number }) => [
-    { label: 'PM Knowledge & Concepts', score: data.pm_knowledge },
-    { label: 'Communication & Clarity', score: data.communication },
-    { label: 'Leadership & Management', score: data.leadership },
-    { label: 'Problem Solving', score: data.problem_solving },
-];
+export const categoryBreakdown = responseBreakdown;
 export { ArrowRight, BarChart3 };

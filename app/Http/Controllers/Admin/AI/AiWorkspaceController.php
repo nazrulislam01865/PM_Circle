@@ -111,6 +111,7 @@ final class AiWorkspaceController extends Controller
             $result[] = ['code' => $code, 'name' => match ($code) {
                 'scenario_generate' => 'Daily Challenge Generation', 'daily_challenge_review' => 'Daily Challenge Review',
                 AiFeatureCatalog::LESSON_ASSISTANT => 'Course AI Assistant',
+                \App\Domain\AI\Services\CourseStartingPoint::FEATURE => 'Find Your Starting Point',
                 'interview_answer_review' => 'Interview Preparation · Answer review',
                 'resume_analyze' => 'AI Resume Assistant · Analysis', 'resume_rewrite' => 'AI Resume Assistant · Writing suggestions',
                 'pmp_explain' => 'PMP Exam Explanation', 'pmp_followup' => 'PMP Exam Follow-up', 'trend_draft' => 'Career Trends',
@@ -148,7 +149,7 @@ final class AiWorkspaceController extends Controller
             $enabled = $fixed || (bool) $row?->enabled;
             return ['id' => $row?->id, 'code' => $model, 'name' => $row?->name ?? $model,
                 'provider' => str_starts_with($model, 'gemini-') ? 'gemini' : (str_starts_with($model, 'claude-') ? 'anthropic' : 'openai'),
-                'capability' => $row?->capability ?? ($model === config('pm-ai.daily_cover_model') ? 'Image generation' : ($model === 'omni-moderation-latest' ? 'Moderation' : 'Text generation')),
+                'capability' => $model === config('pm-ai.daily_cover_model') ? 'Image generation' : ($row?->capability ?? ($model === 'omni-moderation-latest' ? 'Moderation' : 'Text generation')),
                 'enabled' => $enabled, 'fixed' => $fixed, 'price' => $priced->get($model),
                 'status' => $fixed ? 'Active' : ($row?->availability ?? 'Disabled')];
         }, $models);

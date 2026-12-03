@@ -15,9 +15,9 @@
 .pm-career-settings-panel :is(.pm-admin-choice-trigger,.pm-admin-field input:not([type=checkbox])) { min-height: var(--pm-admin-settings-control-height); padding-block: var(--s1); font-size: var(--pm-admin-settings-control-text); }
 .pm-career-settings-panel .pm-admin-multi-inline-control { display: flex; min-width: 0; align-items: center; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); padding-inline-start: var(--s1); min-height: var(--pm-admin-settings-control-height); }
 .pm-career-settings-panel .pm-admin-multi-inline-control:focus-within { border-color: var(--focus); }
-.pm-career-settings-panel .pm-admin-multi-inline-control .pm-admin-multi-tags { display: flex; flex-wrap: wrap; min-width: 0; flex: 1; gap: var(--s1); padding-block: var(--s1); margin: 0; }
-.pm-career-settings-panel .pm-admin-multi-inline-control .pm-admin-multi-tag { background: var(--pm-admin-settings-tag); color: var(--pm-guide-ink); font-size: var(--text-ui); padding: 0 calc(var(--s3) / 2); min-height: var(--s6); }
-.pm-career-settings-panel .pm-admin-multi-inline-control .pm-admin-multi-tag button { min-width: var(--s4); min-height: var(--s4); }
+.pm-career-settings-panel .pm-admin-creatable-wrap > .pm-admin-multi-tags { display: flex; flex-wrap: wrap; min-width: 0; flex: 1; gap: var(--s1); padding-block: var(--s1); margin: 0; }
+.pm-career-settings-panel .pm-admin-creatable-wrap .pm-admin-multi-tag { background: var(--pm-admin-settings-tag); color: var(--pm-guide-ink); font-size: var(--text-ui); padding: 0 calc(var(--s3) / 2); min-height: var(--s6); }
+.pm-career-settings-panel .pm-admin-creatable-wrap .pm-admin-multi-tag button { min-width: var(--s4); min-height: var(--s4); }
 .pm-career-settings-panel .pm-admin-multi-inline-control .pm-admin-choice-trigger { border: 0; width: auto; flex: 0 0 auto; background: transparent; padding-inline: var(--s2); }
 .pm-career-settings-panel .pm-admin-multi-inline-control > .pm-admin-choice-trigger:only-child { flex: 1; }
 .pm-career-settings-sections { border: 0; margin: 0; padding: 0; min-inline-size: 0; display: grid; grid-template-columns: minmax(0,27%) minmax(0,1fr); gap: var(--s2); }
@@ -53,13 +53,17 @@
 
 @media (max-width: 36rem) { .pm-career-settings-panel .pm-admin-field,.pm-career-settings-column:first-child .pm-career-settings-panel:nth-child(2) .pm-admin-field,.pm-career-settings-column:nth-child(2) .pm-admin-field,.pm-career-settings-sections { grid-template-columns: minmax(0,1fr); } .pm-career-settings-panel .pm-admin-field > :is(small,.pm-error) { grid-column: 1; } .pm-career-settings-integration { grid-template-columns: auto minmax(0,1fr); } .pm-career-settings-connection { grid-column: 1/-1; padding: var(--s2) 0; border-left: 0; border-top: 1px solid var(--pm-guide-line); } .pm-career-settings-actions { width: 100%; } .pm-career-settings-actions .pm-admin-button { flex: 1; } .pm-career-settings-preview > div { grid-template-columns: var(--icon) minmax(0,1fr); } .pm-career-settings-preview > div > span:nth-child(3) { grid-column: 2; } }
 .pm-career-settings .pm-admin-creatable-wrap { position: relative; min-width: 0; }
-.pm-career-settings .pm-admin-creatable-control .pm-admin-multi-tags { align-items: center; }
-.pm-career-settings .pm-admin-creatable-control input { flex: 1 1 9rem; width: 0; min-width: 0; min-height: var(--s6); border: 0; background: transparent; padding-inline: var(--s1); box-shadow: none; }
-.pm-career-settings .pm-admin-creatable-options { position: absolute; z-index: 5; inset-inline: 0; top: 100%; max-height: 15rem; overflow: auto; background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-control); box-shadow: var(--pm-guide-shadow); padding: var(--s1); }
+.pm-career-settings .pm-admin-creatable-wrap { display: grid; gap: var(--s2); }
+.pm-career-settings-panel .pm-admin-field.pm-admin-creatable { align-items: start; }
+.pm-career-settings .pm-admin-creatable > label { padding-top: var(--s2); }
+.pm-career-settings .pm-admin-creatable-wrap > .pm-admin-multi-tags { margin: 0; min-width: 0; }
+.pm-career-settings .pm-admin-creatable-control input:not([type=checkbox]) { flex: 1 1 auto; width: 100%; min-width: 0; min-height: var(--pm-admin-settings-control-height); border: 0; background: transparent; padding-inline: var(--s2); box-shadow: none; }
+.pm-career-settings .pm-admin-creatable-options { position: relative; max-height: 15rem; overflow: auto; background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-control); box-shadow: var(--pm-guide-shadow); padding: var(--s1); }
 .pm-career-settings .pm-admin-creatable-options button { display: block; width: 100%; text-align: left; padding: var(--s2); color: var(--ink); border-radius: var(--radius-control); overflow-wrap: anywhere; }
 .pm-career-settings .pm-admin-creatable-options button:is(:hover,:focus-visible) { background: var(--pm-guide-pale); }
 .pm-career-settings .pm-admin-creatable-options p { padding: var(--s2); }
-.pm-career-settings .pm-admin-multi-tag { max-width: 100%; overflow-wrap: anywhere; }
+.pm-career-settings .pm-admin-multi-tag { max-width: 100%; overflow-wrap: anywhere; font-size: var(--text-ui); }
+.pm-career-settings .pm-admin-multi-tag button { flex: none; }
 .pm-career-settings-status.is-disconnected { color: var(--pm-guide-error); background: var(--pm-guide-soft); }
 .pm-career-settings-provider small { overflow-wrap: anywhere; }
 .pm-career-settings-dialog .pm-admin-field { display: grid; gap: var(--s2); }
@@ -81,3 +85,8 @@
 .pm-ai-connection-links a { text-decoration:underline; }
 .pm-ai-connection-footer { justify-content:flex-end; padding-top:var(--s3); border-top:1px solid var(--border); }
 .pm-ai-connection-dialog details summary { cursor:pointer; }
+
+/* Generation instructions use the same control typography as the Daily Challenge. */
+.pm-career-settings-panel .pm-admin-field:has(textarea) { align-items: start; }
+.pm-career-settings-panel .pm-admin-field textarea { min-height: calc(var(--control-height) + var(--s3)); font-size: var(--text-ui); line-height: var(--line-body); resize: vertical; }
+.pm-career-settings-panel .pm-admin-hint { overflow-wrap: anywhere; }

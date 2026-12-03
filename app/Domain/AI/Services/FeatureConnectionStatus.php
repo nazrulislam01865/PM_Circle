@@ -37,6 +37,7 @@ final class FeatureConnectionStatus
             in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [$this->key($feature), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
             in_array($feature, ['pmp', 'pmp-followup'], true) ? config('pm-ai.pmp_external_moderation') : null,
             ...($feature === AiFeatureCatalog::LESSON_ASSISTANT ? ['nano-safety-v1'] : []),
+            ...($feature === 'interview_answer_review' ? ['interview-scoring-v3'] : []),
         ]), (string) config('app.key'));
     }
 
@@ -180,7 +181,7 @@ final class FeatureConnectionStatus
                     $context = $feature === 'interview_answer_review'
                         ? ['context' => ['question' => 'How would you manage a project risk?', 'candidate_answer' => 'I would identify a risk owner and track the mitigation plan.', 'role' => 'Project Manager', 'industry' => 'Software'], 'message' => null]
                         : ['context' => ['resume_excerpt' => 'Coordinated a fictional project schedule and weekly risk reviews.', 'section' => 'Professional summary'], 'message' => null];
-                    $instructions = 'Internal connection diagnostic only. Use the fictional data to return brief, constructive educational feedback in every required schema field. Do not invent personal details or change scores.';
+                    $instructions = 'Internal connection diagnostic only. Use the fictional data to return brief, constructive educational feedback in every required schema field. Do not invent personal details or update learner records.';
                 }
                 if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
                     $context = ['context' => ['lesson_title' => 'Synthetic planning lesson', 'reading' => 'A team reviews feedback before deciding what to build next.', 'reading_headings' => ['Feedback']], 'message' => 'Why review feedback?'];
@@ -191,7 +192,7 @@ final class FeatureConnectionStatus
                 $id = DB::table('ai_requests')->insertGetId([
                     'request_uuid' => $uuid, 'feature_code' => $code, 'subject_type' => 'feature_connection_test',
                     'subject_id' => $actorId, 'client_key' => $fingerprint, 'status' => 'queued', 'model' => $model, 'provider' => 'openai',
-                    'prompt_version' => $settings->prompt_version, 'schema_version' => $code === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1, 'max_output_tokens' => $maxOutput,
+                    'prompt_version' => $settings->prompt_version, 'schema_version' => $code === 'interview_answer_review' ? \App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : ($code === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1), 'max_output_tokens' => $maxOutput,
                     'payload_encrypted' => Crypt::encryptString(json_encode(['context' => $context, 'instructions' => $instructions], JSON_THROW_ON_ERROR)),
                     'model_price_snapshot' => json_encode([...$prices, 'price_id' => $price->id], JSON_THROW_ON_ERROR),
                     'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')), 'created_at' => now(), 'updated_at' => now(),

@@ -5,6 +5,7 @@ import { CourseProgress, CourseWorkspace, CourseWorkspacePanel } from '@/compone
 import { CueCards, isCueDue, KnowledgeCheck } from '@/components/learning/LessonStudyCards';
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import { CourseResourceList } from '@/components/learning/CourseResourceList';
+import { LessonGlossaryTable } from '@/components/learning/LessonGlossaryTable';
 import { LessonTakeawayTable } from '@/components/learning/LessonTakeawayTable';
 import { LessonCourseOutline } from '@/components/learning/LessonCourseOutline';
 import { LessonAiAssistant, type LessonAiInvitation } from '@/components/learning/LessonAiAssistant';
@@ -13,6 +14,7 @@ import { LessonReading } from '@/components/learning/LessonReading';
 import { LessonCourseEngagement, type LessonCourseEngagementData } from '@/components/learning/LessonCourseEngagement';
 import { LessonDiscussion, LessonNotes } from '@/components/learning/LessonCommunityPanels';
 import { emptyWorkspace, type Annotation, type CueState, type Discussion, type LessonFeedback, type LessonQuestion, type LessonWorkspaceData, type Recommendation } from '@/components/learning/LessonWorkspaceTypes';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { courseLearningRoot, courseLessonHref, demoCourseHref, type CourseLesson, type CourseLessonSummary, type CourseLessonProgress, type DemoCourseDetailData, type CourseResourceData } from '@/types/learning';
 
@@ -54,6 +56,9 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     const [activeAnnotationId,setActiveAnnotationId]=useState<number|null>(null);
     const [discussion,setDiscussion]=useState(workspace.discussion);
     const [allNotes,setAllNotes]=useState<CourseNoteGroup[]|null>(null);
+    const notesReturnFocus=useRef<HTMLElement|null>(null);
+    const mobileContentTrigger=useRef<HTMLButtonElement|null>(null);
+    const notesTitle=useRef<HTMLHeadingElement|null>(null);
     const [note,setNote]=useState(notes);const [savedNote,setSavedNote]=useState(notes);const [message,setMessage]=useState('');
     const [feedback,setFeedback]=useState<Record<number,LessonFeedback>>(workspace.checked);
     const [choices,setChoices]=useState<Record<number,string>>(()=>Object.fromEntries(Object.entries(workspace.checked).map(([id,answer])=>[id,answer.selected])));
@@ -79,7 +84,15 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
         finally{lock.current=false;setBusy(null);}
     };
     const inlineError=(...actions:string[])=>actions.includes(errorAction)?error:undefined;
-    const openAllNotes=()=>{setPanel('all-notes');setAllNotes(null);void perform<{lessons:CourseNoteGroup[]}>('all-notes',{},result=>setAllNotes(result.lessons));};
+    const openAllNotes=(event:React.MouseEvent<HTMLButtonElement>)=>{
+        if(panel!=='all-notes')notesReturnFocus.current=panel==='content'?mobileContentTrigger.current:event.currentTarget;
+        setPanel('all-notes');setAllNotes(null);
+        void perform<{lessons:CourseNoteGroup[]}>('all-notes',{},result=>setAllNotes(result.lessons));
+    };
+    const openCurrentNotes=()=>{
+        notesReturnFocus.current=document.getElementById('lesson-tab-notes');
+        showTab('notes','lesson-notes');
+    };
     const mergeDiscussion=(incoming:Discussion,append=false)=>setDiscussion(old=>({...incoming,items:append?Array.from(new Map([...old.items,...incoming.items].map(item=>[item.id,item])).values()).sort((a,b)=>a.id-b.id):incoming.items,next:append?old.next:incoming.next}));
     const annotate=(data:Record<string,unknown>,done=()=>{})=>void perform<{annotations:Annotation[]}>('annotation',data,result=>{setAnnotations(result.annotations);done();});
     const source=(item:Annotation)=>{if(item.kind!=='discussion'){
@@ -96,11 +109,25 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     const nextPosition = currentDone ? status.lessons.find(item=>item.position>lesson.position&&!item.completed)?.position ?? (status.completed<status.total ? status.next : null) : lesson.position<status.total ? lesson.position+1 : null;
     const next=nextPosition ? courseLessonHref(root,course.slug,nextPosition) : `${root}/my-learning`;
     const startReview=()=>{setReviewing(true);setPanel(null);jump('lesson-cues');};
-    const sections=[['lesson-reading','Read'],['lesson-takeaways','Key takeaways'],...(lesson.practice_scenario?[['lesson-practice-scenario','Practice scenario']]:[]),['lesson-cues','Cue cards'],['lesson-check','Knowledge check']] as const;
+    const sections=[['lesson-reading','Read'],['lesson-takeaways','Key takeaways'],...(lesson.practice_scenario?[['lesson-practice-scenario','Practice scenario']]:[]),['lesson-cues','Cue cards'],...(lesson.glossary?.length ? [['lesson-glossary','Glossary']] : []),['lesson-check','Knowledge check']] as const;
     const shortcut=<nav className="pm-course-lesson-tabs pm-lesson-shortcuts" aria-label="Lesson shortcuts">{sections.map(([id,label])=><button key={id} type="button" className="pm-guide-button is-outline" onClick={()=>{if(id==='lesson-cues')setReviewing(false);jump(id);}}>{label}</button>)}<button type="button" className="pm-guide-button is-outline" onClick={()=>showTab('resources','lesson-tab-content')}>Resources</button></nav>;
     const panels:Record<Panel,()=>React.ReactNode>={
         content:()=> <><CourseProgress {...status} lesson/><LessonCourseOutline lessons={status.lessons} current={lesson.position} next={status.next} root={root} slug={course.slug} onJump={jump}/><button className="pm-lesson-link" type="button" aria-haspopup="dialog" onClick={openAllNotes} disabled={busy!==null}>All notes</button></>,
-        'all-notes':()=> <div className="pm-course-all-notes">{inlineError('all-notes')?<><p role="alert" className="pm-course-lesson-error">{inlineError('all-notes')}</p><button className="pm-guide-button is-outline" type="button" disabled={busy!==null} onClick={openAllNotes}>Retry</button></>:allNotes===null?<p role="status">Loading notes…</p>:allNotes.length===0?<p>No notes have been saved for this course.</p>:allNotes.map(group=><section key={group.key} className="pm-lesson-notes-group"><h3>{group.position?`Lesson ${group.position} · `:''}{group.title}</h3>{group.note.trim()&&<article className="pm-lesson-note-item"><p className="pm-learn-v3-meta">Lesson note</p><p className="pm-course-all-note-copy">{group.note}</p></article>}{group.annotations.map(item=><article key={item.id} className="pm-lesson-note-item"><p className="pm-learn-v3-meta">{item.kind==='discussion'?'Saved discussion':item.kind==='highlight'?'Highlight':'Reading note'}</p>{item.quote&&<blockquote className="pm-course-all-note-copy">{item.quote}</blockquote>}{item.body&&<p className="pm-course-all-note-copy">{item.body}</p>}</article>)}{group.position===lesson.position?<button type="button" className="pm-lesson-link" onClick={()=>showTab('notes','lesson-notes')}>Open My notes</button>:group.position!==null&&<Link className="pm-lesson-link" href={`${courseLessonHref(root,course.slug,group.position)}#notes`}>Open lesson notes</Link>}</section>)}</div>,
+        'all-notes':()=> <div className="pm-course-all-notes">
+            {inlineError('all-notes')?<div className="pm-course-all-notes-state"><p role="alert" className="pm-course-lesson-error">{inlineError('all-notes')}</p><button className="pm-guide-button is-outline" type="button" disabled={busy!==null} onClick={openAllNotes}>Retry</button></div>
+            :allNotes===null?<div className="pm-course-all-notes-state"><p role="status">Loading notes…</p></div>
+            :allNotes.length===0?<div className="pm-course-all-notes-state"><NotebookPen aria-hidden="true"/><p>No notes have been saved for this course.</p><button type="button" className="pm-guide-button is-outline" onClick={openCurrentNotes}>Open My notes</button></div>
+            :allNotes.map(group=><section key={group.key} className="pm-lesson-notes-group">
+                <h3>{group.position?`Lesson ${group.position} · `:''}{group.title}</h3>
+                {group.note.trim()&&<article className="pm-lesson-note-item"><p className="pm-lesson-note-label">Lesson note</p><p className="pm-course-all-note-copy">{group.note}</p></article>}
+                {group.annotations.map(item=><article key={item.id} className="pm-lesson-note-item">
+                    <p className="pm-lesson-note-label">{item.kind==='discussion'?'Saved discussion':item.kind==='highlight'?'Highlight':'Reading note'}</p>
+                    {item.quote&&<blockquote className={`pm-course-all-note-copy${item.kind==='highlight'?' is-highlight':''}`}>{item.quote}</blockquote>}
+                    {item.body&&<p className="pm-course-all-note-copy">{item.body}</p>}
+                </article>)}
+                {group.position===lesson.position?<button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={openCurrentNotes}>Open My notes</button>:group.position!==null&&<Link className="pm-guide-button is-outline pm-lesson-fit" href={`${courseLessonHref(root,course.slug,group.position)}#notes`}>Open lesson notes</Link>}
+            </section>)}
+        </div>,
         'course-review':()=>engagement?<LessonCourseEngagement course={course} engagement={engagement} detailHref={`${root}/courses/${encodeURIComponent(course.slug)}`}/>:null,
         due:()=> <><p>{due?`${due} ${due===1?'card is':'cards are'} due for review.`:'Review cards will appear here after practice.'}</p><button className="pm-guide-button is-outline pm-lesson-fit" disabled={!due} type="button" onClick={startReview}>Start review</button></>,
     };
@@ -122,6 +149,7 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
                         <LessonAiAssistant courseSlug={course.slug} lessonKey={lesson.key} headings={[]} visible={activeTab==='lesson'} practice onReference={()=>{}}/>
                     </CourseWorkspacePanel></div>}
                     {activeTab==='lesson'&&<><CueCards key={reviewing?'review':'all'} {...{cards,reviewing}} state={cueState} stopReview={()=>setReviewing(false)} disabled={busy!==null} error={inlineError('cue')} onRecord={(key,result)=>perform<{dueAt:string|null}>('cue',{card:key,result},data=>setCueState(old=>({...old,[key]:data})))}/>
+                    {!!lesson.glossary?.length && <CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-glossary">Glossary</h2><LessonGlossaryTable entries={lesson.glossary}/></CourseWorkspacePanel>}
                     <KnowledgeCheck questions={knowledgeChecks} feedback={feedback} choices={choices} select={(id,option)=>setChoices(old=>({...old,[id]:option}))} check={question=>void perform<LessonFeedback>('check',{question:question.id,option:choices[question.id]},result=>setFeedback(old=>({...old,[question.id]:result})),'check')} reset={()=>perform<{message:string}>('reset-checks',{},()=>{setChoices({});setFeedback({});})} {...{complete,busy}} completed={currentDone} error={inlineError('check','reset-checks','complete')} nextHref={next} nextLabel={nextPosition ? 'Next lesson' : 'Back to My learning'}/>
                     {!!lesson.faq?.length&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Lesson Q&amp;A</h2>{lesson.faq.map((pair,i)=><details key={i}><summary>{pair.question}</summary><p className="pm-course-lesson-copy">{pair.answer}</p></details>)}</CourseWorkspacePanel>}</>}
                     {(aiOpened||activeTab==='ai-assistant')&&<LessonAiAssistant courseSlug={course.slug} lessonKey={lesson.key} headings={(lesson.reading_sections??[]).map(section=>section.heading)} visible={activeTab==='ai-assistant'} invitation={invitation} activeReading={activeReading} lessonTitle={lesson.title} moduleTitle={status.lessons.find(item=>item.position===lesson.position)?.moduleTitle} onReference={section=>scroll(`lesson-reading-section-${section}`)}/>}
@@ -133,8 +161,21 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
                     {activeTab==='transcript'&&safeVideo&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Transcript</h2><div className="pm-course-lesson-copy"><LessonFormattedText text={lesson.transcript||'A transcript has not been published for this video.'}/></div></CourseWorkspacePanel>}
                 </div>
             </div><aside className="pm-lesson-right-rail" aria-label="Lesson tools">{(['content',...(engagement?['course-review' as const]:[]),'due'] as const).map(key=>{const Icon=panelIcons[key];return <CourseWorkspacePanel key={key} className="pm-course-lesson-sidebar"><h3 className="pm-lesson-inline"><Icon aria-hidden="true"/>{panelNames[key]}</h3>{panels[key]()}</CourseWorkspacePanel>;})}</aside></div>
-            <nav className="pm-lesson-mobile-bar" aria-label="Lesson tools">{(['content',...(engagement?['course-review' as const]:[]),'due'] as const).map(key=>{const Icon=panelIcons[key];return <button key={key} type="button" aria-haspopup="dialog" className="pm-guide-button is-outline" onClick={()=>setPanel(key)}><Icon size={17}/>{panelNames[key]}</button>;})}</nav>
-            <Sheet open={panel!==null} onOpenChange={open=>{if(!open)setPanel(null);}}><SheetContent side={panel==='all-notes'?'left':'bottom'} className={`pm-lesson-sheet pm-guide-public-shell pm-course-workspace${panel==='all-notes'?' pm-course-all-notes-sheet':''}`} aria-label={panel?panelNames[panel]:'Lesson tools'}><SheetTitle>{panel?panelNames[panel]:'Lesson tools'}</SheetTitle><SheetDescription className="sr-only">Lesson navigation and study tools</SheetDescription>{panel&&panels[panel]()}</SheetContent></Sheet>
+            <nav className="pm-lesson-mobile-bar" aria-label="Lesson tools">{(['content',...(engagement?['course-review' as const]:[]),'due'] as const).map(key=>{const Icon=panelIcons[key];return <button key={key} ref={key==='content'?mobileContentTrigger:undefined} type="button" aria-haspopup="dialog" className="pm-guide-button is-outline" onClick={()=>setPanel(key)}><Icon size={17}/>{panelNames[key]}</button>;})}</nav>
+            <Sheet open={panel!==null&&panel!=='all-notes'} onOpenChange={open=>{if(!open)setPanel(current=>current==='all-notes'?current:null);}}>
+                <SheetContent side="bottom" className="pm-lesson-sheet pm-guide-public-shell pm-course-workspace" aria-label={panel&&panel!=='all-notes'?panelNames[panel]:'Lesson tools'} onCloseAutoFocus={event=>{if(panel==='all-notes')event.preventDefault();}}>
+                    <SheetTitle>{panel&&panel!=='all-notes'?panelNames[panel]:'Lesson tools'}</SheetTitle><SheetDescription className="sr-only">Lesson navigation and study tools</SheetDescription>{panel&&panel!=='all-notes'&&panels[panel]()}
+                </SheetContent>
+            </Sheet>
+            <Dialog open={panel==='all-notes'} onOpenChange={open=>{if(!open)setPanel(null);}}>
+                <DialogContent className="pm-course-all-notes-dialog pm-guide-public-shell pm-course-workspace" closeClassName="pm-course-all-notes-close" onOpenAutoFocus={event=>{event.preventDefault();notesTitle.current?.focus();}} onCloseAutoFocus={event=>{event.preventDefault();notesReturnFocus.current?.focus({preventScroll:true});}}>
+                    <header className="pm-course-all-notes-header">
+                        <DialogTitle ref={notesTitle} tabIndex={-1}>All notes</DialogTitle>
+                        <DialogDescription>{course.title}</DialogDescription>
+                    </header>
+                    {panels['all-notes']()}
+                </DialogContent>
+            </Dialog>
         </div>
     </CourseWorkspace>;
 }

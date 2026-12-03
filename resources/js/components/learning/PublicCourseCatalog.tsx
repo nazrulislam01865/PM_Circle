@@ -11,7 +11,8 @@ import { Pagination } from '@/components/pm/Pagination';
 import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { StartingPoint } from './StartingPoint';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import type { DemoCourseData } from '@/types/learning';
 import { demoCourseHref } from '@/types/learning';
@@ -58,69 +59,6 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
     </article>;
 }
 
-/** A lightweight, three-question recommendation using only courses already loaded for the catalog. */
-function StartingPoint({ courses, courseHref, settings }: { courses: DemoCourseData[]; courseHref: (slug: string) => string; settings: CatalogSettings }) {
-    const startingQuestions = useMemo(() => [
-        { prompt: 'How much project experience do you have?', choices: ['I am just starting out', 'I coordinate project work', 'I manage projects or teams'] },
-        { prompt: 'Which subject would you most like to explore?', choices: categories(courses).length ? categories(courses) : ['All topics'] },
-        { prompt: 'What is your learning goal?', choices: ['Build a strong foundation', 'Improve my everyday project skills', 'Develop my career further'] },
-    ], [courses]);
-    const ref = useRef<HTMLDialogElement>(null);
-    const [open, setOpen] = useState(false);
-    const [step, setStep] = useState(0);
-    const [answers, setAnswers] = useState<Record<number, number>>({});
-    const [complete, setComplete] = useState(false);
-
-    useEffect(() => {
-        const dialog = ref.current;
-        if (!dialog) return;
-        if (open && !dialog.open) dialog.showModal();
-        if (!open && dialog.open) dialog.close();
-    }, [open]);
-
-    const recommendation = useMemo(() => {
-        const experience = answers[0] ?? 0;
-        const topic = startingQuestions[1].choices[answers[1] ?? 0] ?? 'All topics';
-        const relevant = courses.filter(course => matchesTopic(course, topic));
-        const pool = relevant.length ? relevant : courses;
-        const level = experience === 0 ? /beginner|student/i : experience === 1 ? /coordinat|intermediate/i : /manager|advanced|senior/i;
-        const matched = pool.filter(course => level.test(course.level));
-        const ranked = [...(matched.length ? matched : pool)];
-        if (answers[2] === 0) ranked.sort((a,b) => Number(!/beginner/i.test(a.level)) - Number(!/beginner/i.test(b.level)));
-        if (answers[2] === 1) ranked.sort((a,b) => a.minutes - b.minutes);
-        if (answers[2] === 2) ranked.sort((a,b) => Number(!/advanced|manager|senior/i.test(a.level)) - Number(!/advanced|manager|senior/i.test(b.level)));
-        return ranked[0] ?? null;
-    }, [answers, courses, startingQuestions]);
-
-    const reset = () => { setStep(0); setAnswers({}); setComplete(false); setOpen(true); };
-    const close = () => setOpen(false);
-    return <>
-        <section className="pm-learn-v3-starting" aria-labelledby="pm-learn-start-title">
-            <div className="pm-learn-v3-start-copy"><h2 id="pm-learn-start-title">{settings.starting_title}</h2>
-            <p>{settings.starting_description}</p></div>
-            <button type="button" className="pm-guide-button" onClick={reset}>{settings.starting_button}</button>
-        </section>
-        <dialog ref={ref} className="pm-learn-v3-dialog" aria-labelledby="pm-learn-v3-dialog-title" onClose={close} onCancel={close}>
-            <div className="pm-learn-v3-dialog-header"><h2 id="pm-learn-v3-dialog-title">{complete ? 'Your starting point' : settings.starting_title}</h2>
-                <button type="button" className="pm-guide-button is-outline" onClick={close} aria-label="Close recommendation">Close</button></div>
-            {complete ? <div className="pm-learn-v3-dialog-result" role="status">
-                {recommendation ? <><p>Based on your answers, start with:</p><h3>{recommendation.title}</h3><p>{recommendation.summary}</p>
-                    <Link href={courseHref(recommendation.slug)} className="pm-guide-button" onClick={close}>View recommended course</Link></>
-                    : <p>No published courses are available yet. Please check back later.</p>}
-                <button type="button" className="pm-guide-button is-outline" onClick={reset}>Start again</button>
-            </div> : <div className="pm-learn-v3-dialog-questions"><p className="pm-learn-v3-meta">Question {step + 1} of {startingQuestions.length}</p>
-                <fieldset><legend>{startingQuestions[step].prompt}</legend>
-                    {startingQuestions[step].choices.map((choice, index) => <label className="pm-learn-v3-question-option" key={choice}>
-                        <input type="radio" name={`starting-question-${step}`} checked={answers[step] === index} onChange={() => setAnswers(previous => ({ ...previous, [step]: index }))} />{choice}
-                    </label>)}
-                </fieldset><div className="pm-learn-v3-dialog-actions">
-                    <button type="button" className="pm-guide-button is-outline" disabled={step === 0} onClick={() => setStep(previous => previous - 1)}>Previous</button>
-                    <button type="button" className="pm-guide-button" disabled={answers[step] === undefined} onClick={() => step === startingQuestions.length - 1 ? setComplete(true) : setStep(previous => previous + 1)}>{step === startingQuestions.length - 1 ? 'See recommendation' : 'Next'}</button>
-                </div></div>}
-        </dialog>
-    </>;
-}
-
 /** Shared Browse courses content; PublicLayout selects the existing guest/member shell. */
 export function PublicCourseCatalog({ courses, memberView = false, isMember = memberView, settings }: { courses: DemoCourseData[]; memberView?: boolean; isMember?: boolean; settings: CatalogSettings }) {
     const pageUrl = usePage().url;
@@ -164,7 +102,7 @@ export function PublicCourseCatalog({ courses, memberView = false, isMember = me
                 <p>{settings.description}</p>
             </div></section></LegacyPageHeading>
             <div className="pm-learn-v3-wrap pm-learn-v3-main">
-                {settings.starting_enabled && <StartingPoint courses={courses} courseHref={courseHref} settings={settings}/>}
+                {settings.starting_enabled && <StartingPoint courses={courses} courseHref={courseHref} settings={settings} isMember={isMember} levels={levels} topics={topicLabels}/>}
                 {settings.topics_enabled && <nav className="pm-learn-v3-topics" aria-label="Filter by course topic">{topicLabels.map(label => <button type="button" key={label} aria-pressed={topic === label} className={`pm-learn-v3-chip${topic === label ? ' is-active' : ''}`} onClick={() => changeTopic(label)}>{label}</button>)}</nav>}
                 <div className="pm-learn-v3-content">
                     <MobileFilterPanel className="pm-learn-v3-sidebar" label="Filters" activeCount={Number(level !== 'all') + Number(topic !== 'All topics') + Number(access !== 'all') + Number(!!search.trim()) + Number(sort !== 'recommended')}>

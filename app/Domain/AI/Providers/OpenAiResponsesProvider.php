@@ -102,7 +102,7 @@ final class OpenAiResponsesProvider implements AiProvider
         $diagnostic = ($context['_connection_diagnostic'] ?? false) === true;
         unset($context['_ai_feature_code'], $context['_connection_diagnostic']);
         $daily = in_array($feature, ['scenario_generate', 'daily_challenge_review'], true);
-        $careerReview = in_array($feature, ['resume_analyze', 'resume_rewrite', 'interview_answer_review'], true);
+        $careerReview = in_array($feature, ['resume_analyze', 'resume_rewrite', 'interview_answer_review', \App\Domain\AI\Services\CourseStartingPoint::FEATURE], true);
         $key = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->credential($daily ? 'daily_challenge_api_key' : 'api_key');
         if (! is_string($key) || $key === '') {
             throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);

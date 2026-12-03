@@ -54,6 +54,9 @@ final class AiManagementController extends Controller
             && ($data['min_plan'] !== 'free' || $data['credit_tariff'] !== 0 || $data['model'] !== 'gpt-5-nano')) {
             abort(422, 'Daily Challenge AI review must remain free and use gpt-5-nano.');
         }
+        if ($code === \App\Domain\AI\Services\CourseStartingPoint::FEATURE && $data['model'] !== 'gpt-5-nano') {
+            abort(422, 'Course recommendations must use gpt-5-nano.');
+        }
         if ($code === 'scenario_generate' && $data['model'] !== 'gpt-5-nano') {
             abort(422, 'Daily Challenge generation must use gpt-5-nano.');
         }
@@ -147,8 +150,8 @@ final class AiManagementController extends Controller
                 ->max('version') + 1;
             $id = DB::table('ai_prompt_versions')->insertGetId([
                 'feature_code' => $data['feature'], 'version' => $version,
-                'template' => $data['template'], 'output_schema' => json_encode($catalog->schema($data['feature'])),
-                'schema_version' => $data['feature'].($data['feature'] === AiFeatureCatalog::LESSON_ASSISTANT ? '-v2' : '-v1'),
+                'template' => $data['template'], 'output_schema' => json_encode($catalog->schema($data['feature'], $data['feature'] === 'interview_answer_review' ? \App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : 2)),
+                'schema_version' => $data['feature'].($data['feature'] === 'interview_answer_review' ? '-v'.\App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : ($data['feature'] === AiFeatureCatalog::LESSON_ASSISTANT ? '-v2' : '-v1')),
                 'evaluation_reference' => $data['evaluation_reference'],
                 'approved_by' => $request->user()->id, 'published_at' => now(),
                 'created_at' => now(), 'updated_at' => now(),

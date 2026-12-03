@@ -9,7 +9,7 @@ const css = read('resources/css/pm-explore-ai.css');
 const tokens = read('resources/css/pm-design-tokens.css');
 test('public route uses shared layout without new AI API calls', () => {
     assert.match(read('routes/web.php'), /Route::inertia\('\/explore-ai', 'public\/ExploreAi'\)->name\('explore-ai'\)/);
-    assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout guideLayout>/);
+    assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout homePrototype guideLayout>/);
     assert.doesNotMatch(page + feature, /fetch\(|axios\.|dangerouslySetInnerHTML|hideFooter/);
 });
 test('seven feature categories, four statistics and all local photographs', () => {
@@ -37,7 +37,7 @@ test('centralized typography, semantic colors and adaptive grids', () => {
 test('entry links resolve only former placeholders; custom URLs remain configurable', () => {
     assert.match(read('config/homepage-v2.php'), /'button_label' => 'Explore AI tools',\s*'button_url' => '\/explore-ai'/);
     assert.match(read('app/Support/Home/HomepagePresentation.php'), /\['button_label'\] === 'Explore AI tools' && \$page\['ai_features'\]\['button_url'\] === '\/learning'/);
-    assert.match(read('app/Support/Admin/SiteFooterContent.php'), /'AI Tools', '\/explore-ai'/);
+    assert.match(read('app/Support/Admin/SiteFooterContent.php'), /'Explore AI', '\/explore-ai'/);
     assert.match(read('resources/js/pages/public/AiResumeAssistant.tsx'), /href="\/explore-ai">AI Tools/);
 });
 
@@ -58,4 +58,13 @@ test('page heading hierarchy uses matching centralized typography roles', () => 
     assert.doesNotMatch(css, /\.pm-explore-stat h3 \{ font-size:/);
     assert.match(css, /var\(--pm-guide-card-gap\)/);
     assert.match(css, /var\(--pm-guide-card-padding\)/);
+});
+
+test('Explore AI uses canonical panel geometry, rail and independent hero styling', () => {
+    assert.match(css, /\.pm-app \.pm-explore-ai \.pm-panel \{ border: 1px solid var\(--pm-guide-line\); border-radius: var\(--pm-guide-radius-card\)/);
+    assert.match(css, /\.pm-explore-wrap \{ width: var\(--pm-v2-container-width\); max-width: 100%/);
+    assert.match(css, /\.pm-explore-ai \.pm-explore-hero p\.pm-explore-eyebrow/);
+    assert.doesNotMatch(page, /pm-sim-banner pm-explore-hero/);
+    assert.match(css, /var\(--pm-guide-banner-pad-top\) var\(--pm-guide-banner-pad-bottom\)/);
+    assert.match(css, /var\(--pm-guide-text-body\)\/var\(--pm-guide-line-body\)/);
 });

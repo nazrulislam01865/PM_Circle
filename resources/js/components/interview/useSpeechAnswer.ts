@@ -12,7 +12,6 @@ type RecognitionLike = {
 };
 type SpeechWindow = Window & { SpeechRecognition?: new () => RecognitionLike; webkitSpeechRecognition?: new () => RecognitionLike };
 type SpeechState = 'idle' | 'requesting' | 'listening' | 'stopping';
-export const ANSWER_LIMIT = 6000;
 
 /** Web Speech owns microphone access. No separate getUserMedia stream or audio upload. */
 export function useSpeechAnswer(onTranscript: (value: string) => void, initial: string) {
@@ -59,7 +58,6 @@ export function useSpeechAnswer(onTranscript: (value: string) => void, initial: 
         const Win = window as SpeechWindow;
         const Constructor = Win.SpeechRecognition ?? Win.webkitSpeechRecognition;
         if (!Constructor) { setError('This browser does not support live dictation. Try Chrome or Edge, or type your answer.'); return; }
-        if (latest.current.length >= ANSWER_LIMIT) { setError('Your answer has reached the character limit. Edit it before adding more.'); return; }
         const base = latest.current;
         let heardSpeech = false;
         let failure = false;
@@ -74,7 +72,7 @@ export function useSpeechAnswer(onTranscript: (value: string) => void, initial: 
                 const parts = Array.from(event.results, result => result[0].transcript.trim()).filter(Boolean);
                 if (!parts.length) return;
                 heardSpeech = true;
-                const value = [base.trimEnd(), ...parts].filter(Boolean).join(' ').slice(0, ANSWER_LIMIT);
+                const value = [base.trimEnd(), ...parts].filter(Boolean).join(' ');
                 latest.current = value; callback.current(value);
             };
             instance.onerror = event => {

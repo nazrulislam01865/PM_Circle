@@ -28,3 +28,14 @@ test('search initially shows only four popular destinations; filtered searches k
     assert.match(tokens, /--pm-v2-search-width:/);
     assert.match(tokens, /--pm-v2-search-title-font:/);
 });
+
+
+test('desktop search panel is anchored to the same control, with a safe compact fallback', () => {
+    const header = read('resources/js/components/home/v2/HomeHeader.tsx');
+    const css = read('resources/css/pm-home-v2-layout.css');
+    assert.match(header, /className="pm-v2-search-anchor">[\s\S]*?<HomeSearchForm inline[\s\S]*?className="pm-v2-search-toggle"[\s\S]*?\{searchOpen && <HomeSearch[\s\S]*?<\/div>/);
+    assert.match(css, /@media \(min-width: 1051px\) \{\s*\.pm-v2-search-anchor \{ position: relative;/);
+    assert.match(css, /\.pm-v2-search-anchor > \.pm-v2-header-search \{\s*right: 0;\s*top: calc\(100% \+ var\(--s2\)\);/);
+    assert.match(css, /width: max\(100%, min\(var\(--pm-v2-search-width\), 20rem\)\);/);
+    assert.match(css, /\.pm-v2-header \{ flex: none;/);
+});

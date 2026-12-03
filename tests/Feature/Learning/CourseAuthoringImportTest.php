@@ -66,6 +66,37 @@ final class CourseAuthoringImportTest extends TestCase
         $this->postJson($url.'/check', ['lessonKey' => $key, 'question' => $question->id, 'option' => 'A'])->assertOk()->assertJsonPath('correct', true);
     }
 
+    public function test_glossary_can_be_created_edited_removed_and_is_enrollment_scoped(): void
+    {
+        $data = $this->course('Glossary authoring');
+        $data['is_published'] = true;
+        $entries = [
+            ['term' => 'Framework', 'meaning' => 'A shared structure that guides how people work together.'],
+            ['term' => 'Sprint', 'meaning' => 'A fixed period of one month or less in which a Scrum Team works toward a goal and creates a usable result.'],
+        ];
+        $data['lessons'][0]['glossary'] = $entries;
+        $admin = $this->user(true);
+        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $course = LearningCourse::query()->where('slug', 'glossary-authoring')->firstOrFail();
+        $this->assertSame($entries, $course->lessons[0]['glossary']);
+        $key = app(CourseLessonProgress::class)->lessons($course)[0]['key'];
+        $member = $this->user();
+        $url = '/learning/courses/'.$course->slug.'/lessons/1';
+        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->missing('lesson.glossary'));
+        DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', true)->has('lesson.glossary', 2)->where('lesson.glossary.0.term', 'Framework'));
+        $data['lessons'] = $course->lessons;
+        $data['lessons'][0]['glossary'][0]['meaning'] = '';
+        $this->actingAs($admin)->put('/admin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertSessionHasErrors('lessons.0.glossary.0.meaning');
+        $data['lessons'][0]['glossary'] = [$entries[1]];
+        $this->put('/admin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([$entries[1]], $course->fresh()->lessons[0]['glossary']);
+        $this->assertSame($key, app(CourseLessonProgress::class)->lessons($course->fresh())[0]['key']);
+        $data['lessons'][0]['glossary'] = [];
+        $this->put('/admin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame([], $course->fresh()->lessons[0]['glossary']);
+    }
+
     public function test_lesson_image_upload_and_https_link_remain_enrollment_scoped(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');

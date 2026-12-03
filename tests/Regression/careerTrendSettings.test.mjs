@@ -78,3 +78,20 @@ test('provider is pinned for queued Trends requests, test is metered and never p
     assert.match(read('resources/js/components/admin/ai/ConnectionControls.tsx'), /connection.code === 'NOT_TESTED' \? 'Assigned · Test required'/);
     assert.match(read('routes/web.php'), /career-trends\/connection-test\/\{uuid\}/);
 });
+
+
+test('Career Trends balances its two settings columns and keeps advanced settings outside the grid', () => {
+    const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
+    const columns = page.split('<div className="pm-career-settings-column">');
+    assert.equal(columns.length, 3);
+    for (const title of ['Schedule & approval', 'Topics & audience', 'Publishing preview']) {
+        assert.ok(columns[1].includes(`title="${title}"`), title);
+    }
+    const [right, rest] = columns[2].split('            </div>\n            <SettingsDisclosure');
+    assert.ok(rest, 'Advanced settings must follow the two-column grid');
+    for (const title of ['Generation template · Report template', 'Cover image', 'AI integration']) {
+        assert.ok(right.includes(`title="${title}"`), title);
+    }
+    assert.match(rest, /title="Advanced sources & quality"/);
+    assert.match(rest, /<\/SettingsDisclosure>\s*<\/form>\s*<TrendDraftWorkspace/);
+});

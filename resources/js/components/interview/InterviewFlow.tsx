@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown, Lightbulb } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { InterviewCard, InterviewPage } from './InterviewShared';
+import { InterviewCard, InterviewPage, InterviewProgress } from './InterviewShared';
 import { interviewBase, scoreLabel, type Evaluation, type InterviewHistory, type InterviewQuestion, type InterviewShell } from './types';
 
 export const professionFor = (role: string) => /scrum|agile coach/i.test(role) ? 'Scrum Master' : /business analys/i.test(role) ? 'Business Analysis' : /product (manager|owner|management)/i.test(role) ? 'Product Management' : /project|program|programme/i.test(role) ? 'Project Management' : 'Other';
@@ -21,4 +21,19 @@ export function Intro({ title, description }: { title: string; description: stri
 export function Brief({ rows, previous, coaching, resume }: { rows: [string, ReactNode][]; previous?: InterviewHistory; coaching?: boolean; resume?: ReactNode }) {
     return <><InterviewCard title="Practice brief"><dl className="pm-if-summary">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></InterviewCard><InterviewCard title={coaching ? 'Answer coaching' : 'Previous practice'}>{coaching ? <p className="pm-if-muted">Use a real example. Explain your role, the actions you took, and what changed. For hypothetical questions, explain your first steps and why.</p> : previous ? <div className="pm-if-stack-small"><strong>{previous.role}</strong><p className="pm-if-note">{scoreLabel(previous.overall_score)}/10 · {previous.answered_count === undefined ? `${previous.question_count} questions` : `${previous.answered_count}/${previous.question_count} answered`}</p><Link className="pm-button pm-button-outline pm-if-self" href={`${interviewBase}/results`}>View history</Link></div> : <p className="pm-if-muted">Completed sessions and answer feedback will appear here.</p>}</InterviewCard>{resume}</>;
 }
-export function Feedback({ evaluation }: { evaluation: Evaluation }) { return <section className="pm-if-box"><div className="pm-if-between"><h3>Answer feedback</h3><strong className="pm-if-score">{evaluation.score}/10</strong></div><p><strong>Strength:</strong> {evaluation.strengths.join(' ')}</p><p><strong>Improvement:</strong> {evaluation.improvements.join(' ')}</p><h3>Suggested answer outline</h3><p>{evaluation.suggested_answer}</p><p className="pm-if-note">Adapt this outline to your own experience.</p></section>; }
+export function Feedback({ evaluation }: { evaluation: Evaluation }) {
+    const criteria = [['relevance', 'Relevance'], ['accuracy', 'Accuracy'], ['reasoning', 'Reasoning'], ['communication', 'Communication']] as const;
+    return <section className="pm-if-box pm-if-feedback" aria-label="AI answer evaluation">
+        <div className="pm-if-feedback-header">
+            <div><h3>AI answer feedback</h3><p className="pm-if-note">Overall score</p></div>
+            <strong className="pm-if-score">{scoreLabel(evaluation.score)}<small>/10</small></strong>
+        </div>
+        <p className="pm-if-feedback-summary">{evaluation.summary}</p>
+        <div className="pm-if-feedback-metrics">{criteria.map(([key, label]) => <div key={key} className="pm-if-feedback-metric"><div className="pm-if-between"><strong>{label}</strong><span>{evaluation.criteria[key].points}/10</span></div><InterviewProgress value={evaluation.criteria[key].points}/></div>)}</div>
+        {evaluation.strengths.length > 0 && <div className="pm-if-feedback-section"><h4>Strengths</h4><ul>{evaluation.strengths.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+        <div className="pm-if-feedback-section"><h4><Lightbulb size={18} aria-hidden="true"/> Suggestions for improvement</h4><ul>{evaluation.improvements.map((item, i) => <li key={i}>{item}</li>)}</ul></div>
+        <details className="pm-if-feedback-detail"><summary>Score breakdown <ChevronDown size={16} aria-hidden="true"/></summary><div>{criteria.map(([key, label]) => <div key={key} className="pm-if-item"><div className="pm-if-between"><strong>{label}</strong><strong>{evaluation.criteria[key].points}/10</strong></div><p>{evaluation.criteria[key].evidence}</p></div>)}</div></details>
+        <details className="pm-if-feedback-detail"><summary>Suggested answer outline <ChevronDown size={16} aria-hidden="true"/></summary><p className="pm-if-answer-text">{evaluation.suggested_answer}</p></details>
+        <p className="pm-if-note">AI scores are educational feedback, not a hiring decision.</p>
+    </section>;
+}

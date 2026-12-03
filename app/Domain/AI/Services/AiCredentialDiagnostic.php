@@ -25,23 +25,29 @@ final class AiCredentialDiagnostic
         try {
             [$feature, $model] = $target ?? $this->target($slot, $account['ref']);
             $provider = AiRuntimeSettings::SLOTS[$slot]['provider'];
-            if (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)
-                || ! $this->compatible($provider, $model)) return 'MODEL_NOT_CONFIGURED';
+            $image = $slot === EditorialImageConnection::SLOT;
+            if ($image ? $model !== config('pm-ai.daily_cover_model') : (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! $this->compatible($provider, $model))) return 'MODEL_NOT_CONFIGURED';
             $price = AiFeatureRouting::price($model);
-            if (! $price) return 'MODEL_PRICE_MISSING';
+            if (! $price || ($image && ((float) $price['input'] <= 0 || (float) $price['output'] <= 0))) return 'MODEL_PRICE_MISSING';
             // No retry of a test whose financial outcome is unresolved.
             if (DB::table('ai_requests')->where('subject_type', 'workspace_credential_test')
                 ->where('credential_ref', $account['ref'])->whereIn('status', ['running', 'provider_status_unknown'])->exists()) {
                 return 'PROVIDER_STATUS_UNKNOWN';
             }
             $estimate = max(0.000001, ceil((1000 * (float) $price['input'] + self::OUTPUT_LIMIT * (float) $price['output']) * 1.2 * 1000) / 1000000000);
+            if ($image) {
+                $estimate = (float) config('pm-ai.daily_cover_budget_hold_usd');
+                if ($estimate <= 0) return 'BUDGET_NOT_CONFIGURED';
+            }
             try {
                 $id = $this->usage->begin($feature, $model, $price, $estimate, $account, provider: $provider, subjectType: 'workspace_credential_test');
             } catch (AiFailure $failure) {
                 return $failure->safeCode;
             }
             try {
-                $response = $this->generate($provider, $model, $secret);
+                $response = $image ? $this->client()->withToken($secret)->post(config('pm-ai.endpoint').'/images/generations', [
+                    'model' => $model, 'prompt' => 'A simple blue notebook on a white desk, no text.', 'size' => '1024x1024', 'quality' => 'low', 'n' => 1, 'output_format' => 'webp',
+                ]) : $this->generate($provider, $model, $secret);
                 if (! $response->successful()) {
                     if ($response->status() >= 500 || $response->status() === 408 || $response->status() < 400) {
                         $this->usage->unknown($id);
@@ -52,7 +58,15 @@ final class AiCredentialDiagnostic
                     return $code;
                 }
                 $data = $response->json();
-                [$input, $output, $cached, $valid] = $this->result($provider, is_array($data) ? $data : []);
+                if ($image) {
+                    $encoded = data_get($data, 'data.0.b64_json');
+                    $bytes = is_string($encoded) && strlen($encoded) <= 12000000 ? base64_decode($encoded, true) : false;
+                    $dimensions = $bytes ? @getimagesizefromstring($bytes) : false;
+                    $valid = $dimensions && $dimensions[0] === 1024 && $dimensions[1] === 1024 && ($dimensions['mime'] ?? '') === 'image/webp';
+                    [$input, $output, $cached] = [data_get($data, 'usage.input_tokens'), data_get($data, 'usage.output_tokens'), 0];
+                } else {
+                    [$input, $output, $cached, $valid] = $this->result($provider, is_array($data) ? $data : []);
+                }
                 // A successful text diagnostic must report positive input and output usage.
                 $valid = $valid && is_numeric($input) && is_numeric($output) && $input > 0 && $output > 0;
                 // Charge actual usage even if the result cannot be validated.
@@ -70,6 +84,7 @@ final class AiCredentialDiagnostic
     private function target(string $slot, string $ref): array
     {
         return match ($slot) {
+            'editorial_image_api_key' => ['scenario_generate', config('pm-ai.daily_cover_model')],
             'daily_challenge_api_key' => ['scenario_generate', 'gpt-5-nano'],
             'resume_extract_api_key' => ['resume_extract', app(ResumeExtractionSettings::class)->model()],
             'gemini_api_key' => ['trend_draft', app(TrendAiConnection::class)->model('gemini', null)],

@@ -9,12 +9,15 @@ final class AiFeatureCatalog
 {
     public const LESSON_ASSISTANT = 'lesson_ai_assistant';
 
+    public const STARTING_POINT = 'course_starting_point';
+
     public const FEATURES = [
         'pmp_explain' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
         'pmp_followup' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
         'scenario_review' => ['family' => 'feature:scenario', 'min_plan' => 'plus', 'chat' => false],
         'daily_challenge_review' => ['family' => 'feature:daily_challenge', 'min_plan' => 'free', 'chat' => false],
         'scenario_comment_review' => ['family' => 'feature:scenario', 'min_plan' => 'plus', 'chat' => false],
+        self::STARTING_POINT => ['family' => 'feature:learning', 'min_plan' => 'plus', 'chat' => false],
         'ask_ai' => ['family' => 'feature:ask_ai', 'min_plan' => 'plus', 'chat' => true],
         self::LESSON_ASSISTANT => ['family' => 'feature:ask_ai', 'min_plan' => 'plus', 'chat' => true],
         'interview_answer_review' => ['family' => 'feature:interview', 'min_plan' => 'plus', 'chat' => false],
@@ -39,7 +42,7 @@ final class AiFeatureCatalog
         if (! $feature || ! $feature->enabled || ! config('pm-ai.enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
-        if ($code === self::LESSON_ASSISTANT && $feature->model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
+        if (in_array($code, [self::LESSON_ASSISTANT, self::STARTING_POINT], true) && $feature->model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         if (($code !== 'trend_draft' && ! preg_match('/^(?:gpt-|o[1-9])/', $feature->model)) || ! in_array($feature->model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true)) {
             throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         }
@@ -70,6 +73,7 @@ final class AiFeatureCatalog
         return match ($feature) {
             'pmp_explain' => $object(['explanation' => $str(), 'nextStep' => $optionalText]),
             'pmp_followup' => $object(['answer' => $str(), 'nextStep' => $optionalText]),
+            self::STARTING_POINT => $object(['recommendations' => ['type' => 'array', 'items' => $object(['slug' => $str(), 'reason' => $str()])]]),
             'ask_ai' => $object(['answer' => $str(), 'nextStep' => $str()]),
             self::LESSON_ASSISTANT => $version < 2 ? $object(['answer' => $str(), 'nextStep' => $str()]) : $object(['answer' => $str(), 'nextStep' => $str(), 'references' => ['type' => 'array', 'items' => ['type' => 'integer']], 'suggested_followups' => $strings()]),
             'scenario_review', 'scenario_comment_review', 'daily_challenge_review' => $object([
@@ -78,7 +82,7 @@ final class AiFeatureCatalog
                 'strengths' => $strings(), 'gaps' => $strings(), 'next_actions' => $strings(),
                 'disclaimer' => $str(),
             ]),
-            'interview_answer_review' => $object(['summary' => $str(), 'strengths' => $strings(), 'improvements' => $strings(), 'suggested_answer' => $str()]),
+            'interview_answer_review' => $object([...($version >= 3 ? ['has_substantive_answer' => ['type' => 'boolean']] : []), 'summary' => $str(), 'strengths' => $strings(), 'improvements' => $strings(), 'suggested_answer' => $str(), ...($version >= 2 ? ['criteria' => $object(array_fill_keys(array_keys(\App\Domain\Interview\InterviewAiReview::WEIGHTS), $object(['points' => ['type' => 'integer'], 'evidence' => $str()])))] : [])]),
             'resume_analyze' => $object(['strengths' => $strings(), 'improvements' => $strings(),
                 'role_alignment' => $str(), 'disclaimer' => $str()]),
             'resume_rewrite' => $object(['suggested_text' => $str(), 'reason' => $str()]),
@@ -99,11 +103,13 @@ final class AiFeatureCatalog
         $this->validateShape($result, $this->schema($feature, $version));
         if ($feature === 'interview_answer_review') {
             foreach (['strengths', 'improvements'] as $field) {
-                if (count($result[$field]) < 1 || count($result[$field]) > 5 || collect($result[$field])->contains(fn ($item) => mb_strlen($item) > 500)) {
+                if (count($result[$field]) < ($field === 'strengths' && $version >= 2 ? 0 : 1) || count($result[$field]) > 5 || array_filter($result[$field], fn ($item) => mb_strlen($item) > 500)) {
                     throw new AiFailure('INVALID_AI_RESPONSE', 503);
                 }
             }
             if (mb_strlen($result['summary']) > 1500 || mb_strlen($result['suggested_answer']) > 4000) throw new AiFailure('INVALID_AI_RESPONSE', 503);
+            if ($version >= 3) $result = \App\Domain\Interview\InterviewAiReview::enforceSubstance($result);
+            if ($version >= 2) $result['score'] = \App\Domain\Interview\InterviewAiReview::score($result['criteria']);
         }
         if ($feature === 'scenario_generate') {
             $criteria = $result['rubric_criteria'];
@@ -189,7 +195,7 @@ final class AiFeatureCatalog
             if (! is_string($value) || trim($value) === '' || mb_strlen($value) > 12000) {
                 throw new AiFailure('INVALID_AI_RESPONSE', 503);
             }
-        } elseif ($type === 'integer' && ! is_int($value)) {
+        } elseif (($type === 'integer' && ! is_int($value)) || ($type === 'boolean' && ! is_bool($value))) {
             throw new AiFailure('INVALID_AI_RESPONSE', 503);
         }
     }

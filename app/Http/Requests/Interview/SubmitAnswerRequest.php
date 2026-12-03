@@ -17,7 +17,7 @@ final class SubmitAnswerRequest extends FormRequest
         return [
             'position' => ['required', 'integer', 'min:0', 'max:49'],
             'skip' => ['sometimes', 'boolean'],
-            'answer' => ['required_unless:skip,true', 'nullable', 'string', 'max:6000'],
+            'answer' => ['required_unless:skip,true', 'nullable', 'string'],
             'mode' => ['required', Rule::in(['type', 'speak'])],
         ];
     }

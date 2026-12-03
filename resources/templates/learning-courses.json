@@ -46,6 +46,9 @@
           {"question": "What makes delivery adaptive?", "answer": "Frequent feedback and adjustments based on evidence."},
           {"question": "What is hybrid delivery?", "answer": "A combination of predictive and adaptive practices."}
         ],
+        "glossary": [
+          {"term": "Adaptive delivery", "meaning": "Delivery that uses frequent feedback to refine the solution."}
+        ],
         "faq": [],
         "knowledge_checks": [
           {

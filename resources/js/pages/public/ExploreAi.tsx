@@ -108,10 +108,10 @@ export default function ExploreAi() {
         });
     }
     const features = aiFeatures.map(feature => feature.id === 'resume' && isMember ? { ...feature, href: '/dashboard/resume-assistant' } : feature);
-    return <PublicLayout active="/explore-ai" siteLayout guideLayout>
+    return <PublicLayout active="/explore-ai" siteLayout homePrototype guideLayout>
         <Head title="Explore AI tools"><meta name="description" content={description}/></Head>
         <div ref={pageRef} className="pm-explore-ai" id="explore-ai-top">
-            <section className="pm-sim-banner pm-explore-hero" aria-labelledby="explore-ai-title">
+            <section className="pm-explore-hero" aria-labelledby="explore-ai-title">
                 <div className="pm-explore-wrap">
                     {!isMember && <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Explore AI tools</span></nav>}
                     <div className="pm-explore-hero-grid">

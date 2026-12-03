@@ -18,7 +18,7 @@ final class AiEditorialController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         return response()->json(DB::table('ai_editorial_drafts')->when($request->query('feature') === 'trend_draft', fn ($q) => $q->where('feature', 'trend_draft'))->orderByDesc('id')
             ->select(['id', 'feature', 'slot_key', 'status', 'request_id',
-                'reviewed_by', 'publication_at', 'published_at', 'created_at'])
+                'reviewed_by', 'publication_at', 'published_at', 'created_at', 'cover_status', 'cover_error_code'])
             ->simplePaginate(30));
     }
 
@@ -28,7 +28,10 @@ final class AiEditorialController extends Controller
         $row = DB::table('ai_editorial_drafts')->find($draft);
         abort_unless($row, 404);
         return response()->json(['id' => $row->id, 'feature' => $row->feature,
-            'status' => $row->status,
+            'status' => $row->status, 'publication_at' => $row->publication_at,
+            'cover_status' => $row->cover_status, 'cover_error_code' => $row->cover_error_code,
+            'error_code' => $row->request_id && $row->status === 'failed'
+                ? DB::table('ai_requests')->where('id', $row->request_id)->value('error_code') : null,
             'content' => $row->payload_encrypted ? json_decode(Crypt::decryptString($row->payload_encrypted), true) : null]);
     }
 
@@ -85,7 +88,7 @@ final class AiEditorialController extends Controller
             'source_ids' => ['required', 'array', 'min:1', 'max:8'],
             'brief' => ['nullable', 'string', 'max:2000'],
             'source_ids.*' => ['integer', 'min:1', 'distinct'],
-            'slot_key' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9:-]+$/'],
+            'slot_key' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9:-]+$/', 'not_regex:/^trend-scheduled:/'],
         ]);
         try {
             return response()->json($editorial->createTrendDraft($data['source_ids'], $data['slot_key'], $data['brief'] ?? null), 202);

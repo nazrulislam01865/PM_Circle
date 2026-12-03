@@ -131,7 +131,7 @@ final class AiEditorialService
         });
     }
 
-    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null): array
+    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null): array
     {
         if (! config('pm-ai.editorial_enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
@@ -143,15 +143,16 @@ final class AiEditorialService
         }
         $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
         if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
-        return DB::transaction(function () use ($slot, $sources, $settings, $brief): array {
+        return DB::transaction(function () use ($slot, $sources, $settings, $brief, $publication): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature' => 'trend_draft', 'slot_key' => $slot,
                 'source_refs_json' => json_encode($sources->pluck('id')->all()),
+                'publication_at' => $publication ? Carbon::instance($publication)->utc() : null,
                 'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
             ]);
             $draft = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
                 ->where('slot_key', $slot)->lockForUpdate()->first();
-            if ($draft->request_id !== null) {
+            if ($draft->request_id !== null || $draft->status !== 'queued') {
                 return ['draft_id' => $draft->id, 'status' => $draft->status];
             }
             $context = $sources->map(fn ($s) => [
@@ -160,7 +161,7 @@ final class AiEditorialService
             ])->all();
             return ['draft_id' => $draft->id,
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
-                    ['verified_sources' => $context, 'report_settings' => $settings, 'editorial_brief' => $brief, 'week_start' => now($settings['timezone'])->startOfWeek()->toDateString(), 'instruction' => 'Use only the verified excerpts as evidence. Follow the configured language, audience, topics and report structure. Do not invent facts or sources.'])];
+                    ['verified_sources' => $context, 'report_settings' => $settings, 'editorial_brief' => $brief, 'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(), 'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(), 'recent_titles_to_avoid' => DB::table('trend_articles')->where('status', 'published')->latest('published_at')->limit(10)->pluck('title')->all(), 'instruction' => 'Use only the verified excerpts as evidence. Follow the configured language, audience, topics and report structure. Do not invent facts or sources.'])];
         });
     }
 
@@ -184,9 +185,11 @@ final class AiEditorialService
             $version = (int) DB::table('ai_editorial_draft_versions')->where('draft_id', $id)
                 ->max('version') + 1;
             $resetCover = [];
-            if ($draft->feature === 'scenario_generate' && $draft->payload_encrypted) {
+            if (in_array($draft->feature, ['scenario_generate', 'trend_draft'], true) && $draft->payload_encrypted) {
                 $prior = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
-                $changedCoverContext = ($prior['title'] ?? null) !== $validated['title'] || ($prior['focus'] ?? null) !== $validated['focus'] || ($prior['situation'] ?? null) !== $validated['situation'];
+                $changedCoverContext = $draft->feature === 'trend_draft'
+                    ? (($prior['title'] ?? null) !== $validated['title'] || ($prior['summary'] ?? null) !== $validated['summary'])
+                    : (($prior['title'] ?? null) !== $validated['title'] || ($prior['focus'] ?? null) !== $validated['focus'] || ($prior['situation'] ?? null) !== $validated['situation']);
                 if ($changedCoverContext && in_array($draft->cover_status, ['running', 'unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS', 409);
                 if ($changedCoverContext) $resetCover = ['cover_image_path' => null, 'cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null];
             }
@@ -252,19 +255,33 @@ final class AiEditorialService
                 $publishedId = $this->persistScenario($draft, $data, $actor->id);
                 $subject = 'scenarios';
             } elseif ($draft->feature === 'trend_draft') {
+                if ($draft->publication_at && Carbon::parse($draft->publication_at)->isFuture()) {
+                    throw new AiFailure('PUBLICATION_NOT_DUE', 409);
+                }
                 $sources = DB::table('trend_sources')->whereIn('id', json_decode($draft->source_refs_json, true) ?: [])
                     ->where('rights_status', 'verified')->get();
                 if ($sources->isEmpty() || empty($data['source_urls']) || array_diff($data['source_urls'], $sources->pluck('canonical_url')->all())) {
                     throw new AiFailure('UNVERIFIED_SOURCES', 422);
                 }
+                $cover = $draft->cover_image_path ?? null;
+                $coverEnabled = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['cover_enabled'];
+                if ($coverEnabled && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
+                $presentation = [];
+                if ($cover && $draft->cover_status === 'ready') {
+                    $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);
+                    if (! is_string($bytes) || ! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
+                    $url = \Illuminate\Support\Facades\Storage::disk('public')->url($cover);
+                    $presentation = ['thumbnail' => $url, 'hero' => $url, 'attribution' => 'AI-generated editorial illustration'];
+                }
                 $articleId = DB::table('trend_articles')->insertGetId([
-                    'slug' => Str::slug($data['title']).'-'.$draft->id,
+                    'presentation' => $presentation ? json_encode($presentation, JSON_THROW_ON_ERROR) : null,
+                    'slug' => mb_substr(Str::slug($data['title']), 0, 150).'-'.$draft->id,
                     'title' => mb_substr($data['title'], 0, 180),
                     'summary' => $data['summary'], 'body_markdown' => $data['body_markdown'],
                     'status' => 'published', 'ai_generated' => true, 'approved_by' => $actor->id,
                     'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);
-                foreach ($sources as $source) {
+                foreach ($sources->whereIn('canonical_url', $data['source_urls']) as $source) {
                     DB::table('trend_article_sources')->insert([
                         'article_id' => $articleId, 'source_id' => $source->id,
                     ]);
@@ -332,7 +349,7 @@ final class AiEditorialService
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
             }
-            if (config('pm-ai.daily_cover_enabled') && $draft->cover_status !== 'ready') return null;
+            if (\App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'] && $draft->cover_status !== 'ready') return null;
             $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),
@@ -366,12 +383,12 @@ final class AiEditorialService
         $slot = str_starts_with($draft->slot_key, 'daily-scenario:')
             ? substr($draft->slot_key, strlen('daily-scenario:')) : null;
         $cover = $draft->cover_image_path ?? null;
-        if ($slot && config('pm-ai.daily_cover_enabled') && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
+        $settings = app(DailyChallengeSettings::class)->get();
+        if ($slot && \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'] && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
         if ($cover) {
             $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);
             if (! is_string($bytes) || ! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
         }
-        $settings = app(DailyChallengeSettings::class)->get();
         $expires = $slot && $draft->publication_at
             ? Carbon::parse($draft->publication_at)->addHours((int) $settings->expiry_hours)
             : now()->addHours((int) $settings->expiry_hours);

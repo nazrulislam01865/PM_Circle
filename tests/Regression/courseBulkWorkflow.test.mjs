@@ -34,7 +34,7 @@ test('review updates existing question rows, archives removed draft attachments 
 });
 test('all four workflow steps use real backend endpoints and the existing editor', () => {
     assert.match(ui, /\/validate/);assert.match(ui, /\/drafts/);
-    assert.match(editor, /\['Lesson details', 'Reading', 'Key takeaways', 'Practice scenario', 'Cue cards', 'Knowledge check', 'References', 'Resources'\]/);
+    assert.match(editor, /\['Lesson details', 'Reading', 'Key takeaways', 'Practice scenario', 'Cue cards', 'Glossary', 'Knowledge check', 'References', 'Resources'\]/);
     assert.match(editor, /is_published:false/);
     assert.match(editor, /Continue to final review/);
     assert.match(finalize, /Finalize & publish/);

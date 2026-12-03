@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const read = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+const output = JSON.parse(execFileSync('php', ['-r', `
+require 'app/Domain/Interview/InterviewAiReview.php';
+require 'app/Domain/AI/Services/ResumeCreditPricing.php';
+require 'app/Domain/AI/Providers/ProviderSafety.php';
+use App\\Domain\\AI\\Services\\ResumeCreditPricing as Pricing;
+use App\\Domain\\AI\\Providers\\ProviderSafety;
+$small=['context'=>['candidate_answer'=>'Risk owner']];
+$large=['context'=>['candidate_answer'=>str_repeat('risk ',2000)]];
+$hold=Pricing::interviewHold($small,'Evaluation',1800,1);
+$usage=(new ProviderSafety)->run(['_ai_feature_code'=>'interview_answer_review','context'=>$small], fn()=>['result'=>['summary'=>'Advice'],'input_tokens'=>1500,'cached_tokens'=>0,'output_tokens'=>600],fn()=>['result'=>['allowed'=>true],'input_tokens'=>500,'cached_tokens'=>0,'output_tokens'=>100]);
+echo json_encode(['hold'=>$hold,'long'=>Pricing::interviewHold($large,'Evaluation',1800,1),'zero'=>Pricing::interviewHold($large,'Evaluation',1800,0),'shortCharge'=>Pricing::settle(['input_tokens'=>100,'output_tokens'=>20],1,$hold),'actualCharge'=>Pricing::settle($usage,1,$hold),'totalInput'=>$usage['input_tokens'],'totalOutput'=>$usage['output_tokens'],'generation'=>$usage['generation_tokens'],'capped'=>Pricing::settle(['generation_tokens'=>99999],1,$hold),'rateTwo'=>Pricing::settle(['generation_tokens'=>1200],2,$hold)]);
+`], {encoding:'utf8'}));
+test('hold increases with context and releases unused reservations through actual settlement',()=>{assert.ok(output.long>output.hold);assert.ok(output.hold>3);assert.equal(output.zero,0);assert.equal(output.shortCharge,1);assert.equal(output.actualCharge,3);assert.equal(output.rateTwo,3);assert.equal(output.capped,output.hold);});
+test('provider cost includes safety usage but member credits count generation only',()=>{assert.equal(output.totalInput,2500);assert.equal(output.totalOutput,800);assert.equal(output.generation,2100);assert.equal(output.actualCharge,3);});
+test('interview admission pins rate and settlement retains legacy pricing',()=>{const g=read('app/Domain/AI/Services/AiGateway.php'),e=read('app/Domain/AI/Services/AiExecutionService.php');assert.match(g,/interview_generation_credit_rate/);assert.match(g,/\$this->credits->reserve\(\$user->id, \$requestId, \$hold\)/);assert.match(e,/isset\(\$payload\['interview_generation_credit_rate'\]\)/);assert.match(e,/ResumeCreditPricing::settle\(\$result, \(int\) \$payload\['interview_generation_credit_rate'\], \$charge\)/);});
+test('no interview-specific answer length limit or routine credit text remains',()=>{const p=read('resources/js/pages/interview/Practice.tsx'),s=read('resources/js/components/interview/useSpeechAnswer.ts'),r=read('app/Http/Requests/Interview/SubmitAnswerRequest.php'),g=read('app/Domain/AI/Services/AiGateway.php');assert.doesNotMatch(p,/ANSWER_LIMIT|maxLength|interview-answer-count|Evaluating sends/);assert.doesNotMatch(s,/ANSWER_LIMIT/);assert.doesNotMatch(r,/'max:6000'/);assert.doesNotMatch(g,/mb_strlen\(\$context\['context'\]\['candidate_answer'\]\)/);assert.match(p,/!text.trim\(\)/);});
+test('feedback retains evidence and uses shared progress controls with expandable detail',()=>{const f=read('resources/js/components/interview/InterviewFlow.tsx');assert.match(f,/<InterviewProgress value=\{evaluation.criteria\[key\].points\}/);assert.match(f,/<summary>Score breakdown/);assert.match(f,/<summary>Suggested answer outline/);assert.match(f,/evaluation.criteria\[key\].evidence/);assert.match(f,/evaluation.improvements.map/);});

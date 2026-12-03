@@ -23,21 +23,24 @@ test('saved revisions are stable and distinguish changed text and answer mode', 
     const output=JSON.parse(execFileSync('php',['-r',`require 'app/Domain/Interview/InterviewAiReview.php'; $c=App\\Domain\\Interview\\InterviewAiReview::class; echo json_encode([$c::revision('one','type'),$c::revision('one','type'),$c::revision('two','type'),$c::revision('one','speak')]);`],{encoding:'utf8'}));
     assert.equal(output[0], output[1]); assert.notEqual(output[0], output[2]); assert.notEqual(output[0], output[3]); assert.equal(output[0].length,64);
 });
-test('queued execution checks current answer and feature status; scoring stays local', () => {
+test('queued execution checks current answer and feature status; scores come only from AI', () => {
     const execution=read('app/Domain/AI/Services/AiExecutionService.php');
     assert.match(execution, /existing_review_id.*request->id/);
     assert.match(execution, /FEATURE_DISABLED/);
-    assert.match(execution, /Do not assign or change a practice score/);
+    assert.match(execution, /persistEvaluation/);
+    assert.match(execution, /schema_version >= 2/);
     const controller=read('app/Http/Controllers/Interview/InterviewController.php');
-    assert.match(controller, /PracticeRubric::evaluate/);
+    assert.doesNotMatch(controller, /PracticeRubric::evaluate/);
+    assert.match(controller, /'score' => \$skipped \? 0 : null/);
     assert.match(controller, /'ai_review_request_id' => null/);
     assert.match(controller, /leftJoin\('ai_requests as r'/);
 });
-test('member explicitly accepts cost and consent; prior feedback is read from central status endpoint', () => {
-    const ui=read('resources/js/components/interview/InterviewAiReview.tsx');
-    assert.match(ui, /accepted_max_credits: offer.credits/);
-    assert.match(ui, /disabled=\{!consent \|\| busy\}/);
-    assert.match(ui, /answer_revision: answer.revision/);
+test('member evaluation submits the configured rate and consent; prior feedback is read from central status endpoint', () => {
+    const ui=read('resources/js/pages/interview/Practice.tsx');
+    assert.match(ui, /accepted_credit_rate: aiReview.credit_rate, accepted_max_credits: aiReview.max_credits/);
+    assert.match(ui, /consent: true/);
+    assert.match(ui, /answer_revision: saved.revision/);
     assert.match(ui, /provider_status_unknown/);
-    assert.match(read('resources/js/pages/interview/Results.tsx'), /expanded\[i\] && a\?\.status/);
+    assert.match(read('resources/js/pages/interview/Results.tsx'), /Not scored by AI/);
+    assert.match(read('resources/js/components/interview/InterviewAiReview.tsx'), /data.answer.revision !== revision/);
 });

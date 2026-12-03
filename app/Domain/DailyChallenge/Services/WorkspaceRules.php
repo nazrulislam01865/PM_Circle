@@ -10,7 +10,8 @@ final class WorkspaceRules
     public static function defaults(): array
     {
         return [
-            'topics' => '', 'cooldown' => 7, 'similarity' => 80,
+            'topics' => '', 'keywords' => '',
+            'cover_enabled' => (bool) config('pm-ai.daily_cover_enabled'), 'cover_prompt' => '', 'cooldown' => 7, 'similarity' => 80,
             'beginner' => 30, 'intermediate' => 50, 'advanced' => 20,
             'tone' => 'Use simple, natural English for professionals in Bangladesh. Use short sentences, familiar words and realistic local situations.',
             'guidance' => 'Use fictional workplaces and teams. Avoid personal data, stereotypes, brand claims and unexplained jargon.',

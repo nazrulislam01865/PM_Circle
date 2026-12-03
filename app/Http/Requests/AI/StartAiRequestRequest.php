@@ -3,6 +3,7 @@
 namespace App\Http\Requests\AI;
 
 use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\CourseStartingPoint;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,7 +17,13 @@ final class StartAiRequestRequest extends FormRequest
             'client_request_key' => ['required', 'uuid', 'max:120'],
             'feature' => ['required', 'string', Rule::in(array_diff(array_keys(AiFeatureCatalog::FEATURES),
                 ['scenario_generate', 'trend_draft', 'daily_challenge_review']))],
-            'subject' => ['sometimes', 'array:attempt_id,question_id,response_id,resume_id,section,draft,resume_facts,resume_context,answer_id,answer_revision,course_slug,lesson_key,language,reading_section,focus,selection_start,selection_length'],
+            'subject' => ['sometimes', 'array:attempt_id,question_id,response_id,resume_id,section,draft,resume_facts,resume_context,answer_id,answer_revision,course_slug,lesson_key,language,reading_section,focus,selection_start,selection_length,starting_point'],
+            'subject.starting_point' => ['required_if:feature,'.CourseStartingPoint::FEATURE, 'prohibited_unless:feature,'.CourseStartingPoint::FEATURE, 'array:level,topic,goal,weekly_hours,access'],
+            'subject.starting_point.level' => ['required_with:subject.starting_point', 'string', 'max:120'],
+            'subject.starting_point.topic' => ['required_with:subject.starting_point', 'string', 'max:120'],
+            'subject.starting_point.goal' => ['required_with:subject.starting_point', Rule::in(CourseStartingPoint::GOALS)],
+            'subject.starting_point.weekly_hours' => ['required_with:subject.starting_point', 'integer', Rule::in(CourseStartingPoint::WEEKLY_HOURS)],
+            'subject.starting_point.access' => ['required_with:subject.starting_point', 'in:all,free,paid'],
             'subject.course_slug' => ['required_if:feature,lesson_ai_assistant', 'required_with:subject.lesson_key,subject.language', 'string', 'max:200'],
             'subject.lesson_key' => ['required_if:feature,lesson_ai_assistant', 'required_with:subject.course_slug', 'string', 'regex:/^[a-f0-9]{64}$/D'],
             'subject.language' => ['sometimes', 'in:en,bn'],
@@ -37,7 +44,7 @@ final class StartAiRequestRequest extends FormRequest
             'conversation_id' => ['sometimes', 'integer', 'min:1'],
             'message' => ['nullable', 'string', 'max:20000'],
             'consent' => ['sometimes', 'boolean'],
-            'accepted_credit_rate' => ['sometimes', 'integer', 'min:0', 'max:100000', 'prohibited_unless:feature,resume_rewrite'],
+            'accepted_credit_rate' => ['sometimes', 'integer', 'min:0', 'max:100000', 'prohibited_unless:feature,resume_rewrite,interview_answer_review'],
             'accepted_max_credits' => ['required', 'integer', 'min:0', 'max:100000'],
         ];
     }

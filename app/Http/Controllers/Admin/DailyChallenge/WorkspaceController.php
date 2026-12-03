@@ -55,7 +55,8 @@ final class WorkspaceController extends Controller
                 'frequency' => $settings->frequency ?? 'daily', 'expiry_hours' => (int) $settings->expiry_hours,
                 'max_reviews_per_user_daily' => (int) $settings->max_reviews_per_user_daily],
             'notice' => session('daily_generation_notice') ?? session('status'), 'rules' => WorkspaceRules::get($settings),
-            'retryableErrors' => AiEditorialService::SCENARIO_RETRYABLE_ERRORS];
+            'coverModel' => config('pm-ai.daily_cover_model'), 'retryableErrors' => AiEditorialService::SCENARIO_RETRYABLE_ERRORS];
+        if ($section === 'setup' && $tab === 'ai') $props['coverConnection'] = app(\App\Domain\AI\Services\EditorialImageConnection::class)->status();
         if ($section === 'challenges') {
             $status = $request->query('status', 'all');
             abort_unless(in_array($status, ['all','draft','pending_approval','approved','published','closed','failed','queued','backup'], true), 404);
@@ -112,15 +113,20 @@ final class WorkspaceController extends Controller
         $tab = $request->validate(['tab'=>['required',Rule::in(['schedule','content','template','ai'])]])['tab'];
         $rules = match ($tab) {
             'schedule' => ['enabled'=>'required|boolean','auto_publish'=>'required|boolean','frequency'=>'required|in:daily,weekdays','generate_time'=>'required|date_format:H:i','publish_time'=>'required|date_format:H:i|after:generate_time','expiry_hours'=>'required|integer|between:1,168'],
-            'content' => ['topics'=>'required|string|max:2000','cooldown'=>'required|integer|between:0,30','similarity'=>'required|integer|between:50,100','beginner'=>'required|integer|between:0,100','intermediate'=>'required|integer|between:0,100','advanced'=>'required|integer|between:0,100','tone'=>'required|string|max:2000','guidance'=>'required|string|max:2000'],
+            'content' => ['keywords'=>'sometimes|nullable|string|max:1000','topics'=>'required_without:keywords|nullable|string|max:2000','cooldown'=>'required|integer|between:0,30','similarity'=>'required|integer|between:50,100','beginner'=>'required|integer|between:0,100','intermediate'=>'required|integer|between:0,100','advanced'=>'required|integer|between:0,100','tone'=>'required|string|max:2000','guidance'=>'required|string|max:2000'],
             'template' => array_fill_keys(['tags','title','situation','question','takeaway','facts','tag_instruction','criteria'], 'required|string|max:1000'),
-            'ai' => ['timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'required|boolean','max_reviews_per_user_daily'=>'required|integer|between:1,50'],
+            'ai' => ['cover_enabled'=>'sometimes|boolean','cover_prompt'=>'sometimes|nullable|string|max:1000','timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'required|boolean','max_reviews_per_user_daily'=>'required|integer|between:1,50'],
         };
         $data = $request->validate($rules);
+        if (array_key_exists('cover_prompt', $data)) $data['cover_prompt'] = trim((string) $data['cover_prompt']);
+        if (array_key_exists('cover_enabled', $data)) $data['cover_enabled'] = (bool) $data['cover_enabled'];
         if ($tab === 'content') {
-            $topics = WorkspaceRules::list($data['topics'], '/\R/');
-            if (! $topics || collect($topics)->contains(fn ($topic) => mb_strlen($topic) > 80)) {
-                throw ValidationException::withMessages(['topics' => 'Enter at least one topic, with at most 80 characters per topic.']);
+            $topics = WorkspaceRules::list((string) ($data['topics'] ?? ''), '/\R/');
+            if (array_key_exists('keywords', $data)) {
+                $data['keywords'] = implode(', ', WorkspaceRules::list((string) $data['keywords'], '/[,\r\n]+/'));
+            }
+            if ((! $topics && empty($data['keywords'])) || collect($topics)->contains(fn ($topic) => mb_strlen($topic) > 80)) {
+                throw ValidationException::withMessages(['topics' => 'Enter keywords or at least one topic, with at most 80 characters per topic.']);
             }
             $data['topics'] = implode("\n", $topics);
             if ((int) $data['beginner'] + (int) $data['intermediate'] + (int) $data['advanced'] !== 100) {

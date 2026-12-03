@@ -27,7 +27,7 @@ final class ProviderSafety
             $usage = self::add($usage, $decision);
             $this->assertAllowed($decision);
             return [...$result, ...$usage,
-                ...(($context['_ai_feature_code'] ?? null) === 'resume_rewrite'
+                ...(in_array($context['_ai_feature_code'] ?? null, ['resume_rewrite', 'interview_answer_review'], true)
                     ? ['generation_tokens' => (int) $result['input_tokens'] + (int) $result['output_tokens']] : []),
             ];
         } catch (AiFailure $failure) {

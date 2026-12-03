@@ -43,8 +43,8 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
         });
     };
 
-    return <AdminLayout active="/admin/learning/courses" title="Course library" breadcrumb={['PMWaypoint','Administration','Courses','Course library']} subtitle="Create and manage the courses shown in Learn & Practice.">
-        <Head title="Course library | PMWaypoint Admin" />
+    return <AdminLayout active="/admin/learning/courses" title="Course library" breadcrumb={['PMwaypoint','Administration','Courses','Course library']} subtitle="Create and manage the courses shown in Learn & Practice.">
+        <Head title="Course library | PMwaypoint Admin" />
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={17}/>{flash.status}</p>}
         {actionError && <p className="pm-admin-notice pm-admin-notice-error" role="alert">{actionError}</p>}
         <section className="pm-course-admin-summary" aria-label="Course overview">

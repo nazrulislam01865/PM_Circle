@@ -44,6 +44,7 @@ class HandleInertiaRequests extends Middleware
             'branding' => \Inertia\Inertia::always(fn () => \App\Support\Admin\SiteBranding::load()),
             'profileResumeImportsVisible' => (bool) config('pmwaypoint.profile_resume_imports_visible', false),
             'emailVerificationRequired' => config('pmwaypoint.email_verification_required'),
+            'pageVisibility' => \Inertia\Inertia::always(fn () => $request->is('admin', 'admin/*') || $request->user()?->is_admin === true ? [] : \App\Support\Admin\PageVisibility::rules()),
             'siteNavigation' => fn () => $request->is('admin', 'admin/*') ? null : \App\Support\Admin\SiteNavigation::links(),
             'siteFooter' => fn () => $request->is('admin', 'admin/*') ? null : \App\Support\Exam\PmpPublicContent::load()['footer'],
             'reactionIcons' => fn () => $request->is('admin', 'admin/*') ? [] : \App\Support\Community\ReactionIconCatalog::urls(),
@@ -85,7 +86,7 @@ class HandleInertiaRequests extends Middleware
                     'secure' => config('notifications.reverb_public_secure'),
                 ] : null,
             ] : null,
-            'memberShell' => fn () => $request->user()
+            'memberShell' => fn () => ! $request->attributes->get('page_unavailable') && $request->user()
                 && ! ($request->routeIs('dashboard') && config('community.progressive_dashboard_enabled')) && $request->user()->is_admin !== true && $request->user()->onboarding_step >= 3
                 ? app(\App\Domain\Dashboard\Queries\MemberShell::class)->forMember($request->user()) : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',

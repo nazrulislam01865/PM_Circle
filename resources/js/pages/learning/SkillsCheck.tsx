@@ -166,7 +166,7 @@ export default function SkillsCheck({ shell }: { shell: LearningShell }) {
 
     return (
         <LearningLayout shell={shell}>
-            <Head title="Find my starting point · PMWaypoint" />
+            <Head title="Find my starting point · PMwaypoint" />
 
             <div className="pm-container pm-page pm-starting-point">
                 {/* Breadcrumbs */}

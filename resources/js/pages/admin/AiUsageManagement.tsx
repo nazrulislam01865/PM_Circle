@@ -141,7 +141,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
     const allDisabled = !configuration.enabled;
 
     return <AdminLayout active="/admin/ai/usage-management" title="AI usage management" subtitle="Manage plan credits, member balances and AI usage in one place.">
-        <Head title="AI usage management | PMWaypoint" />
+        <Head title="AI usage management | PMwaypoint" />
         <div className="pm-ai-admin-topline"><div className={`pm-ai-admin-status ${allDisabled ? 'is-warning' : ''}`}>
             {allDisabled ? <AlertTriangle size={17}/> : <ShieldCheck size={17}/>}
             {allDisabled ? 'AI gateway is disabled by server configuration.' : 'AI gateway is enabled. Backend limits are enforced.'}
@@ -176,7 +176,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             </section>
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Operating safeguards</h2><p>Limits below are system-wide ceilings, even if an administrator allocates more.</p></div>
                 <div className="pm-ai-admin-ceilings">{Object.entries(configuration.hard_limits).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span><strong>{fmt(value)}</strong></div>)}</div>
-                <p className="pm-admin-hint">An OpenAI API project spending limit is separate from PMWaypoint member tokens, replies, and credits. No API key or private chat content is displayed here.</p>
+                <p className="pm-admin-hint">An OpenAI API project spending limit is separate from PMwaypoint member tokens, replies, and credits. No API key or private chat content is displayed here.</p>
             </section>
         </>}
         {tab === 'plans' && <>

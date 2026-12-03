@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePublicPageRequest;
 use App\Models\HomePageContent;
 use App\Support\Admin\PublicPageContent;
+use App\Support\Admin\AiPublicImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,9 @@ final class PublicPageController extends Controller
             $content = $record->content ?? [];
             foreach (PublicPageContent::defaults($page)[$section] as $field => $default) {
                 if (is_bool($default)) $data['content'][$field] = (bool) $data['content'][$field];
+            }
+            if (in_array($page, ['explore-ai', 'ai-resume-assistant'], true)) {
+                AiPublicImage::validateSection($page, $section, $data['content'], PublicPageContent::resolve($page, $content)[$section]);
             }
             $content[$section] = $data['content'];
             $record->forceFill(['content' => $content, 'revision' => $record->revision + 1, 'updated_by' => $request->user()->id])->save();

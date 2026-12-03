@@ -50,13 +50,16 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
 
-        // The admin and member login forms run the same Fortify security pipeline,
-        // but each accepts only accounts of its own type. Never trust a hidden
-        // role field supplied by the browser.
+        // Only the dedicated administrator entry accepts a Fortify password login.
+        // Members must complete the email challenge before authentication.
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = Str::lower(trim((string) $request->input('email', '')));
-            $user = User::query()->where('email', $email)->first();
             $isAdminEntry = $request->is('admin/login');
+            // Member password login must not bypass the email challenge.
+            if (! $isAdminEntry) {
+                return null;
+            }
+            $user = User::query()->where('email', $email)->first();
             if ($isAdminEntry) {
                 // Administrator sessions must not persist through remember-me cookies.
                 $request->merge(['remember' => false]);
@@ -100,6 +103,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::registerView(fn () => Inertia::render('auth/RegisterStep1', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'signupVerificationMode' => SignupVerificationMode::current(),
+            'mobileRequired' => \App\Support\Onboarding\MobileVerification::required(),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));

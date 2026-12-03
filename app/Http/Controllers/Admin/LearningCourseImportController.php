@@ -197,7 +197,7 @@ final class LearningCourseImportController extends Controller
 
     public function template(): BinaryFileResponse
     {
-        return response()->download(app(\App\Services\Learning\CourseWorkbookTemplate::class)->create(), 'PMWaypoint_Course_Import_Template.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
+        return response()->download(app(\App\Services\Learning\CourseWorkbookTemplate::class)->create(), 'PMwaypoint_Course_Import_Template.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
     }
 
     public function sample(): BinaryFileResponse

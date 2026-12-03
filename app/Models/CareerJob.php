@@ -33,7 +33,7 @@ final class CareerJob extends Model
         ));
     }
 
-    /** Fields already understood by the existing PMWaypoint career cards. */
+    /** Fields already understood by the existing PMwaypoint career cards. */
     public function forCareers(): array
     {
         $min = $this->salary_min !== null ? (float) $this->salary_min : null;

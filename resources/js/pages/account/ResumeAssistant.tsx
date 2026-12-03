@@ -135,7 +135,7 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
     const inlineSuggestion = (target: SuggestionTarget) => <ResumeAiReview key={target.kind==='summary'?'summary':`${target.section}-${target.index}-${target.field}`} resumes={[]} features={features} draftOnly currentDraft={target.text} cvContext={resumeSuggestionContext(target,data.role,cv,data.summary,Math.max(0,Math.min(features.find(feature=>feature.code==='resume_rewrite')?.max_input_chars??5000,5000)-Array.from(target.text.trim()).length))} initialSection={target.label} maxSuggestionLength={target.kind==='summary'?limits.summary:4000} onBusyChange={setSuggestionBusy} onKeepOriginal={()=>setAiSection(null)} onSuggestion={text=>applySuggestion(target,text)}/>;
     const stale=version!==profile.version;
     const updateContact=(key:ResumeContactKey,value:string)=>{setCv(old=>({...old,[key]:value}));setMessage('');setErrors(old=>({...old,[`document.${key}`]:''}));};
-    return <MemberDashboardLayout dashboard={memberShell}><Head title="AI Resume Assistant — PMWaypoint"/>
+    return <MemberDashboardLayout dashboard={memberShell}><Head title="AI Resume Assistant — PMwaypoint"/>
         <div className="pm-profile-page">
             <ProfileWorkspaceHeader tab="assistant" memberId={memberShell.member.id} canUseAssistant onTab={tab=>router.visit(`/settings/profile?tab=${tab}`,{preserveScroll:false,replace:true})}/>
             <div className="pm-resume-builder">

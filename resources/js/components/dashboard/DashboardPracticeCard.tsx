@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, ClipboardList, MessageCircle } from 'lucide-react';
 import type { DashboardData } from '@/types/dashboard';
@@ -5,6 +6,8 @@ import type { DashboardData } from '@/types/dashboard';
 export function DashboardPracticeCard({ dashboard, homePrototype = false }: { dashboard: DashboardData; homePrototype?: boolean }) {
     const premium = dashboard.plan === 'premium' && !homePrototype;
     const scenarioUrl = dashboard.scenario ? `/dashboard/daily-challenge/${encodeURIComponent(dashboard.scenario.slug)}` : '/dashboard/daily-challenge';
+    const { available } = usePageVisibility();
+    if (!available(scenarioUrl) || (premium && !available('/simulators/project'))) return null;
     return <section className={`pm-dash-card pm-dash-practice ${premium ? 'is-simulation' : ''}`} aria-label="Today's practice">
         <div className="pm-dash-practice-content"><div className="pm-dash-practice-title"><span className="pm-dash-practice-icon"><ClipboardList size={33}/></span>
             <div className="pm-dash-practice-text"><div className="pm-dash-practice-heading">{premium ? 'Continue your simulation' : "Today's practice"}</div>

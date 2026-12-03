@@ -62,7 +62,7 @@ final class MemberDirectoryAudienceTest extends TestCase
         ]]);
         $this->get('/members?sort=recent')->assertOk()->assertInertia(fn ($page) => $page
             ->where('members.total', 2)->where('members.data.0.id', $community->id)
-            ->where('members.data.0.name', 'PMWaypoint member')->where('members.data.0.profile.role', null)
+            ->where('members.data.0.name', 'PMwaypoint member')->where('members.data.0.profile.role', null)
             ->where('filterOptions.roles', [])->where('filterOptions.industries', [])->where('filterOptions.locations', []));
         foreach (['search=Community+Directory+Example', 'search=Project+Coordinator', 'role=Project+Coordinator', 'industry=Engineering', 'location=Dhaka%7CBangladesh'] as $filter) {
             $this->get('/members?'.$filter)->assertOk()->assertInertia(fn ($page) => $page->where('members.total', 0));

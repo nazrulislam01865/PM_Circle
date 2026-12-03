@@ -1,4 +1,4 @@
-/* PM Trends uses the shared PMWaypoint page container, header and design tokens. */
+/* PM Trends uses the shared PMwaypoint page container, header and design tokens. */
 .pm-trends { min-width:0; color:var(--text); font-family:var(--font); font-size:var(--type-small); }
 .pm-trends-hero { position:relative; overflow:hidden; min-height:140px; margin-bottom:var(--space-6); border:1px solid var(--divider); border-radius:var(--card-radius); background:linear-gradient(110deg,var(--pm-tone-f8fbff) 22%,var(--pm-tone-eff6ff) 64%,var(--pm-tone-e3f0ff)); }
 .pm-trends-hero::after { content:''; position:absolute; right:0; bottom:0; width:30%; height:96%; background:linear-gradient(180deg,var(--pm-tone-a0c8f6),var(--pm-tone-e6f2ff)); opacity:.78; clip-path:polygon(0 78%,9% 62%,17% 68%,28% 45%,41% 62%,63% 17%,76% 34%,88% 4%,100% 24%,100% 100%,0 100%); pointer-events:none; }

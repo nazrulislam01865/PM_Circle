@@ -58,7 +58,7 @@ test('Activity Log uses guide heading, supporting text, badge, and icon metrics'
     assert.doesNotMatch(parts, /size=\{(?:17|19|23)\}/);
 });
 
-test('native filters and button actions reuse centralized PMWaypoint control contracts', () => {
+test('native filters and button actions reuse centralized PMwaypoint control contracts', () => {
     assert.match(page, /className="pm-button pm-button-outline pm-activity-clear"/);
     assert.match(page, /className="pm-button pm-button-outline pm-activity-more-button"/);
     assert.match(parts, /<select className="pm-select"/);

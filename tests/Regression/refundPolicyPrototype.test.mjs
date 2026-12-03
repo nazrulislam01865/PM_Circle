@@ -26,7 +26,7 @@ test('Prototype text, navigation and support destinations are preserved as edita
     assert.match(paragraphs.map(p => p.text).join(' '), /Completed monthly plan payments are non-refundable/);
     assert.match(paragraphs.map(p => p.text).join(' '), /Cancellation does not generate a prorated refund\./);
     assert.match(paragraphs.map(p => p.text).join(' '), /Any refund or other remedy required by applicable law remains available\./);
-    assert.deepEqual(paragraphs.filter(p => p.href).map(p => [p.href,p.linkLabel]), [['/contact','contact PMWaypoint support through ITQAN Consulting'],['/contact','report the issue'],['/terms','Terms and Conditions']]);
+    assert.deepEqual(paragraphs.filter(p => p.href).map(p => [p.href,p.linkLabel]), [['/contact','contact PMwaypoint support through ITQAN Consulting'],['/contact','report the issue'],['/terms','Terms and Conditions']]);
     for (const id of Object.keys(sections)) assert.ok(page.includes(`'${id}'`));
     assert.match(page, /href="\/">Home/);
     assert.match(page, /href=\{`#\$\{section.id\}`\}/);

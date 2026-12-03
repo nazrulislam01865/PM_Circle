@@ -44,7 +44,7 @@ test('every member submenu destination exists in the current routes; active sele
 test('member footer includes exact copyright and policy destinations; public footer and live exam exclusions remain', () => {
     const footer = read('resources/js/components/pm/MemberFooter.tsx');
     const defaults = read('app/Support/Admin/SiteFooterContent.php');
-    assert.match(defaults, /© PMWaypoint by ITQAN/);
+    assert.match(defaults, /© PMwaypoint by ITQAN/);
     assert.match(footer, /content\.copyright_label/);
     for (const [href, label] of [['/terms','Terms'],['/privacy','Privacy'],['/refund-policy','Refund Policy']]) {
         assert.ok(defaults.includes(`$link('${label}', '${href}')`));

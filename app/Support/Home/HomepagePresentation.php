@@ -63,7 +63,7 @@ final class HomepagePresentation
                 ['title'=>'Project management courses','href'=>'/learning','icon'=>'learn','image'=>''],
             ];
         }
-        $copy($page['ai_features'], 'heading', $old('ai_features.heading'), 'How AI helps you on PMWaypoint');
+        $copy($page['ai_features'], 'heading', $old('ai_features.heading'), 'How AI helps you on PMwaypoint');
         $copy($page['ai_features'], 'button_label', $old('ai_features.button_label'), 'Explore Plus plans');
         $copy($page['ai_features'], 'button_url', $old('ai_features.button_url'), '/pricing');
         foreach ([0=>0,3=>1,7=>2,4=>3] as $index => $previous) {

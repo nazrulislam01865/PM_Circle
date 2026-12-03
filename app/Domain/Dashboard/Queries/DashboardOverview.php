@@ -71,9 +71,16 @@ final class DashboardOverview
     }
 
     /** Compatibility path for phased rollout and existing callers. */
-    public function forMember(User $user, ?string $previewPlan = null, string $feedTab = 'all', ?FeedQuery $feed = null, ?int $privateBefore = null): array
+    public function forMember(User $user, ?string $previewPlan = null, string $feedTab = 'all', ?FeedQuery $feed = null, ?int $privateBefore = null, bool $includeCommunity = true): array
     {
         $actualPlan = app(CurrentMemberPlan::class)->code($user);
+        if (! $includeCommunity) {
+            return ['dashboard' => [
+                ...$this->identity($user, $previewPlan, $actualPlan),
+                ...$this->statistics($user, $actualPlan),
+                'planUsage' => $this->planUsage($user, $actualPlan),
+            ]];
+        }
         $checks = $this->checks($user, $privateBefore);
         return ['dashboard' => [
             ...$this->identity($user, $previewPlan, $actualPlan),

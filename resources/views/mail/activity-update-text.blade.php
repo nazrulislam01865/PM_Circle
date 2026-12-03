@@ -1,4 +1,4 @@
-PMWaypoint activity
+PMwaypoint activity
 @foreach ($items as $item)
 {{ $item['message'] }}
 {{ $item['url'] }}

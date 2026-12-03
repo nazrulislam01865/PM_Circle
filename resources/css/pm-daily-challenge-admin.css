@@ -22,7 +22,7 @@
 .pm-ai-review-status{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:6px 0 12px;background:var(--surface-subtle,var(--pm-tone-f8fafc));border-radius:8px;font-size:var(--text-sm);line-height:var(--line-sm);color:var(--text-secondary,var(--pm-tone-475569))}.pm-ai-review-status.is-failed{background:var(--surface-subtle,var(--pm-tone-f8fafc))}
 @media(max-width:640px){.pm-ai-daily-section{padding:16px}.pm-ai-daily-checks{grid-template-columns:1fr}.pm-ai-daily-generate>*{width:100%}.pm-ai-daily-expiry-form>*{width:100%}}
 
-/* Admin-selected generation brief: shared PMWaypoint typography and control tokens. */
+/* Admin-selected generation brief: shared PMwaypoint typography and control tokens. */
 .pm-ai-daily-guidance{margin:var(--s5) 0;padding:var(--s5);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--canvas)}
 .pm-ai-daily-guidance-head{display:flex;justify-content:space-between;align-items:start;gap:var(--s3);margin-bottom:var(--s4)}
 .pm-ai-daily-guidance-head h3{margin:0 0 var(--s1);font:var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);color:var(--ink)}

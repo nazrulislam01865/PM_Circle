@@ -10,9 +10,9 @@ final class SiteBranding
 {
     public const KEY = 'site_branding';
 
-    private const CACHE_KEY = 'pmwaypoint:site-branding:v2';
+    private const CACHE_KEY = 'pmwaypoint:site-branding:v3';
 
-    public const NAME = 'PMWaypoint';
+    public const NAME = 'PMwaypoint';
 
     public static function load(): array
     {

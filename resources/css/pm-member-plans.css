@@ -1,4 +1,4 @@
-/* Reuses PMWaypoint's centralized tokens and existing PlanCard component. */
+/* Reuses PMwaypoint's centralized tokens and existing PlanCard component. */
 .pm-member-public-content { min-width: 0; }
 .pm-member-public-content .pm-container { max-width: 1480px; }
 .pm-member-settings { max-width: 1100px; }

@@ -112,7 +112,7 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => str_ireplace('PM Circle', 'PMWaypoint', (string) env('MAIL_FROM_NAME', 'PMWaypoint')),
+        'name' => preg_replace('/\bPM(?:[ -]?Way[ -]?point|[ -]Circle)\b/i', 'PMwaypoint', (string) env('MAIL_FROM_NAME', 'PMwaypoint')),
     ],
 
 ];

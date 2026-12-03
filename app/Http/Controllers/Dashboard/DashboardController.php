@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Domain\Dashboard\Queries\DashboardOverview;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PageVisibility;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,6 +28,7 @@ final class DashboardController extends Controller
         $rawTab = ($validated['tab'] ?? 'all') === 'for-you' ? 'all' : ($validated['tab'] ?? 'all');
         $tab = $rawTab === 'restricted' ? 'private' : $rawTab;
         $before = $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null;
+        $communityVisible = PageVisibility::available('/community');
         if (config('community.progressive_dashboard_enabled')) {
             // Memoize the plan only within this request, and only if needed.
             $actualPlan = null;
@@ -35,9 +37,9 @@ final class DashboardController extends Controller
             };
             return Inertia::render('account/Dashboard', [
                 'dashboard' => fn () => $overview->identity($user, $validated['demo_plan'] ?? null, $plan()),
-                'feed' => fn () => $overview->feed($user, $tab),
-                'postChecks' => fn () => $overview->checks($user, $before),
-                'feedScopeCounts' => fn () => $overview->scopeCounts($user),
+                'feed' => fn () => $communityVisible ? $overview->feed($user, $tab) : null,
+                'postChecks' => fn () => $communityVisible ? $overview->checks($user, $before) : null,
+                'feedScopeCounts' => fn () => $communityVisible ? $overview->scopeCounts($user) : null,
                 'statistics' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->statistics($user, $plan())), 'dashboard-summary'),
                 'planUsage' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->planUsage($user, $plan())), 'dashboard-summary'),
                 'flashStatus' => fn () => $request->session()->get('status'),
@@ -50,6 +52,7 @@ final class DashboardController extends Controller
                 $validated['demo_plan'] ?? null,
                 $tab,
                 privateBefore: $before,
+                includeCommunity: $communityVisible,
             ),
             'flashStatus' => $request->session()->get('status'),
         ]);

@@ -17,7 +17,7 @@ export default function AdminLogin() {
     };
 
     return <div className="pm-app pm-auth-shell pm-home-v2-shell pm-admin-login-shell">
-        <Head title="Administrator sign in · PMWaypoint" />
+        <Head title="Administrator sign in · PMwaypoint" />
         <HomeHeader brandOnly />
         <main className="pm-auth-main">
             <section className="pm-auth-card" aria-labelledby="pm-admin-login-title">

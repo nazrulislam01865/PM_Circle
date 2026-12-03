@@ -26,7 +26,7 @@ const activityMeta: Record<ActivityType, { title: string; icon: LucideIcon; tone
     quiz: { title: 'Finished a practice quiz', icon: ListFilter, tone: 'warning' },
 };
 
-/** One reusable PMWaypoint control geometry for all Activity Log dropdowns. */
+/** One reusable PMwaypoint control geometry for all Activity Log dropdowns. */
 export function ActivitySelect<T extends string>({ label, value, onChange, options, icon: Icon, disabled }: {
     label: string; value: T; onChange: (value: T) => void;
     options: ReadonlyArray<{ value: T; label: string }>;
@@ -64,7 +64,7 @@ export function ActivityRow({ entry, readOnly = false }: { entry: ActivityEntry;
     return <div className="pm-activity-row">
         <div className={`pm-activity-icon is-${tone}`} aria-hidden="true">{entry.type === 'reaction' ? <ReactionGlyph type="like" size={20}/> : <Icon strokeWidth={2} />}</div>
         <div className="pm-activity-row-copy">
-            {entry.href && !readOnly ? <Link href={entry.href} className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</Link> : <span className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</span>}
+            {entry.href && !readOnly ? <Link href={entry.href} data-page-reference="true" className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</Link> : <span className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</span>}
             <p title={entry.detail}>{entry.detail}</p>
         </div>
         {entry.score !== null && entry.target && <span className={`pm-activity-score is-${entry.target}`}>

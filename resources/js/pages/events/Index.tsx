@@ -51,7 +51,7 @@ export default function CommunityEvents({ events, filters, content }: { events: 
     useEffect(() => { setSearch(filters.search); setFormat(filters.format); setSort(filters.sort); }, [filters.search, filters.format, filters.sort]);
     function apply(next: Filters) { router.get('/events', next, { preserveState: true, preserveScroll: true, replace: true }); }
     return <PublicLayout siteLayout homePrototype guideLayout eventPrototype homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: content.title, description: content.description, currentLabel: 'Community Events', titleId: 'pm-event-page-title'}}>
-        <Head title={`${content.title} | PMWaypoint`}><meta name="description" content={content.description}/></Head>
+        <Head title={`${content.title} | PMwaypoint`}><meta name="description" content={content.description}/></Head>
         <div className="pm-events-page">
             <LegacyPageHeading><EventBanner title={content.title} crumb="Community Events" description={content.description}/></LegacyPageHeading>
             <div className="pm-event-wrap pm-event-main">

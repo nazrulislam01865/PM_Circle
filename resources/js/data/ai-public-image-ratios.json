@@ -1,0 +1,6 @@
+{
+    "explore-hero": { "width": 1600, "height": 1280, "ratioWidth": 5, "ratioHeight": 4 },
+    "explore-feature": { "width": 1600, "height": 900, "ratioWidth": 16, "ratioHeight": 9 },
+    "resume-experience": { "width": 1000, "height": 1025, "ratioWidth": 40, "ratioHeight": 41 },
+    "resume-step": { "width": 1308, "height": 600, "ratioWidth": 109, "ratioHeight": 50 }
+}

@@ -1,5 +1,5 @@
-/* PMWaypoint UI system v1.0 — shared production foundation */
-/* Shared action primitives from the approved PMWaypoint design system.
+/* PMwaypoint UI system v1.0 — shared production foundation */
+/* Shared action primitives from the approved PMwaypoint design system.
    Simulator actions use these exact primitives; keep button styling centralized. */
 .btn {
     display: inline-flex;
@@ -2989,7 +2989,7 @@
 
 /* Responsive typography is defined centrally, not repeated on each page. */
 
-/* PMWaypoint shared design-system primitives. Keep typography, control sizing and
+/* PMwaypoint shared design-system primitives. Keep typography, control sizing and
    visual states here; feature styles should only compose/layout these classes. */
 .pm-system-card {
     background: var(--surface);

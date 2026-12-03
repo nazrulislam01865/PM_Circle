@@ -1,4 +1,4 @@
-/* Admin-only interface. All typography, colors, radii, spacing, and controls reuse PMWaypoint tokens. */
+/* Admin-only interface. All typography, colors, radii, spacing, and controls reuse PMwaypoint tokens. */
 .pm-admin{display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);min-height:100dvh;background:var(--canvas);color:var(--pm-guide-body-color);font-family:var(--font-ui);font-size:var(--text-body);line-height:var(--line-body)}
 .pm-admin *{box-sizing:border-box}
 .pm-admin-sidebar{background:var(--surface);border-right:1px solid var(--border);padding:var(--s5) var(--s3);min-width:0}
@@ -106,7 +106,7 @@
 
 .pm-admin-featured-clear{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);font-size:var(--text-sm);color:var(--muted)}
 
-/* Expanded, full-width workspace with the shared PMWaypoint spacing/type tokens. */
+/* Expanded, full-width workspace with the shared PMwaypoint spacing/type tokens. */
 .pm-admin-sidebar{position:sticky;top:0;align-self:start;height:100dvh;overflow-y:auto;scrollbar-width:thin}
 .pm-admin-content{width:100%;max-width:none;padding:var(--s8);gap:var(--s5)}
 .pm-admin-body{min-height:100dvh}
@@ -156,7 +156,7 @@
 @media(max-width:45rem){.pm-admin-sidebar{position:static;height:auto;overflow:visible}.pm-admin-content{padding:var(--s4)}.pm-admin-topbar{padding-inline:var(--s4)}.pm-admin-breadcrumb{font-size:var(--text-xs)}.pm-admin-master-categories{grid-template-columns:1fr}.pm-admin-master-create-fields{grid-template-columns:1fr}.pm-admin-master-row{grid-template-columns:1fr}.pm-admin-master-order{max-width:9rem}.pm-admin-submenu{width:100%}}
 
 
-/* Compact, accessible admin navigation; uses the established PMWaypoint tokens. */
+/* Compact, accessible admin navigation; uses the established PMwaypoint tokens. */
 .pm-admin{grid-template-columns:calc(var(--sidebar-width) + var(--s4)) minmax(0,1fr)}
 .pm-admin-sidebar{padding:var(--s3) var(--s2);min-width:0}
 .pm-admin-brand{padding:var(--s3) var(--s3) var(--s4)}
@@ -382,7 +382,7 @@
 @media (max-width: 64rem) { .pm-pmp-rule-sections { grid-template-columns: minmax(0, 1fr); } .pm-pmp-rule-section-sample { grid-column: auto; } .pm-pmp-rule-section-sample .pm-admin-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 42rem) { .pm-pmp-bank-stats { grid-template-columns: minmax(0, 1fr); } .pm-pmp-bank-rule-summary { grid-column: auto; flex-wrap: wrap; } .pm-pmp-rule-section .pm-admin-field-grid { grid-template-columns: minmax(0, 1fr); } .pm-pmp-settings-footer .pm-admin-button { width: 100%; } }
 
-/* Learning course library: shared PMWaypoint tokens, compact tables and structured editing. */
+/* Learning course library: shared PMwaypoint tokens, compact tables and structured editing. */
 .pm-course-admin-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s4)}
 .pm-course-admin-stat{display:grid;gap:var(--s2)}
 .pm-course-admin-stat>span{font-size:var(--text-sm);color:var(--muted)}
@@ -438,11 +438,11 @@
 .pm-course-admin-footer-actions{display:flex;align-items:center;gap:var(--s2)}
 @media(max-width:64rem){.pm-course-admin-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:42rem){.pm-course-admin-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-course-admin-fields,.pm-course-admin-filters{grid-template-columns:minmax(0,1fr)}.pm-course-admin-savebar{align-items:stretch}.pm-course-admin-footer-actions{width:100%}.pm-course-admin-footer-actions>*{flex:1}}
-/* Course content management: use shared PMWaypoint spacing/color/control tokens. */
+/* Course content management: use shared PMwaypoint spacing/color/control tokens. */
 .pm-course-content-top{margin-bottom:var(--s4)}
 .pm-course-content-tabs{display:flex;gap:var(--s2);border-bottom:1px solid var(--border);margin-bottom:var(--s5);overflow-x:auto}
-.pm-course-content-tabs button{padding:var(--s3) var(--s4);background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);white-space:nowrap;cursor:pointer}
-.pm-course-content-tabs button.is-active{border-bottom-color:var(--blue);color:var(--blue)}
+.pm-course-content-tabs :is(button,.pm-public-page-tab){padding:var(--s3) var(--s4);background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);white-space:nowrap;cursor:pointer}
+.pm-course-content-tabs :is(button,.pm-public-page-tab).is-active{border-bottom-color:var(--blue);color:var(--blue)}
 .pm-course-content-stack{display:grid;gap:var(--s4)}
 .pm-course-content-settings,.pm-course-content-import{display:grid;gap:var(--s4)}
 .pm-course-content-settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);width:100%;max-width:60rem}
@@ -473,7 +473,7 @@
 
 .pm-course-cover-actions label:focus-within{outline:3px solid var(--focus);outline-offset:3px}
 
-/* Shared Radix admin dropdown presentation. All metrics and colors reuse PMWaypoint tokens. */
+/* Shared Radix admin dropdown presentation. All metrics and colors reuse PMwaypoint tokens. */
 .pm-admin-choice-field{min-width:0}
 .pm-admin-choice-field>label{font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui)}
 .pm-admin-choice-trigger{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);width:100%;min-width:0;min-height:var(--control-height);padding:var(--s2) var(--s3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);text-align:left;cursor:pointer}
@@ -499,8 +499,8 @@
 .pm-course-content-top{justify-content:flex-start;gap:var(--s2)}
 .pm-course-content-top>a:last-child{margin-left:auto}
 .pm-course-content-tabs{gap:var(--s1);margin-bottom:var(--s4)}
-.pm-course-content-tabs button{border-radius:var(--radius-control) var(--radius-control) 0 0}
-.pm-course-content-tabs button:hover{background:var(--blue-soft);color:var(--blue)}
+.pm-course-content-tabs :is(button,.pm-public-page-tab){border-radius:var(--radius-control) var(--radius-control) 0 0}
+.pm-course-content-tabs :is(button,.pm-public-page-tab):hover{background:var(--blue-soft);color:var(--blue)}
 .pm-course-content-resource-form{gap:var(--s4)}
 .pm-course-resources-layout .pm-course-resource-list-panel{order:1}
 .pm-course-resources-layout .pm-course-resource-editor-panel{order:2}
@@ -532,7 +532,7 @@
 @media(max-width:45rem){.pm-admin-shared-footer{align-items:stretch;flex-direction:column}.pm-admin-section-navigation{justify-content:space-between;width:100%}.pm-admin-editor-bottom>.pm-admin-button{align-self:stretch}}
 
 /* Homepage Control only: read fields top-to-bottom and hide optional route helpers.
-   Uses existing PMWaypoint type, spacing, border, and focus tokens. */
+   Uses existing PMwaypoint type, spacing, border, and focus tokens. */
 .pm-admin-home-editor .pm-admin-form-content {
     width: 100%;
     min-width: 0;
@@ -571,7 +571,7 @@
     .pm-admin-route-chooser-options { width: 100%; }
 }
 
-/* Shared footer editor: reuse PMWaypoint input and card tokens without influencing other admin pages. */
+/* Shared footer editor: reuse PMwaypoint input and card tokens without influencing other admin pages. */
 .pm-footer-admin-editor{display:grid;gap:var(--s6);min-width:0}
 .pm-footer-admin-section{display:grid;gap:var(--s4);min-width:0;padding-bottom:var(--s6);border-bottom:1px solid var(--border)}
 .pm-footer-admin-section:last-child{padding-bottom:0;border-bottom:0}
@@ -586,7 +586,7 @@
 .pm-footer-admin-bottom-actions{display:flex;justify-content:flex-end;padding:var(--s3) 0 var(--s6)}
 @media(max-width:48rem){.pm-footer-admin-social{grid-template-columns:minmax(0,1fr)}.pm-footer-admin-bottom-actions>.pm-admin-button{width:100%}}
 
-/* Only the shared footer editor; centralized PMWaypoint form/control tokens. */
+/* Only the shared footer editor; centralized PMwaypoint form/control tokens. */
 .pm-footer-admin-toggle-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2) var(--s5)}
 .pm-footer-admin-toggle-grid .pm-footer-control-choice{border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--s3)}
 .pm-footer-admin-logo-mark{display:block;width:28px;height:28px;border:8px solid var(--blue);border-right-color:var(--blue-soft);border-radius:50%}
@@ -990,3 +990,52 @@
 .pm-rich-editor-image.is-selected .pm-rich-image-handle{display:block}
 .pm-rich-image-controls{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:end;padding:var(--s2) var(--s3);border-bottom:1px solid var(--pm-guide-line)}
 .pm-rich-image-controls .pm-admin-field{flex:1 1 150px;min-width:0}
+
+/* AI public-page content editors: reuse admin tabs and field grid, without changing other editors. */
+.pm-public-page-tabs { min-width: 0; max-width: 100%; margin-bottom: 0; scrollbar-width: thin; overscroll-behavior-inline: contain; }
+.pm-public-page-tabs > .pm-public-page-tab { display: inline-flex; align-items: center; flex: 0 0 auto; min-height: var(--control-touch); text-decoration: none; }
+.pm-public-page-tabs > .pm-public-page-tab:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.pm-public-page-editor { container-type: inline-size; gap: var(--s4); }
+.pm-public-page-editor .pm-public-page-fields { margin: 0; padding: 0; border: 0; min-width: 0; align-items: start; gap: var(--s4); }
+.pm-public-page-fields > * { min-width: 0; }
+.pm-public-page-fields > :is(.pm-public-page-field-wide,.pm-admin-visibility,.pm-admin-ai-illustration,.pm-admin-repeater) { grid-column: 1 / -1; }
+.pm-public-page-editor .pm-admin-list-heading { flex-wrap: wrap; }
+.pm-public-page-editor .pm-admin-repeat-header { flex-wrap: wrap; }
+.pm-public-page-editor .pm-public-page-actions { justify-content: flex-end; gap: var(--s3); border-top: 1px solid var(--border); padding-top: var(--s4); }
+@container (max-width: 40rem) {
+    .pm-public-page-editor .pm-public-page-fields,
+    .pm-public-page-editor .pm-admin-repeat-card .pm-admin-field-grid { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Public AI page images: show the actual slot proportions and keep guidance readable. */
+.pm-public-page-editor .pm-admin-upload-fixed-ratio img { width: 10rem; height: auto; max-width: 100%; object-fit: cover; }
+.pm-public-page-editor .pm-admin-image-spec { display: grid; gap: var(--s1); flex: 1 1 16rem; min-width: 0; }
+
+/* Shared admin switch: actual button semantics, not a checkbox. */
+.pm-admin-toggle-switch{display:inline-flex;align-items:center;justify-content:center;min-height:var(--control-touch);padding:0 var(--s1);border:0;background:transparent;cursor:pointer;flex-shrink:0}
+.pm-admin-toggle-track{width:2.5rem;height:1.5rem;padding:3px;display:flex;align-items:center;background:var(--track);border:1px solid var(--control-border);border-radius:var(--radius-pill)}
+.pm-admin-toggle-thumb{width:1rem;height:1rem;border-radius:var(--radius-pill);background:white;box-shadow:var(--pm-guide-shadow)}
+.pm-admin-toggle-switch[aria-checked="true"] .pm-admin-toggle-track{background:var(--pm-action-blue);border-color:var(--blue);justify-content:flex-end}
+.pm-admin-toggle-switch:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:var(--radius-control)}
+.pm-admin-toggle-switch:disabled{opacity:.5;cursor:not-allowed}
+.pm-page-visibility-editor{display:grid;gap:var(--s4)}
+.pm-page-visibility-editor > .pm-public-page-actions {
+    position: sticky;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 10;
+    justify-content: flex-end;
+    align-self: end;
+    padding: var(--s3);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    box-shadow: var(--pm-guide-shadow);
+}
+.pm-visibility-tabs{overflow-x:auto}
+.pm-visibility-groups{gap:var(--s5);min-width:0}
+.pm-visibility-group{display:grid;gap:var(--s2);min-width:0}
+.pm-visibility-group>h3{padding-block:var(--s2);margin:0}
+.pm-visibility-row{padding:var(--s3) var(--s4)}
+.pm-visibility-row .pm-admin-repeat-header{flex-wrap:wrap}
+.pm-visibility-label{min-width:0;flex:1 1 15rem;overflow-wrap:anywhere}
+.pm-visibility-state{display:flex;align-items:center;gap:var(--s2);font-size:var(--text-sm);font-weight:var(--semibold);color:var(--muted);margin-inline-start:auto;flex-shrink:0}

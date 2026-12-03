@@ -121,7 +121,7 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
         error={errors[field]}/>;
 
     return <AdminLayout active={base} title="Interview preparation" subtitle="Manage interview choices from central Master Data, question sets, questions and practice settings.">
-        <Head title="Interview preparation | PMWaypoint Admin"/>
+        <Head title="Interview preparation | PMwaypoint Admin"/>
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={17}/>{flash.status}</p>}
         <div className="pm-interview-admin-stats">
             <div className="pm-admin-panel"><Layers3 size={20}/><span>Question sets</span><strong>{sets.length}</strong></div>

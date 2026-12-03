@@ -130,7 +130,7 @@
 }
 
 /* Today’s Scenario detail: scoped to the supplied article/sidebar prototype.
-   These use the same design tokens as the rest of PMWaypoint. */
+   These use the same design tokens as the rest of PMwaypoint. */
 .pm-app.pm-guest-public-shell .pm-scenario-detail-page .pm-scenario-detail-layout {
     gap: var(--pm-member-page-gap);
 }

@@ -16,15 +16,15 @@ type SupportProps = {
 
 export default function Support({ mode, topics = [], supportEmail = null, contactAvailable = false, recaptchaSiteKey = null, contactStatus = null, chatHours = 'Mon–Sat · 10 AM–6 PM (Bangladesh time)' }: SupportProps) {
     const { errors } = usePage<{ errors?: Record<string,string> }>().props;
-    if (mode === 'help') return <PublicLayout siteLayout banner={{title: 'Help Centre', description: 'Find information about learning, practice and the PMWaypoint community.'}}>
-        <Head title="Help Centre | PMWaypoint"/><div className="pm-container pm-page pm-contact-help-page"><LegacyPageHeading><h1>Help Centre</h1>
-            <p>Find information about learning, practice and the PMWaypoint community.</p></LegacyPageHeading>
+    if (mode === 'help') return <PublicLayout siteLayout banner={{title: 'Help Centre', description: 'Find information about learning, practice and the PMwaypoint community.'}}>
+        <Head title="Help Centre | PMwaypoint"/><div className="pm-container pm-page pm-contact-help-page"><LegacyPageHeading><h1>Help Centre</h1>
+            <p>Find information about learning, practice and the PMwaypoint community.</p></LegacyPageHeading>
             <div className="pm-contact-card pm-contact-help-links"><Link href="/exam-simulator/pmp#simulator-faq">PMP Exam Simulator FAQs</Link><Link href="/learning">Learn &amp; Practice</Link><Link href="/community">Community discussions</Link><Link href="/contact">Contact us</Link></div>
         </div>
     </PublicLayout>;
 
     return <PublicLayout siteLayout active="/contact" banner={{title: 'Contact us', description: "Tell us what you need help with and we'll get your message to the right team."}}>
-        <Head title="Contact us | PMWaypoint"/><div className="pm-contact-page">
+        <Head title="Contact us | PMwaypoint"/><div className="pm-contact-page">
             <div className="pm-container pm-page pm-contact-container">
                 <LegacyPageHeading><nav className="pm-contact-crumbs" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span><span aria-current="page">Contact Us</span></nav>
                 <header className="pm-contact-page-heading"><h1>Contact us</h1><p>Tell us what you need help with and we'll get your message to the right team.</p></header></LegacyPageHeading>

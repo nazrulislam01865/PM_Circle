@@ -1,4 +1,4 @@
-/* Profile-only UX refinements. All values use the shared PMWaypoint design system. */
+/* Profile-only UX refinements. All values use the shared PMwaypoint design system. */
 .pm-profile-page {
     --pm-profile-ink: var(--text);
     --pm-profile-subtle: var(--muted);

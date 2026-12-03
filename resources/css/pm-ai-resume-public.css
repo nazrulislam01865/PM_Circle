@@ -23,8 +23,8 @@
 .pm-public-resume-feature .pm-public-resume-copy { justify-content: flex-start; }
 .pm-public-resume-copy { min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: var(--pm-guide-s10); }
 .pm-public-resume-copy > p { margin-top: var(--pm-guide-s2); }
-.pm-public-resume-photo { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; background: var(--pm-guide-pale); }
-.pm-public-resume-feature > .pm-public-resume-photo { aspect-ratio: 1 / 1.025; }
+.pm-public-resume-photo { display: block; width: 100%; height: auto; align-self: center; min-width: 0; min-height: 0; object-fit: cover; background: var(--pm-guide-pale); }
+.pm-public-resume-feature > .pm-public-resume-photo { aspect-ratio: 40 / 41; }
 .pm-public-resume-studies { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--pm-guide-s3); margin-top: var(--pm-guide-editorial-study-gap); }
 .pm-public-resume-study { min-width: 0; padding: var(--pm-guide-editorial-study-inset); background: var(--pm-guide-white); border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-sm); }
 .pm-public-resume-stat { display: block; color: var(--pm-guide-editorial-accent); font-size: var(--pm-guide-editorial-stat); font-weight: var(--pm-guide-weight-h2); line-height: var(--pm-guide-line-h2); letter-spacing: var(--pm-guide-editorial-stat-tracking); }
@@ -34,7 +34,7 @@
 .pm-public-resume-subtitle { margin-top: var(--pm-guide-s1) !important; color: var(--pm-guide-muted); }
 .pm-public-resume-steps { display: grid; list-style: none; padding: 0; gap: var(--pm-guide-s4); margin-top: var(--pm-guide-s4) !important; }
 .pm-public-resume-step { background: var(--pm-guide-white); }
-.pm-public-resume-step .pm-public-resume-photo { aspect-ratio: 2.18 / 1; }
+.pm-public-resume-step .pm-public-resume-photo { aspect-ratio: 109 / 50; }
 .pm-public-resume-step-number { color: var(--pm-guide-editorial-accent); font-size: var(--pm-guide-text-meta); font-weight: var(--pm-guide-weight-h2); margin-bottom: var(--pm-guide-s2); }
 .pm-public-resume-step .pm-public-resume-copy > p { max-width: 62ch; }
 .pm-public-resume-review, .pm-public-resume-cta { padding: var(--pm-guide-s4); border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-card); }
@@ -62,7 +62,6 @@
 }
 @media (max-width: 40.625rem) {
     .pm-public-resume-split, .pm-public-resume-comparison { grid-template-columns: minmax(0,1fr); }
-    .pm-public-resume-feature > .pm-public-resume-photo { aspect-ratio: 2 / 1; }
     .pm-public-resume-photo { height: auto; }
     .pm-public-resume-main { gap: var(--pm-guide-s8); padding-block: var(--pm-guide-s6); }
     .pm-public-resume-page .pm-terms-banner { padding-bottom: var(--pm-guide-s6); }

@@ -5,7 +5,7 @@ import { CourseWorkspace } from '@/components/learning/CourseWorkspace';
 import { courseLearningRoot, type CourseCertificate } from '@/types/learning';
 
 function CertificateSheet({ certificate }: { certificate: CourseCertificate }) {
-    return <article className="pm-course-certificate-sheet"><div className="pm-course-certificate-brand pm-brand"><BrandArtwork/></div><h1>Certificate of Completion</h1><p>This certifies that</p><h2>{certificate.memberName}</h2><p>has completed the course</p><h3>{certificate.courseTitle}</h3><p>Issued {certificate.issuedAt}</p><p className="pm-learn-v3-meta">Certificate reference: {certificate.reference}</p><p className="pm-learn-v3-meta">PMWaypoint course completion · Not a professional certification.</p></article>;
+    return <article className="pm-course-certificate-sheet"><div className="pm-course-certificate-brand pm-brand"><BrandArtwork/></div><h1>Certificate of Completion</h1><p>This certifies that</p><h2>{certificate.memberName}</h2><p>has completed the course</p><h3>{certificate.courseTitle}</h3><p>Issued {certificate.issuedAt}</p><p className="pm-learn-v3-meta">Certificate reference: {certificate.reference}</p><p className="pm-learn-v3-meta">PMwaypoint course completion · Not a professional certification.</p></article>;
 }
 export default function CertificateShow({ certificate, print }: { certificate: CourseCertificate; print: boolean }) {
     const root = courseLearningRoot(usePage().url);

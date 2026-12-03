@@ -178,7 +178,7 @@ export default function ReactionIcons({ icons, maxCustom = 12 }: { icons: IconSe
     const custom = icons.filter(icon => !icon.builtin);
 
     return <AdminLayout active="/admin/reaction-icons" title="Reaction icons"
-        subtitle="Manage the reactions members can use across PMWaypoint.">
+        subtitle="Manage the reactions members can use across PMwaypoint.">
         <div className="pm-reaction-manager-page">
             <div className="pm-reaction-manager-toolbar">
                 <p><strong>{original.length} defaults</strong> · {custom.length} custom {custom.length === 1 ? 'reaction' : 'reactions'}</p>

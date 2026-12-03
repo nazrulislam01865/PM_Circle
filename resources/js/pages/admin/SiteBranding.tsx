@@ -21,7 +21,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
         }});
     }
 
-    return <AdminLayout title="Site branding" subtitle="Manage the logo and browser icon across PMWaypoint." active="/admin/branding">
+    return <AdminLayout title="Site branding" subtitle="Manage the logo and browser icon across PMwaypoint." active="/admin/branding">
         <form onSubmit={save} className="pm-admin-panel">
             <div className="pm-admin-section-heading"><h2>Global brand identity</h2><p>Changes apply to public, member, and administration pages.</p></div>
             {form.recentlySuccessful && <p className="pm-admin-notice pm-admin-notice-success" role="status">Site branding saved.</p>}

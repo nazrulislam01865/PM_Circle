@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useEffect, useState } from 'react';
@@ -14,7 +15,7 @@ export type SiteBranding = {
 };
 
 export const defaultBranding: SiteBranding = {
-    name: 'PMWaypoint', logo_url: '/images/branding/pmwaypoint.png',
+    name: 'PMwaypoint', logo_url: '/images/branding/pmwaypoint.png',
     favicon_url: '/favicon.svg?v=pmwaypoint-1', apple_icon_url: '/apple-touch-icon.png?v=pmwaypoint-1',
     logo_mode: 'symbol', custom_logo: false, custom_favicon: false, revision: 0,
 };
@@ -57,5 +58,7 @@ export function BrandArtwork({ small = false, iconOnly = false, tagline = 'by IT
 
 export function Brand({ small = false, iconOnly = false, href = '/' }: { small?: boolean; iconOnly?: boolean; monogram?: boolean; href?: string }) {
     const Link = usePrimaryNavigationLink();
-    return <Link href={href} className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`} aria-label="PMWaypoint home"><BrandArtwork small={small} iconOnly={iconOnly}/></Link>;
+    const { available } = usePageVisibility();
+    if (!available(href)) return <span className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`}><BrandArtwork small={small} iconOnly={iconOnly}/></span>;
+    return <Link href={href} className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`} aria-label="PMwaypoint home"><BrandArtwork small={small} iconOnly={iconOnly}/></Link>;
 }

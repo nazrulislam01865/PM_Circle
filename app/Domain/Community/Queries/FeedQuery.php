@@ -150,7 +150,7 @@ final class FeedQuery
             MemberProfileAccess::decorateAuthor($post->author, $viewer);
             if ($authorId !== null && $post->author?->profile
                 && ! ProfileFieldPrivacy::visible($post->author->profile, 'full_name', $viewer, $post->author->id)) {
-                $post->author->name = 'PMWaypoint member';
+                $post->author->name = 'PMwaypoint member';
             }
             $post->anonymizeForPublic();
         }

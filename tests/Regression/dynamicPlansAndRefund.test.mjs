@@ -20,7 +20,9 @@ test('pricing preserves catalogue as the canonical price source; content has no 
 });
 
 test('both pages have allowlisted admin routes and individual editor sections', () => {
-    assert.equal(read('routes/web.php').match(/whereIn\('page', \['about', 'trends', 'compare-plans', 'refund-policy'\]\)/g).length, 2);
+    const allowlists = [...read('routes/web.php').matchAll(/whereIn\('page', \[([^\]]+)\]\)/g)];
+    assert.equal(allowlists.length, 2);
+    for (const [, list] of allowlists) for (const page of ['about','trends','compare-plans','refund-policy']) assert.ok(list.includes(`'${page}'`));
     for (const page of ['compare-plans','refund-policy']) {
         const content = JSON.parse(read(`resources/js/data/${page}.json`));
         for (const section of Object.keys(content)) {

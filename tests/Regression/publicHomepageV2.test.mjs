@@ -82,7 +82,7 @@ test('search control delegates to existing filtered routes without new database 
     const search = read('resources/js/components/home/v2/HomeSearch.tsx');
     assert.match(header, /<HomeSearch onClose=/);
     assert.match(header, /aria-expanded=\{searchOpen\}/);
-    assert.match(search, /router\.get\('\/community', \{ search: searchText \}/);
+    assert.match(search, /router\.get\(destination\.href, \{ \[destination\.parameter\]: searchText \}/);
     assert.match(search, /'\/daily-challenge'/);
     assert.match(search, /'\/members'/);
     assert.doesNotMatch(search, /'\/careers'/);

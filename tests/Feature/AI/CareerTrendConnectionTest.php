@@ -34,7 +34,7 @@ final class CareerTrendConnectionTest extends TestCase
             'pm-ai.gemini_api_key' => 'fake-gemini-key', 'pm-ai.gemini_trend_model' => self::MODEL,
             'pm-ai.global_daily_budget_usd' => 10, 'pm-ai.editorial_budget_usd' => 5,
         ]);
-        DB::table('ai_features')->insert(['code' => 'trend_draft', 'enabled' => true, 'min_plan' => 'staff', 'model' => 'gpt-4.1-mini', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'trend_draft')->update(['enabled' => true, 'min_plan' => 'staff', 'model' => 'gpt-4.1-mini', 'updated_at' => now()]);
         foreach (['gpt-4.1-mini', self::MODEL] as $model) {
             DB::table('ai_model_prices')->insert(['model' => $model, 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1, 'output_usd_per_m' => 2, 'created_at' => now(), 'updated_at' => now()]);
         }

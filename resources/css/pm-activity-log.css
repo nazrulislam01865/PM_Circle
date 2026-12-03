@@ -1,5 +1,5 @@
 /* Activity Log component layout only. Shared member shell, the centralized UI
-   tokens and the canonical PMWaypoint button/form controls own global styling. */
+   tokens and the canonical PMwaypoint button/form controls own global styling. */
 .pm-activity-page {
     color: var(--ink);
     font-family: var(--font-ui);

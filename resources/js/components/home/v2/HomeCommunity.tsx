@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Link } from '@inertiajs/react';
 import { GuestDiscussionComposer } from '@/components/community/GuestDiscussionComposer';
 import { Avatar } from '@/components/pm/Avatar';
@@ -16,6 +17,7 @@ const samplePosts: HomePost[] = [
 function CommunitySidebar({ members, content, skills, isDemo }: {
     members: HomeMember[]; content?: HomepagePresentation['members']; skills?: HomepagePresentation['skills']; isDemo: boolean;
 }) {
+    const { available } = usePageVisibility();
     const people = members.length ? members : isDemo ? [
         { id: 0, name: 'Ayesha Farin', profile: { role: 'Project Coordinator', avatar_path: null } },
         { id: 0, name: 'Rafi Hasan', profile: { role: 'Business Analyst', avatar_path: null } },
@@ -31,7 +33,7 @@ function CommunitySidebar({ members, content, skills, isDemo }: {
             {isDemo && !members.length && <small className="sr-only">Example member profiles</small>}
             <Link href={content.button_url} className="pm-v2-text-link">{content.button_label} ›</Link></section>}
         {skills && <section className="pm-v2-aside-box"><h3>{skills.heading}</h3>
-            {skills.items.map((skill,i) => <Link href={skill.href} className="pm-v2-skill" key={i}>
+            {skills.items.filter(skill => available(skill.href)).map((skill,i) => <Link href={skill.href} className="pm-v2-skill" key={i}>
                 <span className={`pm-v2-skill-icon pm-v2-skill-icon-${styles[skill.icon]}`}>{skill.image ? <img src={skill.image} alt=""/> : icons[skill.icon]}</span>{skill.title}<span aria-hidden="true">›</span>
             </Link>)}
         </section>}

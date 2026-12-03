@@ -1,7 +1,7 @@
 <?php
 
 return [
-    // PMWaypoint passwords must always use bcrypt; do not switch via environment.
+    // PMwaypoint passwords must always use bcrypt; do not switch via environment.
     'driver' => 'bcrypt',
     'rehash_on_login' => true,
     'bcrypt' => [

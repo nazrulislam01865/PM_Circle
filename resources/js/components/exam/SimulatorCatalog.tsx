@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Link } from '@inertiajs/react';
@@ -132,7 +133,7 @@ function PmpSpotlight() {
     return <section className="pm-sim-spotlight" aria-labelledby="pm-sim-spotlight-title">
         <img className="pm-sim-spotlight-photo" src="/images/home/prototype/exam.webp" alt="Learner practising on a laptop" width={450} height={600} loading="lazy" decoding="async" />
         <div className="pm-sim-spotlight-copy">
-            <h2 id="pm-sim-spotlight-title">Practise for the PMP exam with PMWaypoint</h2>
+            <h2 id="pm-sim-spotlight-title">Practise for the PMP exam with PMwaypoint</h2>
             <div className="pm-sim-spotlight-benefits">{benefits.map(([title, description]) => <div key={title} className="pm-sim-spotlight-benefit"><h3>{title}</h3><p>{description}</p></div>)}</div>
             <CatalogAction href="/exam-simulator/pmp/details" primary>Explore the PMP Simulator</CatalogAction>
         </div>
@@ -163,15 +164,16 @@ function LearnerReviews() {
 
 /** UI-only prototype catalog: filtering is local and never queries restricted exam data. */
 export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData | null }) {
+    const { available } = usePageVisibility();
     const [filters, setFilters] = useState<Filters>(emptyFilters);
     const openOffer = useRewardOfferDialog();
     const filtered = useMemo(() => prototypeSimulators.filter(simulator => {
         const query = filters.query.trim().toLocaleLowerCase();
-        return (!query || [simulator.code, simulator.title, simulator.area, simulator.summary, simulator.topics].join(' ').toLocaleLowerCase().includes(query))
+        return available(simulator.href) && (!query || [simulator.code, simulator.title, simulator.area, simulator.summary, simulator.topics].join(' ').toLocaleLowerCase().includes(query))
             && (!filters.area || simulator.area === filters.area)
             && (!filters.availability || simulator.availability === filters.availability)
             && (!filters.access || simulator.access.includes(filters.access as Access));
-    }), [filters]);
+    }), [filters, available]);
     const showSpotlight = filtered.some(simulator => simulator.code === 'PMP');
 
     return <div className="pm-simulators-page">
@@ -182,7 +184,7 @@ export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData
         </div></section></LegacyPageHeading>
         <div className="pm-sim-main">
             {promotion && <aside className="pm-sim-reward" aria-label="Profile completion offer"><span className="pm-sim-reward-icon"><Gift aria-hidden="true" size={20}/></span>
-                <div><strong>Complete your profile. Get {promotion.discountLabel} off.</strong><p>Complete the required profile fields to receive a discount code for any PMWaypoint Exam Simulator.</p></div>
+                <div><strong>Complete your profile. Get {promotion.discountLabel} off.</strong><p>Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.</p></div>
                 <button type="button" className="pm-sim-action" onClick={() => openOffer?.()}>See how it works</button>
             </aside>}
             <div className="pm-sim-section-row pm-sim-catalog-heading"><h2>Exam simulators</h2><Link href="/pricing">Compare plans</Link></div>

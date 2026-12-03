@@ -1,4 +1,4 @@
-/* PMWaypoint centralized design values.
+/* PMwaypoint centralized design values.
    All feature CSS and inline React styles reference these tokens.
    Historical accent variants intentionally keep their exact values to prevent visual changes.
    Do not define fonts, colors or control metrics in feature stylesheets. */
@@ -1229,7 +1229,7 @@
     --pm-tone-fffaed2d: #fffaed2d;
 }
 
-/* Interview feature sizing uses the shared PMWaypoint type, control and color tokens. */
+/* Interview feature sizing uses the shared PMwaypoint type, control and color tokens. */
 :root {
     --pm-interview-max-width: 90rem;
     --pm-interview-card-gap: var(--s4);
@@ -2142,4 +2142,15 @@
     --muted: var(--pm-guide-muted);
     --blue: var(--pm-guide-blue);
     --pm-action-blue: var(--pm-guide-blue);
+}
+
+/* Approved registration/login V8 proportions; scoped to member authentication. */
+:root {
+    --pm-auth-v8-card-width: 40.5rem;
+    --pm-auth-v8-wide-width: 47.375rem;
+    --pm-auth-v8-body-line: 1.5;
+    --pm-auth-v8-title: clamp(1.625rem, 3.4vw, 2.0625rem);
+    --pm-auth-v8-otp-height: 3.5rem;
+    --pm-auth-v8-otp-width: 26.25rem;
+    --pm-auth-v8-step-icon: 3rem;
 }

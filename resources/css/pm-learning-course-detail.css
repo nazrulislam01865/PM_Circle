@@ -1,5 +1,5 @@
 /* Shared prototype composition. Typography, controls, palette and spacing
-   are sourced from the existing PMWaypoint design guideline. */
+   are sourced from the existing PMwaypoint design guideline. */
 .pm-course-detail {
     background: var(--pm-guide-soft);
     padding-block: var(--s4) var(--s6);

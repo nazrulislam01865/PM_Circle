@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'signup_mobile_verification' => (bool) env('PMC_SIGNUP_MOBILE_VERIFICATION', false),
+    'twilio_verify' => [
+        'account_sid' => env('TWILIO_ACCOUNT_SID'),
+        'auth_token' => env('TWILIO_AUTH_TOKEN'),
+        'service_sid' => env('TWILIO_VERIFY_SERVICE_SID'),
+    ],
     'terms_version' => env('PMC_TERMS_VERSION', '2026-10-29'),
     'privacy_version' => env('PMC_PRIVACY_VERSION', '2026-10-29'),
     // Legacy environment flag; versioned legal page publication now gates registration.

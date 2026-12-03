@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Head, router } from '@inertiajs/react';
 import { needsProfileCompletionRefresh, rememberProfileCompletion } from '@/components/dashboard/profileCompletionSnapshot';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
     planUsage?: DashboardData['planUsage'] | null;
     flashStatus?: string | null;
 }) {
+    const { available } = usePageVisibility();
     // The legacy full payload remains supported while the release switch is off.
     const feedData = { ...dashboard, ...feed, postChecks: postChecks ?? dashboard.postChecks!,
         feedScopeCounts: feedScopeCounts ?? dashboard.feedScopeCounts! } as DashboardFeedProps;
@@ -49,8 +51,9 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
         <div className="pm-dash-columns"><div className="pm-dash-center">
             <h1 className="sr-only">Member dashboard</h1>
             {flashStatus && <p role="status" className="pm-dashboard-flash">{flashStatus}</p>}
-            <DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} blockedUntil={feedData.postChecks.blocked_until} />
-            <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} />
+            {available('/community') && <><DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} blockedUntil={feedData.postChecks.blocked_until} />
+            <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} /></>}
+            {!available('/community') && <section className="pm-dash-card p-4"><h2>Welcome back, {dashboard.member.name}</h2><p>Manage your learning and profile using the available navigation.</p></section>}
         </div><aside className="pm-dash-right" aria-label="Member overview">
             <MemberHomeOverview dashboard={staleIdentity ? { ...dashboard, reward: null } : dashboard} statistics={summary} planUsage={planUsage ?? dashboard.planUsage}/>
         </aside></div>

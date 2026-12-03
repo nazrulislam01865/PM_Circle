@@ -1,4 +1,4 @@
-PMWaypoint - 30 November release
+PMwaypoint - 30 November release
 
 Overlay into your existing local Git project. Preserve .env, .git and all persistent storage. Do not deploy the ZIP directly to production. See docs/profile-reward-release-verification.md for verification and deployment prerequisites.
 

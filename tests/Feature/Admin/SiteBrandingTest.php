@@ -43,7 +43,7 @@ final class SiteBrandingTest extends TestCase
     public function test_assets_are_saved_shared_and_reset_independently(): void
     {
         $this->actingAs($this->admin())->get('/admin/branding')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('admin/SiteBranding')->where('identity.name', 'PMWaypoint')->where('branding.revision', 0));
+            ->component('admin/SiteBranding')->where('identity.name', 'PMwaypoint')->where('branding.revision', 0));
         $this->post('/admin/branding', ['revision' => 0, 'logo_mode' => 'symbol', 'logo' => $this->png('logo.png'), 'favicon' => $this->png('icon.png')])->assertRedirect('/admin/branding');
         $saved = SiteBranding::load();
         $this->assertTrue($saved['custom_logo']);

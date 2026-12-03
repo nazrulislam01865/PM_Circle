@@ -78,12 +78,12 @@ export default function Directory({ members, search, filters, filterOptions }: P
     const isFiltered = hasFieldFilters || filters.tab === 'following';
     const displayed = filters.tab === 'following' ? members.data.filter(member => (followStates[member.id]?.following ?? member.is_following)) : members.data;
 
-    return <PublicLayout banner={{title: 'Members', description: 'Find and follow project professionals in PMWaypoint.'}}>
+    return <PublicLayout banner={{title: 'Members', description: 'Find and follow project professionals in PMwaypoint.'}}>
         <Head title="Members" />
         <div className="pm-container pm-members-page" id="members-directory">
             <LegacyPageHeading><header className="pm-members-intro">
                 <h1>Members</h1>
-                <p>Find and follow project professionals in PMWaypoint.</p>
+                <p>Find and follow project professionals in PMwaypoint.</p>
             </header></LegacyPageHeading>
 
             <div className="pm-members-toolbar">
@@ -134,7 +134,7 @@ export default function Directory({ members, search, filters, filterOptions }: P
                                 </span>}
                             </div>
                             <p className="pm-members-role">{member.profile.role || 'Community member'}</p>
-                            <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || 'PMWaypoint member'}</p>
+                            <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || 'PMwaypoint member'}</p>
                         </div>
                     </div>
                     <div className="pm-members-counts"><span>{(followStates[member.id]?.followers ?? member.followers_count).toLocaleString()} followers</span><span aria-hidden="true">·</span><span>{member.contributions_count.toLocaleString()} contributions</span></div>

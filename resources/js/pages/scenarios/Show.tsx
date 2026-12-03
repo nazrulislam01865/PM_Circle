@@ -230,7 +230,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
     return (
         <PublicLayout active="/daily-challenge" joinLabel="Join the community">
-            <Head title={`${scenario.title} · PMWaypoint`} />
+            <Head title={`${scenario.title} · PMwaypoint`} />
 
             <div className="pm-container pm-page pm-scenario-detail-page">
                 {/* Breadcrumbs & back navigation */}

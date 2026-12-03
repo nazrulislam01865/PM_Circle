@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import type { ReactNode } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, Check, ClipboardList, Crown, Eye, LockKeyhole, Wallet } from 'lucide-react';
@@ -11,6 +12,8 @@ import { BadgeMedal } from '@/components/achievements/AchievementCards';
 function OverviewSummaryCard({ title, icon, status, children, href, action }: {
     title: string; icon: ReactNode; status?: ReactNode; children: ReactNode; href: string; action: string;
 }) {
+    const { available } = usePageVisibility();
+    if (!available(href)) return null;
     return <section className="pm-dash-card pm-member-overview-card pm-member-overview-summary">
         <div className="pm-member-overview-summary-heading">
             <h2><span className="pm-member-overview-summary-icon">{icon}</span>{title}</h2>
@@ -24,6 +27,7 @@ function OverviewSummaryCard({ title, icon, status, children, href, action }: {
 /** One compact, data-backed sidebar for the logged-in homepage. */
 export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashboard: DashboardIdentity;
     statistics?: DashboardStatistics; planUsage?: DashboardData['planUsage'] }) {
+    const { available } = usePageVisibility();
     const { member } = dashboard;
     const { learning, overview } = statistics ?? {};
     const planLabel = planUsage ? { free: 'Free plan', plus: 'Plus plan', pro: 'Pro plan' }[planUsage.plan] : '';
@@ -46,14 +50,14 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
 
         <ProfileCompletionReward reward={dashboard.reward} />
 
-        {overview ? <section className="pm-dash-card pm-member-overview-card pm-member-home-badges">
+        {available('/dashboard/features/achievements') && (overview ? <section className="pm-dash-card pm-member-overview-card pm-member-home-badges">
             <div className="pm-member-overview-heading"><h2>Earned badges</h2><Link href="/dashboard/features/achievements" className="pm-member-overview-heading-link">View all <ArrowRight size={17} aria-hidden="true" /></Link></div>
             {overview.badges.length > 0 ? <div className="pm-member-overview-badges">
                 {overview.badges.map(badge => <div className="pm-member-overview-badge pm-ach-home-badge" key={badge.id}><BadgeMedal badge={badge}/><span>{badge.name}</span></div>)}
             </div> : <p className="pm-member-overview-empty">No activity badges earned yet.</p>}
         </section>
 
-        : <SummaryPending title="Earned badges" prop="statistics" />}
+        : <SummaryPending title="Earned badges" prop="statistics" />)}
 
         {planUsage ? <><OverviewSummaryCard title="Plan & usage" icon={<Wallet aria-hidden="true" />}
             status={<span className="pm-member-overview-summary-pill">{planLabel}</span>}
@@ -72,18 +76,18 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
             </div>
         </OverviewSummaryCard>
 
-        </> : <><SummaryPending title="Plan & usage" prop="planUsage"/><SummaryPending title="Practice & results" prop="planUsage"/></>}
+        </> : <><SummaryPending title="Plan & usage" prop="planUsage"/>{available('/exams/pmp/enter') && <SummaryPending title="Practice & results" prop="planUsage"/>}</>}
 
-        {overview && learning ? <><section className="pm-dash-card pm-member-overview-card pm-member-home-insights">
+        {overview && learning ? <>{available('/dashboard/features/insights') && <section className="pm-dash-card pm-member-overview-card pm-member-home-insights">
             <h2>Profile insights</h2>
             <div className="pm-member-overview-metrics is-two">
                 <div><strong>{overview.insights.last30}</strong><span>Views in 30 days</span></div>
                 <div><strong>{overview.insights.thisWeek}</strong><span>Views this week</span></div>
             </div>
             <Link href="/dashboard/features/insights" className="pm-member-overview-link">View insights <ArrowRight size={17} aria-hidden="true" /></Link>
-        </section>
+        </section>}
 
-        <section className="pm-dash-card pm-member-overview-card pm-member-home-learning">
+        {available('/dashboard/learning/my-learning') && <section className="pm-dash-card pm-member-overview-card pm-member-home-learning">
             <h2>Your learning</h2>
             <div className="pm-member-overview-rows">
                 <div><span>Learning time</span><strong>{learning.time}</strong></div>
@@ -91,9 +95,9 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
                 <div><span>Learning level</span><strong>Level {learning.level}</strong></div>
             </div>
             <Link href="/dashboard/learning/my-learning" className="pm-member-overview-link">Continue learning <ArrowRight size={17} aria-hidden="true" /></Link>
-        </section>
+        </section>}
 
-        <section className="pm-dash-card pm-member-overview-card pm-member-home-contribution">
+        {available('/community') && <section className="pm-dash-card pm-member-overview-card pm-member-home-contribution">
             <h2>Community contribution</h2>
             <div className="pm-member-overview-metrics is-three">
                 <div><strong>{overview.contribution.posts}</strong><span>Posts</span></div>
@@ -101,8 +105,8 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
                 <div><strong>{overview.contribution.responses}</strong><span>Responses</span></div>
             </div>
             <Link href="/activity-log" className="pm-member-overview-link">View activity <ArrowRight size={17} aria-hidden="true" /></Link>
-        </section>
-        </> : <>{['Profile insights', 'Your learning', 'Community contribution'].map(title => <SummaryPending key={title} title={title} prop="statistics"/>)}</>}
+        </section>}
+        </> : <>{[['Profile insights', '/dashboard/features/insights'], ['Your learning', '/dashboard/learning/my-learning'], ['Community contribution', '/community']].filter(([, href]) => available(href)).map(([title]) => <SummaryPending key={title} title={title} prop="statistics"/>)}</>}
     </>;
 }
 

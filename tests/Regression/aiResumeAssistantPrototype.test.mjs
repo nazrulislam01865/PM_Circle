@@ -3,22 +3,25 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/public/AiResumeAssistant.tsx');
+const data = JSON.parse(read('resources/js/data/ai-resume-assistant.json'));
 const css = read('resources/css/pm-ai-resume-public.css');
 const tokens = read('resources/css/pm-design-tokens.css');
 
-test('resume preview uses a static public route and the same homepage layout', () => {
-    assert.match(read('routes/web.php'), /Route::inertia\('\/ai-resume-assistant', 'public\/AiResumeAssistant'\)->name\('ai-resume-assistant'\)/);
+test('resume preview uses a managed public route and the same homepage layout', () => {
+    assert.match(read('routes/web.php'), /Route::get\('\/ai-resume-assistant', .*'resumeAssistant'\]\)->name\('ai-resume-assistant'\)/);
+    assert.match(read('app/Http/Controllers/PublicSite/ContentPagesController.php'), /PublicPageContent::load\('ai-resume-assistant'\)/);
     assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout banner=\{\{[^\n]*\}\}>/);
     assert.match(page, /pm-terms-banner/);
-    assert.match(page, /href="\/explore-ai">AI Tools/);
+    assert.equal(data.banner.parentHref, '/explore-ai');
+    assert.equal(data.banner.parentLabel, 'AI Tools');
     assert.doesNotMatch(page, /fetch\(|axios\.|useEffect\(|router\.get\(|dangerouslySetInnerHTML/);
 });
 test('prototype study values, five steps, four examples and safety note are preserved', () => {
-    assert.deepEqual([...page.matchAll(/value: '([^']+)'/g)].map(m=>m[1]), ['8% more likely','7.4 seconds']);
-    assert.deepEqual([...page.matchAll(/title: '([^']+)', text:/g)].map(m=>m[1]), ['Import your résumé','Edit your draft','Review AI suggestions','Save your résumé and profile','Export a copy']);
-    assert.equal([...page.matchAll(/original: '/g)].length,4);
-    assert.match(page, /PMWaypoint’s hiring outcomes are yet to be measured/);
-    assert.match(page, /Before using a suggestion, verify any added detail, responsibility, or number against your own experience/);
+    assert.deepEqual(data.experience.studies.map(study => study.value), ['8% more likely','7.4 seconds']);
+    assert.deepEqual(data.steps.steps.map(step => step.title), ['Import your résumé','Edit your draft','Review AI suggestions','Save your résumé and profile','Export a copy']);
+    assert.equal(data.examples.examples.length,4);
+    assert.match(data.experience.note, /PMwaypoint’s hiring outcomes are yet to be measured/);
+    assert.match(data.examples.note, /Before using a suggestion, verify any added detail, responsibility, or number against your own experience/);
     assert.match(page, /rel="noopener noreferrer"/);
 });
 test('homepage CTA is connected while preserving admin custom destinations', () => {
@@ -27,9 +30,10 @@ test('homepage CTA is connected while preserving admin custom destinations', () 
     assert.match(read('config/homepage-v2.php'), /'button_url' => '\/ai-resume-assistant'/);
     assert.match(read('app/Support/Home/HomepagePresentation.php'), /careers\.resume\.button_url/);
     assert.match(read('resources/js/pages/admin/Homepage.tsx'), /'\/ai-resume-assistant'/);
-    assert.match(page, /href="\/register" className="pm-guide-button"/);
-    assert.match(page, /href="\/login" className="pm-guide-button is-outline"/);
-    assert.match(page, /href="\/settings\/profile\?tab=imports"/);
+    assert.equal(data.cta.registerHref, '/register');
+    assert.equal(data.cta.loginHref, '/login');
+    assert.equal(data.cta.importsHref, '/settings/profile?tab=imports');
+    assert.match(page, /memberShell\?\.featureAccess\?\.resume/);
 });
 test('all public resume styling uses existing typography and palette tokens and unique class names', () => {
     assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|font-size:\s*(?:[0-9.]|clamp\()/);

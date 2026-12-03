@@ -70,7 +70,7 @@ export default function AiRefillPackages({ packages, providers }: { packages: Pa
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not save package.'); setBusy(false); }
     };
     return <AdminLayout title="AI refill packages" subtitle="Manage AI credit packs and BDT prices shown in the PMP AI Usage tab." active={url} headingAction={<button className="pm-admin-button pm-admin-button-primary" type="button" onClick={() => open('add')} disabled={busy}><Plus size={16}/> Add package</button>}>
-        <Head title="AI refill packages | PMWaypoint Admin"/>
+        <Head title="AI refill packages | PMwaypoint Admin"/>
         {notice && <p className="pm-admin-notice pm-admin-notice-success" role="status">{notice}</p>}
         <div className="pm-course-admin-editor pm-refill-admin">
             <section className="pm-admin-panel pm-course-admin-section">

@@ -118,7 +118,7 @@ final class MemberDirectoryController extends Controller
         $members->through(fn (User $member): array => [
             'id' => $member->id,
             'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', $viewer, $member->id)
-                ? $member->name : 'PMWaypoint member',
+                ? $member->name : 'PMwaypoint member',
             'profile' => [
                 'role' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'current_job_title', $viewer, $member->id) ? $member->profile->role : null,
                 'headline' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'professional_headline', $viewer, $member->id) ? $member->profile->headline : null,
@@ -201,7 +201,7 @@ final class MemberDirectoryController extends Controller
         return Inertia::render('members/Show', [
             'member' => [
                 'id' => $member->id,
-                'name' => ProfileFieldPrivacy::visible($profile, 'full_name', $viewer, $member->id) ? $member->name : 'PMWaypoint member',
+                'name' => ProfileFieldPrivacy::visible($profile, 'full_name', $viewer, $member->id) ? $member->name : 'PMwaypoint member',
                 'profile' => [
                     'role' => ProfileFieldPrivacy::visible($profile, 'current_job_title', $viewer, $member->id) ? $profile->role : null,
                     'headline' => ProfileFieldPrivacy::visible($profile, 'professional_headline', $viewer, $member->id) ? $profile->headline : null,

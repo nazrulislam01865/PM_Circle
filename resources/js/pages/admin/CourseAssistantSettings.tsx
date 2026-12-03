@@ -23,8 +23,8 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
         if (disabled) return;
         form.put(path, { preserveScroll: true });
     };
-    return <AdminLayout title="Course AI Assistant settings" subtitle="Configure lesson tutoring, member access and AI usage." active={path} breadcrumb={['PMWaypoint', 'Administration', 'AI settings', 'Course AI Assistant']} headingAction={<Actions form="course-assistant-settings" processing={form.processing} disabled={!feature || !form.isDirty}><button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={form.processing || !form.isDirty} onClick={() => { form.reset(); form.clearErrors(); }}>Cancel</button></Actions>}>
-        <Head title="Course AI Assistant settings | PMWaypoint"/>
+    return <AdminLayout title="Course AI Assistant settings" subtitle="Configure lesson tutoring, member access and AI usage." active={path} breadcrumb={['PMwaypoint', 'Administration', 'AI settings', 'Course AI Assistant']} headingAction={<Actions form="course-assistant-settings" processing={form.processing} disabled={!feature || !form.isDirty}><button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={form.processing || !form.isDirty} onClick={() => { form.reset(); form.clearErrors(); }}>Cancel</button></Actions>}>
+        <Head title="Course AI Assistant settings | PMwaypoint"/>
         <div className="pm-career-settings pm-feature-settings">
             <Notices saved={form.recentlySuccessful} errors={form.errors}/>
             {!feature && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Course AI configuration is missing. Run the existing course AI migration first.</p>}

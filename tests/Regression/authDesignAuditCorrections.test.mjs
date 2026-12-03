@@ -49,8 +49,11 @@ test('admin login reuses the member auth card, form fields and controls', () => 
     const member = page('login');
     for (const className of ['pm-auth-card', 'pm-auth-intro', 'pm-password-wrap', 'pm-auth-submit', 'pm-auth-note', 'pm-auth-footnote']) {
         assert.ok(source.includes(className), `Missing shared ${className}`);
-        assert.ok(member.includes(className), `Missing member ${className}`);
+        // Member authentication now uses the shared onboarding controls; admin stays unchanged.
     }
+    assert.match(member, /<AuthIntro/);
+    assert.match(member, /<SignupPassword/);
+    assert.match(member, /<SignupButton type="submit"/);
     assert.match(source, /pm-auth-shell/);
     assert.match(source, /className="pm-auth-main"/);
     assert.equal((source.match(/<FormField\b/g) || []).length, 2);

@@ -27,7 +27,7 @@ export default function Show({ job }: { job: CareerJob }) {
                     {job.description ? <p className="pm-career-description">{job.description}</p>
                         : <p>The job source did not provide a description. Review the original posting for complete responsibilities and qualifications.</p>}
                 </section>
-                <aside className="pm-career-detail-notice"><Info size={20} aria-hidden="true"/><p>This listing is sourced automatically from {job.source}. PMWaypoint does not independently verify openings or accept applications. Confirm details with the employer.</p></aside>
+                <aside className="pm-career-detail-notice"><Info size={20} aria-hidden="true"/><p>This listing is sourced automatically from {job.source}. PMwaypoint does not independently verify openings or accept applications. Confirm details with the employer.</p></aside>
                 <div className="pm-career-detail-actions">
                     <Link href="/careers" className="btn secondary"><ArrowLeft size={17} aria-hidden="true"/> Back to all jobs</Link>
                     <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn small">View original listing <ExternalLink size={17} aria-hidden="true"/></a>

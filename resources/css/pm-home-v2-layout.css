@@ -109,7 +109,7 @@
 .pm-home-v2-shell .pm-v2-header .pm-brand-icon span { display: none; }
 .pm-home-v2-shell:has(> .pm-v2-offer-bar) > .pm-v2-header { top: clamp(38px, 2.55vw, 52px); }
 .pm-v2-header-nav, .pm-v2-header-utilities { display: flex; gap: var(--s3); align-items: center; }
-.pm-v2-header-nav { flex: 1; justify-content: flex-start; }
+.pm-v2-header-nav { flex: 1; justify-content: center; }
 .pm-v2-header-nav > a, .pm-v2-header-nav .pm-v2-nav-trigger, .pm-v2-header-utilities .pm-v2-login { color: var(--ink); font-size: var(--pm-v2-font-header-nav); line-height: var(--pm-guide-line-body); text-decoration: none; cursor: pointer; }
 /* A single public navigation state treatment, with no link underline. */
 .pm-v2-header-nav > a[aria-current="page"],
@@ -135,27 +135,6 @@
 .pm-v2-nav-dropdown a[aria-current] { background: var(--blue-soft); color: var(--blue); text-decoration: none; }
 .pm-v2-header-utilities .pm-v2-search-toggle, .pm-v2-menu-toggle { display: inline-flex; align-items: center; gap: var(--s1); border: 0; background: transparent; color: var(--blue); cursor: pointer; font-size: var(--pm-v2-font-header-nav); }
 .pm-v2-search-toggle svg { width: 15px; height: 15px; }
-/* Keep navigation left-aligned with a little extra separation from the brand. */
-.pm-v2-header-utilities .pm-v2-search-inline { display: none; }
-@media (min-width: 1051px) {
-    .pm-v2-header-nav { gap: clamp(var(--s3), 1.35vw, var(--s5)); margin-inline-start: var(--s2); }
-    .pm-v2-header-utilities .pm-v2-search-toggle {
-        width: clamp(6rem, calc(100vw - 63rem), 12rem);
-        min-height: var(--control-height);
-        padding-inline: var(--s3);
-        border: 1px solid var(--control-border);
-        border-radius: var(--radius-control);
-        background: var(--surface);
-        justify-content: flex-start;
-        color: var(--muted);
-        white-space: nowrap;
-    }
-}
-@media (min-width: 1051px) and (max-width: 1100px) {
-    .pm-home-v2-shell .pm-v2-header-inner { gap: var(--s3); }
-    .pm-v2-header-nav { gap: var(--s2); margin-inline-start: 0; }
-}
-
 .pm-v2-menu-toggle { display: none; }
 .pm-v2-menu-toggle svg { width: 22px; height: 22px; }
 .pm-v2-header-utilities .pm-v2-button { white-space: nowrap; }
@@ -163,16 +142,8 @@
 .pm-home-v2-shell .pm-v2-header-utilities .pm-v2-button:hover { background: var(--pm-action-hover); }
 .pm-home-v2-shell .pm-v2-header-nav :is(a, button):focus-visible, .pm-home-v2-shell .pm-v2-header-utilities :is(a, button):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 
-/* The search control and its panel share an anchor on desktop. Compact
-   headers use the full header as a safe containing block on narrow screens. */
-.pm-v2-search-anchor { display: flex; min-width: 0; }
-@media (min-width: 1051px) {
-    .pm-v2-search-anchor { position: relative; flex: 0 1 auto; }
-    .pm-home-v2-shell .pm-v2-search-anchor > .pm-v2-header-search {
-        right: 0;
-        top: calc(100% + var(--s2));
-    }
-}
+/* Compact search popover, anchored beneath the public homepage header.
+   The rest of the site keeps its own search and layout components. */
 .pm-home-v2-shell .pm-v2-header-search {
     position: absolute;
     z-index: 70;
@@ -210,30 +181,6 @@
     border-radius: var(--radius-control);
     background: var(--surface);
 }
-@media (min-width: 1280px) {
-    .pm-v2-header-nav { margin-inline-start: var(--s6); }
-    /* Keep the search and account actions comfortably separated on wide headers. */
-    .pm-v2-header-utilities { gap: clamp(var(--s4), 1.5vw, var(--s6)); min-width: 0; }
-    .pm-v2-header-utilities :is(.pm-v2-login, .pm-v2-button) { flex: none; white-space: nowrap; }
-    .pm-v2-header-utilities .pm-v2-search-toggle,
-    .pm-v2-header-search .pm-v2-search-compact { display: none; }
-    .pm-v2-header-utilities .pm-v2-search-anchor {
-        width: clamp(14rem, calc(100vw - 66rem), 25rem);
-    }
-    .pm-v2-header-utilities .pm-v2-search-inline {
-        display: flex;
-        width: 100%;
-        gap: var(--s3);
-        min-width: 0;
-        flex: 1;
-    }
-    /* Match the search control when wide enough; keep results readable on
-       narrower desktop headers by expanding toward the left only. */
-    .pm-home-v2-shell .pm-v2-search-anchor > .pm-v2-header-search {
-        width: max(100%, min(var(--pm-v2-search-width), 20rem));
-    }
-    .pm-v2-search-inline .pm-v2-search-submit { flex: none; white-space: nowrap; }
-}
 .pm-v2-search-form:focus-within { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 1px; }
 .pm-v2-search-form-icon { flex: none; color: var(--blue); }
 .pm-home-v2-shell .pm-v2-search-form input {
@@ -241,11 +188,6 @@
     padding: var(--s1) 0; border: 0; outline: none;
     background: transparent; box-shadow: none;
     font: inherit; font-size: var(--pm-v2-font-body); color: var(--ink);
-}
-/* Use the shared control type for the inline field; leave the popover unchanged. */
-.pm-home-v2-shell .pm-v2-search-inline input {
-    font-size: var(--pm-v2-font-ui);
-    text-overflow: ellipsis;
 }
 .pm-home-v2-shell .pm-v2-search-form input:focus { outline: none; box-shadow: none; }
 .pm-v2-search-submit {

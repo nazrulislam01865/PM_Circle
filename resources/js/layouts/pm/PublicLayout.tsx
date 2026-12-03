@@ -1,3 +1,4 @@
+import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabilityBoundary';
 import { PublicPageBanner, PublicPageBannerContext, type PublicPageBannerData } from '@/components/pm/PublicPageBanner';
 import { usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
@@ -25,6 +26,7 @@ export function PublicLayout({ children, active, joinLabel = 'Join the community
     const isPublicView = isGuest || auth?.user?.is_admin === true;
     const showHomeHeader = homePrototype || isPublicView;
     const pageShell = <div className={`pm-app pm-page-shell${pricingPrototype ? ' pm-pricing-shell' : ''}${showHomeHeader ? ' pm-home-v2-shell' : ''}${isPublicView ? ' pm-guest-public-shell' : ''}${guideLayout ? ' pm-guide-public-shell' : ''}${eventPrototype ? ' pm-events-shell' : ''}`}>
+        <PageAvailabilityBoundary/>
         {discountLabel && <HomeOfferBar discountLabel={discountLabel}/>}
         {showHomeHeader ? <HomeHeader eventsVisible={homeEventsVisible}/> : <SiteHeader active={active} joinLabel={joinLabel}/>}
         <main><PublicPageBannerContext.Provider value={isPublicView && Boolean(banner)}>{isPublicView && banner && <PublicPageBanner {...banner}/>}{children}</PublicPageBannerContext.Provider></main>

@@ -6,8 +6,8 @@ import { useState } from 'react';
 export function ContactChat({ hours }: { hours: string }) {
     const [open, setOpen] = useState(false);
     return <div className="pm-contact-live-root">
-        {open && <section className="pm-contact-chat-popover" aria-label="PMWaypoint live chat">
-            <div className="pm-contact-chat-top"><span><MessageCircle size={17} aria-hidden="true"/> PMWaypoint Live Chat</span><span className="pm-contact-chat-status"><i/> Offline</span><button type="button" onClick={() => setOpen(false)} aria-label="Close live chat"><X size={18}/></button></div>
+        {open && <section className="pm-contact-chat-popover" aria-label="PMwaypoint live chat">
+            <div className="pm-contact-chat-top"><span><MessageCircle size={17} aria-hidden="true"/> PMwaypoint Live Chat</span><span className="pm-contact-chat-status"><i/> Offline</span><button type="button" onClick={() => setOpen(false)} aria-label="Close live chat"><X size={18}/></button></div>
             <div className="pm-contact-chat-body"><strong>Chat is currently closed.</strong><p>Live chat is not connected yet. Please send our team a message using the contact form.</p><p>Support hours: {hours}</p><button type="button" onClick={() => { setOpen(false); document.getElementById('pm-contact-name')?.focus(); }}>Send us a message</button></div>
         </section>}
         <button type="button" className="pm-contact-chat-launcher" aria-expanded={open} aria-label={open ? 'Close live chat' : 'Open live chat information'} onClick={() => setOpen(value => !value)}><MessageCircle size={20} aria-hidden="true"/> Live chat</button>

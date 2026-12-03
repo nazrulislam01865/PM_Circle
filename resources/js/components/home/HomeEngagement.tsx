@@ -58,7 +58,7 @@ export function JoinCommunityDialog({ action, onClose, hasAccount }: {
     return <Dialog open={action !== null} onOpenChange={open => { if (!open) onClose(); }}>
         <DialogContent className="pm-home-join-dialog" aria-describedby="pm-join-dialog-description">
             <DialogHeader>
-                <DialogTitle>{hasAccount ? 'Finish joining PMWaypoint' : 'Join the PMWaypoint community'}</DialogTitle>
+                <DialogTitle>{hasAccount ? 'Finish joining PMwaypoint' : 'Join the PMwaypoint community'}</DialogTitle>
                 <DialogDescription id="pm-join-dialog-description">
                     {hasAccount
                         ? `Complete your account setup to ${label} and connect with other project professionals.`

@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useEffect, useState, type MouseEvent } from 'react';
@@ -36,6 +37,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
     const Link = usePrimaryNavigationLink();
     const closeOnVisit = Link === 'a' ? undefined : close;
     const { url, props } = usePage<{ memberShell?: DashboardShellData }>();
+    const { available } = usePageVisibility();
     const access = props.memberShell?.featureAccess ?? dashboard.featureAccess;
     const active = memberSidebarActive(url);
     const activeGroup = memberSidebarGroups.find(group => group.items.some(item => memberSidebarContains(item, active)))?.title;
@@ -59,6 +61,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
         setExpandedGroups(previous => ({ ...previous, [title]: !previous[title] }));
     };
     const renderItem = (item: MemberSidebarItem, support = false, nested = false) => {
+        if (!available(item.href)) return null;
         const Icon = icons[item.id];
         const locked = Boolean(item.premium && !(item.id === 'interview' ? access?.interview : item.id === 'badges' ? access?.achievements : item.id === 'activity' ? access?.activity : access?.examSimulator));
         const requiredPlan = 'Plus or Pro';
@@ -80,6 +83,8 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
         if (!('children' in entry)) return renderItem(entry);
         // Free members may browse simulators and use public samples; full exam APIs remain gated.
         if (entry.id === 'exams' && !access?.examSimulator) return renderItem({ id: entry.id, label: entry.label, href: '/simulators' });
+        const children = entry.children.filter(item => available(item.href));
+        if (!children.length) return null;
         const Icon = icons[entry.id];
         const expanded = Boolean(expandedSubmenus[entry.id]);
         const selected = memberSidebarContains(entry, active);
@@ -93,7 +98,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
                 <SidebarLabel item={entry}/><ChevronDown className="pm-member-exam-chevron" size={16} aria-hidden="true"/>
             </button>
             <div id={submenuId} className="pm-member-exam-submenu" hidden={!expanded}>
-                {entry.children.map(item => renderItem(item, false, true))}
+                {children.map(item => renderItem(item, false, true))}
             </div>
         </div>;
     };
@@ -109,7 +114,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
             </div>
             <nav className="pm-dash-sidebar-links" aria-label="Member sections">
                 {renderItem({ id: 'home', label: 'Home', href: '/dashboard' })}
-                {memberSidebarGroups.map(group => <details className="pm-member-sidebar-group" key={group.title} open={compact || expandedGroups[group.title]}>
+                {memberSidebarGroups.filter(group => group.items.some(entry => 'children' in entry ? (entry.id === 'exams' && !access?.examSimulator ? available('/simulators') : entry.children.some(item => available(item.href))) : available(entry.href))).map(group => <details className="pm-member-sidebar-group" key={group.title} open={compact || expandedGroups[group.title]}>
                     <summary onClick={event => toggleGroup(event, group.title)}><span>{group.title}</span><ChevronDown size={16} aria-hidden="true"/></summary>
                     <div className="pm-member-sidebar-submenu">{group.items.map(renderEntry)}</div>
                 </details>)}

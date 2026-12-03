@@ -20,9 +20,9 @@ test('search initially shows only four popular destinations; filtered searches k
     const search = read('resources/js/components/home/v2/HomeSearch.tsx');
     const tokens = read('resources/css/pm-design-tokens.css');
     assert.match(search, /\['\/exam-simulator\/pmp', '\/learning', '\/community', '\/daily-challenge'\]/);
-    assert.match(search, /destinations\.filter\(item => item\.label\.toLowerCase\(\)\.includes/);
-    assert.match(search, /searchText && \(/);
-    assert.match(search, /router\.get\('\/community', \{ search: searchText \}, \{ preserveState: false \}\)/);
+    assert.match(search, /visibleDestinations\.filter\(item => item\.label\.toLowerCase\(\)\.includes/);
+    assert.match(search, /searchText && visibleSearches\.length > 0 && \(/);
+    assert.match(search, /router\.get\(destination\.href, \{ \[destination\.parameter\]: searchText \}, \{ preserveState: false \}\)/);
     assert.match(search, /encodeURIComponent\(searchText\)/);
     assert.doesNotMatch(search, /fetch\(|axios\.|router\.post\(/);
     assert.match(tokens, /--pm-v2-search-width:/);
@@ -30,12 +30,15 @@ test('search initially shows only four popular destinations; filtered searches k
 });
 
 
-test('desktop search panel is anchored to the same control, with a safe compact fallback', () => {
+test('old compact search control and centered navigation are restored at all widths', () => {
     const header = read('resources/js/components/home/v2/HomeHeader.tsx');
     const css = read('resources/css/pm-home-v2-layout.css');
-    assert.match(header, /className="pm-v2-search-anchor">[\s\S]*?<HomeSearchForm inline[\s\S]*?className="pm-v2-search-toggle"[\s\S]*?\{searchOpen && <HomeSearch[\s\S]*?<\/div>/);
-    assert.match(css, /@media \(min-width: 1051px\) \{\s*\.pm-v2-search-anchor \{ position: relative;/);
-    assert.match(css, /\.pm-v2-search-anchor > \.pm-v2-header-search \{\s*right: 0;\s*top: calc\(100% \+ var\(--s2\)\);/);
-    assert.match(css, /width: max\(100%, min\(var\(--pm-v2-search-width\), 20rem\)\);/);
+    assert.match(header, /className="pm-v2-search-toggle"/);
+    assert.match(header, /\{!brandOnly && searchOpen && <HomeSearch onClose=\{close\}\/>\}/);
+    assert.doesNotMatch(header, /HomeSearchForm|pm-v2-search-anchor|authEntry/);
+    assert.match(css, /\.pm-v2-header-nav \{ flex: 1; justify-content: center; \}/);
+    assert.doesNotMatch(css, /pm-v2-search-inline|pm-v2-search-anchor/);
     assert.match(css, /\.pm-v2-header \{ flex: none;/);
+    assert.match(header, /items = items\.filter\(item => available\(item\.href\)\)/);
+    assert.match(read('resources/js/components/home/v2/HomeSearch.tsx'), /const visibleSearches = searches\.filter\(item => available\(item\.href\)\)/);
 });

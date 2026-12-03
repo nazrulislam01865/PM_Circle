@@ -81,7 +81,7 @@ const sampleActivity: Pick<AchievementSnapshot, "metrics" | "paths" | "records">
             "type": "Course certificate",
             "name": "Project Management Foundations",
             "date": "2026-11-24",
-            "detail": "Issued · PMWaypoint course completion"
+            "detail": "Issued · PMwaypoint course completion"
         },
         {
             "id": "sample-3",
@@ -104,7 +104,7 @@ const sampleActivity: Pick<AchievementSnapshot, "metrics" | "paths" | "records">
 export const sampleActions = [
     ['challenge', 'Daily challenge', 'Complete a daily challenge.'], ['interview', 'Interview practice', 'Complete a mock interview.'],
     ['courses', 'Course', 'Complete a course and earn its certificate.'], ['profile', 'Profile', 'Complete one more profile section.'],
-    ['sim', 'Simulator', 'Complete an activity in your next unfinished learning pathway.'], ['event', 'Event', 'Attend an eligible PMWaypoint event.'],
+    ['sim', 'Simulator', 'Complete an activity in your next unfinished learning pathway.'], ['event', 'Event', 'Attend an eligible PMwaypoint event.'],
 ] as const;
 
 function newest(badges: AchievementBadge[]) {

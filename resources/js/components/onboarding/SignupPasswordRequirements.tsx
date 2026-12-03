@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react';
+import { Check, X, Circle } from 'lucide-react';
 
 export const passwordCriteria = [
     { label: 'At least 8 characters', test: (value: string) => value.length >= 8 },
@@ -12,7 +12,17 @@ export function meetsPasswordRequirements(password: string, confirmation: string
     return passwordCriteria.every(({ test }) => test(password)) && password === confirmation && confirmation.length > 0;
 }
 
-export function SignupPasswordRequirements({ password, confirmation }: { password: string; confirmation: string }) {
+export function SignupPasswordRequirements({ password, confirmation, prototype = false }: { password: string; confirmation: string; prototype?: boolean }) {
+    if (prototype) {
+        const rules = [
+            {label: 'At least 8 characters', passed: password.length >= 8},
+            {label: 'Uppercase and lowercase', passed: /[A-Z]/.test(password) && /[a-z]/.test(password)},
+            {label: 'At least one number', passed: /\d/.test(password)},
+            {label: 'At least one symbol', passed: /[^A-Za-z0-9]/.test(password)},
+            {label: 'Passwords match', passed: !!password && password === confirmation},
+        ];
+        return <div id="signup-password-rules" className="signup-password-rules" aria-live="polite" aria-label="Password requirements">{rules.map(({label,passed}) => <span key={label} className={passed ? 'is-valid' : 'is-pending'}>{passed ? <Check size={15}/> : <Circle size={12}/>} {label}</span>)}</div>;
+    }
     if (!password && !confirmation) return <p id="signup-password-rules" className="signup-hint">Use at least 8 characters with uppercase, lowercase, number and special character.</p>;
     return <div id="signup-password-rules" className="signup-password-rules" aria-live="polite" aria-label="Password requirements">
         {passwordCriteria.map(({ label, test }) => {

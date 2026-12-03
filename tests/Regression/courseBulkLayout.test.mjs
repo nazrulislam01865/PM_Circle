@@ -14,7 +14,7 @@ test('bulk upload is a nested Courses item and all workflow routes expand the gr
 test('import workflow uses the full-width admin rail and the shared breadcrumb', () => {
     assert.doesNotMatch(css, /pm-import-(?:workflow|review-grid)[^{}]*\{[^{}]*width:min\(100%,var\(--content-width\)\)/);
     for (const page of ['LearningCourseImport','LearningCourseEditor','LearningCourseFinalize']) {
-        assert.ok(read(`resources/js/pages/admin/${page}.tsx`).includes("['PMWaypoint','Administration','Courses','Bulk upload']"));
+        assert.ok(read(`resources/js/pages/admin/${page}.tsx`).includes("['PMwaypoint','Administration','Courses','Bulk upload']"));
     }
 });
 test('course library toolbar and workflow actions use guide sizing and outline tokens', () => {

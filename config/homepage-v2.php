@@ -239,7 +239,7 @@ return [
     'resume' => [
         'enabled' => true,
         'title' => 'AI Resume Assistant',
-        'description' => 'Build your PMWaypoint profile and improve your résumé in one place.',
+        'description' => 'Build your PMwaypoint profile and improve your résumé in one place.',
         'note' => 'One starter AI review with free tokens',
         'button_label' => 'Explore Resume Assistant',
         'button_url' => '/ai-resume-assistant',
@@ -247,7 +247,7 @@ return [
         'flow_heading' => 'How it works',
         'steps' => [[
                 'title' => 'Import résumé',
-                'description' => 'Upload your résumé to create and prefill your PMWaypoint profile.',
+                'description' => 'Upload your résumé to create and prefill your PMwaypoint profile.',
                 'icon' => 'upload',
             ],
             [
@@ -288,8 +288,8 @@ return [
     'join' => [
         'enabled' => true,
         'heading' => 'Grow with people who do what you do.',
-        'description' => 'Join PMWaypoint and take your first step in learning, practice, or discussion.',
-        'button_label' => 'Join PMWaypoint free',
+        'description' => 'Join PMwaypoint and take your first step in learning, practice, or discussion.',
+        'button_label' => 'Join PMwaypoint free',
         'button_url' => '/register',
     ],
 ];

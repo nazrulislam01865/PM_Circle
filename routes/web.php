@@ -96,8 +96,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/legal/{document}', [\App\Http\Controllers\Admin\LegalPageController::class, 'update'])->whereIn('document', ['terms', 'privacy'])->middleware('throttle:20,1')->name('legal.update');
     Route::post('/legal/{document}/publish', [\App\Http\Controllers\Admin\LegalPageController::class, 'publish'])->whereIn('document', ['terms', 'privacy'])->middleware('throttle:5,1')->name('legal.publish');
     Route::get('/homepage', [HomepageController::class, 'edit'])->name('homepage.edit');
-    Route::get('/public-pages/{page}', [\App\Http\Controllers\Admin\PublicPageController::class, 'edit'])->whereIn('page', ['about', 'trends', 'compare-plans', 'refund-policy'])->name('public-pages.edit');
-    Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', ['about', 'trends', 'compare-plans', 'refund-policy'])->middleware('throttle:20,1')->name('public-pages.update');
+    Route::get('/public-pages/{page}', [\App\Http\Controllers\Admin\PublicPageController::class, 'edit'])->whereIn('page', ['about', 'trends', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->name('public-pages.edit');
+    Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', ['about', 'trends', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->middleware('throttle:20,1')->name('public-pages.update');
     Route::get('/trend-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'index'])->name('trend-reports.index');
     Route::get('/trend-reports/create', [\App\Http\Controllers\Admin\TrendReportController::class, 'edit'])->name('trend-reports.create');
     Route::get('/trend-reports/{report}/edit', [\App\Http\Controllers\Admin\TrendReportController::class, 'edit'])->whereNumber('report')->name('trend-reports.edit');
@@ -167,6 +167,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/exam-simulator/pmp', [AdminPmpPublicPageController::class, 'update'])->middleware('throttle:20,1')->name('pmp-public.update');
     Route::put('/homepage', [HomepageController::class, 'update'])->middleware('throttle:20,1')->name('homepage.update');
     Route::post('/homepage/images', [HomepageController::class, 'upload'])->middleware('throttle:20,1')->name('homepage.upload');
+    Route::get('/page-visibility', [\App\Http\Controllers\Admin\PageVisibilityController::class, 'edit'])->name('page-visibility.edit');
+    Route::put('/page-visibility', [\App\Http\Controllers\Admin\PageVisibilityController::class, 'update'])->middleware('throttle:20,1')->name('page-visibility.update');
     Route::get('/navigation', [MasterDataController::class, 'navigationIndex'])->name('navigation.index');
     Route::post('/navigation', [MasterDataController::class, 'store'])->middleware('throttle:20,1')->name('navigation.store');
     Route::patch('/navigation/{masterDataOption}', [MasterDataController::class, 'update'])->middleware('throttle:30,1')->name('navigation.update');
@@ -187,7 +189,7 @@ Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesControlle
 Route::get('/pm-trends/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')->name('pm-trends.show');
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
-Route::inertia('/explore-ai', 'public/ExploreAi')->name('explore-ai');
+Route::get('/explore-ai', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'exploreAi'])->name('explore-ai');
 Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
 Route::get('/community', [PostController::class, 'index'])->name('community.index');
 // Numeric throttles use explicit prefixes so background reads do not consume write quotas.
@@ -215,7 +217,19 @@ Route::get('/posts/{post}/comments/{comment}/media/{filename}', [PostInteraction
     ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->name('posts.comments.media');
 Route::get('/daily-challenge', [ScenarioController::class, 'index'])->name('scenarios.index');
 Route::get('/scenarios/{scenario:slug}', [ScenarioController::class, 'show'])->name('scenarios.show');
+// Member email login is independent of the administrator Fortify endpoint.
+Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+    Route::post('/api/auth/login-code', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'start'])->block(15, 15);
+    Route::post('/api/auth/login-code/resend', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'resend'])->block(15, 15);
+    Route::post('/login/verify-code', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'verify'])->block(15, 15);
+    Route::post('/api/auth/login-code/cancel', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'cancel'])->block(15, 15);
+});
 Route::redirect('/join/step/1', '/register')->name('join.account');
+Route::middleware(['guest', 'throttle:15,1'])->group(function () {
+    Route::get('/join/mobile', [OnboardingController::class, 'mobile'])->name('join.mobile');
+    Route::post('/api/auth/mobile-code', [\App\Http\Controllers\Auth\MobileVerificationController::class, 'send'])->block(15, 15);
+    Route::post('/api/auth/mobile-code/verify', [\App\Http\Controllers\Auth\MobileVerificationController::class, 'verify'])->block(15, 15);
+});
 Route::post('/join/email', [OnboardingController::class, 'beginRegistration'])->middleware('throttle:15,1')->name('join.email');
 Route::get('/join/step/2', [OnboardingController::class, 'profile'])->middleware('pm.member:true')->name('join.profile');
 Route::post('/join/step/2', [OnboardingController::class, 'saveProfile'])->middleware(['pm.member:true', 'throttle:10,1'])->name('join.profile.save');
@@ -231,8 +245,8 @@ Route::post('/contact', [ContactController::class, 'submit'])->middleware('throt
 Route::get('/contact/confirm/{token}', [ContactController::class, 'confirm'])
     ->middleware(['signed', 'throttle:10,1'])->where('token', '[A-Za-z0-9]{64}')->name('contact.confirm');
 Route::get('/refund-policy', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'refundPolicy'])->name('refund-policy');
-// Static public resume preview; no AI request or resume data access.
-Route::inertia('/ai-resume-assistant', 'public/AiResumeAssistant')->name('ai-resume-assistant');
+// Public resume content; no AI request or resume data access.
+Route::get('/ai-resume-assistant', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'resumeAssistant'])->name('ai-resume-assistant');
 
 // Published event catalog and server-side registration/discussion.
 Route::get('/events', [EventPreviewController::class, 'index'])->name('events.index');
@@ -269,8 +283,9 @@ Route::inertia('/simulators/capm', 'public/ComingSoon', ['title' => 'CAPM Exam S
 Route::inertia('/simulators/pmi-acp', 'public/ComingSoon', ['title' => 'PMI-ACP Exam Simulator'])->name('simulators.pmi-acp.public');
 
 Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
+    Route::get('/join/complete', [OnboardingController::class, 'complete'])->name('join.complete');
     Route::get('/join/step/3', [OnboardingController::class, 'plan'])->name('join.plan');
-    Route::post('/join/step/3', [OnboardingController::class, 'choosePlan'])->middleware('throttle:10,1')->name('join.plan.save');
+    Route::post('/join/step/3', [OnboardingController::class, 'choosePlan'])->middleware('throttle:10,1')->block(15, 15)->name('join.plan.save');
     Route::get('/dashboard', DashboardController::class)->middleware(\App\Http\Middleware\FeedPerformanceTiming::class)->name('dashboard');
 
     Route::get('/dashboard/features/{feature}', AccountFeatureController::class)->name('dashboard.features');

@@ -76,7 +76,7 @@ function ReportDetail({ article, related, settings }: Omit<Props, 'pageTitle'>) 
         <div className="pm-public-trends-wrap pm-report-main">
             <article className="pm-report-reading">
                 <p className="pm-public-trends-meta"><strong>{article.articleCategoryLabel || article.category}</strong> · {isSample ? 'Sample report' : article.classification} · {article.readMinutes} min read</p>
-                <p className="pm-public-trends-meta pm-report-publication">Published on PMWaypoint {article.date}{article.sources?.length ? <> · Source: {article.sources.map((source, index) => <span key={source.url}>{index ? ', ' : ''}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></span>)}</> : null}</p>
+                <p className="pm-public-trends-meta pm-report-publication">Published on PMwaypoint {article.date}{article.sources?.length ? <> · Source: {article.sources.map((source, index) => <span key={source.url}>{index ? ', ' : ''}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></span>)}</> : null}</p>
                 {(settings.saveEnabled || settings.shareEnabled || settings.commentsEnabled) && <div className="pm-report-actions">
                     {settings.saveEnabled && <button type="button" className="pm-guide-button is-outline" aria-pressed={bookmarked} onClick={toggleBookmark}>{bookmarked ? 'Saved report' : 'Save report'}</button>}
                     {settings.shareEnabled && <button type="button" className="pm-guide-button is-outline" onClick={() => void share()}>Share</button>}

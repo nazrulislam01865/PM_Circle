@@ -8,11 +8,11 @@ use Illuminate\Mail\Mailables\Envelope;
 
 class SignupVerificationCode extends Mailable
 {
-    public function __construct(public readonly string $code) {}
+    public function __construct(public readonly string $code, public readonly bool $login = false) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your PMWaypoint verification code');
+        return new Envelope(subject: $this->login ? 'Your PMwaypoint login code' : 'Your PMwaypoint verification code');
     }
 
     public function content(): Content

@@ -15,6 +15,6 @@ export default function MyLearning({ courses, isMember }: { courses: EnrolledCou
             {isMember && goal && <p className="pm-learn-v3-meta pm-course-study-target">Weekly study target: <strong>{goal}</strong></p>}
             <nav className="pm-course-workspace-filters" aria-label="Filter enrolled courses">{filters.map(item => <button className={`pm-learn-v3-chip${filter === item ? ' is-active' : ''}`} type="button" aria-pressed={filter === item} key={item} onClick={() => setFilter(item)}>{item}</button>)}</nav>
         </div>
-        {shown.length ? <div className="pm-course-workspace-grid">{shown.map(course => <EnrolledCourseCard course={course} root={root} key={course.slug}/>)}</div> : <CourseWorkspaceEmpty isMember={isMember} title={isMember ? filter === 'All courses' ? 'No enrolled courses yet' : 'No matching courses' : 'Sign in to see your learning'} description={isMember ? 'Browse courses to find your next learning opportunity.' : 'Join PMWaypoint to enroll in courses and track your progress.'}/>}
+        {shown.length ? <div className="pm-course-workspace-grid">{shown.map(course => <EnrolledCourseCard course={course} root={root} key={course.slug}/>)}</div> : <CourseWorkspaceEmpty isMember={isMember} title={isMember ? filter === 'All courses' ? 'No enrolled courses yet' : 'No matching courses' : 'Sign in to see your learning'} description={isMember ? 'Browse courses to find your next learning opportunity.' : 'Join PMwaypoint to enroll in courses and track your progress.'}/>}
     </CourseWorkspace>;
 }

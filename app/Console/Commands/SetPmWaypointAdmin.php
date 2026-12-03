@@ -9,7 +9,7 @@ final class SetPmWaypointAdmin extends Command
 {
     protected $signature = 'pm:admin {email : Exact email of an existing user} {--revoke : Remove administrator access}';
 
-    protected $description = 'Grant or revoke PMWaypoint administrator access for an existing account.';
+    protected $description = 'Grant or revoke PMwaypoint administrator access for an existing account.';
 
     public function handle(): int
     {
@@ -17,7 +17,7 @@ final class SetPmWaypointAdmin extends Command
         $user = User::query()->where('email', $email)->first();
 
         if (! $user) {
-            $this->error('No existing PMWaypoint account has that email. Create and verify an account first.');
+            $this->error('No existing PMwaypoint account has that email. Create and verify an account first.');
 
             return self::FAILURE;
         }

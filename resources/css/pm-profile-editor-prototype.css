@@ -1,4 +1,4 @@
-/* Edit profile prototype only: layout and controls reference existing PMWaypoint tokens. */
+/* Edit profile prototype only: layout and controls reference existing PMwaypoint tokens. */
 .pm-profile-page--editor {
     /* Width is inherited from the shared member content shell, not narrowed here. */
     /* Keep profile section links clear of the shared three-level member navigation. */

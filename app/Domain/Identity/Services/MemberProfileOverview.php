@@ -80,7 +80,7 @@ final class MemberProfileOverview
             'visibleFields' => $visible,
             'featuredProjectId' => $featured['id'] ?? null,
             'profile' => array_merge($relations, [
-                'name' => $value('full_name', $member->name, 'PMWaypoint member'),
+                'name' => $value('full_name', $member->name, 'PMwaypoint member'),
                 'headline' => $value('professional_headline', $profile->headline ?? ''),
                 'role' => $value('current_job_title', $profile->role ?? ''),
                 'industry' => $value('industry', $profile->industry ?? ''),

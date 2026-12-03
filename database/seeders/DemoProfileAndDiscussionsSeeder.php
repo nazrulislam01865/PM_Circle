@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Example content from the PMWaypoint UI references. Never seed production accounts.
+ * Example content from the PMwaypoint UI references. Never seed production accounts.
  * Existing profile fields are not overwritten; all demo entries are idempotent.
  */
 final class DemoProfileAndDiscussionsSeeder extends Seeder

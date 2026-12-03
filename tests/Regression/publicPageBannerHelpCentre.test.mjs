@@ -59,16 +59,16 @@ test('authentication and onboarding forms retain their original in-card headings
     assert.doesNotMatch(frame, /PublicPageBanner|LegacyPageHeading|banner\??:/);
     assert.match(frame, /<main className="pm-auth-main">\s*\{children\}/);
     assert.doesNotMatch(onboarding, /PublicPageBanner|LegacyPageHeading|banner=/);
-    assert.match(onboarding, /<div className="signup-intro">\s*<h1>\{title\}<\/h1>/);
+    assert.match(onboarding, /<div className="signup-intro">[\s\S]*?<h1>\{title\}<\/h1>/);
     assert.match(onboarding, /signup-stepper/);
     for (const name of ['login','forgot-password','reset-password']) {
         const page = read(`resources/js/pages/auth/${name}.tsx`);
         assert.doesNotMatch(page, /PublicPageBanner|LegacyPageHeading|banner=/, name);
-        assert.match(page, /<div className="pm-auth-intro">\s*<h1>/, name);
+        assert.match(page, name === 'login' ? /<AuthIntro / : /<div className="pm-auth-intro">\s*<h1>/, name);
     }
     for (const step of [1,2,3]) {
         const page = read(`resources/js/pages/auth/RegisterStep${step}.tsx`);
-        assert.match(page, new RegExp(`step=\\{${step}\\}`));
+        assert.match(page, new RegExp(`step=\\{${step === 1 ? 1 : step + 1}\\}`));
         assert.match(page, /<OnboardingLayout/);
         assert.doesNotMatch(page, /PublicPageBanner|LegacyPageHeading|banner=/);
     }

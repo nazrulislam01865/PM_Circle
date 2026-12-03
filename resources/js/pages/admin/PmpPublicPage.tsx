@@ -188,7 +188,7 @@ export default function PmpPublicPage({ content, version, selectedSection = 'her
                     <div className="pm-admin-field-grid">{field('hero.primary_label', 'Pricing button text')}{field('hero.secondary_label', 'Sample button text')}</div>
                     {image('hero.image', 'Banner image', 'portrait')}
                 </>)}
-                {selected === 'benefits' && frame('What you get with PMWaypoint', 'Four fixed cards. Each can use its built-in icon or an uploaded image.', <>
+                {selected === 'benefits' && frame('What you get with PMwaypoint', 'Four fixed cards. Each can use its built-in icon or an uploaded image.', <>
                     {field('benefits.heading', 'Section heading')}{featureGroup('benefits.cards', 'Benefits', true)}
                 </>)}
                 {selected === 'sample' && frame('Sample question', 'Keep the existing paid-simulator UI. Select the public sample question in PMP exam management settings.', <>

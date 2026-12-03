@@ -36,7 +36,7 @@ test('search and topic filters are server-backed and use bounded pages and share
     assert.match(domain, /where\('listed', true\)/);
     assert.match(page, /<PMDropdown/);
     assert.match(page, /<LinkedPagination/);
-    assert.doesNotMatch(page, /Saved reports only|AI-generated sample reports for the PMWaypoint prototype|localStorage|sampleTrendReports/);
+    assert.doesNotMatch(page, /Saved reports only|AI-generated sample reports for the PMwaypoint prototype|localStorage|sampleTrendReports/);
 });
 
 test('uses the shared homepage layout, banner, form controls, images and accessible result count', () => {

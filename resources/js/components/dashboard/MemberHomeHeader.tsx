@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import {
@@ -54,8 +55,9 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
         rewardPromotion?: { discountLabel: string } | null;
     }>();
     const [mobileOpen, setMobileOpen] = useState(false);
+    const { available } = usePageVisibility();
     const configured = page.props.siteNavigation?.header ?? defaultLinks;
-    const links = configured.filter(entry => defaultLinks.some(item => item.href === entry.href));
+    const links = configured.filter(entry => available(entry.href) && defaultLinks.some(item => item.href === entry.href));
     const item = (href: string) => links.find(link => link.href === href);
     const daily = item('/daily-challenge');
     const community = item('/community');
@@ -99,25 +101,25 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
             <div className="pm-member-home-brand"><Brand href={brandHref ?? (isMember ? '/dashboard' : '/')} /></div>
             <nav id="pm-member-home-navigation" className={`pm-member-home-nav${mobileOpen ? ' is-open' : ''}`} aria-label={memberMode ? "Primary navigation" : "Main navigation"}>
                 {memberMode ? <>
-                    <Link href="/dashboard" className={`${navClass(memberNav.section === 'home')} pm-member-home-nav-home`} aria-current={memberNav.section === 'home' ? 'page' : undefined} onClick={closeOnVisit}>
+                    {available('/dashboard') && <Link href="/dashboard" className={`${navClass(memberNav.section === 'home')} pm-member-home-nav-home`} aria-current={memberNav.section === 'home' ? 'page' : undefined} onClick={closeOnVisit}>
                         <Home className="pm-nav-icon" aria-hidden="true"/>Home
-                    </Link>
-                    <Link href="/dashboard/daily-challenge" className={navClass(memberNav.section === 'challenge')} aria-current={memberNav.section === 'challenge' ? 'page' : undefined} onClick={closeOnVisit}>
+                    </Link>}
+                    {available('/dashboard/daily-challenge') && <Link href="/dashboard/daily-challenge" className={navClass(memberNav.section === 'challenge')} aria-current={memberNav.section === 'challenge' ? 'page' : undefined} onClick={closeOnVisit}>
                         <CalendarCheck2 className="pm-nav-icon" aria-hidden="true"/>Challenge
-                    </Link>
-                    <Link href="/dashboard?view=community" className={navClass(memberNav.section === 'community')} aria-current={memberNav.section === 'community' ? 'page' : undefined} onClick={closeOnVisit}>
+                    </Link>}
+                    {available('/dashboard?view=community') && <Link href="/dashboard?view=community" className={navClass(memberNav.section === 'community')} aria-current={memberNav.section === 'community' ? 'page' : undefined} onClick={closeOnVisit}>
                         <MessagesSquare className="pm-nav-icon" aria-hidden="true"/>Community
-                    </Link>
-                    <Link href="/dashboard/learning" className={navClass(memberNav.section === 'learn')} aria-current={memberNav.section === 'learn' ? 'page' : undefined} onClick={closeOnVisit}>
+                    </Link>}
+                    {available('/dashboard/learning') && <Link href="/dashboard/learning" className={navClass(memberNav.section === 'learn')} aria-current={memberNav.section === 'learn' ? 'page' : undefined} onClick={closeOnVisit}>
                         <BookOpen className="pm-nav-icon" aria-hidden="true"/>Learn
-                    </Link>
-                    <Link href="/exams/pmp" className={`${navClass(memberNav.section === 'exams')} pm-member-primary-exams`} aria-current={memberNav.section === 'exams' ? 'page' : undefined} onClick={closeOnVisit}>
+                    </Link>}
+                    {available('/exams/pmp') && <Link href="/exams/pmp" className={`${navClass(memberNav.section === 'exams')} pm-member-primary-exams`} aria-current={memberNav.section === 'exams' ? 'page' : undefined} onClick={closeOnVisit}>
                         <ClipboardCheck className="pm-nav-icon" aria-hidden="true"/>Exams
-                    </Link>
+                    </Link>}
                 </> : <>
-                <Link href={isMember ? '/dashboard' : '/'} className={`${navClass(isHome)} pm-member-home-nav-home`} aria-current={isHome ? 'page' : undefined} onClick={closeOnVisit}>
+                {available(isMember ? '/dashboard' : '/') && <Link href={isMember ? '/dashboard' : '/'} className={`${navClass(isHome)} pm-member-home-nav-home`} aria-current={isHome ? 'page' : undefined} onClick={closeOnVisit}>
                     <Home className="pm-nav-icon" aria-hidden="true"/>Home
-                </Link>
+                </Link>}
                 {daily && <Link className={navClass(isDaily)} aria-current={isDaily ? 'page' : undefined} href={isMember ? memberPath(daily.href) : daily.href} onClick={closeOnVisit}>
                     <CalendarCheck2 className="pm-nav-icon" aria-hidden="true"/>Challenge
                 </Link>}
@@ -139,16 +141,16 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                         {isMember && <Link href="/dashboard/learning" onClick={Link === 'a' ? undefined : closeDropdown}><BookOpen aria-hidden="true"/>My Learning</Link>}
                     </div>
                 </details>}
-                <details className="pm-member-home-nav-group pm-member-home-exam-group" onKeyDown={closeOnEscape} onMouseLeave={closeDropdownOnMouseLeave}>
+                {(available(user && !user.is_admin ? '/exams/pmp/enter' : '/exam-simulator/pmp') || available('/simulators/scrum') || available('/simulators/business-analysis')) && <details className="pm-member-home-nav-group pm-member-home-exam-group" onKeyDown={closeOnEscape} onMouseLeave={closeDropdownOnMouseLeave}>
                     <summary className={isExam ? 'is-current' : undefined} aria-current={isExam ? 'page' : undefined}>
                         <ClipboardCheck className="pm-nav-icon" aria-hidden="true"/>Exams<ChevronDown className="pm-nav-chevron" size={15} aria-hidden="true"/>
                     </summary>
                     <div className="pm-member-home-submenu pm-member-home-exam-submenu">
-                        <Link href={user && !user.is_admin ? '/exams/pmp/enter' : '/exam-simulator/pmp'} onClick={Link === 'a' ? undefined : closeDropdown}><Monitor aria-hidden="true"/>PMP Exam Simulator</Link>
-                        <Link href="/simulators/scrum" onClick={Link === 'a' ? undefined : closeDropdown}><Headphones aria-hidden="true"/>Scrum Simulator</Link>
-                        <span className="pm-member-home-disabled-item" aria-disabled="true" title="BA Simulator is coming soon"><ChartNoAxesColumnIncreasing aria-hidden="true"/>BA Simulator</span>
+                        {available(user && !user.is_admin ? '/exams/pmp/enter' : '/exam-simulator/pmp') && <Link href={user && !user.is_admin ? '/exams/pmp/enter' : '/exam-simulator/pmp'} onClick={Link === 'a' ? undefined : closeDropdown}><Monitor aria-hidden="true"/>PMP Exam Simulator</Link>}
+                        {available('/simulators/scrum') && <Link href="/simulators/scrum" onClick={Link === 'a' ? undefined : closeDropdown}><Headphones aria-hidden="true"/>Scrum Simulator</Link>}
+                        {available('/simulators/business-analysis') && <span className="pm-member-home-disabled-item" aria-disabled="true" title="BA Simulator is coming soon"><ChartNoAxesColumnIncreasing aria-hidden="true"/>BA Simulator</span>}
                     </div>
-                </details>
+                </details>}
                 </>}
                 {page.props.rewardPromotion && <a className="pm-header-profile-reward-badge" href={pathname === '/' ? '#pm-pathway-exams-title' : '/#pm-pathway-exams-title'} aria-label={`${page.props.rewardPromotion.discountLabel} profile completion reward — view exam offers`} onClick={closeOnVisit}><Gift className="pm-nav-icon" aria-hidden="true"/>{page.props.rewardPromotion.discountLabel}</a>}
                 <div className="pm-member-home-mobile-utilities" aria-label="More links">
@@ -165,7 +167,7 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                 <Link href="/register" className="pm-button pm-member-home-guest-join" aria-label={joinLabel}><span className="pm-guest-join-full" aria-hidden="true">{joinLabel}</span><span className="pm-guest-join-compact" aria-hidden="true">Join free</span></Link>
             </div>}
             <details className="pm-member-home-utility-group" onKeyDown={closeOnEscape} onMouseLeave={closeDropdownOnMouseLeave}>
-                <summary aria-label="More PMWaypoint links"><Menu aria-hidden="true"/></summary>
+                <summary aria-label="More PMwaypoint links"><Menu aria-hidden="true"/></summary>
                 <div className="pm-member-home-submenu pm-member-home-utility-submenu">
                     <Link href="/dashboard/features/career" onClick={Link === 'a' ? undefined : closeDropdown}><BookOpen aria-hidden="true"/>Career Tools</Link>
                     <Link href="/pm-trends" onClick={Link === 'a' ? undefined : closeDropdown}><Newspaper aria-hidden="true"/>Trends</Link>

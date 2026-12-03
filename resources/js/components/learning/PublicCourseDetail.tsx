@@ -33,7 +33,7 @@ function CoursePublicEnrollment({ course, isMember, isAuthenticated, eligible, e
     if (canRead) return <><a className="pm-guide-button" href="#course-curriculum">View curriculum</a><p>Your enrollment is active. Continue learning below.</p></>;
     if (!isMember) return <><Link className="pm-guide-button" href={isAuthenticated ? '/join/step/2' : '/register'}>Join to start learning</Link><p>Course outline is public. Sign up to continue.</p></>;
     if (!eligible) return <><Link className="pm-guide-button" href="/membership">{course.accessTier === 'pro' ? 'Explore Pro' : 'Explore Plus & Pro'}</Link><p>{course.accessTier === 'pro' ? 'This course requires Pro membership.' : 'This course is included with Plus or Pro membership.'}</p></>;
-    return <><button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll to start learning'}</button><p>{paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMWaypoint community members.'}</p></>;
+    return <><button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll to start learning'}</button><p>{paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMwaypoint community members.'}</p></>;
 }
 
 export function PublicCourseDetail(props: Props) {

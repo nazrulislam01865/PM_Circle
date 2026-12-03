@@ -1,37 +1,15 @@
 import { BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardCheck, FileText, MessageSquare, Mic } from 'lucide-react';
+import type defaults from './explore-ai.json';
 
-const pmi = { label: 'PMI · PMP® Examination Content Outline', href: 'https://www.pmi.org/certifications/project-management-pmp/new-exam' };
-const hbs = { label: 'Harvard Business School & Accenture · Hidden Workers', href: 'https://www.hbs.edu/ris/download.aspx?name=hiddenworkers09032021_Fuller_white_paper.pdf' };
-const wef = { label: 'World Economic Forum', href: 'https://www.weforum.org/publications/the-future-of-jobs-report-2025/3-skills-outlook' };
-export const exploreStats = [
-    { value: '3', title: 'PMP® exam domains', description: 'Prepare across People, Process, and Business Environment, the three domains in PMI’s exam outline.', source: { ...pmi, label: 'PMI' } },
-    { value: '88%', title: 'Why résumé screening matters', description: 'In the 2021 Hidden Workers study, 88% of surveyed employers believed qualified high-skilled candidates were screened out for not matching exact job criteria.', source: { ...hbs, label: 'Harvard Business School & Accenture' } },
-    { value: '39%', title: 'Skills expected to change', description: 'Employers surveyed for the Future of Jobs Report 2025 expected 39% of workers’ core skills to change by 2030.', source: wef },
-    { value: '7', title: 'AI-assisted features in one place', description: 'Review practice exams, study courses, refine your résumé, prepare for interviews, follow career trends, and take part in the community.' },
-];
-export const aiFeatures = [
-    { id: 'exam', label: 'PMP® Exam Simulator', icon: ClipboardCheck, title: 'Understand why an answer is right',
-        why: 'The PMP® exam asks you to apply project management judgment to realistic scenarios. When you miss a practice question, understanding which detail should have changed your decision helps you tackle the next one.', source: pmi,
-        help: ['After submitting a practice exam, open a question in review mode and ask for an explanation.', 'See why the recommended answer fits the scenario and why another option is less suitable.', 'Identify the clue you missed or the project management concept the question tests.', 'Ask a follow-up question about anything that is still unclear.'],
-        prompt: 'I chose to escalate the issue. What in this scenario suggests I should speak with the team first?', next: 'Go back to the concept you missed, then try applying it to a fresh question.', action: 'Explore the PMP® Exam Simulator', href: '/exam-simulator/pmp' },
-    { id: 'resume', label: 'AI Résumé Assistant', icon: FileText, title: 'Make your contribution easy to see',
-        why: 'Your résumé is often an employer’s first look at your work. During screening, clear descriptions help recruiters find the skills, responsibilities, and achievements that matter to the role.', source: hbs,
-        help: ['Import your résumé and review the information filled into each field.', 'Request AI suggestions for the fields you want to improve, such as your professional summary or work experience.', 'Rewrite bullets to make your role, actions, and results easier to understand.', 'Check each suggestion against your actual experience and edit it before saving.'],
-        prompt: 'Rewrite this bullet so it shows that I coordinated user acceptance testing across three teams. Use only the details I provided.', next: 'Review the experience most relevant to your next role and make your part in each project clear.', action: 'Open Résumé Assistant', href: '/ai-resume-assistant' },
-    { id: 'interview', label: 'AI Interview Preparation', icon: Mic, title: 'Practise answering with examples from your work',
-        why: 'You may know exactly what happened on a project and still find it hard to explain under pressure. A mock interview gives you room to practise and get feedback before the real conversation. Yale’s Office of Career Strategy offers mock interview resources.', source: { label: 'Yale University · Office of Career Strategy', href: 'https://ocs.yale.edu/resources/big-interview/' },
-        help: ['Get practice questions based on your chosen role and experience level. Add a job description for more targeted practice.', 'Practise for roles in project management, business analysis, product management, or as a Scrum Master.', 'Type or dictate your answers and get feedback on what was clear and what was missing.', 'Use the feedback to improve your answer and try again in your own words.'],
-        prompt: 'Did I explain what I did when the deadline slipped, who I involved, and what happened afterward?', next: 'Build a set of examples you can draw on to explain your decisions, your contribution, and the outcome.', action: 'Start Interview Practice', href: '/interview-preparation', protected: true },
-    { id: 'challenge', label: 'Daily Community Challenge', icon: MessageSquare, title: 'See how other professionals would handle the same situation',
-        why: 'A project manager, a business analyst, and a product manager may see different risks in the same scenario. Discussing a shared problem gives you a chance to learn how others make decisions and what they notice first.', source: { label: 'Wenger-Trayner · Communities of Practice', href: 'https://www.wenger-trayner.com/introduction-to-communities-of-practice/' },
-        help: ['AI helps create a daily scenario based on situations professionals face at work.', 'After you post a response, AI can review the reasoning in your comment.', 'Feedback can highlight a missing assumption, a stakeholder you overlooked, or a trade-off you could explain better.', 'Use that feedback alongside other members’ responses to refine your approach.'],
-        promptLabel: 'Example challenge', prompt: 'A sponsor asks for a new feature two weeks before launch. The team is already at capacity. What would you clarify before making a commitment?', next: 'Compare your answer with one that takes a different approach. Decide what you’d keep and what you’d change.', action: 'Try Today’s Challenge', href: '/daily-challenge' },
-    { id: 'trends', label: 'Weekly Career & Industry Trends', icon: ChartNoAxesColumnIncreasing, title: 'Know what’s changing and where to focus',
-        why: 'Career and industry trends help you decide which skills to develop next.', source: wef,
-        help: ['Explore editorially reviewed career and industry reports.', 'Use AI-assisted insights as a starting point for your own research.', 'Check the cited sources before making career decisions.'], prompt: 'Which skills should I prioritise for my next project management role?', next: 'Read a trend report and choose one skill to develop.', action: 'Explore Career Trends', href: '/pm-trends' },
-    { id: 'courses', label: 'AI-Assisted Courses', icon: BookOpen, title: 'See how a lesson applies to your work',
-        why: 'Applying a concept to a real project helps you make learning practical.', help: ['Explore courses, lessons and practice questions.', 'Use available AI feedback to understand concepts in practice.', 'Revisit key takeaways and knowledge checks.'], prompt: 'How could I apply this concept to my current project?', next: 'Choose a course and practise a concept from the lesson.', action: 'Browse Courses', href: '/learning' },
-    { id: 'events', label: 'AI Event Assistant', icon: CalendarDays, title: 'Turn an event idea into a clear invitation',
-        why: 'A clear invitation helps members understand what an event is about and why it is relevant to them.', help: ['Identify the audience, topic and learning outcome.', 'Prepare a clear event title and description.', 'Review your invitation before submitting it for administrator review.'], prompt: 'How can I describe the purpose and audience of this event clearly?', next: 'Explore community events or submit your own event idea. AI drafting is a planned use case; the existing event form remains the entry point.', action: 'Explore Community Events', href: '/events' },
-] satisfies { id: string; label: string; icon: typeof BookOpen; title: string; why: string; source?: { label: string; href: string }; help: string[]; promptLabel?: string; prompt: string; next: string; action: string; href: string; protected?: boolean }[];
-export type ExploreFeature = (typeof aiFeatures)[number];
+export const exploreIcons = { BookOpen, CalendarDays, ChartNoAxesColumnIncreasing, ClipboardCheck, FileText, MessageSquare, Mic };
+export type ExploreFeature = {
+    id: string; label: string; icon: keyof typeof exploreIcons; title: string; why: string;
+    sourceLabel: string | null; sourceHref: string | null; help: string[]; promptLabel: string;
+    prompt: string; next: string; action: string; href: string; memberHref: string | null;
+    image: string | null; initiallyOpen: 'yes' | 'no';
+};
+export type ExploreContent = Omit<typeof defaults, 'banner' | 'stats' | 'features'> & {
+    banner: Omit<typeof defaults.banner, 'image'> & { image: string | null };
+    stats: Omit<typeof defaults.stats, 'statistics'> & { statistics: { value: string; title: string; description: string; sourceLabel: string | null; sourceHref: string | null }[] };
+    features: Omit<typeof defaults.features, 'featureCards'> & { featureCards: ExploreFeature[] };
+};

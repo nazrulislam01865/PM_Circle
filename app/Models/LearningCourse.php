@@ -55,7 +55,7 @@ final class LearningCourse extends Model
         return array_replace([
             'type' => $exam ? 'Certification preparation' : 'Professional development',
             'tags' => $this->slug === 'pmp-exam-preparation' ? ['PMP®', 'Exam Preparation'] : ($exam ? ['Exam Preparation'] : []),
-            'provider_name' => 'PMWaypoint by ITQAN',
+            'provider_name' => 'PMwaypoint by ITQAN',
             'provider_description' => 'Project management learning and exam preparation resources.',
             'faq' => [],
             'practice_examples' => [],

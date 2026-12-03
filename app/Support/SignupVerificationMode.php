@@ -9,6 +9,7 @@ final class SignupVerificationMode
     /** Development shortcuts are never active outside local/test environments. */
     public static function current(): string
     {
+        if (\App\Support\Onboarding\MobileVerification::required() && config('pmwaypoint.signup_verification_mode') === 'off') return 'email';
         if (! app()->environment(['local', 'testing'])) {
             return 'email';
         }

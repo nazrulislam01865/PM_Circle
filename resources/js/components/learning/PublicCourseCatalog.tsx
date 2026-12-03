@@ -94,7 +94,7 @@ export function PublicCourseCatalog({ courses, memberView = false, isMember = me
     const shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     return <PublicLayout siteLayout homePrototype guideLayout homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: settings.title, currentLabel: 'Browse courses', parents: [{label: 'Learn & Practice', href: memberView ? '/dashboard/learning' : '/learning'}], description: settings.description, titleId: 'pm-learn-v3-heading'}}>
-        <Head title={`${settings.title} | PMWaypoint`}><meta name="description" content={settings.description} /></Head>
+        <Head title={`${settings.title} | PMwaypoint`}><meta name="description" content={settings.description} /></Head>
         <div className="pm-learn-v3">
             <LegacyPageHeading><section className="pm-learn-v3-banner" aria-labelledby="pm-learn-v3-heading"><div className="pm-learn-v3-wrap">
                 <nav aria-label="Breadcrumb" className="pm-learn-v3-crumb"><Link href={memberView ? '/dashboard' : '/'}>Home</Link><span aria-hidden="true">/</span><span>Learn &amp; Practice</span><span aria-hidden="true">/</span><span aria-current="page">Browse courses</span></nav>

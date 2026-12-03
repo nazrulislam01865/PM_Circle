@@ -1,9 +1,10 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { HomeSearch, HomeSearchForm } from './HomeSearch';
+import { HomeSearch } from './HomeSearch';
 import { Brand } from '@/components/pm/Brand';
 
 type NavigationLink = { href: string; label: string };
@@ -27,6 +28,9 @@ function HeaderDropdown({ label, items, pathname, active, open, onOpenChange, on
     const Link = usePrimaryNavigationLink();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const dropdownId = useId();
+    const { available } = usePageVisibility();
+    items = items.filter(item => available(item.href));
+    if (!items.length) return null;
 
     return <div className="pm-v2-nav-menu" data-active={active ? 'true' : undefined} data-open={open ? 'true' : undefined}
         onPointerEnter={event => { if (desktopMouse(event.pointerType)) onOpenChange(true); }}
@@ -58,7 +62,6 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
     const Link = usePrimaryNavigationLink();
     const [menuOpen, setMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
     const [openGroup, setOpenGroup] = useState<string | null>(null);
     const headerRef = useRef<HTMLElement>(null);
     const navRef = useRef<HTMLElement>(null);
@@ -66,9 +69,10 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
     const navId = useId();
     const page = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>();
     const { auth } = page.props;
+    const { available } = usePageVisibility();
     const pathname = page.url.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     const isCurrent = (href: string) => navigationCurrent(pathname, href) !== undefined;
-    const close = useCallback(() => { setMenuOpen(false); setSearchOpen(false); setSearchQuery(''); setOpenGroup(null); }, []);
+    const close = useCallback(() => { setMenuOpen(false); setSearchOpen(false); setOpenGroup(null); }, []);
     const closeOnVisit = Link === 'a' ? undefined : close;
     const changeGroup = (group: string, open: boolean) => setOpenGroup(current => open ? group : current === group ? null : current);
 
@@ -77,10 +81,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
     // Clear mobile disclosures when changing between desktop and compact navigation.
     useEffect(() => {
         const breakpoint = window.matchMedia('(max-width: 1050px)');
-        const searchBreakpoint = window.matchMedia('(min-width: 1280px)');
-        const stopMenu = listenToMediaQuery(breakpoint, close);
-        const stopSearch = listenToMediaQuery(searchBreakpoint, close);
-        return () => { stopMenu(); stopSearch(); };
+        return listenToMediaQuery(breakpoint, close);
     }, [close]);
 
     useEffect(() => {
@@ -120,7 +121,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
         };
     }, [menuOpen]);
 
-    return <header ref={headerRef} className="pm-v2-header" aria-label="PMWaypoint site header" onKeyDown={event => {
+    return <header ref={headerRef} className="pm-v2-header" aria-label="PMwaypoint site header" onKeyDown={event => {
         if (event.key === 'Escape' && menuOpen) {
             event.preventDefault();
             close();
@@ -143,28 +144,24 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
                         { href: '/daily-challenge', label: 'Daily Challenge' },
                         { href: '/events', label: 'Community events' },
                     ]}/>
-                    <Link href="/pm-trends" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>
-                    {eventsVisible && <Link href="/events" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
+                    {available('/pm-trends') && <Link href="/pm-trends" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>}
+                    {eventsVisible && available('/events') && <Link href="/events" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
                     {!auth?.user?.is_admin && <Link href="/login" className="pm-v2-mobile-login" onClick={closeOnVisit}>Log in</Link>}
                 </nav>
                 <div className="pm-v2-header-utilities">
-                    <div className="pm-v2-search-anchor">
-                        <HomeSearchForm inline query={searchQuery} onQueryChange={setSearchQuery} onClose={close}
-                            onActivate={() => { setMenuOpen(false); setOpenGroup(null); setSearchOpen(true); }} />
-                        <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setOpenGroup(null); if (searchOpen) close(); else setSearchOpen(true); }}>
-                            <Search aria-hidden="true"/> Search
-                        </button>
-                        {searchOpen && <HomeSearch onClose={close} query={searchQuery} onQueryChange={setSearchQuery}/>}
-                    </div>
+                    <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setOpenGroup(null); setSearchOpen(value => !value); }}>
+                        <Search aria-hidden="true"/> Search
+                    </button>
                     {auth?.user?.is_admin ? <Link href="/admin" className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
                         <Link href="/login" className="pm-v2-login">Log in</Link>
                         <Link href="/register" className="pm-v2-button pm-v2-button-primary">Join free</Link>
                     </>}
-                    <button ref={menuToggleRef} type="button" className="pm-v2-menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls={navId} onClick={() => { setSearchOpen(false); setSearchQuery(''); setOpenGroup(null); setMenuOpen(value => !value); }}>
+                    <button ref={menuToggleRef} type="button" className="pm-v2-menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls={navId} onClick={() => { setSearchOpen(false); setOpenGroup(null); setMenuOpen(value => !value); }}>
                         {menuOpen ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}
                     </button>
                 </div>
             </>}
         </div>
+        {!brandOnly && searchOpen && <HomeSearch onClose={close}/>}
     </header>;
 }

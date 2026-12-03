@@ -14,7 +14,7 @@ const offerSteps = [
     { title: 'Create your free account', description: 'Register and verify your email.' },
     { title: 'Complete your profile', description: 'Fill in the ten required profile details to qualify for the reward.' },
     { title: 'Find your discount code', description: 'Copy the discount code from your profile.' },
-    { title: 'Apply it at checkout', description: 'Enter the code when purchasing a PMWaypoint Exam Simulator.' },
+    { title: 'Apply it at checkout', description: 'Enter the code when purchasing a PMwaypoint Exam Simulator.' },
 ] as const;
 
 /** Presentation only. The server remains responsible for issuing and validating rewards. */
@@ -36,7 +36,7 @@ function RewardOfferDialog({ open, onOpenChange, discountLabel, isMember }: {
                     <div className="pm-reward-offer-heading-copy">
                         <DialogPrimitive.Title>Get {discountLabel} off your Exam Simulator</DialogPrimitive.Title>
                         <DialogPrimitive.Description id="pm-reward-offer-description">
-                            Complete your PMWaypoint profile to unlock a discount code.
+                            Complete your PMwaypoint profile to unlock a discount code.
                         </DialogPrimitive.Description>
                     </div>
                 </div>

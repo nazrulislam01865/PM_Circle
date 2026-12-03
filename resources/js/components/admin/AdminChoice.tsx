@@ -20,7 +20,7 @@ type Props = {
     portalContainer?: HTMLElement | null;
 };
 
-/** Shared PMWaypoint admin dropdown: keyboard accessible, consistently sized, and not OS-native. */
+/** Shared PMwaypoint admin dropdown: keyboard accessible, consistently sized, and not OS-native. */
 export function AdminChoice({ id, label, value, options, onChange, placeholder = 'Select an option', disabled = false, required = false, invalid = false, clearable = false, error, errorKey, contentClassName, portalContainer }: Props) {
     const clearValue = '__pm_admin_choice_clear__';
     return <div className="pm-admin-field pm-admin-choice-field">

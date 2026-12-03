@@ -60,7 +60,10 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Manage rewards', href: '/admin/profile-rewards' },
         { title: 'Homepage control', href: '/admin/homepage' },
         { title: 'Site branding', href: '/admin/branding' },
+        { title: 'Page visibility', href: '/admin/page-visibility' },
         { title: 'About Us control', href: '/admin/public-pages/about' },
+        { title: 'Explore AI control', href: '/admin/public-pages/explore-ai' },
+        { title: 'AI Resume Assistant control', href: '/admin/public-pages/ai-resume-assistant' },
         { title: 'Trends page control', href: '/admin/public-pages/trends' },
         { title: 'Compare Plans control', href: '/admin/public-pages/compare-plans' },
         { title: 'Refund Policy control', href: '/admin/public-pages/refund-policy' },
@@ -78,7 +81,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     const isHomepage = active === '/admin/homepage';
     const isMaster = active === '/admin/master-data';
     const isBranding = active === '/admin/branding';
-    const isNavigation = active === '/admin/navigation' || active === '/admin/footer';
+    const isNavigation = active === '/admin/navigation' || active === '/admin/footer' || active === '/admin/page-visibility';
     const isPmp = active === '/admin/exam-simulator/pmp';
     const isPmpBank = active === '/admin/exam-simulator/pmp/questions';
     const aiGroup = aiManagementGroupFor(active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
@@ -149,6 +152,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     onClick={() => setMobileOpen(false)}>
                     <span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{group.label}</span>
                 </Link>)}
+                {base === '/admin/navigation' && <Link href="/admin/page-visibility" aria-current={active === '/admin/page-visibility' ? 'page' : undefined} className={`pm-admin-submenu-link ${active === '/admin/page-visibility' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Page visibility</span></Link>}
                 {base === '/admin/navigation' && <Link href="/admin/footer"
                     aria-current={active === '/admin/footer' ? 'page' : undefined}
                     className={`pm-admin-submenu-link ${active === '/admin/footer' ? 'is-active' : ''}`}
@@ -160,7 +164,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     }
 
     return <div className="pm-admin">
-        <Head title={`${title} · PMWaypoint Admin`} />
+        <Head title={`${title} · PMwaypoint Admin`} />
         <aside ref={sidebarRef} className={`pm-admin-sidebar${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Admin sidebar" onScroll={rememberSidebarPosition} onClickCapture={rememberSidebarPosition}>
             <div className="pm-admin-brand"><Brand/><span className="pm-admin-brand-label">ADMINISTRATION</span></div>
             <nav id="pm-admin-navigation" aria-label="Administrator navigation" className={`pm-admin-nav ${mobileOpen ? 'is-mobile-open' : ''}`}>
@@ -279,7 +283,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     <Link href="/admin/learning/courses/import" aria-current={isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Bulk upload</span></Link>
                 </div>}
                 <Link href="/admin/learning/courses/catalog-settings" aria-current={isCatalogSettings ? 'page' : undefined} className={`pm-admin-nav-link ${isCatalogSettings ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>Browse Courses control</span></Link>
-                {[{href: '/admin/public-pages/about', title: 'About Us control'}, {href: '/admin/public-pages/trends', title: 'Trends page control'}, {href: '/admin/public-pages/compare-plans', title: 'Compare Plans control'}, {href: '/admin/public-pages/refund-policy', title: 'Refund Policy control'}, {href: '/admin/trend-reports', title: 'Trend reports'}].map(item => <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined} className={`pm-admin-nav-link ${active === item.href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>{item.title}</span></Link>)}
+                {[{href: '/admin/public-pages/about', title: 'About Us control'}, {href: '/admin/public-pages/explore-ai', title: 'Explore AI control'}, {href: '/admin/public-pages/ai-resume-assistant', title: 'AI Resume Assistant control'}, {href: '/admin/public-pages/trends', title: 'Trends page control'}, {href: '/admin/public-pages/compare-plans', title: 'Compare Plans control'}, {href: '/admin/public-pages/refund-policy', title: 'Refund Policy control'}, {href: '/admin/trend-reports', title: 'Trend reports'}].map(item => <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined} className={`pm-admin-nav-link ${active === item.href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>{item.title}</span></Link>)}
                 <Link href="/admin/events" aria-current={active === '/admin/events' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/events' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><CalendarDays size={18} aria-hidden="true"/><span>Community events</span></Link>
                 <Link href="/admin/legal/terms" aria-current={active === '/admin/legal/terms' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/terms' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Terms and Conditions</span></Link>
                 <Link href="/admin/legal/privacy" aria-current={active === '/admin/legal/privacy' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/privacy' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Privacy Policy</span></Link>
@@ -327,7 +331,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                 </div>}/>
             <main className="pm-admin-content" id="admin-main">
                 <div className="pm-admin-breadcrumb-row">
-                <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMWaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
+                <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMwaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
                     {(sectionLabel || catalogLabel || pmpLabel) && <><span aria-hidden="true">/</span><span>{sectionLabel || catalogLabel || pmpLabel}</span></>}
                 </div>
                     {aiGroup && active !== aiGroup.href && <Link href={aiGroup.href} className="pm-ai-management-back">Back to {aiGroup.title}</Link>}

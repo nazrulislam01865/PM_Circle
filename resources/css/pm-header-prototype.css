@@ -1,4 +1,4 @@
-/* PMWaypoint's single public/member header, aligned to the approved navigation mockup.
+/* PMwaypoint's single public/member header, aligned to the approved navigation mockup.
    All typography, spacing, and non-exam colors come from the centralized UI tokens. */
 .pm-app .pm-member-home-header.pm-site-header {
     position: sticky;

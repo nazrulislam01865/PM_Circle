@@ -1,3 +1,4 @@
+import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabilityBoundary';
 import { usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { MemberCompactHeader } from '@/components/dashboard/MemberCompactHeader';
@@ -31,6 +32,7 @@ export function MemberDashboardLayout({ dashboard, children, variant = 'dashboar
     };
     const discountLabel = rewardPromotion?.discountLabel;
     const shell = <div className={`pm-app pm-dashboard pm-member-shell pm-member-sidebar-layout${discountLabel ? ' has-member-offer' : ''}${fullWidth ? ' pm-member-full-width' : ''}${variant === 'member-home' ? ' pm-member-home' : ''}${variant === 'learning' || variant === 'learning-catalog' ? ' pm-learning-view' : ''}${variant === 'learning-catalog' ? ' pm-learning-catalog-view' : ''}${navigationCollapsed ? ' is-sidebar-collapsed' : ''}`}>
+        <PageAvailabilityBoundary/>
         {discountLabel && <HomeOfferBar discountLabel={discountLabel}/>}
         <div className="pm-member-content-frame">
             <DashboardSidebar dashboard={dashboard} open={navigationOpen} close={() => setNavigationOpen(false)} collapsed={navigationCollapsed} onToggle={toggleSidebar}/>

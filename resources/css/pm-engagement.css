@@ -1,4 +1,4 @@
-/* Shared reaction, comment and share controls. All colors and type sizes come from PMWaypoint tokens. */
+/* Shared reaction, comment and share controls. All colors and type sizes come from PMwaypoint tokens. */
 /* Reusable engagement controls: full 44px accessible targets and mobile-friendly picker. */
 .pm-home-reaction-root { position: relative; display: inline-flex; align-items: center; min-width: 0; }
 .pm-home-action {

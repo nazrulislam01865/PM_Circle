@@ -15,15 +15,15 @@ export function SignupField({ id, label, optional, required, error, hint, childr
 }
 
 export function SignupInput({ invalid, ...props }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
-    return <input {...props} aria-invalid={invalid || undefined} className={`signup-input ${invalid ? 'is-invalid' : ''} ${props.className || ''}`} />;
+    return <input {...props} aria-invalid={invalid || props['aria-invalid'] || undefined} className={`signup-input ${invalid ? 'is-invalid' : ''} ${props.className || ''}`} />;
 }
 
-export function SignupPassword({ visible, onToggle, invalid, ...props }: InputHTMLAttributes<HTMLInputElement> & { visible: boolean; onToggle: () => void; invalid?: boolean }) {
+export function SignupPassword({ visible, onToggle, invalid, textToggle = false, ...props }: InputHTMLAttributes<HTMLInputElement> & { visible: boolean; onToggle: () => void; invalid?: boolean; textToggle?: boolean }) {
     return (
         <div className="signup-input-icon-wrap">
             <SignupInput {...props} invalid={invalid} type={visible ? 'text' : 'password'} />
             <button type="button" className="signup-icon-toggle" disabled={props.disabled} aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible} onClick={onToggle}>
-                {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+                {textToggle ? (visible ? 'Hide' : 'Show') : visible ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
         </div>
     );

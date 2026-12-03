@@ -4,9 +4,9 @@ import { SignupButton } from '@/components/onboarding/SignupControls';
 import { formatAmount, SignupDurationTable, SignupPlanCard, type Plan } from '@/components/onboarding/SignupPlanCard';
 import { OnboardingLayout } from '@/layouts/pm/OnboardingLayout';
 
-type Props = { plans: Plan[]; temporaryAccessEnabled: boolean };
+type Props = { plans: Plan[]; temporaryAccessEnabled: boolean; mobileRequired?: boolean };
 
-export default function RegisterStep3({ plans, temporaryAccessEnabled }: Props) {
+export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileRequired = false }: Props) {
     const available = plans.filter((plan) => plan.prices.length > 0);
     const initialPlan = available.find((plan) => plan.code === 'plus') ?? available[0];
     const initialMonths = initialPlan?.prices.find((price) => price.months === 1)?.months ?? initialPlan?.prices[0]?.months ?? 1;
@@ -25,7 +25,7 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled }: Props) 
     };
 
     return (
-        <OnboardingLayout step={3} title="Choose your plan." subtitle="Start free. Upgrade anytime.">
+        <OnboardingLayout step={4} mobileRequired={mobileRequired} verified="Account created · Free access available" title="Choose your plan." subtitle="Start free. Upgrade anytime.">
             <Head title="Choose your plan" />
             <form className="signup-form" onSubmit={submit}>
                 {available.length ? available.map((plan) => (
@@ -53,10 +53,10 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled }: Props) 
                         {form.processing ? 'Processing...' : form.data.plan === 'free' ? 'Start with Free' : temporaryAccessEnabled ? 'Activate membership' : 'Continue to payment'}
                     </SignupButton>
                     {form.data.plan !== 'free' && available.some((plan) => plan.code === 'free') && (
-                        <SignupButton type="button" variant="link" onClick={() => selectPlan(available.find((plan) => plan.code === 'free')!)}>Start with Free instead</SignupButton>
+                        <SignupButton type="button" variant="link" disabled={form.processing} onClick={() => { const free = available.find(plan => plan.code === 'free'); if (!free || form.processing) return; const months = free.prices[0].months; form.setData({plan: 'free', months}); form.transform(() => ({plan: 'free', months})); form.post('/join/step/3', {onFinish: () => form.transform(data => data)}); }}>Start with Free instead</SignupButton>
                     )}
                     <Link className="signup-link" href="/join/step/2">Back</Link>
-                    <p className="signup-payment-note"><LockKeyhole aria-hidden="true" />{temporaryAccessEnabled ? 'Complimentary access does not create a paid subscription.' : 'Review payment details before subscribing.'}</p>
+                    {!temporaryAccessEnabled && form.data.plan !== 'free' && <p className="signup-payment-note"><LockKeyhole aria-hidden="true" />Review payment details before subscribing.</p>}
                 </div>
             </form>
         </OnboardingLayout>

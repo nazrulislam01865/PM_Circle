@@ -19,7 +19,7 @@ export function HomeFooter({ content, eventsVisible: _eventsVisible = true, aiVi
     if (!hasGrid && !hasLegal) return null;
     const gridStyle = { '--pm-footer-desktop-columns': showBrand && columns.length ? `1.45fr repeat(${Math.min(4, columns.length)}, minmax(0, 1fr))` : `repeat(${Math.min(5, Math.max(1, columns.length))}, minmax(0, 1fr))` } as CSSProperties;
 
-    return <footer className="pm-v2-site-footer" aria-label="PMWaypoint footer"><div className="pm-v2-container">
+    return <footer className="pm-v2-site-footer" aria-label="PMwaypoint footer"><div className="pm-v2-container">
         {hasGrid && <div className="pm-v2-footer-grid" style={gridStyle}>
             {showBrand && <section className="pm-v2-footer-identity">
                 {content.show_brand && <FooterBrand content={content}/>}

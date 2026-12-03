@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -23,6 +24,7 @@ const tabs = [
 ] as const;
 
 export default function Index({ scenarios, topics, todaySlug, filters, canInteract }: Props) {
+    const { available } = usePageVisibility();
     const page = usePage<{ auth: { user: { id: number } | null } }>();
     const memberView = page.url.split('?')[0] === '/dashboard/daily-challenge';
     const libraryRoot = memberView ? '/dashboard/daily-challenge' : '/daily-challenge';
@@ -54,7 +56,7 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
     const reset = () => { setSearch(''); navigate({ tab: 'library', search: '', topic: '', status: 'all', time: 'all', sort: 'latest' }); };
 
     return <PublicLayout siteLayout={!memberView} active="/daily-challenge" joinLabel="Join free" banner={{ title: 'Scenario Library', description: 'Real project scenarios to think, decide, and learn together.' }}>
-        <Head title="Scenario Library · PMWaypoint" />
+        <Head title="Scenario Library · PMwaypoint" />
         <div className="pm-challenge-page">
             <div className="pm-container pm-challenge-container">
                 <div className="pm-challenge-heading-row">
@@ -62,7 +64,7 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
                     {todaySlug && <Link className="pm-challenge-today-link" href={`${hrefBase}/${encodeURIComponent(todaySlug)}`}>Today's scenario <ArrowRight size={16} aria-hidden="true"/></Link>}
                 </div>
                 <div className="pm-challenge-tabs pm-member-tertiary-sticky pm-workspace-tabs" role="group" aria-label="Scenario views">
-                    {tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`pm-challenge-tab pm-workspace-tab ${filters.tab === id ? 'is-active' : ''}`} aria-pressed={filters.tab === id} onClick={() => navigate({ tab: id, status: 'all', sort: id === 'discussed' ? 'discussed' : 'latest' })}><Icon aria-hidden="true"/><span>{label}</span></button>)}
+                    {tabs.filter(({ id }) => available(`${libraryRoot}?tab=${id}`)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`pm-challenge-tab pm-workspace-tab ${filters.tab === id ? 'is-active' : ''}`} aria-pressed={filters.tab === id} onClick={() => navigate({ tab: id, status: 'all', sort: id === 'discussed' ? 'discussed' : 'latest' })}><Icon aria-hidden="true"/><span>{label}</span></button>)}
                 </div>
                 <ScenarioLibraryFilters filters={filters} topics={topics} search={search} onSearch={changeSearch} onSubmit={submitSearch} onChange={navigate} onReset={reset}/>
                 {error && <p className="pm-error" role="alert">{error}</p>}

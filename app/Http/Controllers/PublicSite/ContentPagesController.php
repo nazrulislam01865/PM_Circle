@@ -16,6 +16,16 @@ final class ContentPagesController extends Controller
         return Inertia::render('public/About', ['content' => PublicPageContent::load('about')]);
     }
 
+    public function exploreAi(): Response
+    {
+        return Inertia::render('public/ExploreAi', ['content' => PublicPageContent::load('explore-ai')]);
+    }
+
+    public function resumeAssistant(): Response
+    {
+        return Inertia::render('public/AiResumeAssistant', ['content' => PublicPageContent::load('ai-resume-assistant')]);
+    }
+
     public function refundPolicy(): Response
     {
         return Inertia::render('public/PolicyNotice', ['content' => PublicPageContent::load('refund-policy')]);

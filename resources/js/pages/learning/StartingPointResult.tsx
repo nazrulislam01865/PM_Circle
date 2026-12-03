@@ -66,7 +66,7 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
 
     return (
         <LearningLayout shell={shell}>
-            <Head title="Your starting point · PMWaypoint" />
+            <Head title="Your starting point · PMwaypoint" />
 
             <div className="pm-container pm-page pm-starting-point">
                 {/* Breadcrumbs */}

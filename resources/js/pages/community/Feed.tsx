@@ -112,7 +112,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
 
     return (
         <PublicLayout siteLayout={isGuest} active="/community" joinLabel="Join free" banner={{title: 'Better projects start with better conversations.', currentLabel: 'Discussions', description: 'Explore real project challenges, practical lessons and ideas from the PM community.'}}>
-            <Head title="Discussions · PMWaypoint" />
+            <Head title="Discussions · PMwaypoint" />
 
             <div className={`pm-container pm-page pm-community-discussions-page${isGuest ? '' : ' pm-member-discussions'}`}>
                 {isGuest ? <span className="pm-badge-public">Public discussions · Read freely</span> : <>
@@ -307,7 +307,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                 Ask questions. Share lessons. Learn with project professionals.
                             </p>
                             <Link href="/register" className="pm-button pm-btn-full">
-                                Join PMWaypoint — free
+                                Join PMwaypoint — free
                             </Link>
                             <span className="pm-cta-guest-login">
                                 Already a member? <Link href="/login">Log in</Link>

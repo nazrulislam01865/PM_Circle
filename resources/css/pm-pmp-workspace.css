@@ -1,4 +1,4 @@
-/* PMP member dashboard; all visual values use PMWaypoint's centralized design tokens.
+/* PMP member dashboard; all visual values use PMwaypoint's centralized design tokens.
    Deliberately scoped so existing Take / Result / Review screens remain unchanged. */
 .pm-exam-page.pm-pmp-dashboard { padding:0 0 var(--s6); background:transparent; }
 .pm-pmp-workspace { color:var(--pm-guide-body-color); font:var(--regular) var(--pm-guide-text-body)/var(--pm-guide-line-body) var(--pm-guide-font); min-width:0; }

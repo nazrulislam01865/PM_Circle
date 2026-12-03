@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Link } from '@inertiajs/react';
 import { ArrowUpFromLine, FileText, Pencil, Save } from 'lucide-react';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
@@ -6,9 +7,12 @@ import { HomeAction, HomeSectionTitle } from './HomeUi';
 const stepIcons = {upload:ArrowUpFromLine,edit:Pencil,report:FileText,save:Save};
 
 export function HomeAiPractice({ content }: { content: HomepagePresentation['ai_features'] }) {
+    const { available } = usePageVisibility();
+    const cards = content.cards.filter(card => available(card.href));
+    if (!cards.length && !available(content.button_url)) return null;
     return <section className="pm-v2-section pm-v2-container pm-v2-ai-section" id="pm-v2-ai" aria-labelledby="pm-v2-ai-title">
         <HomeSectionTitle id="pm-v2-ai-title" title={content.heading} description={content.description} action={content.button_label} href={content.button_url}/>
-        <div className="pm-v2-ai-grid">{content.cards.map((card, i) => <Link href={card.href} className="pm-v2-image-card pm-v2-ai-card" key={i}>
+        <div className="pm-v2-ai-grid">{cards.map((card, i) => <Link href={card.href} className="pm-v2-image-card pm-v2-ai-card" key={i}>
             <HomePhoto photo={card.photo} alt="" className="pm-v2-card-image" source={card.image}/>
             <div className="pm-v2-card-content"><h3>{card.title}</h3><p>{card.description}</p></div>
         </Link>)}</div>

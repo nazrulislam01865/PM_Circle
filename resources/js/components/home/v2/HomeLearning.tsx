@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Gift } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
@@ -12,15 +13,18 @@ import { sampleCourses, referencePhotos } from './reference';
 export function HomeCertification({ content, promotion }: { content: HomepagePresentation['certification']; promotion: RewardPromotionData | null }) {
     const scroller = useRef<HTMLDivElement>(null);
     const openOffer = useRewardOfferDialog();
+    const { available } = usePageVisibility();
+    const items = content.items.filter(card => available(card.href));
+    if (!items.length) return null;
     return <section className="pm-v2-section pm-v2-certifications pm-v2-container" aria-labelledby="pm-pathway-exams-title" id="pm-v2-exams">
         <HomeSectionTitle id="pm-pathway-exams-title" title={content.heading} description={content.description} action={content.button_label} href={content.button_url}/>
         {promotion && <div className="pm-v2-reward"><div className="pm-v2-reward-icon"><Gift aria-hidden="true"/></div><div>
             <strong>Complete your profile. Get {promotion.discountLabel.replace(/\s+off$/i, '')} off.</strong>
-            <p>Complete the required profile fields to receive a discount code for any PMWaypoint Exam Simulator.</p>
+            <p>Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.</p>
         </div><button type="button" className="pm-v2-button" onClick={() => openOffer?.()}>See how it works</button></div>}
         <HomeCarouselControls label="exam cards" previous={() => moveCard(scroller, -1)} next={() => moveCard(scroller, 1)}/>
         <div className="pm-v2-card-track pm-v2-exam-track" ref={scroller} tabIndex={0} role="region" aria-label="Certification simulators">
-            {content.items.map((card, index) => <article className="pm-v2-image-card pm-v2-exam-card" data-home-card key={index}>
+            {items.map((card, index) => <article className="pm-v2-image-card pm-v2-exam-card" data-home-card key={index}>
                     <HomePhoto photo={card.photo} alt="" className="pm-v2-card-image" source={card.image}/>
                     <div className="pm-v2-card-content"><span className="pm-v2-category">{card.label}</span><h3>{card.title}</h3><p>{card.description}</p>
                         <HomeAction href={card.href} primary={index === 0}>{card.button}</HomeAction>

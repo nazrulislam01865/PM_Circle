@@ -1,3 +1,4 @@
+import aiPublicImageRatios from '@/data/ai-public-image-ratios.json';
 import { imageUploadGuidance, type ImageUploadKind } from '@/components/pm/imageUploadGuidance';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2, UploadCloud } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
@@ -5,7 +6,9 @@ import { PMDropdown } from '@/components/pm/PMDropdown';
 import { referencePhotos, type ReferencePhotoKey } from '@/components/home/v2/reference';
 import { homepageDefaultIcon } from '@/components/home/HomeDefaultIcons';
 
-export type EditorField = { key: string; label: string; imageVariant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; kind?: 'textarea' | 'select' | 'route' | 'lines' | 'image' | 'fixed-icon'; category?: string; choices?: { value: string; label: string }[] };
+type AiImageSlot = keyof typeof aiPublicImageRatios;
+
+export type EditorField = { key: string; label: string; imageVariant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; imageSlot?: AiImageSlot; kind?: 'textarea' | 'select' | 'route' | 'lines' | 'image' | 'fixed-icon'; category?: string; choices?: { value: string; label: string }[] };
 export type EditorOptions = { id: number; title?: string; name?: string }[];
 
 export function ContentField({ id: fieldId, label, value, onChange, type = 'text', choices, error, hint }: {
@@ -69,7 +72,7 @@ export function RepeatableItems({ title, path, rows, fields, onChange, errors, m
             {(!collapsible || expanded === index) && <div className={`pm-admin-field-grid ${layout === 'stacked' ? 'pm-admin-field-stack' : ''}`}>{fields.map(field => field.kind === 'fixed-icon' ? null : field.kind === 'image'
                 ? <div className="pm-admin-field pm-admin-icon-upload-field" key={field.key}>
                     <span className="pm-admin-field-label">{field.label} · {index + 1} (optional)</span>
-                    <HomepageImageUploader onBusyChange={onUploadBusy} variant={field.imageVariant ?? 'icon'} imageKind={field.imageKind} value={String(row[field.key] ?? '')} onChange={value => setItem(index, field.key, value)}
+                    <HomepageImageUploader onBusyChange={onUploadBusy} variant={field.imageVariant ?? 'icon'} imageKind={field.imageKind} imageSlot={field.imageSlot} value={String(row[field.key] ?? '')} onChange={value => setItem(index, field.key, value)}
                         fallbackImage={row.photo && typeof row.photo === 'string' && row.photo in referencePhotos ? `/images/home/prototype/${referencePhotos[row.photo as ReferencePhotoKey]}` : undefined}
                         fallbackPreview={(() => {
                             const iconField = fields.find(candidate => candidate.kind === 'fixed-icon');
@@ -104,10 +107,14 @@ export function FeaturedSelector({ label, hint, options, selected, onChange, max
     </div>;
 }
 
-export function HomepageImageUploader({ value, onChange, imageKind, variant = 'portrait', fallbackPreview, fallbackImage, onBusyChange }: { value: string; onChange: (url: string) => void; variant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; fallbackPreview?: ReactNode; fallbackImage?: string; onBusyChange?: (busy: boolean) => void }) {
+export function HomepageImageUploader({ value, onChange, imageKind, imageSlot, variant = 'portrait', fallbackPreview, fallbackImage, onBusyChange }: { value: string; onChange: (url: string) => void; variant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; imageSlot?: AiImageSlot; fallbackPreview?: ReactNode; fallbackImage?: string; onBusyChange?: (busy: boolean) => void }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const format = imageSlot ? aiPublicImageRatios[imageSlot] : undefined;
+    const [loaded, setLoaded] = useState<{ source: string; width: number; height: number } | null>(null);
+    const source = value || fallbackImage || '';
+    const dimensions = loaded?.source === source ? loaded : null;
     async function upload(event: ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];
         if (!file) return;
@@ -117,12 +124,17 @@ export function HomepageImageUploader({ value, onChange, imageKind, variant = 'p
         setBusy(true); onBusyChange?.(true); setError('');
         try {
             const body = new FormData(); body.append('image', file);
+            if (imageSlot) body.append('image_slot', imageSlot);
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
             const response = await fetch('/admin/homepage/images', {
                 method: 'POST', body, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
             });
             if (!response.ok) {
                 if (response.status === 419) throw new Error('Your session expired. Reload the page and sign in again.');
+                if (response.status === 422 && imageSlot) {
+                    const result = await response.json().catch(() => null);
+                    throw new Error(result?.errors?.image?.[0] ?? 'Invalid image. Check the required aspect ratio and file size.');
+                }
                 throw new Error(response.status === 422 ? 'Invalid image. Use a PNG, JPG, or WebP file under 2 MB.' : 'Unable to upload this image. Please try again.');
             }
             if (response.redirected || !response.headers.get('content-type')?.includes('application/json')) {
@@ -134,8 +146,8 @@ export function HomepageImageUploader({ value, onChange, imageKind, variant = 'p
         } catch (cause) { setError(cause instanceof Error ? cause.message : 'Upload failed.'); }
         finally { setBusy(false); onBusyChange?.(false); event.target.value = ''; }
     }
-    return <div className={`pm-admin-upload ${variant === 'icon' ? 'pm-admin-upload-icon' : ''}`}>
-        {(value || fallbackImage) ? <img src={value || fallbackImage} alt={value ? 'Uploaded image preview' : 'Default image preview'}/>
+    return <div className={`pm-admin-upload ${variant === 'icon' ? 'pm-admin-upload-icon' : ''}${format ? ' pm-admin-upload-fixed-ratio' : ''}`}>
+        {(value || fallbackImage) ? <img src={source} alt={value ? 'Uploaded image preview' : 'Default image preview'} style={format ? { aspectRatio: `${format.ratioWidth} / ${format.ratioHeight}` } : undefined} onLoad={format ? event => setLoaded({ source, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight }) : undefined}/>
             : fallbackPreview && <span className="pm-admin-default-icon-preview" aria-label="Current default icon">{fallbackPreview}</span>}
         <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy}
             onClick={() => inputRef.current?.click()}>
@@ -144,7 +156,7 @@ export function HomepageImageUploader({ value, onChange, imageKind, variant = 'p
         <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
             onChange={upload} className="pm-admin-file-input" hidden/>
         {value && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy} onClick={() => onChange('')}>{fallbackImage || fallbackPreview ? 'Use default' : 'Remove image'}</button>}
-        <small className="pm-admin-hint">{imageUploadGuidance[imageKind??(variant==='icon'?'icon':'card')]} · Max 2 MB</small>
+        {format ? <div className="pm-admin-image-spec"><small className="pm-admin-hint">Recommended: {format.width} × {format.height} px · Required aspect ratio: {format.ratioWidth}:{format.ratioHeight} · Max 2 MB</small>{dimensions && <small className="pm-admin-hint">Current image: {dimensions.width} × {dimensions.height} px{dimensions.width * format.ratioHeight !== dimensions.height * format.ratioWidth ? ' · Existing image cropped to fit' : ''}</small>}</div> : <small className="pm-admin-hint">{imageUploadGuidance[imageKind??(variant==='icon'?'icon':'card')]} · Max 2 MB</small>}
         {error && <span role="alert" className="pm-admin-error">{error}</span>}
     </div>;
 }

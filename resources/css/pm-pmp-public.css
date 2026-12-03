@@ -1,4 +1,4 @@
-/* Public PMP simulator preview. Typography, palette, controls and spacing derive from PMWaypoint tokens. */
+/* Public PMP simulator preview. Typography, palette, controls and spacing derive from PMwaypoint tokens. */
 .pm-pmp-public-page,
 .pm-pmp-public-footer { color: var(--ink); font-family: var(--font-ui); }
 /* Use the canonical root tokens directly; no local theme or type redefinitions. */

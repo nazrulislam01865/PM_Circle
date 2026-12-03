@@ -16,7 +16,7 @@ test('public and member Browse courses share the prototype; other member tabs re
     assert.match(readFileSync('app/Http/Controllers/Learning/LearningController.php', 'utf8'), /\$request->query\('tab'\) === 'my-learning'/);
     assert.match(catalog, /router\.visit\(`\$\{catalogRoot\}\?tab=courses`\)/);
     assert.match(publicPage, /<PublicLayout siteLayout homePrototype guideLayout homeOfferLabel=/);
-    assert.match(publicPage, /<Head title=\{`\$\{settings.title\} \| PMWaypoint`\}/);
+    assert.match(publicPage, /<Head title=\{`\$\{settings.title\} \| PMwaypoint`\}/);
     assert.match(publicPage, /<StartingPoint /);
     assert.match(startingPoint, /settings.starting_title/);
     assert.doesNotMatch(publicPage, /How we develop our courses/);

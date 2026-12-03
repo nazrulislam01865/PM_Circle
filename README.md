@@ -1,4 +1,4 @@
-# PMWaypoint by ITQAN
+# PMwaypoint by ITQAN
 
 A Laravel 13 modular-monolith **foundation / initial community beta**, based on the supplied SRS and reference screens. Not a finished production build. See `docs/IMPLEMENTATION_STATUS.md` for delivered and outstanding scope.
 
@@ -47,7 +47,7 @@ The learning catalogue, path roadmap and module activity flow now follow the thr
 
 ## One authenticated sidebar + local Plus/Pro access (29 October 2026)
 
-The Inertia layout resolver now avoids the Laravel starter sidebar around `learning/*` pages. Dashboard, Learning, Community, Settings and other logged-in PMWaypoint pages use one `MemberDashboardLayout`; login and signup remain unchanged. Sidebar collapse preference survives navigation.
+The Inertia layout resolver now avoids the Laravel starter sidebar around `learning/*` pages. Dashboard, Learning, Community, Settings and other logged-in PMwaypoint pages use one `MemberDashboardLayout`; login and signup remain unchanged. Sidebar collapse preference survives navigation.
 
 For **local development/testing only**, the project also supports switching Free / Plus / Pro without payment processing. Add the following to the local `.env`, then run a non-destructive migration:
 
@@ -65,7 +65,7 @@ npm install
 npm run build
 ```
 
-Already-onboarded members can open **`/membership`** or use **Compare plans / Manage plan** at the bottom of the PMWaypoint sidebar and activate a test plan. New members can choose Plus or Pro on registration Step 3. The application checks this grant server-side for learning access and dashboard status; it does not create a paid subscription, charge money, or issue AI credits. In `APP_ENV=production`, all temporary grants are ignored and the activation endpoint refuses requests, regardless of its flag. To revoke locally, select Free at `/membership` or set `PMC_TEMPORARY_PAID_ACCESS_ENABLED=false` and clear configuration.
+Already-onboarded members can open **`/membership`** or use **Compare plans / Manage plan** at the bottom of the PMwaypoint sidebar and activate a test plan. New members can choose Plus or Pro on registration Step 3. The application checks this grant server-side for learning access and dashboard status; it does not create a paid subscription, charge money, or issue AI credits. In `APP_ENV=production`, all temporary grants are ignored and the activation endpoint refuses requests, regardless of its flag. To revoke locally, select Free at `/membership` or set `PMC_TEMPORARY_PAID_ACCESS_ENABLED=false` and clear configuration.
 
 See `docs/SIDEBAR_MEMBERSHIP_FIX_2026_10_29.md` for affected files, migration, and verification steps. **Do not replace an existing local `.env` with the example file; retain your established DB credentials.**
 
@@ -75,4 +75,4 @@ See `docs/SCREEN_AUDIT_2026_10_29.md` for a numbered, screenshot-to-page invento
 
 ## Site branding
 
-Manage the shared PMWaypoint logo and favicon at `/admin/branding` (Administration → Site branding). See `docs/PMWAYPOINT_REBRAND_2026_11_30.md` for the migration, upload rules and deployment precautions.
+Manage the shared PMwaypoint logo and favicon at `/admin/branding` (Administration → Site branding). See `docs/PMWAYPOINT_REBRAND_2026_11_30.md` for the migration, upload rules and deployment precautions.

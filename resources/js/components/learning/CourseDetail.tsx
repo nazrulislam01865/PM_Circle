@@ -215,13 +215,13 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
         description = 'Preview the published course outline.';
         action = null;
     } else if (!isMember) {
-        description = paid ? `Join PMWaypoint and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
+        description = paid ? `Join PMwaypoint and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
         action = <Link className="pm-guide-button" href={isAuthenticated ? '/join/step/2' : '/register'}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;
     } else if (!eligible) {
         description = `This course is included with an active ${requiredPlan} membership. There is no separate course charge.`;
         action = <Link className="pm-guide-button" href="/membership">Explore Plus &amp; Pro</Link>;
     } else {
-        description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMWaypoint community members.';
+        description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMwaypoint community members.';
         action = <button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll now'}</button>;
     }
     return <section className="pm-system-card pm-course-detail-card pm-course-detail-access" aria-label="Course enrollment">
@@ -236,6 +236,6 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
 
 export function CourseProviderCard({ course }: {course: DemoCourseDetailData}) {
     return <section className="pm-system-card pm-course-detail-card pm-course-detail-provider" aria-labelledby="pm-course-provider-title">
-        <h2 id="pm-course-provider-title">Course provider</h2><strong>{course.presentation?.provider_name ?? 'PMWaypoint by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p>
+        <h2 id="pm-course-provider-title">Course provider</h2><strong>{course.presentation?.provider_name ?? 'PMwaypoint by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p>
     </section>;
 }

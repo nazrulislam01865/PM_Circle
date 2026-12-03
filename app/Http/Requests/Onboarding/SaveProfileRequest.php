@@ -3,10 +3,8 @@
 namespace App\Http\Requests\Onboarding;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\File;
 use App\Support\SignupPasswordRules;
 use App\Support\SignupVerificationMode;
-use App\Support\Onboarding\SignupMasterData;
 use Illuminate\Validation\Rule;
 
 class SaveProfileRequest extends FormRequest
@@ -21,24 +19,45 @@ class SaveProfileRequest extends FormRequest
         $verified = $this->session()->get('signup_verified_email');
 
         return is_array($pending) && ($pending['expires_at'] ?? 0) >= time()
+            && (! \App\Support\Onboarding\MobileVerification::required() || \App\Support\Onboarding\MobileVerification::verifiedPhone($this, $pending['email']) !== null)
             && (SignupVerificationMode::current() === 'off'
                 || (is_array($verified) && ($verified['expires_at'] ?? 0) >= time()
                     && ($verified['email'] ?? null) === ($pending['email'] ?? null)));
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->hasAny(['first_name', 'last_name'])) {
+            $first = $this->input('first_name');
+            $last = $this->input('last_name');
+            $this->merge(['name' => is_string($first) && is_string($last) ? trim($first).' '.trim($last) : '']);
+        }
+    }
+
+    public function messages(): array
+    {
+        return [
+            'first_name.required' => 'Enter your first name.',
+            'last_name.required' => 'Enter your last name.',
+            'gender.required' => 'Select your gender.',
+            'gender.in' => 'Select Male or Female.',
+            'date_of_birth.required' => 'Enter your date of birth.',
+            'date_of_birth.date_format' => 'Enter a valid date of birth.',
+            'date_of_birth.before_or_equal' => 'Date of birth cannot be in the future.',
+            'resume.prohibited' => 'Resume uploads are available after registration in your profile.',
+            'legal_acceptance.accepted' => 'Accept the Terms and Privacy Policy to continue.',
+        ];
+    }
+
     public function rules(): array
     {
-        $options = SignupMasterData::options();
-        $allowed = static fn (string $category): array => array_column($options[$category] ?? [], 'value');
-
         return [
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'gender' => ['required', Rule::in(['Male', 'Female'])],
+            'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'name' => ['required', 'string', 'max:255'],
-            'role' => ['nullable', 'string', 'max:80', Rule::in($allowed('signup_role'))],
-            'years_experience' => ['nullable', 'integer', 'between:0,60', Rule::in($allowed('signup_experience'))],
-            'certifications' => ['sometimes', 'array', 'max:8'],
-            'certifications.*.name' => ['required', 'string', 'max:100', Rule::in($allowed('signup_certification'))],
-            'certifications.*.credential_number' => ['nullable', 'string', 'max:120'],
-            'resume' => ['nullable', File::types(['pdf', 'docx'])->max('5mb')],
+            'resume' => ['prohibited'],
             ...(! $this->user() ? [
                 'password' => ['required', 'string', SignupPasswordRules::rule(), 'confirmed'],
                 'password_confirmation' => ['required', 'string'],

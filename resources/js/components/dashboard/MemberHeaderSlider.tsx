@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { Pause, Play } from 'lucide-react';
@@ -16,15 +17,18 @@ const shortcuts = [
 /** Compact member announcements; one local timer, with no additional network requests. */
 export function MemberHeaderSlider({ completion }: { completion?: number }) {
     const Link = usePrimaryNavigationLink();
+    const { available } = usePageVisibility();
     const slides = [...shortcuts, {
         title: 'Profile reminder',
         message: typeof completion === 'number' && completion >= 100
             ? 'Keep your profile up to date'
             : 'Complete your profile',
         action: 'View profile', href: '/settings/profile',
-    }];
+    }].filter(slide => available(slide.href));
     const [position, setPosition] = useState<{ active: number; previous: number | null; revision: number }>({ active: 0, previous: null, revision: 0 });
-    const { active, previous, revision } = position;
+    const active = Math.min(position.active, Math.max(0, slides.length - 1));
+    const previous = position.previous !== null && position.previous < slides.length ? position.previous : null;
+    const { revision } = position;
     const [paused, setPaused] = useState(false);
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
@@ -34,7 +38,7 @@ export function MemberHeaderSlider({ completion }: { completion?: number }) {
     const selectSlide = (index: number) => setPosition(current => current.active === index ? current : {
         active: index, previous: reducedMotion ? null : current.active, revision: current.revision + 1,
     });
-    const rotating = !paused && !hovered && !focused && !hidden && !reducedMotion;
+    const rotating = slides.length > 1 && !paused && !hovered && !focused && !hidden && !reducedMotion;
 
     useEffect(() => {
         const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -61,6 +65,7 @@ export function MemberHeaderSlider({ completion }: { completion?: number }) {
         return () => window.clearTimeout(timer);
     }, [active, rotating, slides.length]);
 
+    if (!slides.length) return null;
     return <section className="pm-member-header-slider" aria-label="Member shortcuts" aria-roledescription="carousel"
         onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setFocused(true)}

@@ -20,7 +20,7 @@ export default function PmpAiSettings({ features, exam, models, connection }: Pr
     const sharedModel = form.data.features.pmp_explain.model === form.data.features.pmp_followup.model ? form.data.features.pmp_explain.model : '__mixed';
     const bank = '/admin/exam-simulator/pmp/questions';
     return <AdminLayout title="PMP Exam Simulator AI settings" subtitle="Configure AI-powered explanations and follow-up tutoring for PMP preparation." active="/admin/ai/pmp-settings" headingAction={<Actions form="pmp-ai-settings" processing={form.processing} disabled={!ready}><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>preview.current?.showModal()}>Preview exam</button></Actions>}>
-        <Head title="PMP Exam Simulator AI settings | PMWaypoint"/>
+        <Head title="PMP Exam Simulator AI settings | PMwaypoint"/>
         <form id="pmp-ai-settings" className="pm-career-settings pm-feature-settings" onSubmit={e=>{e.preventDefault();form.put('/admin/ai/pmp-settings',{preserveScroll:true});}}>
             <Notices saved={form.recentlySuccessful} errors={form.errors}/>
             {!ready && <p role="alert" className="pm-admin-notice pm-admin-notice-error">PMP AI feature records are missing. Initialize the existing AI feature catalog before editing.</p>}

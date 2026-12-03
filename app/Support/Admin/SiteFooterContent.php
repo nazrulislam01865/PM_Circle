@@ -192,8 +192,8 @@ final class SiteFooterContent
             'columns' => array_values(array_filter($columns, static fn (array $column): bool => $column['links'] !== [])),
             'socials' => $socials,
             'show_legal' => $legal, 'show_notice' => true, 'notice_label' => 'Trademark notice.',
-            'legal_notice' => 'PMP®, CAPM®, PMI-ACP® and PMI-PBA® are marks of Project Management Institute, Inc. Certified ScrumMaster® (CSM) is a certification of Scrum Alliance, Inc. Certification names identify the exams covered by our independent practice materials. PMWaypoint provides community learning and exam preparation and is not affiliated with, sponsored by, or endorsed by PMI or Scrum Alliance.',
-            'show_copyright' => true, 'copyright_label' => '© PMWaypoint by ITQAN', 'bottom_links' => [],
+            'legal_notice' => 'PMP®, CAPM®, PMI-ACP® and PMI-PBA® are marks of Project Management Institute, Inc. Certified ScrumMaster® (CSM) is a certification of Scrum Alliance, Inc. Certification names identify the exams covered by our independent practice materials. PMwaypoint provides community learning and exam preparation and is not affiliated with, sponsored by, or endorsed by PMI or Scrum Alliance.',
+            'show_copyright' => true, 'copyright_label' => '© PMwaypoint by ITQAN', 'bottom_links' => [],
             'show_member_footer' => true, 'member_links' => [$link('Terms', '/terms'), $link('Privacy', '/privacy'), $link('Refund Policy', '/refund-policy')],
             'show_member_notice' => true, 'member_notice_label' => 'Trademark Notice',
         ];

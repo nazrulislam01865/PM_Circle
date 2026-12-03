@@ -15,7 +15,7 @@ final class ContactSupportMessage extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: '[PMWaypoint Contact] '.str_replace(["\r", "\n"], ' ', $this->details['subject']),
+            subject: '[PMwaypoint Contact] '.str_replace(["\r", "\n"], ' ', $this->details['subject']),
             replyTo: [new Address($this->details['email'], $this->details['name'])],
         );
     }

@@ -17,7 +17,7 @@ test('About Us follows approved screenshot content, order and homepage shared sh
     assert.match(page, /<nav className="pm-about-breadcrumb" aria-label="Breadcrumb">/);
     assert.match(page, /<h1 id="pm-about-title">\{banner.title\}<\/h1>/);
     assert.match(defaults, /Learn, practise and connect with people who manage projects\./);
-    for (const copy of ['Built around real project work', 'What you can do on PMWaypoint', 'Developed by ITQAN Consulting', 'Visit ITQAN Consulting']) assert.ok(defaults.includes(copy));
+    for (const copy of ['Built around real project work', 'What you can do on PMwaypoint', 'Developed by ITQAN Consulting', 'Visit ITQAN Consulting']) assert.ok(defaults.includes(copy));
     assert.ok(page.indexOf('intro.enabled') < page.indexOf('features.enabled'));
     assert.ok(page.indexOf('features.enabled') < page.indexOf('company.enabled'));
     assert.match(page, /<AboutFeatureCard key=\{index\} \{\.\.\.feature\}\/>/);

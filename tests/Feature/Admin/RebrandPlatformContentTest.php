@@ -25,14 +25,14 @@ final class RebrandPlatformContentTest extends TestCase
         $migration = require database_path('migrations/2026_11_30_000101_rebrand_platform_content.php');
         $migration->up();
         $course = DB::table('learning_courses')->find($id);
-        $this->assertSame('PMWaypoint course', $course->title);
-        $this->assertSame('PMWaypoint summary', $course->summary);
-        $this->assertSame('PMWaypoint overview', $course->overview);
-        $this->assertSame(['Learn with PMWaypoint'], json_decode($course->objectives, true));
-        $this->assertSame('PMWaypoint introduction', json_decode($course->outline, true)[0]['title']);
-        $this->assertSame('PMWaypoint lesson', json_decode($course->lessons, true)[0]['title']);
+        $this->assertSame('PMwaypoint course', $course->title);
+        $this->assertSame('PMwaypoint summary', $course->summary);
+        $this->assertSame('PMwaypoint overview', $course->overview);
+        $this->assertSame(['Learn with PMwaypoint'], json_decode($course->objectives, true));
+        $this->assertSame('PMwaypoint introduction', json_decode($course->outline, true)[0]['title']);
+        $this->assertSame('PMwaypoint lesson', json_decode($course->lessons, true)[0]['title']);
         $this->assertSame('https://example.com/PM-Circle', json_decode($course->lessons, true)[0]['url']);
-        $this->assertSame('PMWaypoint by ITQAN', json_decode($course->presentation, true)['provider_name']);
+        $this->assertSame('PMwaypoint by ITQAN', json_decode($course->presentation, true)['provider_name']);
         $migration->up();
         $this->assertEquals($course, DB::table('learning_courses')->find($id));
     }

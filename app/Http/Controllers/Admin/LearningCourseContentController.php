@@ -102,7 +102,7 @@ final class LearningCourseContentController extends Controller
 
     public function template(): BinaryFileResponse
     {
-        return response()->download(resource_path('templates/learning-course-questions.xlsx'), 'PMWaypoint_Course_Question_Template.xlsx');
+        return response()->download(resource_path('templates/learning-course-questions.xlsx'), 'PMwaypoint_Course_Question_Template.xlsx');
     }
 
     public function lessonQuestionTemplate(): \Symfony\Component\HttpFoundation\StreamedResponse
@@ -111,7 +111,7 @@ final class LearningCourseContentController extends Controller
             $out = fopen('php://output', 'wb');
             fputcsv($out, CourseQuestionImporter::LESSON_HEADERS, ',', '"', '');
             fclose($out);
-        }, 'PMWaypoint_Lesson_Question_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'PMwaypoint_Lesson_Question_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function resource(SaveLearningCourseResourceRequest $request, LearningCourse $course): RedirectResponse

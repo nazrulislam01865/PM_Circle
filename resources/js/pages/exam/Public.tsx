@@ -13,8 +13,8 @@ export default function PublicPmpExam({ content, sampleQuestion, sampleQuestions
     const { rewardPromotion } = usePage<{ rewardPromotion?: RewardPromotionData | null }>().props;
 
     return <PublicLayout siteLayout homePrototype guideLayout active="/exam-simulator/pmp" homeOfferLabel={rewardPromotion?.discountLabel} pmpFooterContent={content.footer} banner={{title: content.sections.hero ? content.hero.title : 'PMP Exam Simulator', description: content.sections.hero ? content.hero.description : undefined, parents: [{label: 'Exam Simulator', href: '/exam-simulator/pmp'}], titleId: 'pm-pmp-public-title'}}>
-        <Head title="PMP Exam Simulator | PMWaypoint">
-            <meta name="description" content="Explore PMP-style practice, a free sample question, and study resources from PMWaypoint."/>
+        <Head title="PMP Exam Simulator | PMwaypoint">
+            <meta name="description" content="Explore PMP-style practice, a free sample question, and study resources from PMwaypoint."/>
         </Head>
         <div className="pm-pmp-public-page">
             <div className="pm-pmp-public-container">

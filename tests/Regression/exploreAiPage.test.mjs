@@ -4,23 +4,25 @@ import { readFileSync, existsSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/public/ExploreAi.tsx');
 const feature = read('resources/js/components/explore-ai/ExploreAiFeature.tsx');
-const data = read('resources/js/data/explore-ai.ts');
+const data = JSON.parse(read('resources/js/data/explore-ai.json'));
 const css = read('resources/css/pm-explore-ai.css');
 const tokens = read('resources/css/pm-design-tokens.css');
 test('public route uses shared layout without new AI API calls', () => {
-    assert.match(read('routes/web.php'), /Route::inertia\('\/explore-ai', 'public\/ExploreAi'\)->name\('explore-ai'\)/);
+    assert.match(read('routes/web.php'), /Route::get\('\/explore-ai', .*'exploreAi'\]\)->name\('explore-ai'\)/);
+    assert.match(read('app/Http/Controllers/PublicSite/ContentPagesController.php'), /PublicPageContent::load\('explore-ai'\)/);
     assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout homePrototype guideLayout>/);
     assert.doesNotMatch(page + feature, /fetch\(|axios\.|dangerouslySetInnerHTML|hideFooter/);
 });
 test('seven feature categories, four statistics and all local photographs', () => {
-    const ids = [...data.matchAll(/\{ id: '([^']+)'/g)].map(m => m[1]);
+    const ids = data.features.featureCards.map(feature => feature.id);
     assert.deepEqual(ids, ['exam','resume','interview','challenge','trends','courses','events']);
-    assert.deepEqual([...data.matchAll(/value: '([^']+)'/g)].map(m => m[1]), ['3','88%','39%','7']);
+    assert.deepEqual(data.stats.statistics.map(stat => stat.value), ['3','88%','39%','7']);
     for (const id of ids) assert.ok(existsSync(new URL(`../../public/images/home/explore-ai/${id}.webp`, import.meta.url)));
     assert.match(feature, /<HomePhoto/);
 });
 test('accessible independent feature disclosure and anchors', () => {
-    assert.match(page, /defaultOpen = \['exam', 'resume', 'interview', 'challenge'\]/);
+    assert.deepEqual(data.features.featureCards.filter(feature => feature.initiallyOpen === 'yes').map(feature => feature.id), ['exam','resume','interview','challenge']);
+    assert.match(page, /feature.initiallyOpen === 'yes'/);
     assert.match(feature, /aria-expanded=\{open\}/);
     assert.match(feature, /hidden=\{!open\}/);
     assert.match(feature, /aria-controls=/);
@@ -38,7 +40,7 @@ test('entry links resolve only former placeholders; custom URLs remain configura
     assert.match(read('config/homepage-v2.php'), /'button_label' => 'Explore AI tools',\s*'button_url' => '\/explore-ai'/);
     assert.match(read('app/Support/Home/HomepagePresentation.php'), /\['button_label'\] === 'Explore AI tools' && \$page\['ai_features'\]\['button_url'\] === '\/learning'/);
     assert.match(read('app/Support/Admin/SiteFooterContent.php'), /'Explore AI', '\/explore-ai'/);
-    assert.match(read('resources/js/pages/public/AiResumeAssistant.tsx'), /href="\/explore-ai">AI Tools/);
+    assert.equal(JSON.parse(read('resources/js/data/ai-resume-assistant.json')).banner.parentHref, '/explore-ai');
 });
 
 test('active sidebar follows the viewport and layout changes without network requests', () => {

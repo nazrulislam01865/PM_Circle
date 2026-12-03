@@ -48,7 +48,7 @@ final class ProfileFieldPrivacyTest extends TestCase
         ]);
         $this->get(route('members.show', ['member' => $owner->id]))
             ->assertOk()->assertInertia(fn ($page) => $page
-                ->where('member.name', 'PMWaypoint member')
+                ->where('member.name', 'PMwaypoint member')
                 ->where('member.profile.headline', null)
                 ->where('member.profile.role', 'Manager'));
     }

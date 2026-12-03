@@ -39,7 +39,7 @@ export default function HelpCentre({ publicView = false }: { publicView?: boolea
         setSelected({topic, article});
         window.scrollTo({top: 0});
     };
-    return <HelpPage publicView={publicView} title={article?.title ?? 'Help Centre'} description={article ? topic?.name : 'Find answers and step-by-step guides for your PMWaypoint account.'}>
+    return <HelpPage publicView={publicView} title={article?.title ?? 'Help Centre'} description={article ? topic?.name : 'Find answers and step-by-step guides for your PMwaypoint account.'}>
         {publicView && <p className="pm-account-meta">You can browse these guides without an account. Log in to use member features or view your support requests.</p>}
         {article && topic ? <>
             <button type="button" className="pm-account-link pm-account-back" onClick={() => { setSelected(null); window.scrollTo({top: 0}); }}><ArrowLeft aria-hidden="true"/> Help Centre</button>

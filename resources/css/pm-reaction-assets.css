@@ -49,7 +49,7 @@
     overflow-y: auto; border-radius: var(--radius-card);
 }
 
-/* Compact admin list replaces large upload cards; reuse the approved PMWaypoint tokens. */
+/* Compact admin list replaces large upload cards; reuse the approved PMwaypoint tokens. */
 .pm-reaction-manager-page { display: grid; gap: var(--s4); min-width: 0; }
 .pm-reaction-manager-toolbar { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .pm-reaction-manager-toolbar p { color: var(--muted); font: var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui); }

@@ -172,7 +172,7 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
         {waiting && <><AiChatMessage key={messageCount} role="user">{pendingQuestion}</AiChatMessage><AiChatMessage key={messageCount + 1} role="assistant" typing/></>}
     </AiChatTranscript>;
     return <div hidden={!visible} className="pm-lesson-ai-host"><Panel className={practice?'pm-lesson-practice-feedback':'pm-lesson-section pm-lesson-ai-panel pm-ai-chat-panel'}>
-        {!practice&&<><div className="pm-lesson-ai-heading"><h2>PM Waypoint · AI Assistant</h2><p>{moduleTitle&&`${moduleTitle} · `}{lessonTitle ?? 'Ask a question about this lesson.'}</p></div>{messages}</>}
+        {!practice&&<><div className="pm-lesson-ai-heading"><h2>PMwaypoint · AI Assistant</h2><p>{moduleTitle&&`${moduleTitle} · `}{lessonTitle ?? 'Ask a question about this lesson.'}</p></div>{messages}</>}
         <div className={practice ? 'pm-lesson-practice-feedback' : 'pm-ai-chat-footer'}>
         {loading && !session && <p className="pm-learn-v3-meta" role="status">{practice?'Checking AI availability…':'Loading AI Assistant…'}</p>}
         {error && <p className="pm-course-lesson-error" role="alert">{error}</p>}

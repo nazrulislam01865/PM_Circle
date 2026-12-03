@@ -159,7 +159,7 @@ final class InterviewCatalogController extends Controller
             fputcsv($handle, InterviewQuestionImporter::HEADERS, ',', '"', '');
             fputcsv($handle, ['General', 'How do you manage competing project priorities?', 'Yes', '10'], ',', '"', '');
             fclose($handle);
-        }, 'PMWaypoint_Interview_Questions_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'PMwaypoint_Interview_Questions_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function updateSettings(UpdateInterviewSettingsRequest $request): RedirectResponse

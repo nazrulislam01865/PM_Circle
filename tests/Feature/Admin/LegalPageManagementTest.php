@@ -122,6 +122,7 @@ final class LegalPageManagementTest extends TestCase
         config(['pmwaypoint.signup_verification_mode' => 'off']);
         $newMember = app(CreateNewUser::class)->create([
             'name' => 'New member', 'email' => 'legal-registration@example.test',
+            'gender' => 'Male', 'date_of_birth' => '1995-05-14',
             'password' => 'Strong!Password123', 'password_confirmation' => 'Strong!Password123',
             'legal_acceptance' => true, 'terms_version' => $current['terms'], 'privacy_version' => $current['privacy'],
         ]);

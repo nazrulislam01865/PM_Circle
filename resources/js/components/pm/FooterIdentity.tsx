@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { Facebook, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Twitter, Youtube } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -21,6 +22,8 @@ export function safeFooterHref(value: string | null): boolean {
 
 export function FooterAnchor({ href, children, className, label }: { href: string; children: ReactNode; className?: string; label?: string }) {
     const Link = usePrimaryNavigationLink();
+    const { available } = usePageVisibility();
+    if (!available(href)) return className?.includes('pm-brand') ? <span className={className}>{children}</span> : null;
     if (!safeFooterHref(href)) return <span className={className}>{children}</span>;
     if (href.startsWith('https://')) return <a href={href} className={className} aria-label={label} target="_blank" rel="noopener noreferrer">{children}</a>;
     if (href.includes('#')) return <a href={href} className={className} aria-label={label}>{children}</a>;
@@ -28,7 +31,7 @@ export function FooterAnchor({ href, children, className, label }: { href: strin
 }
 
 export function FooterBrand({ content, compact = false }: { content: SiteFooterContent; compact?: boolean }) {
-    return <FooterAnchor href={content.brand_href} className="pm-brand pm-unified-footer-brand" label="PMWaypoint">
+    return <FooterAnchor href={content.brand_href} className="pm-brand pm-unified-footer-brand" label="PMwaypoint">
         <BrandArtwork small={compact} tagline={content.brand_tagline}/>
     </FooterAnchor>;
 }

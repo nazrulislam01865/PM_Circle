@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useState } from 'react';
@@ -9,7 +10,8 @@ import { useRewardOfferDialog } from '@/components/rewards/RewardOfferDialog';
 export function HomeOfferBar({ discountLabel }: { discountLabel?: string }) {
     const [visible, setVisible] = useState(true);
     const openOffer = useRewardOfferDialog();
-    if (!visible || !discountLabel) return null;
+    const { available } = usePageVisibility();
+    if (!visible || !discountLabel || !available('/simulators')) return null;
     return <div className="pm-v2-offer-bar"><span className="pm-v2-offer-copy"><strong>Exam Simulator offer</strong> · Complete your profile to get {discountLabel.replace(/\s+off$/i, '')} off</span>
         <span><button type="button" className="pm-v2-offer-link" onClick={() => openOffer?.()}>View offer</button></span>
         <button type="button" aria-label="Dismiss promotional offer" onClick={() => setVisible(false)}><X aria-hidden="true"/></button></div>;
@@ -17,13 +19,14 @@ export function HomeOfferBar({ discountLabel }: { discountLabel?: string }) {
 
 export function HomeHero({ hero }: { hero: HomepagePresentation['hero'] }) {
     const [index, setIndex] = useState(0);
-    const slides = hero.slides;
+    const { available } = usePageVisibility();
+    const slides = hero.slides.filter(slide => available(slide.primary_url));
     const activeIndex = Math.min(index, slides.length - 1);
     const slide = slides[activeIndex];
     const move = (step: number) => setIndex((activeIndex + step + slides.length) % slides.length);
     if (!slide) return null;
     return <>
-        <section className="pm-v2-hero" data-home-slide={slide.photo === 'scrum' ? 'learning' : slide.photo === 'hero-community' ? 'community' : slide.photo} aria-label="Welcome to PMWaypoint">
+        <section className="pm-v2-hero" data-home-slide={slide.photo === 'scrum' ? 'learning' : slide.photo === 'hero-community' ? 'community' : slide.photo} aria-label="Welcome to PMwaypoint">
             <HomePhoto key={slide.photo} photo={slide.photo} source={slide.image} alt="" className="pm-v2-hero-image" eager/>
             <div className="pm-v2-hero-overlay"/>
             <div className="pm-v2-container pm-v2-hero-inner"><div className="pm-v2-hero-copy">
@@ -42,7 +45,10 @@ export function HomeHero({ hero }: { hero: HomepagePresentation['hero'] }) {
 
 export function HomeQuickLinks({ content }: { content: HomepagePresentation['quick_links'] }) {
     const Link = usePrimaryNavigationLink();
-    return <nav className={`pm-v2-quick-links${content.items.length !== 4 ? ' pm-v2-quick-links-variable' : ''}`} aria-label="Homepage quick links"><div className="pm-v2-container">
-        {content.items.map((item,i)=><Link key={i} href={item.href}>{item.label}</Link>)}
+    const { available } = usePageVisibility();
+    const items = content.items.filter(item => available(item.href));
+    if (!items.length) return null;
+    return <nav className={`pm-v2-quick-links${items.length !== 4 ? ' pm-v2-quick-links-variable' : ''}`} aria-label="Homepage quick links"><div className="pm-v2-container">
+        {items.map((item,i)=><Link key={i} href={item.href}>{item.label}</Link>)}
     </div></nav>;
 }

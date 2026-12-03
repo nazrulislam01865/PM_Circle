@@ -1,3 +1,4 @@
+import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabilityBoundary';
 import { PmpExamTakingView } from '@/components/exam/PmpExamTakingView';
 import { PmpExamCalculator, PmpExamFinishDialog } from '@/components/exam/PmpExamDialogs';
 import { Head, router } from '@inertiajs/react';
@@ -226,7 +227,7 @@ export default function Take({ attempt, questions, responses: initial }: {
         const initialRemaining = examSecondsUntilExpiry(attempt.expiresAt, Date.now(), serverClockOffset);
         return Number.isFinite(initialRemaining) && initialRemaining > 0 ? initialRemaining : 1;
     }, [attempt.id, attempt.durationSeconds, attempt.expiresAt, serverClockOffset]);
-    return <div className="pm-app pm-exam pm-exam-taking"><Head title="PMP Practice Exam"/><SiteHeader active="/exams/pmp" authenticatedMemberNavigation showOffer={false}/>
+    return <div className="pm-app pm-exam pm-exam-taking"><PageAvailabilityBoundary/><Head title="PMP Practice Exam"/><SiteHeader active="/exams/pmp" authenticatedMemberNavigation showOffer={false}/>
         <PmpExamTakingView questions={questions} responses={responses} index={index} selected={selected} seconds={seconds} duration={duration}
             guideOpen={guideOpen} strikeMode={strikeMode} highlightMode={highlightMode} reviewingMarked={reviewingMarked}
             markedIndexes={markedIndexes} navStart={navStart} strikes={tools.strikes[question.id] ?? []} highlights={tools.highlights[question.id]?.prompt ?? []}

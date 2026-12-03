@@ -59,7 +59,7 @@
 .pm-explore-feature-label { display: flex; align-items: center; gap: var(--s2); color: var(--pm-guide-blue); font: var(--pm-guide-weight-control) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--pm-guide-font); }
 .pm-explore-icon { display: inline-grid; place-items: center; flex: none; width: var(--s8); height: var(--s8); border-radius: var(--pm-guide-radius-sm); background: var(--pm-guide-pale); }
 .pm-explore-feature-title { font: var(--pm-guide-weight-h2) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); overflow-wrap: anywhere; }
-.pm-explore-feature-media { position: relative; min-height: 100%; aspect-ratio: 16 / 9; background: var(--pm-guide-pale); }
+.pm-explore-feature-media { position: relative; align-self: center; min-height: 0; aspect-ratio: 16 / 9; background: var(--pm-guide-pale); }
 .pm-explore-feature-media .pm-explore-photo { position: absolute; inset: 0; }
 .pm-explore-toggle-icon { position: absolute; top: var(--s2); right: var(--s2); display: grid; place-items: center; width: var(--s8); height: var(--s8); border: 1px solid var(--pm-guide-line); border-radius: var(--radius-pill); background: var(--pm-guide-white); color: var(--pm-guide-blue); }
 .pm-explore-feature-body { display: grid; gap: var(--s4); padding: var(--pm-guide-card-padding); border-top: 1px solid var(--pm-guide-line); }
@@ -83,14 +83,12 @@
 }
 @media (max-width: 48rem) {
     .pm-explore-hero-grid { grid-template-columns: minmax(0, 1fr); }
-    .pm-explore-hero-picture { aspect-ratio: 16 / 10; }
     .pm-explore-feature-copy, .pm-explore-feature-body { padding: var(--pm-guide-card-padding); }
 }
 @media (max-width: 33.75rem) {
     .pm-explore-stats-grid { grid-template-columns: minmax(0, 1fr); }
     .pm-explore-navigation { grid-template-columns: minmax(0, 1fr); }
     .pm-explore-feature-toggle { grid-template-columns: minmax(0, 1fr); }
-    .pm-explore-feature-media { aspect-ratio: 16 / 7; }
     .pm-explore-actions > .pm-guide-button { width: 100%; }
     .pm-explore-cta { padding: var(--s4); }
 }
@@ -105,7 +103,6 @@
 }
 @container member-workspace (max-width: 33.75rem) {
     .pm-explore-stats-grid, .pm-explore-navigation, .pm-explore-feature-toggle { grid-template-columns: minmax(0,1fr); }
-    .pm-explore-feature-media { aspect-ratio: 16 / 7; }
 }
 
 .pm-home-v2-shell:has(> .pm-v2-offer-bar) .pm-explore-ai { --pm-explore-anchor-offset: calc(var(--header-height) + var(--pm-guide-s12) + var(--s4)); }

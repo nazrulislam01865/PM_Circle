@@ -153,7 +153,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
                 <div>
                     <nav aria-label="Breadcrumb" className="pm-activity-breadcrumb"><Link href="/settings/profile">Profile</Link><span aria-hidden="true">/</span><span aria-current="page">Activity Log</span></nav>
                     <h1>Activity Log</h1>
-                    <p>Review your activity across PMWaypoint.</p>
+                    <p>Review your activity across PMwaypoint.</p>
                 </div>
                 <button type="button" className="pm-button pm-button-outline pm-activity-clear" ref={clearTrigger} onClick={clearHistory} disabled={busy !== null}>
                     <Trash2 aria-hidden="true" />{busy === 'clear' ? 'Clearing...' : 'Clear history'}

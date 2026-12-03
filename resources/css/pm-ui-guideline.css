@@ -1,4 +1,4 @@
-/* PMWaypoint — canonical control contract, sourced from the UI style guide.
+/* PMwaypoint — canonical control contract, sourced from the UI style guide.
    Feature styles own layout and special visualizations, not their own type
    scale, primary actions, focus ring or standard form geometry. */
 .pm-app, .pm-dashboard {

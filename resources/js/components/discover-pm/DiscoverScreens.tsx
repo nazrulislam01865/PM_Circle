@@ -16,7 +16,7 @@ export function IntroScreen({ onBegin }: { onBegin: () => void }) {
         <p className="pm-discover-fine-print">Self-reflection is not a validated personality assessment. A short practice check gives limited evidence, not a career verdict.</p>
         <details className="pm-discover-privacy">
             <summary>What happens to my information?</summary>
-            <p>Your choices are saved in this browser only, so you can continue later on the same device. They are not sent to PMWaypoint. Use your browser’s site-data controls to clear saved answers. Avoid using a shared device if you want your answers to remain private.</p>
+            <p>Your choices are saved in this browser only, so you can continue later on the same device. They are not sent to PMwaypoint. Use your browser’s site-data controls to clear saved answers. Avoid using a shared device if you want your answers to remain private.</p>
         </details>
         <button type="button" className="btn pm-discover-action pm-discover-begin" onClick={onBegin}>Let’s begin →</button>
     </DiscoverCard>;

@@ -1,4 +1,4 @@
-/* PMWaypoint interview flow: layouts only. All text, colors and controls use global tokens. */
+/* PMwaypoint interview flow: layouts only. All text, colors and controls use global tokens. */
 .pm-interview { max-width: var(--pm-interview-max-width); margin: 0 auto; display: grid; gap: var(--pm-interview-card-gap); min-width: 0; color: var(--ink); }
 .pm-interview :is(h1,h2,h3,h4,p) { margin: 0; }
 .pm-interview-heading { display: flex; align-items: center; gap: var(--s3); }

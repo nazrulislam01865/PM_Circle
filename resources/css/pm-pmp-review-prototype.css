@@ -1,5 +1,5 @@
 /* Question review and submission dialog. Scoped to the two supplied prototypes.
-   All colors, fonts, control styles and type sizes come from central PMWaypoint tokens. */
+   All colors, fonts, control styles and type sizes come from central PMwaypoint tokens. */
 .pm-exam-page.pm-exam-review-page {
     width: 100%; min-height: 0; margin-inline: 0; padding: 0 0 var(--s8);
     color: var(--ink); font-family: var(--font-ui);
@@ -321,7 +321,7 @@
     .pm-exam-submit-review-actions .btn { flex: 1 1 auto; }
 }
 
-/* Completed-question AI chat. All typography, colors and spacing use shared PMWaypoint tokens. */
+/* Completed-question AI chat. All typography, colors and spacing use shared PMwaypoint tokens. */
 .pm-exam-review-page .pm-pmp-review-ai { width: 100%; min-width: 0; justify-items: stretch; }
 .pm-exam-review-page .pm-review-question-footer .pm-review-ai-toggle { display: inline-flex; gap: var(--s2); }
 .pm-exam-review-page .pm-review-ai-chat {

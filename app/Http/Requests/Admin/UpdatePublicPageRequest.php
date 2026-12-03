@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Illuminate\Support\Facades\Storage;
 use App\Support\Admin\PublicPageContent;
 
 final class UpdatePublicPageRequest extends FormRequest
@@ -46,7 +47,9 @@ final class UpdatePublicPageRequest extends FormRequest
         $link = ['required', 'string', 'max:2048', self::linkRule()];
         $enabled = ['required', 'boolean'];
         $rules = ['version' => ['required', 'integer', 'min:0']];
-        $fields = match ($page.':'.$section) {
+        $fields = in_array($page, ['explore-ai', 'ai-resume-assistant'], true)
+            ? $this->aiPageRules($page, $section)
+            : match ($page.':'.$section) {
             'about:banner', 'trends:banner' => ['title' => $text, 'description' => $body],
             'about:intro' => ['enabled' => $enabled, 'title' => $text, 'description' => $body],
             'about:company' => ['enabled' => $enabled, 'title' => $text, 'description' => $body, 'linkLabel' => $text, 'href' => $link],
@@ -77,4 +80,60 @@ final class UpdatePublicPageRequest extends FormRequest
         foreach ($fields as $key => $rule) $rules['content.'.$key] = $rule;
         return $rules;
     }
+
+    private function aiPageRules(string $page, string $section): array
+    {
+        $shape = PublicPageContent::defaults($page)[$section] ?? abort(404);
+        $link = static function (string $attribute, mixed $value, \Closure $fail): void {
+            // Permit local anchors and simple query strings without permitting protocol-relative URLs.
+            if (is_string($value) && preg_match('~^#[a-zA-Z0-9_-]+$~D', $value)) return;
+            if (is_string($value) && preg_match('~^/(?!/)[a-zA-Z0-9/_-]*\?[a-zA-Z0-9_=&%-]+(?:#[a-zA-Z0-9_-]+)?$~D', $value)) return;
+            self::linkRule()($attribute, $value, $fail);
+        };
+        $image = static function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! is_string($value)) { $fail('Choose a valid image.'); return; }
+            if (preg_match('~^/images/(?:home/(?:explore-ai|prototype)|resume)/[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$~D', $value) && is_file(public_path(ltrim($value, '/')))) return;
+            $prefix = Storage::disk('public')->url('homepage/');
+            if (str_starts_with($value, $prefix) && preg_match('~^[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$~D', substr($value, strlen($prefix)))) return;
+            $fail('Choose an existing page image or upload a PNG, JPG or WebP image.');
+        };
+        $fields = [];
+        $walk = function (array $shape, string $prefix = '') use (&$walk, &$fields, $link, $image): void {
+            foreach ($shape as $key => $value) {
+                $path = $prefix.$key;
+                if (is_bool($value)) {
+                    $fields[$path] = ['required', 'boolean'];
+                } elseif ($key === 'help') {
+                    $fields[$path] = ['required', 'array', 'list', 'min:1', 'max:12'];
+                    $fields[$path.'.*'] = ['required', 'string', 'max:1000'];
+                } elseif (is_array($value)) {
+                    $fields[$path] = ['present', 'array', 'list', 'max:'.($key === 'featureCards' ? 16 : 12)];
+                    $fields[$path.'.*'] = ['required', 'array:'.implode(',', array_keys($value[0]))];
+                    $walk($value[0], $path.'.*.');
+                } elseif ($key === 'id') {
+                    $fields[$path] = ['required', 'string', 'max:48', 'regex:/^(?!(?:trigger|panel)-)[a-z][a-z0-9-]*$/D', 'distinct:strict'];
+                } elseif ($key === 'icon') {
+                    $fields[$path] = ['required', Rule::in(['BookOpen', 'CalendarDays', 'ChartNoAxesColumnIncreasing', 'ClipboardCheck', 'FileText', 'MessageSquare', 'Mic'])];
+                } elseif ($key === 'initiallyOpen') {
+                    $fields[$path] = ['required', Rule::in(['yes', 'no'])];
+                } elseif ($key === 'image') {
+                    $fields[$path] = ['present', 'nullable', 'string', 'max:2048', $image];
+                } elseif ($key === 'sourceLabel' || $key === 'sourceHref') {
+                    $other = $prefix.($key === 'sourceLabel' ? 'sourceHref' : 'sourceLabel');
+                    $fields[$path] = ['present', 'nullable', 'required_with:content.'.$other, 'string', 'max:'.($key === 'sourceHref' ? 2048 : 180)];
+                    if ($key === 'sourceHref') $fields[$path][] = $link;
+                } elseif ($key === 'parentHref') {
+                    $fields[$path] = ['required', 'string', 'max:2048', 'regex:~^/(?!/)[a-zA-Z0-9/_-]*$~D'];
+                } elseif ($key === 'href' || str_ends_with($key, 'Href')) {
+                    $fields[$path] = $key === 'memberHref' ? ['present', 'nullable', 'string', 'max:2048', $link] : ['required', 'string', 'max:2048', $link];
+                } else {
+                    $fields[$path] = ['required', 'string', 'max:'.(in_array($key, ['description', 'text', 'why', 'prompt', 'next', 'original', 'rewrite', 'note'], true) ? 4000 : 180)];
+                }
+            }
+        };
+        $walk($shape);
+
+        return $fields;
+    }
+
 }

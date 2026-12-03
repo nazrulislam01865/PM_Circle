@@ -22,7 +22,7 @@ test('auth header, footer and main share the same rail including authenticated o
 test('login and all three onboarding steps retain centered readable form cards', () => {
     assert.match(auth, /\.pm-auth-main\s*\{[^}]*width: var\(--pm-public-reference-rail\);[^}]*padding: 0;/s);
     assert.match(auth, /\.pm-auth-card\s*\{\s*width: 100%;\s*max-width: var\(--pm-auth-card-width\);\s*margin-inline: auto;/);
-    for (const [selector, token] of [['.pm-signup .pm-auth-card','--pm-signup-card-width'], ['.pm-signup.signup-step-2 .pm-auth-card','--pm-signup-details-card-width'], ['.pm-signup.signup-step-3 .pm-auth-card','--pm-signup-plan-card-width']]) {
+    for (const [selector, token] of [['.pm-signup .pm-auth-card','--pm-auth-v8-card-width'], ['.pm-signup.signup-step-3 .pm-auth-card, .pm-signup.signup-step-4 .pm-auth-card','--pm-auth-v8-wide-width']]) {
         assert.ok(signup.includes(`${selector} { max-width: var(${token}); }`));
     }
     assert.doesNotMatch(signup, /\.pm-signup[^{}]*\.pm-auth-main\s*\{[^}]*max-width/);

@@ -4,7 +4,7 @@ namespace App\Domain\AI\Billing;
 
 use App\Domain\AI\Support\AiFailure;
 
-/** Fail closed. There is no approved PMWaypoint payment provider in the supplied specification. */
+/** Fail closed. There is no approved PMwaypoint payment provider in the supplied specification. */
 final class UnconfiguredAiPaymentGateway implements AiPaymentGateway
 {
     public function createCheckout(object $order): string

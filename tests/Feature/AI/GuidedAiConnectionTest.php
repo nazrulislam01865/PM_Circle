@@ -83,6 +83,18 @@ final class GuidedAiConnectionTest extends TestCase
         $this->assertSame(3, DB::table('ai_requests')->where('subject_type', 'workspace_credential_test')->where('status', 'completed')->count());
     }
 
+    public function test_trends_guided_setup_uses_the_migrated_catalog_without_manual_feature_seeding(): void
+    {
+        $this->actingAs($this->configure());
+        $this->assertDatabaseHas('ai_features', ['code' => 'trend_draft', 'model' => 'gpt-5-nano', 'enabled' => false]);
+        $response = $this->postJson(self::BASE.'/connect', $this->payload(['trends']))
+            ->assertOk()->assertJsonCount(1, 'tests')->assertJsonPath('tests.0.model', 'gpt-5-nano')
+            ->assertDontSee(self::SECRET);
+        $this->assertNotEmpty($response->json('token'));
+        $this->assertDatabaseHas('ai_workspace_credentials', ['name' => 'Guided setup', 'slot' => 'api_key']);
+        Http::assertNothingSent();
+    }
+
     public function test_failed_or_unverified_connection_never_replaces_a_feature(): void
     {
         $this->actingAs($this->configure());

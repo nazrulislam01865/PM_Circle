@@ -35,8 +35,8 @@ test('uploads are admin-only, checked and saved transactionally', () => {
 test('legacy footer editor delegates branding, product names are fixed and historical versions preserved', () => {
     assert.match(read('resources/js/pages/admin/SiteFooterEditor.tsx'), /href="\/admin\/branding"/);
     assert.doesNotMatch(read('resources/js/pages/admin/SiteFooterEditor.tsx'), /value=\{data\.brand_logo/);
-    assert.match(read('config/app.php'), /'name' => 'PMWaypoint'/);
-    assert.match(read('resources/js/app.tsx'), /const appName = 'PMWaypoint'/);
+    assert.match(read('config/app.php'), /'name' => 'PMwaypoint'/);
+    assert.match(read('resources/js/app.tsx'), /const appName = 'PMwaypoint'/);
     const migration = read('database/migrations/2026_11_30_000101_rebrand_platform_content.php');
     assert.match(migration, /legal_page_versions'\)->insertGetId/);
     assert.match(migration, /ai_prompt_versions'\)->insert/);

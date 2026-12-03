@@ -45,7 +45,7 @@ export function TrendReportRow({ article }: { article: TrendArticle }) {
             <p className="pm-public-trends-meta"><strong>{article.category}</strong><span> · {article.sample ? 'Sample report' : article.classification}</span></p>
             <h2><Link href={trendArticleHref(article.slug)}>{article.title}</Link></h2>
             <p className="pm-public-trends-summary">{article.summary}</p>
-            <p className="pm-public-trends-meta">Published on PMWaypoint {article.date}{article.sources?.length ? <> · Source: {article.sources.map((source, index) => <span key={source.url}>{index > 0 ? ', ' : ''}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></span>)}</> : null}</p>
+            <p className="pm-public-trends-meta">Published on PMwaypoint {article.date}{article.sources?.length ? <> · Source: {article.sources.map((source, index) => <span key={source.url}>{index > 0 ? ', ' : ''}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></span>)}</> : null}</p>
         </div>
     </article>;
 }

@@ -33,7 +33,7 @@ final class PublicContentManagementTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => false, 'email_verified_at' => now(), 'onboarding_step' => 3]))
             ->get('/admin/public-pages/about')->assertForbidden();
         $this->actingAs($this->admin());
-        $this->get('/about')->assertInertia(fn (Assert $page) => $page->component('public/About')->where('content.banner.title', 'About PMWaypoint'));
+        $this->get('/about')->assertInertia(fn (Assert $page) => $page->component('public/About')->where('content.banner.title', 'About PMwaypoint'));
         $this->put('/admin/public-pages/about/intro', ['version' => 0, 'content' => ['title' => 'Updated introduction', 'description' => 'New text', 'enabled' => false]])->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/about')->assertInertia(fn (Assert $page) => $page->where('content.intro.title', 'Updated introduction')->where('content.intro.enabled', false)->has('content.features.cards', 3));
         $this->put('/admin/public-pages/about/intro', ['version' => 0, 'content' => ['title' => 'Stale', 'description' => 'Stale', 'enabled' => true]])->assertSessionHasErrors('version');

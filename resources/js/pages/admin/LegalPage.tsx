@@ -62,7 +62,7 @@ function LegalEditor({ document, draft, revision, publishedVersion, history }: P
         {key:'toc_title',label:'Contents heading',max:100},
     ];
     return <AdminLayout active={path} title={title} subtitle="Manage the page heading, ordered legal sections and published versions.">
-        <Head title={`${title} control | PMWaypoint Admin`}/>
+        <Head title={`${title} control | PMwaypoint Admin`}/>
         <div className="pm-course-admin-heading pm-course-admin-editor-head">
             <Link href="/admin/legal/terms" className="pm-admin-button" aria-current={document === 'terms' ? 'page' : undefined}>Terms and Conditions</Link>
             <Link href="/admin/legal/privacy" className="pm-admin-button" aria-current={document === 'privacy' ? 'page' : undefined}>Privacy Policy</Link>

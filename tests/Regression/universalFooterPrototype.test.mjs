@@ -41,5 +41,5 @@ test('no footer component displays the removed prototype attribution', () => {
     }
     const defaults = read('app/Support/Admin/SiteFooterContent.php');
     for (const heading of ['Company', 'Learning', 'Community', 'Plans & Policies']) assert.ok(defaults.includes(`'title' => '${heading}'`));
-    assert.match(defaults, /© PMWaypoint by ITQAN/);
+    assert.match(defaults, /© PMwaypoint by ITQAN/);
 });

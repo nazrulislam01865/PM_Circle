@@ -233,7 +233,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $this->get('/admin/exam-simulator/pmp/questions/template')
             ->assertOk()
-            ->assertDownload('PMWaypoint_PMP_Question_Bank.xlsx');
+            ->assertDownload('PMwaypoint_PMP_Question_Bank.xlsx');
 
         $template = resource_path('templates/pmp-question-import.xlsx');
         $this->assertFileExists($template);
@@ -431,7 +431,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $template = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
         $this->post('/admin/exam-simulator/pmp/questions/import', [
-            'file' => new UploadedFile($template, 'PMWaypoint_PMP_Question_Bank.xlsx',
+            'file' => new UploadedFile($template, 'PMwaypoint_PMP_Question_Bank.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasNoErrors()->assertRedirect();
 

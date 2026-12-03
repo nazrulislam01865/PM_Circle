@@ -200,7 +200,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
 
     return (
         <MemberDashboardLayout dashboard={dashboardShell}>
-            <Head title="My profile - PMWaypoint" />
+            <Head title="My profile - PMwaypoint" />
 
             <div className={`pm-profile-page ${currentTab === 'edit' ? 'pm-profile-page--editor' : currentTab === 'overview' ? 'pm-profile-page--overview' : ''}`}>
                 {/* Hidden File Inputs */}

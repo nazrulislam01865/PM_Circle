@@ -7,10 +7,9 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Models\User;
 use App\Support\SignupVerificationMode;
 use App\Support\Legal\LegalPages;
-use App\Support\Onboarding\SignupMasterData;
+use App\Support\Onboarding\MobileVerification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use App\Domain\Billing\Actions\SetTemporaryMembership;
 use App\Domain\Identity\Actions\CompleteProfessionalProfile;
 use App\Http\Requests\Onboarding\SaveProfileRequest;
@@ -43,7 +42,7 @@ class OnboardingController extends Controller
             'expires_at' => SignupVerificationMode::current() === 'off' ? time() + 1800 : $verified['expires_at'],
         ]);
 
-        return to_route('join.profile');
+        return to_route(MobileVerification::required() && ! MobileVerification::verifiedPhone($request, $email) ? 'join.mobile' : 'join.profile');
     }
 
     private function pendingEmail(Request $request): ?string
@@ -57,15 +56,23 @@ class OnboardingController extends Controller
         return $pending['email'] ?? null;
     }
 
+    public function mobile(Request $request): Response|RedirectResponse
+    {
+        $email = $this->pendingEmail($request);
+        if (! $email) return to_route('join.account');
+        if (! MobileVerification::required() || (MobileVerification::verifiedPhone($request, $email) && ! $request->boolean('change'))) return to_route('join.profile');
+        return Inertia::render('auth/RegisterStepMobile');
+    }
+
     public function profile(Request $request): Response|RedirectResponse
     {
         if (! $request->user()) {
             $email = $this->pendingEmail($request);
             if (! $email) return to_route('join.account');
+            if (MobileVerification::required() && ! MobileVerification::verifiedPhone($request, $email)) return to_route('join.mobile');
             return Inertia::render('auth/RegisterStep2', [
-                'isGuest' => true, 'email' => $email, 'name' => '', 'profile' => null, 'certifications' => [],
+                'isGuest' => true, 'email' => $email, 'emailVerified' => SignupVerificationMode::current() !== 'off', 'mobileRequired' => MobileVerification::required(), 'name' => '',
                 'legalVersions' => LegalPages::acceptance(),
-                'signupOptions' => SignupMasterData::options(),
             ]);
         }
         if (! $request->user()->hasVerifiedEmail()) return to_route('verification.notice');
@@ -73,9 +80,9 @@ class OnboardingController extends Controller
 
         return Inertia::render('auth/RegisterStep2', [
             'name' => $request->user()->name,
-            'profile' => $request->user()->profile?->only(['role', 'years_experience', 'resume_scan_status']),
-            'certifications' => $request->user()->certifications()->get(['name', 'credential_number']),
-            'signupOptions' => SignupMasterData::options(),
+            'personal' => $request->user()->account_preferences['signup_personal'] ?? [],
+            'emailVerified' => $request->user()->email_verified_at !== null,
+            'mobileRequired' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
     }
 
@@ -85,32 +92,26 @@ class OnboardingController extends Controller
         $data = $request->validated();
         $pendingEmail = $request->user() ? null : $this->pendingEmail($request);
         if (! $request->user() && ! $pendingEmail) return to_route('join.account');
-        // Quarantine only. Do not parse or expose until a malware scanner clears the upload.
-        $resumePath = $request->hasFile('resume')
-            ? $request->file('resume')->store('quarantine/resumes', 'local')
-            : null;
-        try {
-            $user = DB::transaction(function () use ($request, $action, $register, $data, $pendingEmail, $resumePath): User {
-                $user = $request->user() ?? $register->create([
-                    'email' => $pendingEmail,
-                    'name' => $data['name'],
-                    'password' => $data['password'],
-                    'password_confirmation' => $data['password_confirmation'],
-                    'legal_acceptance' => $data['legal_acceptance'],
-                    'terms_version' => $data['terms_version'] ?? null,
-                    'privacy_version' => $data['privacy_version'] ?? null,
-                ]);
-                $action->execute($user, $data, $resumePath);
-                return $user;
-            });
-        } catch (\Throwable $exception) {
-            if ($resumePath) Storage::disk('local')->delete($resumePath);
-            throw $exception;
-        }
+        $user = DB::transaction(function () use ($request, $action, $register, $data, $pendingEmail): User {
+            $user = $request->user() ?? $register->create([
+                'email' => $pendingEmail,
+                'name' => $data['name'],
+                'gender' => $data['gender'],
+                'date_of_birth' => $data['date_of_birth'],
+                'password' => $data['password'],
+                'password_confirmation' => $data['password_confirmation'],
+                'legal_acceptance' => $data['legal_acceptance'],
+                'terms_version' => $data['terms_version'] ?? null,
+                'privacy_version' => $data['privacy_version'] ?? null,
+            ]);
+            $action->execute($user, $data);
+
+            return $user;
+        });
         if (! $request->user()) {
             Auth::login($user);
             $request->session()->regenerate();
-            $request->session()->forget(['signup_pending_email', 'signup_verified_email', 'signup_email_challenge']);
+            $request->session()->forget(['signup_pending_email', 'signup_verified_email', 'signup_email_challenge', 'signup_mobile_challenge', 'signup_verified_mobile']);
         }
 
         return to_route('join.plan');
@@ -123,11 +124,13 @@ class OnboardingController extends Controller
         return Inertia::render('auth/RegisterStep3', [
             'plans' => $this->catalog(signup: true),
             'temporaryAccessEnabled' => SetTemporaryMembership::enabled(),
+            'mobileRequired' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
     }
 
     public function choosePlan(Request $request, SetTemporaryMembership $temporary): RedirectResponse
     {
+        if ($request->user()->onboarding_step >= 3) return to_route('dashboard');
         $data = $request->validate([
             'plan' => ['required', Rule::in(['free', 'plus', 'pro'])],
             'months' => ['required', 'integer', 'min:1', 'max:60'],
@@ -138,7 +141,19 @@ class OnboardingController extends Controller
 
         $temporary->execute($request->user(), $data['plan'], (int) $data['months'], signup: true);
 
-        return to_route('dashboard');
+        $request->session()->put('signup_completed_plan', $data['plan']);
+        return to_route('join.complete');
+    }
+
+    public function complete(Request $request): Response|RedirectResponse
+    {
+        $plan = $request->session()->get('signup_completed_plan');
+        if (! $plan || $request->user()->onboarding_step < 3) return to_route('dashboard');
+        return Inertia::render('auth/RegisterStepComplete', [
+            'name' => $request->user()->name, 'plan' => ucfirst($plan),
+            'emailVerified' => $request->user()->email_verified_at !== null,
+            'mobileVerified' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
+        ]);
     }
 
     /** @return array<int, array<string, mixed>> */

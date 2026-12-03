@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Head, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -29,11 +30,13 @@ export default function Home({ content, posts, members, rewardPromotion, courses
     const [joinAction, setJoinAction] = useState<string | null>(null);
     const user = auth?.user;
     const canInteract = Boolean(user && !user.is_admin && user.onboarding_step >= 3 && (!emailVerificationRequired || user.email_verified_at));
-    const visible = (section: keyof HomepagePresentation) => content[section].enabled;
+    const { available } = usePageVisibility();
+    const destinations: Partial<Record<keyof HomepagePresentation, string>> = { courses: '/learning', community: '/community', members: '/members', resume: '/ai-resume-assistant', trends: '/pm-trends', events: '/events', certification: '/simulators', ai_features: '/explore-ai' };
+    const visible = (section: keyof HomepagePresentation) => content[section].enabled && (!destinations[section] || available(destinations[section]!));
     const showCommunity = ['community', 'members', 'skills'].some(section => visible(section as keyof HomepagePresentation));
 
     return <PublicLayout siteLayout homePrototype homeOfferLabel={rewardPromotion?.discountLabel}>
-        <Head title="Learn, practise and connect | PMWaypoint"/>
+        <Head title="Learn, practise and connect | PMwaypoint"/>
         <div className="pm-home-v2">
             {visible('hero') && <HomeHero hero={content.hero}/>}
             {visible('quick_links') && <HomeQuickLinks content={content.quick_links}/>}

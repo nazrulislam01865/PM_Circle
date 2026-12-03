@@ -4,7 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 
-const appName = 'PMWaypoint';
+const appName = 'PMwaypoint';
 
 // Apply the saved appearance before any page mounts.
 initializeTheme();

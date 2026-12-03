@@ -40,11 +40,12 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\AuthenticateMemberSession::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
+            \App\Http\Middleware\EnforcePageVisibility::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['secret']);
+        $exceptions->dontFlash(['secret', 'code', 'recovery_code']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

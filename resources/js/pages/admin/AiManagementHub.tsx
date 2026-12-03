@@ -7,8 +7,8 @@ import { ActionLink, Notice } from '@/components/admin/ai/WorkspaceShared';
 export default function AiManagementHub({ section }: { section: string }) {
     const group = aiManagementGroups.find(item => item.key === section);
     if (!group) return null; // The server restricts sections to the registered hubs.
-    return <AdminLayout title={group.title} subtitle={group.description} active={group.href} breadcrumb={['PMWaypoint', 'Administration', 'AI Management', group.title]} headingAction={<ActionLink href="/admin/ai/workspace/overview">AI overview</ActionLink>}>
-        <Head title={`${group.title} | PMWaypoint`}/>
+    return <AdminLayout title={group.title} subtitle={group.description} active={group.href} breadcrumb={['PMwaypoint', 'Administration', 'AI Management', group.title]} headingAction={<ActionLink href="/admin/ai/workspace/overview">AI overview</ActionLink>}>
+        <Head title={`${group.title} | PMwaypoint`}/>
         <div className="pm-ai-workspace">
             {section === 'connections' && <Notice>Open API keys and select Connect AI service. Choose your provider and the features you want to connect. The system tests and assigns the key for you. Review model prices and spending limits before testing.</Notice>}
             {section === 'assistants' && <Notice>Choose one feature at a time. Its existing settings control its availability, model and supported options. Saving one feature does not change the others.</Notice>}

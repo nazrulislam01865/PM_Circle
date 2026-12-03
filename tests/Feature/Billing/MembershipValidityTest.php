@@ -29,7 +29,7 @@ final class MembershipValidityTest extends TestCase
     {
         $this->travelTo(Carbon::parse('2026-01-31 10:00:00', 'UTC'));
         $member = User::factory()->create(['onboarding_step' => 2]);
-        $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect(route('dashboard'));
+        $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect(route('join.complete'));
         $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'plan_code' => 'plus', 'months' => 3,
             'starts_at' => '2026-01-31 10:00:00', 'ends_at' => '2026-04-30 10:00:00']);
         $this->assertSame(3, (int) $member->fresh()->onboarding_step);
@@ -59,7 +59,7 @@ final class MembershipValidityTest extends TestCase
         $this->actingAs($admin)->put('/admin/membership-validity/durations', $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($member)->get('/join/step/3')->assertInertia(fn (Assert $page) => $page
             ->component('auth/RegisterStep3')->where('plans.2.code', 'pro')->where('plans.2.prices.1.months', 9));
-        $this->post('/join/step/3', ['plan' => 'pro', 'months' => 9])->assertRedirect(route('dashboard'));
+        $this->post('/join/step/3', ['plan' => 'pro', 'months' => 9])->assertRedirect(route('join.complete'));
         $before = DB::table('temporary_memberships')->where('user_id', $member->id)->first();
         $this->actingAs($admin)->put('/admin/membership-validity/durations', [...$data, 'active' => false])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($before->ends_at, DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at'));
@@ -78,7 +78,7 @@ final class MembershipValidityTest extends TestCase
         $this->actingAs($member)->get('/join/step/3')->assertInertia(fn (Assert $page) => $page
             ->component('auth/RegisterStep3')->where('plans.2.code', 'pro')->where('plans.2.name', 'Pro membership')
             ->where('plans.2.benefits.0', 'Full exam practice')->where('plans.2.signup_badge', 'Featured'));
-        $this->post('/join/step/3', ['plan' => 'pro', 'months' => 1])->assertRedirect(route('dashboard'));
+        $this->post('/join/step/3', ['plan' => 'pro', 'months' => 1])->assertRedirect(route('join.complete'));
         $end = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');
         $this->actingAs($admin)->put($endpoint, [...$data, 'signup_visible' => false])->assertRedirect()->assertSessionHasNoErrors();
         $another = User::factory()->create(['onboarding_step' => 2]);
@@ -137,7 +137,7 @@ final class MembershipValidityTest extends TestCase
         config()->set('pmwaypoint.self_service_complimentary_access_enabled', true);
         config()->set('pmwaypoint.self_service_complimentary_switching_enabled', false);
         $member = User::factory()->create(['onboarding_step' => 2]);
-        $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect(route('dashboard'));
+        $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect(route('join.complete'));
         $before = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');
         $this->post('/membership/temporary', ['plan' => 'pro', 'months' => 1])->assertForbidden();
         $this->assertSame($before, DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at'));

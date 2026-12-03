@@ -1,5 +1,5 @@
 /* Authenticated homepage only. All dimensions, typography and colors derive from
-   the approved PMWaypoint tokens; no public page, admin page or other member
+   the approved PMwaypoint tokens; no public page, admin page or other member
    workspace inherits this prototype treatment. */
 .pm-member-home {
     /* Preserve the prototype member header while retaining the latest page width. */

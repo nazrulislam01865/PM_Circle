@@ -37,7 +37,9 @@ class HomeController extends Controller
         $content = HomePageContent::query()->where('key', 'home')->first()?->content ?? [];
         $presentation = HomepagePresentation::resolve($content);
         $demo = app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled');
-        $visible = fn (string $section): bool => $presentation[$section]['enabled'];
+        $pageDestinations = ['community' => '/community', 'members' => '/members', 'courses' => '/learning', 'events' => '/events'];
+        $visible = fn (string $section): bool => $presentation[$section]['enabled']
+            && (! isset($pageDestinations[$section]) || \App\Support\Admin\PageVisibility::available($pageDestinations[$section]));
         $featuredMembers = $presentation['members']['featured_ids'];
         $viewerId = auth()->user()?->is_admin === true ? null : auth()->id();
 
@@ -107,7 +109,7 @@ class HomeController extends Controller
             'members' => $members->map(fn (User $member) => [
                 'id' => $member->id,
                 'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', request()->user(), $member->id)
-                    ? $member->name : 'PMWaypoint member',
+                    ? $member->name : 'PMwaypoint member',
                 'profile' => [
                     'role' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'current_job_title', request()->user(), $member->id)
                         ? $member->profile->role : null,

@@ -1,0 +1,113 @@
+{
+  "banner": {
+    "metaTitle": "AI Resume Assistant",
+    "title": "AI Resume Assistant",
+    "description": "Turn your existing résumé into a clearer account of what you’ve done and the results you delivered.",
+    "parentLabel": "AI Tools",
+    "parentHref": "/explore-ai"
+  },
+  "experience": {
+    "enabled": true,
+    "title": "Make your experience easier to spot",
+    "description": "Clear headings help a reader find the right section. Specific achievements help them understand your contribution.",
+    "image": "/images/resume/experience.webp",
+    "studies": [
+      {
+        "value": "8% more likely",
+        "text": "to be hired among jobseekers who received résumé writing assistance in an online labour marketplace experiment involving nearly half a million people.",
+        "label": "Wiles, Munyikwa & Horton · NBER",
+        "href": "https://www.nber.org/papers/w30886"
+      },
+      {
+        "value": "7.4 seconds",
+        "text": "was the average initial résumé scan in Ladders’ 2018 recruiter eye-tracking study.",
+        "label": "Ladders · 2018 study release",
+        "href": "https://www.theladders.com/static/images/basicSite/pdfs/TheLadders-EyeTracking-StudyC2.pdf?lang=fr"
+      }
+    ],
+    "note": "These figures describe the individual studies. PMwaypoint’s hiring outcomes are yet to be measured."
+  },
+  "steps": {
+    "enabled": true,
+    "title": "How it works",
+    "description": "Follow a sample résumé from import to export.",
+    "stepLabel": "Step",
+    "steps": [
+      {
+        "title": "Import your résumé",
+        "text": "Upload your résumé to prefill your experience, education, skills, and certifications. Check which sections were imported before continuing.",
+        "image": "/images/resume/import.webp"
+      },
+      {
+        "title": "Edit your draft",
+        "text": "Check job titles and dates, fill in missing details, and describe what you contributed to each project.",
+        "image": "/images/home/prototype/tutor.webp"
+      },
+      {
+        "title": "Review AI suggestions",
+        "text": "Compare a suggestion with your original wording. Use it if it reflects what you did, or edit it in your own words.",
+        "image": "/images/home/prototype/review.webp"
+      },
+      {
+        "title": "Save your résumé and profile",
+        "text": "Save the draft to revisit later. Review the information you want to use to prefill your PMwaypoint profile.",
+        "image": "/images/home/prototype/leader.webp"
+      },
+      {
+        "title": "Export a copy",
+        "text": "Preview the final layout and download a copy to share with employers.",
+        "image": "/images/home/prototype/foundations.webp"
+      }
+    ]
+  },
+  "examples": {
+    "enabled": true,
+    "title": "See what an AI review could suggest",
+    "description": "Four sample résumé bullets from project delivery roles.",
+    "originalLabel": "Original",
+    "rewriteLabel": "Suggested rewrite",
+    "whyLabel": "Why it helps:",
+    "examples": [
+      {
+        "title": "Project coordinator · Reporting and issue tracking",
+        "original": "Helped the team with weekly updates and tracked project issues.",
+        "rewrite": "Prepared weekly project status updates and maintained the issue log, flagging open blockers for the delivery lead.",
+        "why": "The recruiter can see which tasks the candidate owned and how they kept the delivery lead informed."
+      },
+      {
+        "title": "Business analyst · Requirements and handover",
+        "original": "Worked with stakeholders on requirements.",
+        "rewrite": "Led workshops with operations and finance teams, then turned their requirements into user stories and acceptance criteria for developers.",
+        "why": "The rewrite shows who the candidate worked with and what they produced. A recruiter can assess both facilitation and the ability to make requirements testable."
+      },
+      {
+        "title": "Project manager · Measurable outcomes",
+        "original": "Improved the project reporting process.",
+        "rewrite": "Standardised status reporting across six projects, cutting weekly report preparation from four hours to two.",
+        "why": "The scope and before-and-after figures show the scale of the work and the time saved."
+      },
+      {
+        "title": "Scrum master · Collaboration across teams",
+        "original": "Helped remove team blockers.",
+        "rewrite": "Coordinated with engineering and QA to resolve test environment access issues before sprint reviews.",
+        "why": "The candidate gives an example of the blocker they addressed and the teams they brought together. That makes their coordination skills easier to assess."
+      }
+    ],
+    "note": "Before using a suggestion, verify any added detail, responsibility, or number against your own experience."
+  },
+  "cta": {
+    "enabled": true,
+    "title": "Start with the résumé you already have",
+    "description": "Sign in to continue to the member experience. This public preview uses sample content.",
+    "memberLabel": "Open Resume Assistant",
+    "planLabel": "View Plan & usage",
+    "importsLabel": "Open résumé imports",
+    "registerLabel": "Create an account",
+    "loginLabel": "Log in",
+    "memberHref": "/dashboard/resume-assistant",
+    "planHref": "/membership",
+    "importsHref": "/settings/profile?tab=imports",
+    "registerHref": "/register",
+    "loginHref": "/login"
+  }
+}

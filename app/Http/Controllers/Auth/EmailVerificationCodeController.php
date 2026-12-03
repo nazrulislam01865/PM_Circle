@@ -67,7 +67,7 @@ class EmailVerificationCodeController extends Controller
 
         RateLimiter::hit($emailLimit, 600);
 
-        $request->session()->forget('signup_verified_email');
+        $request->session()->forget(['signup_verified_email', 'signup_verified_mobile', 'signup_mobile_challenge']);
         $request->session()->put('signup_email_challenge', [
             'email' => $email,
             'code_hash' => hash_hmac('sha256', $email.':'.$code, config('app.key')),
@@ -77,8 +77,8 @@ class EmailVerificationCodeController extends Controller
         ]);
 
         return response()->json($mode === 'fixed'
-            ? ['message' => 'Use the local testing code below.', 'development_code' => $code]
-            : ['message' => 'Verification code sent. Check your email.']);
+            ? ['message' => 'Use the local testing code below.', 'development_code' => $code, 'expires_in' => self::CODE_LIFETIME, 'resend_in' => 60]
+            : ['message' => 'Verification code sent. Check your email.', 'expires_in' => self::CODE_LIFETIME, 'resend_in' => 60]);
     }
 
     public function verifyCode(Request $request): JsonResponse

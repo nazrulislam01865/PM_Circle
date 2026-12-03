@@ -15,7 +15,7 @@ class PasswordResetLink extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Reset your PMWaypoint password');
+        return new Envelope(subject: 'Reset your PMwaypoint password');
     }
 
     public function content(): Content

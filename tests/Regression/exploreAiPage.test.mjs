@@ -10,7 +10,7 @@ const tokens = read('resources/css/pm-design-tokens.css');
 test('public route uses shared layout without new AI API calls', () => {
     assert.match(read('routes/web.php'), /Route::get\('\/explore-ai', .*'exploreAi'\]\)->name\('explore-ai'\)/);
     assert.match(read('app/Http/Controllers/PublicSite/ContentPagesController.php'), /PublicPageContent::load\('explore-ai'\)/);
-    assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout homePrototype guideLayout>/);
+    assert.match(page, /<PublicLayout active="\/explore-ai" siteLayout homePrototype guideLayout banner=\{pageBanner\} memberBanner>/);
     assert.doesNotMatch(page + feature, /fetch\(|axios\.|dangerouslySetInnerHTML|hideFooter/);
 });
 test('seven feature categories, four statistics and all local photographs', () => {
@@ -62,11 +62,19 @@ test('page heading hierarchy uses matching centralized typography roles', () => 
     assert.match(css, /var\(--pm-guide-card-padding\)/);
 });
 
-test('Explore AI uses canonical panel geometry, rail and independent hero styling', () => {
+test('Explore AI uses canonical panel geometry, rail and shared page banner', () => {
     assert.match(css, /\.pm-app \.pm-explore-ai \.pm-panel \{ border: 1px solid var\(--pm-guide-line\); border-radius: var\(--pm-guide-radius-card\)/);
     assert.match(css, /\.pm-explore-wrap \{ width: var\(--pm-v2-container-width\); max-width: 100%/);
     assert.match(css, /\.pm-explore-ai \.pm-explore-hero p\.pm-explore-eyebrow/);
     assert.doesNotMatch(page, /pm-sim-banner pm-explore-hero/);
-    assert.match(css, /var\(--pm-guide-banner-pad-top\) var\(--pm-guide-banner-pad-bottom\)/);
+    assert.match(page, /title: banner\.breadcrumb \|\| banner\.metaTitle/);
+    assert.match(page, /showBreadcrumb: !isMember/);
+    assert.match(page, /<LegacyPageHeading><PublicPageBanner \{\.\.\.pageBanner\}\/><\/LegacyPageHeading>/);
+    assert.doesNotMatch(page, /<h1\b|<nav className="pm-sim-breadcrumb"/);
+    assert.match(page, /<h2 id="explore-ai-title">\{banner.title\} <span>\{banner.accent\}<\/span><\/h2>/);
+    assert.match(css, /\.pm-explore-content \{ display: grid; gap: var\(--s8\)/);
+    assert.doesNotMatch(css, /pm-guide-banner-pad-|radial-gradient/);
+    assert.match(page, /titleId: 'explore-ai-top'/);
+    assert.match(page, /href="#explore-ai-top"/);
     assert.match(css, /var\(--pm-guide-text-body\)\/var\(--pm-guide-line-body\)/);
 });

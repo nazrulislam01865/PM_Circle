@@ -88,7 +88,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
     if (within('/community')) return trail(community, feed);
     if (/^\/events\/host\/\d+\/registrants$/.test(path)) return trail(community, {label:'Events',href:'/events'}, {label:'My events',href:'/events/create'}, current('Registrants'));
     if (within('/events')) return path === '/events' ? trail(community, current('Events')) : trail(community, {label:'Events',href:'/events'}, current(path === '/events/create' ? 'Create event' : text(field(props.event,'title'), 'Event details')));
-    if (path === '/explore-ai') return trail(current('Explore AI tools'));
+    if (path === '/explore-ai') return trail(current(fallback?.currentLabel ?? fallback?.title ?? 'Explore AI tools'));
     if (path === '/membership' || path === '/pricing') return trail(account, current(path === '/pricing' ? 'Compare plans' : 'Plan & usage'));
     if (path === '/settings/account') return trail(account, settings);
     if (path === '/settings/security' || path === '/settings/appearance') return trail(account, settings, current(path.endsWith('security') ? 'Security' : 'Appearance'));

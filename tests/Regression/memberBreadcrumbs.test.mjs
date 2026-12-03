@@ -80,3 +80,8 @@ test('one member layout owns the accessible trail and suppresses only replaced m
     assert.match(read('resources/css/app.css'), /@import "\.\/pm-member-breadcrumb.css"/);
     assert.doesNotMatch(css,/position:\s*(sticky|fixed)/);
 });
+
+test('Explore AI uses the administrator-configured page title in the member trail', () => {
+    assert.deepEqual(labels('/explore-ai'), ['Home','Explore AI tools']);
+    assert.deepEqual(labels('/explore-ai', {}, {title:'AI tools for professionals'}), ['Home','AI tools for professionals']);
+});

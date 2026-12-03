@@ -1,8 +1,9 @@
 import { usePageVisibility } from '@/components/availability/pageVisibility';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { LegacyPageHeading, PublicPageBanner } from '@/components/pm/PublicPageBanner';
 import { exploreIcons, type ExploreContent } from '@/data/explore-ai';
 import { ExploreAction, ExploreAiFeature, ExplorePhoto, ExploreSource } from '@/components/explore-ai/ExploreAiFeature';
 import '../../../css/pm-explore-ai.css';
@@ -113,22 +114,21 @@ export default function ExploreAi({ content }: { content: ExploreContent }) {
     const hasFeatures = featureSection.enabled && features.length > 0;
     const linkAvailable = (href: string) => available(href) && (href === '#explore-ai-features' ? hasFeatures
         : !href.startsWith('#ai-') || (hasFeatures && features.some(feature => href === `#ai-${feature.id}`)));
-    return <PublicLayout active="/explore-ai" siteLayout homePrototype guideLayout>
+    const pageBanner = { title: banner.breadcrumb || banner.metaTitle, titleId: 'explore-ai-top', showBreadcrumb: !isMember };
+    return <PublicLayout active="/explore-ai" siteLayout homePrototype guideLayout banner={pageBanner} memberBanner>
         <Head title={banner.metaTitle}><meta name="description" content={banner.description}/></Head>
-        <div ref={pageRef} className="pm-explore-ai" id="explore-ai-top">
-            <section className="pm-explore-hero" aria-labelledby="explore-ai-title">
-                <div className="pm-explore-wrap">
-                    {!isMember && <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">{banner.breadcrumb}</span></nav>}
+        <LegacyPageHeading><PublicPageBanner {...pageBanner}/></LegacyPageHeading>
+        <div ref={pageRef} className="pm-explore-ai">
+            <div className="pm-explore-wrap pm-explore-content">
+                <section className="pm-panel pm-explore-hero" aria-labelledby="explore-ai-title">
                     <div className="pm-explore-hero-grid">
                         <div><p className="pm-explore-eyebrow"><Sparkles size={16} aria-hidden="true"/> {banner.eyebrow}</p>
-                            <h1 id="explore-ai-title">{banner.title} <span>{banner.accent}</span></h1><p>{banner.description}</p>
+                            <h2 id="explore-ai-title">{banner.title} <span>{banner.accent}</span></h2><p>{banner.description}</p>
                             <div className="pm-explore-actions">{linkAvailable(banner.primaryHref) && <ExploreAction href={banner.primaryHref}>{banner.primaryLabel}</ExploreAction>}{linkAvailable(banner.secondaryHref) && <ExploreAction href={banner.secondaryHref} outline arrow={false}>{banner.secondaryLabel}</ExploreAction>}</div>
                         </div>
                         <div className="pm-explore-hero-picture"><ExplorePhoto id="exam" image={banner.image} eager/>{linkAvailable(banner.captionHref) && <a href={banner.captionHref} onClick={() => { if (banner.captionHref.startsWith('#ai-')) openFeature(banner.captionHref.slice(4)); }} className="pm-explore-hero-caption"><Sparkles size={16} aria-hidden="true"/><span>{banner.caption}</span><ArrowUpRight size={16} aria-hidden="true"/></a>}</div>
                     </div>
-                </div>
-            </section>
-            <div className="pm-explore-wrap pm-explore-content">
+                </section>
                 {stats.enabled && stats.statistics.length > 0 && <section className="pm-explore-stats" aria-labelledby="explore-ai-stats-title">
                     <h2 id="explore-ai-stats-title">{stats.title}</h2>
                     <div className="pm-explore-stats-grid">{stats.statistics.map((stat, index) => <article className="pm-panel pm-explore-stat" key={index}><strong className="pm-explore-stat-value">{stat.value}</strong><h3>{stat.title}</h3><p>{stat.description}</p>{stat.sourceLabel && stat.sourceHref && <ExploreSource source={{label: stat.sourceLabel, href: stat.sourceHref}}/>}</article>)}</div>
@@ -141,7 +141,7 @@ export default function ExploreAi({ content }: { content: ExploreContent }) {
                     </div>
                 </section>}
                 {cta.enabled && <section className="pm-panel pm-explore-cta" aria-labelledby="explore-ai-cta-title"><h2 id="explore-ai-cta-title">{cta.title}</h2><p>{cta.description}</p><div className="pm-explore-actions">{linkAvailable(cta.primaryHref) && <ExploreAction href={cta.primaryHref}>{cta.primaryLabel}</ExploreAction>}{linkAvailable(cta.secondaryHref) && <ExploreAction href={cta.secondaryHref} outline arrow={false}>{cta.secondaryLabel}</ExploreAction>}</div></section>}
-                {notes.enabled && <><p className="pm-explore-disclaimer">{notes.description}</p><div className="pm-explore-back"><a href="#explore-ai-top">{notes.backLabel}</a></div></>}
+                {notes.enabled && <div className="pm-explore-notes"><p className="pm-explore-disclaimer">{notes.description}</p><div className="pm-explore-back"><a href="#explore-ai-top">{notes.backLabel}</a></div></div>}
             </div>
         </div>
     </PublicLayout>;

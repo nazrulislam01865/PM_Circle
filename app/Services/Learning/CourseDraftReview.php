@@ -53,6 +53,7 @@ final class CourseDraftReview
             'practiceScenarios' => count(array_filter(array_column($data['lessons'], 'practice_scenario'))),
             'readingSections' => array_sum(array_map(fn ($lesson) => count($lesson['reading_sections'] ?? []), $data['lessons'])),
             'takeaways' => array_sum(array_map(fn ($lesson) => isset($lesson['takeaway_rows']) ? count($lesson['takeaway_rows']) : count(array_filter(array_intersect_key($lesson, array_flip(['takeaway', 'example', 'application', 'when_to_apply'])))), $data['lessons'])),
+            'lessonQa' => array_sum(array_map(fn ($lesson) => count($lesson['faq'] ?? []), $data['lessons'])),
             'glossary' => array_sum(array_map(fn ($lesson) => count($lesson['glossary'] ?? []), $data['lessons'])),
             'cueCards' => array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $data['lessons'])),
             'questions' => array_sum(array_map(fn ($lesson) => count($lesson['knowledge_checks'] ?? []), $data['lessons'])),

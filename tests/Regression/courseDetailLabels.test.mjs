@@ -34,7 +34,7 @@ test('all detail roles use central guide typography, card and control tokens', (
     const css = readFileSync(new URL('../../resources/css/pm-learning-course-detail.css', import.meta.url), 'utf8');
     assert.match(css, /\.pm-course-detail-summary \{ font: var\(--regular\) var\(--pm-guide-text-body\)\/var\(--pm-guide-line-body\) var\(--pm-guide-font\)/);
     assert.match(css, /\.pm-course-detail-card \{ background: var\(--pm-guide-white\); color: var\(--pm-guide-body-color\)/);
-    assert.match(css, /\.pm-course-detail-tags li \{[^}]*color: var\(--pm-guide-blue\); font-weight: var\(--pm-guide-weight-control\)/);
+    assert.match(css, /\.pm-course-detail-tags a \{[^}]*color: var\(--pm-guide-blue\); font: var\(--pm-guide-weight-control\)/);
     assert.match(css, /\.pm-course-resource-item strong \{[^}]*var\(--pm-guide-text-h4\)/);
     assert.doesNotMatch(css, /\.pm-guide-button\.is-outline|font-family:\s*["']|font-size:\s*\d/);
 });

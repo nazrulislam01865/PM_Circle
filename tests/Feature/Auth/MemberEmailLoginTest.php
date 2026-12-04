@@ -56,6 +56,54 @@ final class MemberEmailLoginTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
+    public function test_local_password_login_requires_explicit_opt_in_and_no_email_code(): void
+    {
+        $this->app->instance('env', 'local');
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        config(['pmwaypoint.local_password_login' => false]);
+        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        config(['pmwaypoint.local_password_login' => true]);
+        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($member);
+        Mail::assertNothingSent();
+    }
+
+    public function test_local_password_login_flag_cannot_bypass_otp_in_production(): void
+    {
+        $this->app->instance('env', 'production');
+        config(['pmwaypoint.local_password_login' => true]);
+        $member = User::factory()->create();
+        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_local_password_login_preserves_credentials_and_account_eligibility(): void
+    {
+        $this->app->instance('env', 'local');
+        config(['pmwaypoint.local_password_login' => true]);
+        $member = User::factory()->create();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $unverified = User::factory()->unverified()->create();
+        foreach ([[$member, 'wrong-password'], [$admin, 'password'], [$unverified, 'password']] as [$user, $password]) {
+            $this->post('/login', ['email' => $user->email, 'password' => $password])->assertSessionHasErrors('email');
+            $this->assertGuest();
+        }
+        Mail::assertNothingSent();
+    }
+
+    public function test_local_password_login_still_requires_configured_authenticator(): void
+    {
+        $this->app->instance('env', 'local');
+        config(['pmwaypoint.local_password_login' => true]);
+        $member = User::factory()->withTwoFactor()->create();
+        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect(route('two-factor.login'));
+        $this->assertGuest();
+        $this->assertEquals($member->id, session('login.id'));
+        Mail::assertNothingSent();
+    }
+
     public function test_both_methods_use_the_existing_e2a_transport(): void
     {
         config(['transactional-mail.provider' => 'e2a', 'transactional-mail.e2a.api_key' => 'test-key', 'transactional-mail.e2a.sender' => 'sender@example.invalid']);

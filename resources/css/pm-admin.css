@@ -419,7 +419,7 @@
 .pm-course-admin-editor{display:grid;gap:var(--s4)}
 .pm-course-admin-editor-head{justify-content:flex-start}
 .pm-course-admin-section-heading{display:block;border-bottom:1px solid var(--border);padding-bottom:var(--s3)}
-.pm-course-admin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
+.pm-course-admin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4);align-items:start}
 .pm-course-admin-wide{grid-column:1/-1}
 .pm-course-admin-cover-preview{align-self:end}
 .pm-course-admin-cover-preview img{width:8rem;aspect-ratio:16/10;object-fit:cover;border-radius:var(--radius-control);border:1px solid var(--border)}
@@ -495,6 +495,13 @@
 /* Course editor and course-content screens: concise hierarchy, balanced actions. */
 .pm-course-admin-editor-head{justify-content:flex-start}
 .pm-course-admin-fields>.pm-admin-choice-field{align-self:start}
+/* Course editor labels use the same type role as the shared dropdown labels. */
+.pm-course-admin-editor label.pm-admin-field>span:first-child,
+.pm-course-admin-editor .pm-admin-choice-field>label{font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);margin:0;overflow-wrap:anywhere}
+.pm-course-admin-editor .pm-course-admin-fields :is(input:not([type=checkbox]):not([type=radio]),.pm-admin-choice-trigger){box-sizing:border-box;min-height:var(--control-height)}
+.pm-course-admin-editor{container:course-admin-editor / inline-size;min-width:0}
+@container course-admin-editor (max-width:38rem){.pm-course-admin-fields{grid-template-columns:minmax(0,1fr)}}
+.pm-course-admin-savebar .pm-course-save-success{color:var(--pm-guide-green)}
 .pm-course-admin-field-error{grid-column:1/-1}
 .pm-course-content-top{justify-content:flex-start;gap:var(--s2)}
 .pm-course-content-top>a:last-child{margin-left:auto}

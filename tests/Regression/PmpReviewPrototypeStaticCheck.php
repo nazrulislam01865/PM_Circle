@@ -30,9 +30,9 @@ $check(str_contains($source('resources/js/components/exam/pmpReviewContent.ts'),
     'Question filtering covers missed/blank/flagged and resets navigation');
 $check(str_contains($page, '<ExamOptionList question={question} chosen={responses[question.id]?.choice} readonly reveal/>')
     && str_contains($source('resources/js/components/exam/PmpQuestionAiChat.tsx'), 'Ask AI About This Answer')
-    && str_contains($page, "'Single Select'")
+    && ! str_contains($page, "'Single Select'")
     && str_contains($controller, "'code' => \$row->code"),
-    'Correct/incorrect styling, AI request, and question code use real saved question data');
+    'Correct/incorrect styling and AI request retain real saved question data without showing footer metadata');
 $check(str_contains($explanation, "['Explanation', 'Key Takeaway', 'Related Concepts', 'References']")
     && str_contains($explanation, 'role="tablist"')
     && str_contains($explanation, "event.key === 'ArrowRight'")

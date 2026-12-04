@@ -83,6 +83,7 @@
 @import './pm-reward-offer-dialog.css';
 /* Keep the shared guest header, page rail and footer consistent across public routes. */
 @import './pm-public-layout-consistency.css';
+@import './pm-loading.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';

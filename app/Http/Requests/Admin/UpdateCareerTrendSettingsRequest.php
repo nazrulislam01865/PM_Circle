@@ -38,7 +38,8 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
         ];
         foreach (CareerTrendSettings::OPTIONS as $key => $choices) {
             if (in_array($key, ['topics', 'target_levels'], true)) {
-                $rules[$key] = ['required', 'array', 'list', 'min:1', 'max:500'];
+                $keywordMode = $key === 'topics' && CareerTrendSettings::keywords(['keywords' => is_string($this->input('keywords')) ? $this->input('keywords') : '']) !== [];
+                $rules[$key] = [$keywordMode ? 'present' : 'required', 'array', 'list', $keywordMode ? 'min:0' : 'min:1', 'max:500'];
                 $rules[$key.'.*'] = ['required', 'string', 'max:160', 'distinct:ignore_case', 'regex:/^[^\p{C}<>]*[\p{L}\p{N}][^\p{C}<>]*$/uD'];
                 continue;
             }

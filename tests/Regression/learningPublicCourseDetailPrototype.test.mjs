@@ -96,5 +96,5 @@ test('detail hero restores the unboxed image and inline course heading from the 
 test('course cover centers vertically without changing its width or aspect ratio', () => {
     assert.match(oldCss, /\.pm-course-detail-cover \{[^}]*align-self: center;[^}]*width: 100%;[^}]*min-width: 0;[^}]*height: auto;[^}]*aspect-ratio: 16 \/ 10/);
     assert.match(oldCss, /\.pm-course-detail-cover img \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover/);
-    assert.match(oldCss, /@container course-detail \(max-width: 34rem\) \{\s*\.pm-course-detail-hero \{[^}]*\}\s*\.pm-course-detail-cover \{ align-self: start; \}/);
+    assert.match(oldCss, /@container course-detail \(max-width: 42rem\) \{\s*\.pm-course-detail-hero \{[^}]*\}\s*\.pm-course-detail-cover \{ align-self: start; \}/);
 });

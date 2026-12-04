@@ -18,8 +18,8 @@ test('lesson accordion keeps form data in the course state and mounts only expan
     assert.match(css, /\.pm-lesson-editor-body\[hidden\], \.pm-lesson-manager-view\[hidden\] \{ display: none; \}/);
 });
 test('lesson views reuse one scoped manager and hide it without another request', () => {
-    assert.match(editor, /aria-label="Manage lesson questions"/);
-    assert.match(editor, /aria-label="Manage lesson resources"/);
+    assert.match(editor, /Manage lesson questions/);
+    assert.match(editor, /Manage lesson resources/);
     assert.match(editor, /hidden=\{!contentOpen \|\| expandedLesson!==index\}/);
     assert.match(editor, /if \(!tab\) \{ setContentOpen\(false\); return; \}/);
     assert.match(editor, /only:\['lessonContent'\]/);

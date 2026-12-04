@@ -43,6 +43,11 @@ final class CareerTrendSettings
         ];
     }
 
+    public static function keywords(array $settings): array
+    {
+        return \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) ($settings['keywords'] ?? ''), '/[,\r\n]+/');
+    }
+
     public function get(): array
     {
         $row = DB::table('career_trend_settings')->where('id', 1)->value('settings');

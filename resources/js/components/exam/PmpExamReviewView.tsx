@@ -12,7 +12,7 @@ const filters: { value: Filter; label: string }[] = [
 /** Shared question review; only the authenticated caller can supply an AI chat footer. */
 export function PmpExamReviewView({ questions, responses, total, correct, initial = 'all', showRationales = true, actions, renderQuestionFooter }: {
     questions: ExamQuestion[]; responses: ExamResponses; total: number; correct: number; initial?: Filter; showRationales?: boolean;
-    actions: ReactNode; renderQuestionFooter?: (question: ExamQuestion, metadata: string) => ReactNode;
+    actions: ReactNode; renderQuestionFooter?: (question: ExamQuestion) => ReactNode;
 }) {
     const [filter, setFilter] = useState<Filter>(initial);
     const [position, setPosition] = useState(0);
@@ -64,7 +64,7 @@ export function PmpExamReviewView({ questions, responses, total, correct, initia
                 <ExamOptionList question={question} chosen={responses[question.id]?.choice} readonly reveal/>
                 {!responses[question.id]?.choice && <p className="pm-exam-review-unanswered">You left this question unanswered.</p>}
                 <ReviewRationales key={question.id} question={question} initiallyOpen={showRationales}/>
-                {renderQuestionFooter?.(question, [question.code, metadata?.industry, 'Single Select'].filter(Boolean).join(' · '))}
+                {renderQuestionFooter?.(question)}
             </div>
         </section> : <section className="pm-exam-panel pm-exam-review-question pm-review-empty-state" aria-labelledby="pm-review-empty-title">
             <div className="pm-review-empty-icon" aria-hidden="true"><SearchX size={24}/></div>

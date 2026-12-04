@@ -50,13 +50,11 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
 
-        // Only the dedicated administrator entry accepts a Fortify password login.
-        // Members must complete the email challenge before authentication.
+        // Members normally require the email challenge; local development may opt in.
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = Str::lower(trim((string) $request->input('email', '')));
             $isAdminEntry = $request->is('admin/login');
-            // Member password login must not bypass the email challenge.
-            if (! $isAdminEntry) {
+            if (! $isAdminEntry && ! ($request->is('login') && $this->localPasswordLogin())) {
                 return null;
             }
             $user = User::query()->where('email', $email)->first();
@@ -67,12 +65,17 @@ class FortifyServiceProvider extends ServiceProvider
 
             if (! $user || ! Hash::check((string) $request->input('password', ''), $user->password)
                 || $user->is_admin !== $isAdminEntry || $user->status !== 'active'
-                || ($isAdminEntry && $user->email_verified_at === null)) {
+                || $user->email_verified_at === null) {
                 return null;
             }
 
             return $user;
         });
+    }
+
+    private function localPasswordLogin(): bool
+    {
+        return app()->environment('local') && config('pmwaypoint.local_password_login', false);
     }
 
     /**
@@ -82,6 +85,7 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
+            'localPasswordLogin' => $this->localPasswordLogin(),
             'status' => $request->session()->get('status'),
         ]));
 

@@ -14,9 +14,13 @@ test('daily preview supports short or multiple-day lead time', () => {
 test('scheduler is opt-in, uses verified dated sources and idempotent slots', () => {
     const command=read('app/Console/Commands/PrepareCareerTrends.php');
     assert.match(command,/! \$settings\['automation_enabled'\]/);
-    assert.match(command,/where\('rights_status', 'verified'\)/);
-    assert.match(command,/whereBetween\('published_at'/);
-    assert.match(command,/limit\(8\)/);
+    const selector=read('app/Domain/Careers/Services/CareerTrendSourceSelector.php');
+    assert.match(command,/\$selector->select\(\$settings\)/);
+    assert.match(selector,/where\('rights_status', 'verified'\)/);
+    assert.match(selector,/whereBetween\('published_at'/);
+    assert.match(selector,/limit\(8\)/);
+    assert.match(selector,/limit\(24\)/);
+    assert.match(selector,/array_slice\(\$ranked, 0, 8\)/);
     assert.match(command,/slot_key', \$slot\)->exists/);
     assert.match(command,/where\('status', 'approved'\)/);
     assert.match(command,/where\('publication_at', '<=', now\(\)\)/);
@@ -33,4 +37,20 @@ test('both features persist keyword instructions and preserve the structured AI 
     assert.match(read('app/Domain/AI/Services/AiGateway.php'),/persistent editorial focus/);
     assert.match(read('app/Domain/AI/Services/AiExecutionService.php'),/array_diff\(\$urls, \$allowed\)/);
     assert.match(read('app/Domain/AI/Services/AiEditorialService.php'),/PUBLICATION_NOT_DUE/);
+});
+
+test('keyword mode overrides legacy topics and sends substantive history to both generators', () => {
+    const editorial=read('app/Domain/AI/Services/AiEditorialService.php');
+    const history=read('app/Domain/AI/Services/EditorialHistory.php');
+    const gateway=read('app/Domain/AI/Services/AiGateway.php');
+    assert.match(editorial,/if \(\$keywords\) \$settings\['topics'\] = \[\]/);
+    assert.match(editorial,/'editorial_keywords' => \$keywords/);
+    assert.match(editorial,/EditorialHistory::class\)->scenarios\(\)/);
+    assert.match(editorial,/EditorialHistory::class\)->trends\(\)/);
+    assert.match(read('app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php'),/EditorialHistory::class\)->scenarios\(\)/);
+    assert.match(history,/'recent_content_to_avoid'/);
+    assert.match(history,/'situation'/);
+    assert.match(history,/limit\(4\)/);
+    assert.match(gateway,/entire unchanged list/);
+    assert.match(read('app/Domain/AI/Services/AiExecutionService.php'),/EditorialHistory::repeatsSummary/);
 });

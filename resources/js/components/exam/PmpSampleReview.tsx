@@ -7,7 +7,7 @@ import { PmpExamResultReport, type DomainScore, type Thresholds } from './PmpExa
 import type { ReviewFilter } from './pmpReviewContent';
 
 /** The public sample has no authenticated attempt, so this disclosure never mounts the paid tutor. */
-function SampleAiRegistrationPrompt({ metadata }: { metadata: string }) {
+function SampleAiRegistrationPrompt() {
     const [open, setOpen] = useState(false);
     const panelId = useId();
 
@@ -19,7 +19,6 @@ function SampleAiRegistrationPrompt({ metadata }: { metadata: string }) {
                 Ask AI About This Answer
                 {open ? <ChevronUp size={15} aria-hidden="true"/> : <ChevronDown size={15} aria-hidden="true"/>}
             </button>
-            <span className="pm-review-question-meta">{metadata}</span>
         </div>
         {open && <div id={panelId} className="pm-review-ai-chat">
             <header className="pm-review-ai-chat-header">
@@ -56,7 +55,7 @@ export function PmpSampleReview({ questions, responses, onTryAgain, timedOut, re
         {view === 'review' ? <PmpExamReviewView questions={questions} responses={responses} total={questions.length} correct={correct} initial={filter}
             actions={<div className="pm-pmp-sample-actions"><button type="button" className="pm-review-outline-button" onClick={() => setView('result')}><ClipboardCheck size={16}/>View Result Report</button>
                 <button type="button" className="pm-review-outline-button" onClick={onTryAgain}><RotateCcw size={16}/>Try again</button></div>}
-            renderQuestionFooter={(question, metadata) => <SampleAiRegistrationPrompt key={question.id} metadata={metadata}/>}/>
+            renderQuestionFooter={(question) => <SampleAiRegistrationPrompt key={question.id}/>}/>
             : <PmpExamResultReport attempt={{ total: questions.length, correct, answered }} domains={[...domains.values()]} readinessThresholds={readinessThresholds} subtitle="PMP® Public Sample · Educational practice only"
                 actions={<><button type="button" className="btn small pm-exam-report-action" onClick={() => openReview('missed')}><ClipboardCheck size={16}/>Review Missed Questions</button>
                     <button type="button" className="btn secondary small pm-exam-report-action" onClick={() => openReview('all')}>Review All Questions</button>

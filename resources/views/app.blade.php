@@ -42,6 +42,7 @@
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
+        @include('initial-loading')
         <x-inertia::app />
     </body>
 </html>

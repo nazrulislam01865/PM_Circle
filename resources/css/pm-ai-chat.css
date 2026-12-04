@@ -44,3 +44,55 @@
     .pm-ai-chat-message-content { max-width: calc(100% - var(--pm-ai-chat-icon-size) - var(--s2)); }
     .pm-ai-chat-row.is-user .pm-ai-chat-message-content { max-width: 90%; }
 }
+
+
+/* PMP review AI adopts the same visual system as the My Learning assistant. */
+.pm-review-ai-chat.pm-ai-chat-panel { display: grid; gap: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.pm-review-ai-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+.pm-review-ai-heading-copy { display: grid; gap: var(--s1); min-width: 0; }
+.pm-review-ai-heading h3 { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; }
+.pm-review-ai-heading .pm-review-ai-refresh { flex: none; }
+.pm-review-ai-chat .pm-ai-chat-transcript { border: 0; border-radius: 0; background: var(--surface); }
+.pm-review-ai-empty-card { display: grid; place-items: center; gap: var(--s2); min-height: var(--pm-ai-chat-empty-height); padding: var(--s5); background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius-control); text-align: center; color: var(--muted); }
+.pm-review-ai-empty-card p { margin: 0; max-width: 42rem; }
+/* The exam review is not a pm-guide-public-shell. Its composer must set the full control contract. */
+.pm-review-ai-chat .pm-review-ai-footer { gap: var(--s2); padding: var(--s3); }
+.pm-review-ai-chat .pm-review-ai-composer { display: grid; gap: var(--s2); min-width: 0; }
+.pm-review-ai-composer .pm-review-ai-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: var(--s2); min-width: 0; }
+.pm-review-ai-composer .pm-review-ai-prompts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+.pm-review-ai-composer .pm-review-ai-prompt {
+    display: inline-flex; align-items: center; justify-content: center; min-height: var(--control-compact);
+    max-width: 100%; padding: var(--s1) var(--s2); border: 1px solid var(--border);
+    border-radius: var(--radius-control); background: var(--blue-soft); color: var(--blue);
+    font: var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui); text-align: start; overflow-wrap: anywhere; cursor: pointer;
+}
+.pm-review-ai-composer .pm-review-ai-prompt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pm-review-ai-composer .pm-review-ai-prompt:disabled { opacity: .55; cursor: not-allowed; }
+.pm-review-ai-composer .pm-review-ai-prompt:not(:disabled):hover { border-color: var(--blue); }
+.pm-exam-review-page .pm-review-ai-composer .pm-review-ai-textarea {
+    display: block; box-sizing: border-box; width: 100%; min-width: 0;
+    min-height: calc(var(--control-height) + var(--s2)); padding: var(--s2) var(--s3);
+    border: 1px solid var(--control-border); border-radius: var(--pm-ai-chat-icon-radius);
+    background: var(--surface); color: var(--ink); font: var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);
+    resize: vertical;
+}
+.pm-review-ai-composer .pm-review-ai-textarea::placeholder { color: var(--muted); opacity: 1; }
+.pm-review-ai-composer .pm-review-ai-textarea:disabled { background: var(--canvas); cursor: not-allowed; }
+.pm-exam-review-page .pm-review-ai-composer .pm-review-ai-textarea:focus-visible { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 1px; }
+.pm-review-ai-composer-info { display: flex; flex: 1 1 auto; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); min-width: 0; }
+.pm-review-ai-composer-info .pm-review-ai-character-count { font-variant-numeric: tabular-nums; }
+.pm-exam-review-page .pm-review-ai-composer .pm-review-ai-send {
+    flex: 0 0 auto; min-height: calc(var(--control-height) + var(--s2)); min-width: 0; width: auto; white-space: nowrap;
+    border-color: var(--pm-ai-chat-blue); background: var(--pm-ai-chat-blue); border-radius: var(--pm-ai-chat-icon-radius);
+}
+.pm-review-ai-disclaimer, .pm-review-ai-notice, .pm-review-ai-error { margin: 0; }
+.pm-review-ai-notice { padding: var(--s2) var(--s3); border-radius: var(--radius-control); background: var(--blue-soft); color: var(--ink); }
+.pm-review-ai-error { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--radius-control); background: color-mix(in srgb, var(--danger) 10%, white); color: var(--danger); }
+@media (max-width: 30rem) {
+    .pm-exam-review-page .pm-review-ai-input-row .pm-review-ai-send { padding-inline: var(--s2); gap: var(--s1); }
+    .pm-exam-review-page .pm-review-ai-input-row .pm-review-ai-send svg { display: none; }
+}
+@media (max-width: 48rem) {
+    .pm-review-ai-heading { flex-direction: column; align-items: stretch; }
+    .pm-review-ai-composer .pm-review-ai-prompt { min-height: var(--control-height); }
+}

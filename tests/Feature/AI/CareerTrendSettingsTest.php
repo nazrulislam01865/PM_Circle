@@ -30,4 +30,20 @@ final class CareerTrendSettingsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('publishing_mode');
         $this->assertSame($values, app(CareerTrendSettings::class)->get());
     }
+
+    public function test_keyword_only_settings_do_not_require_legacy_topics(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/career-trends';
+        $values = array_replace(CareerTrendSettings::defaults(), [
+            'keywords' => 'Risk management, Communication, risk management', 'topics' => [],
+        ]);
+        $this->actingAs($admin)->put($url, $values)->assertSessionHasNoErrors();
+        $saved = app(CareerTrendSettings::class)->get();
+        $this->assertSame(['Risk management', 'Communication'], CareerTrendSettings::keywords($saved));
+        $this->assertSame([], $saved['topics']);
+        $this->putJson($url, array_replace($values, ['keywords' => ', ,']))
+            ->assertUnprocessable()->assertJsonValidationErrors('topics');
+    }
+
 }

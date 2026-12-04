@@ -58,7 +58,7 @@ test('review and result are single shared views with result-first sample actions
     assert.match(review, /openReview\('all'\)/);
     assert.match(review, /onClick=\{\(\) => setView\('result'\)\}/);
     assert.match(review, /onClick=\{onTryAgain\}/);
-    assert.match(review, /<SampleAiRegistrationPrompt key=\{question.id\} metadata=\{metadata\}/);
+    assert.match(review, /<SampleAiRegistrationPrompt key=\{question.id\}/);
     assert.match(review, /Ask AI About This Answer/);
     assert.match(review, /aria-expanded=\{open\} aria-controls=\{panelId\}/);
     assert.match(review, /open && <div id=\{panelId\} className="pm-review-ai-chat"/);

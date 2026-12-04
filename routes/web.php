@@ -133,6 +133,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::post('/learning/courses/import/{course}/finalize', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'publish'])->whereNumber('course')->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.finalize.publish');
     Route::get('/learning/courses/import/template', [\App\Http\Controllers\Admin\LearningCourseImportController::class, 'template'])->name('learning-courses.import.template');
     Route::get('/learning/courses/create', [LearningCourseController::class, 'create'])->name('learning-courses.create');
+    Route::post('/learning/editor-media/draft', [\App\Http\Controllers\Learning\CourseEditorMediaController::class, 'uploadDraft'])->middleware('throttle:20,1')->name('learning-courses.editor-media.draft.upload');
+    Route::get('/learning/editor-media/draft/{scope}/{filename}', [\App\Http\Controllers\Learning\CourseEditorMediaController::class, 'showDraft'])->whereIn('scope', ['public', 'lesson'])->where('filename', '[A-Za-z0-9]{40}\\.(?:jpg|jpeg|png|webp)')->name('learning-courses.editor-media.draft.show');
     Route::post('/learning/courses/{course}/editor-media', [\App\Http\Controllers\Learning\CourseEditorMediaController::class, 'upload'])->whereNumber('course')->middleware('throttle:20,1')->name('learning-courses.editor-media.upload');
     Route::post('/learning/courses', [LearningCourseController::class, 'store'])->middleware('throttle:15,1')->name('learning-courses.store');
     Route::get('/learning/courses/{course}/edit', [LearningCourseController::class, 'edit'])->whereNumber('course')->name('learning-courses.edit');

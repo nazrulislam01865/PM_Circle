@@ -1,5 +1,5 @@
 /** Only our own course-scoped raster media URLs can be rendered. No HTML or remote images. */
-export const editorMediaUrl = /^\/learning\/editor-media\/[1-9]\d*\/(?:public|lesson)\/[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/;
+export const editorMediaUrl = /^\/(?:learning\/editor-media\/[1-9]\d*|admin\/learning\/editor-media\/draft)\/(?:public|lesson)\/[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/;
 export type RichImage = {url:string;width:number;alt:string};
 export function parseRichImage(token:string):RichImage|null {
     const match=/^\[image=([^,\]\n]+),(\d{1,3}),([^\]\n]*)\]$/.exec(token);

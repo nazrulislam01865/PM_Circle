@@ -7,6 +7,7 @@ use App\Domain\AI\Services\AiEditorialService;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\CareerTrendSchedule;
 use App\Domain\Careers\Services\CareerTrendSettings;
+use App\Domain\Careers\Services\CareerTrendSourceSelector;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ final class PrepareCareerTrends extends Command
     protected $signature = 'ai:prepare-trends';
     protected $description = 'Prepare scheduled Career Trends drafts and release approved reports';
 
-    public function handle(CareerTrendSettings $policy, AiEditorialService $editorial, AiAdminAccess $access): int
+    public function handle(CareerTrendSettings $policy, AiEditorialService $editorial, AiAdminAccess $access, CareerTrendSourceSelector $selector): int
     {
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return self::SUCCESS;
         $settings = $policy->get();
@@ -50,9 +51,7 @@ final class PrepareCareerTrends extends Command
         if (! $publication) return self::SUCCESS;
         $slot = CareerTrendSchedule::slot($publication);
         if (DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('slot_key', $slot)->exists()) return self::SUCCESS;
-        $sources = DB::table('trend_sources')->where('rights_status', 'verified')
-            ->whereBetween('published_at', [now()->subDays((int) $settings['lookback_days']), now()])
-            ->orderByDesc('published_at')->orderByDesc('id')->limit(8)->pluck('id')->all();
+        $sources = $selector->select($settings);
         if (count($sources) < (int) $settings['minimum_sources']) {
             $this->warn('INSUFFICIENT_SOURCES: no AI request was queued for '.$slot);
             return self::SUCCESS;

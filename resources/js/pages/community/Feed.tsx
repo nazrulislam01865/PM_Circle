@@ -1,3 +1,4 @@
+import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
@@ -215,7 +216,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                     <button type="button" className="pm-btn-load-more" onClick={feed.retry}>
                                         <RefreshCw size={16} /> {feed.restart ? "Refresh feed" : "Retry loading posts"}
                                     </button>
-                                ) : feed.loading ? <span className="helper" role="status">Loading discussions…</span>
+                                ) : feed.loading ? <ContentSkeleton fragment="post-more" label="Loading discussions" />
                                     : <button type="button" className="pm-btn-load-more" onClick={feed.loadMore}>
                                         Load more discussions <ChevronDown size={16} />
                                     </button>}

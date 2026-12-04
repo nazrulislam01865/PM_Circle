@@ -70,12 +70,13 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 /** Question-specific chat: only IDs are submitted; exam content is fetched again by Laravel. */
-export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { attemptId: number; questionId: number; questionMeta: string }) {
+export function PmpQuestionAiChat({ attemptId, questionId }: { attemptId: number; questionId: number }) {
     const warnLowBalance = usePage<{auth?: {user?: {settings?: {warn_low_balance?: boolean}} | null}}>().props.auth?.user?.settings?.warn_low_balance !== false;
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [session, setSession] = useState<ChatSession | null>(null);
     const [draft, setDraft] = useState('');
+    const draftInput = useRef<HTMLTextAreaElement>(null);
     const [error, setError] = useState('');
     const [pending, setPending] = useState<PendingRequest | null>(null);
     const [pendingText, setPendingText] = useState('');
@@ -155,10 +156,18 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
     const maxChars = Math.min(2000, settings?.max_chars ?? 2000);
     const quotaReached = [session?.limits?.daily, session?.limits?.cycle, session?.limits?.conversation]
         .some(bucket => bucket && bucket.used + bucket.pending >= bucket.limit);
-    const cannotSend = !session || !settings?.enabled || Boolean(session.limit_error) ||
+    const cannotSend = loading || !session || !settings?.enabled || Boolean(session.limit_error) ||
         Boolean(pending) || sending || quotaReached ||
         Boolean(session?.tokens && session.tokens.remaining === 0) ||
         session.credits_available < (settings?.cost ?? 0);
+
+    const canSubmit = !cannotSend && (!isFollowup || draft.trim().length >= 2);
+    const suggestedQuestions = ['Why is this correct?', 'Explain simply', 'Give an example'];
+    const updateDraft = (value: string) => {
+        setDraft(value);
+        setError('');
+        inFlightKey.current = null;
+    };
 
     const send = async (event?: FormEvent) => {
         event?.preventDefault();
@@ -204,13 +213,14 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
                 Ask AI About This Answer
                 {open ? <ChevronUp size={15} aria-hidden="true"/> : <ChevronDown size={15} aria-hidden="true"/>}
             </button>
-            <span className="pm-review-question-meta">{questionMeta}</span>
         </div>
-        {open && <div id={panelId} className="pm-review-ai-chat">
-            <header className="pm-review-ai-chat-header">
-                <div><h3><Sparkles size={17} aria-hidden="true"/> PMP Question Tutor</h3>
-                    <p>Discuss this completed question, its choices, your answer and the explanation.</p></div>
-                <button type="button" className="pm-review-ai-refresh" disabled={loading || sending}
+        {open && <div id={panelId} className="pm-review-ai-chat pm-ai-chat-panel pm-lesson-ai-host">
+            <header className="pm-lesson-ai-heading pm-review-ai-heading">
+                <div className="pm-review-ai-heading-copy">
+                    <h3><Sparkles size={17} aria-hidden="true"/> PMP Question Tutor</h3>
+                    <p>Discuss this completed question, its choices, your answer and the explanation.</p>
+                </div>
+                <button type="button" className="pm-guide-button pm-review-ai-refresh" disabled={loading || sending}
                     onClick={() => { setError(''); setLoading(true); void refresh().catch(() => setError('Could not refresh chat.')).finally(() => setLoading(false)); }}>
                     Refresh chat
                 </button>
@@ -218,7 +228,10 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
             {loading && <p className="pm-review-ai-loading" role="status"><LoaderCircle className="pm-review-ai-spin" size={17}/> Loading your question chat…</p>}
             {session && <>
                 <AiChatTranscript label="Question AI conversation" scrollKey={`${session.messages.length}:${Boolean(pending || sending)}:${pendingText}`}>
-                    {session.messages.length === 0 && !pending && !sending && <p className="pm-review-ai-empty">Ask something about this answer, or generate an AI explanation. The tutor will use only this completed question and your selected answer.</p>}
+                    {session.messages.length === 0 && !pending && !sending && <div className="pm-review-ai-empty pm-review-ai-empty-card">
+                        <p>Ask a question or choose a suggested prompt below.</p>
+                        {!isFollowup && <p>Select Explain answer for a general explanation.</p>}
+                    </div>}
                     {session.messages.map(message => {
                         const content = message.content;
                         const text = typeof content === 'string' ? content : (content.explanation ?? content.answer ?? '');
@@ -227,32 +240,44 @@ export function PmpQuestionAiChat({ attemptId, questionId, questionMeta }: { att
                     })}
                     {(pending || sending) && <>{pendingText && <AiChatMessage role="user">{pendingText}</AiChatMessage>}<AiChatMessage role="assistant" typing/></>}
                 </AiChatTranscript>
-                {error && <p className="pm-review-ai-error" role="alert"><AlertCircle size={16} aria-hidden="true"/> {error}</p>}
-                {session.limit_error && <p className="pm-review-ai-notice" role="status">{describeError(session.limit_error)}</p>}
-                {quotaReached && <p className="pm-review-ai-notice" role="status">Your daily, billing-cycle or question chat limit has been reached.</p>}
-                {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your AI balance or PMP usage limit is running low.</p>}
-                {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your PMP AI usage limit has been reached for this membership cycle.</p>}
-                {settings?.enabled && session.credits_available < settings.cost &&
-                    <p className="pm-review-ai-notice" role="status">You need {settings.cost} AI credits for the next reply. Current balance: {session.credits_available}.</p>}
-                {!settings?.enabled && <p className="pm-review-ai-notice" role="status">AI chat for this question is not enabled by the administrator yet. Saved replies remain visible above.</p>}
-                {settings && <form className="pm-review-ai-composer" onSubmit={event => void send(event)}>
-                    <label htmlFor={`${panelId}-message`}>Your question</label>
-                    <textarea id={`${panelId}-message`} rows={2} maxLength={maxChars} value={draft}
-                        onChange={event => { setDraft(event.target.value); setError(''); inFlightKey.current = null; }}
-                        onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }}
-                        disabled={Boolean(pending) || sending}
-                        placeholder={isFollowup ? 'Ask a follow-up about this question…' : 'Ask about the answer or leave blank for an explanation…'} />
-                    <div className="pm-review-ai-composer-bottom">
-                        <p>{draft.length}/{maxChars} characters · {session.credits_available.toLocaleString()} available credits{settings.cost > 0 ? ` · ${settings.cost} credit${settings.cost === 1 ? '' : 's'} per reply` : ''}</p>
-                        <button type="submit" className="pm-review-ai-send" disabled={cannotSend}>
-                            <Send size={16} aria-hidden="true"/>
-                            {isFollowup ? 'Send' : 'Ask AI'}
-                        </button>
-                    </div>
-                </form>}
-                <p className="pm-review-ai-disclaimer">AI educational guidance only—not official PMP certification scoring.{settings?.cost ? ' Sending confirms the displayed credit charge; failed replies are not billed.' : ''}</p>
+                <div className="pm-ai-chat-footer pm-review-ai-footer">
+                    {error && <p className="pm-review-ai-error" role="alert"><AlertCircle size={16} aria-hidden="true"/> {error}</p>}
+                    {session.limit_error && <p className="pm-review-ai-notice" role="status">{describeError(session.limit_error)}</p>}
+                    {quotaReached && <p className="pm-review-ai-notice" role="status">Your daily, billing-cycle or question chat limit has been reached.</p>}
+                    {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your AI balance or PMP usage limit is running low.</p>}
+                    {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your PMP AI usage limit has been reached for this membership cycle.</p>}
+                    {settings?.enabled && session.credits_available < settings.cost &&
+                        <p className="pm-review-ai-notice" role="status">You need {settings.cost} AI credits for the next reply. Current balance: {session.credits_available}.</p>}
+                    {!settings?.enabled && <p className="pm-review-ai-notice" role="status">AI chat for this question is not enabled by the administrator yet. Saved replies remain visible above.</p>}
+                    {settings && <form className="pm-review-ai-composer" onSubmit={event => void send(event)}>
+                        <div className="pm-review-ai-prompts" aria-label="Suggested questions">
+                            {suggestedQuestions.filter(question => question.length <= maxChars).map(question => <button key={question} type="button" className="pm-review-ai-prompt" disabled={cannotSend}
+                                onClick={() => { updateDraft(question); draftInput.current?.focus(); }}>{question}</button>)}
+                        </div>
+                        <label className="sr-only" htmlFor={`${panelId}-message`}>Your question</label>
+                        <div className="pm-review-ai-input-row">
+                            <textarea ref={draftInput} id={`${panelId}-message`} rows={2} maxLength={maxChars} value={draft}
+                                className="pm-review-ai-textarea"
+                                onChange={event => updateDraft(event.target.value)}
+                                onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (canSubmit) void send(); } }}
+                                disabled={cannotSend}
+                                placeholder={isFollowup ? 'Ask a follow-up question…' : 'Ask a question about this answer…'} />
+                            <button type="submit" className="pm-review-ai-send" disabled={!canSubmit}>
+                                <Send size={16} aria-hidden="true"/>
+                                {!isFollowup && !draft.trim() ? 'Explain answer' : 'Send'}
+                            </button>
+                        </div>
+                        <div className="pm-review-ai-composer-bottom">
+                            <div className="pm-review-ai-composer-info">
+                                <p>{session.credits_available.toLocaleString()} AI credits available{settings.cost > 0 ? ` · ${settings.cost} credit${settings.cost === 1 ? '' : 's'} per reply` : ''}</p>
+                                {draft.length > 0 && <p className="pm-review-ai-character-count">{draft.length}/{maxChars}</p>}
+                            </div>
+                        </div>
+                    </form>}
+                    <p className="pm-review-ai-disclaimer">AI guidance only, not official PMP scoring.{settings?.cost ? ' Failed replies are not billed.' : ''}</p>
+                </div>
             </>}
-            {!session && error && <p className="pm-review-ai-error" role="alert">{error}</p>}
+            {!session && error && <div className="pm-ai-chat-footer pm-review-ai-footer"><p className="pm-review-ai-error" role="alert">{error}</p></div>}
         </div>}
     </section>;
 }

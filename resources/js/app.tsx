@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
+import { NavigationSkeleton } from '@/components/loading/NavigationSkeleton';
 
 const appName = 'PMwaypoint';
 
@@ -37,6 +38,7 @@ void createInertiaApp({
         return (
             <TooltipProvider delayDuration={0}>
                 {app}
+                <NavigationSkeleton />
                 <Toaster />
             </TooltipProvider>
         );

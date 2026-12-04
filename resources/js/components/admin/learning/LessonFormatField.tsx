@@ -3,6 +3,7 @@ import { Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, 
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { richFontSizes, preserveRichTextSource, emptyDecoration, contentBoxStyle } from '@/components/learning/readingFormattingRanges';
 import { editorMediaUrl } from '@/components/learning/readingFormattingRanges';
+import { courseClipboardParts } from './courseClipboard';
 import { renderEditor, serializeEditor, decorateContentBlocks, createEditorImage, readEditorImage } from './richTextEditorDom';
 
 const commands = ['Paragraph','Heading','Subheading','Bold','Italic','Underline','Strike','Superscript','Subscript','Bullets','Numbered list'] as const;
@@ -84,16 +85,43 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
     function imagePointerMove(event:ReactPointerEvent<HTMLDivElement>){const state=drag.current;if(state)resizeImage((state.width+event.clientX-state.x)/state.container*100,false);}
     function finishResize(){if(drag.current){drag.current=null;sync();}}
     async function uploadImage(file?:File){
-        if(!file||!courseId||uploadLock.current)return;
-        if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setMessage('Choose a JPG, PNG or WebP image up to 5 MB.');return;}
-        uploadLock.current=true;setUploading(true);onUploadBusyChange?.(id,true);setMessage('');const initial=field.current;
+        if(!file||uploadLock.current)return;
+        await insertClipboardParts([file]);
+    }
+    async function insertClipboardParts(parts:(string|File)[]){
+        if(uploadLock.current)return;
+        const initial=field.current;if(!initial)return;
+        const insertionRange=savedRange.current?.cloneRange()??null;
+        const hasImages=parts.some(part=>typeof part!=='string');
+        if(!hasImages){execute('insertText',parts.join(''));return;}
+        uploadLock.current=true;setUploading(true);onUploadBusyChange?.(id,true);setMessage('');
+        let failure='';
         try{
-            const body=new FormData();body.append('image',file);body.append('scope',mediaScope);
-            const response=await fetch(`/admin/learning/courses/${courseId}/editor-media`,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??'','X-Requested-With':'XMLHttpRequest'},body});
-            const data=await response.json().catch(()=>null);if(!response.ok||typeof data?.url!=='string'||!editorMediaUrl.test(data.url))throw new Error(response.status===419?'Your session expired. Reload before retrying.':response.status===413?'The image exceeds the server upload limit.':response.status===429?'Too many uploads. Please try again shortly.':response.status===422?(data?.errors?.image?.[0]??'Choose a supported image within the size limits.'):'Image upload failed. Please retry.');
-            if(!initial||field.current!==initial)return;const root=restore();const selection=root?.ownerDocument.getSelection();if(!root||!selection?.rangeCount)return;
-            const range=selection.getRangeAt(0);range.collapse(false);const image=createEditorImage(root.ownerDocument,{url:data.url,width:75,alt:'Course illustration'});range.insertNode(image);range.setStartAfter(image);range.collapse(true);selection.removeAllRanges();selection.addRange(range);sync();if(root.contains(image))chooseImage(image);
-        }catch(error){setMessage(error instanceof Error?error.message:'Image upload failed. Please retry.');}finally{uploadLock.current=false;setUploading(false);onUploadBusyChange?.(id,false);if(fileInput.current)fileInput.current.value='';}
+            // Collect uploaded URLs first, then insert in clipboard order at the original selection.
+            const ready:(string|{url:string;width:number;alt:string})[]=[];
+            for(const part of parts){
+                if(typeof part==='string'){ready.push(part);continue;}
+                if(!['image/jpeg','image/png','image/webp'].includes(part.type)||!part.size||part.size>5*1024*1024){failure='Choose a JPG, PNG or WebP image up to 5 MB.';continue;}
+                try{
+                    const body=new FormData();body.append('image',part);body.append('scope',mediaScope);
+                    const endpoint=courseId?`/admin/learning/courses/${courseId}/editor-media`:'/admin/learning/editor-media/draft';
+                    const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??'','X-Requested-With':'XMLHttpRequest'},body});
+                    const data=await response.json().catch(()=>null);
+                    if(!response.ok||typeof data?.url!=='string'||!editorMediaUrl.test(data.url))throw new Error(response.status===419?'Your session expired. Reload before retrying.':response.status===413?'The image exceeds the server upload limit.':response.status===429?'Too many uploads. Please try again shortly.':response.status===422?(data?.errors?.image?.[0]??data?.message??'Choose a supported image within the size limits.'):'Image upload failed. Please retry.');
+                    ready.push({url:data.url,width:75,alt:'Course illustration'});
+                }catch(error){failure=error instanceof Error?error.message:'Image upload failed. Please retry.';}
+            }
+            if(field.current!==initial||!ready.length)return;
+            savedRange.current=insertionRange;
+            const root=restore();const selection=root?.ownerDocument.getSelection();if(!root||!selection?.rangeCount)return;
+            const range=selection.getRangeAt(0);range.deleteContents();
+            const fragment=root.ownerDocument.createDocumentFragment();let lastImage:HTMLElement|null=null;
+            for(const part of ready){
+                if(typeof part==='string')fragment.append(root.ownerDocument.createTextNode(part));
+                else{lastImage=createEditorImage(root.ownerDocument,part);fragment.append(lastImage);}
+            }
+            const last=fragment.lastChild;if(last){range.insertNode(fragment);range.setStartAfter(last);range.collapse(true);selection.removeAllRanges();selection.addRange(range);sync();if(lastImage&&root.contains(lastImage))chooseImage(lastImage);}
+        }finally{uploadLock.current=false;setUploading(false);onUploadBusyChange?.(id,false);if(fileInput.current)fileInput.current.value='';if(failure)setMessage(failure);}
     }
     function changeParagraph(align?:string,indentDelta=0){
         const root=restore();const selection=root?.ownerDocument.getSelection();if(!root||!selection?.rangeCount)return;
@@ -129,11 +157,10 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Undo" aria-label="Undo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('undo')}><Undo2 size={18}/></button>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Redo" aria-label="Redo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('redo')}><Redo2 size={18}/></button>
                 <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void uploadImage(e.target.files?.[0])}/>
-                <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={!courseId||uploading} title={!courseId?'Save the course before uploading images':'Insert image'} onMouseDown={e=>e.preventDefault()} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/>{uploading?'Uploading…':'Image'}</button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={uploading} title="Insert image" onMouseDown={e=>e.preventDefault()} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/>{uploading?'Uploading…':'Image'}</button>
                 <div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-size`} value="" placeholder="Font size" aria-label={`${label} font size`} options={sizes} onValueChange={next=>{const index=richFontSizes.findIndex(size=>String(size)===next);if(index>=0)requestAnimationFrame(()=>execute('fontSize',String(index+1)));}}/></div>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={decorationOpen} onMouseDown={event=>event.preventDefault()} onClick={openDecoration}><Palette size={18} aria-hidden="true"/> Content box</button>
             </div>
-            {!courseId&&<small className="pm-admin-meta">Save the course before uploading images.</small>}
             {imageWidth!==null&&<div className="pm-rich-image-controls" role="group" aria-label="Selected image formatting"><label className="pm-admin-field"><span>Image width ({imageWidth}%)</span><input type="range" min={10} max={100} value={imageWidth} onChange={e=>resizeImage(Number(e.target.value))}/></label><label className="pm-admin-field"><span>Alternative text</span><input maxLength={200} value={imageAlt} onChange={e=>{const image=selectedImage.current;if(!image)return;setImageAlt(e.target.value);image.dataset.alt=e.target.value;const img=image.querySelector('img');if(img)img.alt=e.target.value;sync();}}/></label><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>{selectedImage.current?.remove();chooseImage(null);sync();}}><Trash2 size={16}/> Remove image</button></div>}
             {decorationOpen&&<div className="pm-rich-decoration" role="group" aria-label="Content box decoration">
                 <div className="pm-rich-decoration-heading"><strong>Content box</strong><small className="pm-admin-meta">Select text to style complete paragraphs as one box. Click inside a box to edit it.</small></div>
@@ -146,7 +173,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 </div></details>
                 <div className="pm-course-admin-row-actions"><button type="button" className="pm-admin-button" onClick={()=>applyDecoration(true)}>Remove box</button><button type="button" className="pm-admin-button pm-admin-button-primary" onClick={()=>applyDecoration()}>Apply box</button></div>
             </div>}
-            <div id={id} ref={field} role="textbox" aria-multiline="true" aria-labelledby={`${id}-label`} aria-invalid={!!error||undefined} aria-describedby={error||message?`${id}-error`:undefined} contentEditable suppressContentEditableWarning spellCheck className="pm-rich-editor" style={{minHeight:`${Math.max(rows,3)*1.5}em`}} onPointerDown={imagePointerDown} onPointerMove={imagePointerMove} onPointerUp={finishResize} onPointerCancel={finishResize} onInput={sync} onSelect={remember} onKeyUp={remember} onMouseUp={remember} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;sync();}} onPaste={event=>{event.preventDefault();const clipboard=event.clipboardData;let text=clipboard.getData('text/plain');if(!text.trim()){const html=clipboard.getData('text/html');if(html){const template=event.currentTarget.ownerDocument.createElement('template');template.innerHTML=html;const body=template.content;body.querySelectorAll('script,style,template,noscript,head').forEach(node=>node.remove());body.querySelectorAll('br').forEach(node=>node.replaceWith('\n'));body.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6,tr').forEach(node=>node.append('\n'));const extracted=body.textContent??'';if(extracted.trim())text=extracted.trimEnd();}}if(text.trim()){remember();execute('insertText',text);return;}const image=Array.from(clipboard.files).find(file=>file.type.startsWith('image/'));if(image){if(!courseId){setMessage('Save the course before uploading images.');return;}remember();void uploadImage(image);return;}if(text){remember();execute('insertText',text);}}} onDrop={event=>event.preventDefault()}/>
+            <div id={id} ref={field} role="textbox" aria-multiline="true" aria-labelledby={`${id}-label`} aria-invalid={!!error||undefined} aria-describedby={error||message?`${id}-error`:undefined} contentEditable={!uploading} suppressContentEditableWarning spellCheck className="pm-rich-editor" style={{minHeight:`${Math.max(rows,3)*1.5}em`}} onPointerDown={imagePointerDown} onPointerMove={imagePointerMove} onPointerUp={finishResize} onPointerCancel={finishResize} onInput={sync} onSelect={remember} onKeyUp={remember} onMouseUp={remember} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;sync();}} onPaste={event=>{event.preventDefault();if(uploadLock.current)return;remember();const parts=courseClipboardParts(event.clipboardData,event.currentTarget.ownerDocument);if(parts.length)void insertClipboardParts(parts);}} onDrop={event=>event.preventDefault()}/>
         </div>
         {(error||message)&&<small id={`${id}-error`} className="pm-admin-error" role="alert" data-course-error={error ? errorKey : undefined}>{error||message}</small>}
     </div>;

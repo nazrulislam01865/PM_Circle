@@ -7,18 +7,19 @@ const manager=read('resources/js/components/admin/learning/LessonContentManager.
 const controller=read('app/Http/Controllers/Admin/LearningCourseController.php');
 const old=read('app/Http/Controllers/Admin/LearningCourseContentController.php');
 test('all course sections are tabs and only active course panel mounts',()=>{
- for (const key of ['course-info','course-details','course-objectives','course-outline','course-lessons','course-provider','course-practice-settings','course-publication']) assert.ok(editor.includes(`showCourseSection('${key}')`));
+ for (const key of ['course-info','course-objectives','course-outline','course-lessons','course-provider','course-practice-settings','course-publication']) assert.ok(editor.includes(`showCourseSection('${key}')`));
  assert.match(editor,/role="tablist" aria-label="Course editing sections"/);
  assert.match(editor,/aria-selected=\{courseTab===id\}/);
  assert.match(editor,/showCourseSection\(`course-\$\{field\}`\)/);
  assert.match(editor,/courseErrorTab\(first\)/);
- assert.match(editor,/preserveState: 'errors'/);
+ assert.match(editor,/preserveState: true/);
+ assert.match(editor,/preserveScroll: true/);
  assert.match(editor,/form="course-editor-submit"/);
 });
 test('existing lesson content is managed within the selected lesson, not a standalone page',()=>{
  assert.match(editor,/lessonContent\?\.initialLesson===lesson.uid/);
- assert.match(editor,/openLessonContent\('questions',lesson.uid\)/);
- assert.match(editor,/openLessonContent\('resources',lesson.uid\)/);
+ assert.match(editor,/tab==='Knowledge check'\?'questions':tab==='Resources'\?'resources'/);
+ assert.match(editor,/openLessonContent\(managerTab,lesson.uid\)/);
  assert.match(editor,/bulkReview \|\| !lesson.uid/);
  assert.match(editor,/only:\['lessonContent'\]/);
  assert.match(manager,/router\.post\(editingResourceId/);
@@ -46,3 +47,12 @@ test('shared resource list serves course and lesson with the existing protected 
  assert.match(read('app/Http/Controllers/Learning/DemoCourseController.php'), /where\('is_published', true\)[\s\S]*?->orderBy\('section_title'\)/);
  assert.match(read('app/Http/Controllers/Learning/CourseLearningController.php'), /orWhere\('lesson_uid', \$current\['uid'\]\)/);
 });
+
+ test('course information includes all former additional fields in the shared panel',()=>{
+ const panel=editor.slice(editor.indexOf("{showCourseSection('course-info')"),editor.indexOf("{showCourseSection('course-objectives')"));
+ assert.doesNotMatch(editor, /course-details|Additional course details/);
+ for (const field of ['audience','language','source_attribution','course_note','source_course_id']) assert.ok(panel.includes(`value.presentation.${field}`) || (field === 'language' && panel.includes('value={languageText}')));
+ assert.match(editor,/const showCourseSection = \(id: CourseTab\) => !!bulkReview \|\| courseTab === id/);
+ assert.match(editor,/courseTabs.find\(\(\[id\]\) => id === editorSection\)\?\.\[0\] \?\? 'course-info'/);
+ assert.doesNotMatch(controller, /'course-info', 'course-details'/);
+ });

@@ -304,6 +304,9 @@ final class AiExecutionService
                             $status = 'scheduled';
                             $rules = \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings);
                             if ($settings->generate_time || ! empty($settings->workspace_rules)) {
+                                if (EditorialHistory::repeatsSummary($validated['summary'], $context['context']['recent_content_to_avoid'] ?? [])) {
+                                    $status = 'pending_review';
+                                }
                                 $recent = DB::table('scenarios')->whereNotNull('daily_slot')->orderByDesc('daily_slot')->limit(30)->get(['title', 'situation']);
                                 foreach ($recent as $previous) {
                                     similar_text(mb_strtolower($previous->title), mb_strtolower($validated['title']), $titleSimilarity);

@@ -18,7 +18,8 @@ test('chat keeps the composer visible but blocks unconfigured submissions', () =
     const chat = source('resources/js/components/exam/PmpQuestionAiChat.tsx');
     assert.match(chat, /\{settings && <form className="pm-review-ai-composer"/);
     assert.match(chat, /!settings\?\.enabled/);
-    assert.match(chat, /disabled=\{cannotSend\}/);
+    assert.match(chat, /disabled=\{!canSubmit\}/);
+    assert.match(chat, /const canSubmit = !cannotSend &&/);
     assert.doesNotMatch(chat, /No member credit charge/);
     assert.match(chat, /settings.cost > 0/);
 });

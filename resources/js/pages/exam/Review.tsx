@@ -25,6 +25,6 @@ export default function Review({ shell, attempt, questions, responses }: {
         </nav>
         <PmpExamReviewView questions={questions} responses={responses} total={attempt.total} correct={attempt.correct} initial={initial} showRationales={page.props.auth?.user?.settings?.show_rationales !== false}
             actions={<Link className="pm-review-outline-button" href="/exams/pmp?tab=history"><ArrowLeft aria-hidden="true" size={15}/>Back to Exam History</Link>}
-            renderQuestionFooter={(question, metadata) => <PmpQuestionAiChat key={question.id} attemptId={attempt.id} questionId={question.id} questionMeta={metadata}/>}/>
+            renderQuestionFooter={(question) => <PmpQuestionAiChat key={question.id} attemptId={attempt.id} questionId={question.id}/>}/>
     </ExamPage>;
 }

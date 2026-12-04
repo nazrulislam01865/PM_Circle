@@ -1,3 +1,4 @@
+import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
 import { router, usePage } from '@inertiajs/react';
 import { AlertCircle, Heart } from 'lucide-react';
 import { PostCheckCard, PrivatePostPagination } from '@/components/community/PostCheckCard';
@@ -106,7 +107,7 @@ export function DashboardFeed({ dashboard, progressive = false }: { dashboard: D
             : !privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>{dashboard.feedTab === 'following' ? 'No posts from your connections yet' : dashboard.feedTab === 'mine' ? 'You have not posted yet' : dashboard.feedTab === 'saved' ? 'No saved posts yet' : dashboard.feedTab === 'hidden' ? 'No hidden posts' : 'No discussions yet'}</h3><p>{dashboard.feedTab === 'following' ? 'Follow members or connect with your followers to see their posts.' : dashboard.feedTab === 'mine' ? 'Share something with the community to see it here.' : dashboard.feedTab === 'saved' ? 'Save a post to revisit it here.' : dashboard.feedTab === 'hidden' ? 'Hidden posts can be restored using their post menu.' : 'Share an update or question using the composer above.'}</p></div></div> : privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>No private posts</h3><p>Posts awaiting administrator review or restricted from publication will appear here.</p></div></div> : null}
         {!privateTab && (feed.hasMore || feed.loading || feed.error) && <div className="pm-load-more-center" aria-live="polite">
             {feed.error ? dashboard.boundedFeedEnabled ? null : <><span role="status">{feed.error}</span><button type="button" className="pm-btn-load-more" onClick={feed.retry}>{feed.restart ? "Refresh feed" : "Retry loading posts"}</button></>
-                : feed.loading ? <span className="helper" role="status">Loading discussions…</span>
+                : feed.loading ? <ContentSkeleton fragment="post-more" label="Loading discussions" />
                     : <button type="button" className="pm-btn-load-more" onClick={feed.loadMore}>Load more discussions</button>}
         </div>}
     </section>;

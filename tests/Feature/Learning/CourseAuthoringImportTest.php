@@ -45,6 +45,7 @@ final class CourseAuthoringImportTest extends TestCase
     {
         $data = $this->course('Complete authoring test');
         $data['is_published'] = true;
+        $data['lessons'][0]['faq'] = [['question' => 'When does Scrum help?', 'answer' => 'When important answers emerge through experience.']];
         $this->actingAs($this->user(true))->post('/admin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'complete-authoring-test')->firstOrFail();
         $lesson = $course->lessons[0];
@@ -52,6 +53,7 @@ final class CourseAuthoringImportTest extends TestCase
         $this->assertSame($lesson['uid'], $question->lesson_uid);
         $this->assertSame('A', $question->correct_option);
         $this->assertSame($data['lessons'][0]['cue_cards'], $lesson['cue_cards']);
+        $this->assertSame($data['lessons'][0]['faq'], $lesson['faq']);
         $this->assertArrayNotHasKey('knowledge_checks', $lesson);
         $this->assertArrayNotHasKey('reference_links', $lesson);
         $this->assertSame($lesson['uid'], $course->resources()->sole()->lesson_uid);
@@ -60,7 +62,7 @@ final class CourseAuthoringImportTest extends TestCase
         $url = '/learning/courses/'.$course->slug.'/lessons/1';
         $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page
             ->where('canRead', true)->where('lesson.video_url', $lesson['video_url'])->where('lesson.body', $lesson['body'])
-            ->where('lesson.transcript', $lesson['transcript'])->has('lesson.cue_cards', 3)->has('questions', 1)
+            ->where('lesson.transcript', $lesson['transcript'])->has('lesson.cue_cards', 3)->has('lesson.faq', 1)->has('questions', 1)
             ->missing('questions.0.correct_option')->missing('questions.0.explanation')->missing('lesson.knowledge_checks')->has('resources', 1));
         $key = app(CourseLessonProgress::class)->lessons($course)[0]['key'];
         $this->postJson($url.'/check', ['lessonKey' => $key, 'question' => $question->id, 'option' => 'A'])->assertOk()->assertJsonPath('correct', true);

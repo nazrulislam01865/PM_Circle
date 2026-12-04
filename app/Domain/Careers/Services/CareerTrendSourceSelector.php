@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Domain\Careers\Services;
+
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+
+final class CareerTrendSourceSelector
+{
+    /** Prefer relevant evidence within the existing freshness and verification policy. */
+    public function select(array $settings): array
+    {
+        $keywords = CareerTrendSettings::keywords($settings);
+        $query = DB::table('trend_sources')->where('rights_status', 'verified')
+            ->whereBetween('published_at', [now()->subDays((int) $settings['lookback_days']), now()])
+            ->orderByDesc('published_at')->orderByDesc('id');
+
+        if (! $keywords) {
+            return $query->limit(8)->pluck('id')->all();
+        }
+
+        // One bounded query; no AI request, new provider, or unverified sources.
+        $ranked = [];
+        foreach ($query->limit(24)->get(['id', 'excerpt_encrypted']) as $index => $source) {
+            try {
+                // Score the same excerpt window sent to the model.
+                $excerpt = mb_substr(Crypt::decryptString($source->excerpt_encrypted), 0, 2200);
+            } catch (DecryptException) {
+                continue;
+            }
+            $ranked[] = ['id' => $source->id, 'score' => self::score($excerpt, $keywords), 'order' => $index];
+        }
+        usort($ranked, static fn (array $a, array $b): int => ($b['score'] <=> $a['score']) ?: ($a['order'] <=> $b['order']));
+
+        // A lexical match is a preference, not proof of relevance. Keep other recent evidence
+        // available for synonyms/context and let the model respect the verified-evidence constraint.
+        return array_column(array_slice($ranked, 0, 8), 'id');
+    }
+
+    public static function score(string $excerpt, array $keywords): int
+    {
+        $normalize = static fn (string $value): string => trim((string) preg_replace('/[^\p{L}\p{N}\p{M}]+/u', ' ', mb_strtolower($value)));
+        $haystack = ' '.$normalize($excerpt).' ';
+        $score = 0;
+        foreach ($keywords as $keyword) {
+            $phrase = $normalize($keyword);
+            if ($phrase !== '' && str_contains($haystack, ' '.$phrase.' ')) $score++;
+        }
+
+        return $score;
+    }
+}

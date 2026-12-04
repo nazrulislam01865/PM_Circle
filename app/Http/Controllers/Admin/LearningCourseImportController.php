@@ -51,11 +51,12 @@ final class LearningCourseImportController extends Controller
         if ($previous = $request->session()->get('course_import_token')) Cache::forget('course-import:'.$request->user()->id.':'.$previous);
         if (! Cache::put($key, $validated, now()->addMinutes(30))) throw ValidationException::withMessages(['file' => 'Could not retain the validated workbook. Please retry.']);
         $request->session()->put('course_import_token', $token);
-        $stats = array_fill_keys(['modules', 'lessons', 'practiceScenarios', 'readingSections', 'takeaways', 'cueCards', 'glossary', 'questions', 'references'], 0);
+        $stats = array_fill_keys(['modules', 'lessons', 'practiceScenarios', 'readingSections', 'takeaways', 'cueCards', 'glossary', 'lessonQa', 'questions', 'references'], 0);
         foreach ($validated as [, $course, $attachments]) {
             $stats['modules'] += count($course['outline']);
             $stats['lessons'] += count($course['lessons']);
             $stats['practiceScenarios'] += count(array_filter(array_column($course['lessons'], 'practice_scenario')));
+            $stats['lessonQa'] += array_sum(array_map(fn ($lesson) => count($lesson['faq'] ?? []), $course['lessons']));
             $stats['glossary'] += array_sum(array_map(fn ($lesson) => count($lesson['glossary'] ?? []), $course['lessons']));
             $stats['cueCards'] += array_sum(array_map(fn ($lesson) => count($lesson['cue_cards'] ?? []), $course['lessons']));
             $stats['questions'] += array_sum(array_map(fn ($lesson) => count($lesson['questions']), $attachments));

@@ -119,11 +119,10 @@ final class AiEditorialService
                 throw new AiFailure('MODERATION_NOT_CONFIGURED', 503);
             }
             DB::table('ai_editorial_drafts')->where('id', $draft->id)->increment('generation_attempts');
-            $recent = DB::table('scenarios')->where('published_at', '>=', now()->subDays(30))
-                ->orderByDesc('published_at')->limit(25)->pluck('title')->all();
             $brief = app(DailyChallengeGenerationBrief::class)->forDate($date, $exactTitle);
             $response = $this->gateway->submitEditorial('scenario_generate', $draft->id, [
-                'local_publication_date' => $date, 'recent_titles_to_avoid' => $recent,
+                'local_publication_date' => $date,
+                ...app(EditorialHistory::class)->scenarios(),
                 'topic' => 'Project management challenges; realistic and educational',
                 'editorial_brief' => $brief,
             ]);
@@ -142,8 +141,11 @@ final class AiEditorialService
             throw new AiFailure('UNVERIFIED_SOURCES', 422);
         }
         $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+        $keywords = \App\Domain\Careers\Services\CareerTrendSettings::keywords($settings);
+        // Legacy categories remain saved for use when persistent keyword mode is cleared.
+        if ($keywords) $settings['topics'] = [];
         if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
-        return DB::transaction(function () use ($slot, $sources, $settings, $brief, $publication): array {
+        return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature' => 'trend_draft', 'slot_key' => $slot,
                 'source_refs_json' => json_encode($sources->pluck('id')->all()),
@@ -161,7 +163,14 @@ final class AiEditorialService
             ])->all();
             return ['draft_id' => $draft->id,
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
-                    ['verified_sources' => $context, 'report_settings' => $settings, 'editorial_brief' => $brief, 'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(), 'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(), 'recent_titles_to_avoid' => DB::table('trend_articles')->where('status', 'published')->latest('published_at')->limit(10)->pluck('title')->all(), 'instruction' => 'Use only the verified excerpts as evidence. Follow the configured language, audience, topics and report structure. Do not invent facts or sources.'])];
+                    [
+                        'verified_sources' => $context, 'report_settings' => $settings,
+                        'editorial_keywords' => $keywords, 'editorial_brief' => $brief,
+                        'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(),
+                        'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(),
+                        ...app(EditorialHistory::class)->trends(),
+                        'instruction' => 'Use only verified excerpts. Follow persistent editorial keywords when configured; otherwise follow selected topics. Respect language, audience and structure. Do not invent facts or sources.',
+                    ])];
         });
     }
 

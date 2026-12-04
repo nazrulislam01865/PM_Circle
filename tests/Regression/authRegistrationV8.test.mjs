@@ -28,7 +28,7 @@ test('three verification screens share six-digit OTP and real clock',()=>{
 });
 test('member OTP is hashed, time-limited, single use, protected against direct legacy sign-in',()=>{
     for(const pattern of [/random_int\(100000, 999999\)/,/hash_hmac\('sha256'/,/hash_equals/,/Cache::add\('member-login-used:/,/\$this->limit\(\$key, 5,/,/where\('is_admin', false\)/,/whereNotNull\('email_verified_at'\)/,/session\(\)->regenerate\(\)/,/TwoFactorAuthenticationChallenged/]) assert.match(backend,pattern);
-    assert.match(read('app/Providers/FortifyServiceProvider.php'),/if \(! \$isAdminEntry\) \{\s*return null;/);
+    assert.match(read('app/Providers/FortifyServiceProvider.php'),/if \(! \$isAdminEntry && ! \(\$request->is\('login'\) && \$this->localPasswordLogin\(\)\)\) \{\s*return null;/);
     assert.doesNotMatch(backend,/development_code|FIXED_CODE/);
 });
 test('mobile verifies with provider and server-side account creation cannot bypass it',()=>{
@@ -88,8 +88,14 @@ test('login and every registration stage keep the shared offer bar and dialog',(
     assert.match(frame,/<RewardOfferProvider discountLabel=\{label\}/);
     assert.match(login,/<AuthPageFrame/); assert.match(layout,/<AuthPageFrame/);
 });
-test('neither member login method can fall back to a password-only route',()=>{
-    assert.doesNotMatch(login,/emailLoginEnabled|form\.post\('\/login'/);
+test('member login remains OTP-only outside explicit local development opt-in',()=>{
+    const provider = read('app/Providers/FortifyServiceProvider.php');
+    assert.doesNotMatch(login,/emailLoginEnabled/);
+    assert.match(login,/if \(localPasswordLogin\) \{\s*form\.post\('\/login'/);
+    assert.match(provider,/app\(\)->environment\('local'\) && config\('pmwaypoint.local_password_login', false\)/);
+    assert.match(provider,/'localPasswordLogin' => \$this->localPasswordLogin\(\)/);
+    assert.match(read('config/pmwaypoint.php'),/env\('PMC_LOCAL_PASSWORD_LOGIN', false\)/);
+    assert.match(login,/!localPasswordLogin && <div className="signup-login-switch"/);
     assert.doesNotMatch(backend,/member_email_login/);
     assert.doesNotMatch(read('config/pmwaypoint.php'),/PMC_MEMBER_EMAIL_LOGIN/);
     assert.match(login,/mode, password: mode === 'password'/);

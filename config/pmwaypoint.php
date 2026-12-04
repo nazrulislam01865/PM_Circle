@@ -1,6 +1,8 @@
 <?php
 
 return [
+    // Explicit opt-in for password-only member login on a local development instance.
+    'local_password_login' => (bool) env('PMC_LOCAL_PASSWORD_LOGIN', false),
     'signup_mobile_verification' => (bool) env('PMC_SIGNUP_MOBILE_VERIFICATION', false),
     'twilio_verify' => [
         'account_sid' => env('TWILIO_ACCOUNT_SID'),

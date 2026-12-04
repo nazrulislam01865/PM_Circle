@@ -177,11 +177,9 @@ final class WorkspaceController extends Controller
                 if ($mode === 'test') {
                     $date = now('Asia/Dhaka')->toDateString();
                     $brief = app(DailyChallengeGenerationBrief::class)->forDate($date, test: true);
-                    $recent = DB::table('scenarios')->where('published_at', '>=', now()->subDays(30))
-                        ->orderByDesc('published_at')->limit(25)->pluck('title')->all();
                     $gateway->submitEditorial('scenario_generate', $id, [
                         'local_publication_date' => $date,
-                        'recent_titles_to_avoid' => $recent,
+                        ...app(\App\Domain\AI\Services\EditorialHistory::class)->scenarios(),
                         'editorial_brief' => $brief,
                         'topic' => 'Project management challenges; realistic and educational',
                     ]);

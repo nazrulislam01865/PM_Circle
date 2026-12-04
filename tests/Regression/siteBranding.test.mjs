@@ -49,7 +49,7 @@ test('branding is a standalone sidebar link immediately after Overview, independ
     assert.match(nav, /<span>Overview<\/span>\s*<\/Link>\s*<Link href="\/admin\/branding" aria-current=\{isBranding/);
     assert.match(nav, /pm-admin-nav-link \$\{isBranding \? 'is-active' : ''\}/);
     assert.equal((layout.match(/<Link href="\/admin\/branding"/g) ?? []).length, 1);
-    assert.match(layout, /const isNavigation = active === '\/admin\/navigation' \|\| active === '\/admin\/footer';/);
+    assert.match(layout, /const isNavigation = active === '\/admin\/navigation' \|\| active === '\/admin\/footer' \|\| active === '\/admin\/page-visibility';/);
     assert.match(layout, /title: 'Site branding', href: '\/admin\/branding'/);
     assert.match(read('routes/web.php'), /Route::get\('\/branding'.*SiteBrandingController::class, 'edit'/);
 });

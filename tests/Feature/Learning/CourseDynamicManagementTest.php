@@ -125,6 +125,24 @@ final class CourseDynamicManagementTest extends TestCase
         $this->put('/admin/learning/courses/'.$course->id, $payload)->assertSessionHasErrors('presentation.course_note');
     }
 
+    public function test_course_save_returns_to_the_selected_editor_and_new_lesson(): void
+    {
+        $admin = $this->member(true);
+        $payload = $this->payload();
+        $response = $this->actingAs($admin)->post('/admin/learning/courses?editor_section=course-lessons&tab=questions&lesson_position=0', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)]);
+        $course = LearningCourse::query()->where('slug', 'dynamic-learning-test')->firstOrFail();
+        $uid = $course->lessons[0]['uid'];
+        $destination = route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => 'course-lessons', 'tab' => 'questions', 'lesson' => $uid]);
+        $response->assertSessionHasNoErrors()->assertRedirect($destination);
+        $payload['lessons'] = $course->lessons;
+        $payload['title'] = 'Updated course title';
+        $base = '/admin/learning/courses/'.$course->id;
+        $this->put($base.'?editor_section=course-lessons&tab=questions&lesson='.$uid, $payload)->assertSessionHasNoErrors()->assertRedirect($destination);
+        $this->assertSame('Updated course title', $course->fresh()->title);
+        $this->get($destination)->assertInertia(fn (Assert $page) => $page->where('editorSection', 'course-lessons')->where('lessonContent.initialLesson', $uid));
+        $this->put($base.'?editor_section=course-info', $payload)->assertRedirect(route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => 'course-info']));
+    }
+
     public function test_admin_can_enable_and_disable_course_certificate(): void
     {
         $admin = $this->member(true);

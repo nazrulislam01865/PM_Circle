@@ -16,7 +16,7 @@ final class DailyChallengeGenerationBrief
         $keywords = WorkspaceRules::list((string) $rules['keywords'], '/[,\r\n]+/');
         $workspaceActive = WorkspaceRules::active($settings) || $test;
         $domainValues = $keywords ? [] : $this->storedValues($settings->generation_domains);
-        $topicValues = $workspaceActive ? [] : $this->storedValues($settings->generation_topics);
+        $topicValues = ($workspaceActive || $keywords) ? [] : $this->storedValues($settings->generation_topics);
         $choices = [
             'daily_challenge_domain' => $domainValues,
             'daily_challenge_topic' => $topicValues,

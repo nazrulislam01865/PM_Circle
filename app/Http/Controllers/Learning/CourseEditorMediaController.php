@@ -27,6 +27,39 @@ final class CourseEditorMediaController extends Controller
         return response()->json(['url' => route('learning.editor-media.show', ['course' => $course->id, 'scope' => $data['scope'], 'filename' => basename($path)], false)], 201);
     }
 
+    public function uploadDraft(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->is_admin && $request->user()->hasVerifiedEmail(), 403);
+        $data = $request->validate([
+            'scope' => ['required', Rule::in(['public', 'lesson'])],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096'],
+        ]);
+        $directory = \App\Services\Learning\CourseEditorDraftMedia::directory((int) $request->user()->id, $data['scope']);
+        $disk = Storage::disk('local');
+        // Expire abandoned draft images opportunistically, without a database query or scheduled job.
+        $files = $disk->files($directory);
+        $active = 0;
+        foreach ($files as $file) {
+            if ($disk->lastModified($file) < now()->subDays(7)->timestamp) $disk->delete($file);
+            else $active++;
+        }
+        if ($active >= 100) return response()->json(['message' => 'Too many unsaved editor images. Save your course first.'], 422);
+        $path = $request->file('image')->store($directory, 'local');
+        if (! $path) return response()->json(['message' => 'Could not store the image. Please retry.'], 503);
+        return response()->json(['url' => route('admin.learning-courses.editor-media.draft.show', ['scope' => $data['scope'], 'filename' => basename($path)], false)], 201);
+    }
+
+    public function showDraft(Request $request, string $scope, string $filename): StreamedResponse
+    {
+        abort_unless($request->user()?->is_admin && $request->user()->hasVerifiedEmail(), 403);
+        abort_unless(in_array($scope, ['public', 'lesson'], true) && preg_match('/^[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/D', $filename), 404);
+        $path = \App\Services\Learning\CourseEditorDraftMedia::directory((int) $request->user()->id, $scope).'/'.$filename;
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        $type = match (pathinfo($filename, PATHINFO_EXTENSION)) { 'png' => 'image/png', 'webp' => 'image/webp', default => 'image/jpeg' };
+        return $disk->response($path, null, ['Content-Type' => $type, 'X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+    }
+
     public function show(Request $request, LearningCourse $course, string $scope, string $filename, CourseAccess $access, CurrentMemberPlan $plans): StreamedResponse
     {
         abort_unless(in_array($scope, ['public', 'lesson'], true) && preg_match('/^[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/D', $filename), 404);

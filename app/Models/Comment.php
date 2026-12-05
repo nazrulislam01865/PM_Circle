@@ -35,6 +35,19 @@ class Comment extends Model
                 ->where(fn ($rootStatus) => $rootStatus->whereNull('visible_root.deleted_at')->orWhere('visible_root.thread_retained', true))->where(fn ($status) => $status->whereNull('visible_root.check_status')->orWhere('visible_root.check_status', 'approved'))));
     }
 
+    /** Member report visibility is separate from global moderation and engagement totals. */
+    public function scopeNotReportedBy(Builder $query, ?int $viewerId): Builder
+    {
+        if (! $viewerId) return $query;
+        $table = $query->getModel()->getTable();
+        return $query->whereNotExists(fn ($report) => $report->selectRaw('1')->from('post_reports')
+            ->whereColumn('post_reports.comment_id', $table.'.id')
+            ->where('post_reports.reporter_id', $viewerId)->where('post_reports.status', 'pending'))
+            ->whereNotExists(fn ($report) => $report->selectRaw('1')->from('post_reports')
+                ->whereColumn('post_reports.comment_id', $table.'.parent_id')
+                ->where('post_reports.reporter_id', $viewerId)->where('post_reports.status', 'pending'));
+    }
+
     /** A deleted root is displayed only while at least one approved reply survives. */
     public function scopeThreadRoots(Builder $query): Builder
     {

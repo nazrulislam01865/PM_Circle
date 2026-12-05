@@ -21,7 +21,7 @@ final class ReactToComment
             EngagementStats::lockReaction($user->id);
             EngagementStats::lockAccessiblePost($comment->post_id, $user);
             $comment = EngagementStats::lockComment($comment);
-            abort_unless($comment->isVisible(), 404);
+            abort_unless($comment->isVisible() && Comment::query()->whereKey($comment->id)->notReportedBy($user->id)->exists(), 404);
             $query = DB::table('comment_likes')->where('comment_id', $comment->id)->where('user_id', $user->id);
             $old = $query->value('type');
             if ($toggleLike) {

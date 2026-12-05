@@ -234,7 +234,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
                                 >
                                     <button type="button" className="pm-btn pm-btn-secondary pm-hero-cover-action"
                                         disabled={photoSaving} onClick={() => coverInputRef.current?.click()}
-                                        title={imageUploadGuidance.profileCover} aria-label={profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'}>
+                                        title={`${profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'} — ${imageUploadGuidance.profileCover}`} aria-label={profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'}>
                                         <ImagePlus size={16} aria-hidden="true" />
                                         <span>{profileData.cover_photo_path ? 'Change cover photo' : 'Upload cover photo'}</span>
                                     </button>

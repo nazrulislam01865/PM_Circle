@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -63,10 +64,12 @@ function LegalEditor({ document, draft, revision, publishedVersion, history }: P
     ];
     return <AdminLayout active={path} title={title} subtitle="Manage the page heading, ordered legal sections and published versions.">
         <Head title={`${title} control | PMwaypoint Admin`}/>
-        <div className="pm-course-admin-heading pm-course-admin-editor-head">
-            <Link href="/admin/legal/terms" className="pm-admin-button" aria-current={document === 'terms' ? 'page' : undefined}>Terms and Conditions</Link>
-            <Link href="/admin/legal/privacy" className="pm-admin-button" aria-current={document === 'privacy' ? 'page' : undefined}>Privacy Policy</Link>
-            <a href={`/${document}`} target="_blank" rel="noopener noreferrer" className="pm-admin-button">View public page</a>
+        <div className="pm-admin-legal-navigation">
+            <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Legal documents">
+                <Link href="/admin/legal/terms" className={`pm-public-page-tab${document === 'terms' ? ' is-active' : ''}`} aria-current={document === 'terms' ? 'page' : undefined}><AdminTabLabel icon="terms">Terms and Conditions</AdminTabLabel></Link>
+                <Link href="/admin/legal/privacy" className={`pm-public-page-tab${document === 'privacy' ? ' is-active' : ''}`} aria-current={document === 'privacy' ? 'page' : undefined}><AdminTabLabel icon="privacy">Privacy Policy</AdminTabLabel></Link>
+            </nav>
+            <a href={`/${document}`} target="_blank" rel="noopener noreferrer" className="pm-admin-button"><AdminTabLabel icon="public">View public page</AdminTabLabel></a>
         </div>
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status">{flash.status}</p>}
         {(stale || errors?.revision) && <section className="pm-admin-panel pm-course-admin-section" role="alert">

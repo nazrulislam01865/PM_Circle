@@ -1046,3 +1046,16 @@
 .pm-visibility-row .pm-admin-repeat-header{flex-wrap:wrap}
 .pm-visibility-label{min-width:0;flex:1 1 15rem;overflow-wrap:anywhere}
 .pm-visibility-state{display:flex;align-items:center;gap:var(--s2);font-size:var(--text-sm);font-weight:var(--semibold);color:var(--muted);margin-inline-start:auto;flex-shrink:0}
+
+/* Shared admin tab labels. Keep existing navigation behavior and section layout. */
+.pm-admin-content .pm-admin-tab-label { display:inline-flex; align-items:center; gap:var(--s2); min-width:0; white-space:nowrap; color:inherit; }
+.pm-admin-content .pm-admin-tab-label > svg { width:var(--icon); height:var(--icon); flex:none; }
+.pm-admin-content .pm-public-page-tabs { flex-wrap:nowrap; overflow-x:auto; max-width:100%; min-width:0; }
+.pm-admin-content .pm-public-page-tabs > .pm-public-page-tab { flex:0 0 auto; min-height:var(--control-touch); }
+.pm-admin-content .pm-public-page-tabs > .pm-public-page-tab.is-active { background:var(--blue-soft); color:var(--blue); }
+.pm-admin-content .pm-admin-legal-navigation { display:flex; align-items:center; gap:var(--s3); flex-wrap:wrap; min-width:0; }
+.pm-admin-content .pm-admin-legal-navigation > nav { flex:1 1 24rem; min-width:0; }
+.pm-admin-content .pm-admin-legal-navigation > a { flex:none; }
+/* Badge counts are styled independently from the shared icon label. */
+.pm-admin-content .pm-badge-tabs button > .pm-admin-tab-label,
+.pm-admin-content .pm-badge-tabs button > .pm-admin-tab-label > span { padding:0; background:transparent; border-radius:0; font:inherit; color:inherit; }

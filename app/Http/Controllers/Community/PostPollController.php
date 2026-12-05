@@ -20,6 +20,7 @@ final class PostPollController extends Controller
             'option_id' => ['required', 'integer', Rule::exists('post_poll_options', 'id')->where('post_id', $post->id)],
         ]);
         DB::transaction(function () use ($request, $post, $data): void {
+            \App\Domain\Community\Services\EngagementStats::lockAccessiblePost($post->id, $request->user());
             DB::table('post_poll_votes')->upsert([[
                 'post_id' => $post->id, 'user_id' => $request->user()->id,
                 'option_id' => $data['option_id'], 'created_at' => now(),

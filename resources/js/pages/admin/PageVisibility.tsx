@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
@@ -37,7 +38,7 @@ function PageVisibilityEditor({ pages, version }: { pages: Page[]; version: numb
         <form className="pm-admin-panel pm-event-editor pm-page-visibility-editor" onSubmit={event => { event.preventDefault(); form.put('/admin/page-visibility', { preserveScroll: true }); }}>
             <div className="pm-admin-list-heading"><h2>Page availability</h2><span className="pm-admin-hint">{editableCount} configurable · {hiddenCount} hidden · {pages.length - editableCount} protected or unavailable</span></div>
             <ContentField id="page-visibility-search" label="Find any page" value={search} onChange={setSearch} hint="Search across all categories by page name or URL."/>
-            <nav className="pm-course-content-tabs pm-public-page-tabs pm-visibility-tabs" aria-label="Page categories">{['All', ...groups].map(item => <button key={item} type="button" className={`pm-public-page-tab${item === group && !term ? ' is-active' : ''}`} aria-pressed={item === group && !term} onClick={() => { setGroup(item); setSearch(''); }}>{item} ({item === 'All' ? pages.length : pages.filter(page => page.group === item).length})</button>)}</nav>
+            <nav className="pm-course-content-tabs pm-public-page-tabs pm-visibility-tabs" aria-label="Page categories">{['All', ...groups].map(item => <button key={item} type="button" className={`pm-public-page-tab${item === group && !term ? ' is-active' : ''}`} aria-pressed={item === group && !term} onClick={() => { setGroup(item); setSearch(''); }}><AdminTabLabel icon={item}>{item} ({item === 'All' ? pages.length : pages.filter(page => page.group === item).length})</AdminTabLabel></button>)}</nav>
             <fieldset disabled={form.processing} className="pm-admin-form-content pm-visibility-groups">
                 {groups.map(category => {
                     const rows = filtered.filter(page => page.group === category);

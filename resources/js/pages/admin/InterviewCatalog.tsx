@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { AdjacentPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BookOpen, CheckCircle2, Download, Layers3, Pencil, Plus, Search, Settings2, Trash2, UploadCloud, X } from 'lucide-react';
@@ -129,7 +130,7 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
             <div className="pm-admin-panel"><Settings2 size={20}/><span>Active options</span><strong>{options.filter(item => item.is_active).length}</strong></div>
         </div>
         <div role="tablist" aria-label="Interview administration" className="pm-interview-admin-tabs">
-            {([['options', 'Member options'], ['sets', 'Question sets'], ['questions', 'Question bank'], ['settings', 'Practice settings']] as const).map(([key, name]) => <button type="button" key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{name}</button>)}
+            {([['options', 'Member options'], ['sets', 'Question sets'], ['questions', 'Question bank'], ['settings', 'Practice settings']] as const).map(([key, name]) => <button type="button" key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}><AdminTabLabel icon={key}>{name}</AdminTabLabel></button>)}
         </div>
         {tab === 'options' && <p className="pm-interview-admin-master-note">These member options share the <Link href="/admin/master-data?category=interview_industry">central Master Data</Link> records; changes here also appear there.</p>}
         {tab === 'options' && <div className="pm-interview-admin-groups">{groups.map(group => <section className="pm-admin-panel" key={group.key}>

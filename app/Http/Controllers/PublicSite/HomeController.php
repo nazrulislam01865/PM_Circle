@@ -43,7 +43,7 @@ class HomeController extends Controller
         $featuredMembers = $presentation['members']['featured_ids'];
         $viewerId = auth()->user()?->is_admin === true ? null : auth()->id();
 
-        $posts = $visible('community') ? Post::query()->where('status', 'published')->where('visibility', 'public')
+        $posts = $visible('community') ? Post::query()->notReportedBy($viewerId)->where('status', 'published')->where('visibility', 'public')
             ->when($viewerId, fn ($query) => $query->whereNotExists(fn ($hidden) => $hidden->selectRaw('1')
                 ->from('post_hides')->whereColumn('post_hides.post_id', 'posts.id')
                 ->where('post_hides.user_id', $viewerId)))

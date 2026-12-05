@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -164,8 +165,8 @@ export default function PmpQuestionBank({ settings, selectedSampleQuestions, que
                 }}>Activate approved questions</button>
         </div>}
         <nav className="pm-pmp-bank-tabs" aria-label="PMP administration">
-            <button type="button" className={tab === 'bank' ? 'is-active' : ''} onClick={() => setTab('bank')}>Question bank and import</button>
-            <button type="button" className={tab === 'settings' ? 'is-active' : ''} onClick={() => setTab('settings')}>Exam settings</button>
+            <button type="button" className={tab === 'bank' ? 'is-active' : ''} aria-pressed={tab === 'bank'} onClick={() => setTab('bank')}><AdminTabLabel icon="bank">Question bank and import</AdminTabLabel></button>
+            <button type="button" className={tab === 'settings' ? 'is-active' : ''} aria-pressed={tab === 'settings'} onClick={() => setTab('settings')}><AdminTabLabel icon="settings">Exam settings</AdminTabLabel></button>
         </nav>
         {tab === 'settings' ? <section className="pm-admin-panel pm-pmp-bank-panel pm-pmp-settings-panel">
             <div className="pm-pmp-bank-heading"><div><h2>Exam configuration</h2>

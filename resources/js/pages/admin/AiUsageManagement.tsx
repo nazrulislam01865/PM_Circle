@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Coins, Gauge, Plus, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react';
@@ -151,7 +152,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
         </div>}
         <nav className="pm-ai-admin-tabs" aria-label="AI management sections">
             {([['overview', 'Overview'], ['plans', 'Plan credits & limits'], ['members', 'Member usage & overrides'], ['reports', 'Reports & audit']] as [Tab, string][]).map(([key, text]) =>
-                <button type="button" key={key} onClick={() => setTab(key)} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}>{text}</button>)}
+                <button type="button" key={key} onClick={() => setTab(key)} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{text}</AdminTabLabel></button>)}
         </nav>
         {tab === 'overview' && <>
             <div className="pm-admin-stats">

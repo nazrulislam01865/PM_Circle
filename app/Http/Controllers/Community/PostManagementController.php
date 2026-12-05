@@ -14,7 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
+use App\Http\Requests\Community\ReportContentRequest;
 
 final class PostManagementController extends Controller
 {
@@ -36,7 +36,13 @@ final class PostManagementController extends Controller
     {
         $this->own($request, $post);
         app(PostCheckPolicy::class)->assertCanContribute($request->user()->id);
-        return $this->updateLegacy($request, $post);
+        return DB::transaction(function () use ($request, $post) {
+            $locked = Post::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
+            $this->own($request, $locked);
+            abort_if(DB::table('post_reports')->where('post_id', $locked->id)->whereNull('comment_id')
+                ->where('status', 'pending')->exists(), 403, 'This post is awaiting administrator review.');
+            return $this->updateLegacy($request, $locked);
+        });
     }
 
     private function updateLegacy(UpdatePostRequest $request, Post $post): RedirectResponse|JsonResponse
@@ -73,10 +79,10 @@ final class PostManagementController extends Controller
         }
 
         if ($oldImage && ($newImage || $request->boolean('remove_image'))) {
-            app(PostCheckMedia::class)->delete($oldImage, $post->id);
+            DB::afterCommit(fn () => app(PostCheckMedia::class)->delete($oldImage, $post->id));
         }
         if ($newImage && ! $manualReview) {
-            app(CommunityImageVariants::class)->queue($disk, $newImage);
+            DB::afterCommit(fn () => app(CommunityImageVariants::class)->queue($disk, $newImage));
         }
 
         return $request->expectsJson()
@@ -134,31 +140,30 @@ final class PostManagementController extends Controller
         return $request->expectsJson() ? response()->json(['hidden' => false]) : back();
     }
 
-    public function report(Request $request, Post $post): RedirectResponse|JsonResponse
+    public function report(ReportContentRequest $request, Post $post): RedirectResponse|JsonResponse
     {
-        $this->visible($request, $post);
         abort_if($post->author_id === $request->user()->id, 403, 'You cannot report your own post.');
-        $data = $request->validate([
-            'reason' => ['required', Rule::in(['spam', 'harassment', 'hate', 'privacy', 'other'])],
-            'details' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $data = $request->validated();
         DB::transaction(function () use ($request, $post, $data): void {
             $locked = Post::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
-            $this->visible($request, $locked);
-            DB::table('post_reports')->insertOrIgnore([
-                'post_id' => $post->id, 'reporter_id' => $request->user()->id,
+            abort_unless($locked->status === 'published' && (
+                $locked->visibility === 'public'
+                || ($locked->visibility === 'members' && $request->user()->onboarding_step >= 3
+                    && $request->user()->status === 'active' && ! $request->user()->is_admin && $request->user()->hasVerifiedEmail())
+            ), 404);
+            $inserted = DB::table('post_reports')->insertOrIgnore([
+                'post_id' => $locked->id, 'reporter_id' => $request->user()->id,
                 'reason' => $data['reason'], 'details' => $data['details'] ?? null,
                 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
             ]);
-            // Reporting automatically hides this post only for the reporting member.
-            // Both operations must commit together, even on duplicate report retries.
-            DB::table('post_hides')->insertOrIgnore([
-                'post_id' => $post->id, 'user_id' => $request->user()->id,
-                'created_at' => now(),
-            ]);
-        });
+            if (! $inserted) {
+                abort_unless(DB::table('post_reports')->where('post_id', $locked->id)
+                    ->whereNull('comment_id')->where('reporter_id', $request->user()->id)
+                    ->where('status', 'pending')->exists(), 409, 'You have already reported this post and a decision was recorded.');
+            }
+        }, 3);
         return $request->expectsJson()
             ? response()->json(['reported' => true, 'hidden' => true], 201)
-            : back()->with('status', 'Report submitted to the moderation team.');
+            : to_route('dashboard')->with('status', 'Report submitted. The post is hidden from your view pending review.');
     }
 }

@@ -1,8 +1,9 @@
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Link as InertiaLink, router, usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
-import { ChevronDown, History, LogOut, Menu, Search, Settings2, UserRound } from 'lucide-react';
+import { ChevronDown, History, LogOut, Menu, Search, Settings2, UserRound, X } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
@@ -26,18 +27,33 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const query = search.trim();
-        if (query.length > 0 && searchDestination) router.get(searchDestination, { search: query });
+        if (query.length > 0 && searchDestination) {
+            setSearchOpen(false);
+            router.get(searchDestination, { search: query });
+        }
+    };
+    const closeSearch = () => { setSearchOpen(false); searchButton.current?.focus(); };
+    const toggleSearch = () => {
+        if (searchOpen) { closeSearch(); return; }
+        setMenuOpen(false);
+        // Focus within the tap itself so mobile browsers can open their keyboard.
+        flushSync(() => setSearchOpen(true));
+        searchInput.current?.focus();
     };
     return <div className="pm-dash-header-controls">
         {onMenu && <button type="button" onClick={onMenu} className="pm-dash-mobile-menu" aria-label="Open dashboard navigation"><Menu size={23}/></button>}
         {searchDestination && <form className={`pm-site-member-search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submit}>
-            <button ref={searchButton} type="button" aria-label="Search PMwaypoint" aria-expanded={searchOpen} aria-controls="pm-member-search-input"
-                onClick={() => { setSearchOpen(value => !value); if (!searchOpen) requestAnimationFrame(() => searchInput.current?.focus()); }}><Search size={21} aria-hidden="true"/></button>
-            <input id="pm-member-search-input" ref={searchInput} aria-label="Search lessons, questions, people, or topics"
-                placeholder={learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}
-                value={search} maxLength={80} onChange={event => setSearch(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); searchButton.current?.focus(); } }}
-                tabIndex={searchOpen ? 0 : -1}/>
+            <button ref={searchButton} type="button" aria-label="Search PMwaypoint" aria-expanded={searchOpen} aria-controls="pm-member-search-panel"
+                onClick={toggleSearch}><Search size={21} aria-hidden="true"/></button>
+            <div id="pm-member-search-panel" className="pm-member-search-panel" hidden={!searchOpen}>
+                <div className="pm-member-search-mobile-title"><strong>Search PMwaypoint</strong><button type="button" aria-label="Close search" onClick={closeSearch}><X size={20} aria-hidden="true"/></button></div>
+                <input id="pm-member-search-input" ref={searchInput} aria-label="Search lessons, questions, people, or topics"
+                    placeholder={learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}
+                    value={search} maxLength={80} onChange={event => setSearch(event.target.value)}
+                    onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeSearch(); } }}
+                    tabIndex={searchOpen ? 0 : -1} type="search" enterKeyHint="search"/>
+                <button type="submit" className="pm-member-search-submit pm-button" disabled={!search.trim()}><Search size={18} aria-hidden="true"/> Search</button>
+            </div>
         </form>}
         <div className="pm-dash-header-right">
             <NotificationBell/>

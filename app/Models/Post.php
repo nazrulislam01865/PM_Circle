@@ -90,9 +90,24 @@ class Post extends Model
      * Following includes members the viewer follows and members who follow the viewer.
      * SQL subqueries use indexed member_follows columns without loading follow IDs.
      */
+    public function scopeNotReportedBy(Builder $query, ?int $viewerId): Builder
+    {
+        if (! $viewerId) return $query;
+        return $query->whereNotExists(fn ($report) => $report->selectRaw('1')->from('post_reports')
+            ->whereColumn('post_reports.post_id', 'posts.id')->whereNull('post_reports.comment_id')
+            ->where('post_reports.reporter_id', $viewerId)->where('post_reports.status', 'pending'));
+    }
+
+    public function scopeNotHiddenBy(Builder $query, ?int $viewerId): Builder
+    {
+        if (! $viewerId) return $query;
+        return $query->notReportedBy($viewerId)->whereNotExists(fn ($hidden) => $hidden->selectRaw('1')
+            ->from('post_hides')->whereColumn('post_hides.post_id', 'posts.id')->where('post_hides.user_id', $viewerId));
+    }
+
     public function scopeForFeed(Builder $query, string $tab = 'all', ?int $viewerId = null): Builder
     {
-        $query->where('posts.status', 'published')
+        $query->notReportedBy($viewerId)->where('posts.status', 'published')
             ->where(function (Builder $visible) use ($viewerId): void {
                 $visible->where('posts.visibility', 'public');
                 if ($viewerId) $visible->orWhere('posts.visibility', 'members');

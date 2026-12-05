@@ -33,8 +33,8 @@ export function PmpExamTakingView({ questions, responses, index, selected, secon
     return <>
         <div className="pm-exam-examhead"><div className="pm-exam-examhead-title"><strong>PMP® Exam Simulator</strong></div>
             <div className="pm-exam-examhead-right">{guideOpen ? <button className="btn secondary pm-exam-action" type="button" onClick={() => onGuide(false)}><X size={18}/>Close</button> : <>
-                <span><Clock3 size={20}/>Time Remaining: <b role="timer" aria-label="Time remaining" className={seconds < 60 ? 'is-urgent' : ''}>{time}</b></span>
-                <span>Question {index + 1} of {questions.length}</span><button type="button" aria-label="Mark current question for review" aria-pressed={selected.marked} onClick={onToggleMark}><Flag fill={selected.marked ? 'currentColor' : 'none'}/></button>
+                <span className="pm-exam-time-status"><Clock3 size={20}/>Time Remaining: <b role="timer" aria-label="Time remaining" className={seconds < 60 ? 'is-urgent' : ''}>{time}</b></span>
+                <span className="pm-exam-question-status">Question {index + 1} of {questions.length}</span><button className="pm-exam-mark-action" type="button" aria-label="Mark current question for review" aria-pressed={selected.marked} onClick={onToggleMark}><Flag fill={selected.marked ? 'currentColor' : 'none'}/></button>
                 <button className="pm-exam-guide-open" type="button" onClick={() => onGuide(true)}><Info size={18}/> Exam Tools Guide</button>
                 <button className="btn secondary pm-exam-action" type="button" onClick={onFinish}>{finishLabel}</button></>}</div></div>
         <div className="pm-exam-take-body">

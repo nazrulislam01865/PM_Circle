@@ -22,41 +22,79 @@ final class PostModerationController extends Controller
 {
     public function index(Request $request): Response
     {
-        $tab = $request->query('tab') === 'resolved' ? 'resolved' : 'pending';
+        $tab = $request->query('tab', 'pending');
+        if (! in_array($tab, ['pending', 'resolved', 'posts', 'comments', 'archived'], true)) $tab = 'pending';
+        $kind = $request->query('kind', 'all');
+        if (! in_array($kind, ['all', 'post', 'comment'], true)) $kind = 'all';
+        $perPage = (int) $request->query('per_page', 20);
+        if (! in_array($perPage, [10, 20, 50], true)) $perPage = 20;
+
+        $reports = null;
+        if (in_array($tab, ['pending', 'resolved', 'archived'], true)) {
+            $query = DB::table('post_reports as reports')
+                ->join('posts', 'posts.id', '=', 'reports.post_id')
+                ->leftJoin('comments', 'comments.id', '=', 'reports.comment_id')
+                ->leftJoin('users as reporters', 'reporters.id', '=', 'reports.reporter_id')
+                ->leftJoin('users as authors', 'authors.id', '=', DB::raw('COALESCE(comments.author_id, posts.author_id)'))
+                ->leftJoin('users as reviewers', 'reviewers.id', '=', 'reports.reviewed_by')
+                ->select('reports.id', 'reports.comment_id', 'reports.reason', 'reports.details', 'reports.status', 'reports.created_at', 'reports.decision_reason', 'reports.reviewed_at',
+                    'posts.id as post_id', 'posts.title', 'reporters.name as reporter_name', 'authors.name as author_name', 'reviewers.name as reviewer_name')
+                ->selectRaw('CASE WHEN reports.comment_id IS NULL THEN posts.body ELSE comments.body END AS post_body')
+                ->selectRaw('CASE WHEN reports.comment_id IS NULL THEN posts.deleted_at ELSE COALESCE(comments.deleted_at, posts.deleted_at) END AS removed_at')
+                ->selectRaw('CASE WHEN (reports.comment_id IS NULL AND posts.image_path IS NOT NULL) OR (reports.comment_id IS NOT NULL AND comments.media_path IS NOT NULL) THEN 1 ELSE 0 END AS has_image')
+                ->when($kind === 'post', fn ($q) => $q->whereNull('reports.comment_id'))
+                ->when($kind === 'comment', fn ($q) => $q->whereNotNull('reports.comment_id'));
+            if ($tab === 'archived') {
+                // A member's own deletion is not an administrator archive. A confirmed
+                // removal has both the report decision and the existing deletion audit.
+                $query->where('reports.status', 'deleted')
+                    ->where(fn ($q) => $q->where(fn ($post) => $post->whereNull('reports.comment_id')->whereNotNull('posts.deleted_at'))
+                        ->orWhere(fn ($comment) => $comment->whereNotNull('reports.comment_id')->whereNotNull('comments.deleted_at')))
+                    ->whereExists(fn ($audit) => $audit->selectRaw('1')->from('activity_audit_events as removal')
+                        ->whereRaw("removal.event = CASE WHEN reports.comment_id IS NULL THEN 'post_deleted' ELSE 'comment_deleted' END")
+                        ->whereRaw('removal.subject_id = COALESCE(reports.comment_id, reports.post_id)')
+                        ->whereRaw('removal.member_id = COALESCE(comments.author_id, posts.author_id)')
+                        ->where(fn ($actor) => $actor->whereColumn('removal.actor_id', 'reports.reviewed_by')
+                            ->orWhere(fn ($legacy) => $legacy->whereNull('reports.reviewed_by')->whereColumn('removal.actor_id', '!=', 'removal.member_id'))))
+                    ->where('reports.id', '=', function ($first) {
+                        $first->from('post_reports as same')->selectRaw('MIN(same.id)')->where('same.status', 'deleted')
+                            ->whereColumn('same.post_id', 'reports.post_id')
+                            ->where(fn ($target) => $target->whereColumn('same.comment_id', 'reports.comment_id')
+                                ->orWhere(fn ($post) => $post->whereNull('same.comment_id')->whereNull('reports.comment_id')));
+                    })
+                    ->orderByDesc('reports.reviewed_at');
+            } else {
+                $query->when($tab === 'pending', fn ($q) => $q->where('reports.status', 'pending'), fn ($q) => $q->where('reports.status', '!=', 'pending'))
+                    ->orderByDesc($tab === 'pending' ? 'reports.created_at' : 'reports.reviewed_at');
+            }
+            $reports = $query->orderByDesc('reports.id')->paginate($perPage)->withQueryString();
+        }
+
         return Inertia::render('admin/PostModeration', [
             'reportTab' => $tab,
-            'pendingComments' => Comment::query()->where('check_status', 'pending_review')
+            'kind' => $kind,
+            'perPage' => $perPage,
+            'pendingComments' => $tab === 'comments' ? Comment::query()->where('check_status', 'pending_review')
                 ->with('author:id,name')->select(['id', 'post_id', 'author_id', 'body',
-                    'media_path', 'check_reason', 'created_at'])->latest('id')->limit(30)->get()
-                ->map(fn (Comment $comment) => [
+                    'media_path', 'check_reason', 'created_at'])->latest('id')->paginate($perPage)->withQueryString()
+                ->through(fn (Comment $comment) => [
                     'id' => $comment->id, 'post_id' => $comment->post_id,
                     'author_name' => $comment->author?->name ?? 'Member',
                     'body' => $comment->body, 'reason' => $comment->check_reason,
                     'has_image' => (bool) $comment->media_path,
                     'created_at' => $comment->created_at,
-                ]),
-            'pendingPosts' => Post::query()->where('status', 'pending_review')
+                ]) : null,
+            'pendingPosts' => $tab === 'posts' ? Post::query()->where('status', 'pending_review')
                 ->with('author:id,name')
                 ->select(['id', 'author_id', 'body', 'image_path', 'topic', 'visibility', 'created_at'])
-                ->latest('id')->limit(30)->get()
-                ->map(fn (Post $post) => [
+                ->latest('id')->paginate($perPage)->withQueryString()
+                ->through(fn (Post $post) => [
                     'id' => $post->id, 'body' => $post->body, 'topic' => $post->topic,
                     'visibility' => $post->visibility, 'created_at' => $post->created_at,
                     'author' => $post->author ? ['name' => $post->author->name] : null,
                     'has_image' => (bool) $post->getRawOriginal('image_path'),
-                ]),
-            'reports' => DB::table('post_reports as reports')
-                ->join('posts', 'posts.id', '=', 'reports.post_id')
-                ->leftJoin('comments', 'comments.id', '=', 'reports.comment_id')
-                ->join('users as reporters', 'reporters.id', '=', 'reports.reporter_id')
-                ->leftJoin('users as authors', 'authors.id', '=', DB::raw('COALESCE(comments.author_id, posts.author_id)'))
-                ->select('reports.id', 'reports.comment_id', 'reports.reason', 'reports.details', 'reports.status', 'reports.created_at', 'reports.decision_reason',
-                    'posts.id as post_id', 'posts.title', 'reporters.name as reporter_name', 'authors.name as author_name')
-                ->selectRaw('CASE WHEN reports.comment_id IS NULL THEN posts.body ELSE comments.body END AS post_body')
-                ->selectRaw('CASE WHEN reports.comment_id IS NULL THEN posts.deleted_at ELSE COALESCE(posts.deleted_at, comments.deleted_at) END AS removed_at')
-                ->selectRaw('CASE WHEN (reports.comment_id IS NULL AND posts.image_path IS NOT NULL) OR (reports.comment_id IS NOT NULL AND comments.media_path IS NOT NULL) THEN 1 ELSE 0 END AS has_image')
-                ->when($tab === 'pending', fn ($q) => $q->where('reports.status', 'pending'), fn ($q) => $q->where('reports.status', '!=', 'pending'))
-                ->orderByDesc('reports.created_at')->orderByDesc('reports.id')->paginate(20)->withQueryString(),
+                ]) : null,
+            'reports' => $reports,
         ]);
     }
 
@@ -70,7 +108,9 @@ final class PostModerationController extends Controller
             abort_unless($locked->status === 'pending_review', 409);
             if ($data['decision'] === 'approve') $media->approve($locked);
             $locked->forceFill([
-                'status' => $data['decision'] === 'approve' ? 'published' : 'rejected',
+                'status' => $data['decision'] === 'approve'
+                    ? 'published'
+                    : 'rejected',
                 'published_at' => $data['decision'] === 'approve' ? now() : null,
             ])->save();
             // A human-confirmed rejection of flagged content is a confirmed violation.
@@ -109,7 +149,9 @@ final class PostModerationController extends Controller
             $locked = EngagementStats::lockComment($comment);
             abort_if($locked->trashed(), 404);
             abort_unless($locked->check_status === 'pending_review', 404);
-            $locked->check_status = $data['decision'] === 'approve' ? 'approved' : 'restricted';
+            $locked->check_status = $data['decision'] === 'approve'
+                ? 'approved'
+                : 'restricted';
             $locked->checked_at = now();
             $locked->check_reason = $data['decision'] === 'approve' ? null
                 : ($locked->check_reason ?: 'Restricted after administrator review.');
@@ -167,7 +209,7 @@ final class PostModerationController extends Controller
 
     public function update(Request $request, int $report): RedirectResponse
     {
-        $data = $request->validate(['decision' => ['required', Rule::in(['keep', 'delete'])], 'decision_reason' => ['required', 'string', 'min:3', 'max:1000']]);
+        $data = $request->validate(['decision' => ['required', Rule::in(['approve_report', 'dismiss_report', 'approve', 'reject', 'keep', 'delete'])], 'decision_reason' => ['required', 'string', 'min:3', 'max:1000']]);
         $target = DB::table('post_reports')->where('id', $report)->first();
         abort_unless($target, 404);
         DB::transaction(function () use ($request, $data, $target): void {
@@ -175,15 +217,16 @@ final class PostModerationController extends Controller
             $comment = $target->comment_id ? Comment::withTrashed()->findOrFail($target->comment_id) : null;
             if ($comment) EngagementStats::lockMember($comment->author_id);
             $post = Post::withTrashed()->whereKey($target->post_id)->lockForUpdate()->firstOrFail();
-            if ($comment) $comment = Comment::withTrashed()->whereKey($comment->id)->lockForUpdate()->firstOrFail();
+            if ($comment) $comment = EngagementStats::lockComment($comment);
             $row = DB::table('post_reports')->where('id', $target->id)->lockForUpdate()->first();
             abort_unless($row, 404);
             if ($row->status !== 'pending') return;
             $content = $comment ?? $post;
-            if ($data['decision'] === 'keep' && ($content->trashed() || $post->trashed())) {
+            // Explicit report actions avoid reversing the meaning of legacy content actions.
+            $removed = in_array($data['decision'], ['approve_report', 'reject', 'delete'], true);
+            if (! $removed && ($content->trashed() || $post->trashed())) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['decision' => 'This content has already been removed. Record the removal decision instead.']);
             }
-            $removed = $data['decision'] === 'delete';
             if ($removed && ! $content->trashed()) {
                 app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($content, (int) $request->user()->id);
             }
@@ -195,6 +238,7 @@ final class PostModerationController extends Controller
                 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'updated_at' => now()]);
             $kind = $comment ? 'comment' : 'post';
             foreach ($pending as $item) {
+                if ($item->reporter_id === null) continue;
                 app(\App\Domain\Notifications\ActivityNotifier::class)->forReportDecision((int) $item->reporter_id, (int) $item->id, $kind, $removed, $reason);
             }
         }, 3);

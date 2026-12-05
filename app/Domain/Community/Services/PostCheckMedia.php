@@ -21,7 +21,8 @@ final class PostCheckMedia
         }
         $disk = 'local';
         $folder = 'post-check-images';
-        if (str_starts_with($url, '/post-media/')) {
+        if (str_starts_with($url, '/post-media/')
+            || preg_match('~\A/?(?:storage/)?post-images/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)\z~iD', $url)) {
             $disk = 'public';
             $folder = 'post-images';
         } elseif (str_starts_with($url, '/posts/'.$post->id.'/media/')) {

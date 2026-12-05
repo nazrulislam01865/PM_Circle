@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Community;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Community\ReportContentRequest;
 use App\Domain\Identity\Services\MemberProfileAccess;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Domain\Community\Actions\ReactToPost;
@@ -32,10 +33,7 @@ class PostInteractionController extends Controller
         abort_unless(! $post->trashed() && $post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request?->user()?->onboarding_step >= 3
                 && $request?->user()?->status === 'active' && ! $request?->user()?->is_admin
                 && $request?->user()?->hasVerifiedEmail())), 404);
-        if ($request?->user() && DB::table('post_hides')->where('post_id', $post->id)
-            ->where('user_id', $request->user()->id)->exists()) {
-            abort(404);
-        }
+        if ($request?->user()) abort_unless(Post::query()->whereKey($post->id)->notHiddenBy($request->user()->id)->exists(), 404);
     }
 
     private function ensureWritesOpen(): void
@@ -52,10 +50,10 @@ class PostInteractionController extends Controller
     {
         $this->ensurePublic($post, $request);
         $sort = $request->query('sort') === 'newest' ? 'newest' : 'relevant';
-        $query = $post->comments()->threadRoots()
+        $query = $post->comments()->threadRoots()->notReportedBy($request->user()?->id)
             ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,avatar_path,visibility,field_visibility'])
             ->withEngagement(true)
-            ->with(['replies' => fn ($replies) => $replies->visible()->orderBy('created_at')->orderBy('id')->limit(2)
+            ->with(['replies' => fn ($replies) => $replies->visible()->notReportedBy($request->user()?->id)->orderBy('created_at')->orderBy('id')->limit(2)
                 ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,avatar_path,visibility,field_visibility'])->withEngagement()]);
         if ($sort === 'relevant') {
             $query->orderByDesc('likes_count');
@@ -108,7 +106,7 @@ class PostInteractionController extends Controller
     {
         $this->ensurePublic($post, $request);
         abort_unless($comment->post_id === $post->id && ! $comment->trashed()
-            && $comment->isVisible()
+            && $comment->isVisible() && Comment::query()->whereKey($comment->id)->notReportedBy($request->user()?->id)->exists()
             && preg_match('/\A[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|gif)\z/iD', $filename)
             && $comment->media_path === 'comment-media/'.$filename, 404);
         return app(CommunityImageVariants::class)->response(
@@ -151,7 +149,7 @@ class PostInteractionController extends Controller
                 $policy->assertCanContribute($user->id);
                 if ($parentId !== null) {
                     abort_unless(Comment::query()->whereKey($parentId)->where('post_id', $post->id)
-                        ->threadRoots()->exists(), 422, 'The comment is unavailable for replies.');
+                        ->threadRoots()->notReportedBy($user->id)->exists(), 422, 'The comment is unavailable for replies.');
                 }
                 // Store only after replay detection. Reuse staged media if a deadlock retries the transaction.
                 if ($path === null && isset($data['media'])) {
@@ -196,23 +194,36 @@ class PostInteractionController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
-    public function reportComment(Request $request, Post $post, Comment $comment): JsonResponse
+    public function reportComment(ReportContentRequest $request, Post $post, Comment $comment): JsonResponse
     {
-        $this->ensurePublic($post, $request);
-        abort_unless($comment->post_id === $post->id && $comment->isVisible(), 404);
+        abort_unless($comment->post_id === $post->id, 404);
         abort_if($comment->author_id === $request->user()->id, 403);
-        $data = $request->validate(['reason' => ['required', Rule::in(['spam', 'harassment', 'hate', 'privacy', 'other'])], 'details' => ['nullable', 'string', 'max:1000']]);
-        DB::transaction(function () use ($request, $post, $comment, $data): void {
+        $data = $request->validated();
+        $result = DB::transaction(function () use ($request, $post, $comment, $data): array {
+            // Serialize report submission against moderation; do not alter global engagement.
+            EngagementStats::lockMember($comment->author_id);
             EngagementStats::lockAccessiblePost($post->id, $request->user());
-            $locked = Comment::query()->whereKey($comment->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->isVisible(), 404);
-            DB::table('post_reports')->insertOrIgnore([
+            $locked = EngagementStats::lockComment($comment);
+            abort_unless(! $locked->trashed() && $locked->isVisible(), 404);
+            $inserted = DB::table('post_reports')->insertOrIgnore([
                 'post_id' => $post->id, 'comment_id' => $locked->id, 'reporter_id' => $request->user()->id,
                 'reason' => $data['reason'], 'details' => $data['details'] ?? null, 'status' => 'pending',
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+            if (! $inserted) {
+                abort_unless(DB::table('post_reports')->where('comment_id', $locked->id)
+                    ->where('reporter_id', $request->user()->id)->where('status', 'pending')->exists(),
+                    409, 'You have already reported this comment and a decision was recorded.');
+            }
+            $count = EngagementStats::readsEnabled() ? DB::table('post_engagement_stats')->where('post_id', $post->id)->value('comments_count') : null;
+            $rootId = $locked->parent_id ?? $locked->id;
+            $replies = EngagementStats::commentReadsEnabled() ? DB::table('comment_engagement_stats')->where('comment_id', $rootId)->value('replies_count') : null;
+            return ['reported' => true, 'hidden' => true,
+                'post_comments_count' => (int) ($count ?? Comment::query()->where('post_id', $post->id)->visible()->count()),
+                'root_replies_count' => (int) ($replies ?? Comment::query()->where('post_id', $post->id)->where('parent_id', $rootId)->visible()->count()),
+                'thread_retained' => false];
         }, 3);
-        return response()->json(['reported' => true], 201);
+        return response()->json($result, 201);
     }
 
     public function destroyComment(Request $request, Post $post, Comment $comment): JsonResponse
@@ -373,7 +384,7 @@ class PostInteractionController extends Controller
     {
         $this->ensurePublic($post, $request);
         abort_unless($comment->post_id === $post->id && $comment->parent_id === null
-            && Comment::query()->whereKey($comment->id)->threadRoots()->exists(), 404);
+            && Comment::query()->whereKey($comment->id)->threadRoots()->notReportedBy($request->user()?->id)->exists(), 404);
         $data = $request->validate(['after' => ['nullable', 'integer', 'min:1']]);
         $after = null;
         if (isset($data['after'])) {
@@ -381,7 +392,7 @@ class PostInteractionController extends Controller
             abort_unless($after, 422, 'Invalid reply cursor.');
         }
 
-        $query = $comment->replies()->visible()->with([
+        $query = $comment->replies()->visible()->notReportedBy($request->user()?->id)->with([
             'author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,avatar_path,visibility,field_visibility',
         ])->withEngagement();
         if ($after) {

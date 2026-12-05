@@ -78,6 +78,9 @@ export function ProfileSectionJump<T extends string>({ sections, targetPrefix, l
             {sections.map(item => <button key={item.id} type="button" className="pm-profile-section-jump-button"
                 aria-current={active === item.id ? 'location' : undefined} onClick={() => jump(item.id)}>{item.label}</button>)}
         </nav>
+        <label className="pm-profile-mobile-jump"><span>Jump to section</span><select className="pm-input" value={active ?? ''} onChange={event => { const item = sections.find(section => section.id === event.target.value); if (item) jump(item.id); }}>
+            {sections.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select></label>
         {completion !== undefined && <div className="pm-compact-progress">
             <span>{completionLabel}</span><progress aria-label={completionLabel} max={completionMax} value={score}/><strong>{completionMax === 100 ? `${score}%` : `${score}/${completionMax}`}</strong>
         </div>}

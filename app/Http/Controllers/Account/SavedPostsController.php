@@ -15,7 +15,7 @@ final class SavedPostsController extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        $posts = Post::query()->where('status', 'published')->where('visibility', 'public')
+        $posts = Post::query()->notReportedBy($request->user()->id)->where('status', 'published')->where('visibility', 'public')
                 ->whereHas('saves', fn ($query) => $query->where('user_id', $request->user()->id))
                 ->whereNotExists(fn ($hidden) => $hidden->selectRaw('1')->from('post_hides')
                     ->whereColumn('post_hides.post_id', 'posts.id')->where('post_hides.user_id', $request->user()->id))

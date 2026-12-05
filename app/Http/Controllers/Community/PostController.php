@@ -92,10 +92,7 @@ class PostController extends Controller
         abort_unless($post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request->user()?->onboarding_step >= 3
             && $request->user()?->status === 'active' && ! $request->user()?->is_admin
             && $request->user()?->hasVerifiedEmail())), 404);
-        if ($request->user() && \Illuminate\Support\Facades\DB::table('post_hides')
-            ->where('post_id', $post->id)->where('user_id', $request->user()->id)->exists()) {
-            abort(404);
-        }
+        if ($request->user()) abort_unless(Post::query()->whereKey($post->id)->notHiddenBy($request->user()->id)->exists(), 404);
         $post->load([
             'author:id,name,status,is_admin,email_verified_at',
             'author.profile:id,user_id,role,avatar_path,visibility,field_visibility'
@@ -128,10 +125,10 @@ class PostController extends Controller
         PostReactionSummary::attach(collect([$post]));
 
         $commentQuery = $post->comments()
-            ->threadRoots()
+            ->threadRoots()->notReportedBy($request->user()?->id)
             ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,role,avatar_path,visibility,field_visibility'])
             ->withEngagement(true)
-            ->with(['replies' => fn ($query) => $query->visible()->orderBy('created_at')->orderBy('id')->limit(2)
+            ->with(['replies' => fn ($query) => $query->visible()->notReportedBy($request->user()?->id)->orderBy('created_at')->orderBy('id')->limit(2)
                 ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,role,avatar_path,visibility,field_visibility'])->withEngagement()])
             ;
         $commentSort = $request->query('sort') === 'newest' ? 'newest' : 'relevant';
@@ -184,7 +181,7 @@ class PostController extends Controller
             'viewerLikedCommentIds' => $viewerCommentReactions->filter(fn ($type) => $type === 'like')->keys()->values(),
             'viewerCommentReactions' => $viewerCommentReactions,
             'showDemoContent' => app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled'),
-            'relatedPosts' => Post::query()
+            'relatedPosts' => Post::query()->notReportedBy($request->user()?->id)
                 ->where('status', 'published')
                 ->where('visibility', 'public')
                 ->where('id', '!=', $post->id)
@@ -231,6 +228,7 @@ class PostController extends Controller
             && $post->visibility === 'members'
             && $post->image_path === '/posts/'.$post->id.'/media/'.$filename
             && preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $filename), 404);
+        if ($request->user()) abort_unless(Post::query()->whereKey($post->id)->notReportedBy($request->user()->id)->exists(), 404);
         return app(CommunityImageVariants::class)->response(
             'local', 'post-images-private/'.$filename, $request->integer('size'), false,
         );
@@ -239,8 +237,13 @@ class PostController extends Controller
     public function media(Request $request, string $filename): BinaryFileResponse
     {
         abort_unless(preg_match('/\A[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $filename), 404);
+        // All community post images use this endpoint, including legacy stored URLs.
+        abort_unless(Post::query()->notReportedBy($request->user()?->id)->where('status', 'published')->where('visibility', 'public')
+            ->whereIn('image_path', ['/post-media/'.$filename, '/storage/post-images/'.$filename,
+                'storage/post-images/'.$filename, '/post-images/'.$filename, 'post-images/'.$filename])->exists(), 404);
+        // A previously published attachment may be reported later; do not cache it publicly.
         return app(CommunityImageVariants::class)->response(
-            'public', 'post-images/'.$filename, $request->integer('size'), true,
+            'public', 'post-images/'.$filename, $request->integer('size'), false,
         );
     }
 

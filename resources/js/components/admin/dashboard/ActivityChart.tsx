@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { useMemo, useState } from 'react';
 import type { DashboardSeriesPoint } from '@/types/admin-dashboard';
 import { DashboardCard } from './DashboardCard';
@@ -23,8 +24,8 @@ export function ActivityChart({ series, timezone }: { series: DashboardSeriesPoi
 
     return <DashboardCard title="Platform activity" subtitle={`Recorded platform events · ${timezone} dates`} className="pm-admin-overview-chart-card" action={
         <div className="pm-admin-overview-segment" aria-label="Platform chart series">
-            <button type="button" className={mode === 'activity' ? 'is-active' : ''} aria-pressed={mode === 'activity'} onClick={() => { setMode('activity'); setSelectedDate(null); }}>Activity</button>
-            <button type="button" className={mode === 'members' ? 'is-active' : ''} aria-pressed={mode === 'members'} onClick={() => { setMode('members'); setSelectedDate(null); }}>Members</button>
+            <button type="button" className={mode === 'activity' ? 'is-active' : ''} aria-pressed={mode === 'activity'} onClick={() => { setMode('activity'); setSelectedDate(null); }}><AdminTabLabel icon="activity">Activity</AdminTabLabel></button>
+            <button type="button" className={mode === 'members' ? 'is-active' : ''} aria-pressed={mode === 'members'} onClick={() => { setMode('members'); setSelectedDate(null); }}><AdminTabLabel icon="members">Members</AdminTabLabel></button>
         </div>}>
         {series.length === 0 ? <p className="pm-admin-overview-empty">No activity data is available.</p> : <>
             <div className="pm-admin-overview-chart-detail" aria-live="polite">{selected ? `${prettyDate(selected.date)} · ${fmt(selected[mode])} ${mode === 'members' ? 'new members' : 'activities'}` : ''}</div>

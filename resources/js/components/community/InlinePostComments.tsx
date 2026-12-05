@@ -130,6 +130,7 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
 
     return <section className="pm-inline-comments" aria-label="Comments on this post" id={`inline-comments-${postId}`}>
         <div className="pm-inline-comments-head"><strong>Comments</strong><button type="button" className="pm-inline-close" onClick={onClose} aria-label="Close comments">Close</button></div>
+        {!canInteract && <button type="button" className="pm-button pm-comment-guest-action" onClick={() => onJoin('comment on a post')}>Join the conversation</button>}
         <CommentComposer postId={postId} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
             canInteract={canInteract} onJoin={onJoin} onCreated={saved => { setComments(previous => [saved, ...previous.filter(item => item.id !== saved.id)]); onPosted(saved.post_comments_count ?? undefined); }}/>
         <div className="pm-inline-comments-sort-row"><label className="pm-inline-sort-control" htmlFor={`comment-sort-${postId}`}>

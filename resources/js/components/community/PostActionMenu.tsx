@@ -1,5 +1,5 @@
 import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
-import { reportSubmitted } from './ContentActionMenu';
+import { reportReasons, reportSubmitted } from './ContentActionMenu';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { router } from '@inertiajs/react';
 import type { PostSecondaryActions } from './usePostSecondaryActions';
@@ -9,14 +9,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { PostComposerDialog } from '@/components/community/PostComposerDialog';
 import type { EditablePost } from '@/components/community/PostComposerDialog';
-
-const reasons = [
-    { value: 'spam', label: 'Spam or scam' },
-    { value: 'harassment', label: 'Harassment or bullying' },
-    { value: 'hate', label: 'Hate speech' },
-    { value: 'privacy', label: 'Sharing private information' },
-    { value: 'other', label: 'Other' },
-] as const;
 
 type Props = {
     post: EditablePost;
@@ -40,7 +32,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
     const [reportOpen, setReportOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
-    const [reason, setReason] = useState<string>('spam');
+    const [reason, setReason] = useState<string>('');
     const [details, setDetails] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -103,7 +95,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
                         });
                     })}><EyeOff size={17}/>{hidden ? 'Unhide post' : 'Hide post'}</DropdownMenuItem>
                     <DropdownMenuSeparator className="pm-post-menu-separator" />
-                    <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => checkAccess('report a post', () => { setError(''); setReportOpen(true); })}><Flag size={17}/>Report post</DropdownMenuItem>
+                    <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => checkAccess('report a post', () => { setError(''); setReason(''); setDetails(''); setReportOpen(true); })}><Flag size={17}/>Report post</DropdownMenuItem>
                 </>}
                 </>}
             </DropdownMenuContent>
@@ -113,14 +105,14 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
         {editOpen && <PostComposerDialog open={editOpen} onClose={() => setEditOpen(false)} editPost={post} onUpdated={onUpdated}/>}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}><DialogContent className="pm-post-report-dialog" aria-describedby="pm-report-description">
             <DialogTitle className="pm-post-report-title">Report post</DialogTitle>
-            <form onSubmit={event => { event.preventDefault(); void action('report', 'POST', { reason, details }).then(result => { if (result) { setReportOpen(false); setDetails(''); reportSubmitted(); if (hidden) return; else if (onHiddenChange) onHiddenChange(true); else onRemoved?.(); } }); }}>
+            <form onSubmit={event => { event.preventDefault(); void action('report', 'POST', { reason, details }).then(result => { if (result) { setReportOpen(false); setDetails(''); reportSubmitted(); if (onRemoved) onRemoved(); else router.reload(); } }); }}>
                 <div className="pm-post-report-content"><h3>Why are you reporting this post?</h3><p id="pm-report-description">Post by {authorName}</p>
-                    <div className="pm-post-report-reasons" role="radiogroup" aria-label="Report reason">{reasons.map(item => <label className="pm-post-report-choice" key={item.value}><input type="radio" name={`reason-${post.id}`} value={item.value} checked={reason === item.value} onChange={() => setReason(item.value)}/>{item.label}</label>)}</div>
-                    <label className="pm-post-report-detail-label" htmlFor={`pm-report-details-${post.id}`}>Additional details (optional)</label>
-                    <textarea id={`pm-report-details-${post.id}`} className="pm-post-report-detail" placeholder="Add any context that may help us review this report" maxLength={1000} value={details} onChange={event => setDetails(event.target.value)}/>
+                    <div className="pm-post-report-reasons" role="radiogroup" aria-label="Report reason">{reportReasons.map(([value, label]) => <label className="pm-post-report-choice" key={value}><input type="radio" name={`reason-${post.id}`} value={value} checked={reason === value} onChange={() => setReason(value)} required/>{label}</label>)}</div>
+                    <label className="pm-post-report-detail-label" htmlFor={`pm-report-details-${post.id}`}>{reason === 'other' ? 'Details (required)' : 'Additional details (optional)'}</label>
+                    <textarea id={`pm-report-details-${post.id}`} className="pm-post-report-detail" placeholder="Add any context that may help us review this report" maxLength={1000} required={reason === 'other'} value={details} onChange={event => setDetails(event.target.value)}/>
                     {error && <p className="pm-post-action-error" role="alert">{error}</p>}
                 </div>
-                <div className="pm-post-report-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={() => setReportOpen(false)}>Cancel</button><button type="submit" className="pm-button" disabled={busy}>{busy ? 'Submitting…' : 'Submit report'}</button></div>
+                <div className="pm-post-report-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={() => setReportOpen(false)}>Cancel</button><button type="submit" className="pm-button" disabled={busy || !reason || (reason === 'other' && !details.trim())}>{busy ? 'Submitting…' : 'Submit report'}</button></div>
             </form>
         </DialogContent></Dialog>
         <DeleteContentDialog open={deleteOpen} kind="post" endpoint={`/posts/${post.id}`} onClose={() => setDeleteOpen(false)} onDeleted={() => { if (onRemoved) onRemoved(); else router.reload(); }}/>

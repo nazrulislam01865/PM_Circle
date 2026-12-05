@@ -20,7 +20,10 @@ final class FeedTabAvailability
         $visible = static fn ($query) => $query
             ->where('posts.status', 'published')
             ->whereNull('posts.deleted_at')
-            ->whereIn('posts.visibility', ['public', 'members']);
+            ->whereIn('posts.visibility', ['public', 'members'])
+            ->whereNotExists(fn ($report) => $report->selectRaw('1')->from('post_reports')
+                ->whereColumn('post_reports.post_id', 'posts.id')->whereNull('post_reports.comment_id')
+                ->where('post_reports.reporter_id', $viewer->id)->where('post_reports.status', 'pending'));
 
         $saved = DB::table('post_saves as saves')
             ->join('posts', 'posts.id', '=', 'saves.post_id')

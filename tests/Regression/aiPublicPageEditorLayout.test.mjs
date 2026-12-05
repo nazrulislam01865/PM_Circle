@@ -7,7 +7,8 @@ const css = read('resources/css/pm-admin.css');
 
 test('both AI page editors opt into the existing admin tab design and keep link navigation', () => {
     assert.match(editor, /isEditorialPage = \(page: Page\) => page === 'explore-ai' \|\| page === 'ai-resume-assistant'/);
-    assert.match(editor, /editorial \? 'pm-course-content-tabs pm-public-page-tabs' : 'pm-event-editor-actions'/);
+    assert.match(editor, /<nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Page sections"/);
+    assert.match(editor, /<AdminTabLabel icon=\{key\}>\{label\}<\/AdminTabLabel>/);
     assert.match(editor, /aria-current=\{props.section === key \? 'page' : undefined\}/);
     assert.match(css, /\.pm-course-content-tabs :is\(button,\.pm-public-page-tab\)\.is-active\{border-bottom-color:var\(--blue\)/);
     assert.match(css, /\.pm-public-page-tabs > \.pm-public-page-tab:focus-visible/);

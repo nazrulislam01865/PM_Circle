@@ -124,7 +124,7 @@ final class EngagementStats
         $post = self::lockPost($postId);
         abort_unless(! $post->trashed() && $post->status === 'published' && ($post->visibility === 'public' ||
             ($post->visibility === 'members' && $viewer->onboarding_step >= 3 && $viewer->status === 'active' && ! $viewer->is_admin && $viewer->hasVerifiedEmail())), 404);
-        abort_if(DB::table('post_hides')->where('post_id', $postId)->where('user_id', $viewer->id)->exists(), 404);
+        abort_unless(Post::query()->whereKey($postId)->notHiddenBy($viewer->id)->exists(), 404);
         return $post;
     }
 

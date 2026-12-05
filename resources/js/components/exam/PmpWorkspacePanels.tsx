@@ -391,27 +391,27 @@ export function PmpHistory({ attempts, initialNextCursor, onStart, starting, can
             <PMDropdown id="pmp-history-status" aria-label="Exam status" required value={status} onValueChange={setStatus} placeholder="Exam status" options={[{value:'all',label:'All statuses'},{value:'completed',label:'Completed'},{value:'in_progress',label:'In progress'},{value:'expired',label:'Expired'}]}/>
             <PMDropdown id="pmp-history-period" aria-label="Exam date range" required value={period} onValueChange={setPeriod} placeholder="Date range" options={[{value:'all',label:'Date range'},{value:'7',label:'Last 7 days'},{value:'30',label:'Last 30 days'},{value:'90',label:'Last 90 days'}]}/>
         </div>
-        <div className="pm-pmp-table-scroll"><table className="pm-pmp-history-table" aria-label="Exam history"><thead><tr>
-            <th scope="col">Exam</th><th scope="col">Date</th><th scope="col">Started</th><th scope="col">Finished</th><th scope="col">Time allowed</th><th scope="col">Time used</th><th scope="col">Time left</th><th scope="col">Score</th><th scope="col">Status</th><th scope="col">Action</th>
-        </tr></thead><tbody>{rows.map(attempt => {
+        <div className="pm-pmp-table-scroll"><table className="pm-pmp-history-table" role="table" aria-label="Exam history"><thead role="rowgroup"><tr role="row">
+            <th role="columnheader" scope="col">Exam</th><th role="columnheader" scope="col">Date</th><th role="columnheader" scope="col">Started</th><th role="columnheader" scope="col">Finished</th><th role="columnheader" scope="col">Time allowed</th><th role="columnheader" scope="col">Time used</th><th role="columnheader" scope="col">Time left</th><th role="columnheader" scope="col">Score</th><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Action</th>
+        </tr></thead><tbody role="rowgroup">{rows.map(attempt => {
             const active = isResumable(attempt);
             const expired = attempt.status === 'in_progress' && !active;
             const end = Math.min(storageDate(attempt.expires_at).getTime(),
                 attempt.finished_at ? storageDate(attempt.finished_at).getTime() : now);
             const duration = minutesBetween(attempt.started_at, attempt.expires_at);
             const elapsed = Math.min(duration, Math.max(0, Math.round((end - storageDate(attempt.started_at).getTime()) / 60000)));
-            return <Fragment key={attempt.id}><tr className={expanded === attempt.id ? 'is-expanded' : undefined}>
-                <td><button className="pm-pmp-row-expand" type="button" aria-expanded={expanded === attempt.id}
+            return <Fragment key={attempt.id}><tr role="row" className={expanded === attempt.id ? 'is-expanded' : undefined}>
+                <td role="cell"><button className="pm-pmp-row-expand" type="button" aria-expanded={expanded === attempt.id}
                     onClick={() => setExpanded(old => old === attempt.id ? null : attempt.id)}>
                     <ChevronDown size={16} className={expanded === attempt.id ? 'is-open' : undefined}/>
                     {attempt.mode === 'full' || (!attempt.mode && attempt.total_questions === fullQuestionCount) ? 'Full Mock' : 'Practice'} #{attempt.id}</button></td>
-                <td>{dateLabel(attempt.started_at, true)}</td><td>{timeLabel(attempt.started_at)}</td><td>{timeLabel(attempt.finished_at)}</td>
-                <td>{readableDuration(duration)}</td><td>{readableDuration(elapsed)}</td><td>{readableDuration(Math.max(0, duration - elapsed))}</td>
-                <td><strong>{attempt.status === 'completed' ? `${valuePercent(attempt)}%` : '—'}</strong></td>
-                <td><span className={`pm-pmp-status ${expired ? 'is-expired' : active ? 'is-progress' : 'is-completed'}`}>{expired ? 'Expired' : active ? 'In progress' : 'Completed'}</span></td>
-                <td><Link className="pm-pmp-primary pm-pmp-history-action" href={active ? `/exams/pmp/attempts/${attempt.id}` : expired ? examResult(attempt.id) : examReview(attempt.id)}>
+                <td role="cell" data-label="Date">{dateLabel(attempt.started_at, true)}</td><td role="cell" data-label="Started">{timeLabel(attempt.started_at)}</td><td role="cell" data-label="Finished">{timeLabel(attempt.finished_at)}</td>
+                <td role="cell" data-label="Time allowed">{readableDuration(duration)}</td><td role="cell" data-label="Time used">{readableDuration(elapsed)}</td><td role="cell" data-label="Time left">{readableDuration(Math.max(0, duration - elapsed))}</td>
+                <td role="cell" data-label="Score"><strong>{attempt.status === 'completed' ? `${valuePercent(attempt)}%` : '—'}</strong></td>
+                <td role="cell" data-label="Status"><span className={`pm-pmp-status ${expired ? 'is-expired' : active ? 'is-progress' : 'is-completed'}`}>{expired ? 'Expired' : active ? 'In progress' : 'Completed'}</span></td>
+                <td role="cell" data-label="Action"><Link className="pm-pmp-primary pm-pmp-history-action" href={active ? `/exams/pmp/attempts/${attempt.id}` : expired ? examResult(attempt.id) : examReview(attempt.id)}>
                     {active ? 'Resume' : expired ? 'View result' : 'Review'}</Link></td>
-            </tr>{expanded === attempt.id && <tr className="pm-pmp-details-row"><td colSpan={10}>
+            </tr>{expanded === attempt.id && <tr role="row" className="pm-pmp-details-row"><td role="cell" colSpan={10}>
                 <div className="pm-pmp-history-details" aria-label="Expanded attempt summary">
                     <div><IconTile><Check/></IconTile><span>Answered <strong>{attempt.answered_count} of {attempt.total_questions}</strong></span></div>
                     <div><IconTile><CircleHelp/></IconTile><span>Unanswered <strong>{Math.max(0, attempt.total_questions - attempt.answered_count)}</strong></span></div>

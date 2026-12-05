@@ -219,3 +219,6 @@
 
 /* Approved course-detail navigation shared by member and public views. */
 @import './pm-workspace-tabs.css';
+
+/* Shared mobile card actions and compact discussion/exam layouts. */
+@import './pm-mobile-card-actions.css';

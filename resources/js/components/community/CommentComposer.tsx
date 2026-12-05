@@ -144,7 +144,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
         } finally { sending.current = false; setBusy(false); }
     };
 
-    return <form data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}`} onSubmit={event => { void submit(event); }} aria-label={isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment'}>
+    return <form data-interactive={canInteract} data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}`} onSubmit={event => { void submit(event); }} aria-label={isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment'}>
         <Avatar name={avatarName} src={avatarSrc} size={compact ? 32 : 38} />
         <div className="pm-comment-compose-field">
             {isReply && <div className="pm-comment-reply-context"><span>Reply to {replyToName ?? 'comment'}</span><button type="button" onClick={onCancel} aria-label="Cancel reply"><X size={15}/></button></div>}

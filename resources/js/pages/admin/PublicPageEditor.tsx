@@ -1,3 +1,4 @@
+import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { useState } from 'react';
@@ -93,10 +94,9 @@ function SectionEditor({ page, section, content, version }: Props) {
 
 export default function PublicPageEditor(props: Props) {
     const base = `/admin/public-pages/${props.page}`;
-    const editorial = isEditorialPage(props.page);
     const { flash } = usePage<{flash?: {status?: string}}>().props;
     return <AdminLayout title={pageInfo[props.page].title} subtitle="Manage the existing public page section by section." active={base}>
-        <nav className={editorial ? 'pm-course-content-tabs pm-public-page-tabs' : 'pm-event-editor-actions'} aria-label="Page sections">{sections[props.page].map(([key,label]) => <Link key={key} href={`${base}?section=${key}`} aria-current={props.section === key ? 'page' : undefined} className={editorial ? `pm-public-page-tab${props.section === key ? ' is-active' : ''}` : `pm-admin-button ${props.section === key ? 'pm-admin-button-primary' : ''}`}>{label}</Link>)}{props.page === 'trends' && <Link href="/admin/trend-reports" className="pm-admin-button">Manage reports</Link>}</nav>
+        <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Page sections">{sections[props.page].map(([key,label]) => <Link key={key} href={`${base}?section=${key}`} aria-current={props.section === key ? 'page' : undefined} className={`pm-public-page-tab${props.section === key ? ' is-active' : ''}`}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}{props.page === 'trends' && <Link href="/admin/trend-reports" className="pm-public-page-tab"><AdminTabLabel icon="reports">Manage reports</AdminTabLabel></Link>}</nav>
         {flash?.status && <p className="pm-admin-hint" role="status">{flash.status}</p>}
         <SectionEditor key={`${props.page}:${props.section}:${props.version}`} {...props}/>
     </AdminLayout>;

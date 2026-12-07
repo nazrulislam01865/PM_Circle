@@ -57,3 +57,27 @@ test('page visibility save action is sticky and right aligned without changing o
     assert.match(rule,/background:\s*var\(--surface\)/);
     assert.match(editor,/type="submit" disabled=\{!form.isDirty \|\| form.processing\}/);
 });
+
+test('hidden event family filters the catalog and all event links without affecting admin management', () => {
+    const eventRules = [{ key: 'events', title: 'Events', paths: ['/events/*'], reason: 'Events are unavailable.' }];
+    for (const href of ['/events', '/events?search=workshop', '/events/create', '/events/example-event', '/events/example-event/register', '/events/example-event/comments', '/events/host/12/registrants/download']) {
+        assert.equal(blockedPage(eventRules, href, origin)?.key, 'events');
+    }
+    for (const href of ['/admin/events', '/admin/events/create', '/events-other']) {
+        assert.equal(blockedPage(eventRules, href, origin), undefined);
+    }
+    assert.match(discoveryLinkStyles(eventRules, origin), /\[href="\/events"\]/);
+    assert.match(discoveryLinkStyles(eventRules, origin), /\[href\^="\/events\/"\]/);
+});
+
+test('public availability no longer exempts administrator accounts', () => {
+    const middleware = readFileSync(new URL('../../app/Http/Middleware/EnforcePageVisibility.php', import.meta.url), 'utf8');
+    const shared = readFileSync(new URL('../../app/Http/Middleware/HandleInertiaRequests.php', import.meta.url), 'utf8');
+    const service = readFileSync(new URL('../../app/Support/Admin/PageVisibility.php', import.meta.url), 'utf8');
+    assert.match(middleware, /if \(\$request->is\('admin', 'admin\/\*'\)\)/);
+    assert.doesNotMatch(middleware, /is_admin/);
+    const visibilityProp = shared.split('\n').find(line => line.includes("'pageVisibility' =>"));
+    assert.ok(visibilityProp?.includes("$request->is('admin', 'admin/*') ? []"));
+    assert.doesNotMatch(visibilityProp, /is_admin/);
+    assert.doesNotMatch(service, /is_admin/);
+});

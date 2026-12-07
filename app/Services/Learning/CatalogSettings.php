@@ -2,10 +2,14 @@
 
 namespace App\Services\Learning;
 
+use App\Support\RequestMemo;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 final class CatalogSettings
 {
+    private const CACHE_KEY = 'pmwaypoint:learning-catalog-settings:v1';
+
     public const DEFAULTS = [
         'title' => 'Learn & Practice',
         'description' => 'Find project management courses for your role, your goals, and the work you do.',
@@ -22,17 +26,23 @@ final class CatalogSettings
 
     public function get(): array
     {
-        $stored = DB::table('learning_catalog_settings')->where('id', 1)->value('content');
-        $settings = array_replace(self::DEFAULTS, array_intersect_key(json_decode($stored ?? '{}', true) ?: [], self::DEFAULTS));
-        if ($settings['starting_description'] === 'Answer three questions to get a course recommendation from this catalog.') {
-            $settings['starting_description'] = self::DEFAULTS['starting_description'];
-        }
-        return $settings;
+        return RequestMemo::remember(self::CACHE_KEY, fn () => \App\Support\Home\PublicHomepageCache::configuration(self::CACHE_KEY, 3600, static function (): array {
+            $stored = DB::table('learning_catalog_settings')->where('id', 1)->value('content');
+            $settings = array_replace(self::DEFAULTS, array_intersect_key(json_decode($stored ?? '{}', true) ?: [], self::DEFAULTS));
+            if ($settings['starting_description'] === 'Answer three questions to get a course recommendation from this catalog.') {
+                $settings['starting_description'] = self::DEFAULTS['starting_description'];
+            }
+            return $settings;
+        }));
     }
 
     public function save(array $data): void
     {
         $now = now();
         DB::table('learning_catalog_settings')->upsert([['id' => 1, 'content' => json_encode($data, JSON_THROW_ON_ERROR), 'created_at' => $now, 'updated_at' => $now]], ['id'], ['content', 'updated_at']);
+        DB::afterCommit(static function (): void {
+            RequestMemo::forget(self::CACHE_KEY);
+            Cache::forget(self::CACHE_KEY);
+        });
     }
 }

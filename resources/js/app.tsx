@@ -4,13 +4,31 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 import { NavigationSkeleton } from '@/components/loading/NavigationSkeleton';
+import { ensureFullPageStyles } from '@/lib/homepageStyles';
+import { prepareMemberPublicLayout, prepareMemberSiteHeader } from '@/layouts/pm/memberPublicLayoutLoader';
+import type { ComponentType } from 'react';
 
 const appName = 'PMwaypoint';
+const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
 // Apply the saved appearance before any page mounts.
 initializeTheme();
 
 void createInertiaApp({
+    async resolve(name, page) {
+        const auth = page?.props.auth as { user?: { is_admin?: boolean; onboarding_step?: number } | null } | undefined;
+        const guestHome = name === 'public/Home' && !!page && !auth?.user;
+        const memberShell = !page || (auth?.user && !auth.user.is_admin && (auth.user.onboarding_step ?? 0) >= 3 && page.props.memberShell);
+        const load = pages[`./pages/${name}.tsx`];
+        if (!load) throw new Error(`Unknown Inertia page: ${name}`);
+        const [module] = await Promise.all([
+            load(),
+            guestHome ? Promise.resolve() : ensureFullPageStyles(),
+            memberShell ? prepareMemberPublicLayout() : Promise.resolve(),
+            !page || (auth?.user && !auth.user.is_admin) ? prepareMemberSiteHeader() : Promise.resolve(),
+        ]);
+        return module.default;
+    },
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {

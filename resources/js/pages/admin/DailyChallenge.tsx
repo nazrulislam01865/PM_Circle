@@ -55,10 +55,10 @@ function Topics({rules,onTest,busy,fail}:{rules:Rules;onTest:()=>void;busy:boole
             <Panel title="Topic rotation & keywords">
                 <form className="pm-dc-form" onSubmit={e=>{e.preventDefault();form.put(`${base}/settings`,{preserveScroll:true,...fail});}}>
                     <TextField name="keywords" title="Keywords · optional, comma-separated" area rows={3} value={form.data.keywords} placeholder="Stakeholder communication, risk mitigation" onChange={v=>form.setData('keywords',v)} error={form.errors.keywords}/>
-                    <p className="pm-dc-muted">When keywords are provided, AI uses them every run and varies the scenario instead of rotating topics. Clear keywords to restore rotation. Keyword-led failures are held for review rather than using a potentially unrelated backup.</p>
+                    <p className="pm-dc-muted">Keywords join the enabled topics in rotation. Only the selected focus is used for each challenge. Other keywords are excluded. When keywords are configured, failed generations are held for review instead of using backups.</p>
                     <TextField name="topics" title="Enabled topics · one per line" area value={form.data.topics} placeholder={'Supplier management\nTeam leadership\nRisk management'} onChange={v=>form.setData('topics',v)} error={form.errors.topics}/>
                     <div className="pm-admin-field-grid">{numeric('cooldown','Topic cooldown (days)',30)}{numeric('similarity','Similarity review threshold (%)',100,50)}</div>
-                    <p className="pm-dc-muted">In topic rotation mode, a topic in cooldown is skipped. Similar scenarios are held for review in either mode.</p>
+                    <p className="pm-dc-muted">Topics and keywords used during cooldown are skipped. For daily publishing, configure at least one more distinct focus than the cooldown days. If none are eligible, generation waits. Similar scenarios are held for review.</p>
                     <h3>Difficulty mix</h3>
                     <div className="pm-dc-mix">{numeric('beginner','Beginner (%)',100)}{numeric('intermediate','Intermediate (%)',100)}{numeric('advanced','Advanced (%)',100)}</div>
                     <p className={total===100?'pm-dc-muted':'pm-admin-error'} aria-live="polite">Total: {total}%{total!==100?' · Must equal 100%.':''}</p>
@@ -75,7 +75,7 @@ function Topics({rules,onTest,busy,fail}:{rules:Rules;onTest:()=>void;busy:boole
                         <div className="pm-dc-template-grid">{fields.map(([key,title])=><TextField key={key} name={`template-${key}`} title={title} area rows={3} value={template.data[key]} onChange={v=>template.setData(key,v)} error={template.errors[key]}/>)}</div>
                         <div className="pm-dc-form-end pm-dc-actions pm-dc-actions-end"><Button primary type="submit" disabled={template.processing||busy}>{template.processing?'Saving…':'Save template'}</Button><Button disabled={busy||template.processing||template.isDirty||form.processing||form.isDirty} onClick={onTest}>{busy?'Queuing…':'Test generation'}</Button></div>
                         {(template.isDirty||form.isDirty)&&<p className="pm-dc-muted">Save your changes before testing generation.</p>}
-                        <p className="pm-dc-muted">Test generation creates an unpublished draft without using a publication slot. In rotation mode, it can preview a topic during cooldown.</p>
+                        <p className="pm-dc-muted">Test generation creates an unpublished draft without using a publication slot. It can preview a topic during cooldown.</p>
                     </form>
                 </Panel>
             </div>

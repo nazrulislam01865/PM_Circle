@@ -148,7 +148,7 @@ final class DailyChallengeController extends Controller
                 'MODERATION_NOT_CONFIGURED' => 'Configure the Daily Challenge credential with Moderations access in AI Workspace first.',
                 'PAST_PUBLICATION_DATE' => 'Choose today or a future date.',
                 'INELIGIBLE_PUBLICATION_DAY' => 'Choose an eligible publishing day.',
-                'TOPIC_COOLDOWN' => 'All enabled topics are in cooldown. Review the backup pool.',
+                'TOPIC_COOLDOWN' => 'All enabled topics and keywords are in cooldown. Add more distinct topics or wait for the cooldown to end.',
                 'PUBLICATION_WINDOW_CLOSED' => 'The publication window for this date has closed. Use archive recovery for an existing failed slot.',
                 'ARCHIVE_RECOVERY_NOT_ELIGIBLE' => 'Only existing failed challenges can be recovered into the archive.',
                 default => $e->safeCode,

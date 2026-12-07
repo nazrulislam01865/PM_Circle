@@ -13,6 +13,10 @@ final class DemoCourseCatalog
 {
     public function all(?User $user, ?int $limit = null, bool $includeTopicTags = false): array
     {
+        if ($user === null && $limit !== null && ! $includeTopicTags) {
+            return $this->guestPreview($limit);
+        }
+
         $enrolled = $user ? DB::table('learning_demo_course_enrollments')
             ->where('user_id', $user->id)->pluck('course_slug')->flip() : collect();
         $saved = $user ? DB::table('learning_demo_course_saves')
@@ -26,6 +30,53 @@ final class DemoCourseCatalog
             'learnerCount' => (int) $course->getAttribute('learner_count'),
             'enrolled' => $enrolled->has($course->slug),
             'saved' => $saved->has($course->slug),
+        ])->all();
+    }
+
+    /** Select the preview first; aggregate only the selected course IDs and slugs. */
+    private function guestPreview(int $limit): array
+    {
+        $selected = LearningCourse::query()->where('is_published', true)
+            ->orderBy('sort_order')->orderBy('id')->limit($limit)
+            ->select(['id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier', 'sort_order'])
+            ->toBase();
+
+        // The CTE is reused by each aggregate in one statement/snapshot. The selected
+        // query retains Eloquent's published and soft-delete scopes and bound values.
+        // All numeric ratings count; moderation only controls review text visibility.
+        $rows = $selected->getConnection()->select('WITH selected AS ('.$selected->toSql().') '.<<<'SQL'
+            SELECT selected.*,
+                COALESCE(learners.total, 0) AS learner_count,
+                COALESCE(reviews.total, 0) AS public_review_count,
+                reviews.rating AS public_rating,
+                COALESCE(recommendations.total, 0) AS recommendations_count
+            FROM selected
+            LEFT JOIN (
+                SELECT e.course_slug, COUNT(*) AS total
+                FROM learning_demo_course_enrollments e
+                INNER JOIN selected s ON s.slug = e.course_slug
+                GROUP BY e.course_slug
+            ) learners ON learners.course_slug = selected.slug
+            LEFT JOIN (
+                SELECT r.course_id, COUNT(*) AS total, AVG(r.rating) AS rating
+                FROM learning_course_reviews r
+                INNER JOIN selected s ON s.id = r.course_id
+                GROUP BY r.course_id
+            ) reviews ON reviews.course_id = selected.id
+            LEFT JOIN (
+                SELECT r.course_id, COUNT(*) AS total
+                FROM learning_course_recommendations r
+                INNER JOIN selected s ON s.id = r.course_id
+                GROUP BY r.course_id
+            ) recommendations ON recommendations.course_id = selected.id
+            ORDER BY selected.sort_order, selected.id
+            SQL, $selected->getBindings());
+
+        return LearningCourse::hydrate($rows)->map(static fn (LearningCourse $course): array => [
+            ...$course->catalogData(),
+            'learnerCount' => (int) $course->getAttribute('learner_count'),
+            'enrolled' => false,
+            'saved' => false,
         ])->all();
     }
 

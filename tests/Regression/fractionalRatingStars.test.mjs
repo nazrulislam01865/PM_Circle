@@ -44,6 +44,6 @@ test('aggregates retain two decimals and every average surface uses the shared r
     const details = read('resources/js/components/learning/CourseDetail.tsx');
     assert.match(details, /<RatingStars rating=\{rating\} showValue/);
     assert.match(details, /<RatingStars rating=\{course.rating\} showValue/);
-    assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'), /<RatingStars rating=\{course.rating\} showValue/);
+    assert.match(read('resources/js/components/learning/CatalogCourseTile.tsx'), /<RatingStars rating=\{course.rating\} showValue/);
     assert.doesNotMatch(read('resources/js/components/learning/LessonCommunityPanels.tsx'), /<RatingStars/);
 });

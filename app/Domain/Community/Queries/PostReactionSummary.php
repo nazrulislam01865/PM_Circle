@@ -32,14 +32,16 @@ final class PostReactionSummary
         return ['counts' => $post->reaction_breakdown, 'version' => $post->engagement_version === null ? null : (int) $post->engagement_version];
     }
 
-    public static function attach(Collection $posts): void
+    public static function attach(Collection $posts, bool $deriveExactTotals = false): void
     {
         if ($posts->isEmpty()) return;
-        $reads = EngagementStats::readsEnabled();
         $typeReads = EngagementStats::typeReadsEnabled();
+        // Homepage totals require a complete type snapshot; legacy built-in-only
+        // projections cannot reliably represent unregistered historical reactions.
+        $reads = EngagementStats::readsEnabled() && (! $deriveExactTotals || $typeReads);
         $allTypes = ReactionIconCatalog::allTypes();
         $counts = collect();
-        $missing = $reads ? $posts->filter(fn ($p) => $p->engagement_version === null)->pluck('id')->all() : [];
+        $missing = $reads && ! $typeReads ? $posts->filter(fn ($p) => $p->engagement_version === null)->pluck('id')->all() : [];
         if ($typeReads) {
             // Read totals, version and type breakdown in the same SQL snapshot. This also handles
             // a mutation committed between the feed's post join and this batched lookup.
@@ -53,7 +55,11 @@ final class PostReactionSummary
                 $rows = $snapshot->get($post->id, collect());
                 $stat = $rows->first();
                 $typeRows = $rows->filter(fn ($row) => $row->type !== null);
-                if (! $stat || (int) $typeRows->sum('total') !== (int) $stat->reactions_count) {
+                if (! $stat || (int) $typeRows->sum('total') !== (int) $stat->reactions_count
+                    || ($deriveExactTotals && (
+                        (int) $typeRows->where('type', 'like')->sum('total') !== (int) $stat->like_count
+                        || (int) $typeRows->where('type', 'love')->sum('total') !== (int) $stat->love_count
+                    ))) {
                     $missing[] = $post->id;
                     continue;
                 }
@@ -92,6 +98,10 @@ final class PostReactionSummary
                 $post->setAttribute('likes_count', $values['like'] ?? 0);
                 $post->setAttribute('loves_count', $values['love'] ?? 0);
                 $post->setAttribute('engagement_version', null);
+            }
+            if ($deriveExactTotals && ! $reads) {
+                $post->setAttribute('likes_count', $values['like'] ?? 0);
+                $post->setAttribute('reactions_count', array_sum($values));
             }
             if ($reads) foreach (EngagementStats::TYPES as $type) $post->makeHidden($type.'_count');
             $post->setAttribute('reaction_breakdown', $values);

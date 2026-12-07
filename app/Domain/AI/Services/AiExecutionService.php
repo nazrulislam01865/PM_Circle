@@ -304,6 +304,11 @@ final class AiExecutionService
                             $status = 'scheduled';
                             $rules = \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings);
                             if ($settings->generate_time || ! empty($settings->workspace_rules)) {
+                                // Keep paid, valid responses for editor review rather than auto-publishing excluded keywords.
+                                $excluded = $context['context']['editorial_brief']['excluded_keywords'] ?? [];
+                                if (\App\Domain\DailyChallenge\Services\WorkspaceRules::matchingKeywords($excluded, $validated)) {
+                                    $status = 'pending_review';
+                                }
                                 if (EditorialHistory::repeatsSummary($validated['summary'], $context['context']['recent_content_to_avoid'] ?? [])) {
                                     $status = 'pending_review';
                                 }

@@ -21,7 +21,7 @@ final class PmpPublicContent
     /** Shared cached content: public page and shared site footer use the same read. */
     public static function load(): array
     {
-        return Cache::remember(self::CACHE_KEY, 300, static function (): array {
+        return \App\Support\Home\PublicHomepageCache::configuration(self::CACHE_KEY, 300, static function (): array {
             $record = HomePageContent::query()->where('key', self::KEY)->first(['content']);
 
             return $record ? self::withDefaults($record->content ?? []) : self::defaults();

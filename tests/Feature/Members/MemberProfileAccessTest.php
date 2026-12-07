@@ -24,7 +24,7 @@ final class MemberProfileAccessTest extends TestCase
         return $user->load('profile');
     }
 
-    private function post(User $author, bool $anonymous = false): Post
+    private function createPost(User $author, bool $anonymous = false): Post
     {
         return Post::create(['author_id' => $author->id, 'body' => 'Example post', 'topic' => 'Questions',
             'visibility' => 'public', 'status' => 'published', 'published_at' => now(), 'is_anonymous' => $anonymous]);
@@ -42,8 +42,8 @@ final class MemberProfileAccessTest extends TestCase
         $admin = $this->member('public', ['is_admin' => true]);
         $missing = $this->member(null);
         $members = [$public, $community, $private, $disabled, $unverified, $admin, $missing, $viewer];
-        $posts = collect($members)->mapWithKeys(fn (User $member) => [$member->id => $this->post($member)->id]);
-        $anonymous = $this->post($public, true);
+        $posts = collect($members)->mapWithKeys(fn (User $member) => [$member->id => $this->createPost($member)->id]);
+        $anonymous = $this->createPost($public, true);
 
         foreach ([null, $viewer] as $audience) {
             $data = collect(app(FeedQuery::class)->page('all', 'All', null, $audience)['data'])->keyBy('id');
@@ -91,7 +91,7 @@ final class MemberProfileAccessTest extends TestCase
         $viewer = $this->member();
         $owner = $this->member('members_only');
         $restricted = $this->member('private');
-        $post = $this->post($owner);
+        $post = $this->createPost($owner);
         $root = Comment::create(['post_id' => $post->id, 'author_id' => $owner->id, 'body' => 'A comment']);
         Comment::create(['post_id' => $post->id, 'author_id' => $restricted->id, 'parent_id' => $root->id, 'body' => 'A reply']);
         $this->actingAs($viewer)->get('/posts/'.$post->id)->assertOk()->assertInertia(fn ($page) => $page

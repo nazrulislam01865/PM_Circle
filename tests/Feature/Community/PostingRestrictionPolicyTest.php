@@ -21,7 +21,7 @@ final class PostingRestrictionPolicyTest extends TestCase
         ]);
     }
 
-    private function post(User $member): Post
+    private function createPost(User $member): Post
     {
         return $member->posts()->create([
             'body' => 'A test discussion for the moderation policy.',
@@ -32,7 +32,7 @@ final class PostingRestrictionPolicyTest extends TestCase
 
     private function strike(User $member, string $type = 'post'): void
     {
-        $post = $this->post($member);
+        $post = $this->createPost($member);
         if ($type === 'comment') {
             $comment = $post->comments()->create([
                 'author_id' => $member->id, 'body' => 'A flagged comment',
@@ -59,7 +59,7 @@ final class PostingRestrictionPolicyTest extends TestCase
             now()->addDays(9), now()->addDays(10)->addMinute(),
         ));
 
-        $post = $this->post($member);
+        $post = $this->createPost($member);
         $this->actingAs($member)->postJson('/posts', [
             'body' => 'A new update', 'topic' => 'From my project',
         ])->assertUnprocessable();
@@ -131,7 +131,7 @@ final class PostingRestrictionPolicyTest extends TestCase
             'is_admin' => true, 'status' => 'active', 'onboarding_step' => 3,
             'email_verified_at' => now(),
         ]);
-        $post = $this->post($author);
+        $post = $this->createPost($author);
         $post->forceFill([
             'status' => 'pending_review', 'check_version' => 1,
             'check_category' => 'harassment',
@@ -158,7 +158,7 @@ final class PostingRestrictionPolicyTest extends TestCase
             'is_admin' => true, 'status' => 'active', 'onboarding_step' => 3,
             'email_verified_at' => now(),
         ]);
-        $post = $this->post($author);
+        $post = $this->createPost($author);
         $post->forceFill(['status' => 'pending_review', 'check_version' => 1,
             'check_category' => 'harassment'])->save();
         $this->actingAs($admin)->post("/admin/post-reviews/{$post->id}", [

@@ -12,8 +12,8 @@ final class EnforcePageVisibility
 {
     public function handle(Request $request, Closure $next): Response
     {
-        // Administrative previews remain available. Never intercept infrastructure or admin URLs.
-        if ($request->is('admin', 'admin/*') || $request->user()?->is_admin === true) {
+        // Only the administration area is exempt; public pages respect visibility for every role.
+        if ($request->is('admin', 'admin/*')) {
             return $next($request);
         }
         $path = '/'.ltrim($request->decodedPath(), '/');

@@ -30,7 +30,7 @@ final class MemberActivityLogTest extends TestCase
         return $user;
     }
 
-    private function post(User $author, string $title = 'Project kickoff checklist'): Post
+    private function createPost(User $author, string $title = 'Project kickoff checklist'): Post
     {
         return Post::create([
             'author_id' => $author->id,
@@ -46,8 +46,8 @@ final class MemberActivityLogTest extends TestCase
     {
         $member = $this->member();
         $other = $this->member();
-        $mine = $this->post($member, 'My project');
-        $this->post($other, 'Not my project');
+        $mine = $this->createPost($member, 'My project');
+        $this->createPost($other, 'Not my project');
 
         $this->get('/activity-log')->assertRedirect('/login');
         $this->actingAs($member)->get('/activity-log')->assertOk()
@@ -67,7 +67,7 @@ final class MemberActivityLogTest extends TestCase
     {
         $member = $this->member();
         for ($i = 1; $i <= 15; $i++) {
-            $post = $this->post($member, 'Activity '.$i);
+            $post = $this->createPost($member, 'Activity '.$i);
             $post->forceFill(['created_at' => now()->subMinutes($i), 'published_at' => now()->subMinutes($i)])->save();
         }
         $feed = app(MemberActivityFeed::class);
@@ -86,7 +86,7 @@ final class MemberActivityLogTest extends TestCase
     public function test_exam_and_post_activity_can_be_combined_with_text_details(): void
     {
         $member = $this->member();
-        $this->post($member, 'Published update');
+        $this->createPost($member, 'Published update');
 
         $attemptId = DB::table('pmp_exam_attempts')->insertGetId([
             'user_id' => $member->id,
@@ -158,8 +158,8 @@ final class MemberActivityLogTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         $member = $this->member();
         $other = $this->member();
-        $post = $this->post($member);
-        $otherPost = $this->post($other);
+        $post = $this->createPost($member);
+        $otherPost = $this->createPost($other);
         $comment = Comment::create(['post_id' => $otherPost->id, 'author_id' => $member->id, 'body' => 'Member reply', 'check_status' => 'approved']);
         $attemptId = DB::table('pmp_exam_attempts')->insertGetId([
             'user_id' => $member->id, 'status' => 'completed', 'mode' => 'focused',
@@ -177,7 +177,7 @@ final class MemberActivityLogTest extends TestCase
         $payload = ['confirmation' => 'CLEAR', 'request_id' => $requestId, 'user_id' => $other->id];
         $this->deleteJson('/activity-log/history', $payload)->assertOk()->assertJsonPath('activity.items.0.type', 'clear');
         // Even a record created in the same second as clear must remain visible.
-        $new = $this->post($member, 'New activity after clear');
+        $new = $this->createPost($member, 'New activity after clear');
         $this->deleteJson('/activity-log/history', $payload)->assertOk();
         $this->assertDatabaseHas('posts', ['id' => $post->id, 'deleted_at' => null]);
         $this->assertDatabaseHas('posts', ['id' => $otherPost->id, 'deleted_at' => null]);
@@ -198,7 +198,7 @@ final class MemberActivityLogTest extends TestCase
         $member = $this->member();
         $other = $this->member();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
-        $post = $this->post($member);
+        $post = $this->createPost($member);
         $comment = Comment::create(['post_id' => $post->id, 'author_id' => $member->id, 'body' => 'Original comment', 'check_status' => 'approved']);
         $this->actingAs($other)->deleteJson('/posts/'.$post->id)->assertForbidden();
         $this->deleteJson('/posts/'.$post->id.'/comments/'.$comment->id)->assertForbidden();

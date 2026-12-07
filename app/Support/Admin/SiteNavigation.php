@@ -28,7 +28,7 @@ final class SiteNavigation
     /** Menu-only data. Never expose other master-data categories publicly. */
     public static function links(): array
     {
-        $links = Cache::remember(self::CACHE_KEY, 300, static function (): array {
+        $links = \App\Support\Home\PublicHomepageCache::configuration(self::CACHE_KEY, 300, static function (): array {
             $items = MasterDataOption::query()
                 ->whereIn('category', ['header_menu', 'footer_menu'])
                 ->orderBy('sort_order')->orderBy('id')

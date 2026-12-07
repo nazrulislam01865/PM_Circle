@@ -34,7 +34,7 @@ function CommunitySidebar({ members, content, skills, isDemo }: {
             <Link href={content.button_url} className="pm-v2-text-link">{content.button_label} ›</Link></section>}
         {skills && <section className="pm-v2-aside-box"><h3>{skills.heading}</h3>
             {skills.items.filter(skill => available(skill.href)).map((skill,i) => <Link href={skill.href} className="pm-v2-skill" key={i}>
-                <span className={`pm-v2-skill-icon pm-v2-skill-icon-${styles[skill.icon]}`}>{skill.image ? <img src={skill.image} alt=""/> : icons[skill.icon]}</span>{skill.title}<span aria-hidden="true">›</span>
+                <span className={`pm-v2-skill-icon pm-v2-skill-icon-${styles[skill.icon]}`}>{skill.image ? <img src={skill.image} alt="" loading="lazy" decoding="async"/> : icons[skill.icon]}</span>{skill.title}<span aria-hidden="true">›</span>
             </Link>)}
         </section>}
     </aside>;

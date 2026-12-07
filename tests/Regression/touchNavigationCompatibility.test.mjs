@@ -26,7 +26,7 @@ test('touch and compact primary navigation uses real GET anchors while desktop k
     assert.match(hook, /max-width: 1050px/);
     assert.match(hook, /pointer: coarse/);
     assert.match(hook, /useSyncExternalStore\(subscribe, snapshot, serverSnapshot\) \? 'a' as const : Link/);
-    for (const path of ['home/v2/HomeHeader', 'home/v2/HomeHero', 'home/v2/HomeUi', 'dashboard/DashboardSidebar', 'dashboard/MemberHomeHeader', 'dashboard/DashboardHeader', 'dashboard/MemberHeaderSlider', 'pm/Brand', 'pm/FooterIdentity', 'dashboard/MemberBreadcrumb', 'learning/PublicCourseCatalog']) {
+    for (const path of ['home/v2/HomeHeader', 'home/v2/HomeHero', 'home/v2/HomeUi', 'dashboard/DashboardSidebar', 'dashboard/MemberHomeHeader', 'dashboard/DashboardHeader', 'dashboard/MemberHeaderSlider', 'pm/Brand', 'pm/FooterIdentity', 'dashboard/MemberBreadcrumb', 'learning/CatalogCourseTile']) {
         const source = read(`resources/js/components/${path}.tsx`);
         assert.match(source, /const Link = usePrimaryNavigationLink\(\)/);
     }

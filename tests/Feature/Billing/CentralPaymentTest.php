@@ -80,7 +80,7 @@ final class CentralPaymentTest extends TestCase
             $transaction, $amount, 'BDT', $state);
     }
 
-    private function callback(int $status = 200): void
+    private function sendPaymentCallback(int $status = 200): void
     {
         $this->postJson('/webhooks/payments/bkash', ['event' => 'not-a-trustworthy-payment-proof'])
             ->assertStatus($status);
@@ -122,8 +122,8 @@ final class CentralPaymentTest extends TestCase
     {
         $order = $this->begin();
         $this->receipt($order['order_id']);
-        $this->callback();
-        $this->callback();
+        $this->sendPaymentCallback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseCount('subscriptions', 1);
         $this->assertDatabaseCount('payment_events', 1);
         $this->assertDatabaseHas('payment_orders', ['uuid' => $order['order_id'], 'status' => 'paid']);
@@ -136,11 +136,11 @@ final class CentralPaymentTest extends TestCase
     {
         $order = $this->begin();
         $this->receipt($order['order_id'], amount: 1);
-        $this->callback(403);
+        $this->sendPaymentCallback(403);
         $this->assertDatabaseCount('subscriptions', 0);
         $this->assertDatabaseCount('payment_events', 0);
         $this->gateway->receipt = null;
-        $this->callback(403);
+        $this->sendPaymentCallback(403);
         $this->assertDatabaseCount('subscriptions', 0);
     }
 
@@ -166,20 +166,20 @@ final class CentralPaymentTest extends TestCase
     {
         $order = $this->begin();
         $this->receipt($order['order_id']);
-        $this->callback();
+        $this->sendPaymentCallback();
         $subscriptionId = (int) DB::table('subscriptions')->value('id');
         $created = app(\App\Domain\AI\Services\AiCreditService::class)->grant(
             $this->member->id, 'subscription_cycle',
             "subscription:{$subscriptionId}:cycle:2026-11-19T00:00:00Z", 20, now()->addMonth());
         $this->assertTrue($created);
         $this->receipt($order['order_id'], 'refunded', event: 'EVENT002');
-        $this->callback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseHas('subscriptions', ['id' => $subscriptionId, 'status' => 'revoked']);
         $this->assertDatabaseHas('payment_orders', ['uuid' => $order['order_id'], 'status' => 'refunded']);
         $this->assertSame(0, (int) DB::table('ai_credit_wallets')
             ->where('user_id', $this->member->id)->value('available'));
         $this->assertSame('free', app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($this->member));
-        $this->callback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseCount('payment_events', 2);
     }
 
@@ -212,14 +212,14 @@ final class CentralPaymentTest extends TestCase
         ])->assertStatus(202)->json();
         $this->assertSame('pending', $first['status']);
         $this->receipt($first['order_id'], amount: 2000, transaction: 'TXNAI01', event: 'EVTAI01');
-        $this->callback();
-        $this->callback();
+        $this->sendPaymentCallback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseCount('payment_events', 1);
         $this->assertDatabaseCount('ai_credit_grants', 1);
         $this->assertSame(50, (int) DB::table('ai_credit_wallets')
             ->where('user_id', $this->member->id)->value('available'));
         $this->receipt($first['order_id'], 'chargeback', 2000, 'TXNAI01', 'EVTAI02');
-        $this->callback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseHas('payment_orders', ['uuid' => $first['order_id'], 'status' => 'refunded']);
         $this->assertSame(0, (int) DB::table('ai_credit_wallets')
             ->where('user_id', $this->member->id)->value('available'));
@@ -229,10 +229,10 @@ final class CentralPaymentTest extends TestCase
     {
         $first = $this->begin();
         $this->receipt($first['order_id']);
-        $this->callback();
+        $this->sendPaymentCallback();
         $second = $this->begin();
         $this->receipt($second['order_id'], event: 'EVENT002');
-        $this->callback(409);
+        $this->sendPaymentCallback(409);
         $this->assertDatabaseCount('subscriptions', 1);
         $this->assertDatabaseCount('payment_events', 1);
     }
@@ -256,13 +256,13 @@ final class CentralPaymentTest extends TestCase
             'ends_at' => now()->subMinute(),
         ]);
         $this->receipt($order['order_id'], amount: 2000, transaction: 'TXNDELAY', event: 'EVTDELAY');
-        $this->callback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseHas('payment_orders', [
             'uuid' => $order['order_id'], 'status' => 'fulfillment_review',
         ]);
         $this->assertDatabaseCount('ai_credit_grants', 0);
         $this->receipt($order['order_id'], 'refunded', 2000, 'TXNDELAY', 'EVTREFUND');
-        $this->callback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseHas('payment_orders', [
             'uuid' => $order['order_id'], 'status' => 'refunded',
         ]);
@@ -272,12 +272,12 @@ final class CentralPaymentTest extends TestCase
     {
         $order = $this->begin();
         $this->receipt($order['order_id']);
-        $this->callback();
+        $this->sendPaymentCallback();
         // The old gateway adapter remains available to independently verify previous transactions.
         config()->set('payments.provider', 'nagad');
         config()->set('payments.enabled', false);
         $this->receipt($order['order_id'], 'chargeback', event: 'EVENTREFUND');
-        $this->callback();
+        $this->sendPaymentCallback();
         $this->assertDatabaseHas('payment_orders', [
             'uuid' => $order['order_id'], 'status' => 'refunded',
         ]);

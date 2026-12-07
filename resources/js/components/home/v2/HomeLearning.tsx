@@ -6,7 +6,7 @@ import type { RewardPromotionData } from '@/types/reward';
 import { useRewardOfferDialog } from '@/components/rewards/RewardOfferDialog';
 import { HomePhoto } from './HomePhoto';
 import { HomeAction, HomeCarouselControls, HomeSectionTitle, moveCard } from './HomeUi';
-import { CatalogCourseTile } from '@/components/learning/PublicCourseCatalog';
+import { CatalogCourseTile } from '@/components/learning/CatalogCourseTile';
 import { demoCourseHref, type DemoCourseData } from '@/types/learning';
 import { sampleCourses, referencePhotos } from './reference';
 

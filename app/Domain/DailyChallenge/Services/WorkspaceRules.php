@@ -55,6 +55,35 @@ final class WorkspaceRules
             ->orderBy('sort_order')->orderBy('id')->pluck('label')->all();
     }
 
+    /** Match complete words/phrases, case-insensitively, including hyphenated and underscored tags. */
+    public static function matchingKeywords(array $keywords, array $content): array
+    {
+        if (! $keywords) return [];
+        $normalize = static fn (string $value): string => trim((string) preg_replace('/[^\p{L}\p{N}\p{M}]+/u', ' ', $value));
+        $strings = [];
+        array_walk_recursive($content, static function ($value) use (&$strings, $normalize): void {
+            if (is_string($value)) $strings[] = $normalize($value);
+        });
+        return array_values(array_filter($keywords, static function (string $keyword) use ($strings, $normalize): bool {
+            $phrase = $normalize($keyword);
+            if ($phrase === '') return false;
+            $pattern = '/(?<![\p{L}\p{N}\p{M}])'.preg_quote($phrase, '/').'(?![\p{L}\p{N}\p{M}])/iu';
+            foreach ($strings as $text) {
+                if (preg_match($pattern, $text) === 1) return true;
+            }
+            return false;
+        }));
+    }
+
+    /** Bounded by the existing unique daily slot and its configured cooldown. */
+    public static function recentScenarios(string $date, int $cooldown, bool $includeContent = false): \Illuminate\Support\Collection
+    {
+        return DB::table('scenarios')->whereNotNull('daily_slot')
+            ->where('daily_slot', '>=', Carbon::parse($date)->subDays($cooldown)->toDateString())
+            ->where('daily_slot', '<', $date)->orderByDesc('daily_slot')
+            ->get($includeContent ? ['focus', 'title', 'summary', 'situation', 'topics', 'known_facts'] : ['focus']);
+    }
+
     /** Canonicalize generated tags against the saved allowlist, keeping the pinned topic. */
     public static function generatedTags(array $generated, string $approved, ?string $topic): array
     {

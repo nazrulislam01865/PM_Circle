@@ -3,6 +3,7 @@
 namespace App\Support\Community;
 
 use App\Models\HomePageContent;
+use App\Support\RequestMemo;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -27,11 +28,11 @@ final class ReactionIconCatalog
     /** A single cached settings read powers the admin editor, validators and Inertia props. */
     public static function configuration(): array
     {
-        return Cache::remember(self::CACHE_KEY, 300, static function (): array {
+        return RequestMemo::remember(self::CACHE_KEY, fn () => \App\Support\Home\PublicHomepageCache::configuration(self::CACHE_KEY, 300, static function (): array {
             $content = HomePageContent::query()->where('key', self::KEY)->value('content');
 
             return is_array($content) ? $content : (json_decode((string) $content, true) ?: []);
-        });
+        }));
     }
 
     /** Custom types remain registered after deactivation, preserving all historical reactions. */
@@ -122,6 +123,7 @@ final class ReactionIconCatalog
 
     public static function clearCache(): void
     {
+        RequestMemo::forget(self::CACHE_KEY);
         Cache::forget(self::CACHE_KEY);
     }
 }

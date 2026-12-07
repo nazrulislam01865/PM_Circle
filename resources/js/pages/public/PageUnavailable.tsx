@@ -5,12 +5,12 @@ import { PageAvailabilityDialog } from '@/components/availability/PageAvailabili
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 
 export default function PageUnavailable({ reason }: { reason: string }) {
-    const { auth } = usePage<{ auth?: { user?: unknown } }>().props;
+    const { auth } = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>().props;
     const { available } = usePageVisibility();
     const [open, setOpen] = useState(true);
-    const home = auth?.user ? (available('/dashboard') ? '/dashboard' : null) : (available('/') ? '/' : null);
+    const home = auth?.user?.is_admin ? '/admin' : auth?.user ? (available('/dashboard') ? '/dashboard' : null) : (available('/') ? '/' : null);
     return <main className="pm-app min-h-screen flex items-center justify-center p-4"><Head title="Page unavailable"><meta name="robots" content="noindex"/></Head>
-        <section className="pm-dash-card w-full max-w-lg p-6"><div className="pm-brand mb-4"><BrandArtwork/></div><h1>Page unavailable</h1><p>{reason}</p><div className="flex flex-wrap gap-3 mt-4">{home && <Link href={home} className="pm-button">Return home</Link>}<button className="pm-button pm-button-outline" type="button" onClick={() => window.history.back()}>Go back</button></div></section>
+        <section className="pm-dash-card w-full max-w-lg p-6"><div className="pm-brand mb-4"><BrandArtwork/></div><h1>Page unavailable</h1><p>{reason}</p><div className="flex flex-wrap gap-3 mt-4">{home && <Link href={home} className="pm-button">{auth?.user?.is_admin ? 'Return to administration' : 'Return home'}</Link>}<button className="pm-button pm-button-outline" type="button" onClick={() => window.history.back()}>Go back</button></div></section>
         <PageAvailabilityDialog reason={open ? reason : null} onClose={() => setOpen(false)}/>
     </main>;
 }

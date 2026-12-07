@@ -20,7 +20,7 @@ final class ProfileCompletionRewardService
 
     public function settings(): ProfileRewardSetting
     {
-        $values = Cache::remember(self::SETTINGS_CACHE_KEY, 60, fn (): array =>
+        $values = \App\Support\Home\PublicHomepageCache::configuration(self::SETTINGS_CACHE_KEY, 60, fn (): array =>
             ProfileRewardSetting::query()->find(1)?->only(['enabled', 'discount_type', 'discount_value', 'currency', 'validity_days'])
                 ?? ['enabled' => true, 'discount_type' => 'percent', 'discount_value' => '10.00', 'currency' => 'BDT', 'validity_days' => 5]
         );

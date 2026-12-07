@@ -36,7 +36,24 @@
         @fonts
 
         @viteReactRefresh
-        @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        {{-- Only the initial anonymous homepage may use the smaller projection. The resolver
+             awaits the full stylesheet before resolving any other page. Keep Vite HMR unchanged. --}}
+        @php
+            $homepageCssUrl = null;
+            if (config('homepage-frontend.optimized_css') && ($page['component'] ?? null) === 'public/Home' && !auth()->check() && !\Illuminate\Support\Facades\Vite::isRunningHot()) {
+                try {
+                    $homepageCssUrl = \Illuminate\Support\Facades\Vite::asset('resources/css/homepage.css');
+                } catch (\Illuminate\Foundation\ViteException $exception) {
+                    // Older build: retain the existing full stylesheet.
+                }
+            }
+        @endphp
+        @if($homepageCssUrl)
+            <meta name="pm-homepage-full-css" content="{{ \Illuminate\Support\Facades\Vite::asset('resources/css/app.css') }}" data-guest-css="{{ $homepageCssUrl }}">
+            @vite(['resources/css/homepage.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @else
+            @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @endif
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
         </x-inertia::head>

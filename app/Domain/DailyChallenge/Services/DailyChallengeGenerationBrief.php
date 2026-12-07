@@ -50,14 +50,19 @@ final class DailyChallengeGenerationBrief
         $difficulty = $label('daily_challenge_difficulty', $settings->generation_difficulty);
         // Keep legacy guidance for installations that have not activated the new workspace.
         // Test drafts use the same effective controls as the new workspace, even before the first save.
-        if ($workspaceActive && ! $keywords) {
-            $pool = WorkspaceRules::topics($settings, $rules);
+        if ($workspaceActive) {
+            // Keywords are candidates in the same rotation, never a persistent prompt.
+            $pool = WorkspaceRules::list(implode("\n", [...$keywords, ...WorkspaceRules::topics($settings, $rules)]), '/\R/');
             if (! $pool) throw new \App\Domain\AI\Support\AiFailure('TOPIC_POOL_EMPTY', 422);
-            $recent = (int) $rules['cooldown'] > 0
-                ? DB::table('scenarios')->whereNotNull('daily_slot')
-                    ->where('daily_slot', '>=', Carbon::parse($date)->subDays((int) $rules['cooldown'])->toDateString())
-                    ->where('daily_slot', '<', $date)->orderByDesc('daily_slot')->pluck('focus')->map(fn ($v) => mb_strtolower(trim($v)))->all()
-                : [];
+            $recent = [];
+            if ((int) $rules['cooldown'] > 0) {
+                $history = WorkspaceRules::recentScenarios($date, (int) $rules['cooldown'], (bool) $keywords);
+                foreach ($history as $scenario) {
+                    $recent[] = mb_strtolower(trim((string) $scenario->focus));
+                    // Older keyword-led scenarios may have a different stored focus.
+                    foreach (WorkspaceRules::matchingKeywords($keywords, (array) $scenario) as $used) $recent[] = mb_strtolower($used);
+                }
+            }
             // Include already assigned earlier slots, even when they have not published yet.
             $lastPinned = null;
             $lookback = max(1, (int) $rules['cooldown']);
@@ -65,18 +70,29 @@ final class DailyChallengeGenerationBrief
                 ->where('d.feature', 'scenario_generate')->where('d.slot_key', '<', 'daily-scenario:'.$date)
                 ->where('d.slot_key', '>=', 'daily-scenario:'.Carbon::parse($date)->subDays($lookback)->toDateString())
                 ->whereIn('d.status', ['queued', 'pending_review', 'scheduled', 'approved'])
-                ->orderByDesc('d.slot_key')->limit($lookback)->get(['d.slot_key', 'r.payload_encrypted']);
+                ->orderByDesc('d.slot_key')->limit($lookback)->get(['d.slot_key', 'r.payload_encrypted', 'd.payload_encrypted as draft_content']);
             foreach ($pinned as $slot) {
                 try {
                     $payload = json_decode(Crypt::decryptString($slot->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
-                    $focus = $payload['context']['context']['editorial_brief']['primary_topic'] ?? null;
-                    if (! is_string($focus) || $focus === '') continue;
+                    $brief = $payload['context']['context']['editorial_brief'] ?? [];
+                    $focus = $brief['primary_topic'] ?? null;
                     $slotDate = substr($slot->slot_key, strlen('daily-scenario:'));
-                    $lastPinned ??= (object) ['focus' => $focus, 'daily_slot' => $slotDate];
-                    if ((int) $rules['cooldown'] > 0) $recent[] = mb_strtolower(trim($focus));
+                    if (is_string($focus) && $focus !== '') {
+                        $lastPinned ??= (object) ['focus' => $focus, 'daily_slot' => $slotDate];
+                        if ((int) $rules['cooldown'] > 0) $recent[] = mb_strtolower(trim($focus));
+                    }
+                    if ((int) $rules['cooldown'] > 0 && $keywords) {
+                        $assigned = ['focus' => $focus, 'keywords' => $brief['keywords'] ?? []];
+                        if ($slot->draft_content) {
+                            $assigned['content'] = json_decode(Crypt::decryptString($slot->draft_content), true, 512, JSON_THROW_ON_ERROR);
+                        }
+                        foreach (WorkspaceRules::matchingKeywords($keywords, $assigned) as $used) $recent[] = mb_strtolower($used);
+                    }
                 } catch (\Throwable) { continue; }
             }
-            $eligible = array_values(array_filter($pool, fn ($v) => ! in_array(mb_strtolower($v), $recent, true)));
+            $coolingKeywords = array_values(array_filter($keywords, fn ($keyword) => in_array(mb_strtolower($keyword), $recent, true)));
+            $eligible = array_values(array_filter($pool, fn ($v) => ! in_array(mb_strtolower($v), $recent, true)
+                && ! WorkspaceRules::matchingKeywords($coolingKeywords, [$v])));
             // An unassigned test may preview the template even when every publication topic is cooling down.
             if (! $eligible && ! $test) throw new \App\Domain\AI\Support\AiFailure('TOPIC_COOLDOWN', 422);
             $eligible = $eligible ?: $pool;
@@ -91,6 +107,11 @@ final class DailyChallengeGenerationBrief
                 if (in_array($candidate, $eligible, true)) { $selectedTopic = $candidate; break; }
             }
         }
+        $selectedKeywords = WorkspaceRules::matchingKeywords($keywords, [$selectedTopic]);
+        $excludedKeywords = array_values(array_diff($keywords, $selectedKeywords));
+        $approach = $label('daily_challenge_approach', $settings->generation_approach);
+        // A legacy fixed approach must not reintroduce an excluded keyword.
+        if (WorkspaceRules::matchingKeywords($excludedKeywords, [$approach])) $approach = null;
         if ($workspaceActive) {
             $bucket = ($dayIndex * 37) % 100;
             $difficulty = $bucket < $rules['beginner'] ? 'Beginner' : ($bucket < $rules['beginner'] + $rules['intermediate'] ? 'Intermediate' : 'Advanced');
@@ -99,10 +120,11 @@ final class DailyChallengeGenerationBrief
             'admin_exact_title' => $exactTitle ? trim($exactTitle) : null,
             'admin_title_direction' => trim((string) ($settings->generation_title_hint ?? '')) ?: null,
             'primary_domain' => $keywords ? null : $label('daily_challenge_domain', $domain),
-            'primary_topic' => $keywords ? null : $selectedTopic,
-            'keywords' => $keywords,
+            'primary_topic' => $selectedTopic,
+            'keywords' => $selectedKeywords,
+            'excluded_keywords' => $excludedKeywords,
             'difficulty' => $difficulty,
-            'approach' => $label('daily_challenge_approach', $settings->generation_approach),
+            'approach' => $approach,
             'editorial_notes' => trim((string) ($settings->generation_notes ?? '')) ?: null,
             'enforce_approved_tags' => $workspaceActive,
             'timeout_seconds' => (int) $rules['timeout'],

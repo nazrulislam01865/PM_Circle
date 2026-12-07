@@ -40,7 +40,7 @@ test('all current hero, exam, AI and resume cards have real editable defaults', 
     assert.equal(defaults.certification.items.length,5);
     assert.equal(defaults.ai_features.cards.length,8);
     assert.equal(defaults.resume.steps.length,4);
-    for (const [file,pattern] of [['HomeHero',/hero.slides/],['HomeLearning',/content.items.map/],['HomeAiResume',/content.cards.map/]]) {
+    for (const [file,pattern] of [['HomeHero',/hero.slides/],['HomeLearning',/const items = content\.items\.filter[\s\S]*?items\.map/],['HomeAiResume',/const cards = content\.cards\.filter[\s\S]*?cards\.map/]]) {
         assert.match(read(`resources/js/components/home/v2/${file}.tsx`),pattern);
     }
 });

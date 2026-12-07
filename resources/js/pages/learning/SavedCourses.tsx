@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import { CatalogCourseTile } from '@/components/learning/PublicCourseCatalog';
+import { CatalogCourseTile } from '@/components/learning/CatalogCourseTile';
 import { courseActionError } from '@/components/learning/CourseDetail';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { AdjacentPagination } from '@/components/pm/Pagination';

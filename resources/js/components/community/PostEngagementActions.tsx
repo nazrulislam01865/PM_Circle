@@ -1,13 +1,15 @@
 import { usePage } from '@inertiajs/react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Bookmark, MessageCircle, Share2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { InlinePostComments } from './InlinePostComments';
+import { lazy, useEffect, useRef, useState } from 'react';
+import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
 import { EngagementActionBar } from './EngagementActionBar';
 import { PostReactionSummary, type ReactionCounts } from './PostReactions';
 import { HomeCommentAction, ReactionPicker, type ReactionType, type RequestToJoin } from '@/components/home/HomeEngagement';
 
 import type { PostSecondaryActions } from './usePostSecondaryActions';
+
+const InlinePostComments = lazy(() => import('./InlinePostComments').then(module => ({ default: module.InlinePostComments })));
 
 const EMPTY_REACTION_COUNTS: ReactionCounts = {};
 
@@ -88,7 +90,7 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         {(secondary.saveError || secondary.error) && <span className="pm-post-secondary-error" role="alert">{secondary.saveError || secondary.error}</span>}
         {secondary.copied && <span className="pm-post-copy-status" role="status">Link copied.</span>}
     </EngagementActionBar>
-        {inlineComments && expanded && <InlinePostComments postId={postId} canInteract={canInteract} onJoin={onJoin}
-            onPosted={count => { setCommentCount(previous => count ?? previous + 1); onCommentAdded?.(count); }} onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }} />}
+        {inlineComments && expanded && <DeferredInteraction label="comments" onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }}><InlinePostComments postId={postId} canInteract={canInteract} onJoin={onJoin}
+            onPosted={count => { setCommentCount(previous => count ?? previous + 1); onCommentAdded?.(count); }} onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }} /></DeferredInteraction>}
     </div>;
 }

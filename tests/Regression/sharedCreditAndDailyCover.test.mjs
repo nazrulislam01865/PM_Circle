@@ -35,7 +35,8 @@ test('cover generation uses a bounded unique editorial job and validates image b
 test('topic rotation considers queued assignments and the current template remains authoritative', () => {
     const brief = read('app/Domain/DailyChallenge/Services/DailyChallengeGenerationBrief.php');
     assert.match(brief, /ai_editorial_drafts as d/);
-    assert.match(brief, /editorial_brief'\]\['primary_topic'\]/);
+    assert.match(brief, /editorial_brief'\] \?\? \[\]/);
+    assert.match(brief, /\$brief\['primary_topic'\]/);
     assert.match(brief, /\$pool\[\(\$offset \+ \$step\) % count\(\$pool\)\]/);
     assert.match(brief, /TOPIC_COOLDOWN/);
     assert.match(read('app/Domain/AI/Services/AiGateway.php'), /authoritative editorial guidance/);

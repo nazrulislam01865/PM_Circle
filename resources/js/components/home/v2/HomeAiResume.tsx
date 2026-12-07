@@ -21,7 +21,7 @@ export function HomeAiPractice({ content }: { content: HomepagePresentation['ai_
 
 export function HomeResume({ content }: { content: HomepagePresentation['resume'] }) {
     return <section className="pm-v2-resume-section" aria-labelledby="pm-v2-resume-title"><div className="pm-v2-container pm-v2-resume-grid">
-        <div className="pm-v2-resume-panel"><div className="pm-v2-resume-icon">{content.image ? <img src={content.image} alt=""/> : <FileText aria-hidden="true"/>}</div>
+        <div className="pm-v2-resume-panel"><div className="pm-v2-resume-icon">{content.image ? <img src={content.image} alt="" loading="lazy" decoding="async"/> : <FileText aria-hidden="true"/>}</div>
             <h2 id="pm-v2-resume-title">{content.title}</h2><p>{content.description}</p><span>{content.note}</span>
             <HomeAction href={content.button_url} primary>{content.button_label}</HomeAction>
         </div>

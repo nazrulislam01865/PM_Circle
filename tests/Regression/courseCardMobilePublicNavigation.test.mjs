@@ -8,7 +8,7 @@ const mobile = read('resources/css/pm-home-v2-responsive.css');
 
 test('shared catalog card limits descriptions to four lines without changing source text or details', () => {
     assert.match(css, /\.pm-learn-v3-catalog-card \.pm-learn-v3-course-body > p \{[^}]*-webkit-line-clamp: 4;[^}]*overflow: hidden;/s);
-    assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'), /<p>\{course\.summary\}<\/p>/);
+    assert.match(read('resources/js/components/learning/CatalogCourseTile.tsx'), /<p>\{course\.summary\}<\/p>/);
     assert.match(read('resources/js/components/home/v2/HomeLearning.tsx'), /<CatalogCourseTile/);
     assert.match(read('resources/js/pages/learning/SavedCourses.tsx'), /<CatalogCourseTile/);
     assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /\{course\.overview \|\| course\.summary\}/);

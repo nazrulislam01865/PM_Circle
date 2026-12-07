@@ -13,7 +13,7 @@ test('document paste preserves text fallback and supports actual embedded raster
  assert.match(editor,/editor-media\/draft/);
 });
 test('rating anchor points to actual learner review section without losing card layout',()=>{
- assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'),/<a href=\{`\$\{href.split\('#'\)\[0\]\}#course-reviews`\}/);
+ assert.match(read('resources/js/components/learning/CatalogCourseTile.tsx'),/<a href=\{`\$\{href.split\('#'\)\[0\]\}#course-reviews`\}/);
  assert.match(read('resources/js/pages/learning/CourseShow.tsx'),/getElementById\('course-reviews'\)\?\.scrollIntoView/);
  assert.match(read('resources/js/components/learning/CourseDetail.tsx'),/<DetailSection id="reviews"/);
 });

@@ -84,6 +84,13 @@ return [
             'lock_connection' => env('REDIS_CACHE_LOCK_CONNECTION', 'default'),
         ],
 
+        // Same Redis cache database and prefix, isolated short-timeout connection.
+        'homepage' => [
+            'driver' => 'redis',
+            'connection' => 'homepage_cache',
+            'lock_connection' => 'homepage_cache',
+        ],
+
         'dynamodb' => [
             'driver' => 'dynamodb',
             'key' => env('AWS_ACCESS_KEY_ID'),

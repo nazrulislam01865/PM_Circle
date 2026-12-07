@@ -27,7 +27,7 @@ test('course detail uses post icons after title and server save state', () => {
     assert.match(share, /twitter\.com\/intent/);
 });
 test('saved markers use real server state in both course grids', () => {
-    for (const path of ['PublicCourseCatalog','CourseWorkspace']) assert.match(read(`resources/js/components/learning/${path}.tsx`), /course.saved && <CourseSavedMarker/);
+    for (const path of ['CatalogCourseTile','CourseWorkspace']) assert.match(read(`resources/js/components/learning/${path}.tsx`), /course.saved && <CourseSavedMarker/);
     assert.match(read('resources/js/components/learning/CourseSavedMarker.tsx'), /<Bookmark size=\{19\} fill="currentColor"/);
     assert.match(read('resources/css/pm-learning-public.css'), /\.pm-course-saved-marker \{ position: absolute; inset-block-start: var\(--s2\); inset-inline-end: var\(--s2\)/);
     assert.match(read('app/Services/Learning/CourseLessonProgress.php'), /where\('user_id', \$user->id\)[\s\S]*?whereColumn\('course_slug', 'learning_courses.slug'\)[\s\S]*?'saved' => \$course->getAttribute\('saved_course_id'\) !== null/);

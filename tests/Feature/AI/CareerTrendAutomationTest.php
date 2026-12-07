@@ -3,8 +3,6 @@
 namespace Tests\Feature\AI;
 
 use App\Domain\Careers\Services\CareerTrendSettings;
-use App\Domain\DailyChallenge\Services\DailyChallengeGenerationBrief;
-use App\Domain\DailyChallenge\Services\WorkspaceRules;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -51,20 +49,6 @@ final class CareerTrendAutomationTest extends TestCase
         $this->artisan('ai:prepare-trends')->expectsOutputToContain('INSUFFICIENT_SOURCES')->assertSuccessful();
         $this->assertDatabaseMissing('ai_editorial_drafts', ['slot_key' => 'trend-scheduled:2026-12-04']);
         Queue::assertNothingPushed();
-    }
-
-    public function test_keyword_guidance_is_persistent_and_does_not_require_topic_rotation(): void
-    {
-        $rules = array_replace(WorkspaceRules::defaults(), ['topics' => '', 'keywords' => 'Risk management, Communication, risk management']);
-        DB::table('daily_challenge_settings')->where('id', 1)->update(['workspace_rules' => json_encode($rules)]);
-        $brief = app(DailyChallengeGenerationBrief::class);
-        foreach (['2026-12-03', '2026-12-04'] as $date) {
-            $result = $brief->forDate($date);
-            $this->assertSame(['Risk management', 'Communication'], $result['keywords']);
-            $this->assertNull($result['primary_topic']);
-            $this->assertNull($result['primary_domain']);
-            $this->assertTrue($result['enforce_approved_tags']);
-        }
     }
 
     public function test_keyword_source_selection_prefers_relevant_verified_excerpts_without_rotating(): void

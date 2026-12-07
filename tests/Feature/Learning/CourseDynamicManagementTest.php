@@ -121,8 +121,12 @@ final class CourseDynamicManagementTest extends TestCase
         }
         $this->get('/admin/learning/courses/'.$course->id.'/edit')->assertInertia(fn (Assert $page) => $page->where('course.presentation.course_note', 'Independent course.'));
         $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page->where('course.overview', 'Course overview.')->where('course.presentation.audience', 'New Scrum practitioners')->where('course.presentation.language', 'English')->where('course.presentation.source_attribution', 'Source and license')->where('course.presentation.course_note', 'Independent course.'));
-        $payload['presentation']['course_note'] = str_repeat('x', 3001);
+        $payload['presentation']['course_note'] = str_repeat('x', 10000);
+        $this->put('/admin/learning/courses/'.$course->id, $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame($payload['presentation']['course_note'], $course->fresh()->presentation['course_note']);
+        $payload['presentation']['course_note'] = str_repeat('x', 10001);
         $this->put('/admin/learning/courses/'.$course->id, $payload)->assertSessionHasErrors('presentation.course_note');
+        $this->assertSame(str_repeat('x', 10000), $course->fresh()->presentation['course_note']);
     }
 
     public function test_course_save_returns_to_the_selected_editor_and_new_lesson(): void

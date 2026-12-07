@@ -4,11 +4,13 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { router } from '@inertiajs/react';
 import type { PostSecondaryActions } from './usePostSecondaryActions';
 import { Bookmark, Share2, ArrowRight, Ellipsis, EyeOff, Flag, Link2, Pencil, BellOff, Bell, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { PostComposerDialog } from '@/components/community/PostComposerDialog';
+import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
 import type { EditablePost } from '@/components/community/PostComposerDialog';
+
+const PostComposerDialog = lazy(() => import('@/components/community/PostComposerDialog').then(module => ({ default: module.PostComposerDialog })));
 
 type Props = {
     post: EditablePost;
@@ -102,7 +104,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
         </DropdownMenu>
         {notice && <span className="pm-post-action-notice" role="status">{notice}</span>}
         {error && !reportOpen && !deleteOpen && <p className="pm-post-action-error" role="alert">{error}</p>}
-        {editOpen && <PostComposerDialog open={editOpen} onClose={() => setEditOpen(false)} editPost={post} onUpdated={onUpdated}/>}
+        {editOpen && <DeferredInteraction label="post editor" onClose={() => setEditOpen(false)}><PostComposerDialog open={editOpen} onClose={() => setEditOpen(false)} editPost={post} onUpdated={onUpdated}/></DeferredInteraction>}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}><DialogContent className="pm-post-report-dialog" aria-describedby="pm-report-description">
             <DialogTitle className="pm-post-report-title">Report post</DialogTitle>
             <form onSubmit={event => { event.preventDefault(); void action('report', 'POST', { reason, details }).then(result => { if (result) { setReportOpen(false); setDetails(''); reportSubmitted(); if (onRemoved) onRemoved(); else router.reload(); } }); }}>

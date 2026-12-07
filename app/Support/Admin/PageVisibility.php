@@ -3,6 +3,7 @@
 namespace App\Support\Admin;
 
 use App\Models\HomePageContent;
+use App\Support\RequestMemo;
 use Illuminate\Support\Facades\Cache;
 
 /** Page-family availability. Only this allowlist can be disabled; never accept arbitrary routes. */
@@ -131,19 +132,22 @@ final class PageVisibility
 
     public static function load(): array
     {
-        return Cache::remember(self::CACHE_KEY, 300, static function (): array {
-            $record = HomePageContent::query()->where('key', self::KEY)->first(['content', 'revision']);
+        $read = static function (): array {
+            $record = HomePageContent::query()->useWritePdo()->where('key', self::KEY)->first(['content', 'revision']);
 
             return ['settings' => $record?->content ?? [], 'version' => (int) ($record?->revision ?? 0)];
-        });
+        };
+        // Security decisions are never made from Redis in Phase 3. One live primary
+        // read is shared by middleware, controller and Inertia for this request.
+        return RequestMemo::remember(self::CACHE_KEY.':settings', fn () =>
+            (\App\Support\Home\PublicHomepageCache::enabled() || config('homepage-cache.live_visibility')) ? $read() : Cache::remember(self::CACHE_KEY, 300, $read));
     }
 
     public static function clearCache(): void
     {
-        Cache::forget(self::CACHE_KEY);
-        if (app()->bound('request')) {
-            request()->attributes->remove(self::CACHE_KEY);
-        }
+        RequestMemo::forget(self::CACHE_KEY);
+        RequestMemo::forget(self::CACHE_KEY.':settings');
+        \App\Support\Home\PublicHomepageCache::forgetLegacy(self::CACHE_KEY);
     }
 
     public static function disabled(array $settings): array
@@ -215,9 +219,6 @@ final class PageVisibility
 
     public static function available(string $path): bool
     {
-        if (request()->user()?->is_admin === true) {
-            return true;
-        }
         $parts = parse_url($path);
         parse_str($parts['query'] ?? '', $query);
         return self::blocked(self::rules(), $parts['path'] ?? '/', $query) === null;

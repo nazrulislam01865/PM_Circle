@@ -13,7 +13,7 @@ test('public home shows four simulator and five catalog cards per wide desktop r
     assert.match(responsive, /\.pm-v2-exam-track, \.pm-home-v2 \.pm-v2-course-track \{ grid-auto-columns: 100%/);
 });
 test('homepage uses the unchanged catalog component and its shared style scope and links', () => {
-    assert.match(home, /import \{ CatalogCourseTile \} from '@\/components\/learning\/PublicCourseCatalog'/);
+    assert.match(home, /import \{ CatalogCourseTile \} from '@\/components\/learning\/CatalogCourseTile'/);
     assert.match(home, /className="pm-guide-public-shell">\s*<div className="pm-v2-card-track pm-v2-course-track pm-learn-v3"/);
     assert.match(home, /<CatalogCourseTile[^>]*course=\{course\}[^>]*demoCourseHref\(course.slug\)[^>]*buttonLabel=\{buttonLabel\}/s);
     assert.doesNotMatch(home, /pm-v2-course-card|formatCourseTime/);
@@ -23,7 +23,7 @@ test('homepage uses the unchanged catalog component and its shared style scope a
 test('homepage uses actual published course metrics and shared catalog action label', () => {
     const controller = read('app/Http/Controllers/PublicSite/HomeController.php');
     const query = read('app/Domain/Learning/Queries/DemoCourseCatalog.php');
-    assert.match(controller, /app\(DemoCourseCatalog::class\)->all\(null, \(int\) \$presentation\['courses'\]\['limit'\]\)/);
+    assert.match(controller, /app\(DemoCourseCatalog::class\)->all\(null, \$courseLimit\)/);
     assert.match(controller, /app\(CatalogSettings::class\)->get\(\)\['detail_button'\]/);
     assert.match(query, /'learnerCount' => \(int\) \$course->getAttribute\('learner_count'\)/);
     assert.match(query, /withAvg\('reviews as public_rating'/);

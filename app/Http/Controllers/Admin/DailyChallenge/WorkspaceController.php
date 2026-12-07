@@ -123,7 +123,11 @@ final class WorkspaceController extends Controller
         if ($tab === 'content') {
             $topics = WorkspaceRules::list((string) ($data['topics'] ?? ''), '/\R/');
             if (array_key_exists('keywords', $data)) {
-                $data['keywords'] = implode(', ', WorkspaceRules::list((string) $data['keywords'], '/[,\r\n]+/'));
+                $keywords = WorkspaceRules::list((string) $data['keywords'], '/[,\r\n]+/');
+                if (collect($keywords)->contains(fn ($keyword) => mb_strlen($keyword) > 80)) {
+                    throw ValidationException::withMessages(['keywords' => 'Each keyword must be at most 80 characters.']);
+                }
+                $data['keywords'] = implode(', ', $keywords);
             }
             if ((! $topics && empty($data['keywords'])) || collect($topics)->contains(fn ($topic) => mb_strlen($topic) > 80)) {
                 throw ValidationException::withMessages(['topics' => 'Enter keywords or at least one topic, with at most 80 characters per topic.']);

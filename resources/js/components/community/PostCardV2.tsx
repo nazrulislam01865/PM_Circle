@@ -1,5 +1,5 @@
 import { usePostSecondaryActions } from './usePostSecondaryActions';
-import { PostActionMenu } from './PostActionMenu';
+import { PostPreviewMobileMenu } from './PostPreviewMobileMenu';
 import { Link } from '@inertiajs/react';
 import { PostAuthorLink, postAuthorHref, postAuthorUnavailable } from './PostAuthorLinks';
 import { Avatar } from '@/components/pm/Avatar';
@@ -23,7 +23,7 @@ export function PostCardV2({ post, canInteract = false, onJoin, sample = false }
     return <article className="pm-v2-post-card" aria-label={`${sample ? 'Sample discussion by' : 'Discussion by'} ${post.author.name}`}>
         <header className="pm-v2-post-author"><PostAuthorLink href={authorHref} name={post.author.name} avatar unavailable={authorUnavailable}><Avatar name={post.author.name} src={post.author.profile?.avatar_path} size={42}/></PostAuthorLink>
             <div><strong><PostAuthorLink href={authorHref} name={post.author.name} unavailable={authorUnavailable}>{post.author.name}</PostAuthorLink></strong><small>{post.author.profile?.role || 'Project professional'} · {sample ? 'Sample discussion' : homeRelativeDate(post.published_at || '')}</small></div>
-            {sample ? <SamplePostMobileMenu href={href} onJoin={onJoin}/> : <PostActionMenu post={{ id: post.id, body: post.body, topic: post.topic }} isOwner={false} mobileOnly canInteract={canInteract} onJoin={onJoin} secondary={secondary} readHref={href} authorName={post.author.name}/>}
+            {sample ? <SamplePostMobileMenu href={href} onJoin={onJoin}/> : <PostPreviewMobileMenu secondary={secondary} readHref={href} authorName={post.author.name}/>}
         </header>
         <div className="pm-v2-post-content"><h3><Link href={href}>{post.title || 'Community discussion'}</Link></h3>
             <Link href={href} className="pm-unified-post-body-link" aria-label={`View discussion by ${post.author.name}`}><PostContent body={post.body} image={post.image_path} className="pm-v2-post-body"/></Link>

@@ -26,20 +26,21 @@ test('scheduler is opt-in, uses verified dated sources and idempotent slots', ()
     assert.match(command,/where\('publication_at', '<=', now\(\)\)/);
     assert.match(read('routes/console.php'),/ai:prepare-trends'\)->everyFifteenMinutes\(\)->withoutOverlapping/);
 });
-test('both features persist keyword instructions and preserve the structured AI gateway', () => {
+test('daily keywords rotate while career trend keywords remain persistent', () => {
     const settings=read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php');
     assert.match(settings,/'keywords' => \['sometimes', 'nullable', 'string', 'max:1000'\]/);
     assert.match(settings,/'template_body'/);
     const brief=read('app/Domain/DailyChallenge/Services/DailyChallengeGenerationBrief.php');
-    assert.match(brief,/if \(\$workspaceActive && ! \$keywords\)/);
-    assert.match(brief,/'primary_topic' => \$keywords \? null/);
-    assert.match(brief,/'keywords' => \$keywords/);
+    assert.match(brief,/if \(\$workspaceActive\)/);
+    assert.match(brief,/'primary_topic' => \$selectedTopic/);
+    assert.match(brief,/'keywords' => \$selectedKeywords/);
+    assert.match(brief,/'excluded_keywords' => \$excludedKeywords/);
     assert.match(read('app/Domain/AI/Services/AiGateway.php'),/persistent editorial focus/);
     assert.match(read('app/Domain/AI/Services/AiExecutionService.php'),/array_diff\(\$urls, \$allowed\)/);
     assert.match(read('app/Domain/AI/Services/AiEditorialService.php'),/PUBLICATION_NOT_DUE/);
 });
 
-test('keyword mode overrides legacy topics and sends substantive history to both generators', () => {
+test('career trend keyword mode overrides legacy topics and both generators receive history', () => {
     const editorial=read('app/Domain/AI/Services/AiEditorialService.php');
     const history=read('app/Domain/AI/Services/EditorialHistory.php');
     const gateway=read('app/Domain/AI/Services/AiGateway.php');

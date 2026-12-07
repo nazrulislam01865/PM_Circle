@@ -7,7 +7,7 @@ test('course cards share the existing recommendation aggregate, not per-card req
     assert.match(query, /private function catalogQuery[\s\S]*?withCount\('recommendations'\)/);
     assert.match(read('app/Models/LearningCourse.php'), /'recommendCount' => \(int\) \(\$attributes\['recommendations_count'\] \?\? 0\)/);
     assert.match(read('app/Services/Learning/CourseLessonProgress.php'), /public function enrolledCourses[\s\S]*?withCount\('recommendations'\)->get\(\)/);
-    for (const component of ['PublicCourseCatalog','CourseWorkspace','CourseCard']) {
+    for (const component of ['CatalogCourseTile','CourseWorkspace','CourseCard']) {
         assert.match(read(`resources/js/components/learning/${component}.tsx`), /<CourseCardSocial[\s\S]*?recommendCount=\{course.recommendCount\}/);
     }
     const social = read('resources/js/components/learning/CourseCardSocial.tsx');
@@ -47,7 +47,7 @@ test('notification private transport sends csrf and database fallback remains', 
 });
 
 test('catalog activity indicators and share occupy the rating and learner row', () => {
-    const card = read('resources/js/components/learning/PublicCourseCatalog.tsx');
+    const card = read('resources/js/components/learning/CatalogCourseTile.tsx');
     const row = card.split('<div className="pm-learn-v3-course-social">')[1].split('</div>')[0];
     assert.match(row, /<RatingStars/);
     assert.match(row, /No reviews yet/);

@@ -358,7 +358,22 @@ final class AiEditorialService
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
             }
-            if (\App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'] && $draft->cover_status !== 'ready') return null;
+            $rules = \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings);
+            // Recheck automatically released drafts, including those queued before the rotation fix.
+            // Explicitly approved editorial content remains an administrator decision.
+            if ($draft->status !== 'approved' && (int) $rules['cooldown'] > 0) {
+                $keywords = \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) $rules['keywords'], '/[,\r\n]+/');
+                $used = \App\Domain\DailyChallenge\Services\WorkspaceRules::matchingKeywords($keywords, $data);
+                if ($used) {
+                    foreach (\App\Domain\DailyChallenge\Services\WorkspaceRules::recentScenarios($day, (int) $rules['cooldown'], true) as $previous) {
+                        if (\App\Domain\DailyChallenge\Services\WorkspaceRules::matchingKeywords($used, (array) $previous)) {
+                            DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
+                            return null;
+                        }
+                    }
+                }
+            }
+            if ($rules['cover_enabled'] && $draft->cover_status !== 'ready') return null;
             $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),

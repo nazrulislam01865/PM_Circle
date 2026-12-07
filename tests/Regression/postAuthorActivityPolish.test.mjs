@@ -32,7 +32,7 @@ test('profile hover and focus use central theme without changing post title styl
 });
 
 test('public member links in reaction and comment lists reuse the existing profile endpoint', () => {
-    assert.match(components('PostReactions'), /<PostAuthorLink href=\{user\.profile_url\} name=\{user\.name\} avatar>/);
+    assert.match(components('PostReactionDialog'), /<PostAuthorLink href=\{user\.profile_url\} name=\{user\.name\} avatar>/);
     assert.match(components('InlinePostComments'), /<PostAuthorLink href=\{comment\.author\.profile_url\} name=\{comment\.author\.name\} avatar>/);
     assert.match(components('CommunityComment'), /<PostAuthorLink href=\{authorHref\} name=\{comment\.author\.name\} avatar>/);
     const controller = read('app/Http/Controllers/Community/PostInteractionController.php');

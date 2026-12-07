@@ -33,12 +33,14 @@ test('the V2 post card reuses existing moderation-safe display and engagement se
 test('homepage reads only bounded published catalog and upcoming event data', () => {
     const controller = read('app/Http/Controllers/PublicSite/HomeController.php');
     const catalog = read('app/Domain/Learning/Queries/DemoCourseCatalog.php');
-    assert.match(controller, /app\(DemoCourseCatalog::class\)->all\(null, \(int\) \$presentation\['courses'\]\['limit'\]\)/);
+    assert.match(controller, /\$courseLimit = \(int\) \$presentation\['courses'\]\['limit'\]/);
+    assert.match(controller, /PublicHomepageCache::preview\('courses', \[\$courseLimit\], fn \(\) => app\(DemoCourseCatalog::class\)->all\(null, \$courseLimit\)\)/);
     assert.match(catalog, /LearningCourse::query\(\)->where\('is_published', true\)/);
     assert.match(catalog, /->when\(\$limit !== null, fn \(\$query\) => \$query->limit\(\$limit\)\)->get\(\)/);
     assert.match(catalog, /->catalogData\(\)/);
     const events = read('resources/js/components/home/v2/HomeEvents.tsx');
-    assert.match(controller, /CommunityEvent::query\(\)->published\(\)->upcoming\(\).*->limit\(\(int\) \$presentation\['events'\]\['limit'\]\)/);
+    assert.match(controller, /\$eventLimit = \(int\) \$presentation\['events'\]\['limit'\]/);
+    assert.match(controller, /CommunityEvent::query\(\)->published\(\)->upcoming\(\)[\s\S]*?->limit\(\$limit\)/);
     assert.match(events, /eventHref\(item.slug\)/);
     assert.doesNotMatch(events, /homeEventPreviews|addPreview/);
     assert.doesNotMatch(events, /router\.(post|put|delete)|fetch\(/);

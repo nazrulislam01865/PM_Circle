@@ -33,7 +33,7 @@ test('real public and member posts share one reaction count and persist the brea
     assert.match(js('pages/community/Feed.tsx'),/reaction_breakdown: counts/);
     assert.match(mobile,/\.pm-post-reaction-stack \{ display: inline-flex/);
     assert.doesNotMatch(mobile,/\.pm-post-reaction-stack \{ display: none/);
-    assert.match(js('components/community/PostReactions.tsx'),/\/reactions\/users\?/);
+    assert.match(js('components/community/PostReactionDialog.tsx'),/\/reactions\/users\?/);
 });
 test('scenario mobile menu keeps the original share and save handlers, without a fake post roster', () => {
     const page = js('pages/scenarios/Show.tsx');
@@ -43,7 +43,7 @@ test('scenario mobile menu keeps the original share and save handlers, without a
     assert.match(page,/pm-scenario-engagement-row/);
     assert.doesNotMatch(page,/PostReactionSummary/);
     assert.doesNotMatch(js('components/home/v2/HomeCommunity.tsx'), /DailyScenarioCard/);
-    assert.match(js('components/community/PostCardV2.tsx'), /<PostActionMenu/);
+    assert.match(js('components/community/PostCardV2.tsx'), /<PostPreviewMobileMenu/);
 });
 test('home and event catalog share mobile date/content/action grid and signup banner stacks', () => {
     for (const file of ['components/home/v2/HomeEvents.tsx','components/events/EventComponents.tsx']) {

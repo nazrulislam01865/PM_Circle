@@ -3,6 +3,7 @@
 namespace App\Support\Admin;
 
 use App\Models\HomePageContent;
+use App\Support\RequestMemo;
 use Illuminate\Support\Facades\Cache;
 
 /** Single cached identity for every public, member and administration surface. */
@@ -16,7 +17,7 @@ final class SiteBranding
 
     public static function load(): array
     {
-        return Cache::remember(self::CACHE_KEY, 300, function (): array {
+        return RequestMemo::remember(self::CACHE_KEY, fn () => \App\Support\Home\PublicHomepageCache::configuration(self::CACHE_KEY, 300, function (): array {
             $record = HomePageContent::query()->where('key', self::KEY)->first(['content', 'revision']);
             $content = $record?->content ?? [];
 
@@ -31,7 +32,7 @@ final class SiteBranding
                 'custom_favicon' => ! empty($content['favicon_path']),
                 'revision' => (int) ($record?->revision ?? 0),
             ];
-        });
+        }));
     }
 
     private static function url(?string $path, string $fallback): string
@@ -42,6 +43,7 @@ final class SiteBranding
 
     public static function clearCache(): void
     {
+        RequestMemo::forget(self::CACHE_KEY);
         Cache::forget(self::CACHE_KEY);
     }
 }

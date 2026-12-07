@@ -24,5 +24,5 @@ test('public homepage never renders or queries the daily scenario preview, inclu
     assert.match(page, /\['community', 'members', 'skills'\]/);
     assert.match(community, /<PostCardV2/);
     assert.match(community, /<CommunitySidebar/);
-    assert.match(controller, /Post::query\(\)->where\('status', 'published'\)->where\('visibility', 'public'\)/);
+    assert.match(controller, /Post::query\(\)->notHiddenBy\(\$viewerId\)->where\('posts.status', 'published'\)->where\('posts.visibility', 'public'\)/);
 });

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const catalog = readFileSync('resources/js/pages/learning/Catalog.tsx', 'utf8');
 const publicPage = readFileSync('resources/js/components/learning/PublicCourseCatalog.tsx', 'utf8');
+const tile = readFileSync('resources/js/components/learning/CatalogCourseTile.tsx', 'utf8');
 const startingPoint = readFileSync('resources/js/components/learning/StartingPoint.tsx', 'utf8');
 const css = readFileSync('resources/css/pm-learning-public.css', 'utf8');
 const tokens = readFileSync('resources/css/pm-design-tokens.css', 'utf8');
@@ -86,8 +87,8 @@ test('catalog restores real learner and rating metadata with a truthful empty st
     assert.match(data, /leftJoinSub\(\$learnerCounts/);
     assert.match(data, /groupBy\('course_slug'\)/);
     assert.match(data, /'learnerCount' => \(int\)/);
-    assert.match(publicPage, /course\.learnerCount\.toLocaleString/);
-    assert.match(publicPage, /No reviews yet/);
+    assert.match(tile, /course\.learnerCount\.toLocaleString/);
+    assert.match(tile, /No reviews yet/);
     assert.match(css, /\.pm-learn-v3-catalog-card \{ border-radius: var\(--pm-guide-radius-card\); font-family: var\(--pm-guide-font\)/);
     assert.match(css, /\.pm-learn-v3-catalog-card \.pm-learn-v3-course-image \{ flex: none/);
     assert.match(css, /gap: var\(--pm-guide-card-gap\)/);

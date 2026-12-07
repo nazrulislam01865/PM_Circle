@@ -30,7 +30,7 @@ final class MemberContentDeletionTest extends TestCase
         return User::factory()->create(['onboarding_step' => 3, 'status' => 'active']);
     }
 
-    private function post(User $owner): Post
+    private function createPost(User $owner): Post
     {
         return Post::create(['author_id' => $owner->id, 'body' => 'Project discussion', 'status' => 'published',
             'visibility' => 'public', 'published_at' => now()]);
@@ -40,7 +40,7 @@ final class MemberContentDeletionTest extends TestCase
     {
         $owner = $this->member();
         $other = $this->member();
-        $post = $this->post($owner);
+        $post = $this->createPost($owner);
         $reply = $post->comments()->create(['author_id' => $other->id, 'body' => 'Keep original discussion']);
         $url = '/posts/'.$post->id;
         $this->actingAs($other)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
@@ -59,7 +59,7 @@ final class MemberContentDeletionTest extends TestCase
     {
         $owner = $this->member();
         $other = $this->member();
-        $post = $this->post($owner);
+        $post = $this->createPost($owner);
         $root = $post->comments()->create(['author_id' => $owner->id, 'body' => 'Original private audit text']);
         $reply = $post->comments()->create(['author_id' => $other->id, 'parent_id' => $root->id, 'body' => 'Surviving reply']);
         $url = '/posts/'.$post->id.'/comments/'.$root->id;

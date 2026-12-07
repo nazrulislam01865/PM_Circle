@@ -4,10 +4,11 @@ namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Onboarding\OnboardingController;
-use App\Models\HomePageContent;
 use App\Models\CommunityEvent;
 use App\Support\Home\HomepagePresentation;
+use App\Support\Home\PublicHomepageCache;
 use App\Support\Admin\PublicPageContent;
+use App\Support\Admin\PageVisibility;
 use App\Domain\Community\Services\EngagementStats;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Domain\Identity\Services\MemberProfileAccess;
@@ -34,89 +35,109 @@ class HomeController extends Controller
             return to_route('dashboard');
         }
 
-        $content = HomePageContent::query()->where('key', 'home')->first()?->content ?? [];
-        $presentation = HomepagePresentation::resolve($content);
         $demo = app()->environment(['local', 'testing']) && config('pmwaypoint.demo_content_enabled');
+        $homepage = HomepagePresentation::load($demo);
+        $presentation = $homepage['presentation'];
         $pageDestinations = ['community' => '/community', 'members' => '/members', 'courses' => '/learning', 'events' => '/events'];
-        $visible = fn (string $section): bool => $presentation[$section]['enabled']
-            && (! isset($pageDestinations[$section]) || \App\Support\Admin\PageVisibility::available($pageDestinations[$section]));
-        $featuredMembers = $presentation['members']['featured_ids'];
-        $viewerId = auth()->user()?->is_admin === true ? null : auth()->id();
+        $rules = PageVisibility::rules();
+        $visible = static fn (string $section): bool => $presentation[$section]['enabled']
+            && PageVisibility::blocked($rules, $pageDestinations[$section]) === null;
 
-        $posts = $visible('community') ? Post::query()->notReportedBy($viewerId)->where('status', 'published')->where('visibility', 'public')
-            ->when($viewerId, fn ($query) => $query->whereNotExists(fn ($hidden) => $hidden->selectRaw('1')
-                ->from('post_hides')->whereColumn('post_hides.post_id', 'posts.id')
-                ->where('post_hides.user_id', $viewerId)))
+        // Server-derived limits; no request input is used to generate cache keys.
+        $courseLimit = (int) $presentation['courses']['limit'];
+        $eventLimit = (int) $presentation['events']['limit'];
+        $postLimit = (int) $presentation['community']['limit'];
+        if (PublicHomepageCache::enabled()) {
+            $courseLimit = max(1, min(12, $courseLimit));
+            $eventLimit = max(1, min(6, $eventLimit));
+            // Preserve older configured eight-post previews.
+            $postLimit = max(1, min(8, $postLimit));
+        }
+
+        return Inertia::render('public/Home', [
+            'courses' => fn () => $visible('courses') ? PublicHomepageCache::preview('courses', [$courseLimit], fn () => app(DemoCourseCatalog::class)->all(null, $courseLimit)) : [],
+            'courseCardButton' => fn () => $visible('courses') ? app(CatalogSettings::class)->get()['detail_button'] : null,
+            'events' => fn () => $visible('events') ? $this->events($eventLimit) : [],
+            'content' => $presentation,
+            'isDemo' => $demo,
+            'posts' => fn () => $visible('community') ? PublicHomepageCache::preview('posts', [$postLimit, EngagementStats::typeReadsEnabled()], fn () => $this->posts($user, $postLimit)->toArray()) : [],
+            'members' => fn () => $visible('members') ? PublicHomepageCache::preview('identity', [$presentation['members']['featured_ids'], $demo, $homepage['demo_emails']], fn () => $this->members($user, $presentation['members']['featured_ids'], $demo, $homepage['demo_emails'])->all()) : [],
+        ]);
+    }
+
+    private function events(int $limit): array
+    {
+        $result = PublicHomepageCache::preview('events', [$limit], static function () use ($limit): array {
+            $events = CommunityEvent::query()->published()->upcoming()->orderBy('starts_at')->orderBy('id')
+                ->limit($limit)->get(CommunityEvent::listingColumns());
+
+            return [
+                'cards' => $events->map(fn (CommunityEvent $event) => $event->listingData())->all(),
+                'deadline' => $events->first()?->starts_at?->getTimestamp(),
+            ];
+        }, static fn (array $value) => $value['deadline']);
+
+        return $result['cards'] ?? [];
+    }
+
+    private function posts(?User $viewer, int $limit): \Illuminate\Support\Collection
+    {
+        $viewerId = $viewer?->is_admin === true ? null : $viewer?->id;
+        // Only the complete type projection can supply all engagement totals.
+        $projectionReads = EngagementStats::typeReadsEnabled();
+        $posts = Post::query()->notHiddenBy($viewerId)->where('posts.status', 'published')->where('posts.visibility', 'public')
             ->select(['posts.id', 'posts.author_id', 'posts.title', 'posts.body', 'posts.image_path', 'posts.is_anonymous', 'posts.topic', 'posts.ai_generated', 'posts.published_at'])
             ->with([
                 'author:id,name,status,is_admin,email_verified_at',
                 'author.profile:id,user_id,role,avatar_path,visibility,field_visibility',
             ])
-            ->when(EngagementStats::readsEnabled(), fn ($query) => PostReactionSummary::selectStats($query
-                ->leftJoin('post_engagement_stats as home_stats', 'home_stats.post_id', '=', 'posts.id')
-                ->selectRaw('COALESCE(home_stats.comments_count, 0) AS comments_count')
-                ->selectRaw('COALESCE(home_stats.like_count, 0) AS likes_count')
-                ->selectRaw('COALESCE(home_stats.reactions_count, 0) AS reactions_count'), 'home_stats'))
-            ->when(! EngagementStats::readsEnabled(), fn ($query) => $query->withCount([
-                'comments' => fn ($query) => $query->visible(),
-                'reactions as likes_count' => fn ($query) => $query->where('type', 'like'),
-                'reactions as reactions_count',
-            ]))
+            ->when(! $projectionReads, fn ($query) => $query->withCount(['comments' => fn ($query) => $query->visible()]))
             ->when($viewerId, fn ($query) => $query->addSelect([
                 'viewer_reaction' => DB::table('post_reactions')->select('type')
                     ->whereColumn('post_id', 'posts.id')->where('user_id', $viewerId)->limit(1),
             ]))
-            ->latest('posts.published_at')->limit((int) $presentation['community']['limit'])->get() : collect();
-        PostReactionSummary::attach($posts);
-        $posts->each(function (Post $post) use ($viewerId): void {
+            ->latest('posts.published_at')->orderByDesc('posts.id')->limit($limit)->get();
+        PostReactionSummary::attach($posts, deriveExactTotals: true);
+        $posts->each(function (Post $post) use ($viewer, $viewerId): void {
             $post->setAttribute('viewer_is_author', $viewerId !== null && $post->author_id === $viewerId);
-            MemberProfileAccess::decorateAuthor($post->author, request()->user());
+            MemberProfileAccess::decorateAuthor($post->author, $viewer);
             $post->anonymizeForPublic();
         });
 
-        $members = $visible('members') ? User::query()
+        return $posts;
+    }
+
+    private function members(?User $viewer, array $featuredMembers, bool $demo, array $demoEmails): \Illuminate\Support\Collection
+    {
+        $demoSelection = $demo && $featuredMembers === [];
+        $members = User::query()
             ->where('is_admin', false)
             ->where('status', 'active')
             ->when(config('pmwaypoint.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at'))
             ->whereHas('profile', fn ($query) => $query->where('visibility', 'public'))
             ->when($featuredMembers !== [], fn ($query) => $query->whereIn('id', $featuredMembers))
             ->with(['profile' => fn ($query) => $query->where('visibility', 'public')->select('id', 'user_id', 'role', 'avatar_path', 'visibility', 'field_visibility')])
-            ->when($demo && $featuredMembers === [], fn ($query) => $query->whereIn('email', data_get($content, 'members.demo_emails', [])))
-            ->latest('id')->limit(2)->get(['id', 'name', 'email']) : collect();
+            ->when($demoSelection, fn ($query) => $query->whereIn('email', $demoEmails))
+            ->latest('id')->limit(2)->get($demoSelection ? ['id', 'name', 'email'] : ['id', 'name']);
         if ($featuredMembers !== []) {
             $memberOrder = array_flip($featuredMembers);
             $members = $members->sortBy(fn (User $member) => $memberOrder[$member->id] ?? PHP_INT_MAX)->values();
         }
-
-        // Honor the screenshot's explicit demo member order, without embedding identities in React.
-        if ($demo && $featuredMembers === []) {
-            $order = array_flip(data_get($content, 'members.demo_emails', []));
+        if ($demoSelection) {
+            $order = array_flip($demoEmails);
             $members = $members->sortBy(fn (User $member) => $order[$member->email] ?? PHP_INT_MAX)->values();
         }
 
-        // The prototype uses a resume panel rather than a jobs list. Avoid an unused jobs query.
-        // Published catalog previews only; one bounded query and no restricted lesson data.
-        $courses = $visible('courses') ? app(DemoCourseCatalog::class)->all(null, (int) $presentation['courses']['limit']) : [];
-        $courseCardButton = $visible('courses') ? app(CatalogSettings::class)->get()['detail_button'] : null;
-
-        return Inertia::render('public/Home', [
-            'courses' => $courses,
-            'courseCardButton' => $courseCardButton,
-            'events' => $visible('events') ? CommunityEvent::query()->published()->upcoming()->orderBy('starts_at')->orderBy('id')->limit((int) $presentation['events']['limit'])->get(CommunityEvent::listingColumns())->map(fn (CommunityEvent $event) => $event->listingData()) : [],
-            'content' => $presentation,
-            'isDemo' => $demo,
-            'posts' => $posts,
-            'members' => $members->map(fn (User $member) => [
-                'id' => $member->id,
-                'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', request()->user(), $member->id)
-                    ? $member->name : 'PMwaypoint member',
-                'profile' => [
-                    'role' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'current_job_title', request()->user(), $member->id)
-                        ? $member->profile->role : null,
-                    'avatar_path' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'profile_photo_url', request()->user(), $member->id)
-                        ? $member->profile->avatar_path : null,
-                ],
-            ]),
+        return $members->map(fn (User $member) => [
+            'id' => $member->id,
+            'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', $viewer, $member->id)
+                ? $member->name : 'PMwaypoint member',
+            'profile' => [
+                'role' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'current_job_title', $viewer, $member->id)
+                    ? $member->profile->role : null,
+                'avatar_path' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'profile_photo_url', $viewer, $member->id)
+                    ? $member->profile->avatar_path : null,
+            ],
         ]);
     }
 

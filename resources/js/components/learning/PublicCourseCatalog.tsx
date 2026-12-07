@@ -1,8 +1,5 @@
-import { CourseCoverImage } from './CourseCoverImage';
-import { CourseCardSocial } from './CourseCardSocial';
-import { CourseSavedMarker } from './CourseSavedMarker';
-import { RatingStars } from './RatingStars';
-import { Star, Users } from 'lucide-react';
+import { CatalogCourseTile } from './CatalogCourseTile';
+export { CatalogCourseTile } from './CatalogCourseTile';
 import { matchesCourseSearch } from './courseCatalogSearch';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -10,7 +7,6 @@ import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
 import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useMemo, useState } from 'react';
 import { StartingPoint } from './StartingPoint';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -25,38 +21,6 @@ type Access = 'all' | 'free' | 'paid';
 const categories = (courses: DemoCourseData[]) => [...new Set(courses.map(course => course.category).filter(Boolean))].sort((a,b) => a.localeCompare(b));
 function matchesTopic(course: DemoCourseData, topic: Topic): boolean {
     return topic === 'All topics' || course.category === topic;
-}
-
-export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }: { course: DemoCourseData; href: string; buttonLabel: string; onRemove?: () => void; busy?: boolean }) {
-    const Link = usePrimaryNavigationLink();
-    const free = course.accessTier === 'free';
-    const duration = course.minutes > 0
-        ? course.minutes >= 60 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hr' : 'hrs'}` : `${course.minutes} min`
-        : null;
-
-    return <article className="pm-learn-v3-course pm-learn-v3-catalog-card">
-        {course.saved && <CourseSavedMarker title={course.title} onRemove={onRemove} busy={busy} />}
-        <Link href={href} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}>
-            <CourseCoverImage src={course.coverUrl}/>
-        </Link>
-        <div className="pm-learn-v3-course-body">
-            <div className="pm-learn-v3-badges"><span className="pm-learn-v3-meta">{course.level}</span><span className={`pm-learn-v3-pill${free ? ' is-free' : ' is-paid'}`}>{free ? 'Free' : 'Paid'}</span></div>
-            <h3><Link href={href}>{course.title}</Link></h3>
-            <p>{course.summary}</p>
-            <div className="pm-learn-v3-course-metrics"><span>{course.category}{duration ? ` · ${duration}` : ''}</span>
-                <div className="pm-learn-v3-course-social">
-                    <a href={`${href.split('#')[0]}#course-reviews`} className="pm-course-card-rating-link" aria-label={`View ${course.title} ratings and reviews`} title="View course reviews">
-                        {course.rating != null && !!course.reviewCount
-                            ? <RatingStars rating={course.rating} showValue size={14}/>
-                            : <span className="pm-course-card-unrated" title="No reviews yet"><span className="pm-course-card-metric-long">No reviews yet</span><span className="pm-course-card-metric-compact" aria-hidden="true"><Star size={14}/>–</span></span>}
-                    </a>
-                    {course.learnerCount != null && <span className="pm-course-card-learners" title={`${course.learnerCount.toLocaleString('en-US')} ${course.learnerCount === 1 ? 'learner' : 'learners'}`} role="img" aria-label={`${course.learnerCount.toLocaleString('en-US')} ${course.learnerCount === 1 ? 'learner' : 'learners'}`}><Users size={14} aria-hidden="true" className="pm-course-card-metric-compact"/><span>{course.learnerCount.toLocaleString('en-US')}</span><span className="pm-course-card-metric-long">{course.learnerCount === 1 ? 'learner' : 'learners'}</span></span>}
-                    {course.slug && <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>}
-                </div>
-            </div>
-            <Link href={href} className="pm-guide-button is-outline pm-learn-v3-detail-link">{buttonLabel}</Link>
-        </div>
-    </article>;
 }
 
 /** Shared Browse courses content; PublicLayout selects the existing guest/member shell. */

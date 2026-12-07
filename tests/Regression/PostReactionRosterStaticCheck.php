@@ -18,7 +18,7 @@ $postController = $read('app/Http/Controllers/Community/PostController.php');
 $feed = $read('app/Domain/Community/Queries/FeedQuery.php');
 $card = $read('resources/js/components/community/PostCard.tsx');
 $actions = $read('resources/js/components/community/PostEngagementActions.tsx');
-$dialog = $read('resources/js/components/community/PostReactions.tsx');
+$dialog = $read('resources/js/components/community/PostReactionDialog.tsx');
 $css = $read('resources/css/pm-post-reactions.css');
 
 $assert(str_contains($route, "Route::get('/posts/{post}/reactions/users'")

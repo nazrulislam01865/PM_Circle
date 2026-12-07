@@ -29,7 +29,7 @@ test('course covers retain the container with no request for a missing image', (
     assert.match(component('CourseCoverImage'), /if \(!src\) return null/);
     assert.match(component('CourseCoverImage'), /event.currentTarget.hidden=true/);
     assert.match(component('CourseDetail'), /<figure className="pm-course-detail-cover">\s*<CourseCoverImage src=\{course.coverUrl\}/);
-    for (const name of ['PublicCourseCatalog', 'CourseWorkspace']) {
+    for (const name of ['CatalogCourseTile', 'CourseWorkspace']) {
         const source = component(name);
         assert.match(source, /className="pm-learn-v3-course-image"[^>]*>\s*<CourseCoverImage src=\{course.coverUrl\}/);
         assert.doesNotMatch(source, /course.coverUrl && <Link/);

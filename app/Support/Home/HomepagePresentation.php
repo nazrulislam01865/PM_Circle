@@ -2,9 +2,40 @@
 
 namespace App\Support\Home;
 
+use App\Models\HomePageContent;
+use App\Support\RequestMemo;
+
 /** The current public homepage, with a non-destructive bridge from the old editor. */
 final class HomepagePresentation
 {
+    private static function cacheKey(bool $demo): string
+    {
+        return 'pmwaypoint:homepage-presentation:v1:'.app()->environment().($demo ? ':demo' : ':public');
+    }
+
+    public static function load(bool $demo): array
+    {
+        $key = self::cacheKey($demo);
+
+        return RequestMemo::remember($key, fn () => \App\Support\Home\PublicHomepageCache::configuration($key, 3600, static function () use ($demo): array {
+            $legacy = HomePageContent::query()->where('key', 'home')->first(['content'])?->content ?? [];
+
+            return [
+                'presentation' => self::resolve($legacy),
+                'demo_emails' => $demo ? (array) data_get($legacy, 'members.demo_emails', []) : [],
+            ];
+        }));
+    }
+
+    public static function clearCache(): void
+    {
+        foreach ([false, true] as $demo) {
+            $key = self::cacheKey($demo);
+            RequestMemo::forget($key);
+            \App\Support\Home\PublicHomepageCache::forgetLegacy($key);
+        }
+    }
+
     public static function defaults(): array
     {
         return config('homepage-v2');

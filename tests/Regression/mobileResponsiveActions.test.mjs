@@ -8,7 +8,7 @@ test('real mobile posts share a single secondary action state and use the existi
     for (const name of ['PostCard', 'PostCardV2']) {
         const source = component(name);
         assert.match(source, /usePostSecondaryActions\(/);
-        assert.match(source, /<PostActionMenu[\s\S]*?secondary=/);
+        assert.match(source, name === 'PostCardV2' ? /<PostPreviewMobileMenu[\s\S]*?secondary=/ : /<PostActionMenu[\s\S]*?secondary=/);
         assert.match(source, /<PostEngagementActions[\s\S]*?secondary=\{secondary\}/);
     }
     const actions = component('PostEngagementActions');
@@ -16,7 +16,7 @@ test('real mobile posts share a single secondary action state and use the existi
     assert.match(actions, /!isMobile && reactionSummary/);
     assert.match(actions, /showCount=\{false\}/);
     assert.equal((actions.match(/<PostReactionSummary/g) || []).length, 1);
-    assert.match(component('PostReactions'), /\/reactions\/users\?/);
+    assert.match(component('PostReactionDialog'), /\/reactions\/users\?/);
     assert.match(component('PostActionMenu'), /isMobile && secondary/);
     assert.match(component('PostActionMenu'), /secondary\.toggleSave\(\)/);
     assert.match(css, /@media \(max-width: 767px\)/);

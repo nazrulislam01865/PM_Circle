@@ -16,7 +16,8 @@ test('dynamic favicon and uploaded asset URL are shared and cache invalidation e
     assert.match(read('resources/views/app.blade.php'), /site-apple-icon.*apple_icon_url/);
     assert.match(read('resources/js/components/pm/Brand.tsx'), /getElementById\('site-favicon'\)/);
     assert.match(read('app/Http/Middleware/HandleInertiaRequests.php'), /SiteBranding::load/);
-    assert.match(read('app/Support/Admin/SiteBranding.php'), /Cache::remember/);
+    assert.match(read('app/Support/Admin/SiteBranding.php'), /PublicHomepageCache::configuration/);
+    assert.match(read('app/Support/Home/PublicHomepageCache.php'), /Cache::remember\(\$name, \$ttl, \$loader\)/);
     assert.match(read('app/Http/Controllers/Admin/SiteBrandingController.php'), /SiteBranding::clearCache/);
     for(const p of ['public/images/branding/pmwaypoint.png','public/favicon.svg','public/favicon.ico','public/apple-touch-icon.png']) assert.ok(existsSync(new URL(`../../${p}`, import.meta.url)), p);
 });

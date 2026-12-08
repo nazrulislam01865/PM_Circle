@@ -293,6 +293,14 @@ Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
     Route::get('/dashboard/features/{feature}', AccountFeatureController::class)->name('dashboard.features');
 });
 
+// Administrator notifications use the same user-scoped controller, but an independent admin route.
+Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])->prefix('admin/notifications')->name('admin.notifications.')->group(function (): void {
+    $controller = \App\Http\Controllers\Account\NotificationController::class;
+    Route::get('/feed', [$controller, 'index'])->name('feed');
+    Route::post('/read-all', [$controller, 'readAll'])->name('read-all');
+    Route::post('/{notification}/read', [$controller, 'read'])->whereUuid('notification')->name('read');
+});
+
 // Authenticated, member-scoped notifications have their own rate-limit bucket.
 Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60,1,member-notifications:'])
     ->prefix('notifications')->name('notifications.')->group(function (): void {
@@ -465,6 +473,9 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/workspace/{section}', [$workspace, 'index'])->whereIn('section', \App\Http\Controllers\Admin\AI\AiWorkspaceController::PAGES)->name('workspace.section');
         Route::post('/workspace/providers', [$workspace, 'saveProvider'])->name('workspace.providers.create');
         Route::put('/workspace/providers/{id}', [$workspace, 'saveProvider'])->whereNumber('id')->name('workspace.providers.update');
+        Route::get('/workspace/image-connection', [$workspace, 'imageConnection'])->name('workspace.image.options');
+        Route::put('/workspace/image-connection', [$workspace, 'saveImageConnection'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.image.save');
+        Route::delete('/workspace/credentials/{id}', [$workspace, 'deleteKey'])->whereNumber('id')->name('workspace.credentials.delete');
         Route::post('/workspace/credentials', [$workspace, 'saveKey'])->name('workspace.credentials.create');
         Route::post('/workspace/connect', [$workspace, 'prepareGuidedConnection'])->name('workspace.connect.prepare');
         Route::post('/workspace/connect/{token}/test/{step}', [$workspace, 'testGuidedConnection'])->whereUuid('token')->whereNumber('step')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-workspace-test')->name('workspace.connect.test');
@@ -531,6 +542,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'show'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.show');
         Route::put('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'edit'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.edit');
         Route::post('/daily-challenge/workspace/drafts/{draft}/approve', [$workspaceDaily, 'approve'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.approve');
+        Route::post('/daily-challenge/workspace/drafts/{draft}/retry', [$workspaceDaily, 'retry'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.retry');
         Route::post('/daily-challenge/workspace/drafts/{draft}/assign', [$workspaceDaily, 'assign'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.assign');
         Route::put('/daily-challenge', [$daily, 'update'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.update');
         Route::post('/daily-challenge/generate', [$daily, 'generate'])

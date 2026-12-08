@@ -83,6 +83,28 @@ final class GuidedAiConnectionTest extends TestCase
         $this->assertSame(3, DB::table('ai_requests')->where('subject_type', 'workspace_credential_test')->where('status', 'completed')->count());
     }
 
+    public function test_explicit_model_selection_updates_daily_but_preserves_fixed_course_model(): void
+    {
+        $this->actingAs($this->configure());
+        $this->postJson(self::BASE.'/models', ['name'=>'GPT-6 Luna', 'code'=>'gpt-6-luna', 'provider'=>'openai', 'capability'=>'Text generation', 'enabled'=>true, 'availability'=>'Active'])->assertOk();
+        $payload = [...$this->payload(['course', 'daily']), 'selected_model'=>'gpt-6-luna'];
+        $this->postJson(self::BASE.'/connect', $payload)->assertUnprocessable();
+        $this->assertDatabaseMissing('ai_workspace_credentials', ['name'=>'Guided setup']);
+        DB::table('ai_model_prices')->insert(['model'=>'gpt-6-luna', 'effective_from'=>now()->subDay(), 'input_usd_per_m'=>.1, 'cached_input_usd_per_m'=>.01, 'output_usd_per_m'=>.5, 'created_at'=>now(), 'updated_at'=>now()]);
+        Http::fake(['https://api.openai.com/v1/responses'=>Http::response($this->successfulResponse())]);
+        $response = $this->postJson(self::BASE.'/connect', $payload)->assertOk()->assertJsonCount(2, 'tests');
+        $token = $response->json('token');
+        foreach ($response->json('tests') as $index => $test) {
+            $this->postJson(self::BASE.'/connect/'.$token.'/test/'.$index)->assertOk()->assertJsonPath('code', 'OPERATION_VERIFIED');
+        }
+        $this->postJson(self::BASE.'/connect/'.$token.'/finish')->assertOk();
+        foreach (['scenario_generate', 'daily_challenge_review'] as $code) {
+            $this->assertDatabaseHas('ai_features', ['code'=>$code, 'model'=>'gpt-6-luna', 'enabled'=>false]);
+        }
+        $this->assertDatabaseHas('ai_features', ['code'=>'lesson_ai_assistant', 'model'=>'gpt-5-nano']);
+        Http::assertSent(fn ($request) => $request['model'] === 'gpt-6-luna' && $request['reasoning']['effort'] === 'low');
+    }
+
     public function test_trends_guided_setup_uses_the_migrated_catalog_without_manual_feature_seeding(): void
     {
         $this->actingAs($this->configure());

@@ -18,10 +18,13 @@ test('cover generation uses a bounded unique editorial job and validates image b
     assert.match(job, /ShouldQueue, ShouldBeUnique/);
     assert.match(job, /\$tries = 1/);
     assert.match(job, /whereNull\('cover_status'\)/);
-    assert.match(job, /'size' => '1536x864'/);
-    assert.match(job, /'output_format' => 'webp'/);
-    assert.match(job, /getimagesizefromstring/);
-    assert.match(job, /\$dimensions\[0\] === 1536 && \$dimensions\[1\] === 864/);
+    const connection = read('app/Domain/AI/Services/EditorialImageConnection.php');
+    assert.match(job, /EditorialImageConnection::parameters\(\)/);
+    assert.match(job, /EditorialImageConnection::validImage\(\$bytes\)/);
+    assert.match(connection, /'size'=>'1536x1024'/);
+    assert.match(connection, /'output_format'=>'webp'/);
+    assert.match(connection, /getimagesizefromstring/);
+    assert.match(connection, /\$dimensions\[0\] === 1536 && \$dimensions\[1\] === 1024/);
     assert.match(job, /\$meter->begin/);
     assert.match(job, /\$meter->unknown/);
     assert.match(job, /Storage::disk\('local'\)->put/);

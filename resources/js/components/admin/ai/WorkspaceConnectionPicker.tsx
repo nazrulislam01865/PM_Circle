@@ -7,7 +7,7 @@ import { type ConnectionDisplay } from './ConnectionControls';
 
 type Operation = { value: string; label: string };
 type Credential = { id: string; name: string; provider: string; provider_id: string; suffix: string | null; health_code: string | null; eligible: boolean; routing_target: string; shared: boolean };
-type Options = { feature: string; model: string | null; models: string[]; slot: string; selected: string; default_name: string | null; default_provider_id?: string | null; credential_name: string | null; credentials: Credential[]; providers: Operation[]; connection?: (ConnectionDisplay & { configured: boolean; request_id?: string }) | null };
+type Options = { feature: string; model: string | null; models: string[]; unpriced_models?: string[]; slot: string; selected: string; default_name: string | null; default_provider_id?: string | null; credential_name: string | null; credentials: Credential[]; providers: Operation[]; connection?: (ConnectionDisplay & { configured: boolean; request_id?: string }) | null };
 const base = '/admin/ai/workspace';
 const headers = () => ({ Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' });
 
@@ -44,7 +44,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         const controller = new AbortController();
         setData(null); setLoading(true); setError('');
         fetch(`${base}/connection/${operation}`, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: controller.signal })
-            .then(json).then((value: Options) => { if (!controller.signal.aborted) { setData(value); setSelection(value.selected); setProvider(value.selected === 'default' ? value.default_provider_id ?? value.providers[0]?.value ?? '' : value.credentials.find(k => k.id === value.selected)?.provider_id ?? value.providers[0]?.value ?? ''); setModel(value.model && value.models.includes(value.model) ? value.model : value.models[0] ?? ''); } })
+            .then(json).then((value: Options) => { if (!controller.signal.aborted) { setData(value); setSelection(value.selected); setProvider(value.selected === 'default' ? value.default_provider_id ?? value.providers[0]?.value ?? '' : value.credentials.find(k => k.id === value.selected)?.provider_id ?? value.providers[0]?.value ?? ''); setModel(value.model ?? ''); } })
             .catch(e => { if (!controller.signal.aborted) setError(e.message); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
@@ -99,10 +99,10 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         finally { lock.current = false; setBusy(false); onBusy(false); }
     }
     async function testCredential() {
-        if (!data || !selected || locked || lock.current || !begin()) return;
+        if (!data || !selected || !data.models.includes(model) || locked || lock.current || !begin()) return;
         lock.current = true; setBusy(true); onBusy(true); setError(''); setNotice('');
         try {
-            const response = await fetch(`${base}/credentials/${selected.id}/test`, { method: 'POST', credentials: 'same-origin', headers: headers() });
+            const response = await fetch(`${base}/credentials/${selected.id}/test`, { method: 'POST', credentials: 'same-origin', headers: headers(), body: JSON.stringify({feature: operation, model}) });
             if (rateLimited(response)) return;
             const result = await json(response);
             if (result.code === 'OPERATION_VERIFIED') setNotice(result.message); else setError(result.message ?? 'Credential test did not verify the operation.');
@@ -120,19 +120,21 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         {loading && <p role="status" className="pm-admin-hint">Loading workspace connections…</p>}
         {data && <>
             <div className={inline ? "pm-admin-field-grid" : "contents"}>{inline && <AdminChoice id="connection-provider" label="Provider" value={provider} options={data.providers} disabled={locked} onChange={changeProvider}/>}
-            <AdminChoice id="connection-model" label={inline ? "Model" : "AI model"} value={model} options={Array.from(new Set([...data.models, ...(data.model ? [data.model] : [])])).map(value => ({ value, label: value }))} portalContainer={portalContainer} disabled={locked || (!inline && data.models.length < 2)} onChange={setModel}/>
-            <AdminChoice id="connection-credential" label={inline ? "Server secret reference" : "Primary API credential"} value={selection} options={[
+            <AdminChoice id="connection-model" label={inline ? "Model" : "AI model"} value={model} options={Array.from(new Set([...data.models, ...(data.unpriced_models ?? []), ...(data.model ? [data.model] : [])])).map(value => ({ value, label: data.models.includes(value) ? value : `${value} · ${(data.unpriced_models ?? []).includes(value) ? "Price required" : "Unavailable"}`, disabled: !data.models.includes(value) }))} portalContainer={portalContainer} disabled={locked} onChange={setModel}/>
+            <AdminChoice id="connection-credential" label={inline ? "API credential" : "Primary API credential"} value={selection} options={[
                 ...(showDefault ? [{value: 'default', label: data.default_name ? `Workspace default — ${data.default_name}` : 'Workspace default — not configured'}] : []),
                 ...visibleCredentials.map(k => ({value:k.id,label:`${k.name} · ${k.provider}${k.shared ? ' (shared)' : ''}${k.eligible ? '' : ' · Test required'}`})),
                 ...(data.selected !== 'default' && !data.credentials.some(k => k.id === data.selected) ? [{value:data.selected,label:'Saved credential — unavailable'}] : [])
             ]} portalContainer={portalContainer} disabled={locked} onChange={v => {setSelection(v); setNotice('');}}/></div>
             {selected && (!inline || changed) && <div className="pm-ai-connection-selection"><strong>{selected.name}{selected.suffix ? ` · ••••${selected.suffix}` : ''}</strong><small className="pm-admin-hint">{selected.routing_target}{selected.shared ? ' · Explicitly shared with this operation' : ''}</small><span className={`pm-career-settings-status ${selected.eligible ? 'is-configured' : ''}`}><i aria-hidden="true"/>{selected.eligible ? 'Credential verified' : selected.health_code === 'OPERATION_VERIFIED' ? 'Refresh credential test' : selected.health_code ? selected.health_code.replaceAll('_',' ') : 'Credential not tested'}</span></div>}
-            {selected && !selected.eligible && (!inline || changed) && <p className="pm-admin-hint">Test the selected credential before saving a new assignment.</p>}
+            {selected && !selected.eligible && (!inline || changed) && <p className="pm-admin-hint">Test the selected key with this model before saving.</p>}
             {selection === 'default' && !data.default_name && <p className="pm-admin-hint">No default credential is configured. Select a saved API key above.</p>}
             {!data.credentials.length && <p className="pm-admin-hint">No compatible saved credentials. <Link href={`${base}/keys?slot=${encodeURIComponent(data.slot)}`}>Add an API key in AI Workspace</Link>.</p>}
-            {!data.models.includes(model) && <p className="pm-admin-error">The model needs approved pricing and configuration in AI Workspace.</p>}
+            {['scenario_generate', 'daily_challenge_review'].includes(operation) && <p className="pm-admin-hint">Select a model, save and test. <Link href={`${base}/models`}>Manage models &amp; prices</Link>.</p>}
+            {!!data.unpriced_models?.length && <p className="pm-admin-hint">Models marked Price required need a published price in <Link href={`${base}/models`}>Models &amp; prices</Link>.</p>}
+            {!data.models.includes(model) && <p className="pm-admin-error">The model needs approved pricing and configuration in AI Workspace. <Link href={`${base}/models`}>Manage models &amp; prices</Link>.</p>}
             <div className="pm-career-settings-dialog-actions">
-                {selected && !selected.eligible && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : 'Test credential'}</button>}
+                {selected && !selected.eligible && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0 || !data.models.includes(model)} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : 'Test credential'}</button>}
                 <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={locked || !canSave} onClick={save}>{busy ? 'Working…' : 'Save connection'}</button>
                 {inline && operationTestAction}
             </div>

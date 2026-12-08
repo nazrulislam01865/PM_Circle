@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NotificationList } from './NotificationList';
 import { useNotificationCenter } from './NotificationCenter';
 
-export function NotificationBell() {
+export function NotificationBell({admin=false}:{admin?:boolean}) {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const { unread, markAllRead, refresh } = useNotificationCenter();
@@ -26,8 +26,8 @@ export function NotificationBell() {
         </button>
         {open && <div id="pm-notification-dropdown" role="dialog" aria-label="Your notifications" className="pm-notification-dropdown">
             <div className="pm-notification-title"><strong>Notifications</strong>{unread > 0 && <button type="button" onClick={() => void markAllRead()}>Mark all read</button>}</div>
-            <NotificationList compact onSelect={() => setOpen(false)}/>
-            <Link className="pm-notification-view-all" href="/dashboard/features/notifications" onClick={() => setOpen(false)}>View all notifications</Link>
+            <NotificationList compact={!admin} onSelect={() => setOpen(false)}/>
+            {!admin&&<Link className="pm-notification-view-all" href="/dashboard/features/notifications" onClick={() => setOpen(false)}>View all notifications</Link>}
         </div>}
     </div>;
 }

@@ -1,7 +1,7 @@
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 
-type Choice = { value: string; label: string };
+type Choice = { value: string; label: string; disabled?: boolean };
 
 type Props = {
     id: string;
@@ -35,7 +35,7 @@ export function AdminChoice({ id, label, value, options, onChange, placeholder =
                     <SelectPrimitive.ScrollUpButton className="pm-admin-choice-scroll"><ChevronUp size={16}/></SelectPrimitive.ScrollUpButton>
                     <SelectPrimitive.Viewport className="pm-admin-choice-viewport">
                         {clearable && value !== '' && <SelectPrimitive.Item value={clearValue} className="pm-admin-choice-item"><SelectPrimitive.ItemText>Clear selection</SelectPrimitive.ItemText></SelectPrimitive.Item>}
-                        {options.map(option => <SelectPrimitive.Item key={option.value} value={option.value} className="pm-admin-choice-item">
+                        {options.map(option => <SelectPrimitive.Item key={option.value} value={option.value} disabled={option.disabled} className="pm-admin-choice-item">
                             <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
                             <SelectPrimitive.ItemIndicator className="pm-admin-choice-indicator"><Check size={16}/></SelectPrimitive.ItemIndicator>
                         </SelectPrimitive.Item>)}

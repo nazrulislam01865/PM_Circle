@@ -23,8 +23,8 @@ test('unconfigured image service never queues or claims work and pricing is requ
 test('image key diagnostic calls the image endpoint explicitly and is metered, not a text diagnostic', () => {
     const diagnostic = read('app/Domain/AI/Services/AiCredentialDiagnostic.php');
     assert.match(diagnostic, /\$image = \$slot === EditorialImageConnection::SLOT/);
-    assert.match(diagnostic, /\$image \? \$this->client\(\)->withToken\(\$secret\)->post\(config\('pm-ai.endpoint'\)\.'\/images\/generations'/);
-    assert.match(diagnostic, /'editorial_image_api_key' => \['scenario_generate', config\('pm-ai.daily_cover_model'\)\]/);
+    assert.match(diagnostic, /\$image \? \$this->client\(\)->timeout\(90\)->withToken\(\$secret\)->post\(config\('pm-ai.endpoint'\)\.'\/images\/generations'/);
+    assert.match(diagnostic, /'editorial_image_api_key' => \['scenario_generate', app\(EditorialImageConnection::class\)->model\(\)\]/);
     for (const method of ['begin','settle','reject','unknown']) assert.ok(diagnostic.includes(`->${method}(`));
 });
 test('both settings screens link to the dedicated slot and the image model has a price action', () => {
@@ -33,6 +33,7 @@ test('both settings screens link to the dedicated slot and the image model has a
     for (const page of ['DailyChallenge','CareerTrendSettings']) assert.match(read(`resources/js/pages/admin/${page}.tsx`), /connection=\{coverConnection\}/);
     const workspace = read('resources/js/pages/admin/AiWorkspace.tsx');
     assert.match(workspace, /'Add image API key'/);
-    assert.match(workspace, /\['Text generation','Image generation'\]\.includes\(m.capability\)/);
+    assert.match(workspace, /Image generation/);
+    assert.match(workspace, /EditorialImageConnectionPicker/);
     assert.match(workspace, /k\.slot!=='editorial_image_api_key'/);
 });

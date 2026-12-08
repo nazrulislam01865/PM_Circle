@@ -41,6 +41,7 @@ final class WorkspaceFallback
                 catch (\Throwable) { continue; }
                 $topic = mb_strtolower(trim((string) ($content['focus'] ?? '')));
                 if (! $topic || in_array($topic, $recentTopics, true) || ($allowedTopics && ! in_array($topic, $allowedTopics, true))) continue;
+                if (KeywordCooldown::conflicts($content, $date, $rules, (int) $backup->id)) continue;
                 if ($backup->request_id && DB::table('ai_requests')->where('id', $backup->request_id)->value('status') !== 'completed') continue;
                 // Preserve the original failed draft and every associated provider request.
                 if ($failed) (clone $drafts)->where('id', $failed->id)->update(['slot_key'=>'daily-failed:'.$date.':'.$failed->id,'updated_at'=>now()]);

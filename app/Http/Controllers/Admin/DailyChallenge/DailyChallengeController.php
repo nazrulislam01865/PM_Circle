@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\DailyChallenge;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiEditorialService;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\AiFailureMessage;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
 use App\Support\Admin\DailyChallengeMasterData;
 use App\Http\Controllers\Controller;
@@ -151,8 +152,11 @@ final class DailyChallengeController extends Controller
                 'TOPIC_COOLDOWN' => 'All enabled topics and keywords are in cooldown. Add more distinct topics or wait for the cooldown to end.',
                 'PUBLICATION_WINDOW_CLOSED' => 'The publication window for this date has closed. Use archive recovery for an existing failed slot.',
                 'ARCHIVE_RECOVERY_NOT_ELIGIBLE' => 'Only existing failed challenges can be recovered into the archive.',
-                default => $e->safeCode,
+                default => AiFailureMessage::describe($e->safeCode),
             }]);
+        }
+        if (isset($result['retry_waiting'])) {
+            throw ValidationException::withMessages(['date' => 'Retry is not due yet. Wait for the draft countdown.']);
         }
         if (isset($result['retry_limit_reached']) || isset($result['blocked'])) {
             throw ValidationException::withMessages(['date' => isset($result['retry_limit_reached'])
@@ -173,7 +177,7 @@ final class DailyChallengeController extends Controller
         try {
             $scenario = $editorial->publishAutomatedScenario($draft, $request->user()->id);
         } catch (AiFailure $failure) {
-            throw ValidationException::withMessages(['date' => $failure->safeCode]);
+            throw ValidationException::withMessages(['date' => AiFailureMessage::describe($failure->safeCode)]);
         }
         if (! $scenario) {
             throw ValidationException::withMessages(['date' => 'This challenge is not ready or not due. Check the saved automation settings and refresh its status.']);

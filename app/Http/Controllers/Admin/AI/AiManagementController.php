@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Support\AiFailure;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
@@ -51,14 +52,15 @@ final class AiManagementController extends Controller
             abort(422, 'Only the free Daily Challenge evaluation feature permits this plan.');
         }
         if ($code === 'daily_challenge_review'
-            && ($data['min_plan'] !== 'free' || $data['credit_tariff'] !== 0 || $data['model'] !== 'gpt-5-nano')) {
-            abort(422, 'Daily Challenge AI review must remain free and use gpt-5-nano.');
+            && ($data['min_plan'] !== 'free' || $data['credit_tariff'] !== 0)) {
+            abort(422, 'Daily Challenge AI review must remain free.');
         }
         if ($code === \App\Domain\AI\Services\CourseStartingPoint::FEATURE && $data['model'] !== 'gpt-5-nano') {
             abort(422, 'Course recommendations must use gpt-5-nano.');
         }
-        if ($code === 'scenario_generate' && $data['model'] !== 'gpt-5-nano') {
-            abort(422, 'Daily Challenge generation must use gpt-5-nano.');
+        if (in_array($code, ['scenario_generate', 'daily_challenge_review'], true)
+            && (! app(AiFeatureRouting::class)->compatible($code, 'openai', $data['model']) || ! AiFeatureRouting::price($data['model']))) {
+            abort(422, 'Choose an approved, compatible OpenAI text model with current pricing.');
         }
         if (in_array($code, ['scenario_generate', 'trend_draft'], true)
             && $data['min_plan'] !== 'staff') {
@@ -172,7 +174,7 @@ final class AiManagementController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_prices');
         $data = $request->validate([
-            'model' => ['required', Rule::in([...app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), config('pm-ai.daily_cover_model')])],
+            'model' => ['required', Rule::in([...app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), ...\App\Domain\AI\Services\EditorialImageConnection::models()])],
             'input_usd_per_m' => ['required', 'numeric', 'min:0', 'max:10000'],
             'cached_input_usd_per_m' => ['required', 'numeric', 'min:0', 'max:10000'],
             'output_usd_per_m' => ['required', 'numeric', 'min:0', 'max:10000'],

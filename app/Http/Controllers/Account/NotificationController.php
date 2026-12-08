@@ -24,7 +24,7 @@ final class NotificationController extends Controller
                 return [
                     'id' => $row->id, 'type' => $row->type,
                     'title' => (string) ($data['title'] ?? ''),
-                    'message' => (string) ($data['message'] ?? ''),
+                    'message' => \App\Domain\AI\Support\AiFailureMessage::notification($row->type, (string) ($data['message'] ?? '')),
                     'url' => (string) ($data['url'] ?? ''),
                     'read_at' => $row->read_at,
                     'created_at' => \Illuminate\Support\Carbon::parse($row->created_at, 'UTC')->toIso8601String(),

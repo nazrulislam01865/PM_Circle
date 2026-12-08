@@ -10,7 +10,7 @@ test('challenge lists use server numbered pagination and the shared pagination c
     assert.match(controller, /paginate\(10, \['ai_editorial_drafts\.id'.*?'draft_page'\)/);
     assert.match(controller, /paginate\(10, \['id','title','focus'.*?'published_page'\)/);
     assert.match(page, /<LinkedPagination links=\{page.links\}/);
-    assert.match(page, /<ChallengeTable page=\{props.drafts\} name="Drafts"/);
+    assert.match(page, /<ChallengeTable page=\{props.drafts\} name=\{challengeList==='failed'\?'Failed challenges':'Drafts'\}/);
     assert.match(page, /<ChallengeTable page=\{props.published\} name="Published challenges"/);
 });
 test('review shell keeps approval in a separate fixed footer and opens after state renders', () => {
@@ -21,12 +21,14 @@ test('review shell keeps approval in a separate fixed footer and opens after sta
     assert.match(css, /\.pm-dc-editor > \.pm-dc-dialog-body \{[^}]*overflow:auto/);
     assert.match(css, /\.pm-dc-heading-actions \{display:flex;align-items:flex-end/);
 });
-test('private test approval is explicit and cannot assign or publish test slots', () => {
+test('test approval stays private until an explicit, validated release', () => {
     assert.match(page, /Approve test draft/);
     assert.match(controller, /allowPrivateTestReview: true/);
     assert.match(editorial, /bool \$allowPrivateTestReview = false/);
     assert.match(editorial, /str_starts_with\(\$draft->slot_key, 'daily-test:'\) && ! \$allowPrivateTestReview/);
-    assert.match(controller, /! str_starts_with\(\$row->slot_key,'daily-backup:'\)/);
+    assert.match(controller, /\$isTest = str_starts_with\(\$row->slot_key, 'daily-test:'\)/);
+    assert.match(controller, /KeywordCooldown::assertAvailable\(\$content, \$date, \$rules, \$draft\)/);
+    assert.match(controller, /\$editorial->publishAutomatedScenario\(\$draft, \$request->user\(\)->id\)/);
     assert.match(editorial, /str_starts_with\(\$draft->slot_key, 'daily-test:'\)\) throw new AiFailure\('DRAFT_NOT_SCHEDULED'/);
     assert.match(editorial, /! str_starts_with\(\$draft->slot_key, 'daily-scenario:'\)/);
 });

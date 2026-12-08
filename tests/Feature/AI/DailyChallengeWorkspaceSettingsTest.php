@@ -42,6 +42,40 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->actingAs($this->admin);
     }
 
+    public function test_daily_models_are_independently_configurable_and_survive_reseeding(): void
+    {
+        $url = '/admin/ai/workspace/connection/scenario_generate';
+        $reviewUrl = '/admin/ai/workspace/connection/daily_challenge_review';
+        $newModel = 'gpt-6-luna';
+        $this->postJson('/admin/ai/workspace/models', [
+            'name' => 'GPT-6 Luna', 'code' => $newModel, 'provider' => 'openai',
+            'capability' => 'Text generation', 'enabled' => true, 'availability' => 'Active',
+        ])->assertOk();
+        $change = ['credential_id' => null, 'expected' => 'default',
+            'primary_model' => $newModel, 'expected_model' => 'gpt-5-nano'];
+        $this->assertContains($newModel, $this->getJson($url)->assertOk()->json('unpriced_models'));
+        $this->assertNotContains($newModel, $this->getJson($url)->assertOk()->json('models'));
+        $this->putJson($url, $change)->assertUnprocessable();
+        $this->postJson('/admin/ai/model-prices', [
+            'model' => $newModel, 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1,
+            'output_usd_per_m' => 2, 'reason' => 'Synthetic regression test pricing',
+        ])->assertCreated();
+        $this->assertContains($newModel, $this->getJson($url)->assertOk()->json('models'));
+        $this->assertNotContains($newModel, $this->getJson($url)->assertOk()->json('unpriced_models'));
+        $this->assertContains('gpt-5-nano', $this->getJson($url)->assertOk()->json('models'));
+        $this->putJson($url, $change)->assertOk();
+        $this->getJson($url)->assertOk()->assertJsonPath('model', $newModel);
+        $this->getJson($reviewUrl)->assertOk()->assertJsonPath('model', 'gpt-5-nano');
+        $this->putJson($url, $change)->assertConflict();
+        $this->seed(DailyChallengeAiSeeder::class);
+        $this->assertDatabaseHas('ai_features', ['code' => 'scenario_generate', 'model' => $newModel]);
+        $this->assertDatabaseHas('ai_features', ['code' => 'daily_challenge_review', 'model' => 'gpt-5-nano', 'credit_tariff' => 0]);
+        $this->putJson($reviewUrl, $change)->assertOk();
+        $this->assertDatabaseHas('ai_features', ['code' => 'daily_challenge_review', 'model' => $newModel, 'credit_tariff' => 0, 'min_plan' => 'free']);
+        $this->putJson($url, [...$change, 'expected_model' => $newModel, 'primary_model' => 'gpt-image-1'])->assertUnprocessable();
+        $this->putJson($url, [...$change, 'expected_model' => $newModel, 'primary_model' => 'gemini-2.5-flash'])->assertUnprocessable();
+    }
+
     private function assignCredential(string $operation): int
     {
         $provider = DB::table('ai_workspace_providers')->insertGetId([
@@ -106,6 +140,10 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         });
         app(AiExecutionService::class)->execute($request->id);
         $this->assertDatabaseHas('ai_requests', ['id'=>$request->id,'status'=>'completed','error_code'=>'TOPIC_MISMATCH','credential_ref'=>'credential:'.$credential]);
+        $diagnostics = json_decode(DB::table('ai_requests')->where('id', $request->id)->value('generation_diagnostics'), true);
+        $this->assertSame('validation', $diagnostics['stage']);
+        $this->assertContains('TOPIC_MISMATCH', $diagnostics['issues']);
+        $this->assertContains('INVALID_TAGS', $diagnostics['issues']);
         $retry = DB::table('ai_editorial_drafts')->find($draft->id);
         $this->assertSame('queued', $retry->status);
         $this->assertSame(2, (int) $retry->generation_attempts);
@@ -130,6 +168,9 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
             && $http['text']['verbosity'] === 'medium');
         Http::assertSent(fn ($http) => isset($http['text']['format']['schema']['properties']['template_compliant'])
             && str_contains($http['input'][0]['content'], $template['question']));
+        Http::assertSent(fn ($http) => str_contains($http['instructions'], 'Stage: input')
+            && isset(json_decode($http['input'][0]['content'], true)['editorial_context']['administrator_editorial_brief']['workspace_template'])
+            && str_contains($http['instructions'], 'administrator-configured fictional professional challenge'));
         Http::assertSentCount(6);
         $this->assertDatabaseCount('scenarios', 0);
 
@@ -167,7 +208,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->postJson(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid(),'count'=>6])->assertUnprocessable();
         $this->postJson(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid(),'count'=>0])->assertUnprocessable();
         $this->assertDatabaseCount('ai_requests', 3);
-        // Even an explicitly approved test row cannot be assigned or published.
+        // An incomplete generation cannot be released even if its draft status is approved.
         $id = $drafts[0]->id;
         DB::table('ai_editorial_drafts')->where('id',$id)->update(['status'=>'approved','reviewed_by'=>$this->admin->id,'payload_encrypted'=>Crypt::encryptString('{}')]);
         $this->post(self::BASE.'/drafts/'.$id.'/assign', ['date'=>'2026-12-01'])->assertSessionHasErrors('date');
@@ -184,6 +225,59 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->post(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid(),'count'=>5])->assertSessionHasErrors('action');
         $this->assertDatabaseCount('ai_editorial_drafts', 0);
         $this->assertDatabaseCount('ai_requests', 0);
+    }
+
+    public function test_similarity_correction_keeps_screened_candidate_when_next_input_is_rejected(): void
+    {
+        $this->assignCredential('scenario_generate');
+        DB::table('daily_challenge_settings')->where('id',1)->update([
+            'enabled'=>true,'auto_publish'=>true,'generate_time'=>'06:00','publish_time'=>'08:00',
+            'workspace_rules'=>json_encode(array_replace(WorkspaceRules::defaults(), [
+                'topics'=>'Procurement','beginner'=>100,'intermediate'=>0,'advanced'=>0,'cover_enabled'=>false,
+                'cooldown'=>0,'similarity'=>75,'retries'=>2,
+            ])),
+        ]);
+        DB::table('scenarios')->insert([
+            'slug'=>'earlier-supplier-case','title'=>'Supplier delay','summary'=>'Earlier learning.',
+            'situation'=>'A supplier faces a delay.','known_facts'=>json_encode(['Deadline exists']),
+            'topics'=>json_encode(['Planning']),'focus'=>'Procurement','status'=>'closed',
+            'daily_slot'=>'2026-11-29','published_at'=>now()->subDay(),'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $slot = app(AiEditorialService::class)->queueScenarioSlot('2026-11-30');
+        $draft = DB::table('ai_editorial_drafts')->find($slot['draft_id']);
+        $output = ['title'=>'Supplier delay','summary'=>'Consider alternative suppliers before making a decision.',
+            'situation'=>'A supplier faces a delay.','known_facts'=>['A deadline exists','Negotiation is possible'],
+            'topics'=>['Planning','Risk'],'difficulty'=>'Beginner','focus'=>'Procurement','learner_prompt'=>'Which approach would you choose?',
+            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]],'template_issues'=>[]];
+        Http::fake(function ($http) use ($output) {
+            $properties = $http['text']['format']['schema']['properties'];
+            $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
+            if (isset($properties['template_compliant'])) { $result['template_compliant'] = true; $result['template_issues'] = []; }
+            // Only the corrective attempt is rejected at input. Its generation must never run.
+            if (isset($properties['allowed']) && ! isset($properties['template_compliant'])
+                && str_contains($http['input'][0]['content'], 'SIMILARITY_VIOLATION')) $result = ['allowed'=>false];
+            return Http::response(['id'=>'synthetic-similarity','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($result)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]);
+        });
+        app(AiExecutionService::class)->execute($draft->request_id);
+        $first = DB::table('ai_requests')->find($draft->request_id);
+        $this->assertSame('SIMILARITY_VIOLATION', $first->error_code);
+        $this->assertContains('SIMILARITY_VIOLATION', json_decode($first->generation_diagnostics, true)['issues']);
+        $retry = DB::table('ai_editorial_drafts')->find($draft->id);
+        $this->assertSame('queued', $retry->status);
+        $this->assertSame(2, (int) $retry->generation_attempts);
+        app(AiExecutionService::class)->execute($retry->request_id);
+        $last = DB::table('ai_requests')->find($retry->request_id);
+        $this->assertSame('CONTENT_REJECTED', $last->error_code);
+        $this->assertSame('input', json_decode($last->generation_diagnostics, true)['stage']);
+        $saved = DB::table('ai_editorial_drafts')->find($draft->id);
+        $this->assertSame('pending_review', $saved->status);
+        $this->assertSame((int) $first->id, (int) $saved->request_id);
+        $this->assertNotNull($saved->payload_encrypted);
+        $this->assertDatabaseCount('ai_requests', 2);
+        $this->assertFalse(DB::table('ai_request_budget_allocations')->whereIn('request_id',[$first->id,$last->id])->where('finalized',false)->exists());
+        Http::assertSentCount(4);
+        $this->assertNull(app(AiEditorialService::class)->publishAutomatedScenario($draft->id));
+        $this->assertDatabaseCount('scenarios', 1);
     }
 
     public function test_scheduled_template_change_requires_editor_review(): void
@@ -266,4 +360,23 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->assertFalse($policy->isReady());
         $this->assertTrue($policy->isReviewReady());
     }
+    public function test_assessment_settings_are_saved_and_snapshotted_in_generation_brief(): void
+    {
+        $rubric = [
+            ['key'=>'analysis','description'=>'Identify the main constraints','max_points'=>5],
+            ['key'=>'decision','description'=>'Explain a justified decision','max_points'=>5],
+        ];
+        $settings = ['tab'=>'assessment','criteria'=>'Use the saved assessment criteria.','fixed_rubric'=>$rubric];
+        $invalid = $settings;
+        $invalid['fixed_rubric'][0]['max_points'] = 4;
+        $this->putJson(self::BASE.'/settings', $invalid)->assertUnprocessable();
+        $this->put(self::BASE.'/settings', $settings)->assertSessionHasNoErrors();
+        $this->assertSame($rubric, WorkspaceRules::get(app(DailyChallengeSettings::class)->get())['fixed_rubric']);
+        $this->assertSame($rubric, app(\App\Domain\DailyChallenge\Services\DailyChallengeGenerationBrief::class)->forTests('2026-11-30', 1)[0]['workspace_template']['fixed_rubric']);
+        $this->get(self::BASE.'?section=setup&tab=content')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('rules.fixed_rubric', $rubric));
+        $this->put(self::BASE.'/settings', ['tab'=>'assessment','criteria'=>'Generate scenario-specific criteria.','fixed_rubric'=>[]])->assertSessionHasNoErrors();
+        $this->assertSame([], WorkspaceRules::get(app(DailyChallengeSettings::class)->get())['fixed_rubric']);
+    }
+
 }

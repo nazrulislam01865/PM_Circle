@@ -1,6 +1,8 @@
+import { NotificationCenterProvider } from '@/components/notifications/NotificationCenter';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Bell, Award, History } from 'lucide-react';
+import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Award, History } from 'lucide-react';
 import { aiManagementGroupFor, aiManagementGroups, aiSettingsLinks, aiWorkspaceLinks } from '@/components/admin/ai/workspace-navigation';
 import { Brand } from '@/components/pm/Brand';
 import { CompactWorkspaceHeader } from '@/components/pm/CompactWorkspaceHeader';
@@ -316,7 +318,8 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                         </div>}
                     </div>
                     <div className="pm-dash-header-right">
-                        <Link href="/admin/post-reports" className="pm-admin-overview-header-button" aria-label={dashboardHeader ? `${dashboardHeader.pendingReviews} pending moderation items` : 'Community moderation'} title="Pending moderation"><Bell size={21}/>{dashboardHeader && dashboardHeader.pendingReviews > 0 && <span className="pm-admin-overview-header-count">{dashboardHeader.pendingReviews > 99 ? '99+' : dashboardHeader.pendingReviews}</span>}</Link>
+                        <Link href="/admin/post-reports" className="pm-admin-overview-header-button" aria-label={dashboardHeader ? `${dashboardHeader.pendingReviews} pending moderation items` : 'Community moderation'} title="Pending moderation"><Flag size={21}/>{dashboardHeader && dashboardHeader.pendingReviews > 0 && <span className="pm-admin-overview-header-count">{dashboardHeader.pendingReviews > 99 ? '99+' : dashboardHeader.pendingReviews}</span>}</Link>
+                        <NotificationCenterProvider admin><NotificationBell admin/></NotificationCenterProvider>
                         <div className="pm-admin-overview-top-popover pm-admin-overview-user" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false); }} onKeyDown={event => { if (event.key === 'Escape') { setProfileOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}>
                             <button type="button" className="pm-dash-account-button" aria-label="Administrator account" aria-expanded={profileOpen} onClick={() => { setProfileOpen(!profileOpen); setSearchOpen(false); }}>
                                 <Avatar name={auth?.user?.name || 'Admin'} size={32} disableDemoFallback/><ChevronDown size={17}/>

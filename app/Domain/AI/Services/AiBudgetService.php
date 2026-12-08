@@ -23,7 +23,8 @@ final class AiBudgetService
         }
         if ($feature === 'scenario_generate' && ($context['editorial_brief']['enforce_approved_tags'] ?? false)) {
             // The independent output audit also receives the saved brief. Reserve its input cost.
-            $inputEstimate += (int) ceil(mb_strlen(json_encode($context['editorial_brief'], JSON_THROW_ON_ERROR)) / 2.5) + 400;
+            $inputEstimate += (int) ceil(mb_strlen(json_encode($context['editorial_brief'], JSON_THROW_ON_ERROR)) / 2.5) + 800;
+            $inputEstimate += (int) ceil(mb_strlen(\App\Domain\AI\Providers\ProviderSafety::EDITORIAL_INPUT_INSTRUCTIONS) / 2.5);
         }
         if ($feature === 'scenario_generate' && isset($context['corrective_generation']['issues'])) {
             $inputEstimate += (int) ceil(mb_strlen(\App\Domain\DailyChallenge\Services\CorrectiveGeneration::instructions($context['corrective_generation']['issues'])) / 2.5);

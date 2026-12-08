@@ -1,3 +1,4 @@
+import { aiFailureMessage, aiStatusMessage } from '@/lib/ai-failure-message';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -59,7 +60,7 @@ async function api<T>(path: string, options: { method?: string; data?: unknown }
     const payload = await response.json().catch(() => ({})) as ApiError;
     if (!response.ok) {
         const validation = payload.errors ? Object.entries(payload.errors).map(([field, messages]) => `${field}: ${messages.join(', ')}`).join(' · ') : '';
-        throw new Error(validation || payload.message || payload.code || `Request failed (${response.status}).`);
+        throw new Error(validation || payload.message || (payload.code ? aiFailureMessage(payload.code) : undefined) || `Request failed (${response.status}).`);
     }
     return payload as T;
 }
@@ -282,7 +283,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                         </tbody></table></div></details>}
                     <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Recent AI requests</h2><p>Only request metadata, never private chat messages or prompts.</p></div>
                         <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Time</th><th>Feature</th><th>Status</th><th>Provider tokens</th><th>Member credits</th><th>Provider cost</th><th>Action</th></tr></thead><tbody>
-                            {selected.requests.map(r => <tr key={r.request_uuid}><td>{dateLabel(r.created_at)}</td><td>{r.feature_code}</td><td>{r.status}{r.error_code && <small className="pm-ai-admin-muted">{r.error_code}</small>}</td><td>{fmt(Number(r.input_tokens) + Number(r.output_tokens))}</td><td>{fmt(r.final_charge)}</td><td>${Number(r.cost_usd ?? 0).toFixed(5)}</td><td>{capabilities.credits && r.status === 'provider_status_unknown' && <button type="button" className="pm-admin-button" disabled={busy !== null} onClick={() => setResolution({ uuid: r.request_uuid, reason: '', confirmed: false })}>Review hold</button>}</td></tr>)}
+                            {selected.requests.map(r => <tr key={r.request_uuid}><td>{dateLabel(r.created_at)}</td><td>{r.feature_code}</td><td>{aiStatusMessage(r.status)}{r.error_code && <small className="pm-ai-admin-muted">{aiFailureMessage(r.error_code)}</small>}</td><td>{fmt(Number(r.input_tokens) + Number(r.output_tokens))}</td><td>{fmt(r.final_charge)}</td><td>${Number(r.cost_usd ?? 0).toFixed(5)}</td><td>{capabilities.credits && r.status === 'provider_status_unknown' && <button type="button" className="pm-admin-button" disabled={busy !== null} onClick={() => setResolution({ uuid: r.request_uuid, reason: '', confirmed: false })}>Review hold</button>}</td></tr>)}
                             {selected.requests.length === 0 && <tr><td colSpan={7}>No recent requests.</td></tr>}
                         </tbody></table></div>
                         {resolution.uuid && capabilities.credits && <form className="pm-ai-admin-form" onSubmit={event => { event.preventDefault(); if (!resolution.confirmed) return; void act('resolve', () => api(`/admin/ai/requests/${resolution.uuid}/refund-unknown`, { method: 'POST', data: { reason: resolution.reason.trim(), upstream_reconciled: true } }), 'Request reconciliation recorded.', () => loadMember(selected.member.id)); }}>

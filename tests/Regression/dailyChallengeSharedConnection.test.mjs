@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(`../../${p}`,import.meta.url),'utf8');
 test('Daily Challenge explicit shared keys preserve the dedicated default and logical worker slot',()=>{
  const runtime=read('app/Domain/AI/Services/AiRuntimeSettings.php');
- assert.match(runtime,/return \$slot === 'daily_challenge_api_key' \? \[\$slot, 'api_key'\] : \[\$slot\]/);
+ assert.match(runtime,/'daily_challenge_api_key' => \[\$slot, 'api_key'\]/);
  assert.match(runtime,/whereIn\('c.slot', self::explicitCredentialSlots\(\$slot\)\)/);
  assert.match(runtime,/where\('p.adapter', self::SLOTS\[\$slot\]\['provider'\]\)/);
  const routing=read('app/Domain/AI/Services/AiFeatureRouting.php');

@@ -16,8 +16,9 @@ test('fallback help cards are removed while the backup pool remains accessible',
     assert.match(page, /SectionHeading title="AI & fallback"[^\n]*action=\{<Link[^\n]*status=backup[^\n]*Open backup pool/);
     assert.match(page, /<AdminChoice id="fallback"/);
 });
-test('approval shortcut sits on the right of the status filter and stacks on narrow screens', () => {
-    assert.match(page, /pm-dc-filter-toolbar[^\n]*<AdminChoice id="status"[^\n]*pm-dc-actions-end[^\n]*status=pending_approval/);
-    assert.match(css, /pm-dc-filter-toolbar \{display:grid;grid-template-columns:minmax\(0,1fr\) auto;align-items:end/);
-    assert.match(css, /@container \(max-width: 32rem\) \{\.pm-dc-filter-toolbar \{grid-template-columns:minmax\(0,1fr\)/);
+test('status filter and generation controls share a responsive toolbar', () => {
+    assert.match(page, /pm-dc-list-toolbar[^\n]*<AdminChoice id="status-filter"[^\n]*pm-dc-test-controls[^\n]*Generate test drafts/);
+    assert.match(page, /\['pending_approval','Pending approval'\]/);
+    assert.match(css, /pm-dc-list-toolbar \{grid-template-columns:minmax\(10rem,1fr\) auto auto;align-items:end/);
+    assert.match(css, /@container \(max-width: 32rem\) \{\s*\.pm-dc-list-toolbar \{grid-template-columns:minmax\(0,1fr\)/);
 });

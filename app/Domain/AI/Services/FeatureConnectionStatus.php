@@ -78,7 +78,7 @@ final class FeatureConnectionStatus
         $health = $base['credential_health_code'];
         if ($health && ! in_array($health, ['OPERATION_VERIFIED', 'RUNTIME_RECOVERED'], true)
             && $base['credential_checked_at'] && (! isset($cached['checked_at']) || (($cached['connected'] ?? false) && \Illuminate\Support\Carbon::parse($base['credential_checked_at'])->gt(\Illuminate\Support\Carbon::parse($cached['checked_at']))))) {
-            return [...$base, 'code' => $health, 'message' => 'Latest credential check: '.str_replace('_', ' ', $health).'. Test the saved operation after resolving the issue.'];
+            return [...$base, 'code' => $health, 'message' => 'Latest credential check: '.\App\Domain\AI\Support\AiFailureMessage::describe($health).' Test the saved operation after resolving the issue.'];
         }
         return [...$base, ...$cached, ...array_intersect_key($base, array_flip(['credential_name', 'credential_health_code', 'credential_checked_at']))];
     }
@@ -140,7 +140,8 @@ final class FeatureConnectionStatus
             return $this->record($feature, $model, 'FEATURE_DISABLED');
         }
         if (! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true) || str_starts_with($model, 'gemini-')
-            || ($feature === AiFeatureCatalog::LESSON_ASSISTANT && $model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL)) {
+            || ($feature === AiFeatureCatalog::LESSON_ASSISTANT && $model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL)
+            || (in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) && ! app(AiFeatureRouting::class)->compatible($this->featureCode($feature), 'openai', $model))) {
             return $this->record($feature, $model, 'MODEL_NOT_ALLOWLISTED');
         }
         try {

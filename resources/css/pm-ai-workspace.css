@@ -151,3 +151,8 @@
 .pm-ai-assistant-prompts{display:grid;gap:var(--s3);border:0;padding:0;min-width:0;margin:0}
 .pm-ai-assistant-form a,.pm-ai-assistant-extraction a{color:var(--blue);font-size:var(--text-sm);font-weight:var(--semibold)}
 @media(max-width:45rem){.pm-ai-assistant-connection{grid-template-columns:1fr}.pm-ai-assistant-actions>.pm-admin-editor-actions{margin-left:auto}}
+
+/* Compact guided setup: a single column on small screens, two when space allows. */
+.pm-ai-guided-modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:var(--s1) var(--s3);padding:0;min-width:0}
+.pm-ai-guided-modules .pm-ai-assistant-operation{padding:var(--s2) 0}
+.pm-ai-guided-modules > small{grid-column:1/-1}

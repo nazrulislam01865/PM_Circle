@@ -20,13 +20,13 @@ final class AiCredentialDiagnostic
     /** A credential-level capability test is not a complete feature or moderation-policy test. */
     public function run(string $slot, #[\SensitiveParameter] string $secret, array $account, ?array $target = null): string
     {
-        $lock = Cache::lock('pm:ai-credential-diagnostic:'.hash('sha256', $account['ref']), 90);
+        $lock = Cache::lock('pm:ai-credential-diagnostic:'.hash('sha256', $account['ref']), 120);
         if (! $lock->get()) return 'TEST_PENDING';
         try {
             [$feature, $model] = $target ?? $this->target($slot, $account['ref']);
             $provider = AiRuntimeSettings::SLOTS[$slot]['provider'];
             $image = $slot === EditorialImageConnection::SLOT;
-            if ($image ? $model !== config('pm-ai.daily_cover_model') : (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! $this->compatible($provider, $model))) return 'MODEL_NOT_CONFIGURED';
+            if ($image ? ! is_string($model) || ! in_array($model, EditorialImageConnection::models(), true) : (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! $this->compatible($provider, $model))) return 'MODEL_NOT_CONFIGURED';
             $price = AiFeatureRouting::price($model);
             if (! $price || ($image && ((float) $price['input'] <= 0 || (float) $price['output'] <= 0))) return 'MODEL_PRICE_MISSING';
             // No retry of a test whose financial outcome is unresolved.
@@ -45,8 +45,8 @@ final class AiCredentialDiagnostic
                 return $failure->safeCode;
             }
             try {
-                $response = $image ? $this->client()->withToken($secret)->post(config('pm-ai.endpoint').'/images/generations', [
-                    'model' => $model, 'prompt' => 'A simple blue notebook on a white desk, no text.', 'size' => '1024x1024', 'quality' => 'low', 'n' => 1, 'output_format' => 'webp',
+                $response = $image ? $this->client()->timeout(90)->withToken($secret)->post(config('pm-ai.endpoint').'/images/generations', [
+                    'model' => $model, 'prompt' => 'A simple blue notebook on a white desk, no text.', ...EditorialImageConnection::parameters(),
                 ]) : $this->generate($provider, $model, $secret);
                 if (! $response->successful()) {
                     if ($response->status() >= 500 || $response->status() === 408 || $response->status() < 400) {
@@ -61,8 +61,7 @@ final class AiCredentialDiagnostic
                 if ($image) {
                     $encoded = data_get($data, 'data.0.b64_json');
                     $bytes = is_string($encoded) && strlen($encoded) <= 12000000 ? base64_decode($encoded, true) : false;
-                    $dimensions = $bytes ? @getimagesizefromstring($bytes) : false;
-                    $valid = $dimensions && $dimensions[0] === 1024 && $dimensions[1] === 1024 && ($dimensions['mime'] ?? '') === 'image/webp';
+                    $valid = EditorialImageConnection::validImage($bytes);
                     [$input, $output, $cached] = [data_get($data, 'usage.input_tokens'), data_get($data, 'usage.output_tokens'), 0];
                 } else {
                     [$input, $output, $cached, $valid] = $this->result($provider, is_array($data) ? $data : []);
@@ -84,8 +83,8 @@ final class AiCredentialDiagnostic
     private function target(string $slot, string $ref): array
     {
         return match ($slot) {
-            'editorial_image_api_key' => ['scenario_generate', config('pm-ai.daily_cover_model')],
-            'daily_challenge_api_key' => ['scenario_generate', 'gpt-5-nano'],
+            'editorial_image_api_key' => ['scenario_generate', app(EditorialImageConnection::class)->model()],
+            'daily_challenge_api_key' => ['scenario_generate', DB::table('ai_features')->where('code', 'scenario_generate')->value('model')],
             'resume_extract_api_key' => ['resume_extract', app(ResumeExtractionSettings::class)->model()],
             'gemini_api_key' => ['trend_draft', app(TrendAiConnection::class)->model('gemini', null)],
             'anthropic_api_key' => ['pmp_explain', DB::table('ai_workspace_models')->where('enabled', true)->where('capability', 'Text generation')->where('code', 'like', 'claude-%')->orderBy('code')->value('code')],
@@ -148,6 +147,7 @@ final class AiCredentialDiagnostic
         }
         $body = ['model' => $model, 'input' => $text, 'max_output_tokens' => self::OUTPUT_LIMIT, 'store' => false];
         if (str_starts_with($model, 'gpt-5-nano')) $body['reasoning'] = ['effort' => 'minimal'];
+        elseif (preg_match('/^gpt-[56](?:\.|-|$)/', $model)) $body['reasoning'] = ['effort' => 'low'];
         return $client->withToken($secret)->post('https://api.openai.com/v1/responses', $body);
     }
 
@@ -188,7 +188,7 @@ final class AiCredentialDiagnostic
             'TEST_PENDING' => 'A credential diagnostic is already running.',
             'INVALID_RESPONSE' => 'The provider returned an incomplete or invalid diagnostic result.',
             'CONNECTION_UNAVAILABLE', 'PROVIDER_UNAVAILABLE' => 'The provider could not be reached.',
-            default => 'The provider rejected the diagnostic request ('.$code.').',
+            default => \App\Domain\AI\Support\AiFailureMessage::describe($code),
         };
     }
 }

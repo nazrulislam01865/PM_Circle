@@ -14,7 +14,10 @@ final class ExecuteAiRequest implements ShouldQueue
     public int $tries = 1; // Ambiguous provider timeouts must never cause blind retries.
     public int $timeout = 65;
 
-    public function __construct(public readonly int $requestId) {}
+    public function __construct(public readonly int $requestId, int $timeout = 65)
+    {
+        $this->timeout = $timeout;
+    }
 
     public function handle(AiExecutionService $service): void
     {

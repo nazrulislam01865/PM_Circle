@@ -1,3 +1,4 @@
+import { aiStatusMessage } from '@/lib/ai-failure-message';
 import { Link } from '@inertiajs/react';
 import { Bot, ExternalLink } from 'lucide-react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -15,7 +16,7 @@ export function ConnectionStatus({ connection }: { connection: ConnectionDisplay
 function CredentialHealth({ connection }: { connection: ConnectionDisplay }) {
     if (!connection.credential_name) return null;
     const code = connection.credential_health_code;
-    return <small className="pm-admin-hint">Workspace credential: {connection.credential_name} · {code === 'OPERATION_VERIFIED' ? 'Operation verified' : code === 'RUNTIME_RECOVERED' ? 'Runtime recovered' : code ? code.replaceAll('_', ' ').toLowerCase() : 'Not tested'}{connection.credential_checked_at ? ` · ${new Date(connection.credential_checked_at).toLocaleString()}` : ''}</small>;
+    return <small className="pm-admin-hint">Workspace credential: {connection.credential_name} · {code === 'OPERATION_VERIFIED' ? 'Operation verified' : code === 'RUNTIME_RECOVERED' ? 'Runtime recovered' : code ? aiStatusMessage(code) : 'Not tested'}{connection.credential_checked_at ? ` · ${new Date(connection.credential_checked_at).toLocaleString()}` : ''}</small>;
 }
 export function IntegrationCard({ connection, provider, onManage, detail, unsaved }: { connection: ConnectionDisplay; provider: string; onManage: () => void; detail?: string; unsaved?: boolean }) {
     return <div className="pm-career-settings-integration">

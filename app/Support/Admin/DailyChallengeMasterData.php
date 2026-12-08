@@ -12,6 +12,8 @@ final class DailyChallengeMasterData
         'daily_challenge_topic' => 'Daily Challenge topics',
         'daily_challenge_difficulty' => 'Daily Challenge difficulty',
         'daily_challenge_approach' => 'Daily Challenge approaches',
+        'daily_challenge_frequency' => 'Daily Challenge publishing frequencies',
+        'daily_challenge_weekday' => 'Daily Challenge publishing days',
     ];
 
     public static function options(): array
@@ -35,6 +37,9 @@ final class DailyChallengeMasterData
 
     public static function isAllowedValue(string $category, string $value): bool
     {
+        if ($category === 'daily_challenge_frequency') return in_array($value, ['daily', 'weekdays', 'weekly'], true);
+        if ($category === 'daily_challenge_weekday') return in_array($value, ['1', '2', '3', '4', '5', '6', '7'], true);
+
         return isset(self::GROUPS[$category])
             && mb_strlen($value) <= ($category === 'daily_challenge_difficulty' ? 32 : 80)
             && preg_match('/^[\p{L}\p{N} .,&()\/-]{1,80}$/uD', $value) === 1;

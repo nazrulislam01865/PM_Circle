@@ -5,6 +5,8 @@ namespace App\Domain\AI\Services;
 use App\Domain\AI\Support\AiFailure;
 use App\Models\User;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
+use App\Domain\DailyChallenge\Services\KeywordCooldown;
+use App\Domain\DailyChallenge\Services\WorkspaceRules;
 use App\Domain\DailyChallenge\Services\DailyChallengeGenerationBrief;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -50,6 +52,20 @@ final class AiEditorialService
         'INVALID_AI_RESPONSE', 'INCOMPLETE_AI_RESPONSE',
     ];
 
+    /** Manual recovery is bounded and only permitted after a definitive failure. */
+    public static function manualRetryable(?string $code): bool
+    {
+        $parts = explode(':', (string) $code, 2);
+        return in_array($parts[0], self::SCENARIO_RETRYABLE_ERRORS, true)
+            || in_array($parts[0], ['PROVIDER_MODEL_NOT_FOUND','MODEL_PRICE_NOT_APPROVED','MODEL_NOT_CONFIGURED','MODERATION_NOT_CONFIGURED','OUTPUT_TRUNCATED','CONTENT_REJECTED'], true)
+            || isset(\App\Domain\DailyChallenge\Services\CorrectiveGeneration::DIRECTIONS[$parts[0]]);
+    }
+
+    public static function retryAt(object $request, int $attempts): Carbon
+    {
+        return Carbon::parse($request->completed_at ?? $request->updated_at, 'UTC')->addMinutes($attempts >= 3 ? 180 : 30);
+    }
+
     public function queueScenarioSlot(string $date, ?string $exactTitle = null, bool $manual = false, ?int $actorId = null, bool $archiveRecovery = false): array
     {
         return DB::transaction(function () use ($date, $exactTitle, $manual, $actorId, $archiveRecovery): array {
@@ -83,9 +99,9 @@ final class AiEditorialService
             if ($draft->status === 'failed') {
                 $requests = DB::table('ai_requests')->where('feature_code', 'scenario_generate')
                     ->where('subject_type', 'editorial_draft')->where('subject_id', $draft->id);
-                $last = (clone $requests)->orderByDesc('id')->first(['id', 'status', 'error_code', 'updated_at']);
+                $last = (clone $requests)->orderByDesc('id')->first(['id', 'status', 'error_code', 'updated_at', 'completed_at']);
                 if (! $last || (int) $last->id !== (int) $draft->request_id || $last->status !== 'failed'
-                    || ! in_array($last->error_code, self::SCENARIO_RETRYABLE_ERRORS, true)
+                    || ! ($manual ? self::manualRetryable($last->error_code) : in_array($last->error_code, self::SCENARIO_RETRYABLE_ERRORS, true))
                     || (clone $requests)->whereNotIn('status', ['failed', 'cancelled'])->exists()) {
                     return ['draft_id' => $draft->id, 'status' => 'failed', 'blocked' => 'RECONCILIATION_OR_REVIEW_REQUIRED'];
                 }
@@ -98,8 +114,7 @@ final class AiEditorialService
                     return ['draft_id' => $draft->id, 'status' => 'failed', 'retry_limit_reached' => true];
                 }
                 // Three additional recovery attempts, spaced farther apart after the original cap.
-                $cooldown = $attempts >= 3 ? 180 : 30;
-                if (! $manual && Carbon::parse($last->updated_at)->addMinutes($cooldown)->isFuture()) {
+                if (! $archiveRecovery && self::retryAt($last, $attempts)->isFuture()) {
                     return ['draft_id' => $draft->id, 'status' => 'failed', 'retry_waiting' => true];
                 }
                 DB::table('ai_editorial_drafts')->where('id', $draft->id)->update([
@@ -119,7 +134,7 @@ final class AiEditorialService
                 throw new AiFailure('MODERATION_NOT_CONFIGURED', 503);
             }
             DB::table('ai_editorial_drafts')->where('id', $draft->id)->increment('generation_attempts');
-            $brief = app(DailyChallengeGenerationBrief::class)->forDate($date, $exactTitle);
+            $brief = app(DailyChallengeGenerationBrief::class)->forDate($date, $exactTitle, false, (int) $draft->id);
             $response = $this->gateway->submitEditorial('scenario_generate', $draft->id, [
                 'local_publication_date' => $date,
                 ...app(EditorialHistory::class)->scenarios(),
@@ -179,11 +194,23 @@ final class AiEditorialService
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
         DB::transaction(function () use ($actor, $id, $content, $reason): void {
+            if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
+                DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
+            }
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->lockForUpdate()->first();
             if (! $draft || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true)) {
                 throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
             }
             $validated = app(AiFeatureCatalog::class)->validate($draft->feature, $content);
+            if ($draft->feature === 'scenario_generate') {
+                $settings = app(DailyChallengeSettings::class)->get();
+                $rules = WorkspaceRules::get($settings);
+                KeywordCooldown::assertAvailable($validated, KeywordCooldown::date($draft), $rules, (int) $id);
+                if (WorkspaceRules::active($settings) || str_starts_with($draft->slot_key, 'daily-test:')) {
+                    $issues = \App\Domain\DailyChallenge\Services\GenerationTemplate::mandatoryIssues($validated, $rules);
+                    if ($issues) throw new AiFailure($issues[0], 422);
+                }
+            }
             if ($draft->feature === 'trend_draft') {
                 $sources = DB::table('trend_sources')->whereIn('id',
                     json_decode($draft->source_refs_json, true) ?: [])->pluck('canonical_url')->all();
@@ -221,6 +248,9 @@ final class AiEditorialService
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
         DB::transaction(function () use ($actor, $id, $reason, $allowPrivateTestReview): void {
+            if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
+                DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
+            }
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->lockForUpdate()->first();
             if (! $draft || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true) || ! $draft->payload_encrypted) {
                 throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
@@ -229,6 +259,15 @@ final class AiEditorialService
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
+            }
+            if ($draft->feature === 'scenario_generate') {
+                $settings = app(DailyChallengeSettings::class)->get();
+                $rules = WorkspaceRules::get($settings);
+                KeywordCooldown::assertAvailable($data, KeywordCooldown::date($draft), $rules, (int) $id);
+                if (WorkspaceRules::active($settings) || str_starts_with($draft->slot_key, 'daily-test:')) {
+                    $issues = \App\Domain\DailyChallenge\Services\GenerationTemplate::mandatoryIssues($data, $rules);
+                    if ($issues) throw new AiFailure($issues[0], 422);
+                }
             }
             if ($draft->feature === 'trend_draft') {
                 $sources = DB::table('trend_sources')->whereIn('id',
@@ -249,6 +288,9 @@ final class AiEditorialService
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
         return DB::transaction(function () use ($actor, $id, $reason): int {
+            if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
+                DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
+            }
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->lockForUpdate()->first();
             if (! $draft || $draft->status !== 'approved' || $draft->reviewed_by === null) {
                 throw new AiFailure('DRAFT_NOT_APPROVED', 409);
@@ -327,6 +369,7 @@ final class AiEditorialService
             return null;
         }
         return DB::transaction(function () use ($id, $policy, $archiveActorId, $settings): ?int {
+            DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->lockForUpdate()->first();
             if (! $draft || $draft->feature !== 'scenario_generate'
                 || ! in_array($draft->status, $settings->auto_publish ? (empty($settings->workspace_rules) && ! $settings->generate_time ? ['pending_review', 'scheduled', 'approved'] : ['scheduled', 'approved']) : ['approved'], true) || ! $draft->payload_encrypted
@@ -339,11 +382,11 @@ final class AiEditorialService
             if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
                 throw new AiFailure('INVALID_PUBLICATION_DATE', 422);
             }
-            if (! \App\Domain\DailyChallenge\Services\WorkspaceRules::eligibleDay($settings, $day) && $archiveActorId === null) return null;
             // Historical slots only enter the archive via an explicit admin recovery.
             $expired = $day < now('Asia/Dhaka')->toDateString() || Carbon::parse($draft->publication_at)
                 ->addHours((int) $policy->get()->expiry_hours)->lessThanOrEqualTo(now());
             $archive = $expired && ((bool) $draft->archive_recovery || $archiveActorId !== null);
+            if (! WorkspaceRules::eligibleDay($settings, $day) && ! ($expired && $archiveActorId !== null)) return null;
             if ($expired && ! $archive) return null;
             $existing = DB::table('scenarios')->where('daily_slot', $day)->value('id');
             if ($existing) {
@@ -366,6 +409,10 @@ final class AiEditorialService
                 $current = array_intersect_key(\App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings), array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria']));
                 if ((int) ($generation?->schema_version ?? 0) < \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION || $generation?->error_code !== null || $pinned != $current) {
                     DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
+                    if ($generation && $generation->error_code === null) DB::table('ai_requests')->where('id', $draft->request_id)->update([
+                        'error_code' => 'TEMPLATE_REVIEW_REQUIRED',
+                        'generation_diagnostics' => \App\Domain\DailyChallenge\Services\CorrectiveGeneration::diagnostics(['TEMPLATE_MISMATCH'], 'publication', 'TEMPLATE_CHANGED_OR_UNVERIFIED'),
+                    ]);
                     return null;
                 }
             }
@@ -374,22 +421,26 @@ final class AiEditorialService
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
             }
             $rules = \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings);
-            // Recheck automatically released drafts, including those queued before the rotation fix.
-            // Explicitly approved editorial content remains an administrator decision.
-            if ($draft->status !== 'approved' && (int) $rules['cooldown'] > 0) {
-                $keywords = \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) $rules['keywords'], '/[,\r\n]+/');
-                $used = \App\Domain\DailyChallenge\Services\WorkspaceRules::matchingKeywords($keywords, $data);
-                if ($used) {
-                    foreach (\App\Domain\DailyChallenge\Services\WorkspaceRules::recentScenarios($day, (int) $rules['cooldown'], true) as $previous) {
-                        if (\App\Domain\DailyChallenge\Services\WorkspaceRules::matchingKeywords($used, (array) $previous)) {
-                            DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
-                            return null;
-                        }
-                    }
-                }
+            // Approval does not override keyword/topic cooldown. Final persistence rechecks under lock.
+            if (KeywordCooldown::conflicts($data, $day, $rules, (int) $draft->id)) {
+                DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
+                if ($generation) DB::table('ai_requests')->where('id', $draft->request_id)->update([
+                    'error_code' => 'KEYWORD_VIOLATION',
+                    'generation_diagnostics' => \App\Domain\DailyChallenge\Services\CorrectiveGeneration::diagnostics(['KEYWORD_VIOLATION'], 'publication', 'KEYWORD_COOLDOWN'),
+                ]);
+                return null;
+            }
+            if ($draft->status !== 'approved' && (int) ($generation?->schema_version ?? 0) >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION
+                && \App\Domain\DailyChallenge\Services\WorkspaceRules::recentSimilarityViolation($data, (float) $rules['similarity'])) {
+                DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
+                DB::table('ai_requests')->where('id', $draft->request_id)->update([
+                    'error_code' => 'SIMILARITY_VIOLATION',
+                    'generation_diagnostics' => \App\Domain\DailyChallenge\Services\CorrectiveGeneration::diagnostics(['SIMILARITY_VIOLATION'], 'publication'),
+                ]);
+                return null;
             }
             if ($rules['cover_enabled'] && $draft->cover_status !== 'ready') return null;
-            $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive);
+            $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive, true);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),
             ]);
@@ -400,7 +451,7 @@ final class AiEditorialService
         }, 3);
     }
 
-    private function persistScenario(object $draft, array $data, ?int $actorId, bool $archive = false): int
+    private function persistScenario(object $draft, array $data, ?int $actorId, bool $archive = false, bool $cooldownChecked = false): int
     {
         $data = app(AiFeatureCatalog::class)->validate('scenario_generate', $data);
         $rubric = $data['rubric_criteria'];
@@ -423,6 +474,11 @@ final class AiEditorialService
             ? substr($draft->slot_key, strlen('daily-scenario:')) : null;
         $cover = $draft->cover_image_path ?? null;
         $settings = app(DailyChallengeSettings::class)->get();
+        if ($slot && ! $cooldownChecked) KeywordCooldown::assertAvailable($data, $slot, WorkspaceRules::get($settings), (int) $draft->id);
+        if (WorkspaceRules::active($settings)) {
+            $issues = \App\Domain\DailyChallenge\Services\GenerationTemplate::mandatoryIssues($data, WorkspaceRules::get($settings));
+            if ($issues) throw new AiFailure($issues[0], 422);
+        }
         if ($slot && \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'] && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
         if ($cover) {
             $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);

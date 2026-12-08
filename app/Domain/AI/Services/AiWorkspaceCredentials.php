@@ -13,6 +13,7 @@ final class AiWorkspaceCredentials
     {
         $assignments = DB::table('ai_workspace_slots')->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->pluck('credential_id', 'slot');
         $routes = DB::table('ai_workspace_feature_routes')->whereNotNull('primary_credential_id')->orWhereNotNull('backup_credential_id')->get(['feature_code', 'primary_credential_id', 'backup_credential_id']);
+        $imageCredential = $assignments->get(EditorialImageConnection::SLOT);
         $primaries = $routes->whereNotNull('primary_credential_id')->groupBy('primary_credential_id');
         $backups = $routes->whereNotNull('backup_credential_id')->groupBy('backup_credential_id');
         $featureNames = [];
@@ -32,8 +33,8 @@ final class AiWorkspaceCredentials
         $rows = DB::table('ai_workspace_credentials')->whereIn('slot', array_keys(AiRuntimeSettings::SLOTS))->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->orderBy('slot')->orderBy('priority')->orderBy('id')->get([
             'id', 'name', 'slot', 'suffix', 'enabled', 'health_code', 'checked_at', 'provider_id', 'priority', 'daily_budget_usd', 'pool_label',
         ])->map(fn ($row) => [...(array) $row, 'id' => (string) $row->id,
-            'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || $primaries->has($row->id) ? 'Active' : 'Standby'),
-            'primary_features' => $labels($primaries->get($row->id)), 'backup_features' => $labels($backups->get($row->id)),
+            'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || (int) $imageCredential === (int) $row->id || $primaries->has($row->id) ? 'Active' : 'Standby'),
+            'primary_features' => [...$labels($primaries->get($row->id)), ...((int) $imageCredential === (int) $row->id ? ['Editorial cover images'] : [])], 'backup_features' => $labels($backups->get($row->id)),
             'provider_name' => $byId->get($row->provider_id)?->name, 'provider_status' => $byId->get($row->provider_id)?->status,
             'slot_active' => (int) $assignments->get($row->slot) === (int) $row->id, 'source' => 'registry', 'provider' => AiRuntimeSettings::SLOTS[$row->slot]['provider'],
             'pool' => $row->pool_label ?? AiRuntimeSettings::SLOTS[$row->slot]['pool'], 'routing_target' => AiRuntimeSettings::SLOTS[$row->slot]['name']])->all();
@@ -106,7 +107,7 @@ final class AiWorkspaceCredentials
             $slot = DB::table('ai_workspace_slots')->where('slot', $data['slot'])->lockForUpdate()->first();
             $before = $id ? DB::table('ai_workspace_credentials')->where('id', $id)->lockForUpdate()->first() : null;
             if ($id && (! $before || $before->slot !== $data['slot'])) abort(404);
-            if ($id && ! $data['enabled'] && ((int) $slot->credential_id === $id || DB::table('ai_workspace_feature_routes')->where('primary_credential_id', $id)->orWhere('backup_credential_id', $id)->exists())) {
+            if ($id && ! $data['enabled'] && (DB::table('ai_workspace_slots')->where('credential_id',$id)->exists() || DB::table('ai_workspace_feature_routes')->where('primary_credential_id', $id)->orWhere('backup_credential_id', $id)->exists())) {
                 throw ValidationException::withMessages(['enabled' => 'Reassign all primary and backup routes before disabling this credential.']);
             }
             if (DB::table('ai_workspace_credentials')->where('slot', $data['slot'])->where('name', $data['name'])->when($id, fn ($query) => $query->where('id', '!=', $id))->exists()) {
@@ -187,6 +188,23 @@ final class AiWorkspaceCredentials
             if ($code !== 'OPERATION_VERIFIED') throw ValidationException::withMessages(['credential' => AiCredentialDiagnostic::message($code)]);
         }
         $this->activate($slot, $id, $actor, $access);
+    }
+
+    public function delete(int $id, int $actor, AiAdminAccess $access): void
+    {
+        DB::transaction(function () use ($id,$actor,$access): void {
+            $row = DB::table('ai_workspace_credentials')->where('id',$id)->lockForUpdate()->first();
+            abort_unless($row,404);
+            abort_if(DB::table('ai_workspace_slots')->where('credential_id',$id)->exists() || DB::table('ai_workspace_feature_routes')->where(fn ($q)=>$q->where('primary_credential_id',$id)->orWhere('backup_credential_id',$id))->exists(),422,'Reassign this credential before deleting it.');
+            $unresolved = DB::table('ai_requests')->whereIn('status',['queued','running','provider_status_unknown'])->where(fn ($q)=>$q->where('credential_ref','credential:'.$id)->orWhereNotNull('routing_snapshot'))->select('credential_ref','routing_snapshot')->cursor();
+            foreach ($unresolved as $request) {
+                abort_if($request->credential_ref === 'credential:'.$id,422,'This credential has unresolved AI requests.');
+                foreach (json_decode((string) $request->routing_snapshot,true) ?: [] as $route) abort_if((int) ($route['id'] ?? 0) === $id,422,'This credential has queued or unresolved AI requests.');
+            }
+            DB::table('ai_workspace_credentials')->where('id',$id)->delete();
+            $access->audit($actor,'credential.delete','ai_workspace_credentials',$id,['name'=>$row->name,'slot'=>$row->slot],null,'Unused managed API credential deleted');
+        },3);
+        app(AiRuntimeSettings::class)->forget();
     }
 
     public function activate(string $slot, ?int $id, int $actor, AiAdminAccess $access): void

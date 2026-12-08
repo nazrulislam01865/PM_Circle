@@ -341,3 +341,14 @@
 /* Reaction failures belong in the normal document flow, not over the comments. */
 .pm-scenario-engagement .pm-home-reaction-root:has(.pm-home-reaction-error) { flex-wrap: wrap; }
 .pm-scenario-engagement .pm-home-reaction-error { position: static; flex-basis: 100%; width: auto; max-width: 100%; overflow-wrap: anywhere; }
+
+/* One discussion surface, matching the shared post discussion layout. */
+.pm-scenario-discussion > .pm-scenario-detail-article {border:0;box-shadow:none;margin:0;border-radius:var(--radius-card) var(--radius-card) 0 0;}
+.pm-scenario-discussion .pm-scenario-discussion-panel {padding:var(--pm-guide-card-padding);border-top:1px solid var(--border);}
+.pm-scenario-discussion .pm-scenario-submit-card {border:0;padding:0;margin:0 0 var(--s3);border-radius:0;background:transparent;}
+.pm-scenario-discussion .pm-scenario-root-field {flex:1;min-width:0;}
+.pm-scenario-discussion .pm-response-textarea {min-height:var(--control-height);height:auto;min-block-size:4rem;}
+.pm-scenario-discussion .pm-comment-compose {margin:0;}
+.pm-scenario-discussion .pm-community-responses-header {margin:0 0 var(--s2);}
+.pm-scenario-discussion .pm-response-card {border:0;border-top:1px solid var(--border);border-radius:0;box-shadow:none;padding:var(--s3) 0;margin:0;background:transparent;}
+.pm-scenario-discussion .pm-scenario-responses-empty {text-align:start;}

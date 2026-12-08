@@ -15,7 +15,7 @@ final class CorrectiveGeneration
         'INVALID_AI_RESPONSE' => 'Return a complete JSON object with every required schema field and no extra fields.',
         'INCOMPLETE_AI_RESPONSE' => 'Return a complete response; avoid unnecessary prose and leave room for the entire JSON object.',
         'OUTPUT_TRUNCATED' => 'Fit the entire JSON response in the output allowance. Prioritize required content and concise wording.',
-        'TEMPLATE_MISMATCH' => 'Recheck every mapped template field, including language, tone, lengths and the requested structure.',
+        'TEMPLATE_MISMATCH' => 'Recheck applicable mandatory requirements in every mapped template field, including explicit language requirements, hard lengths and required structure. Do not treat optional writing preferences as violations.',
         'TOPIC_MISMATCH' => 'Use the exact assigned focus and center the actual situation and decision on that topic.',
         'DIFFICULTY_MISMATCH' => 'Use the exact assigned difficulty and match the complexity of the scenario to it.',
         'TITLE_MISMATCH' => 'Honor the explicit exact title.',
@@ -28,6 +28,7 @@ final class CorrectiveGeneration
         'KEYWORD_VIOLATION' => 'Remove all excluded keywords from every generated field; do not change the assigned focus.',
         'INVALID_ASSESSMENT_CRITERIA' => 'Return 2–5 criteria with unique lowercase snake_case keys, descriptions of at most 500 characters and positive integer points totaling exactly 10.',
         'INVALID_FIELD_LENGTH' => 'Limit focus to 80 characters, difficulty to 32 characters and each key fact to 1000 characters.',
+        'SIMILARITY_VIOLATION' => 'Change the title pattern, situation, workplace problem and decision substantially; do not paraphrase a prior challenge. Keep the assigned topic and difficulty.',
         'REPEATED_CONTENT' => 'Create a substantively different decision, constraints and educational takeaway from recent content.',
     ];
 
@@ -53,17 +54,37 @@ final class CorrectiveGeneration
 
     public static function limit(array $brief): int
     {
-        return 1 + min(2, max(0, (int) ($brief['corrective_retry_limit'] ?? 0)));
+        return 1 + min(5, max(0, (int) ($brief['corrective_retry_limit'] ?? 0)));
+    }
+
+    public static function diagnostics(array $issues = [], ?string $stage = null, ?string $stop = null): string
+    {
+        $data = ['issues' => array_values(array_unique(array_intersect($issues, array_keys(self::DIRECTIONS))))];
+        if (in_array($stage, ['input', 'generation', 'output', 'validation', 'publication'], true)) $data['stage'] = $stage;
+        if (is_string($stop) && preg_match('/^[A-Z][A-Z0-9_]{1,79}$/D', $stop)) $data['stop'] = $stop;
+        return json_encode($data, JSON_THROW_ON_ERROR);
+    }
+
+    /** Only previously completed, screened corrective candidates are eligible for private review. */
+    public static function previousCandidate(object $draft, object $row): ?object
+    {
+        if ((int) $row->schema_version < GenerationTemplate::SCHEMA_VERSION) return null;
+        return DB::table('ai_requests')->where('subject_type', 'editorial_draft')
+            ->where('subject_id', $draft->id)->where('feature_code', 'scenario_generate')
+            ->where('schema_version', '>=', GenerationTemplate::SCHEMA_VERSION)
+            ->where('status', 'completed')->whereNotNull('error_code')->whereNotNull('result_encrypted')
+            ->whereNotNull('generation_diagnostics')->whereRaw('CAST(generation_diagnostics AS TEXT) NOT LIKE ?', ['%KEYWORD_VIOLATION%'])->where('id', '<', $row->id)
+            ->orderByDesc('id')->first(['id', 'result_encrypted']);
     }
 
     /** Finalize the paid attempt exactly once; only then reserve the next attempt, if eligible. */
-    public function settle(object $request, array $context, array $issues, array $usage, string $cost, ?array $candidate): void
+    public function settle(object $request, array $context, array $issues, array $usage, string $cost, ?array $candidate, string $stage = 'validation'): void
     {
         $issues = array_values(array_unique(array_intersect($issues, array_keys(self::DIRECTIONS))));
         // Prefer a specific field violation to the generic template verdict.
         $specific = array_values(array_diff($issues, ['TEMPLATE_MISMATCH']));
         $code = $specific[0] ?? 'TEMPLATE_MISMATCH';
-        DB::transaction(function () use ($request, $context, $issues, $code, $usage, $cost, $candidate): void {
+        DB::transaction(function () use ($request, $context, $issues, $code, $usage, $cost, $candidate, $stage): void {
             // Match the editorial service's draft-first lock order.
             $draft = DB::table('ai_editorial_drafts')->where('id', $request->subject_id)->lockForUpdate()->first();
             $row = DB::table('ai_requests')->where('id', $request->id)->lockForUpdate()->first();
@@ -72,6 +93,7 @@ final class CorrectiveGeneration
             $encrypted = $candidate === null ? null : Crypt::encryptString(json_encode($candidate, JSON_THROW_ON_ERROR));
             DB::table('ai_requests')->where('id', $row->id)->update([
                 'status' => $candidate === null ? 'failed' : 'completed', 'error_code' => $code,
+                'generation_diagnostics' => self::diagnostics($issues, $stage),
                 'result_encrypted' => $encrypted, 'provider_request_id' => isset($usage['id']) ? mb_substr($usage['id'], 0, 120) : null,
                 'input_tokens' => $usage['input_tokens'], 'cached_tokens' => $usage['cached_tokens'],
                 'output_tokens' => $usage['output_tokens'], 'cost_usd' => $cost,
@@ -87,6 +109,7 @@ final class CorrectiveGeneration
                     DB::transaction(function () use ($draft, $row, $input, $issues): void {
                         $input['corrective_generation'] = ['previous_request_id' => $row->id,
                             'attempt' => (int) $draft->generation_attempts + 1, 'issues' => $issues,
+                            'retry_at' => now()->addSeconds(30)->toIso8601String(),
                             'max_output_tokens' => (int) $row->max_output_tokens];
                         app(AiGateway::class)->submitEditorial('scenario_generate', $draft->id, $input);
                         DB::table('ai_editorial_drafts')->where('id', $draft->id)->increment('generation_attempts');
@@ -98,10 +121,7 @@ final class CorrectiveGeneration
             }
             // Do not discard a safe, structurally valid earlier attempt when the final correction fails.
             // Keep it private and point publication checks at its actual completed request.
-            $review = $encrypted === null ? DB::table('ai_requests')->where('subject_type', 'editorial_draft')
-                ->where('subject_id', $draft->id)->where('feature_code', 'scenario_generate')
-                ->where('status', 'completed')->whereNotNull('error_code')->whereNotNull('result_encrypted')
-                ->where('id', '<', $row->id)->orderByDesc('id')->first(['id', 'result_encrypted']) : null;
+            $review = $encrypted === null ? self::previousCandidate($draft, $row) : null;
             DB::table('ai_editorial_drafts')->where('id', $draft->id)->update([
                 'status' => $encrypted !== null || $review ? 'pending_review' : 'failed',
                 'payload_encrypted' => $encrypted ?? $review?->result_encrypted,
@@ -110,7 +130,9 @@ final class CorrectiveGeneration
             // Retain both the specific violation and terminal reason in the run history (80-char column).
             DB::table('ai_requests')->where('id', $row->id)->update([
                 'error_code' => mb_substr($code.':'.$stop, 0, 80),
+                'generation_diagnostics' => self::diagnostics($issues, $stage, $stop),
             ]);
+            DB::afterCommit(fn () => GenerationFailureNotifier::send((int) $draft->id, (int) $row->id));
         }, 3);
     }
 }

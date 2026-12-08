@@ -134,10 +134,29 @@ final class AiFeatureRouting
         return $prices;
     }
 
+    public static function dailyModelIdentifier(string $model): bool
+    {
+        return (bool) preg_match('/^gpt-(?:4\.1(?:-mini|-nano)?|4o(?:-mini)?|5(?:\.\d+)?(?:-mini|-nano|-sol|-terra|-luna)?|6(?:\.\d+)?-(?:astra|sol|terra|luna))(?:-\d{4}-\d{2}-\d{2})?$/D', $model);
+    }
+
+    /** Registered text model candidates are not restricted to a version/family allowlist.
+     * Actual provider access and structured output are verified by operation diagnostics.
+     */
+    public static function registeredDailyModelIdentifier(string $model): bool
+    {
+        return (bool) preg_match('/^(?:gpt-|o[1-9])[A-Za-z0-9.-]+$/D', $model)
+            && ! preg_match('/(?:image|audio|realtime|transcrib|embedding|tts|moderation|search)/i', $model);
+    }
+
     public function compatible(string $feature, string $adapter, string $model): bool
     {
         if (in_array($feature, [AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)) return $adapter === 'openai' && $model === \App\Domain\AI\Providers\NanoCourseSafety::MODEL && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
-        if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) return $adapter === 'openai' && $model === 'gpt-5-nano';
+        if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) {
+            // Only approved OpenAI Responses text families with structured-output support.
+            return $adapter === 'openai'
+                && (self::dailyModelIdentifier($model) || (self::registeredDailyModelIdentifier($model) && DB::table('ai_workspace_models')->where('code',$model)->where('enabled',true)->whereIn('capability',['Text generation','Vision'])->exists()))
+                && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
+        }
         if ($feature === 'resume_extract' && $adapter !== 'openai') return false;
         if (! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)) return false;
         return match ($adapter) {
@@ -340,7 +359,7 @@ final class AiFeatureRouting
                 if ($settings) DB::table('ai_features')->where('id', $row->id)->update([...$settings, 'updated_at' => now()]);
             }
             DB::table('ai_workspace_feature_routes')->upsert([['feature_code' => $feature, ...$values, 'created_at' => now(), 'updated_at' => now()]], ['feature_code'], [...array_keys($values), 'updated_at']);
-            $access->audit($actor, 'feature.route.update', 'ai_features', $row?->id ?? 0, null, [...$values, ...($valuesForAudit ?? [])], 'AI routing updated: '.$feature);
+            $access->audit($actor, 'feature.route.update', 'ai_features', $row?->id ?? 0, $row ? ['model' => $row->model] : null, [...$values, ...($valuesForAudit ?? []), 'model' => $model], 'AI routing updated: '.$feature);
         }, 3);
         $this->forget();
     }

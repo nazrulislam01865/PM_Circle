@@ -31,7 +31,7 @@ Artisan::command('ai:recover', function (): void {
                 'dispatch_count' => $row->dispatch_count + 1, 'updated_at' => now(),
             ]);
         if ($claimed) {
-            \App\Domain\AI\Jobs\ExecuteAiRequest::dispatch($row->id)
+            \App\Domain\AI\Jobs\ExecuteAiRequest::dispatch($row->id, $row->feature_code === 'scenario_generate' ? 80 : 65)
                 ->onQueue(in_array($row->feature_code, ['scenario_generate', 'trend_draft'], true)
                     ? config('pm-ai.editorial_queue') : config('pm-ai.queue'));
         }
@@ -87,6 +87,7 @@ Artisan::command('ai:prepare-scenarios', function (): void {
         if ($settings->generate_time && (now('Asia/Dhaka')->format('H:i') < $settings->generate_time || now('Asia/Dhaka')->format('H:i') > $settings->publish_time)) continue;
         try {
             if (! $policy->isReady()) {
+                \App\Domain\DailyChallenge\Services\GenerationFailureNotifier::admission($date,'EDITORIAL_NOT_CONFIGURED');
                 if ($settings->generate_time) app(\App\Domain\DailyChallenge\Services\WorkspaceFallback::class)->select($date, true);
                 continue;
             }
@@ -97,9 +98,11 @@ Artisan::command('ai:prepare-scenarios', function (): void {
             if (in_array($failure->safeCode, ['TOPIC_COOLDOWN','TOPIC_POOL_EMPTY','MODERATION_NOT_CONFIGURED','EDITORIAL_NOT_CONFIGURED','PROVIDER_NOT_CONFIGURED'], true)) {
                 app(\App\Domain\DailyChallenge\Services\WorkspaceFallback::class)->select($date, true);
             }
+            \App\Domain\DailyChallenge\Services\GenerationFailureNotifier::admission($date,$failure->safeCode);
             $this->warn($date.': '.$failure->safeCode);
         } catch (\Throwable $failure) {
             report(new \RuntimeException('Daily Challenge admission failed for '.$date.' ('.$failure::class.').'));
+            \App\Domain\DailyChallenge\Services\GenerationFailureNotifier::admission($date,'GENERATION_ADMISSION_FAILED');
             $this->warn($date.': GENERATION_ADMISSION_FAILED');
         }
     }

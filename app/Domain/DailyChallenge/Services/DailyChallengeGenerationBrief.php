@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Crypt;
 /** Resolves one focused, date-stable brief from currently active admin-selected choices. */
 final class DailyChallengeGenerationBrief
 {
-    public function forDate(string $date, ?string $exactTitle = null, bool $test = false): array
+    public function forDate(string $date, ?string $exactTitle = null, bool $test = false, ?int $except = null): array
     {
-        return $this->build($date, $exactTitle, $test, 1)[0];
+        return $this->build($date, $exactTitle, $test, 1, $except)[0];
     }
 
     /** Resolve the pool/history once for the whole batch, without consuming publication slots. */
@@ -21,12 +21,12 @@ final class DailyChallengeGenerationBrief
         return $this->build($date, null, true, $count);
     }
 
-    private function build(string $date, ?string $exactTitle, bool $test, int $count): array
+    private function build(string $date, ?string $exactTitle, bool $test, int $count, ?int $except = null): array
     {
         $settings = app(DailyChallengeSettings::class)->get();
         $rules = WorkspaceRules::get($settings);
         $keywords = WorkspaceRules::list((string) $rules['keywords'], '/[,\r\n]+/');
-        $workspaceActive = WorkspaceRules::active($settings) || $test;
+        $workspaceActive = WorkspaceRules::active($settings) || $test || (bool) $keywords;
         $domainValues = ($workspaceActive || $keywords) ? [] : $this->storedValues($settings->generation_domains);
         $topicValues = ($workspaceActive || $keywords) ? [] : $this->storedValues($settings->generation_topics);
         $choices = [
@@ -67,51 +67,13 @@ final class DailyChallengeGenerationBrief
             // Keywords are candidates in the same rotation, never a persistent prompt.
             $pool = WorkspaceRules::list(implode("\n", [...$keywords, ...WorkspaceRules::topics($settings, $rules)]), '/\R/');
             if (! $pool) throw new \App\Domain\AI\Support\AiFailure('TOPIC_POOL_EMPTY', 422);
-            $recent = [];
-            if ((int) $rules['cooldown'] > 0) {
-                $history = WorkspaceRules::recentScenarios($date, (int) $rules['cooldown'], (bool) $keywords);
-                foreach ($history as $scenario) {
-                    $recent[] = mb_strtolower(trim((string) $scenario->focus));
-                    // Older keyword-led scenarios may have a different stored focus.
-                    foreach (WorkspaceRules::matchingKeywords($keywords, (array) $scenario) as $used) $recent[] = mb_strtolower($used);
-                }
-            }
-            // Include already assigned earlier slots, even when they have not published yet.
-            $lastPinned = null;
-            $lookback = max(1, (int) $rules['cooldown']);
-            $pinned = DB::table('ai_editorial_drafts as d')->join('ai_requests as r', 'r.id', '=', 'd.request_id')
-                ->where('d.feature', 'scenario_generate')->where('d.slot_key', '<', 'daily-scenario:'.$date)
-                ->where('d.slot_key', '>=', 'daily-scenario:'.Carbon::parse($date)->subDays($lookback)->toDateString())
-                ->whereIn('d.status', ['queued', 'pending_review', 'scheduled', 'approved'])
-                ->orderByDesc('d.slot_key')->limit($lookback)->get(['d.slot_key', 'r.payload_encrypted', 'd.payload_encrypted as draft_content']);
-            foreach ($pinned as $slot) {
-                try {
-                    $payload = json_decode(Crypt::decryptString($slot->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
-                    $brief = $payload['context']['context']['editorial_brief'] ?? [];
-                    $focus = $brief['primary_topic'] ?? null;
-                    $slotDate = substr($slot->slot_key, strlen('daily-scenario:'));
-                    if (is_string($focus) && $focus !== '') {
-                        $lastPinned ??= (object) ['focus' => $focus, 'daily_slot' => $slotDate];
-                        if ((int) $rules['cooldown'] > 0) $recent[] = mb_strtolower(trim($focus));
-                    }
-                    if ((int) $rules['cooldown'] > 0 && $keywords) {
-                        $assigned = ['focus' => $focus, 'keywords' => $brief['keywords'] ?? []];
-                        if ($slot->draft_content) {
-                            $assigned['content'] = json_decode(Crypt::decryptString($slot->draft_content), true, 512, JSON_THROW_ON_ERROR);
-                        }
-                        foreach (WorkspaceRules::matchingKeywords($keywords, $assigned) as $used) $recent[] = mb_strtolower($used);
-                    }
-                } catch (\Throwable) { continue; }
-            }
+            $recent = KeywordCooldown::reserved($date, $rules, $except);
             $coolingKeywords = array_values(array_filter($keywords, fn ($keyword) => in_array(mb_strtolower($keyword), $recent, true)));
             $eligible = array_values(array_filter($pool, fn ($v) => ! in_array(mb_strtolower($v), $recent, true)
                 && ! WorkspaceRules::matchingKeywords($coolingKeywords, [$v])));
-            // An unassigned test may preview the template even when every publication topic is cooling down.
-            if (! $eligible && ! $test) throw new \App\Domain\AI\Support\AiFailure('TOPIC_COOLDOWN', 422);
-            $eligible = $eligible ?: $pool;
+            if (count($eligible) < $count) throw new \App\Domain\AI\Support\AiFailure('TOPIC_COOLDOWN', 422);
             // Rotate the original ordered pool, rather than indexing a changing filtered list.
             $last = DB::table('scenarios')->whereNotNull('daily_slot')->where('daily_slot', '<', $date)->orderByDesc('daily_slot')->first(['focus', 'daily_slot']);
-            if ($lastPinned && (! $last || $lastPinned->daily_slot > $last->daily_slot)) $last = $lastPinned;
             $previousIndex = array_search(mb_strtolower(trim((string) ($last->focus ?? ''))), array_map('mb_strtolower', $pool), true);
             $daysAhead = $last ? max(1, (int) Carbon::parse($last->daily_slot, 'Asia/Dhaka')->diffInDays(Carbon::parse($date, 'Asia/Dhaka'))) : 1;
             $offset = $previousIndex === false ? $dayIndex % count($pool) : ($previousIndex + $daysAhead) % count($pool);
@@ -123,9 +85,17 @@ final class DailyChallengeGenerationBrief
         }
         $briefs = [];
         for ($sample = 0; $sample < $count; $sample++) {
-            $selectedTopic = $orderedTopics[$sample % count($orderedTopics)];
+            $selectedTopic = array_shift($orderedTopics);
+            if ($workspaceActive && $selectedTopic === null) throw new \App\Domain\AI\Support\AiFailure('TOPIC_COOLDOWN', 422);
             $selectedKeywords = WorkspaceRules::matchingKeywords($keywords, [$selectedTopic]);
             $excludedKeywords = array_values(array_diff($keywords, $selectedKeywords));
+            if ($workspaceActive && $rules['fixed_rubric'] && WorkspaceRules::matchingKeywords($excludedKeywords, $rules['fixed_rubric'])) {
+                // A fixed rubric cannot be copied verbatim while also excluding its own keywords.
+                throw new \App\Domain\AI\Support\AiFailure('KEYWORD_VIOLATION', 422);
+            }
+            if ($workspaceActive && (int) $rules['cooldown'] > 0) {
+                $orderedTopics = array_values(array_filter($orderedTopics, fn ($candidate) => ! WorkspaceRules::matchingKeywords($selectedKeywords, [$candidate])));
+            }
             $approach = $label('daily_challenge_approach', $settings->generation_approach);
             // A legacy fixed approach must not reintroduce an excluded keyword.
             if (WorkspaceRules::matchingKeywords($excludedKeywords, [$approach])) $approach = null;
@@ -145,8 +115,8 @@ final class DailyChallengeGenerationBrief
                 'editorial_notes' => $workspaceActive ? null : (trim((string) ($settings->generation_notes ?? '')) ?: null),
                 'enforce_approved_tags' => $workspaceActive,
                 'timeout_seconds' => (int) $rules['timeout'],
-                'corrective_retry_limit' => min(2, max(0, (int) $rules['retries'])),
-                'workspace_template' => array_intersect_key($rules,array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria'])),
+                'corrective_retry_limit' => min(5, max(0, (int) $rules['retries'])),
+                'workspace_template' => array_intersect_key($rules,array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria','fixed_rubric'])),
             ];
         }
         return $briefs;

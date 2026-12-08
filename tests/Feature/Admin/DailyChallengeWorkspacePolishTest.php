@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\AI;
+namespace Tests\Feature\Admin;
 
 use App\Domain\AI\Services\AiEditorialService;
 use App\Models\User;
@@ -73,12 +73,12 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->get(self::BASE.'?section=challenges&status=pending_approval')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('drafts.data', 0));
     }
-    public function test_reviewed_test_draft_is_approved_privately_without_a_publication_slot(): void
+    public function test_reviewed_test_draft_can_be_explicitly_scheduled_after_private_approval(): void
     {
         $content = [
             'title' => 'Supplier delays', 'summary' => 'Review the options.', 'situation' => 'A supplier faces a delay.',
             'learner_prompt' => 'What would you do?', 'known_facts' => ['A deadline exists', 'Negotiation is possible'],
-            'topics' => ['Procurement'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
+            'topics' => ['Planning', 'Risk'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
             'rubric_criteria' => [['key' => 'risk', 'description' => 'Assess the risk', 'max_points' => 5], ['key' => 'action', 'description' => 'Choose an action', 'max_points' => 5]],
         ];
         $slot = 'daily-test:'.Str::uuid().':1';
@@ -95,8 +95,10 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $id, 'status' => 'pending_review']);
         $this->put(self::BASE.'/drafts/'.$id, ['content' => $content, 'approve' => true])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $id, 'status' => 'approved', 'slot_key' => $slot, 'publication_at' => null, 'reviewed_by' => auth()->id()]);
-        $this->post(self::BASE.'/drafts/'.$id.'/assign', ['date' => now('Asia/Dhaka')->addDay()->toDateString()])->assertSessionHasErrors('date');
         $this->assertNull(app(AiEditorialService::class)->publishAutomatedScenario($id));
+        $date = now('Asia/Dhaka')->addDay()->toDateString();
+        $this->post(self::BASE.'/drafts/'.$id.'/assign', ['date' => $date])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $id, 'status' => 'approved', 'slot_key' => 'daily-scenario:'.$date]);
         $this->assertDatabaseCount('scenarios', 0);
     }
 

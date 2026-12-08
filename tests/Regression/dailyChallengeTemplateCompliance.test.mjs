@@ -31,7 +31,7 @@ test('batch is bounded, idempotent, isolated and uses the saved topic pool once'
     assert.match(controller,/'count'=>'sometimes\|integer\|between:1,5'/);
     assert.match(controller,/where\('slot_key',\$firstSlot\)->exists\(\)/);
     assert.match(controller,/->forTests\(\$date, \$count\)/);
-    assert.match(brief,/\$orderedTopics\[\$sample % count\(\$orderedTopics\)\]/);
+    assert.match(brief,/array_shift\(\$orderedTopics\)/);
     assert.match(controller,/daily-test:/);
     assert.match(editorial,/str_starts_with\(\$draft->slot_key, 'daily-test:'\)/);
     assert.match(history,/where\('slot_key', 'not like', 'daily-test:%'\)/);

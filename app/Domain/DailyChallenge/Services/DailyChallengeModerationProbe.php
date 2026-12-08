@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/** Budgeted diagnostic through the Daily Challenge operation's own Nano credential. */
+/** Budgeted diagnostic through the selected Daily Challenge model and credential. */
 final class DailyChallengeModerationProbe
 {
     public function check(string $feature = 'scenario_generate'): array
@@ -35,15 +35,17 @@ final class DailyChallengeModerationProbe
 
     private function probe(string $feature, #[\SensitiveParameter] string $key, array $credential): array
     {
-        $price = AiFeatureRouting::price(NanoCourseSafety::MODEL);
+        $model = DB::table('ai_features')->where('code', $feature)->value('model');
+        if (! is_string($model) || ! app(AiFeatureRouting::class)->compatible($feature, 'openai', $model)) return $this->result(false, null, 'MODEL_NOT_ALLOWLISTED');
+        $price = AiFeatureRouting::price($model);
         if (! $price) return $this->result(false, null, 'MODEL_PRICE_NOT_APPROVED');
         $meter = app(AiDirectUsage::class);
         $id = null;
         try {
-            $id = $meter->begin($feature, NanoCourseSafety::MODEL, $price,
+            $id = $meter->begin($feature, $model, $price,
                 max(0.000001, (1600 * (float) $price['input'] + 512 * (float) $price['output']) / 1000000 * 1.2),
                 $credential, subjectType: 'workspace_credential_test');
-            $usage = app(NanoCourseSafety::class)->check(Http::withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(15), 'A safe educational project management scenario.', 'diagnostic input');
+            $usage = app(NanoCourseSafety::class)->check(Http::withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(15), 'A safe educational project management scenario.', 'diagnostic input', $model);
             $meter->settle($id, $usage['input_tokens'], $usage['output_tokens'], $usage['cached_tokens']);
             return $this->result(true, 200, 'MODERATION_AVAILABLE');
         } catch (AiFailure $failure) {

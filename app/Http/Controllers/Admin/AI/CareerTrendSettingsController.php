@@ -43,7 +43,7 @@ final class CareerTrendSettingsController extends Controller
 
         return Inertia::render('admin/CareerTrendSettings', [
             'settings' => $values,
-            'coverModel' => config('pm-ai.daily_cover_model'),
+            'coverModel' => app(\App\Domain\AI\Services\EditorialImageConnection::class)->model(),
             'coverConnection' => app(\App\Domain\AI\Services\EditorialImageConnection::class)->status(),
             'options' => $options,
             'connections' => $statuses,

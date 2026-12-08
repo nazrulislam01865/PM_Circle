@@ -253,7 +253,7 @@ export default function Show({ scenario, responses, related }: Props) {
                     {/* Left Column: Scenario Content & Community Responses */}
                     <div className="pm-scenario-main-col">
                         {/* Scenario article — shared presentation component */}
-                        <article className="pm-panel pm-scenario-detail-article">
+                        <div className="pm-post-discussion pm-scenario-discussion"><article className="pm-panel pm-scenario-detail-article">
                             <ScenarioStoryContent scenario={scenario} actions={<EngagementOverflowMenu label="More scenario options" actions={[
                                 { label: scenarioShare.copied ? 'Copied' : 'Share', icon: <Share2 size={17}/>, onSelect: () => { void scenarioShare.share(); } },
                                 { label: bookmarked ? 'Saved' : 'Save', icon: <Bookmark size={17} fill={bookmarked ? 'currentColor' : 'none'}/>, onSelect: toggleBookmark, disabled: bookmarkBusy },
@@ -280,10 +280,11 @@ export default function Show({ scenario, responses, related }: Props) {
                         </article>
 
                         {/* Interactive Response Submitter Box */}
-                        <section className="pm-scenario-submit-card">
+                        <section className="pm-post-comments-panel pm-scenario-discussion-panel" id="scenario-responses" aria-label="Community responses">
+                        <div className="pm-scenario-submit-card">
                             <h3 id="scenario-response-heading">What would you do?</h3>
                             <form onSubmit={handleSubmitResponse}>
-                                <textarea
+                                {canRespond&&<div className="pm-comment-compose"><Avatar name={auth.user?.name??'Member'} src={auth.user?.avatar_path} size={40}/><div className="pm-scenario-root-field"><textarea
                                     className="pm-response-textarea"
                                     aria-invalid={Boolean(form.errors.body)}
                                     aria-labelledby="scenario-response-heading"
@@ -295,7 +296,7 @@ export default function Show({ scenario, responses, related }: Props) {
                                     maxLength={10000}
                                     disabled={!canRespond}
                                     required
-                                />
+                                /></div></div>}
 
                                 {form.errors.body && (
                                     <p id="scenario-response-error" className="pm-error" role="alert" style={{ marginTop: 'var(--s2)' }}>
@@ -324,20 +325,18 @@ export default function Show({ scenario, responses, related }: Props) {
                                         <button
                                             type="submit"
                                             className="pm-button pm-button-sm"
-                                            disabled={form.processing || form.data.body.trim().length < 2}
+                                            disabled={!canRespond || form.processing || form.data.body.trim().length < 2}
                                         >
                                             Submit response & get AI evaluation
                                         </button>
                                     </div>
                                 )}
                             </form>
-                        </section>
+                        </div>
 
-                        {/* Community Responses Section (pm2.png) */}
-                        <section className="pm-community-responses-block" id="scenario-responses">
+                        <div className="pm-community-responses-block">
                             <div className="pm-community-responses-header">
                                 <div>
-                                    <h2>Community responses</h2>
                                     <span className="pm-community-responses-count">
                                         {responseCount} {responseCount === 1 ? 'response' : 'responses'}
                                     </span>
@@ -390,7 +389,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
                                             {/* Response Body */}
                                             <p className="pm-card-body">
-                                                {resp.body}
+                                                <CommentMentionText body={resp.body} mentions={resp.mentions}/>
                                             </p>
 
                                             {resp.ai_review_status === 'queued' && <p className="pm-ai-review-status" role="status">
@@ -547,7 +546,7 @@ export default function Show({ scenario, responses, related }: Props) {
                                     {responses.next_page_url && <Link href={`${responses.next_page_url}#scenario-responses`} className="pm-button pm-button-outline">Load more responses</Link>}
                                 </nav>
                             )}
-                        </section>
+                        </div></section></div>
                     </div>
 
                     {/* Right Column: Scenario Metadata Sidebar (pm2.png) */}

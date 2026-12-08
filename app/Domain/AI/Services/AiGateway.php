@@ -88,7 +88,7 @@ final class AiGateway
             throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         }
         if ($featureCode === 'daily_challenge_review'
-            && ((int) $feature->credit_tariff !== 0 || $feature->model !== 'gpt-5-nano')) {
+            && ((int) $feature->credit_tariff !== 0 || ! app(AiFeatureRouting::class)->compatible($featureCode, 'openai', $feature->model))) {
             throw new AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
         }
         $rateKey = 'ai-admission:'.$user->id;
@@ -333,7 +333,7 @@ final class AiGateway
             ->where('version', $settings->prompt_version)->whereNotNull('published_at')->first();
         $price = DB::table('ai_model_prices')->where('model', $settings->model)
             ->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
-        if ($feature === 'scenario_generate' && $settings->model !== 'gpt-5-nano') {
+        if ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->compatible($feature, 'openai', $settings->model)) {
             throw new AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
         }
         if (! $prompt || ! $price || ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->configured($feature, 'daily_challenge_api_key'))) {
@@ -368,6 +368,8 @@ final class AiGateway
             }
         }
         return DB::transaction(function () use ($feature, $draftId, $context, $settings, $instructions, $price, $provider, $schemaVersion): array {
+            $retryAt = $feature === 'scenario_generate' && isset($context['corrective_generation']['retry_at'])
+                ? \Illuminate\Support\Carbon::parse($context['corrective_generation']['retry_at']) : now();
             $requestId = DB::table('ai_requests')->insertGetId([
                 'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature,
             'subject_type' => 'editorial_draft', 'subject_id' => $draftId,
@@ -381,15 +383,15 @@ final class AiGateway
             'model_price_snapshot' => json_encode(['input' => $price->input_usd_per_m,
                 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m,
                 'price_id' => $price->id]),
-            'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')),
+            'lease_until' => $retryAt->copy()->addSeconds((int) config('pm-ai.lease_seconds')),
             'created_at' => now(), 'updated_at' => now(),
         ]);
             $this->budget->reserve($requestId, $feature, $context, [
                 'input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m,
                 'output' => $price->output_usd_per_m], (int) $settings->max_output_tokens);
             DB::table('ai_editorial_drafts')->where('id', $draftId)->update(['request_id' => $requestId]);
-            DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId)
-            ->onQueue(config('pm-ai.editorial_queue')));
+            DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId, $feature === 'scenario_generate' ? 80 : 65)
+            ->onQueue(config('pm-ai.editorial_queue'))->delay($retryAt));
             return $this->receipt(DB::table('ai_requests')->where('id', $requestId)->first());
         }, 3);
     }

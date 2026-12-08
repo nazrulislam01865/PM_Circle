@@ -77,7 +77,7 @@ final class AiRuntimeSettings
      */
     public static function explicitCredentialSlots(string $slot): array
     {
-        return $slot === 'daily_challenge_api_key' ? [$slot, 'api_key'] : [$slot];
+        return match ($slot) { 'daily_challenge_api_key' => [$slot, 'api_key'], 'editorial_image_api_key' => [$slot, 'api_key', 'daily_challenge_api_key'], default => [$slot] };
     }
 
     /** Explicit per-operation selection, scoped to this worker invocation. */
@@ -122,7 +122,7 @@ final class AiRuntimeSettings
     public function allowedModels(): array
     {
         $this->registeredModels ??= DB::table('ai_workspace_models')->where('enabled', true)->whereIn('capability', ['Text generation', 'Vision'])->pluck('code')->all();
-        return array_values(array_diff(array_unique([...config('pm-ai.allowed_models', []), ...array_filter([config('pm-ai.resume_extract_model'), config('pm-ai.gemini_trend_model')]), ...$this->registeredModels]), [config('pm-ai.daily_cover_model')]));
+        return array_values(array_filter(array_unique([...config('pm-ai.allowed_models', []), ...array_filter([config('pm-ai.resume_extract_model'), config('pm-ai.gemini_trend_model')]), ...$this->registeredModels]), fn ($model) => ! EditorialImageConnection::supportsIdentifier($model) && $model !== config('pm-ai.daily_cover_model')));
     }
 
     public function forget(): void

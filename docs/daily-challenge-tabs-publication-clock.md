@@ -1,0 +1,11 @@
+# Daily Challenge: content tabs, run history and publication clock
+
+Base: Archive 2(3).zip. This is a scoped admin UI and read-side update. No migrations, new dependencies, generation calls or publication writes are introduced by the new read logic.
+
+- Topics & content has two full-width tabs; the independent forms retain unsaved state when switching tabs. The existing dirty-form check prevents generation using unsaved settings.
+- Run history has independent URL-backed generation, publication and admin activity tabs, each with its existing 10-row pagination. Only the selected dataset is queried. The generation tab adds a validated status filter and recorded model, request ID, draft ID, timestamps and readable diagnostics.
+- Each real dated draft receives an ISO 8601 publication timestamp and a read-only readiness hint. Private test and backup drafts have no publication clock until assigned a slot. The expiry hint reflects the normal publication slot date and configured window; explicit archive recovery remains supported.
+- A shared browser clock ticks locally once per second using server time and monotonic elapsed time. At zero the UI shows awaiting publication, not published. Existing publication service and cooldown/template checks remain authoritative. The scheduler still checks due publications on its existing minute cadence.
+- Current challenge list refreshes using Inertia partial reload every 3 seconds near eligible publication (10 seconds before to 120 seconds after), every 5 seconds during active generation/cover processing, and every 15 seconds otherwise. Polling pauses when hidden or editing and avoids overlapping polls; it refreshes on visibility return. Network failures retain last confirmed data and display a refresh warning.
+
+Verification in archive environment: 45/45 focused Node source regression checks, 34/34 template assertions, 27/27 model assertions, PHP syntax for changed controller and feature test, TSX transpilation syntax. Full Laravel feature tests and frontend type/build checks require installed vendor and node_modules; not available here. Run `php artisan test --filter=DailyChallengeReleaseScheduleTest`, `npm run types:check`, `npm run build:ssr` locally. No production deployment performed.

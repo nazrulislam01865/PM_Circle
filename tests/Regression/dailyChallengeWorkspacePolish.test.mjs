@@ -25,5 +25,5 @@ test('unnecessary cards removed and individual criterion removal available', () 
     assert.doesNotMatch(page, /title="(?:Release workflow|Time zone|Difficulty on public cards)"/);
     assert.doesNotMatch(page, /Remove last criterion|Approve saved draft|Publish when due \/ recover archive/);
     assert.match(page, /Remove criterion \$\{i\+1\}/);
-    assert.match(page, /rubric_criteria\.filter\(\(_,j\)=>i!==j\)/);
+    assert.match(page, /fixed_rubric\.filter\(\(_,j\)=>i!==j\)/);
 });

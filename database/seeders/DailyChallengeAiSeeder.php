@@ -54,13 +54,12 @@ PROMPT,
                         ->update(['prompt_version' => $version, 'updated_at' => now()]);
                 }
             }
-            // The newly approved Daily Challenge provider is pinned to this exact model;
-            // do not change its prompt versions, tariffs or other unrelated AI features.
+            // Preserve the administrator's model selection on subsequent runs.
             DB::table('ai_features')->where('code', 'scenario_generate')
-                ->update(['model' => 'gpt-5-nano', 'min_plan' => 'staff', 'enabled' => true,
+                ->update(['min_plan' => 'staff', 'enabled' => true,
                     'max_input_chars' => 4500, 'max_output_tokens' => 1700, 'updated_at' => now()]);
             DB::table('ai_features')->where('code', 'daily_challenge_review')
-                ->update(['model' => 'gpt-5-nano', 'min_plan' => 'free', 'enabled' => true,
+                ->update(['min_plan' => 'free', 'enabled' => true,
                     'credit_tariff' => 0, 'max_input_chars' => 7000,
                     'max_output_tokens' => 1100, 'updated_at' => now()]);
             // Prices per 1M tokens. Do not modify prior approved prices for this model.

@@ -230,9 +230,15 @@ final class AiExecutionService
                             $issues = [...$issues, ...(($result['template_issues'] ?? []) ?: ['TEMPLATE_MISMATCH'])];
                         }
                         if (EditorialHistory::repeatsSummary($validated['summary'], $context['context']['recent_content_to_avoid'] ?? [])) $issues[] = 'REPEATED_CONTENT';
+                        $rules = \App\Domain\DailyChallenge\Services\WorkspaceRules::get(app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get());
+                        if (\App\Domain\DailyChallenge\Services\WorkspaceRules::recentSimilarityViolation($validated, (float) $rules['similarity'])) $issues[] = 'SIMILARITY_VIOLATION';
+                        $draft = DB::table('ai_editorial_drafts')->find($request->subject_id);
+                        if ($draft && \App\Domain\DailyChallenge\Services\KeywordCooldown::conflicts($validated,
+                            \App\Domain\DailyChallenge\Services\KeywordCooldown::date($draft, $request->created_at), $rules, (int) $draft->id)) $issues[] = 'KEYWORD_VIOLATION';
                         if ($issues) {
                             app(CorrectiveGeneration::class)->settle($request, $context, $issues, $result,
-                                $this->cost($result, json_decode($request->model_price_snapshot, true)), $validated);
+                                $this->cost($result, json_decode($request->model_price_snapshot, true)),
+                                in_array('KEYWORD_VIOLATION', $issues, true) ? null : $validated);
                             return;
                         }
                     }
@@ -332,15 +338,9 @@ final class AiExecutionService
                                 if (EditorialHistory::repeatsSummary($validated['summary'], $context['context']['recent_content_to_avoid'] ?? [])) {
                                     $status = 'pending_review';
                                 }
-                                $recent = DB::table('scenarios')->whereNotNull('daily_slot')->orderByDesc('daily_slot')->limit(30)->get(['title', 'situation']);
-                                foreach ($recent as $previous) {
-                                    similar_text(mb_strtolower($previous->title), mb_strtolower($validated['title']), $titleSimilarity);
-                                    $words = static fn ($value) => array_values(array_unique(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(mb_substr($value, 0, 2000)), -1, PREG_SPLIT_NO_EMPTY)));
-                                    $a = $words($previous->situation);
-                                    $b = $words($validated['situation']);
-                                    $union = count(array_unique([...$a, ...$b]));
-                                    $scenarioSimilarity = $union ? 100 * count(array_intersect($a, $b)) / $union : 0;
-                                    if (max($titleSimilarity, $scenarioSimilarity) >= $rules['similarity']) { $status = 'pending_review'; break; }
+                                if (! CorrectiveGeneration::applies($request, $context)
+                                    && \App\Domain\DailyChallenge\Services\WorkspaceRules::recentSimilarityViolation($validated, (float) $rules['similarity'])) {
+                                    $status = 'pending_review';
                                 }
                             }
                         }
@@ -373,7 +373,7 @@ final class AiExecutionService
                 $usage = $e->usage ?? $result;
                 try {
                     app(CorrectiveGeneration::class)->settle($request, $context, [$e->safeCode], $usage,
-                        $this->cost($usage, json_decode($request->model_price_snapshot, true)), null);
+                        $this->cost($usage, json_decode($request->model_price_snapshot, true)), null, $e->details['stage'] ?? 'validation');
                     return;
                 } catch (Throwable $settlementFailure) {
                     report(new \RuntimeException('Daily Challenge correction settlement failed for request '.$id.' ('.$settlementFailure::class.').'));
@@ -395,6 +395,8 @@ final class AiExecutionService
                 // Keep all reservations until the unknown stage is reconciled. Record only known usage.
                 DB::table('ai_requests')->where('id', $id)->where('status', 'running')->update([
                     ...$partialUsage, 'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
+                    ...($request->feature_code === 'scenario_generate' && $request->subject_type === 'editorial_draft'
+                        ? ['generation_diagnostics' => CorrectiveGeneration::diagnostics([], $e->details['stage'] ?? null, 'RECONCILING')] : []),
                     'updated_at' => now(),
                 ]);
                 if ($request->subject_type === 'feature_connection_test') {
@@ -402,7 +404,8 @@ final class AiExecutionService
                 }
                 return;
             }
-            $this->fail($id, $e->safeCode);
+            $this->fail($id, $e->safeCode, isset($request) && $request->feature_code === 'scenario_generate'
+                && $request->subject_type === 'editorial_draft' ? CorrectiveGeneration::diagnostics([], $e->details['stage'] ?? null, $e->safeCode) : null);
         } catch (Throwable $e) {
             // No raw prompts, resumes, keys or provider responses in logs.
             report(new \RuntimeException('AI execution failed for request '.$id.' ('.$e::class.').'));
@@ -456,7 +459,11 @@ final class AiExecutionService
                 if ($changed) DB::table('ai_requests')->where('id', $request->id)->update(['model' => $request->model, 'provider' => $request->provider, 'model_price_snapshot' => $request->model_price_snapshot]);
                 $provider = match ($route['provider']) { 'gemini' => app(\App\Domain\AI\Providers\GeminiTrendProvider::class), 'anthropic' => app(\App\Domain\AI\Providers\AnthropicMessagesProvider::class), default => $this->provider };
                 try {
-                    $result = $provider->generate($request->model, $instructions, $context, $this->catalog->schema($request->feature_code, (int) $request->schema_version), (int) $request->max_output_tokens, $moderate);
+                    $schema = $this->catalog->schema($request->feature_code, (int) $request->schema_version);
+                    if ($request->feature_code === 'scenario_generate' && (int) $request->schema_version >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION && $route['provider'] === 'openai') {
+                        $schema = \App\Domain\DailyChallenge\Services\GenerationTemplate::constrainSchema($schema, $context['context']['editorial_brief'] ?? []);
+                    }
+                    $result = $provider->generate($request->model, $instructions, $context, $schema, (int) $request->max_output_tokens, $moderate);
                     if ($credential !== null) app(AiCredentialHealth::class)->success($credential['ref']);
                     return $result;
                 } catch (AiFailure $e) {
@@ -481,12 +488,31 @@ final class AiExecutionService
         }, 3);
     }
 
-    public function fail(int $id, string $code): void
+    public function fail(int $id, string $code, ?string $diagnostics = null): void
     {
-        DB::transaction(function () use ($id, $code): void {
+        $subject = DB::table('ai_requests')->where('id', $id)->first(['feature_code', 'subject_type', 'subject_id']);
+        DB::transaction(function () use ($id, $code, $diagnostics, $subject): void {
+            $draft = $subject?->feature_code === 'scenario_generate' && $subject->subject_type === 'editorial_draft'
+                ? DB::table('ai_editorial_drafts')->where('id', $subject->subject_id)->lockForUpdate()->first() : null;
             $row = DB::table('ai_requests')->where('id', $id)->lockForUpdate()->first();
             if (! $row || ! in_array($row->status, ['queued', 'running', 'provider_status_unknown'], true)) {
                 return;
+            }
+            // A worker dying after claim may have reached the provider. Keep the budget hold
+            // and require reconciliation rather than releasing it or replaying paid work.
+            if ($row->feature_code === 'scenario_generate' && $row->subject_type === 'editorial_draft'
+                && (int) $row->schema_version >= 3 && $code === 'QUEUE_JOB_FAILED'
+                && in_array($row->status, ['running', 'provider_status_unknown'], true)) {
+                if ($row->status === 'running') DB::table('ai_requests')->where('id', $id)->update([
+                    'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
+                    'generation_diagnostics' => CorrectiveGeneration::diagnostics([], null, 'RECONCILING'),
+                    'updated_at' => now(),
+                ]);
+                return;
+            }
+            if ($diagnostics === null && $row->feature_code === 'scenario_generate' && $row->subject_type === 'editorial_draft') {
+                $previous = json_decode((string) $row->generation_diagnostics, true) ?: [];
+                $diagnostics = CorrectiveGeneration::diagnostics($previous['issues'] ?? [], $previous['stage'] ?? null, $code);
             }
             $this->budget->finish($id, null);
             if ($row->user_id) {
@@ -494,8 +520,15 @@ final class AiExecutionService
                 $this->tokens->finish($id, null);
                 $this->credits->finish($row->user_id, $id, 0);
             } elseif ($row->subject_type === 'editorial_draft') {
+                // A definitive failed correction must not erase a previously screened candidate.
+                // Never publish it automatically; only restore it for private editorial review.
+                $candidate = $draft && $draft->status === 'queued' && (int) $draft->request_id === $id
+                    ? CorrectiveGeneration::previousCandidate($draft, $row) : null;
                 DB::table('ai_editorial_drafts')->where('id', $row->subject_id)
-                    ->where('status', 'queued')->update(['status' => 'failed', 'updated_at' => now()]);
+                    ->when($row->feature_code === 'scenario_generate', fn ($query) => $query->where('request_id', $id))
+                    ->where('status', 'queued')->update($candidate
+                        ? ['status' => 'pending_review', 'payload_encrypted' => $candidate->result_encrypted, 'request_id' => $candidate->id, 'updated_at' => now()]
+                        : ['status' => 'failed', 'updated_at' => now()]);
             }
             if ($row->feature_code === 'interview_answer_review' && (int) $row->schema_version >= 2 && $row->subject_type === 'interview_answer') {
                 DB::table('interview_answers')->where('id', $row->subject_id)->where('ai_review_request_id', $id)
@@ -507,8 +540,12 @@ final class AiExecutionService
             }
             DB::table('ai_requests')->where('id', $id)->update([
                 'status' => 'failed', 'error_code' => mb_substr($code, 0, 80),
+                ...($diagnostics !== null ? ['generation_diagnostics' => $diagnostics] : []),
                 'lease_until' => null, 'completed_at' => now(), 'updated_at' => now(),
             ]);
+            if ($draft && $row->feature_code === 'scenario_generate') {
+                DB::afterCommit(fn () => \App\Domain\DailyChallenge\Services\GenerationFailureNotifier::send((int) $draft->id, (int) $row->id));
+            }
             if ($row->subject_type === 'feature_connection_test') {
                 DB::afterCommit(function () use ($row): void {
                     try { app(FeatureConnectionStatus::class)->refreshCompleted($row); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }

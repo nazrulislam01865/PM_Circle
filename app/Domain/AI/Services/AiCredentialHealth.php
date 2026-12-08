@@ -2,6 +2,7 @@
 
 namespace App\Domain\AI\Services;
 
+use App\Domain\AI\Support\AiFailureMessage;
 use App\Jobs\BroadcastNotificationUpdate;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -29,7 +30,7 @@ final class AiCredentialHealth
             // Notify only active verified administrators; no prompt, secret or upstream response.
             User::query()->where('is_admin', true)->where('status', 'active')->whereNotNull('email_verified_at')->select('id')->chunkById(100, function ($admins) use ($ref, $safe, $name): void {
                 $rows = $admins->map(fn ($admin) => ['id' => (string) Str::uuid(), 'type' => 'ai_health', 'notifiable_type' => User::class, 'notifiable_id' => $admin->id,
-                    'event_key' => 'ai-health:'.hash('sha256', $ref.'|'.$safe.'|'.intdiv(now()->timestamp, 1800)), 'data' => json_encode(['message' => ($name ?? 'AI credential').' requires attention: '.$safe, 'url' => '/admin/ai/workspace/health']), 'created_at' => now(), 'updated_at' => now()])->all();
+                    'event_key' => 'ai-health:'.hash('sha256', $ref.'|'.$safe.'|'.intdiv(now()->timestamp, 1800)), 'data' => json_encode(['message' => ($name ?? 'AI credential').' requires attention. '.AiFailureMessage::describe($safe), 'url' => '/admin/ai/workspace/health']), 'created_at' => now(), 'updated_at' => now()])->all();
                 DB::table('notifications')->insertOrIgnore($rows);
                 foreach ($admins as $admin) BroadcastNotificationUpdate::dispatch($admin->id)->onQueue('default');
             });

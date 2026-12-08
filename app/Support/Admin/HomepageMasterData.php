@@ -53,7 +53,7 @@ final class HomepageMasterData
         return collect($groups)->map(fn (string $label, string $value) => [
             'value' => $value,
             'label' => $label,
-            'can_add' => ! in_array($value, ['course_access', 'course_question_kind', 'course_question_difficulty', 'course_resource_kind', 'interview_mode'], true),
+            'can_add' => ! in_array($value, ['course_access', 'course_question_kind', 'course_question_difficulty', 'course_resource_kind', 'interview_mode', 'daily_challenge_frequency', 'daily_challenge_weekday'], true),
             'is_icon' => false,
         ])->values()->all();
     }

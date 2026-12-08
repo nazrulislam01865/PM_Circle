@@ -58,8 +58,15 @@ final class AiGuidedConnection
                 $label = self::MODULES[$module]['label'];
                 abort_unless($current['provider'] === $profile->adapter, 422, $label.' uses a different provider. Change its provider in AI features first.');
                 $model = $current['model'];
+                // An explicit selection applies to selected modules, except the fixed course model.
+                if ($code !== 'lesson_ai_assistant' && filled($data['selected_model'] ?? null)) {
+                    $model = $data['selected_model'];
+                    if (! $this->routing->compatible($code, $profile->adapter, $model) || ! AiFeatureRouting::price($model)) {
+                        throw ValidationException::withMessages(['selected_model' => $label.' requires a compatible model with approved pricing.']);
+                    }
+                }
                 if (! is_string($model) || ! $this->routing->compatible($code, $profile->adapter, $model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! AiFeatureRouting::price($model)) {
-                    $model = in_array($code, ['lesson_ai_assistant', 'scenario_generate', 'daily_challenge_review'], true) ? 'gpt-5-nano' : ($data['fallback_model'] ?? null);
+                    $model = $code === 'lesson_ai_assistant' ? 'gpt-5-nano' : ($data['fallback_model'] ?? null);
                     if (! is_string($model) || ! $this->routing->compatible($code, $profile->adapter, $model) || ! AiFeatureRouting::price($model)) {
                         throw ValidationException::withMessages(['fallback_model' => $label.' needs an approved, priced model. Choose a model for unconfigured features or review Models & prices.']);
                     }

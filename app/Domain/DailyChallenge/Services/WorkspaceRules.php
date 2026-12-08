@@ -10,7 +10,7 @@ final class WorkspaceRules
     public static function defaults(): array
     {
         return [
-            'topics' => '', 'keywords' => '',
+            'topics' => '', 'keywords' => '', 'weekly_day' => '1',
             'cover_enabled' => (bool) config('pm-ai.daily_cover_enabled'), 'cover_prompt' => '', 'cooldown' => 7, 'similarity' => 80,
             'beginner' => 30, 'intermediate' => 50, 'advanced' => 20,
             'tone' => 'Use simple, natural English for professionals in Bangladesh. Use short sentences, familiar words and realistic local situations.',
@@ -23,6 +23,7 @@ final class WorkspaceRules
             'facts' => 'Provide two to four useful facts, one per line.',
             'tag_instruction' => 'Choose two to four approved tags that fit the scenario.',
             'criteria' => 'Provide two to four criteria for reviewing a member’s answer. Total 10 points.',
+            'fixed_rubric' => [],
             'timeout' => (int) config('pm-ai.timeout_seconds'), 'retries' => 2, 'fallback' => 'hold', 'notify' => 'Editorial team',
         ];
     }
@@ -102,6 +103,29 @@ final class WorkspaceRules
         return array_slice(array_values($result), 0, 5);
     }
 
+    /** Reuse the existing bounded title/Jaccard similarity calculation for generation and release. */
+    public static function exceedsSimilarity(array $content, iterable $recent, float $threshold): bool
+    {
+        $words = static fn (string $value): array => array_values(array_unique(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower(mb_substr($value, 0, 2000)), -1, PREG_SPLIT_NO_EMPTY)));
+        $candidate = $words($content['situation']);
+        foreach ($recent as $previous) {
+            $previous = (array) $previous;
+            similar_text(mb_strtolower($previous['title']), mb_strtolower($content['title']), $titleSimilarity);
+            $prior = $words($previous['situation']);
+            $union = count(array_unique([...$prior, ...$candidate]));
+            $scenarioSimilarity = $union ? 100 * count(array_intersect($prior, $candidate)) / $union : 0;
+            if (max($titleSimilarity, $scenarioSimilarity) >= $threshold) return true;
+        }
+        return false;
+    }
+
+    public static function recentSimilarityViolation(array $content, float $threshold): bool
+    {
+        $recent = DB::table('scenarios')->whereNotNull('daily_slot')->orderByDesc('daily_slot')
+            ->limit(30)->get(['title', 'situation']);
+        return self::exceedsSimilarity($content, $recent, $threshold);
+    }
+
     public static function active(object $settings): bool
     {
         return ! empty($settings->generate_time) || ! empty($settings->workspace_rules);
@@ -109,6 +133,12 @@ final class WorkspaceRules
 
     public static function eligibleDay(object $settings, string $date): bool
     {
-        return ($settings->frequency ?? 'daily') !== 'weekdays' || ! Carbon::parse($date, 'Asia/Dhaka')->isWeekend();
+        $day = Carbon::parse($date, 'Asia/Dhaka');
+        return match ($settings->frequency ?? 'daily') {
+            'daily' => true,
+            'weekdays' => ! $day->isWeekend(),
+            'weekly' => (string) $day->isoWeekday() === (string) self::get($settings)['weekly_day'],
+            default => false,
+        };
     }
 }

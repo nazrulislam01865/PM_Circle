@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiEditorialService;
+use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\DailyChallenge\Services\DailyChallengeModerationProbe;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
@@ -93,12 +94,12 @@ final class RecoverDailyChallengeDraft extends Command
         }
 
         $feature = DB::table('ai_features')->where('code', 'scenario_generate')
-            ->where('enabled', true)->where('model', 'gpt-5-nano')->first();
+            ->where('enabled', true)->first();
         $promptReady = $feature && DB::table('ai_prompt_versions')
             ->where('feature_code', 'scenario_generate')
             ->where('version', $feature->prompt_version)->whereNotNull('published_at')->exists();
-        $priceReady = DB::table('ai_model_prices')->where('model', 'gpt-5-nano')
-            ->where('effective_from', '<=', now())->exists();
+        $priceReady = $feature && app(AiFeatureRouting::class)->compatible('scenario_generate', 'openai', $feature->model)
+            && AiFeatureRouting::price($feature->model) !== null;
         if (! $promptReady || ! $priceReady || (float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('global_daily_budget_usd') <= 0
             || (float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('editorial_budget_usd') <= 0) {
             $this->error('Generation feature, published prompt, model price, or budget is not ready.');

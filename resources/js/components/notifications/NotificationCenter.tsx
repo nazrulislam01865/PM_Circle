@@ -27,9 +27,8 @@ type NotificationContextValue = {
 };
 
 const Context = createContext<NotificationContextValue | null>(null);
-const feedUrl = '/notifications/feed';
-
-async function getFeed(cursor?: string): Promise<Feed> {
+async function getFeed(base: string, cursor?: string): Promise<Feed> {
+    const feedUrl = `${base}/feed`;
     const url = cursor ? `${feedUrl}?cursor=${encodeURIComponent(cursor)}` : feedUrl;
     const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load notifications');
@@ -45,17 +44,16 @@ async function updateRead(url: string): Promise<void> {
 }
 
 /** Mounted once per member shell so its bell and notification page share one connection. */
-export function NotificationCenterProvider({ children }: { children: ReactNode }) {
+export function NotificationCenterProvider({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
     const page = usePage<{
         auth?: { user?: { id: number; is_admin?: boolean; onboarding_step?: number; email_verified_at?: string | null } | null };
         emailVerificationRequired?: boolean;
         notificationRealtime?: Realtime;
     }>();
     const user = page.props.auth?.user;
-    const memberId = user && !user.is_admin && (user.onboarding_step ?? 0) >= 3
-        && (!page.props.emailVerificationRequired || user.email_verified_at)
-        ? user.id : null;
-    const realtime = page.props.notificationRealtime ?? null;
+    const memberId = user && (admin ? user.is_admin && user.email_verified_at : !user.is_admin && (user.onboarding_step ?? 0) >= 3 && (!page.props.emailVerificationRequired || user.email_verified_at)) ? user.id : null;
+    const base = admin ? '/admin/notifications' : '/notifications';
+    const realtime = admin ? null : page.props.notificationRealtime ?? null;
     const [items, setItems] = useState<Notification[]>([]);
     const [unread, setUnread] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -67,7 +65,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
         if (!memberId) return;
         const sequence = ++fetchSequence.current;
         try {
-            const feed = await getFeed();
+            const feed = await getFeed(base);
             if (fetchSequence.current !== sequence) return;
             setError(false);
             setItems(feed.items);
@@ -79,7 +77,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
         } finally {
             if (fetchSequence.current === sequence) setLoading(false);
         }
-    }, [memberId]);
+    }, [memberId,base]);
 
     const loadMore = useCallback(async () => {
         if (!nextCursor) return;
@@ -87,7 +85,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
         const sequence = fetchSequence.current;
         setNextCursor(null); // prevent concurrent duplicate page loads
         try {
-            const feed = await getFeed(cursor);
+            const feed = await getFeed(base,cursor);
             if (sequence !== fetchSequence.current) return;
             setItems(previous => {
                 const seen = new Set(previous.map(item => item.id));
@@ -97,7 +95,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
         } catch {
             if (sequence === fetchSequence.current) setNextCursor(cursor);
         }
-    }, [nextCursor]);
+    }, [nextCursor,base]);
 
     const markRead = useCallback(async (id: string) => {
         const item = items.find(entry => entry.id === id);
@@ -105,16 +103,16 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
         setItems(previous => previous.map(entry => entry.id === id ? { ...entry, read_at: new Date().toISOString() } : entry));
         setUnread(previous => Math.max(0, previous - 1));
         try {
-            await updateRead(`/notifications/${encodeURIComponent(id)}/read`);
+            await updateRead(`${base}/${encodeURIComponent(id)}/read`);
         } catch { await refresh(); }
-    }, [items, refresh]);
+    }, [items, refresh,base]);
 
     const markAllRead = useCallback(async () => {
         setItems(previous => previous.map(item => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })));
         setUnread(0);
-        try { await updateRead('/notifications/read-all'); }
+        try { await updateRead(`${base}/read-all`); }
         catch { await refresh(); }
-    }, [refresh]);
+    }, [refresh,base]);
 
     useEffect(() => {
         if (!memberId) return;
@@ -170,7 +168,7 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
                 else connect(PusherClient, 'reverb');
             }).catch(() => { /* Database polling remains available without the WebSocket SDK. */ });
         }
-        const interval = window.setInterval(() => { if (active) void refresh(); }, 45000);
+        const interval = window.setInterval(() => { if (active && document.visibilityState === 'visible') void refresh(); }, 45000);
         const onFocus = () => { if (active) void refresh(); };
         window.addEventListener('focus', onFocus);
         return () => {

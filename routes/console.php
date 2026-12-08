@@ -234,3 +234,8 @@ Schedule::call(function (): void {
         \App\Jobs\DeliverActivityEmail::dispatch((int) $batch->notifiable_id, (string) $batch->email_due_at)->onQueue('default');
     }
 })->name('notifications:dispatch-optional-email')->everyMinute()->withoutOverlapping();
+
+Artisan::command('errors:sync-branding', function (): void {
+    \App\Support\ErrorPages::syncBranding();
+    $this->info('Error page branding snapshot updated.');
+})->purpose('Refresh the local error page branding without requiring database access during errors');

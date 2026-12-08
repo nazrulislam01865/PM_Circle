@@ -32,18 +32,29 @@ final class ActivityNotifier
     public function forComment(Comment $comment, ?string $actorName = null): void
     {
         if (! $comment->isVisible() || $comment->trashed()) return;
-        $comment->loadMissing('post:id,author_id,status,notifications_muted_at');
+        $comment->loadMissing('post:id,author_id,status,visibility,notifications_muted_at');
         $post = $comment->post;
-        if (! $post || $post->status !== 'published' || $post->notifications_muted_at) return;
+        if (! $post || $post->status !== 'published') return;
         $recipientId = $comment->parent_id
             ? (int) Comment::query()->whereKey($comment->parent_id)->value('author_id')
             : (int) $post->author_id;
-        if ($recipientId === $comment->author_id) return;
+        if (($recipientId === (int) $comment->author_id || $post->notifications_muted_at) && empty($comment->mentions)) return;
         $name = $actorName ?? User::query()->whereKey($comment->author_id)->value('name') ?? 'A member';
-        $this->send($recipientId, $comment->author_id, 'comment:'.$comment->id,
-            $comment->parent_id ? 'reply' : 'comment',
-            $name.($comment->parent_id ? ' replied to your comment.' : ' commented on your post.'),
-            route('posts.show', $post->id, false).'#comment-'.$comment->id);
+        $url = route('posts.show', $post->id, false).'#comment-'.$comment->id;
+        $mentioned = array_unique(array_map('intval', array_column($comment->mentions ?? [], 'id')));
+        foreach ($mentioned as $id) {
+            if ($id === (int) $comment->author_id || ($post->notifications_muted_at && $id === (int) $post->author_id)) continue;
+            // Do not notify a member about content they cannot access or have hidden.
+            if (! Post::query()->whereKey($post->id)->notHiddenBy($id)->exists()
+                || ! Comment::query()->whereKey($comment->id)->notReportedBy($id)->exists()) continue;
+            $this->send($id, $comment->author_id, 'comment:'.$comment->id, 'mention',
+                $name.' mentioned you in a comment.', $url, $post->visibility === 'members');
+        }
+        if (! $post->notifications_muted_at && ! in_array($recipientId, $mentioned, true)) {
+            $this->send($recipientId, $comment->author_id, 'comment:'.$comment->id,
+                $comment->parent_id ? 'reply' : 'comment',
+                $name.($comment->parent_id ? ' replied to your comment.' : ' commented on your post.'), $url);
+        }
     }
 
     public function forCommentReaction(User $actor, Comment $comment): void
@@ -58,8 +69,15 @@ final class ActivityNotifier
 
     public function forScenarioReply(User $actor, ScenarioResponse $reply, int $recipientId, string $scenarioSlug): void
     {
-        $this->send($recipientId, $actor->id, 'scenario-reply:'.$reply->id, 'reply',
-            $actor->name.' replied to your challenge response.', route('scenarios.show', $scenarioSlug, false));
+        $mentioned = array_unique(array_map('intval', array_column($reply->mentions ?? [], 'id')));
+        $url = route('scenarios.show', $scenarioSlug, false);
+        foreach ($mentioned as $id) {
+            $this->send($id, $actor->id, 'scenario-reply:'.$reply->id, 'mention', $actor->name.' mentioned you in a challenge reply.', $url);
+        }
+        if (! in_array($recipientId, $mentioned, true)) {
+            $this->send($recipientId, $actor->id, 'scenario-reply:'.$reply->id, 'reply',
+                $actor->name.' replied to your challenge response.', $url);
+        }
     }
 
     public function forScenarioReaction(User $actor, ScenarioResponse $response, string $scenarioSlug): void
@@ -128,13 +146,13 @@ final class ActivityNotifier
         });
     }
 
-    private function send(int $recipientId, ?int $actorId, string $eventKey, string $type, string $message, string $url): void
+    private function send(int $recipientId, ?int $actorId, string $eventKey, string $type, string $message, string $url, bool $membersOnly = false): void
     {
         if ($recipientId <= 0 || $recipientId === $actorId) return;
 
         try {
             // Only optional social activity uses these preferences; transactional mail and admin alerts are untouched.
-            $recipient = User::query()->whereKey($recipientId)->where('status', 'active')->first(['id', 'account_preferences', 'email_verified_at']);
+            $recipient = User::query()->whereKey($recipientId)->where('status', 'active')->when($membersOnly, fn ($query) => $query->where('is_admin', false)->where('onboarding_step', '>=', 3)->when(config('pmwaypoint.email_verification_required'), fn ($query) => $query->whereNotNull('email_verified_at')))->first(['id', 'account_preferences', 'email_verified_at']);
             if (! $recipient) return;
             $preferences = $recipient->account_preferences ?? [];
             $now = CarbonImmutable::now('UTC');

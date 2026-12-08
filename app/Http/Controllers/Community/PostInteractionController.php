@@ -80,7 +80,7 @@ class PostInteractionController extends Controller
             return [
                 'id' => $comment->id,
                 'viewer_is_author' => $viewer?->id === $comment->author_id,
-                'body' => $comment->body,
+                'body' => $comment->body, 'mentions' => $comment->mentions,
                 'media_url' => $comment->media_url,
                 'created_at' => $comment->created_at?->toIso8601String(),
                 'likes_count' => (int) $comment->likes_count,
@@ -89,6 +89,7 @@ class PostInteractionController extends Controller
                 'viewer_liked' => ($liked[$comment->id] ?? null) === 'like',
                 'viewer_reaction' => $liked[$comment->id] ?? null,
                 'author' => [
+                    'id' => $comment->author_id,
                     'name' => $comment->author?->name ?? 'Member',
                     'profile_url' => MemberProfileAccess::url($comment->author, $viewer),
                     'avatar_path' => $this->commentAvatar($comment->author, $viewer),
@@ -123,12 +124,14 @@ class PostInteractionController extends Controller
             'media' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'parent_id' => ['nullable', 'integer', 'min:1'],
             'submission_key' => ['nullable', 'uuid'],
+            ...\App\Domain\Community\Services\CommentMentions::rules(),
         ]);
         $key = isset($data['submission_key']) ? strtolower($data['submission_key']) : null;
         $body = trim($data['body'] ?? '');
         $parentId = isset($data['parent_id']) ? (int) $data['parent_id'] : null;
-        $hash = $key ? hash('sha256', json_encode([$post->id, $parentId, $body,
-            isset($data['media']) ? hash_file('sha256', $data['media']->getRealPath()) : null], JSON_THROW_ON_ERROR)) : null;
+        $intent = [$post->id, $parentId, $body, isset($data['media']) ? hash_file('sha256', $data['media']->getRealPath()) : null];
+        if (! empty($data['mentions'])) $intent[] = [array_map(fn ($item) => ['id' => (int) $item['id'], 'start' => (int) $item['start']], $data['mentions']), (int) ($data['reply_to_id'] ?? 0)];
+        $hash = $key ? hash('sha256', json_encode($intent, JSON_THROW_ON_ERROR)) : null;
         $path = null;
         $replayed = false;
         try {
@@ -151,13 +154,23 @@ class PostInteractionController extends Controller
                     abort_unless(Comment::query()->whereKey($parentId)->where('post_id', $post->id)
                         ->threadRoots()->notReportedBy($user->id)->exists(), 422, 'The comment is unavailable for replies.');
                 }
+                $mentions = [];
+                if (! empty($data['mentions'])) {
+                    $replyAuthor = null;
+                    if ($parentId !== null) {
+                        $targetId = (int) ($data['reply_to_id'] ?? $parentId);
+                        $replyAuthor = Comment::query()->visible()->notReportedBy($user->id)->where('post_id', $post->id)
+                            ->whereKey($targetId)->where(fn ($query) => $query->whereKey($parentId)->orWhere('parent_id', $parentId))->value('author_id');
+                    }
+                    $mentions = \App\Domain\Community\Services\CommentMentions::resolve($user, $body, $data['mentions'], $replyAuthor === null ? null : (int) $replyAuthor);
+                }
                 // Store only after replay detection. Reuse staged media if a deadlock retries the transaction.
                 if ($path === null && isset($data['media'])) {
                     $path = $data['media']->store('comment-media', 'local');
                     if (! $path) throw new \RuntimeException('Unable to store comment attachment.');
                 }
                 $comment = $post->comments()->create([
-                    'body' => $body, 'parent_id' => $parentId, 'author_id' => $user->id,
+                    'body' => $body, 'mentions' => $mentions ?: null, 'parent_id' => $parentId, 'author_id' => $user->id,
                     'media_path' => $path, 'submission_key' => $key, 'request_hash' => $hash,
                     'check_status' => null,
                 ]);
@@ -266,7 +279,7 @@ class PostInteractionController extends Controller
         }
 
         return [
-            'id' => $comment->id, 'viewer_is_author' => $request->user()->id === $comment->author_id, 'body' => $comment->body,
+            'id' => $comment->id, 'viewer_is_author' => $request->user()->id === $comment->author_id, 'body' => $comment->body, 'mentions' => $comment->mentions,
             'media_url' => $comment->isVisible() ? $comment->media_url : null,
             'check_status' => $comment->check_status,
             'created_at' => $comment->created_at?->toIso8601String(),
@@ -275,6 +288,7 @@ class PostInteractionController extends Controller
             'root_replies_count' => $rootCount === null ? null : (int) $rootCount,
             'viewer_liked' => $reaction === 'like', 'viewer_reaction' => $reaction,
             'author' => [
+                'id' => $request->user()->id,
                 'name' => $request->user()->name,
                 'avatar_path' => $request->user()->loadMissing('profile')->profile?->avatar_path,
                 'profile_url' => MemberProfileAccess::url($request->user(), $request->user()),
@@ -411,13 +425,14 @@ class PostInteractionController extends Controller
 
         return response()->json([
             'data' => $rows->map(fn (Comment $reply) => [
-                'id' => $reply->id, 'viewer_is_author' => $viewer?->id === $reply->author_id, 'body' => $reply->body, 'media_url' => $reply->media_url,
+                'id' => $reply->id, 'viewer_is_author' => $viewer?->id === $reply->author_id, 'body' => $reply->body, 'mentions' => $reply->mentions, 'media_url' => $reply->media_url,
                 'created_at' => $reply->created_at?->toIso8601String(),
                 'likes_count' => (int) $reply->likes_count,
                 'version' => $reply->engagement_version === null ? null : (int) $reply->engagement_version,
                 'viewer_liked' => $reactions->get($reply->id) === 'like',
                 'viewer_reaction' => $reactions->get($reply->id),
                 'author' => [
+                    'id' => $reply->author_id,
                     'name' => $reply->author?->name ?? 'Member',
                     'profile_url' => MemberProfileAccess::url($reply->author, $viewer),
                     'avatar_path' => $this->commentAvatar($reply->author, $viewer),

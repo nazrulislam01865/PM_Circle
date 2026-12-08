@@ -56,7 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 || ! in_array($request->method(), ['POST', 'PATCH', 'PUT'], true)
                 || ! $request->hasHeader('X-Inertia')
                 || $request->expectsJson()) {
-                return $response;
+                return \App\Support\ErrorPages::inertia($response, $request);
             }
 
             $retryAfter = max(1, (int) $response->headers->get('Retry-After', '60'));
@@ -83,7 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if (! $request->isMethod('POST')) {
-                return $response;
+                return \App\Support\ErrorPages::inertia($response, $request);
             }
 
             if ($request->route()?->getName() === 'posts.store') {
@@ -114,7 +114,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->withErrors(['date' => "Too many generation requests. Try again in {$retryAfter} seconds."]);
             }
 
-            return $response;
+            return \App\Support\ErrorPages::inertia($response, $request);
         });
     })->create();
 

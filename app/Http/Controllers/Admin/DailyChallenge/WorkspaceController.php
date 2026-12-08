@@ -113,8 +113,8 @@ final class WorkspaceController extends Controller
         $tab = $request->validate(['tab'=>['required',Rule::in(['schedule','content','template','ai'])]])['tab'];
         $rules = match ($tab) {
             'schedule' => ['enabled'=>'required|boolean','auto_publish'=>'required|boolean','frequency'=>'required|in:daily,weekdays','generate_time'=>'required|date_format:H:i','publish_time'=>'required|date_format:H:i|after:generate_time','expiry_hours'=>'required|integer|between:1,168'],
-            'content' => ['keywords'=>'sometimes|nullable|string|max:1000','topics'=>'required_without:keywords|nullable|string|max:2000','cooldown'=>'required|integer|between:0,30','similarity'=>'required|integer|between:50,100','beginner'=>'required|integer|between:0,100','intermediate'=>'required|integer|between:0,100','advanced'=>'required|integer|between:0,100','tone'=>'required|string|max:2000','guidance'=>'required|string|max:2000'],
-            'template' => array_fill_keys(['tags','title','situation','question','takeaway','facts','tag_instruction','criteria'], 'required|string|max:1000'),
+            'content' => ['keywords'=>'sometimes|nullable|string|max:6000','topics'=>'required_without:keywords|nullable|string|max:6000','cooldown'=>'required|integer|between:0,30','similarity'=>'required|integer|between:50,100','beginner'=>'required|integer|between:0,100','intermediate'=>'required|integer|between:0,100','advanced'=>'required|integer|between:0,100','tone'=>'required|string|max:6000','guidance'=>'required|string|max:6000'],
+            'template' => array_fill_keys(['tags','title','situation','question','takeaway','facts','tag_instruction','criteria'], 'required|string|max:6000'),
             'ai' => ['cover_enabled'=>'sometimes|boolean','cover_prompt'=>'sometimes|nullable|string|max:1000','timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'required|boolean','max_reviews_per_user_daily'=>'required|integer|between:1,50'],
         };
         $data = $request->validate($rules);

@@ -15,6 +15,7 @@ class ScenarioResponse extends Model
         'scenario_id',
         'parent_id',
         'body',
+        'mentions',
         'is_community_helpful',
         'is_question',
         'ai_score',
@@ -27,6 +28,7 @@ class ScenarioResponse extends Model
     protected function casts(): array
     {
         return [
+            'mentions' => 'array',
             'ai_feedback' => 'array',
             'is_community_helpful' => 'boolean',
             'is_question' => 'boolean',

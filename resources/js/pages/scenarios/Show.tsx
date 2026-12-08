@@ -22,12 +22,15 @@ import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { EngagementOverflowMenu } from '@/components/community/EngagementOverflowMenu';
 import { EngagementActionBar } from '@/components/community/EngagementActionBar';
 import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
+import { CommentMentionText } from '@/components/community/CommentMentionText';
+import type { CommentMention } from '@/components/community/commentMentions';
 import { CommentComposer } from '@/components/community/CommentComposer';
 import { useHomeShare, JoinCommunityDialog, ReactionPicker, type ReactionType } from '@/components/home/HomeEngagement';
 
 type NestedReply = {
     id: number;
     body: string;
+    mentions?: CommentMention[] | null;
     created_at: string;
     reactions_count?: number;
     reactions?: { type: ReactionType }[];
@@ -44,6 +47,7 @@ type NestedReply = {
 type ScenarioResponseItem = {
     id: number;
     body: string;
+    mentions?: CommentMention[] | null;
     created_at: string;
     is_community_helpful?: boolean;
     is_question?: boolean;
@@ -196,13 +200,13 @@ export default function Show({ scenario, responses, related }: Props) {
         setExpandedReplies(previous => ({ ...previous, [rootId]: true }));
     };
 
-    const submitScenarioReply = async (rootId: number, body: string): Promise<void> => {
+    const submitScenarioReply = async (rootId: number, body: string, mentions: { id: number; start: number }[], replyToId: number): Promise<void> => {
         const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
         const response = await fetch(`/scenarios/${scenario.id}/responses`, {
             method: 'POST', credentials: 'same-origin',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
-            body: JSON.stringify({ body, parent_id: rootId }),
+            body: JSON.stringify({ body, parent_id: rootId, mentions, reply_to_id: replyToId }),
         });
         if (!response.ok) {
             if (response.status === 419) throw new Error('Session expired. Refresh and try again.');
@@ -494,9 +498,9 @@ export default function Show({ scenario, responses, related }: Props) {
                                             {replyingTo?.targetId === resp.id && <div className="pm-scenario-reply-thread">
                                                 <CommentComposer key={`scenario-root-reply-${resp.id}`} compact parentId={resp.id}
                                                     avatarName={auth.user?.name ?? 'Member'} avatarSrc={auth.user?.avatar_path} canInteract={canRespond}
-                                                    onJoin={setJoinAction} replyToName={resp.user.name}
+                                                    onJoin={setJoinAction} replyToName={resp.user.name} replyToUserId={resp.user.id}
                                                     onCancel={() => setReplyingTo(null)} allowMedia={false} maxLength={10000}
-                                                    onSubmitText={body => submitScenarioReply(resp.id, body)}/>
+                                                    onSubmitText={(body, mentions) => submitScenarioReply(resp.id, body, mentions, resp.id)}/>
                                             </div>}
 
                                             {hasReplies && <div className="pm-threaded-replies-wrap">
@@ -509,7 +513,7 @@ export default function Show({ scenario, responses, related }: Props) {
                                                                 <span>{reply.user.profile?.role ?? 'Member'} · {new Date(reply.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                                                             </div>
                                                         </div>
-                                                        <p className="pm-scenario-reply-text">{reply.body}</p>
+                                                        <p className="pm-scenario-reply-text"><CommentMentionText body={reply.body} mentions={reply.mentions}/></p>
                                                         <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${reply.id}/reactions`}
                                                             initial={reply.reactions?.[0]?.type ?? null} total={reply.reactions_count ?? 0}
                                                             canInteract={canRespond} onJoin={setJoinAction}
@@ -519,9 +523,9 @@ export default function Show({ scenario, responses, related }: Props) {
                                                         {replyingTo?.targetId === reply.id && <CommentComposer compact key={`scenario-reply-${reply.id}`}
                                                             parentId={resp.id} avatarName={auth.user?.name ?? 'Member'} avatarSrc={auth.user?.avatar_path}
                                                             canInteract={canRespond} onJoin={setJoinAction}
-                                                            replyToName={reply.user.name} onCancel={() => setReplyingTo(null)}
+                                                            replyToName={reply.user.name} replyToUserId={reply.user.id} onCancel={() => setReplyingTo(null)}
                                                             allowMedia={false} maxLength={10000}
-                                                            onSubmitText={body => submitScenarioReply(resp.id, body)}/>}
+                                                            onSubmitText={(body, mentions) => submitScenarioReply(resp.id, body, mentions, reply.id)}/>}
                                                     </div>)}
                                                 </div>
                                                 <button type="button" className="pm-toggle-replies-btn"

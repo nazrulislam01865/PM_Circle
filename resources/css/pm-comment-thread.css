@@ -1,5 +1,25 @@
 /* Single PMwaypoint comment/reply presentation across feed and detail.
    Tokens come from pm-design-tokens.css; no secondary theme or reaction palette. */
+.pm-post-discussion {
+    min-width: 0;
+    align-self: start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+}
+.pm-post-discussion > .pm-post-detail-card {
+    margin: 0;
+    border: 0;
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    box-shadow: none;
+}
+.pm-post-discussion > .pm-post-comments-panel {
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
 .pm-unified-post-card .pm-post-card-main .pm-card-body {
     padding: 0; /* The global profile .pm-card-body padding was double-indenting post text. */
 }
@@ -48,22 +68,23 @@
 .pm-comment-compose > .pm-avatar { flex-shrink: 0; }
 .pm-comment-compose-field {
     flex: 1; min-width: 0; position: relative;
-    background: var(--surface); border: 1px solid var(--control-border);
-    border-radius: var(--radius-card);
+    background: var(--surface); border: 1px solid var(--ink);
+    border-radius: 26px;
 }
 .pm-comment-compose-field:focus-within { border-color: var(--focus); }
 .pm-comment-compose-field textarea {
-    display: block; width: 100%; min-width: 0; min-height: 3.5rem;
-    max-height: 12rem; resize: vertical; border: 0; outline: 0;
+    display: block; width: 100%; min-width: 0; min-height: 46px;
+    max-height: 12rem; resize: none; border: 0; outline: 0;
     box-shadow: none; background: transparent; color: var(--ink);
     font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
     padding: var(--s2) var(--s3);
 }
-.pm-comment-compose--reply textarea { min-height: 2.75rem; }
+.pm-comment-compose-input-row { display: flex; align-items: center; min-width: 0; padding-inline: var(--s1); }
+.pm-comment-compose-input-row textarea { flex: 1; width: 0; padding-block: 11px; }
 .pm-comment-compose-field textarea:focus { outline: none; box-shadow: none; }
 .pm-comment-compose-toolbar {
     display: flex; align-items: center; gap: var(--s2);
-    padding: var(--s1) var(--s2) var(--s2);
+    padding: var(--s1); flex-shrink: 0;
 }
 .pm-comment-tools { display: flex; align-items: center; gap: var(--s1); }
 .pm-comment-tools button {
@@ -75,20 +96,38 @@
 .pm-comment-tools button[aria-expanded='true'] { color: var(--blue); background: var(--blue-soft); }
 .pm-comment-tools button:disabled { opacity: .5; cursor: not-allowed; }
 .pm-comment-character-count {
-    margin-left: auto; color: var(--muted);
+    display: block; text-align: end; padding: 0 var(--s3) var(--s1); color: var(--muted);
     font: var(--regular) var(--text-xs)/var(--line-xs) var(--font-ui);
     font-variant-numeric: tabular-nums;
 }
-.pm-comment-submit { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-height); }
-.pm-comment-submit:disabled { color: var(--muted); background: var(--track); border-color: var(--border); }
-.pm-comment-reply-context {
-    display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
-    padding: var(--s1) var(--s2); background: var(--blue-soft);
-    border-radius: var(--radius-card) var(--radius-card) 0 0;
-    font: var(--medium) var(--text-xs)/var(--line-xs) var(--font-ui);
-    color: var(--ink);
+.pm-comment-tools .pm-comment-submit:not(:disabled) { color: var(--blue); }
+.pm-comment-gif-icon { border: 2px solid currentColor; border-radius: 4px; padding: 1px 2px; font: 700 11px/14px var(--font-ui); }
+.pm-comment-tools button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pm-comment-tools .pm-comment-submit:disabled { color: var(--muted); background: transparent; border-color: transparent; box-shadow: none; }
+/* Reply text sits above the toolbar, leaving space for long names on small screens. */
+.pm-comment-compose--reply .pm-comment-compose-input-row { flex-wrap: wrap; }
+.pm-comment-compose--reply .pm-comment-compose-input-row textarea { flex-basis: 100%; }
+.pm-comment-compose--reply .pm-comment-compose-toolbar { margin-inline-start: auto; max-width: 100%; }
+.pm-comment-compose--reply .pm-comment-tools { flex-wrap: wrap; justify-content: flex-end; }
+.pm-comment-mentions {
+    margin: 0 var(--s2) var(--s2); padding: var(--s1);
+    min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-control);
+    background: var(--surface); color: var(--ink);
 }
-.pm-comment-reply-context button { border: 0; background: transparent; color: var(--blue); cursor: pointer; padding: var(--s1); }
+.pm-comment-mentions-label, .pm-comment-mentions p {
+    padding: var(--s2); margin: 0; color: var(--muted);
+    font: var(--regular) var(--text-xs)/var(--line-xs) var(--font-ui);
+}
+.pm-comment-mentions [role='listbox'] { max-height: 14rem; overflow-y: auto; }
+.pm-comment-mention-option {
+    display: flex; width: 100%; min-width: 0; align-items: center; gap: var(--s2);
+    min-height: var(--control-height); padding: var(--s2); border: 0; border-radius: var(--radius-control);
+    background: transparent; color: var(--ink); text-align: start; cursor: pointer;
+    font: var(--medium) var(--text-ui)/var(--line-ui) var(--font-ui);
+}
+.pm-comment-mention-option .pm-avatar { flex-shrink: 0; }
+.pm-comment-mention-option span { min-width: 0; overflow-wrap: anywhere; }
+.pm-comment-mention-option[aria-selected='true'], .pm-comment-mention-option:hover { background: var(--blue-soft); }
 .pm-comment-emoji-list {
     display: flex; flex-wrap: wrap; gap: var(--s1);
     padding: var(--s2); border-top: 1px solid var(--border);
@@ -136,7 +175,9 @@
 
 @media (max-width: 42rem) {
     .pm-comment-compose { gap: var(--s2); }
-    .pm-comment-compose-toolbar { flex-wrap: wrap; }
+    .pm-comment-compose-input-row { flex-wrap: wrap; }
+    .pm-comment-compose-input-row textarea { flex-basis: 100%; }
+    .pm-comment-compose-toolbar { margin-left: auto; }
     .pm-comment-character-count { margin-left: auto; }
     .pm-comment-submit { min-height: var(--control-touch); }
     .pm-inline-comment-branch, .pm-thread-branch { padding-left: var(--s2); }
@@ -194,3 +235,110 @@
     .pm-threaded-replies-wrap { padding-left: var(--s2); }
     .pm-nested-reply-card .pm-comment-compose { padding-left: 0; }
 }
+
+/* Align metadata and connect the single level of replies beneath its author. */
+.pm-inline-comment-author > span,
+.pm-thread-author > span:not(.pm-author-chip) {
+    margin-inline-start: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.pm-inline-comment-author > .pm-post-actions-root,
+.pm-thread-author > .pm-post-actions-root {
+    margin-left: 0;
+    flex-shrink: 0;
+}
+.pm-inline-comment-branch, .pm-thread-branch {
+    margin-left: -30px;
+    padding-left: 28px;
+    border-radius: 0 0 0 16px;
+}
+@media (max-width: 42rem) {
+    .pm-inline-comment-branch, .pm-thread-branch { margin-left: -22px; padding-left: 20px; }
+}
+
+/* One right-aligned control and one focus outline, including the chevron. */
+.pm-comment-sort-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-block: var(--s2) var(--s4);
+}
+.pm-comment-sort-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--control-height);
+    padding: var(--s1) var(--s2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--muted);
+    font: var(--medium) var(--text-sm)/var(--line-sm) var(--font-ui);
+    cursor: pointer;
+}
+.pm-comment-sort-trigger:hover,
+.pm-comment-sort-trigger[data-state='open'] { background: var(--blue-soft); color: var(--blue); }
+.pm-comment-sort-trigger:focus { outline: none; box-shadow: none; }
+.pm-comment-sort-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pm-comment-sort-menu {
+    z-index: 100;
+    min-width: 180px;
+    max-width: calc(100vw - 24px);
+    padding: var(--s1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 12%);
+    font: var(--medium) var(--text-sm)/var(--line-sm) var(--font-ui);
+}
+.pm-comment-sort-option {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--control-height);
+    padding: var(--s2);
+    border-radius: var(--radius-control);
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+}
+.pm-comment-sort-option[data-state='checked'] { color: var(--blue); }
+.pm-comment-sort-option[data-highlighted] { background: var(--blue-soft); color: var(--blue); }
+.pm-comment-sort-check { display: inline-flex; width: 16px; flex: 0 0 16px; }
+
+.pm-engagement-shell .pm-inline-comments .pm-inline-close {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    box-shadow: none;
+    cursor: pointer;
+}
+.pm-engagement-shell .pm-inline-comments .pm-inline-close:hover {
+    background: var(--blue-soft);
+    color: var(--blue);
+}
+
+/* Native textarea retains mobile, IME, selection and accessibility behavior. */
+.pm-comment-editor { position: relative; flex: 1; width: 0; min-width: 0; }
+.pm-comment-compose-input-row .pm-comment-editor textarea { width: 100%; }
+.pm-comment-editor-mirror { position: absolute; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden; white-space: pre-wrap; overflow-wrap: break-word; box-sizing: border-box; padding: 11px var(--s3); font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); color: var(--ink); }
+.pm-comment-mention-text { font-weight: 600; }
+.pm-comment-editor--highlighted .pm-comment-editor-mirror { visibility: visible; }
+/* Slightly heavier paint without changing glyph widths, so the native caret stays aligned. */
+.pm-comment-editor-mirror .pm-comment-mention-text { font-weight: inherit; text-shadow: .42px 0 currentColor, -.42px 0 currentColor; }
+.pm-comment-compose-field .pm-comment-editor textarea { box-sizing: border-box; white-space: pre-wrap; overflow-wrap: break-word; padding: 11px var(--s3); resize: none; }
+.pm-comment-editor-mirror { scrollbar-gutter: stable; }
+.pm-comment-compose-field .pm-comment-editor textarea { scrollbar-gutter: stable; }
+
+.pm-comment-compose-field .pm-comment-editor--highlighted textarea { color: transparent; caret-color: var(--ink); position: relative; }
+.pm-comment-editor--highlighted textarea::selection { color: var(--ink); background: var(--blue-soft); }
+.pm-comment-compose--reply .pm-comment-editor { flex-basis: 100%; }
+@media (max-width: 42rem) { .pm-comment-editor { flex-basis: 100%; } .pm-comment-editor-mirror, .pm-comment-compose-field .pm-comment-editor textarea { padding: var(--s3); } }
+@media (forced-colors: active) { .pm-comment-editor--highlighted .pm-comment-editor-mirror { visibility: hidden; } .pm-comment-compose-field .pm-comment-editor--highlighted textarea { color: CanvasText; } }

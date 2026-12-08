@@ -67,3 +67,26 @@ test('client uses the existing authenticated gateway, does not call AI on mount,
     assert.match(ui, /provider_status_unknown/);
     assert.doesNotMatch(ui, /startingQuestions|ranked\.sort/);
 });
+
+test('all five preferences must be explicitly selected before recommendations can be submitted', () => {
+    const defaults = ui.match(/const DEFAULTS = (\{[^\n]+\});/)[1];
+    const complete = ui.match(/const preferencesComplete = ([^;]+);/)[1];
+    const initial = Function(`return (${defaults})`)();
+    const isComplete = Function('preferences', `return ${complete}`);
+    assert.deepEqual(initial, { level: '', topic: '', goal: '', weekly_hours: '', access: '' });
+    assert.equal(isComplete(initial), false);
+    const selected = { level: 'all', topic: 'all', goal: 'Understand the fundamentals', weekly_hours: '1', access: 'all' };
+    for (const field of Object.keys(initial)) {
+        assert.equal(isComplete({ ...selected, [field]: '' }), false, `${field} must be selected`);
+    }
+    assert.equal(isComplete(selected), true);
+    const dropdowns = [...ui.matchAll(/<AdminChoice[^\n]+/g)].map(match => match[0]);
+    assert.equal(dropdowns.length, 5);
+    for (const dropdown of dropdowns) {
+        assert.match(dropdown, /placeholder="Select [^"]+"/);
+        assert.match(dropdown, / required disabled=/);
+    }
+    assert.match(ui, /if \(sending\.current \|\| waiting \|\| result \|\| !preferencesComplete\) return;/);
+    assert.match(ui, /<button type="submit" form=\{formId\}[^>]*disabled=\{busy \|\| !preferencesComplete\}/);
+    assert.match(ui, /function startAgain\(\) \{\s*setPreferences\(DEFAULTS\);/);
+});

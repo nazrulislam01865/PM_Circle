@@ -18,6 +18,25 @@ use Inertia\Response;
 
 final class MemberDirectoryController extends Controller
 {
+    public function mentionSuggestions(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $input = $request->validate(['q' => ['nullable', 'string', 'max:80']]);
+        $viewer = $request->user();
+        $term = trim($input['q'] ?? '');
+        $members = \App\Domain\Community\Services\CommentMentions::followedMembers($viewer)
+            ->when($term !== '', fn ($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower(addcslashes($term, '%_\\')).'%']))
+            ->select(['id', 'name'])->with('profile:id,user_id,avatar_path,visibility,field_visibility')
+            ->orderBy('name')->orderBy('id')->limit(8)->get()
+            ->map(fn (User $member): array => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'avatar_path' => ProfileFieldPrivacy::visible($member->profile, 'profile_photo_url', $viewer, $member->id)
+                    ? $member->profile->avatar_path : null,
+            ]);
+
+        return response()->json(['data' => $members])->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): Response
     {
         $filters = $request->validate([

@@ -186,6 +186,7 @@ class ScenarioController extends Controller
         }
         $validated = $request->validate([
             'body' => ['required', 'string', 'min:2', 'max:10000'],
+            ...\App\Domain\Community\Services\CommentMentions::rules(),
             'parent_id' => ['nullable', 'integer', Rule::exists('scenario_responses', 'id')
                 ->where('scenario_id', $scenario->id)->whereNull('parent_id')->whereNull('deleted_at')],
         ]);
@@ -205,10 +206,19 @@ class ScenarioController extends Controller
             if (isset($validated['parent_id'])) {
                 abort_unless($scenario->responses()->whereKey($validated['parent_id'])->whereNull('parent_id')->lockForUpdate()->first(['id']), 422, 'This answer is no longer available.');
             }
+            $mentions = [];
+            if (! empty($validated['mentions']) && isset($validated['parent_id'])) {
+                $rootId = (int) $validated['parent_id'];
+                $targetId = (int) ($validated['reply_to_id'] ?? $rootId);
+                $replyAuthor = $scenario->responses()->whereKey($targetId)
+                    ->where(fn ($query) => $query->whereKey($rootId)->orWhere('parent_id', $rootId))->value('user_id');
+                $mentions = \App\Domain\Community\Services\CommentMentions::resolve($request->user(), $validated['body'], $validated['mentions'], $replyAuthor === null ? null : (int) $replyAuthor);
+            }
             return $scenario->responses()->create([
                 'user_id' => $request->user()->id,
                 'parent_id' => $validated['parent_id'] ?? null,
                 'body' => $validated['body'],
+                'mentions' => $mentions ?: null,
                 'ai_score' => $aiScore,
                 'ai_feedback' => $aiFeedback,
                 'ai_review_status' => $reviewRequested ? 'queued' : null,
@@ -245,6 +255,7 @@ class ScenarioController extends Controller
             return response()->json(['reply' => [
                 'id' => $created->id,
                 'body' => $created->body,
+                'mentions' => $created->mentions,
                 'created_at' => $created->created_at->toISOString(),
                 'reactions_count' => 0,
                 'reactions' => [],

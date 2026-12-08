@@ -68,6 +68,12 @@ final class SiteBrandingController extends Controller
         }
 
         SiteBranding::clearCache();
+        // Branding is already committed; an unavailable filesystem must not undo the update.
+        try {
+            \App\Support\ErrorPages::syncBranding();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return to_route('admin.branding.edit')->with('status', 'Site branding updated.');
     }

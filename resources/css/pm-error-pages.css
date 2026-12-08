@@ -1,0 +1,143 @@
+/* Shared, standalone error layout. The generator projects its dependencies from pm-design-tokens.css. */
+.pm-error-screen, .pm-error-screen * { box-sizing: border-box; }
+.pm-error-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: var(--s4);
+    background: var(--pm-guide-soft);
+    color: var(--pm-guide-ink);
+    font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
+    color-scheme: light;
+}
+.pm-error-card {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 59%) minmax(0, 41%);
+    grid-template-areas: 'brand brand' 'copy art' 'actions art';
+    align-content: start;
+    align-items: start;
+    width: min(100%, var(--pm-error-card-width));
+    min-height: var(--pm-error-card-height);
+    padding: var(--pm-error-card-padding);
+    border: 1px solid var(--pm-guide-line);
+    border-radius: var(--pm-guide-radius-feature);
+    background: linear-gradient(142deg, var(--pm-error-paper) 0 42%, var(--pm-error-wash) 42% 85%, var(--pm-error-paper) 85%);
+    overflow: hidden;
+}
+.pm-error-brand {
+    grid-area: brand;
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    max-width: 100%;
+    margin-bottom: var(--pm-error-brand-gap);
+    color: var(--pm-guide-ink);
+    text-decoration: none;
+    font-size: var(--pm-error-brand-size);
+    line-height: 1.2;
+}
+.pm-error-brand strong { font-weight: var(--bold); }
+.pm-error-brand img { display: block; object-fit: contain; }
+.pm-error-brand .pm-error-symbol { width: var(--pm-error-logo-size); height: var(--pm-error-logo-size); }
+.pm-error-brand .pm-error-wordmark { width: auto; height: var(--pm-error-logo-size); max-width: min(100%, 15rem); }
+.pm-error-copy { grid-area: copy; position: relative; z-index: 1; min-width: 0; }
+.pm-error-code {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--s1) var(--s5);
+    border-radius: var(--radius-card);
+    color: var(--pm-error-code-ink);
+    background: var(--pm-error-code-bg);
+    font-size: var(--pm-error-code-size);
+    line-height: 1.2;
+    font-weight: var(--bold);
+    font-variant-numeric: tabular-nums;
+}
+.pm-error-copy h1 {
+    margin: var(--s3) 0 var(--s2);
+    color: var(--pm-guide-ink);
+    font-size: var(--pm-error-title-size);
+    font-weight: var(--bold);
+    line-height: var(--pm-guide-line-h2);
+    letter-spacing: -.035em;
+    overflow-wrap: normal;
+}
+.pm-error-copy p {
+    margin: 0;
+    max-width: 34ch;
+    color: var(--pm-guide-ink);
+    font-size: var(--pm-error-body-size);
+    line-height: 1.45;
+}
+.pm-error-art {
+    grid-area: art;
+    align-self: center;
+    justify-self: center;
+    display: block;
+    width: 126%;
+    max-width: none;
+    height: auto;
+    margin-inline-start: -4%;
+    margin-top: calc(-1 * var(--s3));
+    pointer-events: none;
+    z-index: 0;
+}
+.pm-error-actions {
+    grid-area: actions;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+    margin-top: var(--pm-error-action-gap);
+}
+.pm-error-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2);
+    min-height: var(--control-touch);
+    padding: var(--s2) var(--s4);
+    border: 1px solid var(--pm-error-button-line);
+    border-radius: var(--radius-control);
+    background: var(--pm-error-paper);
+    color: var(--pm-guide-ink);
+    text-decoration: none;
+    text-align: center;
+    font-size: var(--pm-error-button-size);
+    font-weight: var(--semibold);
+    line-height: var(--line-ui);
+    cursor: pointer;
+}
+.pm-error-button:hover { background: var(--pm-guide-pale); }
+.pm-error-button.pm-error-primary {
+    color: var(--surface);
+    border-color: var(--pm-guide-blue);
+    background: linear-gradient(var(--pm-error-action-top), var(--pm-guide-blue-hover));
+}
+.pm-error-button.pm-error-primary:hover { background: var(--pm-guide-blue-hover); }
+.pm-error-button svg { width: var(--s4); height: var(--s4); flex: none; }
+.pm-error-screen :focus-visible { outline: 3px solid var(--pm-guide-focus); outline-offset: 3px; }
+.pm-error-brand [hidden] { display: none !important; }
+@media (max-width: 40rem) {
+    .pm-error-card {
+        grid-template-columns: 1fr;
+        grid-template-areas: 'brand' 'copy' 'art' 'actions';
+        min-height: auto;
+        padding: var(--s6);
+    }
+    .pm-error-brand { margin-bottom: var(--s6); }
+    .pm-error-copy h1 { font-size: var(--pm-guide-text-h2); }
+    .pm-error-copy p { font-size: var(--text-body); }
+    .pm-error-art { width: min(100%, 15rem); margin: var(--s3) 0 0; }
+    .pm-error-actions { margin-top: var(--s4); }
+    .pm-error-button { flex: 1 1 9rem; }
+}
+@media (max-width: 28rem) { .pm-error-button { flex-basis: 100%; } }
+@media (max-width: 23rem) { .pm-error-screen { padding: var(--s2); } .pm-error-card { padding: var(--s4); } }

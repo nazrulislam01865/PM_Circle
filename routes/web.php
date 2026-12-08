@@ -356,6 +356,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::delete('/activity-log/history', [\App\Http\Controllers\Account\ActivityLogController::class, 'clear'])->middleware('throttle:5,1,member-activity-clear:')->name('activity-log.clear');
     Route::get('/saved-posts', SavedPostsController::class)->name('saved-posts.index');
     Route::get('/saved-courses', [DemoCourseController::class, 'saved'])->name('saved-courses.index');
+    Route::get('/members/mention-suggestions', [MemberDirectoryController::class, 'mentionSuggestions'])->middleware('throttle:120,1')->name('members.mention-suggestions');
     Route::post('/members/{member}/follow', [MemberDirectoryController::class, 'follow'])->middleware('throttle:30,1')->whereNumber('member')->name('members.follow');
     Route::delete('/members/{member}/follow', [MemberDirectoryController::class, 'unfollow'])->whereNumber('member')->name('members.unfollow');
     Route::get('/membership', [TemporaryMembershipController::class, 'index'])->name('membership.index');
@@ -579,3 +580,6 @@ Route::post('/webhooks/payments/{provider}',
     [\App\Http\Controllers\Billing\AiCreditCheckoutController::class, 'webhook'])
     ->middleware('throttle:30,1')->where('provider', 'bkash|nagad|sslcommerz')
     ->name('webhooks.ai-payments');
+
+
+

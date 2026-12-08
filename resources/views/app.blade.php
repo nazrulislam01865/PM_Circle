@@ -24,7 +24,9 @@
             @media screen { html.dark { background-color: #111e30; color-scheme: dark; } }
         </style>
 
-        @php($branding = \App\Support\Admin\SiteBranding::load())
+        @php
+            $branding = \App\Support\Admin\SiteBranding::load();
+        @endphp
         <link id="site-favicon" rel="icon" href="{{ $branding['favicon_url'] }}" sizes="any">
         <link id="site-apple-icon" rel="apple-touch-icon" href="{{ $branding['apple_icon_url'] }}">
 

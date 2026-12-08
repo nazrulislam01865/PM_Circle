@@ -16,6 +16,7 @@ initializeTheme();
 
 void createInertiaApp({
     async resolve(name, page) {
+        if (name === 'errors/Status') return (await pages['./pages/errors/Status.tsx']()).default;
         const auth = page?.props.auth as { user?: { is_admin?: boolean; onboarding_step?: number } | null } | undefined;
         const guestHome = name === 'public/Home' && !!page && !auth?.user;
         const memberShell = !page || (auth?.user && !auth.user.is_admin && (auth.user.onboarding_step ?? 0) >= 3 && page.props.memberShell);

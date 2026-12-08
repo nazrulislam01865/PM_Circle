@@ -35,3 +35,18 @@ test('generation carries template and timeout into the provider request', () => 
     assert.match(worker, /WorkspaceRules::generatedTags/);
     assert.match(provider, /editorial_brief'\]\['timeout_seconds'/);
 });
+
+test('content and template settings permit 6000 characters without changing list safeguards', () => {
+    const controller = read('app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php');
+    const content = controller.match(/'content' => \[.*\],/)[0];
+    for (const field of ['keywords', 'topics', 'tone', 'guidance']) {
+        assert.match(content, new RegExp(`'${field}'=>'[^']*\\|max:6000'`));
+    }
+    assert.match(controller, /'template' => array_fill_keys\(\['tags','title','situation','question','takeaway','facts','tag_instruction','criteria'\], 'required\|string\|max:6000'\)/);
+    assert.match(controller, /count\(\$tags\) > 40/);
+    for (const item of ['keyword', 'topic', 'tag']) {
+        assert.ok(controller.includes(`mb_strlen($${item}) > 80`));
+    }
+    assert.match(controller, /'cover_prompt'=>'sometimes\|nullable\|string\|max:1000'/);
+    assert.doesNotMatch(page, /maxLength=/);
+});

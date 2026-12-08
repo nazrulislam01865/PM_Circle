@@ -1,3 +1,4 @@
+import { CommentMentionText } from './CommentMentionText';
 import { ContentActionMenu } from './ContentActionMenu';
 import { PostAuthorLink } from './PostAuthorLinks';
 import { CommunityResponsiveImage } from './CommunityResponsiveImage';
@@ -10,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
 
 export type CommunityCommentData = {
-    id: number; viewer_is_author?: boolean; deleted_at?: string | null; body: string; media_url?: string | null; created_at: string; likes_count: number;
+    id: number; viewer_is_author?: boolean; deleted_at?: string | null; body: string; mentions?: import('./commentMentions').CommentMention[] | null; media_url?: string | null; created_at: string; likes_count: number;
     author: { name: string; id?: number; profile_url?: string | null; profile?: { avatar_path?: string | null } | null }; replies: CommunityCommentData[];
     replies_count?: number; root_replies_count?: number | null; engagement_version?: number | null; version?: number | null; viewer_reaction?: ReactionType | null;
 };
@@ -23,7 +24,7 @@ const relativeTime = (created: string) => {
 
 const displaySaved = (comment: SavedComment): CommunityCommentData => ({
     ...comment,
-    author: { name: comment.author.name, profile_url: comment.author.profile_url ?? null, profile: { avatar_path: comment.author.avatar_path } },
+    author: { id: comment.author.id, name: comment.author.name, profile_url: comment.author.profile_url ?? null, profile: { avatar_path: comment.author.avatar_path } },
     replies: [],
 });
 
@@ -91,18 +92,18 @@ export function CommunityComment({ comment, postId, postAuthor, canInteract, lik
     // Both initial and paginated comments receive a server-authorized URL.
     const authorHref = comment.author.profile_url;
     if (deleted || (tombstone && replyTotal === 0)) return null;
-    return <div className={nested ? 'pm-thread-reply' : 'pm-thread-comment'}>
+    return <div id={`comment-${comment.id}`} className={nested ? 'pm-thread-reply' : 'pm-thread-comment'}>
         {!tombstone && <div className="pm-thread-portrait"><PostAuthorLink href={authorHref} name={comment.author.name} avatar><Avatar name={comment.author.name} src={comment.author.profile?.avatar_path} size={nested ? 32 : 38}/></PostAuthorLink></div>}
         <div className="pm-thread-body">
             {tombstone ? <p>Comment deleted</p> : <><div className="pm-thread-author"><strong><PostAuthorLink href={authorHref} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong>{comment.author.name === postAuthor && <span className="pm-author-chip">Author</span>}<span>· {relativeTime(comment.created_at)}</span>{canInteract && <ContentActionMenu endpoint={`/posts/${postId}/comments/${comment.id}`} kind="comment" isOwner={Boolean(comment.viewer_is_author)} onDeleted={(count, keepThread, remaining) => { if (keepThread) { setRetained(true); setExpanded(true); setConfirmedReplyTotal(remaining ?? null); setHasMoreReplies((remaining ?? 0) > replies.length); } else setDeleted(true); if (nested) onReplyDeleted?.(comment.id, remaining); onCommentAdded?.(count); }}/>}</div>
-            {comment.body && <p>{comment.body}</p>}
+            {comment.body && <p><CommentMentionText body={comment.body} mentions={comment.mentions}/></p>}
             {comment.media_url && <CommunityResponsiveImage className="pm-comment-attachment" src={comment.media_url} alt="Comment attachment" sizes="(max-width: 640px) 85vw, 480px"/>}
             <div className="pm-thread-actions"><CommentEngagementActions postId={postId} commentId={comment.id}
                 initial={viewerReaction} total={comment.likes_count} version={comment.engagement_version ?? comment.version} canInteract={canInteract} onJoin={() => router.visit('/login')}
                 onReply={() => canInteract ? setReplying(previous => !previous) : router.visit('/login')}
                 replying={replying}/></div>
             {replying && canInteract && <CommentComposer postId={postId} parentId={parentId} compact
-                avatarName={viewer.name} avatarSrc={viewer.avatar_path} replyToName={comment.author.name}
+                avatarName={viewer.name} avatarSrc={viewer.avatar_path} replyToName={comment.author.name} replyToUserId={comment.author.id} replyToCommentId={comment.id}
                 canInteract={canInteract} onJoin={() => router.visit('/login')} onCancel={() => setReplying(false)}
                 onCreated={handleReply}/>}
             </>}

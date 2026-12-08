@@ -1,8 +1,10 @@
+import { CommentMentionText } from './CommentMentionText';
+import { X } from 'lucide-react';
 import { ContentActionMenu } from './ContentActionMenu';
 import { PostAuthorLink } from './PostAuthorLinks';
 import { CommunityResponsiveImage } from './CommunityResponsiveImage';
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown } from 'lucide-react';
+import { CommentSortMenu } from './CommentSortMenu';
 import { CommentEngagementActions } from './CommentEngagementActions';
 import { CommentFeedback } from './CommentFeedback';
 import { CommentComposer, type SavedComment } from './CommentComposer';
@@ -69,7 +71,7 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
         {!tombstone && <PostAuthorLink href={comment.author.profile_url} name={comment.author.name} avatar><Avatar name={comment.author.name} src={comment.author.avatar_path} size={nested ? 32 : 36}/></PostAuthorLink>}
         <div className="pm-inline-comment-content">
             {tombstone ? <p className="pm-inline-comment-text">Comment deleted</p> : <><div className="pm-inline-comment-author"><strong><PostAuthorLink href={comment.author.profile_url} name={comment.author.name}>{comment.author.name}</PostAuthorLink></strong><span>{elapsedLabel(comment.created_at)}</span>{canInteract && <ContentActionMenu endpoint={`/posts/${postId}/comments/${comment.id}`} kind="comment" isOwner={Boolean(comment.viewer_is_author)} onDeleted={(count, keepThread, remaining) => { if (keepThread) { setRetained(true); setExpanded(true); setHasMoreReplies((remaining ?? 0) > displayedReplies.length); } else { setDeleted(true); } onDeleted(comment.id, count, keepThread, rootId, remaining); }}/>}</div>
-            {comment.body && <p className="pm-inline-comment-text">{comment.body}</p>}
+            {comment.body && <p className="pm-inline-comment-text"><CommentMentionText body={comment.body} mentions={comment.mentions}/></p>}
             {comment.media_url && <CommunityResponsiveImage className="pm-comment-attachment" src={comment.media_url} alt="Comment attachment" sizes="(max-width: 640px) 85vw, 480px"/>}
             <div className="pm-inline-comment-actions">
                 <CommentEngagementActions postId={postId} commentId={comment.id} initial={comment.viewer_reaction ?? (comment.viewer_liked ? 'like' : null)}
@@ -78,7 +80,7 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
                     replying={activeReply === comment.id}/>
             </div>
             {activeReply === comment.id && <CommentComposer postId={postId} parentId={rootId} compact
-                avatarName={viewer.name} avatarSrc={viewer.avatar_path} replyToName={comment.author.name}
+                avatarName={viewer.name} avatarSrc={viewer.avatar_path} replyToName={comment.author.name} replyToUserId={comment.author.id} replyToCommentId={comment.id}
                 canInteract={canInteract} onJoin={onJoin} onCancel={() => onToggleReply(comment.id)}
                 onCreated={saved => { onCreatedReply(rootId, saved); setExpanded(true); onToggleReply(comment.id); }}/>
             }
@@ -129,16 +131,11 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
     };
 
     return <section className="pm-inline-comments" aria-label="Comments on this post" id={`inline-comments-${postId}`}>
-        <div className="pm-inline-comments-head"><strong>Comments</strong><button type="button" className="pm-inline-close" onClick={onClose} aria-label="Close comments">Close</button></div>
+        <div className="pm-inline-comments-head"><strong>Comments</strong><button type="button" className="pm-inline-close" onClick={onClose} aria-label="Close comments" title="Close comments"><X size={20} aria-hidden="true"/></button></div>
         {!canInteract && <button type="button" className="pm-button pm-comment-guest-action" onClick={() => onJoin('comment on a post')}>Join the conversation</button>}
         <CommentComposer postId={postId} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
             canInteract={canInteract} onJoin={onJoin} onCreated={saved => { setComments(previous => [saved, ...previous.filter(item => item.id !== saved.id)]); onPosted(saved.post_comments_count ?? undefined); }}/>
-        <div className="pm-inline-comments-sort-row"><label className="pm-inline-sort-control" htmlFor={`comment-sort-${postId}`}>
-            <span className="sr-only">Sort comments</span>
-            <select id={`comment-sort-${postId}`} value={sort} onChange={event => setSort(event.target.value as typeof sort)}>
-                <option value="relevant">Most relevant</option><option value="newest">Newest first</option>
-            </select><ChevronDown size={18} aria-hidden="true"/>
-        </label></div>
+        <CommentSortMenu value={sort} onChange={setSort}/>
         {error && <CommentFeedback tone="error" message={error}/>}
         {loading ? <p className="pm-inline-comments-status" role="status">Loading comments...</p> : comments.length === 0 ? <p className="pm-inline-comments-status">No comments yet. Start the conversation.</p> : <div className="pm-inline-comments-list">
             {comments.map(comment => <CommentEntry key={`${sort}-${comment.id}`} comment={comment} postId={postId} rootId={comment.id}

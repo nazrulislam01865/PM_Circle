@@ -107,6 +107,21 @@ final class CourseStartingPointTest extends TestCase
         $this->assertDatabaseCount('ai_requests', 0);
     }
 
+    public function test_each_preference_is_required_before_admitting_a_recommendation(): void
+    {
+        $this->actingAs($this->member);
+        foreach (array_keys($this->preferences) as $field) {
+            $input = $this->input();
+            unset($input['subject']['starting_point'][$field]);
+            $this->postJson('/ai/requests', $input)->assertUnprocessable()
+                ->assertJsonValidationErrors('subject.starting_point.'.$field);
+            $this->postJson('/ai/requests', $this->input([$field => '']))->assertUnprocessable()
+                ->assertJsonValidationErrors('subject.starting_point.'.$field);
+        }
+        $this->assertDatabaseCount('ai_requests', 0);
+        Queue::assertNothingPushed();
+    }
+
     public function test_catalog_changes_before_queue_execution_release_credit_without_calling_provider(): void
     {
         $receipt = $this->actingAs($this->member)->postJson('/ai/requests', $this->input())->assertAccepted()->json();

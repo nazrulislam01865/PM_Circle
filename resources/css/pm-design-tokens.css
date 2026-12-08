@@ -88,6 +88,10 @@
     --radius-control: .5rem;
     --radius-card: var(--pm-guide-radius-card);
     --radius-pill: 999px;
+    /* Compact notification count: independent of body-text line height. */
+    --pm-notification-badge-size: 1.125rem;
+    --pm-notification-badge-font: .6875rem;
+    --pm-notification-badge-padding: .1875rem;
     --pm-header-base-height: 5rem;
     --header-height: var(--pm-header-base-height);
     --sidebar-width: 14rem;
@@ -2153,4 +2157,26 @@
     --pm-auth-v8-otp-height: 3.5rem;
     --pm-auth-v8-otp-width: 26.25rem;
     --pm-auth-v8-step-icon: 3rem;
+}
+
+/* Approved error-page prototype: shared light emergency surface and compact status roles.
+   These are projected into the independent static error stylesheet by scripts/errors/build.php. */
+:root {
+    --pm-error-card-width: 49.5rem;
+    --pm-error-card-height: 29.5rem;
+    --pm-error-card-padding: clamp(1.75rem, 4.5vw, 3.4rem);
+    --pm-error-brand-gap: 2.25rem;
+    --pm-error-brand-size: 1.5rem;
+    --pm-error-logo-size: 2.25rem;
+    --pm-error-code-size: 2rem;
+    --pm-error-title-size: clamp(1.75rem, 3.2vw, 2.6rem);
+    --pm-error-body-size: 1.25rem;
+    --pm-error-button-size: 1rem;
+    --pm-error-action-gap: 2.5rem;
+    --pm-error-paper: #f8fafc;
+    --pm-error-wash: #edf5ff;
+    --pm-error-code-ink: #064493;
+    --pm-error-code-bg: #cbe4fb;
+    --pm-error-button-line: #a0c0e5;
+    --pm-error-action-top: #1475d1;
 }

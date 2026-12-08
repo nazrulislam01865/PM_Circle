@@ -9,7 +9,7 @@ import type { CatalogSettings } from './catalogSettings';
 const FEATURE = 'course_starting_point';
 const GOALS = ['Understand the fundamentals', 'Improve practical project skills', 'Prepare for an exam or certification', 'Advance my career'];
 const HOURS = [1, 2, 3, 5, 10];
-const DEFAULTS = { level: 'all', topic: 'all', goal: GOALS[0], weekly_hours: '1', access: 'all' };
+const DEFAULTS = { level: '', topic: '', goal: '', weekly_hours: '', access: '' };
 type Preferences = typeof DEFAULTS;
 type Recommendation = { slug: string; reason: string };
 type Receipt = { request_id: string; feature: string; status: string; code?: string; credits_charged?: number; result?: { recommendations: Recommendation[] } };
@@ -45,6 +45,7 @@ export function StartingPoint({ courses, courseHref, settings, isMember, levels,
     const request = useRef<string | null>(null);
     const sending = useRef(false);
     const waiting = pending(receipt);
+    const preferencesComplete = Object.values(preferences).every(value => value !== '');
     const receiptId = receipt?.request_id;
     const result = receipt?.result;
     const recommendations = result?.recommendations.flatMap(item => {
@@ -84,12 +85,13 @@ export function StartingPoint({ courses, courseHref, settings, isMember, levels,
     }
 
     function startAgain() {
+        setPreferences(DEFAULTS);
         setReceipt(null); setError(''); setMaxCredits(1); setPriceConfirmation(false); setUncertainSubmission(false); request.current = null;
     }
 
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (sending.current || waiting || result) return;
+        if (sending.current || waiting || result || !preferencesComplete) return;
         if (!isMember) { setError('Log in to get an AI course recommendation.'); return; }
         sending.current = true; setBusy(true); setError(''); setReceipt(null);
         try {
@@ -144,11 +146,11 @@ export function StartingPoint({ courses, courseHref, settings, isMember, levels,
                         <Link href={courseHref(course.slug)} className="pm-guide-button is-outline" onClick={() => setOpen(false)}>View details</Link>
                     </article>) : <p>These courses are no longer in the current catalog. Refresh the page and try again.</p>}
                 </div> : <form id={formId} className="pm-starting-point-form" onSubmit={submit}>
-                    <AdminChoice id="starting-point-level" label="Career level" value={preferences.level} options={[{ value: 'all', label: 'All levels' }, ...choices(levels.filter(level => level !== 'all'))]} onChange={value => update('level', value)} disabled={disabled}/>
-                    <AdminChoice id="starting-point-topic" label="Topic" value={preferences.topic} options={[{ value: 'all', label: 'All topics' }, ...choices(topics.filter(topic => topic !== 'All topics' && topic !== 'all'))]} onChange={value => update('topic', value)} disabled={disabled}/>
-                    <AdminChoice id="starting-point-goal" label="Learning goal" value={preferences.goal} options={choices(GOALS)} onChange={value => update('goal', value)} disabled={disabled}/>
-                    <AdminChoice id="starting-point-time" label="Study time per week" value={preferences.weekly_hours} options={HOURS.map(hours => ({ value: String(hours), label: `${hours} ${hours === 1 ? 'hour' : 'hours'}` }))} onChange={value => update('weekly_hours', value)} disabled={disabled}/>
-                    <AdminChoice id="starting-point-access" label="Access" value={preferences.access} options={[{ value: 'all', label: 'All courses' }, { value: 'free', label: 'Free courses' }, { value: 'paid', label: 'Paid courses' }]} onChange={value => update('access', value)} disabled={disabled}/>
+                    <AdminChoice id="starting-point-level" label="Career level" value={preferences.level} options={[{ value: 'all', label: 'All levels' }, ...choices(levels.filter(level => level !== 'all'))]} onChange={value => update('level', value)} placeholder="Select career level" required disabled={disabled}/>
+                    <AdminChoice id="starting-point-topic" label="Topic" value={preferences.topic} options={[{ value: 'all', label: 'All topics' }, ...choices(topics.filter(topic => topic !== 'All topics' && topic !== 'all'))]} onChange={value => update('topic', value)} placeholder="Select topic" required disabled={disabled}/>
+                    <AdminChoice id="starting-point-goal" label="Learning goal" value={preferences.goal} options={choices(GOALS)} onChange={value => update('goal', value)} placeholder="Select learning goal" required disabled={disabled}/>
+                    <AdminChoice id="starting-point-time" label="Study time per week" value={preferences.weekly_hours} options={HOURS.map(hours => ({ value: String(hours), label: `${hours} ${hours === 1 ? 'hour' : 'hours'}` }))} onChange={value => update('weekly_hours', value)} placeholder="Select study time" required disabled={disabled}/>
+                    <AdminChoice id="starting-point-access" label="Access" value={preferences.access} options={[{ value: 'all', label: 'All courses' }, { value: 'free', label: 'Free courses' }, { value: 'paid', label: 'Paid courses' }]} onChange={value => update('access', value)} placeholder="Select access" required disabled={disabled}/>
                     {waiting && <div className="pm-starting-point-status" aria-live="polite"><p>{receipt?.status === 'provider_status_unknown' ? 'The provider outcome is being reconciled.' : 'Finding suitable courses…'}</p><button type="button" className="pm-guide-button is-outline" onClick={() => { setError(''); setPollAttempt(attempt => attempt + 1); }}>Check status</button></div>}
                     {receipt && ['failed', 'cancelled'].includes(receipt.status) && !error && <p className="pm-starting-point-error" role="alert">{failureMessage}</p>}
                     {error && <p className="pm-starting-point-error" role="alert">{error}</p>}
@@ -157,7 +159,7 @@ export function StartingPoint({ courses, courseHref, settings, isMember, levels,
             </div>
             <DialogFooter className="pm-starting-point-actions">
                 <button type="button" className="pm-guide-button is-outline pm-starting-point-close" onClick={() => setOpen(false)}>Close</button>
-                {result ? <button type="button" className="pm-guide-button" onClick={startAgain}>Start again</button> : !waiting && <button type="submit" form={formId} className="pm-guide-button" disabled={busy} title={`Up to ${maxCredits} AI ${maxCredits === 1 ? 'credit' : 'credits'}`} aria-label={`Get AI recommendation, up to ${maxCredits} AI ${maxCredits === 1 ? 'credit' : 'credits'}`}>{busy ? 'Submitting…' : uncertainSubmission ? 'Retry request' : priceConfirmation ? `Get AI recommendation · ${maxCredits} credits` : 'Get AI recommendation'}</button>}
+                {result ? <button type="button" className="pm-guide-button" onClick={startAgain}>Start again</button> : !waiting && <button type="submit" form={formId} className="pm-guide-button" disabled={busy || !preferencesComplete} title={`Up to ${maxCredits} AI ${maxCredits === 1 ? 'credit' : 'credits'}`} aria-label={`Get AI recommendation, up to ${maxCredits} AI ${maxCredits === 1 ? 'credit' : 'credits'}`}>{busy ? 'Submitting…' : uncertainSubmission ? 'Retry request' : priceConfirmation ? `Get AI recommendation · ${maxCredits} credits` : 'Get AI recommendation'}</button>}
             </DialogFooter>
         </DialogContent>
     </Dialog>;

@@ -19,7 +19,7 @@ $checks = [
         substr_count($scenario, '<CommentEngagementActions') >= 2
         && str_contains($commentActions, 'endpoint={endpoint ??'),
     'Scenario replies are scoped to the original root response' =>
-        str_contains($scenario, 'submitScenarioReply(resp.id, body)')
+        str_contains($scenario, 'submitScenarioReply(resp.id, body, mentions, ')
         && str_contains($controller, "->whereNull('parent_id')"),
     'Scenario responses eager-load child reaction counts and member reaction types' =>
         str_contains($controller, "->withCount('reactions')->oldest()")

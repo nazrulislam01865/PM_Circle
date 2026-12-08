@@ -121,6 +121,49 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->assertSame('09:00', Carbon::parse($scheduled->publication_at, 'UTC')->setTimezone('Asia/Dhaka')->format('H:i'));
     }
 
+    public function test_content_rules_accept_six_thousand_characters_per_field(): void
+    {
+        // Distinct list entries keep the existing 80-character per-item rule intact.
+        $topics = array_map(fn (int $i) => str_pad('Topic '.$i, $i === 1 ? 80 : 79, 'x'), range(1, 75));
+        $keywords = array_map(fn (int $i) => str_pad('Keyword '.$i, $i <= 2 ? 79 : 78, 'x'), range(1, 75));
+        $content = ['tab' => 'content', 'topics' => implode("\n", $topics), 'keywords' => implode(', ', $keywords),
+            'cooldown' => 7, 'similarity' => 85, 'beginner' => 30, 'intermediate' => 50, 'advanced' => 20,
+            'tone' => str_repeat('a', 6000), 'guidance' => str_repeat('b', 6000)];
+        $fields = ['topics', 'keywords', 'tone', 'guidance'];
+        foreach ($fields as $field) {
+            $this->assertSame(6000, mb_strlen($content[$field]));
+        }
+        $this->put(self::BASE.'/settings', $content)->assertSessionHasNoErrors();
+        $saved = WorkspaceRules::get(DB::table('daily_challenge_settings')->find(1));
+        foreach ($fields as $field) {
+            $this->assertSame($content[$field], $saved[$field]);
+        }
+        foreach ($fields as $field) {
+            $this->put(self::BASE.'/settings', array_replace($content, [$field => $content[$field].'x']))
+                ->assertSessionHasErrors($field);
+        }
+        $this->assertSame($saved, WorkspaceRules::get(DB::table('daily_challenge_settings')->find(1)));
+    }
+
+    public function test_generation_template_accepts_long_instructions_without_relaxing_tag_rules(): void
+    {
+        $fields = ['title', 'situation', 'question', 'takeaway', 'facts', 'tag_instruction', 'criteria'];
+        $tags = implode(', ', array_map(fn (int $i) => str_pad('Tag '.$i, 80, 'x'), range(1, 40)));
+        $template = ['tab' => 'template', 'tags' => $tags] + array_fill_keys($fields, str_repeat('a', 6000));
+        $this->put(self::BASE.'/settings', $template)->assertSessionHasNoErrors();
+        $saved = WorkspaceRules::get(DB::table('daily_challenge_settings')->find(1));
+        foreach ([...$fields, 'tags'] as $field) {
+            $this->assertSame($template[$field], $saved[$field]);
+        }
+        foreach ($fields as $field) {
+            $this->put(self::BASE.'/settings', array_replace($template, [$field => str_repeat('a', 6001)]))
+                ->assertSessionHasErrors($field);
+        }
+        $this->put(self::BASE.'/settings', array_replace($template, ['tags' => $tags.', Extra']))
+            ->assertSessionHasErrors('tags');
+        $this->assertSame($saved, WorkspaceRules::get(DB::table('daily_challenge_settings')->find(1)));
+    }
+
     public function test_review_readiness_uses_review_assignment_not_generation_assignment(): void
     {
         config()->set('pm-ai.daily_challenge_api_key', null);

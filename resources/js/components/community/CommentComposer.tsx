@@ -1,8 +1,11 @@
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { usePage } from '@inertiajs/react';
-import { ImagePlus, Send, Smile, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ImageIcon, LoaderCircle, Send, Smile, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { CommentMentionText } from './CommentMentionText';
 import { CommentFeedback } from './CommentFeedback';
+import { CommentMentionSuggestions, type MentionMember } from './CommentMentionSuggestions';
+import { commentMentionAt, insertCommentMention, replyMention, updateCommentMentions, mentionPayload, type CommentMention, type MentionMatch } from './commentMentions';
 import { Avatar } from '@/components/pm/Avatar';
 import { requestKey } from '@/lib/request-key';
 import type { RequestToJoin } from '@/components/home/HomeEngagement';
@@ -12,12 +15,13 @@ export type SavedComment = {
     viewer_is_author?: boolean;
     deleted_at?: string | null;
     body: string;
+    mentions?: CommentMention[] | null;
     media_url?: string | null;
     created_at: string;
     likes_count: number;
     viewer_liked: boolean;
     viewer_reaction?: import('@/components/home/HomeEngagement').ReactionType | null;
-    author: { name: string; avatar_path?: string | null; profile_url?: string | null };
+    author: { id?: number; name: string; avatar_path?: string | null; profile_url?: string | null };
     replies: SavedComment[];
     replies_count?: number;
     version?: number | null;
@@ -28,12 +32,12 @@ export type SavedComment = {
 const emojis = ['🙂', '😊', '❤️', '👍', '👏', '🙌', '🎉', '🤝', '💡', '🚀', '😮', '😢'];
 const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const maxFileBytes = 5 * 1024 * 1024;
-const commentDrafts = new Map<number, string>();
+const commentDrafts = new Map<number, { body: string; mentions: CommentMention[] }>();
 const MAX_DRAFTS = 24;
 let draftViewer = 0;
 
 /** Shared post/discussion comment editor. Scenario replies provide a text-submit callback; post comments use their existing media endpoint. */
-export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, compact = false, allowMedia = true, maxLength = 3000 }: {
+export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, maxLength = 3000 }: {
     postId?: number;
     parentId?: number | null;
     avatarName: string;
@@ -41,38 +45,73 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
     canInteract: boolean;
     onJoin: RequestToJoin;
     onCreated?: (comment: SavedComment) => void;
-    onSubmitText?: (body: string) => Promise<void>;
+    onSubmitText?: (body: string, mentions: ReturnType<typeof mentionPayload>) => Promise<void>;
     allowMedia?: boolean;
     maxLength?: number;
     onCancel?: () => void;
     replyToName?: string;
+    replyToUserId?: number;
+    replyToCommentId?: number;
     compact?: boolean;
 }) {
     const viewer = usePage<{ auth?: { user?: { id: number } | null } }>().props.auth?.user?.id ?? 0;
     if (draftViewer !== viewer) { commentDrafts.clear(); draftViewer = viewer; }
-    const [body, setBody] = useState(() => compact || postId === undefined ? '' : (commentDrafts.get(postId) ?? ''));
+    const initialMention = parentId !== null ? replyMention(replyToName) : '';
+    const [body, setBody] = useState(() => parentId !== null ? initialMention : compact || postId === undefined ? '' : (commentDrafts.get(postId)?.body ?? ''));
+    const [selectedMentions, setSelectedMentions] = useState<CommentMention[]>(() => parentId !== null
+        ? (replyToUserId && initialMention ? [{ id: replyToUserId, start: 0, label: initialMention.trimEnd() }] : [])
+        : compact || postId === undefined ? [] : commentDrafts.get(postId)?.mentions ?? []);
+    const mirror = useRef<HTMLDivElement>(null);
+    const mentionId = useId();
+    const [mention, setMention] = useState<MentionMatch | null>(null);
+    const [suggestions, setSuggestions] = useState<{ match: MentionMatch; members: MentionMember[]; error: string } | null>(null);
+    const [activeMention, setActiveMention] = useState(0);
     const [file, setFile] = useState<File | null>(null);
     const [preview, setPreview] = useState<string | null>(null);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [reviewNotice, setReviewNotice] = useState('');
-    const submission = useRef<{ key: string; body: string; file: File | null; parentId: number | null; postId: number } | null>(null);
+    const submission = useRef<{ key: string; body: string; file: File | null; parentId: number | null; postId: number; mentionsKey: string } | null>(null);
     const sending = useRef(false);
+    const animationInput = useRef<HTMLInputElement>(null);
     const photoInput = useRef<HTMLInputElement>(null);
     const editor = useRef<HTMLTextAreaElement>(null);
     const isReply = parentId !== null;
-    const rememberDraft = (value: string) => {
+    const rememberDraft = (value: string, mentions: CommentMention[]) => {
         if (compact || postId === undefined || !viewer) return true;
         if (!value) { commentDrafts.delete(postId); return true; }
         if (!commentDrafts.has(postId) && commentDrafts.size >= MAX_DRAFTS) {
             setError('Save or clear another comment draft before starting a new one.');
             return false;
         }
-        commentDrafts.set(postId, value); return true;
+        commentDrafts.set(postId, { body: value, mentions }); return true;
     };
     const trimmedLength = Array.from(body.trim()).length;
-    const valid = trimmedLength <= maxLength && (trimmedLength >= 2 || (allowMedia && Boolean(file) && trimmedLength === 0));
+    const hasOnlyInitialMention = Boolean(initialMention) && body.trim() === initialMention.trim();
+    const valid = trimmedLength <= maxLength && ((!hasOnlyInitialMention && trimmedLength >= 2) || (allowMedia && Boolean(file) && (trimmedLength === 0 || hasOnlyInitialMention)));
+    const mentionOpen = Boolean(mention && viewer && canInteract && !busy);
+    const currentSuggestions = suggestions?.match === mention ? suggestions : null;
+    const members = currentSuggestions?.members ?? [];
+
+    useEffect(() => {
+        if (!mention || !viewer || !canInteract || busy) return;
+        const request = new AbortController();
+        const timer = window.setTimeout(async () => {
+            try {
+                const response = await fetch(`/members/mention-suggestions?q=${encodeURIComponent(mention.query.trim())}`, {
+                    credentials: 'same-origin', signal: request.signal,
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!response.ok) throw new Error('Unable to load suggestions. Keep typing or try again.');
+                const result = await response.json() as { data: MentionMember[] };
+                if (!request.signal.aborted) setSuggestions({ match: mention, members: result.data, error: '' });
+            } catch {
+                if (!request.signal.aborted) setSuggestions({ match: mention, members: [], error: 'Unable to load suggestions. Keep typing or try again.' });
+            }
+        }, 250);
+        return () => { window.clearTimeout(timer); request.abort(); };
+    }, [mention, viewer, canInteract, busy]);
 
     useEffect(() => {
         if (!file) { setPreview(null); return; }
@@ -81,7 +120,64 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
         return () => URL.revokeObjectURL(url);
     }, [file]);
 
-    useEffect(() => { if (isReply) editor.current?.focus(); }, [isReply]);
+    useEffect(() => {
+        if (isReply && editor.current) {
+            editor.current.focus();
+            const end = editor.current.value.length;
+            editor.current.setSelectionRange(end, end);
+        }
+    }, [isReply]);
+
+    useEffect(() => {
+        const textarea = editor.current;
+        if (!textarea) return;
+        textarea.style.height = 'auto';
+        textarea.style.height = `${Math.min(textarea.scrollHeight, 192)}px`;
+        if (mirror.current) mirror.current.scrollTop = textarea.scrollTop;
+    }, [body, selectedMentions]);
+
+    const chooseMention = (member: MentionMember) => {
+        if (!mention || !mentionOpen) return;
+        const result = insertCommentMention(body, mention, member.name);
+        if (result.body.length > maxLength) { setError('This mention would exceed the comment length limit.'); return; }
+        const next = [...updateCommentMentions(body, result.body, selectedMentions).filter(item => item.start !== mention.start), { id: member.id, start: mention.start, label: replyMention(member.name).trimEnd() }];
+        if (next.length > 10) { setError('You can mention up to 10 people per comment.'); return; }
+        if (!rememberDraft(result.body, next)) return;
+        setSelectedMentions(next); setBody(result.body); setMention(null);
+        requestAnimationFrame(() => {
+            editor.current?.focus();
+            editor.current?.setSelectionRange(result.caret, result.caret);
+        });
+    };
+
+    const handleEditorKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (event.key === 'Enter') event.stopPropagation();
+        if (!mentionOpen || event.nativeEvent.isComposing) return;
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setMention(null); }
+        else if (members.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            event.preventDefault();
+            setActiveMention(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + members.length) % members.length);
+        } else if (members.length && event.key === 'Enter') {
+            event.preventDefault(); chooseMention(members[activeMention] ?? members[0]);
+        } else if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+            setMention(null);
+        }
+    };
+
+    const insertEmoji = (emoji: string) => {
+        const start = editor.current?.selectionStart ?? body.length;
+        const end = editor.current?.selectionEnd ?? start;
+        const value = body.slice(0, start) + emoji + body.slice(end);
+        const next = updateCommentMentions(body, value, selectedMentions);
+        if (value.length > maxLength || !rememberDraft(value, next)) return;
+        setSelectedMentions(next); setBody(value);
+        setMention(null);
+        setEmojiOpen(false);
+        requestAnimationFrame(() => {
+            editor.current?.focus();
+            editor.current?.setSelectionRange(start + emoji.length, start + emoji.length);
+        });
+    };
 
     const selectFile = (selected?: File) => {
         if (!allowMedia || !selected) return;
@@ -98,25 +194,29 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
         if (!canInteract) { onJoin(isReply ? 'reply to a comment' : 'comment on a post'); return; }
         if (!valid || sending.current) return;
         sending.current = true;
-        setBusy(true); setError(''); setReviewNotice('');
+        setBusy(true); setMention(null); setError(''); setReviewNotice('');
         try {
             if (onSubmitText) {
-                await onSubmitText(body.trim());
-                setBody(''); setEmojiOpen(false);
+                await onSubmitText(body.trim(), mentionPayload(body, selectedMentions));
+                setSelectedMentions([]); setBody(''); setEmojiOpen(false);
                 return;
             }
             if (postId === undefined) throw new Error('Comment destination is unavailable.');
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
             const text = body.trim();
+            const mentions = mentionPayload(body, selectedMentions);
+            const mentionsKey = JSON.stringify(mentions);
             const intent = submission.current;
-            if (!intent || intent.body !== text || intent.file !== file || intent.parentId !== parentId || intent.postId !== postId) {
-                submission.current = { key: requestKey(), body: text, file, parentId, postId };
+            if (!intent || intent.body !== text || intent.file !== file || intent.parentId !== parentId || intent.postId !== postId || intent.mentionsKey !== mentionsKey) {
+                submission.current = { key: requestKey(), body: text, file, parentId, postId, mentionsKey };
             }
             const payload = new FormData();
             payload.append('submission_key', submission.current!.key);
             if (body.trim()) payload.append('body', body.trim());
             if (file) payload.append('media', file);
             if (parentId !== null) payload.append('parent_id', String(parentId));
+            if (mentions.length && replyToCommentId) payload.append('reply_to_id', String(replyToCommentId));
+            mentions.forEach((item, index) => { payload.append(`mentions[${index}][id]`, String(item.id)); payload.append(`mentions[${index}][start]`, String(item.start)); });
             const response = await fetch(`/posts/${postId}/comments`, {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
@@ -138,7 +238,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
             } else {
                 setReviewNotice('This comment remains private and has not been published.');
             }
-            setBody(''); if (!compact && postId !== undefined) commentDrafts.delete(postId); setFile(null); setEmojiOpen(false);
+            setSelectedMentions([]); setBody(''); if (!compact && postId !== undefined) commentDrafts.delete(postId); setFile(null); setEmojiOpen(false);
         } catch (reason) {
             setError(reason instanceof Error ? reason.message : 'Unable to save your comment.');
         } finally { sending.current = false; setBusy(false); }
@@ -147,28 +247,49 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
     return <form data-interactive={canInteract} data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}`} onSubmit={event => { void submit(event); }} aria-label={isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment'}>
         <Avatar name={avatarName} src={avatarSrc} size={compact ? 32 : 38} />
         <div className="pm-comment-compose-field">
-            {isReply && <div className="pm-comment-reply-context"><span>Reply to {replyToName ?? 'comment'}</span><button type="button" onClick={onCancel} aria-label="Cancel reply"><X size={15}/></button></div>}
-            <textarea ref={editor} aria-label={isReply ? 'Write a reply' : 'Add a comment'}
-                placeholder={isReply ? `Reply to ${replyToName ?? 'comment'}...` : 'Write a comment...'}
-                maxLength={maxLength} rows={compact ? 1 : 2} value={body}
-                onChange={event => { if (rememberDraft(event.target.value)) setBody(event.target.value); }} readOnly={!canInteract}
+            <div className="pm-comment-compose-input-row">
+            <div className={`pm-comment-editor${selectedMentions.length ? ' pm-comment-editor--highlighted' : ''}`}>
+            <div ref={mirror} className="pm-comment-editor-mirror" aria-hidden="true"><CommentMentionText body={body} mentions={selectedMentions}/>{body.endsWith('\n') ? '\u200b' : ''}</div>
+            <textarea ref={editor} onScroll={event => { if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={isReply ? 'Write a reply' : 'Add a comment'}
+                placeholder={isReply ? 'Write a reply...' : 'Add a comment...'}
+                maxLength={maxLength} rows={1} value={body}
+                onChange={event => {
+                    const value = event.target.value;
+                    const next = updateCommentMentions(body, value, selectedMentions);
+                    if (!rememberDraft(value, next)) return;
+                    setSelectedMentions(next); setBody(value);
+                    setMention(commentMentionAt(value, event.target.selectionStart, mention));
+                    setActiveMention(0);
+                }} readOnly={!canInteract || busy}
+                aria-autocomplete={mentionOpen ? 'list' : undefined}
+                aria-controls={mentionOpen ? mentionId : undefined}
+                aria-activedescendant={mentionOpen && members.length ? `${mentionId}-${activeMention}` : undefined}
+                onKeyDown={handleEditorKey}
+                onBlur={() => setMention(null)}
+                onClick={event => { if (mention && (event.currentTarget.selectionStart !== mention.end || event.currentTarget.selectionEnd !== mention.end)) setMention(null); }}
                 onFocus={() => { if (!canInteract) onJoin(isReply ? 'reply to a comment' : 'comment on a post'); }}/>
-            {allowMedia && preview && <div className="pm-comment-media-preview"><img src={preview} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
+            </div>
             <div className="pm-comment-compose-toolbar">
                 <div className="pm-comment-tools">
-                    <button type="button" title="Insert emoji" aria-label="Insert emoji" aria-expanded={emojiOpen} disabled={!canInteract || busy} onClick={() => setEmojiOpen(open => !open)}><Smile size={19}/></button>
+                    <button type="button" title="Insert emoji" aria-label="Insert emoji" aria-expanded={emojiOpen} disabled={!canInteract || busy} onClick={() => setEmojiOpen(open => !open)}><Smile size={22}/></button>
                     {allowMedia && <>
-                        <button type="button" title={`Attach an image or GIF. ${imageUploadGuidance.flexible}`} aria-label="Attach an image or GIF" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImagePlus size={19}/></button>
+                        <button type="button" title="Attach a GIF" aria-label="Attach a GIF" disabled={!canInteract || busy} onClick={() => animationInput.current?.click()}><span className="pm-comment-gif-icon" aria-hidden="true">GIF</span></button>
+                        <button type="button" title={`Attach an image. ${imageUploadGuidance.flexible}`} aria-label="Attach an image" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImageIcon size={22}/></button>
+                        <input type="file" ref={animationInput} hidden accept="image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
                         <input type="file" ref={photoInput} hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
                     </>}
+                    {isReply && onCancel && <button type="button" title="Cancel reply" aria-label="Cancel reply" disabled={busy} onClick={onCancel}><X size={19}/></button>}
+                    <button className="pm-comment-submit" type="submit" aria-label={busy ? 'Sending comment' : isReply ? 'Send reply' : 'Send comment'} title={isReply ? 'Send reply' : 'Send comment'} disabled={!canInteract || !valid || busy}>
+                        {busy ? <LoaderCircle size={21} className="animate-spin" aria-hidden="true"/> : <Send size={21} aria-hidden="true"/>}
+                    </button>
                 </div>
-                <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>
-                <button className="pm-button pm-button-sm pm-comment-submit" type="submit" disabled={!canInteract || !valid || busy}>
-                    <Send size={16} aria-hidden="true"/>{busy ? 'Sending...' : isReply ? 'Reply' : 'Comment'}
-                </button>
             </div>
-            {allowMedia && <small className="pm-media-ratio-hint pm-comment-ratio-hint">{imageUploadGuidance.flexibleShort}</small>}
-            {emojiOpen && <div className="pm-comment-emoji-list" role="group" aria-label="Choose an emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onClick={() => { const value = body + emoji; if (rememberDraft(value)) setBody(value); editor.current?.focus(); setEmojiOpen(false); }}>{emoji}</button>)}</div>}
+            </div>
+            {mentionOpen && <CommentMentionSuggestions id={mentionId} members={members} active={activeMention}
+                loading={!currentSuggestions} error={currentSuggestions?.error ?? ''} onChoose={chooseMention} onActive={setActiveMention}/>}
+            {body.length >= maxLength * .9 && <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>}
+            {allowMedia && preview && <div className="pm-comment-media-preview"><img src={preview} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" disabled={busy} onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
+            {emojiOpen && <div className="pm-comment-emoji-list" role="group" aria-label="Choose an emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} disabled={busy} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
             {(reviewNotice || error) && <div className="pm-comment-feedback-stack">
                 {reviewNotice && <CommentFeedback tone="info" message={reviewNotice}/>}
                 {error && <CommentFeedback tone="error" message={error}/>}

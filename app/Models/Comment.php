@@ -14,13 +14,13 @@ class Comment extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['post_id', 'author_id', 'parent_id', 'body', 'media_path', 'check_status', 'submission_key', 'request_hash'];
+    protected $fillable = ['post_id', 'author_id', 'parent_id', 'body', 'mentions', 'media_path', 'check_status', 'submission_key', 'request_hash'];
     protected $hidden = ['media_path', 'submission_key', 'request_hash', 'check_version', 'engagement_stats_missing'];
     protected $appends = ['media_url'];
 
     protected function casts(): array
     {
-        return ['checked_at' => 'datetime', 'thread_retained' => 'boolean'];
+        return ['mentions' => 'array', 'checked_at' => 'datetime', 'thread_retained' => 'boolean'];
     }
 
     /** Historic NULL values remain public; only new pending comments are hidden. */
@@ -121,7 +121,7 @@ class Comment extends Model
             }
             if ($before) {
                 // A stale instance must not turn an unchanged field into a new lifecycle transition.
-                foreach (['body', 'media_path', 'check_status', 'deleted_at', 'check_version', 'thread_retained'] as $field) {
+                foreach (['body', 'mentions', 'media_path', 'check_status', 'deleted_at', 'check_version', 'thread_retained'] as $field) {
                     if (! $this->isDirty($field)) {
                         $this->setAttribute($field, $before->getRawOriginal($field));
                         $this->syncOriginalAttribute($field);

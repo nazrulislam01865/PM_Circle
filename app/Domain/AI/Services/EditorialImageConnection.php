@@ -16,28 +16,93 @@ final class EditorialImageConnection
         return (string) (DB::table('ai_workspace_slots')->where('slot', self::SLOT)->value('model') ?? config('pm-ai.daily_cover_model'));
     }
 
-    /** Image endpoint protocol compatibility; the model catalogue itself is database-managed. */
-    public static function supportsIdentifier(string $model): bool
+    public const SIZES = ['1536x1024', '1024x1024', '1024x1536'];
+
+    public function size(): string
+    {
+        return (string) (DB::table('ai_workspace_slots')->where('slot', self::SLOT)->value('image_size') ?? self::SIZES[0]);
+    }
+
+    public static function directIdentifier(string $model): bool
     {
         return preg_match('/^(?:gpt-image-[A-Za-z0-9.-]+|chatgpt-image-latest)$/D', $model) === 1;
+    }
+
+    /** Documented mainline models that can invoke the OpenAI image_generation tool. */
+    public static function supportsIdentifier(string $model): bool
+    {
+        return self::directIdentifier($model) || in_array($model, [
+            'gpt-5.2', 'gpt-5.2-pro', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.4-pro', 'gpt-5.5', 'gpt-5.5-pro',
+            'gpt-5.6-cyber', 'gpt-5.6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-6-astra', 'gpt-6-cyber',
+            'gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6.2-sol',
+        ], true);
+    }
+
+    public static function request(string $model, string $prompt, string $size = self::SIZES[0]): array
+    {
+        if (self::directIdentifier($model)) {
+            return ['/images/generations', ['model'=>$model, 'prompt'=>$prompt, ...self::parameters($size)]];
+        }
+        if (! self::supportsIdentifier($model)) throw new \InvalidArgumentException('Unsupported image generation model.');
+        $parameters = self::parameters($size);
+        unset($parameters['n']);
+        return ['/responses', ['model'=>$model, 'input'=>$prompt, 'store'=>false, 'parallel_tool_calls'=>false,
+            'max_tool_calls'=>1, 'max_output_tokens'=>4096,
+            'tools'=>[['type'=>'image_generation', 'action'=>'generate', ...$parameters]],
+            'tool_choice'=>['type'=>'image_generation']]];
+    }
+
+    public static function rejection(\Illuminate\Http\Client\Response $response, string $model, string $endpoint): string
+    {
+        $error = $response->json('error.code');
+        $code = \App\Domain\AI\Support\ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null);
+        $id = $response->header('x-request-id');
+        \Illuminate\Support\Facades\Log::warning('Editorial image provider rejected request', [
+            'model'=>$model, 'endpoint'=>$endpoint, 'http_status'=>$response->status(), 'code'=>$code,
+            'provider_request_id'=>is_string($id) && preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $id) ? $id : null,
+        ]);
+        return $code;
+    }
+
+    /** One shared decoder for the credential test and the actual queued generation. */
+    public static function result(string $model, array $data): array
+    {
+        $toolUsage = null;
+        $encoded = data_get($data, 'data.0.b64_json');
+        $cached = 0;
+        if (! self::directIdentifier($model)) {
+            $calls = array_values(array_filter($data['output'] ?? [], fn ($item) => ($item['type'] ?? null) === 'image_generation_call'));
+            $encoded = count($calls) === 1 && ($data['status'] ?? null) === 'completed' && ($calls[0]['status'] ?? null) === 'completed' ? ($calls[0]['result'] ?? null) : null;
+            $cached = data_get($data, 'usage.input_tokens_details.cached_tokens', 0);
+            $toolUsage = data_get($data, 'tool_usage.image_gen', []);
+        }
+        $bytes = is_string($encoded) && strlen($encoded) <= 12000000 ? base64_decode($encoded, true) : false;
+        return [$bytes, data_get($data, 'usage.input_tokens'), data_get($data, 'usage.output_tokens'), $cached, $toolUsage];
+    }
+
+    /** Only the selected model requires an administrator-approved price. */
+    public static function price(string $model): ?array
+    {
+        $price = AiFeatureRouting::price($model);
+        if (! $price || (float) $price['input'] < 0 || (float) $price['output'] <= 0) return null;
+        return self::directIdentifier($model) ? $price : [...$price, 'provider_managed_image_tool'=>true];
     }
 
     public static function models(): array
     {
         $fallback = config('pm-ai.daily_cover_model');
-        $rows = DB::table('ai_workspace_models')->where(fn ($q) => $q->where('capability', 'Image generation')->orWhere('code', $fallback))
+        $rows = DB::table('ai_workspace_models')->where('capability', 'Image generation')
             ->orderBy('code')->get(['code', 'enabled', 'availability', 'capability']);
         $registered = $rows->filter(fn ($row) => $row->enabled && $row->availability === 'Active' && $row->capability === 'Image generation')->pluck('code')->all();
         // Preserve legacy environment-only connections, but never override a disabled registry entry.
-        if (is_string($fallback) && ! $rows->contains('code', $fallback)) $registered[] = $fallback;
+        if (is_string($fallback) && self::directIdentifier($fallback) && ! $rows->contains('code', $fallback)) $registered[] = $fallback;
         return array_values(array_unique(array_filter($registered, fn ($model) => is_string($model) && self::supportsIdentifier($model))));
     }
 
     public static function priced(string $model): bool
     {
         if (! in_array($model, self::models(), true)) return false;
-        $price = AiFeatureRouting::price($model);
-        return $price && (float) $price['input'] > 0 && (float) $price['output'] > 0;
+        return self::price($model) !== null;
     }
 
     public static function options(): array
@@ -46,20 +111,21 @@ final class EditorialImageConnection
         $prices = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())->orderByDesc('effective_from')->get()->unique('model')->keyBy('model');
         return array_map(function ($model) use ($prices) {
             $price = $prices->get($model);
-            $ready = $price && (float) $price->input_usd_per_m > 0 && (float) $price->output_usd_per_m > 0;
-            return ['value'=>$model,'label'=>$model.($ready?'':' · Price required'),'disabled'=>!$ready];
+            $ready = $price && (float) $price->input_usd_per_m >= 0 && (float) $price->output_usd_per_m > 0;
+            return ['value'=>$model,'label'=>$model.($ready ? '' : ' · Model price required'),'disabled'=>!$ready,'missing_prices'=>$ready ? [] : [$model]];
         }, $models);
     }
 
-    public static function parameters(): array
+    public static function parameters(string $size = self::SIZES[0]): array
     {
-        return ['size'=>'1536x1024','quality'=>'medium','n'=>1,'output_format'=>'webp','output_compression'=>80];
+        if (! in_array($size, self::SIZES, true)) throw new \InvalidArgumentException('Unsupported image size.');
+        return ['size'=>$size,'quality'=>'medium','n'=>1,'output_format'=>'webp','output_compression'=>80];
     }
 
-    public static function validImage(string|false $bytes): bool
+    public static function validImage(string|false $bytes, string $size = self::SIZES[0]): bool
     {
         $dimensions = $bytes ? @getimagesizefromstring($bytes) : false;
-        return $dimensions && $dimensions[0] === 1536 && $dimensions[1] === 1024 && ($dimensions['mime'] ?? '') === 'image/webp' && strlen($bytes) <= 8000000;
+        return $dimensions && ($dimensions[0].'x'.$dimensions[1]) === $size && ($dimensions['mime'] ?? '') === 'image/webp' && strlen($bytes) <= 8000000;
     }
 
     public function status(): string

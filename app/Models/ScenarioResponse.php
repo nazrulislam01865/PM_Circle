@@ -21,9 +21,14 @@ class ScenarioResponse extends Model
         'ai_score',
         'ai_feedback',
         'ai_review_status',
+        'ai_review_error_code',
         'likes_count',
         'loves_count',
     ];
+
+    public const PRIVATE_ASSESSMENT_FIELDS = ['ai_score', 'ai_feedback', 'ai_review_status'];
+
+    protected $hidden = [...self::PRIVATE_ASSESSMENT_FIELDS, 'ai_review_error_code'];
 
     protected function casts(): array
     {

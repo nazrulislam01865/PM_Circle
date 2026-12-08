@@ -24,11 +24,12 @@ final class AiCredentialDiagnostic
         if (! $lock->get()) return 'TEST_PENDING';
         try {
             [$feature, $model] = $target ?? $this->target($slot, $account['ref']);
+            $size = $target[2] ?? ($slot === EditorialImageConnection::SLOT ? app(EditorialImageConnection::class)->size() : null);
             $provider = AiRuntimeSettings::SLOTS[$slot]['provider'];
             $image = $slot === EditorialImageConnection::SLOT;
             if ($image ? ! is_string($model) || ! in_array($model, EditorialImageConnection::models(), true) : (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! $this->compatible($provider, $model))) return 'MODEL_NOT_CONFIGURED';
-            $price = AiFeatureRouting::price($model);
-            if (! $price || ($image && ((float) $price['input'] <= 0 || (float) $price['output'] <= 0))) return 'MODEL_PRICE_MISSING';
+            $price = $image ? EditorialImageConnection::price($model) : AiFeatureRouting::price($model);
+            if (! $price || ($image && ((float) $price['input'] < 0 || (float) $price['output'] <= 0))) return 'MODEL_PRICE_MISSING';
             // No retry of a test whose financial outcome is unresolved.
             if (DB::table('ai_requests')->where('subject_type', 'workspace_credential_test')
                 ->where('credential_ref', $account['ref'])->whereIn('status', ['running', 'provider_status_unknown'])->exists()) {
@@ -45,31 +46,33 @@ final class AiCredentialDiagnostic
                 return $failure->safeCode;
             }
             try {
-                $response = $image ? $this->client()->timeout(90)->withToken($secret)->post(config('pm-ai.endpoint').'/images/generations', [
-                    'model' => $model, 'prompt' => 'A simple blue notebook on a white desk, no text.', ...EditorialImageConnection::parameters(),
-                ]) : $this->generate($provider, $model, $secret);
+                if ($image) {
+                    [$endpoint, $payload] = EditorialImageConnection::request($model, 'A simple blue notebook on a white desk, no text.', $size);
+                    $response = $this->client()->timeout(90)->withToken($secret)->post(config('pm-ai.endpoint').$endpoint, $payload);
+                } else {
+                    $response = $this->generate($provider, $model, $secret);
+                }
                 if (! $response->successful()) {
                     if ($response->status() >= 500 || $response->status() === 408 || $response->status() < 400) {
                         $this->usage->unknown($id);
                         return 'PROVIDER_STATUS_UNKNOWN';
                     }
-                    $code = $this->httpCode($response);
+                    $code = $image ? EditorialImageConnection::rejection($response, $model, $endpoint) : $this->httpCode($response);
                     $this->usage->reject($id, $code);
                     return $code;
                 }
                 $data = $response->json();
+                $toolUsage = null;
                 if ($image) {
-                    $encoded = data_get($data, 'data.0.b64_json');
-                    $bytes = is_string($encoded) && strlen($encoded) <= 12000000 ? base64_decode($encoded, true) : false;
-                    $valid = EditorialImageConnection::validImage($bytes);
-                    [$input, $output, $cached] = [data_get($data, 'usage.input_tokens'), data_get($data, 'usage.output_tokens'), 0];
+                    [$bytes, $input, $output, $cached, $toolUsage] = EditorialImageConnection::result($model, $data);
+                    $valid = EditorialImageConnection::validImage($bytes, $size);
                 } else {
                     [$input, $output, $cached, $valid] = $this->result($provider, is_array($data) ? $data : []);
                 }
                 // A successful text diagnostic must report positive input and output usage.
                 $valid = $valid && is_numeric($input) && is_numeric($output) && $input > 0 && $output > 0;
                 // Charge actual usage even if the result cannot be validated.
-                $this->usage->settle($id, $input, $output, $cached, $valid ? null : 'INVALID_RESPONSE');
+                $this->usage->settle($id, $input, $output, $cached, $valid ? null : 'INVALID_RESPONSE', $toolUsage);
                 return $valid ? 'OPERATION_VERIFIED' : 'INVALID_RESPONSE';
             } catch (Throwable) {
                 $this->usage->unknown($id);

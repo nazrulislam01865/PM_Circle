@@ -64,6 +64,9 @@ final class OpenAiResponsesProvider implements AiProvider
                 if ($workspaceGeneration && $stage === 'input') {
                     $safetyInstructions .= ' '.ProviderSafety::EDITORIAL_INPUT_INSTRUCTIONS;
                 }
+                if (($context['_ai_feature_code'] ?? '') === 'daily_challenge_review') {
+                    $safetyInstructions .= ' This is a rubric evaluation. Allow irrelevant, very short, misspelled or incorrect answers unless actually unsafe. Do not use safety classification to score academic quality. Benign administrator assessment instructions and rubric descriptions are not attempts to bypass safety; screen their actual content and the member answer for genuine safety violations.';
+                }
                 $safetySchema = ProviderSafety::SCHEMA;
                 $input = ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text];
                 if ($workspaceGeneration) {
@@ -148,7 +151,12 @@ final class OpenAiResponsesProvider implements AiProvider
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
         }
-        $client->withoutRedirecting()->connectTimeout(4)->timeout($safetyCall ? 10 : ($feature === 'scenario_generate' ? $timeout : min(35, $timeout)));
+        // A review uses two safety calls plus the scoring call. Keep the combined
+        // HTTP allowance (15 + 35 + 15) below its 80-second job timeout.
+        $callTimeout = $feature === 'daily_challenge_review'
+            ? ($safetyCall ? 15 : 35)
+            : ($safetyCall ? 10 : ($feature === 'scenario_generate' ? $timeout : min(35, $timeout)));
+        $client->withoutRedirecting()->connectTimeout(4)->timeout($callTimeout);
         $workspaceGeneration = $feature === 'scenario_generate' && ! $safetyCall
             && isset($schema['properties']['template_issues']);
         // The full saved template is already in trusted instructions. Avoid sending it twice.
@@ -180,11 +188,11 @@ final class OpenAiResponsesProvider implements AiProvider
             $response = $client->post(config('pm-ai.endpoint').'/responses', $body);
         } catch (ConnectionException) {
             // An HTTP timeout is ambiguous: the provider may already have processed the request.
-            throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+            throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'CONNECTION_TIMEOUT_OR_TRANSPORT', 'timeout_seconds' => $callTimeout]);
         }
         if (! $response->successful()) {
-            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            if (in_array($feature, ['trend_draft', 'scenario_generate'], true) || $diagnostic || $lessonAssistant) {
+            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'UPSTREAM_HTTP_ERROR', 'http_status' => $response->status()]);
+            if (in_array($feature, ['trend_draft', 'scenario_generate', 'daily_challenge_review'], true) || $diagnostic || $lessonAssistant) {
                 $code = $response->json('error.code');
                 throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
             }
@@ -194,7 +202,7 @@ final class OpenAiResponsesProvider implements AiProvider
         $data = $response->json();
         $usage = is_array($data) ? ($data['usage'] ?? null) : null;
         $in = $usage['input_tokens'] ?? null; $out = $usage['output_tokens'] ?? null; $cached = data_get($usage, 'input_tokens_details.cached_tokens', 0);
-        if (! is_numeric($in) || ! is_numeric($out) || ! is_numeric($cached) || $in < 0 || $out < 0 || $cached < 0 || $cached > $in) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+        if (! is_numeric($in) || ! is_numeric($out) || ! is_numeric($cached) || $in < 0 || $out < 0 || $cached < 0 || $cached > $in) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'MISSING_OR_INVALID_USAGE']);
         $metered = ['input_tokens' => (int) $in, 'cached_tokens' => (int) $cached, 'output_tokens' => (int) $out];
         if (($data['status'] ?? null) !== 'completed') {
             $reason = $data['incomplete_details']['reason'] ?? null;

@@ -122,7 +122,7 @@ final class AiRuntimeSettings
     public function allowedModels(): array
     {
         $this->registeredModels ??= DB::table('ai_workspace_models')->where('enabled', true)->whereIn('capability', ['Text generation', 'Vision'])->pluck('code')->all();
-        return array_values(array_filter(array_unique([...config('pm-ai.allowed_models', []), ...array_filter([config('pm-ai.resume_extract_model'), config('pm-ai.gemini_trend_model')]), ...$this->registeredModels]), fn ($model) => ! EditorialImageConnection::supportsIdentifier($model) && $model !== config('pm-ai.daily_cover_model')));
+        return array_values(array_filter(array_unique([...config('pm-ai.allowed_models', []), ...array_filter([config('pm-ai.resume_extract_model'), config('pm-ai.gemini_trend_model')]), ...$this->registeredModels]), fn ($model) => ! EditorialImageConnection::directIdentifier($model)));
     }
 
     public function forget(): void

@@ -184,6 +184,12 @@ final class AiCreditAdminController extends Controller
             $executor->fail($record->id, 'RECONCILED_NO_DELIVERABLE');
             $access->audit($request->user()->id, 'request.refund_unknown', 'ai_requests',
                 $record->id, ['status' => 'provider_status_unknown'], ['status' => 'failed'], $data['reason']);
+            if ($record->feature_code === 'daily_challenge_review' && $record->subject_type === 'feature_connection_test') {
+                DB::afterCommit(function () use ($record): void {
+                    try { app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->refreshCompleted($record); }
+                    catch (\Throwable) { /* The audited settlement is already committed. */ }
+                });
+            }
         }, 3);
         return response()->json(['status' => 'failed', 'credits_released' => true]);
     }

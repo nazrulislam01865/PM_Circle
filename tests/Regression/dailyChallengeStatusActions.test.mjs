@@ -14,9 +14,9 @@ test('status table retains safe retry and archive recovery actions', () => {
     assert.match(page, /Retry this draft/);
     assert.match(page, /remaining\(row.retry_at,now\)/);
     assert.match(controller, /public function retry\(/);
-    assert.match(page, /'Recover archive':'Publish now'/);
-    assert.match(page, /JSON\.stringify\(content\)!==savedContent/);
-    assert.match(page, /selected\.publication_at&&Date\.parse/);
+    assert.match(page, /\/release`\)}>Release/);
+    assert.match(page, /JSON\.stringify\(content\)===savedContent/);
+    assert.doesNotMatch(page, /Release approved draft/);
     assert.match(page, /archive_recovery:/);
     assert.match(page, /provider_status_unknown/);
 });

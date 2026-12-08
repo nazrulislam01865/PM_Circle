@@ -543,6 +543,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::put('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'edit'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.edit');
         Route::post('/daily-challenge/workspace/drafts/{draft}/approve', [$workspaceDaily, 'approve'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.approve');
         Route::post('/daily-challenge/workspace/drafts/{draft}/retry', [$workspaceDaily, 'retry'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.retry');
+        Route::post('/daily-challenge/workspace/drafts/{draft}/release', [$workspaceDaily, 'release'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.release');
         Route::post('/daily-challenge/workspace/drafts/{draft}/assign', [$workspaceDaily, 'assign'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.assign');
         Route::put('/daily-challenge', [$daily, 'update'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.update');
         Route::post('/daily-challenge/generate', [$daily, 'generate'])

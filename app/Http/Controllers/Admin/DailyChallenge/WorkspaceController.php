@@ -93,7 +93,7 @@ final class WorkspaceController extends Controller
             elseif ($status === 'backup') $drafts->where('slot_key', 'like', 'daily-backup:%');
             elseif ($status === 'test') $drafts->where('slot_key', 'like', 'daily-test:%');
             elseif ($status !== 'all') $drafts->where('ai_editorial_drafts.status', $status);
-            $props['drafts'] = $list === 'published' ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','reviewed_by','archive_recovery','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.generation_diagnostics','r.status as request_status','r.payload_encrypted as request_payload','r.created_at as request_created_at','r.updated_at as request_updated_at','r.completed_at as request_completed_at','r.lease_until','ai_editorial_drafts.updated_at as draft_updated_at'], 'draft_page')->withQueryString()->through(function ($row) use ($settings) {
+            $props['drafts'] = $list === 'published' ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.created_by_ai','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','reviewed_by','archive_recovery','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.generation_diagnostics','r.status as request_status','r.payload_encrypted as request_payload','r.created_at as request_created_at','r.updated_at as request_updated_at','r.completed_at as request_completed_at','r.lease_until','ai_editorial_drafts.updated_at as draft_updated_at'], 'draft_page')->withQueryString()->through(function ($row) use ($settings) {
                 $content = $this->content($row);
                 $brief = [];
                 $context = [];
@@ -129,7 +129,7 @@ final class WorkspaceController extends Controller
                         default => null,
                     };
                 }
-                return ['id'=>$row->id,'title'=>$content['title'] ?? 'Generation request','topic'=>$content['focus'] ?? $brief['primary_topic'] ?? ($content['topics'][0] ?? '—'),
+                return ['id'=>$row->id,'created_by_ai'=>(bool) $row->created_by_ai,'title'=>$content['title'] ?? ($brief['manual_seed']['title'] ?? null) ?? ($row->created_by_ai ? 'Generation request' : 'Manual draft'),'topic'=>$content['focus'] ?? $brief['primary_topic'] ?? ($content['topics'][0] ?? '—'),
                     'difficulty'=>$content['difficulty'] ?? $brief['difficulty'] ?? '—','status'=>$row->status,'slot_key'=>$row->slot_key,'publication_at'=>$iso($row->publication_at),'publication_block'=>$publicationBlock,
                     'publication_expires_at'=>$publicationExpiresAt?->toIso8601String(),
                     'created_at'=>$iso($row->created_at),'draft_updated_at'=>$iso($row->draft_updated_at),
@@ -150,7 +150,7 @@ final class WorkspaceController extends Controller
                     return $draft;
                 });
             }
-            $props['published'] = $list === 'published' ? fn () => $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->orderByDesc('id')->paginate(10, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug','published_at'], 'published_page')->withQueryString() : null;
+            $props['published'] = $list === 'published' ? fn () => $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->orderByDesc('id')->paginate(10, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug','published_at','ai_generated'], 'published_page')->withQueryString() : null;
             $props['status'] = $status;
         }
         if ($section === 'setup' && $tab === 'content') {
@@ -171,12 +171,14 @@ final class WorkspaceController extends Controller
                 $props['connection']['provider_name'] = DB::table('ai_workspace_providers')
                     ->where('adapter', $props['connection']['provider'])->where('is_default', true)->value('name');
             }
+            $review = DB::table('ai_features')->where('code','daily_challenge_review')->first(['model','enabled']);
+            $props['reviewConnection'] = app(FeatureConnectionStatus::class)->status('daily-challenge-review', $review?->model, (bool) $review?->enabled);
             $props['timeout'] = (int) $props['rules']['timeout'];
         }
         if ($section === 'setup' && $tab === 'history') {
             // Load only the selected history view. Pagination and filters are independent.
             $view = $request->query('history_view', 'runs');
-            abort_unless(in_array($view, ['runs','publications','audit'], true), 404);
+            abort_unless(in_array($view, ['runs','reviews','publications','audit'], true), 404);
             $runStatus = $request->query('run_status', 'all');
             abort_unless(in_array($runStatus, ['all','completed','failed','queued','running','provider_status_unknown'], true), 404);
             $props['historyView'] = $view;
@@ -186,6 +188,31 @@ final class WorkspaceController extends Controller
             })->whereIn('r.feature_code',['scenario_generate','daily_challenge_review'])->whereIn('r.subject_type',['editorial_draft','feature_connection_test'])
                 ->when($runStatus !== 'all', fn ($q) => $q->where('r.status', $runStatus))
                 ->orderByDesc('r.id')->simplePaginate(10, ['r.id','r.subject_id','r.subject_type','r.feature_code','d.slot_key','r.status','r.model','r.provider','r.created_at','r.completed_at','r.updated_at','r.error_code','r.generation_diagnostics','d.status as request_status'], 'runs_page')->withQueryString();
+            if ($view === 'reviews') {
+                $reviews = DB::table('scenario_responses as r')->join('scenarios as s','s.id','=','r.scenario_id')
+                    ->whereNotNull('s.daily_slot')->whereNull('r.parent_id')->whereNull('r.deleted_at')->orderByDesc('r.id')
+                    ->simplePaginate(10, ['r.id','r.user_id','s.title','r.ai_review_status','r.ai_score','r.ai_review_error_code','r.created_at'], 'reviews_page')->withQueryString();
+                $rows = $reviews->getCollection();
+                $latest = collect();
+                if ($rows->isNotEmpty()) {
+                    // Only inspect requests for this page, using the existing user index.
+                    $latestIds = DB::table('ai_requests')->where('feature_code','daily_challenge_review')
+                        ->where('subject_type','scenario_response')->whereIn('subject_id',$rows->pluck('id'))
+                        ->whereIn('user_id',$rows->pluck('user_id'))->groupBy('subject_id')->selectRaw('MAX(id)');
+                    $latest = DB::table('ai_requests')->whereIn('id',$latestIds)
+                        ->get(['id','subject_id','status','model','error_code'])->keyBy('subject_id');
+                }
+                $props['reviews'] = $reviews->through(function ($row) use ($latest) {
+                    $run = $latest->get($row->id);
+                    $row->request_id = $run?->id;
+                    $row->request_status = $run?->status;
+                    $row->model = $run?->model;
+                    $row->ai_review_error_code ??= $run?->error_code;
+                    if ($row->ai_review_error_code !== null && ! preg_match('/^[A-Z][A-Z0-9_]{0,79}$/D', $row->ai_review_error_code)) $row->ai_review_error_code = 'UNKNOWN_CAUSE';
+                    unset($row->user_id);
+                    return $row;
+                });
+            }
             if ($view === 'publications') $props['publications'] = DB::table('scenarios')->whereNotNull('daily_slot')->orderByDesc('published_at')->orderByDesc('id')->simplePaginate(10, ['id','title','daily_slot','status','published_at'], 'publications_page')->withQueryString();
             if ($view === 'audit') $props['audit'] = DB::table('ai_audit_events as a')->leftJoin('users as u','u.id','=','a.actor_id')->where(fn ($q) => $q->where('a.action','like','daily_challenge.%')->orWhere('a.subject_type','daily_challenge_settings')->orWhere(fn ($q) => $q->where('a.subject_type','scenarios')->whereIn('a.subject_id',DB::table('scenarios')->whereNotNull('daily_slot')->select('id')))->orWhere(fn ($q) => $q->where('a.subject_type','ai_editorial_drafts')->whereIn('a.subject_id',$this->drafts()->select('id'))))->orderByDesc('a.id')->simplePaginate(10, ['a.id','a.action','a.reason','a.created_at','u.name'], 'audit_page')->withQueryString();
         }
@@ -195,13 +222,14 @@ final class WorkspaceController extends Controller
     public function settings(Request $request, AiAdminAccess $access, DailyChallengeSettings $policy)
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        $tab = $request->validate(['tab'=>['required',Rule::in(['schedule','content','template','assessment','ai'])]])['tab'];
+        $tab = $request->validate(['tab'=>['required',Rule::in(['schedule','content','template','assessment','ai','review'])]])['tab'];
         $rules = match ($tab) {
             'schedule' => ['enabled'=>'required|boolean','auto_publish'=>'required|boolean','frequency'=>['required', Rule::in(['daily','weekdays','weekly']), Rule::exists('master_data_options', 'value')->where('category', 'daily_challenge_frequency')->where('is_active', true)], 'weekly_day'=>['exclude_unless:frequency,weekly','required',Rule::in(['1','2','3','4','5','6','7']),Rule::exists('master_data_options','value')->where('category','daily_challenge_weekday')->where('is_active',true)],'generate_time'=>'required|date_format:H:i','publish_time'=>'required|date_format:H:i|after:generate_time','expiry_hours'=>'required|integer|between:1,168'],
             'content' => ['keywords'=>'sometimes|nullable|string|max:6000','topics'=>'required_without:keywords|nullable|string|max:6000','cooldown'=>'required|integer|between:0,30','similarity'=>'required|integer|between:50,100','beginner'=>'required|integer|between:0,100','intermediate'=>'required|integer|between:0,100','advanced'=>'required|integer|between:0,100','tone'=>'required|string|max:6000','guidance'=>'required|string|max:6000'],
             'template' => array_fill_keys(['tags','title','situation','question','takeaway','facts','tag_instruction'], 'required|string|max:6000') + ['criteria'=>'sometimes|required|string|max:6000'],
             'assessment' => ['criteria'=>'required|string|max:6000','fixed_rubric'=>'present|array|max:5','fixed_rubric.*'=>'required|array:key,description,max_points','fixed_rubric.*.key'=>'required|string|distinct|max:60|regex:/^[a-z][a-z0-9_]*$/','fixed_rubric.*.description'=>'required|string|max:500','fixed_rubric.*.max_points'=>'required|integer|between:1,10'],
-            'ai' => ['cover_enabled'=>'sometimes|boolean','cover_prompt'=>'sometimes|nullable|string|max:1000','timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'required|boolean','max_reviews_per_user_daily'=>'required|integer|between:1,50'],
+            'ai' => ['cover_enabled'=>'sometimes|boolean','cover_prompt'=>'sometimes|nullable|string|max:1000','timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'sometimes|boolean','max_reviews_per_user_daily'=>'sometimes|integer|between:1,50'],
+            'review' => ['auto_review'=>'required|boolean','max_reviews_per_user_daily'=>'required|integer|between:1,50'],
         };
         $data = $request->validate($rules);
         if (array_key_exists('cover_prompt', $data)) $data['cover_prompt'] = trim((string) $data['cover_prompt']);
@@ -246,7 +274,16 @@ final class WorkspaceController extends Controller
             if ($tab === 'schedule' && isset($data['weekly_day'])) {
                 $values['workspace_rules'] = json_encode(array_replace(WorkspaceRules::get($before), ['weekly_day'=>(string) $data['weekly_day']]), JSON_THROW_ON_ERROR);
             }
-            if ($tab !== 'schedule') {
+            if ($tab === 'review') {
+                $values = $data;
+                if ($data['auto_review']) {
+                    $review = DB::table('ai_features')->where('code','daily_challenge_review')->lockForUpdate()->first();
+                    if (! $review || ! DB::table('ai_prompt_versions')->where('feature_code','daily_challenge_review')->where('version',$review->prompt_version)->whereNotNull('published_at')->exists()) {
+                        throw ValidationException::withMessages(['auto_review'=>'Initialize the published Daily Challenge review prompt first.']);
+                    }
+                    if (! $review->enabled) DB::table('ai_features')->where('id',$review->id)->update(['enabled'=>true,'updated_at'=>now()]);
+                }
+            } elseif ($tab !== 'schedule') {
                 $config = WorkspaceRules::get($before);
                 $values['workspace_rules'] = json_encode(array_replace($config, array_diff_key($data,array_flip(['auto_review','max_reviews_per_user_daily']))),JSON_THROW_ON_ERROR);
                 if ($tab === 'ai') $values += array_intersect_key($data,array_flip(['auto_review','max_reviews_per_user_daily']));
@@ -267,33 +304,31 @@ final class WorkspaceController extends Controller
     public function create(Request $request, AiAdminAccess $access, AiGateway $gateway, DailyChallengeSettings $policy)
     {
         $access->authorize($request->user(),'ai.manage_editorial');
-        $data = $request->validate(['mode'=>'required|in:manual,test','key'=>'required|uuid','count'=>'sometimes|integer|between:1,5']);
+        $data = $request->validate(['mode'=>'required|in:manual,test','key'=>'required|uuid','count'=>'sometimes|integer|between:1,5','content'=>'required_if:mode,manual|array:title,focus,difficulty,situation,learner_prompt,summary','content.title'=>'nullable|string|max:180','content.focus'=>'required_if:mode,manual|string|max:80','content.difficulty'=>'required_if:mode,manual|in:Beginner,Intermediate,Advanced','content.situation'=>'required_if:mode,manual|string|max:6000','content.learner_prompt'=>'nullable|string|max:1500','content.summary'=>'nullable|string|max:1500']);
         $mode = $data['mode'];
         $count = $mode === 'test' ? (int) ($data['count'] ?? 1) : 1;
         $prefix = ($mode === 'test' ? 'daily-test:' : 'daily-backup:').$data['key'];
         try {
-            DB::transaction(function () use ($mode,$prefix,$count,$gateway,$policy,$access,$request) {
+            DB::transaction(function () use ($mode,$prefix,$count,$gateway,$policy,$access,$request,$data) {
                 // Serialize admission with settings saves and scheduled generation. Replay the same batch safely.
                 DB::table('daily_challenge_settings')->where('id',1)->lockForUpdate()->firstOrFail();
                 $firstSlot = $mode === 'test' ? $prefix.':1' : $prefix;
                 if ($this->drafts()->where('slot_key',$firstSlot)->exists()) return;
-                if ($mode === 'test' && ! $policy->isReady()) throw new AiFailure('FEATURE_DISABLED',503);
-                if ($mode === 'test' && ! (app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation',false)) && ! filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret())) throw new AiFailure('MODERATION_NOT_CONFIGURED',503);
+                if (! $policy->isReady()) throw new AiFailure('FEATURE_DISABLED',503);
+                if (! (app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation',false)) && ! filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret())) throw new AiFailure('MODERATION_NOT_CONFIGURED',503);
                 $date = now('Asia/Dhaka')->toDateString();
-                $briefs = $mode === 'test' ? app(DailyChallengeGenerationBrief::class)->forTests($date, $count) : [];
+                $briefs = $mode === 'test' ? app(DailyChallengeGenerationBrief::class)->forTests($date, $count) : [app(DailyChallengeGenerationBrief::class)->forManual($data['content'])];
                 $history = $mode === 'test' ? app(\App\Domain\AI\Services\EditorialHistory::class)->scenarios(includeTests: true) : [];
                 for ($index = 0; $index < $count; $index++) {
                     $slot = $mode === 'test' ? $prefix.':'.($index + 1) : $prefix;
-                    $id = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'scenario_generate','slot_key'=>$slot,'status'=>$mode === 'test' ? 'queued' : 'pending_review','created_by_ai'=>$mode === 'test','created_at'=>now(),'updated_at'=>now()]);
-                    if ($mode === 'test') {
-                        $gateway->submitEditorial('scenario_generate', $id, [
+                    $id = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'scenario_generate','slot_key'=>$slot,'status'=>'queued','created_by_ai'=>$mode === 'test','created_at'=>now(),'updated_at'=>now()]);
+                    $gateway->submitEditorial('scenario_generate', $id, [
                             'local_publication_date' => $date,
                             ...$history,
                             'editorial_brief' => $briefs[$index],
-                            'test_sample' => ['number' => $index + 1, 'total' => $count],
+                            ...($mode === 'test' ? ['test_sample' => ['number' => $index + 1, 'total' => $count]] : []),
                         ]);
-                        $this->drafts()->where('id', $id)->update(['generation_attempts' => 1]);
-                    }
+                    $this->drafts()->where('id', $id)->update(['generation_attempts' => 1]);
                     $access->audit($request->user()->id,'daily_challenge.draft.'.$mode,'ai_editorial_drafts',$id,null,['slot'=>$slot],'Administrator created draft');
                 }
             },3);
@@ -308,7 +343,7 @@ final class WorkspaceController extends Controller
                 default => AiFailureMessage::describe($e->safeCode),
             }]);
         }
-        return redirect('/admin/ai/daily-challenge/workspace?section=challenges'.($mode === 'test' ? '&status=test' : ''))->with('status',$mode === 'test' ? 'Test generation queued. Review and approve drafts before release.' : 'Draft created. Open Edit to add content.');
+        return redirect('/admin/ai/daily-challenge/workspace?section=challenges'.($mode === 'test' ? '&status=test' : ''))->with('status',$mode === 'test' ? 'Test generation queued. Review and approve drafts before release.' : 'Manual draft saved. AI generation queued; review the completed draft before release.');
     }
 
     /** Retry a private test on its original draft; never create a second draft or replay an unknown call. */
@@ -331,11 +366,14 @@ final class WorkspaceController extends Controller
                 if (! $policy->isReady()) throw new AiFailure('FEATURE_DISABLED', 503);
                 if (! (app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation', false)) && ! filled(app(AiFeatureRouting::class)->dailyChallengeModerationSecret())) throw new AiFailure('MODERATION_NOT_CONFIGURED', 503);
                 $date = now('Asia/Dhaka')->toDateString();
-                $brief = app(DailyChallengeGenerationBrief::class)->forDate($date, null, true, $draft);
+                $previous = json_decode(Crypt::decryptString($last->payload_encrypted), true, 512, JSON_THROW_ON_ERROR)['context']['context']['editorial_brief'] ?? [];
+                $brief = isset($previous['manual_seed'])
+                    ? $previous
+                    : app(DailyChallengeGenerationBrief::class)->forDate($date, null, true, $draft);
                 $this->drafts()->where('id', $draft)->update(['status'=>'queued','request_id'=>null,'payload_encrypted'=>null,'generation_attempts'=>$attempts + 1,'updated_at'=>now()]);
                 $gateway->submitEditorial('scenario_generate', $draft, [
                     'local_publication_date'=>$date,
-                    ...app(\App\Domain\AI\Services\EditorialHistory::class)->scenarios(includeTests: true),
+                    ...(isset($brief['manual_seed']) ? [] : app(\App\Domain\AI\Services\EditorialHistory::class)->scenarios(includeTests: true)),
                     'editorial_brief'=>$brief,
                 ]);
                 $access->audit($request->user()->id, 'daily_challenge.draft.retry', 'ai_editorial_drafts', $draft,
@@ -389,18 +427,14 @@ final class WorkspaceController extends Controller
         }
         try {
             DB::transaction(function () use ($request, $draft, $data, $editorial) {
-                $editorial->edit($request->user(), $draft, $data['content'], 'Daily Challenge draft edited');
+                $editorial->edit($request->user(), $draft, $data['content'], 'Daily Challenge draft edited', manualReview: true);
                 if ($data['approve'] ?? false) {
                     $editorial->approve($request->user(), $draft, 'Daily Challenge editor approval', allowPrivateTestReview: true);
                 }
             }, 3);
         }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>AiFailureMessage::describe($e->safeCode)]); }
-        return back()->with('status', ($data['approve'] ?? false)
-            ? (str_starts_with($row->slot_key, 'daily-test:')
-                ? 'Test draft approved. Choose a publication date to release it.'
-                : (str_starts_with($row->slot_key, 'daily-backup:') ? 'Draft saved and approved. Assign a publication date or keep it in the backup pool.' : 'Draft saved and approved. Scheduled publication follows your saved release settings.'))
-            : 'Draft saved.');
+        return back()->with('status', ($data['approve'] ?? false) ? 'Draft saved and approved. Select Release to publish immediately.' : 'Draft saved.');
     }
 
     public function approve(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)
@@ -409,7 +443,18 @@ final class WorkspaceController extends Controller
         $row = $this->drafts()->where('id',$draft)->firstOrFail();
         try { $editorial->approve($request->user(),$draft,'Daily Challenge editor approval', allowPrivateTestReview: true); }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>AiFailureMessage::describe($e->safeCode)]); }
-        return back()->with('status', str_starts_with($row->slot_key, 'daily-test:') ? 'Test draft approved. Choose a publication date to release it.' : 'Draft approved.');
+        return back()->with('status', str_starts_with($row->slot_key, 'daily-test:') ? 'Test draft approved. Select Release to publish immediately.' : 'Draft approved.');
+    }
+
+    public function release(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        try {
+            $editorial->releaseScenario($request->user(), $draft);
+        } catch (AiFailure $e) {
+            throw ValidationException::withMessages(['action' => AiFailureMessage::describe($e->safeCode)]);
+        }
+        return redirect()->route('admin.ai.daily-challenge.workspace', ['section' => 'challenges', 'list' => 'published'])->with('status', 'Challenge published.');
     }
 
     public function assign(Request $request, int $draft, AiAdminAccess $access, DailyChallengeSettings $policy, AiEditorialService $editorial)

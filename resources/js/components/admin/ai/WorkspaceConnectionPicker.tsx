@@ -22,8 +22,8 @@ async function json(response: Response) {
 }
 
 /** A shortcut to the workspace's existing route writer; no secret inputs or separate settings. */
-export function WorkspaceConnectionPicker({ operations, portalContainer, disabled, onSaved, onBusy, onHealthChanged, onOperationState, inline = false, operationTestAction }: {
-    inline?: boolean; operationTestAction?: ReactNode; operations: Operation[]; portalContainer: HTMLElement | null; disabled: boolean;
+export function WorkspaceConnectionPicker({ operations, portalContainer, disabled, onSaved, onBusy, onHealthChanged, onOperationState, inline = false, operationTestAction, idPrefix = "connection" }: {
+    idPrefix?: string; inline?: boolean; operationTestAction?: ReactNode; operations: Operation[]; portalContainer: HTMLElement | null; disabled: boolean;
     onSaved: (feature: string, model: string) => void; onHealthChanged?: () => void; onBusy: (busy: boolean) => void;
     onOperationState?: (operation: string, connection: Options['connection'], canTest: boolean) => void;
 }) {
@@ -105,7 +105,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
             const response = await fetch(`${base}/credentials/${selected.id}/test`, { method: 'POST', credentials: 'same-origin', headers: headers(), body: JSON.stringify({feature: operation, model}) });
             if (rateLimited(response)) return;
             const result = await json(response);
-            if (result.code === 'OPERATION_VERIFIED') setNotice(result.message); else setError(result.message ?? 'Credential test did not verify the operation.');
+            if (result.code === 'OPERATION_VERIFIED') setNotice(operation === 'daily_challenge_review' ? 'Credential verified. The full answer-review test is separate.' : result.message); else setError(result.message ?? 'Credential test did not verify the operation.');
             const updated: Options = await json(await fetch(`${base}/connection/${operation}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
             if (updated.selected !== data.selected || updated.model !== data.model) { setRefresh(v => v + 1); setNotice('The saved route changed. Review the refreshed selection before saving.'); }
             else setData(updated);
@@ -116,12 +116,12 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         }
     }
     return <section className="pm-ai-connection-picker" aria-label="Operation assignment">
-        {operations.length > 1 && <AdminChoice id="connection-operation" label="AI operation" value={operation} options={operations} portalContainer={portalContainer} disabled={locked} onChange={v => { setNotice(''); setData(null); setLoading(true); setOperation(v); }}/>}
+        {operations.length > 1 && <AdminChoice id={`${idPrefix}-operation`} label="AI operation" value={operation} options={operations} portalContainer={portalContainer} disabled={locked} onChange={v => { setNotice(''); setData(null); setLoading(true); setOperation(v); }}/>}
         {loading && <p role="status" className="pm-admin-hint">Loading workspace connections…</p>}
         {data && <>
-            <div className={inline ? "pm-admin-field-grid" : "contents"}>{inline && <AdminChoice id="connection-provider" label="Provider" value={provider} options={data.providers} disabled={locked} onChange={changeProvider}/>}
-            <AdminChoice id="connection-model" label={inline ? "Model" : "AI model"} value={model} options={Array.from(new Set([...data.models, ...(data.unpriced_models ?? []), ...(data.model ? [data.model] : [])])).map(value => ({ value, label: data.models.includes(value) ? value : `${value} · ${(data.unpriced_models ?? []).includes(value) ? "Price required" : "Unavailable"}`, disabled: !data.models.includes(value) }))} portalContainer={portalContainer} disabled={locked} onChange={setModel}/>
-            <AdminChoice id="connection-credential" label={inline ? "API credential" : "Primary API credential"} value={selection} options={[
+            <div className={inline ? "pm-admin-field-grid" : "contents"}>{inline && <AdminChoice id={`${idPrefix}-provider`} label="Provider" value={provider} options={data.providers} disabled={locked} onChange={changeProvider}/>}
+            <AdminChoice id={`${idPrefix}-model`} label={inline ? "Model" : "AI model"} value={model} options={Array.from(new Set([...data.models, ...(data.unpriced_models ?? []), ...(data.model ? [data.model] : [])])).map(value => ({ value, label: data.models.includes(value) ? value : `${value} · ${(data.unpriced_models ?? []).includes(value) ? "Price required" : "Unavailable"}`, disabled: !data.models.includes(value) }))} portalContainer={portalContainer} disabled={locked} onChange={setModel}/>
+            <AdminChoice id={`${idPrefix}-credential`} label={inline ? "API credential" : "Primary API credential"} value={selection} options={[
                 ...(showDefault ? [{value: 'default', label: data.default_name ? `Workspace default — ${data.default_name}` : 'Workspace default — not configured'}] : []),
                 ...visibleCredentials.map(k => ({value:k.id,label:`${k.name} · ${k.provider}${k.shared ? ' (shared)' : ''}${k.eligible ? '' : ' · Test required'}`})),
                 ...(data.selected !== 'default' && !data.credentials.some(k => k.id === data.selected) ? [{value:data.selected,label:'Saved credential — unavailable'}] : [])

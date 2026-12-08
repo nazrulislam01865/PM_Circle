@@ -8,12 +8,12 @@ const brief = read('app/Domain/DailyChallenge/Services/DailyChallengeGenerationB
 const gateway = read('app/Domain/AI/Services/AiGateway.php');
 const worker = read('app/Domain/AI/Services/AiExecutionService.php');
 const provider = read('app/Domain/AI/Providers/OpenAiResponsesProvider.php');
-test('content and template have mutually exclusive full-width tabs and block testing unsaved changes', () => {
+test('content and template have mutually exclusive full-width tabs and remove test generation controls', () => {
     assert.match(page, /aria-label="Content settings"/);
     assert.match(page, /contentTab==='topics'&&<Panel title="Topic rotation & keywords"/);
     assert.match(page, /contentTab==='template'&&<div[\s\S]*?<Panel title="Generation template"/);
     assert.match(css, /\.pm-dc-content-tabs \{width:100%;min-width:0\}/);
-    assert.match(page, /template\.isDirty\|\|form\.processing\|\|form\.isDirty/);
+    assert.doesNotMatch(page, /test-generation-count|>Test generation</);
 });
 test('inline connection selection uses actual workspace provider, model and credential options', () => {
     const picker = read('resources/js/components/admin/ai/WorkspaceConnectionPicker.tsx');

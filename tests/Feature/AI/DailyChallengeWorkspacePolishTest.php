@@ -26,15 +26,15 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_generation_limit_does_not_consume_the_read_or_manual_draft_budget(): void
+    public function test_generation_limit_applies_to_manual_ai_generation_but_not_reads(): void
     {
         for ($i = 0; $i < 5; $i++) {
             $this->postJson(self::BASE.'/drafts', ['mode' => 'test', 'key' => 'invalid'])->assertUnprocessable();
         }
         $this->postJson(self::BASE.'/drafts', ['mode' => 'test', 'key' => 'invalid'])->assertStatus(429);
         $this->get(self::BASE.'?section=challenges')->assertOk();
-        $this->post(self::BASE.'/drafts', ['mode' => 'manual', 'key' => (string) Str::uuid()])->assertRedirect();
-        $this->assertDatabaseCount('ai_editorial_drafts', 1);
+        $this->postJson(self::BASE.'/drafts', ['mode' => 'manual', 'key' => (string) Str::uuid()])->assertStatus(429);
+        $this->assertDatabaseCount('ai_editorial_drafts', 0);
     }
 
     public function test_review_filter_and_save_and_approve_use_the_same_reviewed_content(): void

@@ -1,3 +1,4 @@
+import { AiChatMessage } from '@/components/ai/AiChatTranscript';
 import { ContentActionMenu } from '@/components/community/ContentActionMenu';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -307,11 +308,11 @@ export default function Show({ scenario, responses, related }: Props) {
                                 {scenario.status === 'closed' || expired ? (
                                     <p className="pm-submit-lock-notice">This discussion is closed. You can still read previous responses.</p>
                                 ) : isGuest ? (
-                                    <div>
+                                    <div className="pm-scenario-guest-prompt">
                                         <div className="pm-submit-lock-notice">
                                             <Lock size={14} /> Sign in to submit your response and receive AI feedback.
                                         </div>
-                                        <div style={{ display: 'flex', gap: 'var(--s3)', alignItems: 'center', flexWrap: 'wrap' }}>
+                                        <div className="pm-scenario-guest-actions">
                                             <Link href="/login" className="pm-button pm-button-sm">
                                                 Log in to respond
                                             </Link>
@@ -347,6 +348,7 @@ export default function Show({ scenario, responses, related }: Props) {
                             {responseCount === 0 && <p className="pm-response-card pm-scenario-responses-empty">No responses yet.</p>}
                             <div className="pm-responses-list">
                                 {responses.data.filter(resp => !removedAnswers.includes(resp.id)).map((resp) => {
+                                    const ownsAssessment = !!auth?.user && resp.user.id === auth.user.id;
                                     const isExpanded = Boolean(expandedFeedback[resp.id]);
                                     const serverReplyIds = new Set((resp.replies ?? []).map(reply => reply.id));
                                     const currentReplies = [...(resp.replies ?? []), ...(addedReplies[resp.id] ?? []).filter(reply => !serverReplyIds.has(reply.id))];
@@ -392,14 +394,15 @@ export default function Show({ scenario, responses, related }: Props) {
                                                 <CommentMentionText body={resp.body} mentions={resp.mentions}/>
                                             </p>
 
-                                            {resp.ai_review_status === 'queued' && <p className="pm-ai-review-status" role="status">
-                                                <Sparkles size={15}/> AI evaluation is queued. Your response is already posted; return shortly to see the score.
-                                            </p>}
-                                            {resp.ai_review_status === 'failed' && <p className="pm-ai-review-status is-failed">
+                                            {ownsAssessment && resp.ai_review_status === 'queued' && <div className="pm-ai-review-pending">
+                                                <AiChatMessage role="assistant" typing/>
+                                                <p>Your response is already posted; return shortly to see the score.</p>
+                                            </div>}
+                                            {ownsAssessment && resp.ai_review_status === 'failed' && <p className="pm-ai-review-status is-failed">
                                                 AI evaluation is currently unavailable. Your response remains published.
                                             </p>}
                                             {/* AI Reasoning Score & Feedback Pill */}
-                                            {resp.ai_score !== null && resp.ai_score !== undefined && (
+                                            {ownsAssessment && resp.ai_score !== null && resp.ai_score !== undefined && (
                                                 <div className="pm-ai-score-container">
                                                     <div className="pm-ai-score-row">
                                                         <span className="pm-ai-score-pill">

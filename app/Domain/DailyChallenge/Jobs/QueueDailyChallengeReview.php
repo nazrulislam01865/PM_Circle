@@ -28,8 +28,8 @@ final class QueueDailyChallengeReview implements ShouldQueue
             return;
         }
         $settings = $policy->get();
-        if (! $settings->enabled || ! $settings->auto_review || ! $policy->isReviewReady()) {
-            $this->failReview();
+        if (! $settings->auto_review || ! $policy->isReviewReady()) {
+            $this->failReview(! $settings->auto_review || ! config('pm-ai.enabled') ? 'FEATURE_DISABLED' : 'PROVIDER_NOT_CONFIGURED');
             return;
         }
         // The initial request remains stable across queue-delivery retries. A separately
@@ -56,7 +56,7 @@ final class QueueDailyChallengeReview implements ShouldQueue
                 'accepted_max_credits' => 0,
             ]);
         } catch (AiFailure $e) {
-            $this->failReview();
+            $this->failReview($e->safeCode);
             // Fail closed. Community content must remain saved if provider admission is unavailable.
             report(new \RuntimeException('Daily Challenge review admission rejected: '.$e->safeCode));
         } catch (Throwable $e) {
@@ -67,13 +67,13 @@ final class QueueDailyChallengeReview implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        $this->failReview();
+        $this->failReview('QUEUE_JOB_FAILED');
     }
 
-    private function failReview(): void
+    private function failReview(string $code): void
     {
         DB::table('scenario_responses')->where('id', $this->responseId)
             ->whereNull('deleted_at')->where('ai_review_status', 'queued')->whereNull('ai_score')
-            ->update(['ai_review_status' => 'failed', 'updated_at' => now()]);
+            ->update(['ai_review_status' => 'failed', 'ai_review_error_code' => $code, 'updated_at' => now()]);
     }
 }

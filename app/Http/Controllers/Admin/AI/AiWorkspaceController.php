@@ -120,7 +120,7 @@ final class AiWorkspaceController extends Controller
                 default => ucwords(str_replace('_', ' ', $code)),
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
                 'model' => $slot === 'gemini_api_key' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model('gemini', $row?->model) : $row?->model,
-                'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
+                'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || $code === 'daily_challenge_review' || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
                 'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : (AiFeatureCatalog::usesSharedCredits($code) ? null : $row?->daily_limit), 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'min_plan' => $row?->min_plan, 'href' => $href];
         }
         if ($only === null || in_array('resume_extract', $only, true)) {
@@ -138,55 +138,70 @@ final class AiWorkspaceController extends Controller
 
     private function models(): array
     {
-        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model'), config('pm-ai.daily_cover_model')])));
-        $registry = DB::table('ai_workspace_models')->orderBy('code')->get(['id', 'code', 'name', 'enabled', 'availability', 'capability'])->keyBy('code');
-        $models = array_values(array_unique([...$environment, ...$registry->keys()->all()]));
+        $environment = array_values(array_unique(array_filter([...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')])));
+        $cover = config('pm-ai.daily_cover_model');
+        $registry = DB::table('ai_workspace_models')->orderBy('code')->orderBy('capability')->get(['id', 'code', 'name', 'enabled', 'availability', 'capability']);
+        $entries = $registry->keyBy(fn ($row) => $row->code.'|'.$row->capability);
+        foreach ($environment as $model) {
+            $capability = EditorialImageConnection::directIdentifier($model) ? 'Image generation' : ($model === 'omni-moderation-latest' ? 'Moderation' : (str_contains($model, 'embedding') ? 'Embeddings' : 'Text generation'));
+            $key = $model.'|'.$capability;
+            if (! $entries->has($key)) $entries->put($key, (object) ['id'=>null, 'code'=>$model, 'name'=>$model, 'enabled'=>true, 'availability'=>'Active', 'capability'=>$capability]);
+        }
+        if (is_string($cover) && EditorialImageConnection::directIdentifier($cover) && ! $entries->has($cover.'|Image generation')) {
+            $entries->put($cover.'|Image generation', (object) ['id'=>null, 'code'=>$cover, 'name'=>$cover, 'enabled'=>true, 'availability'=>'Active', 'capability'=>'Image generation']);
+        }
+        $models = $entries->pluck('code')->unique()->values()->all();
         $prices = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())
             ->selectRaw('model, MAX(effective_from) as effective_from')->groupBy('model');
         $priced = DB::table('ai_model_prices as p')->joinSub($prices, 'latest', fn ($join) => $join->on('p.model', '=', 'latest.model')->on('p.effective_from', '=', 'latest.effective_from'))
             ->get(['p.model', 'p.input_usd_per_m', 'p.cached_input_usd_per_m', 'p.output_usd_per_m'])->keyBy('model');
-        return array_map(function ($model) use ($environment, $registry, $priced) {
-            $row = $registry->get($model);
-            $image = EditorialImageConnection::supportsIdentifier($model);
-            $fixed = in_array($model, $environment, true) && ! ($image && $row);
-            $enabled = $fixed || (bool) $row?->enabled;
-            return ['id' => $row?->id, 'code' => $model, 'name' => $row?->name ?? $model,
+        return $entries->values()->map(function ($row) use ($environment, $priced) {
+            $model = $row->code;
+            $text = in_array($row->capability, ['Text generation','Vision'], true);
+            $fixed = $row->id === null || ($row->capability === 'Text generation' && in_array($model, $environment, true));
+            $enabled = $fixed || (bool) $row->enabled;
+            return ['id' => $row->id, 'code' => $model, 'name' => $row->name,
                 'provider' => str_starts_with($model, 'gemini-') ? 'gemini' : (str_starts_with($model, 'claude-') ? 'anthropic' : 'openai'),
-                'capability' => $row?->capability ?? ($image ? 'Image generation' : ($model === 'omni-moderation-latest' ? 'Moderation' : 'Text generation')),
+                'capability' => $row->capability,
                 'enabled' => $enabled, 'fixed' => $fixed, 'price' => $priced->get($model),
-                'daily_challenge_compatible' => $enabled && (($fixed && AiFeatureRouting::dailyModelIdentifier($model)) || ((bool) $row?->enabled && AiFeatureRouting::registeredDailyModelIdentifier($model) && in_array($row?->capability, ['Text generation','Vision'], true))) && $model !== config('pm-ai.daily_cover_model'),
-                'status' => $fixed ? 'Active' : ($row?->availability ?? 'Disabled')];
-        }, $models);
+                'daily_challenge_compatible' => $text && $enabled && (($fixed && AiFeatureRouting::dailyModelIdentifier($model)) || ((bool) $row->enabled && AiFeatureRouting::registeredDailyModelIdentifier($model))),
+                'status' => $fixed ? 'Active' : $row->availability];
+        })->all();
     }
 
     public function saveModel(Request $request, AiAdminAccess $access, ?int $id = null)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['name' => ['required','string','max:100'], 'code' => ['required','string','max:80', 'regex:/^(?:omni-moderation-latest|chatgpt-image-latest|gpt-[A-Za-z0-9.-]+|gemini-[A-Za-z0-9.-]+|claude-[A-Za-z0-9.-]+|text-embedding-[A-Za-z0-9.-]+|o[1-9][0-9]*(?:-[A-Za-z0-9.-]+)?)$/D', Rule::unique('ai_workspace_models','code')->ignore($id)], 'enabled' => ['required','boolean'], 'availability' => ['sometimes', Rule::in(['Active','Standby','Disabled'])], 'provider' => ['sometimes', Rule::in(AiWorkspaceProviders::SUPPORTED)], 'capability' => ['sometimes', Rule::in(['Text generation', 'Moderation', 'Embeddings', 'Vision', 'Image generation'])]]);
+        $data = $request->validate(['name' => ['required','string','max:100'], 'code' => ['required','string','max:80', 'regex:/^(?:omni-moderation-latest|chatgpt-image-latest|gpt-[A-Za-z0-9.-]+|gemini-[A-Za-z0-9.-]+|claude-[A-Za-z0-9.-]+|text-embedding-[A-Za-z0-9.-]+|o[1-9][0-9]*(?:-[A-Za-z0-9.-]+)?)$/D'], 'enabled' => ['required','boolean'], 'availability' => ['sometimes', Rule::in(['Active','Standby','Disabled'])], 'provider' => ['sometimes', Rule::in(AiWorkspaceProviders::SUPPORTED)], 'capability' => ['sometimes', Rule::in(['Text generation', 'Moderation', 'Embeddings', 'Vision', 'Image generation'])]]);
         $adapter = str_starts_with($data['code'], 'gemini-') ? 'gemini' : (str_starts_with($data['code'], 'claude-') ? 'anthropic' : 'openai');
         abort_if(isset($data['provider']) && $data['provider'] !== $adapter, 422, 'Model identifier must match the selected provider.');
         $cap = $data['capability'] ?? ($data['code'] === 'omni-moderation-latest' ? 'Moderation' : 'Text generation');
         $embedding = str_contains($data['code'], 'embedding');
-        abort_if(($cap === 'Image generation') !== EditorialImageConnection::supportsIdentifier($data['code']), 422, 'Image models require the Image generation capability.');
+        abort_if(($cap === 'Image generation' && ! EditorialImageConnection::supportsIdentifier($data['code'])) || ($cap !== 'Image generation' && EditorialImageConnection::directIdentifier($data['code'])), 422, 'Model identifier must match the selected capability and supported provider API.');
+        $request->validate(['code' => [Rule::unique('ai_workspace_models','code')->where('capability', $cap)->ignore($id)]], ['code.unique' => 'This model is already registered for the selected capability.']);
         abort_if(($cap === 'Moderation') !== ($data['code'] === 'omni-moderation-latest') || ($cap === 'Embeddings') !== $embedding, 422, 'Model identifier must match the selected capability.');
         $data['capability'] = $cap;
         $data['availability'] ??= $data['enabled'] ? 'Active' : 'Disabled';
         $data['enabled'] = $data['availability'] === 'Active';
         unset($data['provider']);
-        DB::transaction(function () use ($data, $id, $request, $access) {
-            $before = $id ? DB::table('ai_workspace_models')->where('id', $id)->lockForUpdate()->first() : null;
-            if ($id) abort_unless($before && $before->code === $data['code'], 422, 'Model identifiers are immutable. Register a new identifier instead.');
-            abort_if(! $data['enabled'] && in_array($data['code'], [...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
-            if (! $data['enabled']) {
-                abort_if(DB::table('ai_workspace_slots')->where('model', $data['code'])->exists(), 422, 'Reassign the image connection before disabling this model.');
-                abort_if(DB::table('ai_features')->where('model', $data['code'])->where('enabled', true)->exists()
-                    || DB::table('ai_workspace_feature_routes')->where(fn ($q) => $q->where('backup_model', $data['code'])->orWhere('primary_model', $data['code']))->exists()
-                    || in_array($data['code'], [config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')], true), 422, 'Reassign the configured feature before disabling this model.');
-            }
-            if ($id) DB::table('ai_workspace_models')->where('id', $id)->update(['name' => $data['name'], 'enabled' => $data['enabled'], 'availability' => $data['availability'], 'capability' => $data['capability'], 'updated_at' => now()]);
-            else $id = DB::table('ai_workspace_models')->insertGetId([...$data, 'created_at' => now(), 'updated_at' => now()]);
-            $access->audit($request->user()->id, 'model.registry.save', 'ai_workspace_models', $id, null, $data, 'Approved model registry metadata saved');
-        }, 3);
+        try {
+            DB::transaction(function () use ($data, $id, $request, $access) {
+                $before = $id ? DB::table('ai_workspace_models')->where('id', $id)->lockForUpdate()->first() : null;
+                if ($id) abort_unless($before && $before->code === $data['code'] && $before->capability === $data['capability'], 422, 'Model identifiers and capabilities are immutable. Register a new capability entry instead.');
+                abort_if(! $data['enabled'] && $data['capability'] === 'Text generation' && in_array($data['code'], [...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
+                if (! $data['enabled']) {
+                    abort_if($data['capability'] === 'Image generation' && DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->where('model', $data['code'])->exists(), 422, 'Reassign the image connection before disabling this model.');
+                    abort_if(in_array($data['capability'], ['Text generation', 'Vision'], true) && (DB::table('ai_features')->where('model', $data['code'])->where('enabled', true)->exists()
+                        || DB::table('ai_workspace_feature_routes')->where(fn ($q) => $q->where('backup_model', $data['code'])->orWhere('primary_model', $data['code']))->exists()
+                        || in_array($data['code'], [config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')], true)), 422, 'Reassign the configured feature before disabling this model.');
+                }
+                if ($id) DB::table('ai_workspace_models')->where('id', $id)->update(['name' => $data['name'], 'enabled' => $data['enabled'], 'availability' => $data['availability'], 'capability' => $data['capability'], 'updated_at' => now()]);
+                else $id = DB::table('ai_workspace_models')->insertGetId([...$data, 'created_at' => now(), 'updated_at' => now()]);
+                $access->audit($request->user()->id, 'model.registry.save', 'ai_workspace_models', $id, null, $data, 'Approved model registry metadata saved');
+            }, 3);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['code' => 'This model is already registered for the selected capability.']);
+        }
         app(AiRuntimeSettings::class)->forget();
         return response()->json(['message' => 'Model saved. Paid gateway use requires an approved model price.']);
     }
@@ -431,28 +446,28 @@ final class AiWorkspaceController extends Controller
             ->whereIn('c.slot', AiRuntimeSettings::explicitCredentialSlots(EditorialImageConnection::SLOT))->where('c.enabled',true)->where('p.status','Active')->where('p.adapter','openai')
             ->orderBy('c.name')->get(['c.id','c.name','c.suffix','p.name as provider','p.id as provider_id']);
         return response()->json(['model'=>$image->model(),'credential_id'=>$slot?->credential_id === null ? '' : (string) $slot->credential_id,
-            'status'=>$image->status(),'models'=>EditorialImageConnection::options(),'credentials'=>$keys])->header('Cache-Control','no-store');
+            'size'=>$image->size(),'status'=>$image->status(),'models'=>EditorialImageConnection::options(),'credentials'=>$keys])->header('Cache-Control','no-store');
     }
 
     /** Test the exact proposed model and key before changing the shared image route. */
     public function saveImageConnection(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['credential_id'=>['required','integer','min:1'],'model'=>['required','string','max:80'],'expected_model'=>['required','string','max:80'],'expected_credential_id'=>['nullable','integer','min:1']]);
+        $data = $request->validate(['credential_id'=>['required','integer','min:1'],'model'=>['required','string','max:80'],'expected_model'=>['required','string','max:80'],'expected_credential_id'=>['nullable','integer','min:1'],'size'=>['required',Rule::in(EditorialImageConnection::SIZES)],'expected_size'=>['required',Rule::in(EditorialImageConnection::SIZES)]]);
         abort_unless(EditorialImageConnection::priced($data['model']),422,'Choose an active image model with approved pricing.');
         $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p','p.id','=','c.provider_id')->where('c.id',$data['credential_id'])
             ->whereIn('c.slot',AiRuntimeSettings::explicitCredentialSlots(EditorialImageConnection::SLOT))->where('c.enabled',true)->where('p.status','Active')->where('p.adapter','openai')->first(['c.*']);
         abort_unless($key,422,'Choose an enabled OpenAI credential.');
         $slot = DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->first();
-        abort_unless($slot && (string) $slot->credential_id === (string) ($data['expected_credential_id'] ?? '') && app(EditorialImageConnection::class)->model() === $data['expected_model'],409,'The image connection changed. Refresh and try again.');
-        $code = $credentials->probe(EditorialImageConnection::SLOT, \Illuminate\Support\Facades\Crypt::decryptString($key->secret_encrypted), ['ref'=>'credential:'.$key->id,'limit'=>$key->daily_budget_usd === null ? null : (float) $key->daily_budget_usd], ['scenario_generate',$data['model']]);
-        abort_unless($code === 'OPERATION_VERIFIED',422,AiCredentialDiagnostic::message($code));
+        abort_unless($slot && (string) $slot->credential_id === (string) ($data['expected_credential_id'] ?? '') && app(EditorialImageConnection::class)->model() === $data['expected_model'] && app(EditorialImageConnection::class)->size() === $data['expected_size'],409,'The image connection changed. Refresh and try again.');
+        $code = $credentials->probe(EditorialImageConnection::SLOT, \Illuminate\Support\Facades\Crypt::decryptString($key->secret_encrypted), ['ref'=>'credential:'.$key->id,'limit'=>$key->daily_budget_usd === null ? null : (float) $key->daily_budget_usd], ['scenario_generate',$data['model'],$data['size']]);
+        abort_unless($code === 'OPERATION_VERIFIED',422,$code === 'PROVIDER_PERMISSION_DENIED' ? ('Image access denied for '.$data['model'].'. Enable Write access to '.(EditorialImageConnection::directIdentifier($data['model']) ? 'Images (/v1/images/generations)' : 'Responses (/v1/responses) and image generation where required').', and check project model access and organization verification. No connection changes were saved. See the server log for the provider request ID.') : AiCredentialDiagnostic::message($code));
         DB::transaction(function () use ($data,$key,$slot,$access,$request): void {
             $current = DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->lockForUpdate()->first();
             $fresh = DB::table('ai_workspace_credentials')->where('id',$key->id)->lockForUpdate()->first();
-            abort_unless($current && (string) $current->credential_id === (string) $slot->credential_id && $current->model === $slot->model && $fresh && $fresh->enabled && $fresh->revision === $key->revision && DB::table('ai_workspace_providers')->where('id',$fresh->provider_id)->where('status','Active')->exists() && EditorialImageConnection::priced($data['model']),409,'Configuration changed during testing. Test again.');
-            DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->update(['credential_id'=>$key->id,'model'=>$data['model']]);
-            $access->audit($request->user()->id,'editorial.image.connection','ai_workspace_credentials',$key->id,['model'=>$slot->model,'credential_id'=>$slot->credential_id],['model'=>$data['model'],'credential_id'=>$key->id],'Verified shared editorial image connection');
+            abort_unless($current && (string) $current->credential_id === (string) $slot->credential_id && $current->model === $slot->model && $current->image_size === $slot->image_size && $fresh && $fresh->enabled && $fresh->revision === $key->revision && DB::table('ai_workspace_providers')->where('id',$fresh->provider_id)->where('status','Active')->exists() && EditorialImageConnection::priced($data['model']),409,'Configuration changed during testing. Test again.');
+            DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->update(['credential_id'=>$key->id,'model'=>$data['model'],'image_size'=>$data['size']]);
+            $access->audit($request->user()->id,'editorial.image.connection','ai_workspace_credentials',$key->id,['model'=>$slot->model,'credential_id'=>$slot->credential_id,'size'=>$slot->image_size],['model'=>$data['model'],'credential_id'=>$key->id,'size'=>$data['size']],'Verified shared editorial image connection');
         },3);
         app(AiRuntimeSettings::class)->forget();
         return response()->json(['message'=>'Image connection verified and saved.']);

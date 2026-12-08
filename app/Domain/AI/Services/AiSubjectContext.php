@@ -62,7 +62,7 @@ final class AiSubjectContext
                 ->when($feature !== 'daily_challenge_review', fn ($query) => $query->where('s.status', 'published'))
                 ->when($feature === 'daily_challenge_review', fn ($query) => $query->whereNotNull('s.daily_slot')->whereIn('s.status', ['published', 'closed']))
                 ->first(['sr.id', 'sr.parent_id', 'sr.body', 's.id as scenario_id',
-                    's.title', 's.situation', 's.known_facts']);
+                    's.title', 's.situation', 's.known_facts', 's.difficulty', 's.focus']);
             if (! $record || (in_array($feature, ['scenario_review', 'daily_challenge_review'], true) && $record->parent_id !== null)) {
                 throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
             }
@@ -74,9 +74,11 @@ final class AiSubjectContext
             return ['subject_type' => 'scenario_response', 'subject_id' => $record->id,
                 'rubric_id' => $rubric->id, 'rubric' => ['criteria' => json_decode($rubric->criteria_json, true),
                     'max_score' => $rubric->max_score], 'context' => [
-                    'scenario_id' => $record->scenario_id, 'scenario_title' => $record->title, 'situation' => mb_substr($record->situation, 0, 4000),
+                    'scenario_id' => $record->scenario_id, 'scenario_title' => $record->title, 'situation' => mb_substr($record->situation, 0, $feature === 'daily_challenge_review' ? 8000 : 4000),
                     'facts' => json_decode($record->known_facts, true),
-                    'member_response' => mb_substr($record->body, 0, 6500),
+                    'difficulty' => $record->difficulty, 'scenario_topic' => $record->focus,
+                    ...($feature === 'daily_challenge_review' ? ['assessment_instructions' => \App\Domain\DailyChallenge\Services\WorkspaceRules::get(app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get())['criteria']] : []),
+                    'member_response' => mb_substr($record->body, 0, $feature === 'daily_challenge_review' ? 10000 : 6500),
                     'rubric' => json_decode($rubric->criteria_json, true)], 'message' => null];
         }
         if ($feature === 'interview_answer_review') {

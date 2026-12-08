@@ -226,6 +226,51 @@ final class FeatureSettingsTest extends TestCase
         }
     }
 
+    public function test_daily_review_unknown_outcome_allows_fresh_budgeted_test_without_reconciliation(): void
+    {
+        $this->configureGenerationDiagnostic();
+        DB::table('ai_features')->updateOrInsert(['code' => 'daily_challenge_review'], [
+            'enabled' => true, 'model' => 'gpt-5-nano', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        $url = '/admin/ai/feature-connection/daily-challenge-review';
+        $envelope = static fn (array $payload) => ['id' => 'synthetic-review', 'status' => 'completed',
+            'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($payload)]]]],
+            'usage' => ['input_tokens' => 50, 'output_tokens' => 30]];
+        Http::fakeSequence()->push($envelope(['allowed' => true]))->push(['error' => ['code' => 'server_error']], 503)
+            ->push($envelope(['allowed' => true]))
+            ->push($envelope(['criteria' => [['key' => 'risk', 'points' => 8, 'evidence' => 'Risk identified']], 'strengths' => ['Risk awareness'], 'gaps' => ['Specify impact'], 'next_actions' => ['Track risk'], 'disclaimer' => 'Educational feedback']))
+            ->push($envelope(['allowed' => true]));
+        $first = $this->postJson($url)->assertOk()->assertJsonPath('pending', true)->json('request_id');
+        $row = DB::table('ai_requests')->where('request_uuid', $first)->first();
+        app(AiExecutionService::class)->execute($row->id);
+        $this->getJson($url.'/'.$first)->assertOk()->assertJsonPath('code', 'PROVIDER_STATUS_UNKNOWN')->assertJsonPath('request_id', $first);
+        Http::assertSentCount(2);
+        $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'provider_status_unknown', 'input_tokens' => 50, 'output_tokens' => 30]);
+        $this->assertTrue(DB::table('ai_request_budget_allocations')->where('request_id', $row->id)->where('finalized', false)->exists());
+        $second = $this->postJson($url)->assertOk()->assertJsonPath('pending', true)->json('request_id');
+        $this->assertNotSame($first, $second);
+        $this->postJson($url)->assertOk()->assertJsonPath('request_id', $second);
+        Http::assertSentCount(2);
+        $fresh = DB::table('ai_requests')->where('request_uuid', $second)->first();
+        app(AiExecutionService::class)->execute($fresh->id);
+        $this->getJson($url.'/'.$second)->assertOk()->assertJsonPath('connected', true);
+        Http::assertSentCount(5);
+        // The second diagnostic succeeds without claiming that the earlier cost is known.
+        $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'provider_status_unknown']);
+        $this->assertTrue(DB::table('ai_request_budget_allocations')->where('request_id', $row->id)->where('finalized', false)->exists());
+        $this->getJson($url.'/'.$first)->assertOk()->assertJsonPath('code', 'PROVIDER_STATUS_UNKNOWN');
+        $this->assertTrue(app(FeatureConnectionStatus::class)->status('daily-challenge-review', 'gpt-5-nano')['connected']);
+        // Optional, authorized financial settlement remains independent of testing.
+        $this->postJson('/admin/ai/requests/'.$first.'/refund-unknown', ['reason' => 'Confirmed provider outcome in billing records.', 'upstream_reconciled' => false])->assertUnprocessable();
+        $this->postJson('/admin/ai/requests/'.$first.'/refund-unknown', ['reason' => 'Confirmed provider outcome in billing records.', 'upstream_reconciled' => true])->assertOk();
+        $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'failed', 'error_code' => 'RECONCILED_NO_DELIVERABLE']);
+        $this->assertFalse(DB::table('ai_request_budget_allocations')->where('request_id', $row->id)->where('finalized', false)->exists());
+        $this->assertTrue(DB::table('ai_request_budget_allocations')->where('request_id', $row->id)->where('actual_usd', '>', 0)->exists());
+        $this->assertTrue(app(FeatureConnectionStatus::class)->status('daily-challenge-review', 'gpt-5-nano')['connected']);
+    }
+
     public function test_generation_connection_respects_budget_and_does_not_send_when_disabled(): void
     {
         $this->configureGenerationDiagnostic();

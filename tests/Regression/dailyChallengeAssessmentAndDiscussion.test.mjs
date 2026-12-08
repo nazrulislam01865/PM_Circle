@@ -11,11 +11,10 @@ test('assessment configuration is separate from the draft editor', () => {
     assert.ok(!admin.slice(admin.indexOf('<dialog ref={dialog}')).includes('Add criterion'));
     assert.ok(controller.includes("Assessment criteria are managed in Topics & content"));
 });
-test('test submission has inline temporary feedback and no navigation progress', () => {
-    assert.ok(admin.includes('setPendingTestCount(count)'));
-    assert.ok(admin.includes('pending={pendingTestCount}'));
-    assert.ok(admin.includes('setPendingTestCount(0)'));
-    assert.ok(admin.includes("showProgress:!(url===`${base}/drafts`&&data.mode==='test')"));
+test('manual creation and restored private test generation coexist; scheduled generation still shows status', () => {
+    assert.ok(admin.includes('Create manual'));
+    assert.ok(admin.includes('Generate test drafts'));
+    assert.ok(!admin.includes('New test draft'));
     assert.ok(admin.includes('Generating…'));
 });
 test('scenario content and responses share a single discussion surface', () => {

@@ -42,6 +42,17 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->actingAs($this->admin);
     }
 
+    public function test_answer_review_settings_are_saved_separately_from_generation(): void
+    {
+        DB::table('daily_challenge_settings')->where('id', 1)->update(['enabled'=>false, 'auto_publish'=>false, 'auto_review'=>false]);
+        DB::table('ai_features')->where('code','daily_challenge_review')->update(['enabled'=>false]);
+        $this->put(self::BASE.'/settings', ['tab'=>'review','auto_review'=>true,'max_reviews_per_user_daily'=>7])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('daily_challenge_settings', ['id'=>1,'enabled'=>false,'auto_publish'=>false,'auto_review'=>true,'max_reviews_per_user_daily'=>7]);
+        $this->assertDatabaseHas('ai_features', ['code'=>'daily_challenge_review','enabled'=>true]);
+        $this->get(self::BASE.'?section=setup&tab=ai')->assertInertia(fn (Assert $page) => $page
+            ->component('admin/DailyChallenge')->has('connection')->has('reviewConnection'));
+    }
+
     public function test_daily_models_are_independently_configurable_and_survive_reseeding(): void
     {
         $url = '/admin/ai/workspace/connection/scenario_generate';
@@ -377,6 +388,26 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->where('rules.fixed_rubric', $rubric));
         $this->put(self::BASE.'/settings', ['tab'=>'assessment','criteria'=>'Generate scenario-specific criteria.','fixed_rubric'=>[]])->assertSessionHasNoErrors();
         $this->assertSame([], WorkspaceRules::get(app(DailyChallengeSettings::class)->get())['fixed_rubric']);
+    }
+
+    public function test_manual_draft_queues_ai_from_entered_case_without_publishing(): void
+    {
+        $this->assignCredential('scenario_generate');
+        $seed = ['title'=>'A supplier decision','focus'=>'Procurement','difficulty'=>'Beginner',
+            'situation'=>'A supplier cannot deliver on time. The team must choose a workaround.',
+            'learner_prompt'=>'What should the team do first?','summary'=>'Consider the constraints.'];
+        $data = ['mode'=>'manual','key'=>(string) Str::uuid(),'content'=>$seed];
+        $this->post(self::BASE.'/drafts', $data)->assertSessionHasNoErrors();
+        $this->post(self::BASE.'/drafts', $data)->assertSessionHasNoErrors();
+        $draft = DB::table('ai_editorial_drafts')->where('slot_key','daily-backup:'.$data['key'])->first();
+        $this->assertNotNull($draft);
+        $this->assertFalse((bool) $draft->created_by_ai);
+        $this->assertSame('queued', $draft->status);
+        $payload = json_decode(Crypt::decryptString(DB::table('ai_requests')->find($draft->request_id)->payload_encrypted),true);
+        $this->assertSame($seed,$payload['context']['context']['editorial_brief']['manual_seed']);
+        $this->assertSame('Procurement',$payload['context']['context']['editorial_brief']['primary_topic']);
+        $this->assertDatabaseCount('ai_editorial_drafts',1);
+        $this->assertDatabaseCount('scenarios',0);
     }
 
 }

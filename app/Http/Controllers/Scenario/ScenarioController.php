@@ -92,7 +92,7 @@ class ScenarioController extends Controller
                 ->orWhere(fn ($manual) => $manual->whereNull('daily_slot')
                     ->whereDate('published_at', now()->toDateString())))
             ->where(fn ($open) => $open->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->orderByDesc('published_at')->value('slug');
+            ->orderByDesc('published_at')->orderByDesc('id')->value('slug');
 
         return Inertia::render('scenarios/Index', [
             'scenarios' => $scenarios,
@@ -107,7 +107,7 @@ class ScenarioController extends Controller
         ]);
     }
 
-    public function show(Scenario $scenario, Request $request): Response
+    public function show(Scenario $scenario, Request $request): \Symfony\Component\HttpFoundation\Response
     {
         abort_unless(in_array($scenario->status, ['published', 'closed'], true)
             && $scenario->published_at?->lte(now()), 404);
@@ -146,6 +146,14 @@ class ScenarioController extends Controller
             ->orderByDesc('created_at')
             ->paginate(10);
 
+        // Assessment details are private by default, including eager-loaded replies.
+        // Only the author of a top-level response may receive their own review data.
+        foreach ($responses->getCollection() as $response) {
+            if ($viewerId !== null && (int) $response->user_id === (int) $viewerId) {
+                $response->makeVisible(ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS);
+            }
+        }
+
         $related = Scenario::query()
             ->where('status', 'published')
             ->where('id', '!=', $scenario->id)
@@ -156,7 +164,7 @@ class ScenarioController extends Controller
             'scenario' => $scenario,
             'responses' => $responses,
             'related' => $related,
-        ]);
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     public function destroyResponse(Request $request, Scenario $scenario, ScenarioResponse $response): JsonResponse
@@ -199,8 +207,7 @@ class ScenarioController extends Controller
         $aiFeedback = null;
         $settings = app(DailyChallengeSettings::class)->get();
         $reviewRequested = ! $isReply && (bool) $scenario->daily_slot
-            && $settings->enabled && $settings->auto_review
-            && app(DailyChallengeSettings::class)->isReviewReady();
+            && $settings->auto_review;
 
         $createResponse = function () use ($scenario, $request, $validated, $reviewRequested, $aiScore, $aiFeedback): ScenarioResponse {
             if (isset($validated['parent_id'])) {
@@ -241,7 +248,7 @@ class ScenarioController extends Controller
             try {
                 QueueDailyChallengeReview::dispatch($created->id)->onQueue(config('pm-ai.queue'));
             } catch (Throwable $e) {
-                $created->update(['ai_review_status' => 'failed']);
+                $created->update(['ai_review_status' => 'failed', 'ai_review_error_code' => 'QUEUE_DELIVERY_FAILED']);
                 report(new \RuntimeException('Daily Challenge review queue dispatch failed: '.$e::class));
             }
         }

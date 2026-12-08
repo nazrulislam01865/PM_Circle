@@ -13,6 +13,8 @@ use Throwable;
 /** Feature diagnostics use the production keys and never expose credentials or create user content. */
 final class FeatureConnectionStatus
 {
+    private const REVIEW_UNKNOWN_MESSAGE = 'The previous answer-review test ended without a confirmed provider outcome. You can test again within the AI spending limits; the previous usage hold is tracked separately.';
+
     public const MEMBER_REVIEW_OPERATIONS = ['resume_analyze', 'resume_rewrite', 'interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT];
 
     private function key(string $feature): ?string
@@ -80,6 +82,10 @@ final class FeatureConnectionStatus
             && $base['credential_checked_at'] && (! isset($cached['checked_at']) || (($cached['connected'] ?? false) && \Illuminate\Support\Carbon::parse($base['credential_checked_at'])->gt(\Illuminate\Support\Carbon::parse($cached['checked_at']))))) {
             return [...$base, 'code' => $health, 'message' => 'Latest credential check: '.\App\Domain\AI\Support\AiFailureMessage::describe($health).' Test the saved operation after resolving the issue.'];
         }
+        if ($feature === 'daily-challenge-review' && ($cached['code'] ?? null) === 'PROVIDER_STATUS_UNKNOWN') {
+            // Cached diagnostics from earlier releases must not display the old manual retry requirement.
+            $cached['message'] = self::REVIEW_UNKNOWN_MESSAGE;
+        }
         return [...$base, ...$cached, ...array_intersect_key($base, array_flip(['credential_name', 'credential_health_code', 'credential_checked_at']))];
     }
 
@@ -104,7 +110,10 @@ final class FeatureConnectionStatus
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
             'PROVIDER_RATE_LIMITED', 'POST_CHECK_RATE_LIMITED', 'MODERATION_RATE_LIMITED' => 'Provider rate limit reached. Try again later.',
             'MODERATION_UNAVAILABLE', 'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED' => 'Required moderation is unavailable. Check the selected operation credential and Responses or generation permissions.',
-            'PROVIDER_STATUS_UNKNOWN' => 'Provider status is uncertain. Check AI usage reconciliation before retrying.',
+            'PROVIDER_STATUS_UNKNOWN' => $feature === 'daily-challenge-review'
+                ? self::REVIEW_UNKNOWN_MESSAGE
+                : 'Provider status is uncertain. Check AI usage reconciliation before retrying.',
+            'RECONCILED_NO_DELIVERABLE' => 'The previous request was reconciled. Run a new operation test.',
             'TEST_TIMEOUT' => 'Connection test timed out. Check the AI queue worker.',
             'QUEUE_JOB_FAILED' => 'The AI queue job failed. Check the queue worker and Redis connection.',
             'TEST_PENDING' => 'A diagnostic is already running. Wait for the current test to finish.',
@@ -154,10 +163,19 @@ final class FeatureConnectionStatus
                 $fingerprint = $this->fingerprint($feature, $model);
                 $existing = DB::table('ai_requests')->where('subject_type', 'feature_connection_test')
                     ->where('subject_id', $actorId)->where('feature_code', $code)->where('client_key', $fingerprint)
-                    ->where(fn ($query) => $query->where(fn ($pending) => $pending->whereIn('status', ['queued', 'running'])->where('lease_until', '>', now()))
-                        ->orWhere('status', 'provider_status_unknown'))->latest('id')->first();
+                    ->where(function ($query) use ($feature) {
+                        if ($feature === 'daily-challenge-review') {
+                            // A fresh synthetic diagnostic has its own budget reservation. Do not
+                            // replay an uncertain paid request or release its financial hold.
+                            // Even an expired active job must be recovered by the existing outbox.
+                            $query->whereIn('status', ['queued', 'running']);
+                        } else {
+                            $query->where(fn ($pending) => $pending->whereIn('status', ['queued', 'running'])->where('lease_until', '>', now()))
+                                ->orWhere('status', 'provider_status_unknown');
+                        }
+                    })->latest('id')->first();
                 if ($existing) return $existing->status === 'provider_status_unknown'
-                    ? $this->result($feature, $model, 'PROVIDER_STATUS_UNKNOWN') : $this->pending($feature, $model, $existing->request_uuid);
+                    ? [...$this->result($feature, $model, 'PROVIDER_STATUS_UNKNOWN', \Illuminate\Support\Carbon::parse($existing->updated_at)->toIso8601String()), 'request_id' => $existing->request_uuid] : $this->pending($feature, $model, $existing->request_uuid);
                 $price = DB::table('ai_model_prices')->where('model', $model)->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
                 if (! $price) throw new AiFailure('MODEL_PRICE_MISSING', 503);
                 $prices = ['input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m];
@@ -189,7 +207,7 @@ final class FeatureConnectionStatus
                     $instructions = 'Internal connection diagnostic only. Answer the fictional lesson question briefly in the required answer field. Return Feedback in nextStep, references [1], and an empty suggested_followups array. Do not create learner content.';
                 }
                 $uuid = (string) Str::uuid();
-                $maxOutput = in_array($feature, self::MEMBER_REVIEW_OPERATIONS, true) ? (int) $settings->max_output_tokens : 1024;
+                $maxOutput = $feature === 'daily-challenge-review' ? max(2200, (int) $settings->max_output_tokens) : (in_array($feature, self::MEMBER_REVIEW_OPERATIONS, true) ? (int) $settings->max_output_tokens : 1024);
                 $id = DB::table('ai_requests')->insertGetId([
                     'request_uuid' => $uuid, 'feature_code' => $code, 'subject_type' => 'feature_connection_test',
                     'subject_id' => $actorId, 'client_key' => $fingerprint, 'status' => 'queued', 'model' => $model, 'provider' => 'openai',
@@ -201,7 +219,7 @@ final class FeatureConnectionStatus
                 app(AiBudgetService::class)->reserve($id, $code, $context, $prices, $maxOutput);
                 DB::afterCommit(function () use ($id, $feature): void {
                     try {
-                        ExecuteAiRequest::dispatch($id)->onQueue(config($feature === 'daily-challenge' ? 'pm-ai.editorial_queue' : 'pm-ai.queue'));
+                        ExecuteAiRequest::dispatch($id, $feature === 'daily-challenge-review' ? ExecuteAiRequest::DAILY_REVIEW_TIMEOUT : 65)->onQueue(config($feature === 'daily-challenge' ? 'pm-ai.editorial_queue' : 'pm-ai.queue'));
                     } catch (Throwable) {
                         app(AiExecutionService::class)->fail($id, 'QUEUE_JOB_FAILED');
                     }
@@ -248,9 +266,15 @@ final class FeatureConnectionStatus
         };
         $checkedAt = \Illuminate\Support\Carbon::parse($row->updated_at);
         $result = $this->result($feature, $row->model, $code, $checkedAt->toIso8601String());
+        if ($code === 'PROVIDER_STATUS_UNKNOWN') $result['request_id'] = $row->request_uuid;
         $cache = $this->cacheKey($feature, $row->model);
         $previous = Cache::get($cache);
-        if ($checkedAt->copy()->addMinutes(10)->isFuture() && (! isset($previous['checked_at']) || $checkedAt->gte(\Illuminate\Support\Carbon::parse($previous['checked_at'])))) {
+        // A late poll or financial settlement of an older diagnostic must not replace
+        // the result of a newer test for this saved configuration.
+        $superseded = $feature === 'daily-challenge-review' && DB::table('ai_requests')
+            ->where('subject_type', 'feature_connection_test')->where('feature_code', $row->feature_code)
+            ->where('client_key', $row->client_key)->where('id', '>', $row->id)->exists();
+        if (! $superseded && $checkedAt->copy()->addMinutes(10)->isFuture() && (! isset($previous['checked_at']) || $checkedAt->gte(\Illuminate\Support\Carbon::parse($previous['checked_at'])))) {
             Cache::put($cache, $result, $checkedAt->copy()->addMinutes(10));
         }
         return $result;

@@ -16,7 +16,7 @@ test('paid generation is isolated from ordinary admin and workspace reads', () =
 });
 test('pending editorial approval is discoverable and saves the reviewed content atomically', () => {
     assert.match(page, /status=pending_approval/);
-    assert.match(page, /Save &amp; approve/);
+    assert.match(page, /saveDraft\(true\)}>Save draft/);
     assert.match(controller, /if \(\$status === 'pending_approval'\) \$drafts->whereNotNull/);
     assert.match(controller, /DB::transaction\(function \(\) use \(\$request, \$draft, \$data, \$editorial\)[\s\S]*\$editorial->edit[\s\S]*\$editorial->approve/);
     assert.match(controller, /Assessment criteria must total exactly 10 points/);

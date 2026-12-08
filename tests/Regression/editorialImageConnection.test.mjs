@@ -23,7 +23,9 @@ test('unconfigured image service never queues or claims work and pricing is requ
 test('image key diagnostic calls the image endpoint explicitly and is metered, not a text diagnostic', () => {
     const diagnostic = read('app/Domain/AI/Services/AiCredentialDiagnostic.php');
     assert.match(diagnostic, /\$image = \$slot === EditorialImageConnection::SLOT/);
-    assert.match(diagnostic, /\$image \? \$this->client\(\)->timeout\(90\)->withToken\(\$secret\)->post\(config\('pm-ai.endpoint'\)\.'\/images\/generations'/);
+    assert.match(diagnostic, /EditorialImageConnection::request\(\$model,/);
+    assert.match(diagnostic, /->post\(config\('pm-ai.endpoint'\)\.\$endpoint, \$payload\)/);
+    assert.match(read('app/Domain/AI/Services/EditorialImageConnection.php'), /'\/images\/generations'/);
     assert.match(diagnostic, /'editorial_image_api_key' => \['scenario_generate', app\(EditorialImageConnection::class\)->model\(\)\]/);
     for (const method of ['begin','settle','reject','unknown']) assert.ok(diagnostic.includes(`->${method}(`));
 });

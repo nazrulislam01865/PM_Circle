@@ -74,6 +74,7 @@ final class AiGateway
             ->where('status', 'reversal_review')->exists()) {
             throw new AiFailure('PAYMENT_REVIEW_REQUIRED', 403);
         }
+        if ($featureCode === 'daily_challenge_review') $feature->max_output_tokens = max((int) $feature->max_output_tokens, 2200);
         $message = $input['message'] ?? null;
         if (is_string($message) && mb_strlen($message) > $feature->max_input_chars) {
             throw new AiFailure('MESSAGE_TOO_LONG', 422);
@@ -219,7 +220,7 @@ final class AiGateway
                     'granted_at' => now(),
                 ]);
             }
-            DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId)
+            DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId, $featureCode === 'daily_challenge_review' ? ExecuteAiRequest::DAILY_REVIEW_TIMEOUT : 65)
                 ->onQueue(config('pm-ai.queue')));
             return $this->receipt(DB::table('ai_requests')->where('id', $requestId)->first());
         }, 3);

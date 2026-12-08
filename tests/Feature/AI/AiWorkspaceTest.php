@@ -101,6 +101,46 @@ final class AiWorkspaceTest extends TestCase
         $this->assertSame(3.0, app(AiRuntimeSettings::class)->budget('global_daily_budget_usd'));
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
+    public function test_same_identifier_can_have_independent_text_and_image_capabilities(): void
+    {
+        $this->withoutVite();
+        $this->actingAs($this->administrator());
+        $model = 'gpt-6-luna';
+        $text = ['name'=>'Luna text', 'code'=>$model, 'provider'=>'openai', 'capability'=>'Text generation', 'enabled'=>true, 'availability'=>'Active'];
+        $image = array_replace($text, ['name'=>'Luna image', 'capability'=>'Image generation']);
+        $this->postJson(self::BASE.'/models', $text)->assertOk();
+        $this->postJson(self::BASE.'/models', $image)->assertOk();
+        $this->postJson(self::BASE.'/models', $image)->assertUnprocessable()->assertJsonValidationErrors('code');
+        $this->assertSame(2, DB::table('ai_workspace_models')->where('code', $model)->count());
+        $this->get(self::BASE.'/models')->assertOk()->assertSee('Luna text')->assertSee('Luna image');
+        $this->assertContains($model, app(AiRuntimeSettings::class)->allowedModels());
+        $this->assertContains($model, \App\Domain\AI\Services\EditorialImageConnection::models());
+        $this->postJson(self::BASE.'/models', array_replace($image, ['code'=>'claude-test','provider'=>'anthropic']))->assertUnprocessable();
+        $id = DB::table('ai_workspace_models')->where('code', $model)->where('capability','Image generation')->value('id');
+        $this->putJson(self::BASE.'/models/'.$id, array_replace($image, ['capability'=>'Vision']))->assertUnprocessable();
+        $this->putJson(self::BASE.'/models/'.$id, array_replace($image, ['enabled'=>false, 'availability'=>'Disabled']))->assertOk();
+        $this->assertNotContains($model, \App\Domain\AI\Services\EditorialImageConnection::models());
+        $this->assertContains($model, app(AiRuntimeSettings::class)->allowedModels());
+    }
+
+    public function test_image_tool_usage_is_charged_separately_from_mainline_model_usage(): void
+    {
+        $price = ['input'=>2, 'cached'=>1, 'output'=>10, 'image_tool_price'=>['input'=>5,'cached'=>1.25,'output'=>30]];
+        $id = DB::table('ai_requests')->insertGetId([
+            'request_uuid'=>(string) \Illuminate\Support\Str::uuid(), 'feature_code'=>'scenario_generate', 'status'=>'running',
+            'model'=>'gpt-6-luna', 'payload_encrypted'=>Crypt::encryptString('{}'), 'model_price_snapshot'=>json_encode($price),
+            'created_at'=>now(), 'updated_at'=>now(),
+        ]);
+        app(\App\Domain\AI\Services\AiDirectUsage::class)->settle($id, 100, 20, 10, null, [
+            'input_tokens'=>200, 'output_tokens'=>1000, 'input_tokens_details'=>['text_tokens'=>200,'image_tokens'=>0],
+        ]);
+        $row = DB::table('ai_requests')->where('id',$id)->first();
+        $this->assertSame('completed', $row->status);
+        $this->assertSame(300, (int) $row->input_tokens);
+        $this->assertSame(1020, (int) $row->output_tokens);
+        $this->assertEqualsWithDelta(0.03139, (float) $row->cost_usd, 0.000000001);
+    }
+
     public function test_provider_registry_profiles_are_persisted_and_cannot_disable_active_routes(): void
     {
         $this->withoutVite();

@@ -31,7 +31,7 @@ Artisan::command('ai:recover', function (): void {
                 'dispatch_count' => $row->dispatch_count + 1, 'updated_at' => now(),
             ]);
         if ($claimed) {
-            \App\Domain\AI\Jobs\ExecuteAiRequest::dispatch($row->id, $row->feature_code === 'scenario_generate' ? 80 : 65)
+            \App\Domain\AI\Jobs\ExecuteAiRequest::dispatch($row->id, match ($row->feature_code) { 'scenario_generate' => 80, 'daily_challenge_review' => \App\Domain\AI\Jobs\ExecuteAiRequest::DAILY_REVIEW_TIMEOUT, default => 65 })
                 ->onQueue(in_array($row->feature_code, ['scenario_generate', 'trend_draft'], true)
                     ? config('pm-ai.editorial_queue') : config('pm-ai.queue'));
         }

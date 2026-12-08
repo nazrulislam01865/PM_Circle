@@ -12,6 +12,8 @@ final class ExecuteAiRequest implements ShouldQueue
     use Queueable;
 
     public int $tries = 1; // Ambiguous provider timeouts must never cause blind retries.
+    public const DAILY_REVIEW_TIMEOUT = 80;
+
     public int $timeout = 65;
 
     public function __construct(public readonly int $requestId, int $timeout = 65)

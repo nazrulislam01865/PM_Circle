@@ -35,7 +35,7 @@ test('batch is bounded, idempotent, isolated and uses the saved topic pool once'
     assert.match(controller,/daily-test:/);
     assert.match(editorial,/str_starts_with\(\$draft->slot_key, 'daily-test:'\)/);
     assert.match(history,/where\('slot_key', 'not like', 'daily-test:%'\)/);
-    assert.match(page,/Number of test challenges/);
-    assert.match(page,/onTest\(Number\(testCount\)\)/);
-    assert.match(page,/\['test','Test drafts'\]/);
+    assert.doesNotMatch(page,/Number of test challenges/);
+    assert.doesNotMatch(page,/onTest\(Number\(testCount\)\)/);
+    assert.doesNotMatch(page,/\['test','Test drafts'\]/);
 });

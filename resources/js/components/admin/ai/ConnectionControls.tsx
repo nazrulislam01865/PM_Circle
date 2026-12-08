@@ -5,12 +5,12 @@ import { AdminChoice } from '@/components/admin/AdminChoice';
 import type { ReactNode } from 'react';
 
 export type ConnectionDisplay = {
-    configured?: boolean; code?: string | null; credential_health_code?: string | null; credential_checked_at?: string | null; label?: string; credential_name?: string | null; routing_target?: string; model: string | null; connected: boolean; checked_at: string | null;
+    configured?: boolean; operation?: string; code?: string | null; credential_health_code?: string | null; credential_checked_at?: string | null; label?: string; credential_name?: string | null; routing_target?: string; model: string | null; connected: boolean; checked_at: string | null;
     message: string; pending?: boolean; verification?: 'generation' | 'moderation' | 'model' | 'responses';
 };
 export function ConnectionStatus({ connection }: { connection: ConnectionDisplay }) {
     const text = connection.pending ? 'Testing…' : connection.connected
-        ? (connection.verification === 'model' ? 'Model access verified' : 'Connected') : connection.code === 'PROVIDER_NOT_CONFIGURED' ? 'Not assigned' : connection.code === 'NOT_TESTED' ? 'Assigned · Test required' : connection.code === 'FEATURE_DISABLED' ? 'Disabled' : 'Disconnected';
+        ? (connection.verification === 'model' ? 'Model access verified' : 'Connected') : connection.code === 'PROVIDER_NOT_CONFIGURED' ? 'Not assigned' : connection.code === 'NOT_TESTED' ? 'Assigned · Test required' : connection.code === 'FEATURE_DISABLED' ? 'Disabled' : connection.code === 'PROVIDER_STATUS_UNKNOWN' ? (connection.operation === 'daily_challenge_review' ? 'Test incomplete · Retry available' : 'Needs reconciliation') : 'Disconnected';
     return <span className={`pm-career-settings-status ${connection.pending || connection.code === 'NOT_TESTED' ? '' : connection.connected ? 'is-configured' : 'is-disconnected'}`}><i aria-hidden="true"/>{text}</span>;
 }
 function CredentialHealth({ connection }: { connection: ConnectionDisplay }) {

@@ -16,7 +16,7 @@ test('terminal failure alerts are admin scoped and deduplicated',()=>{
 });
 test('central image model and key are tested before persistence and deletion protects assignments',()=>{
  const c=read('app/Http/Controllers/Admin/AI/AiWorkspaceController.php');
- assert.ok(c.indexOf('$credentials->probe(EditorialImageConnection::SLOT')<c.indexOf("->update(['credential_id'=>$key->id,'model'=>$data['model']])"));
+ assert.ok(c.indexOf('$credentials->probe(EditorialImageConnection::SLOT')<c.indexOf("->update(['credential_id'=>$key->id,'model'=>$data['model'],'image_size'=>$data['size']])"));
  assert.match(c,/EditorialImageConnection::options\(\)/);
  const d=read('app/Domain/AI/Services/AiWorkspaceCredentials.php');
  assert.match(d,/Reassign this credential before deleting it/); assert.match(d,/unresolved AI requests/);

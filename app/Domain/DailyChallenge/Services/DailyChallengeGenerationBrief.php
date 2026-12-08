@@ -21,6 +21,23 @@ final class DailyChallengeGenerationBrief
         return $this->build($date, null, true, $count);
     }
 
+    /** Manual content is the case seed, not an automatic topic-rotation request. */
+    public function forManual(array $seed): array
+    {
+        $rules = WorkspaceRules::get(app(DailyChallengeSettings::class)->get());
+        return [
+            'manual_seed' => $seed,
+            'admin_exact_title' => filled($seed['title'] ?? null) ? trim($seed['title']) : null,
+            'primary_topic' => trim($seed['focus']),
+            'difficulty' => $seed['difficulty'],
+            'keywords' => [], 'excluded_keywords' => [],
+            'enforce_approved_tags' => true,
+            'timeout_seconds' => (int) $rules['timeout'],
+            'corrective_retry_limit' => min(5, max(0, (int) $rules['retries'])),
+            'workspace_template' => array_intersect_key($rules, array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria','fixed_rubric'])),
+        ];
+    }
+
     private function build(string $date, ?string $exactTitle, bool $test, int $count, ?int $except = null): array
     {
         $settings = app(DailyChallengeSettings::class)->get();

@@ -38,6 +38,7 @@ final class CheckDailyChallengeAi extends Command
         $this->line('Editorial enabled: '.(config('pm-ai.editorial_enabled') ? 'yes' : 'no'));
         $this->line('Generation credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('scenario_generate', 'daily_challenge_api_key') ? 'yes' : 'no'));
         $this->line('Daily Challenge credential configured: '.(filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret()) ? 'yes' : 'no'));
+        $this->line('Review credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('daily_challenge_review', 'daily_challenge_api_key') ? 'yes' : 'no'));
         $this->line('Publication (Asia/Dhaka): '.$settings->publish_time);
         $this->line('Auto-publish: '.($settings->auto_publish ? 'yes' : 'no'));
         $this->line('Auto-review: '.($settings->auto_review ? 'yes' : 'no'));
@@ -53,6 +54,8 @@ final class CheckDailyChallengeAi extends Command
         }
         $this->line('Unscored failed member responses: '.DB::table('scenario_responses')->whereNull('deleted_at')
             ->where('ai_review_status', 'failed')->whereNull('ai_score')->count());
+
+        $this->line('Never queued, unscored daily answers: '.DB::table('scenario_responses as r')->join('scenarios as s','s.id','=','r.scenario_id')->whereNotNull('s.daily_slot')->whereNull('r.parent_id')->whereNull('r.deleted_at')->whereNull('r.ai_review_status')->whereNull('r.ai_score')->count());
 
         if (! $this->option('probe')) {
             $this->comment('Use --probe to test the Daily Challenge credential against the Moderations API.');

@@ -114,4 +114,26 @@ final class DailyChallengeReleaseScheduleTest extends TestCase
         $this->get($history.'&run_status=invalid')->assertNotFound();
     }
 
+    public function test_direct_release_allows_multiple_same_day_challenges_and_never_replays_one_draft(): void
+    {
+        DB::table('daily_challenge_settings')->where('id',1)->update(['enabled'=>false,'frequency'=>'weekly','workspace_rules'=>json_encode(['cover_enabled'=>true,'cooldown'=>7,'keywords'=>'Hybrid'])]);
+        config()->set('pm-ai.enabled', false);
+        $first = $this->draft();
+        $second = $this->draft();
+        $pending = $this->draft('Team leadership','pending_review');
+        DB::table('ai_editorial_drafts')->where('id',$second)->update(['created_by_ai'=>false]);
+        $this->post(self::BASE.'/drafts/'.$pending.'/release')->assertSessionHasErrors('action');
+        foreach ([$first,$second] as $id) {
+            $this->post(self::BASE.'/drafts/'.$id.'/release')->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
+        }
+        $this->assertSame(2, DB::table('scenarios')->where('daily_slot','2026-12-08')->where('status','published')->count());
+        $this->assertDatabaseHas('scenarios',['daily_slot'=>'2026-12-08','ai_generated'=>false]);
+        $this->assertDatabaseCount('scenario_rubric_versions',2);
+        $this->assertDatabaseCount('ai_requests',0);
+        $this->post(self::BASE.'/drafts/'.$first.'/release')->assertSessionHasErrors('action');
+        $this->assertDatabaseCount('scenarios',2);
+        $this->get(self::BASE.'?list=published')->assertInertia(fn (Assert $page) => $page->has('published.data',2));
+    }
+
 }

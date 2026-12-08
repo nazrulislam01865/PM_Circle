@@ -22,7 +22,7 @@ final class WorkspaceRules
             'takeaway' => 'Summarize the lesson in one or two sentences.',
             'facts' => 'Provide two to four useful facts, one per line.',
             'tag_instruction' => 'Choose two to four approved tags that fit the scenario.',
-            'criteria' => 'Provide two to four criteria for reviewing a member’s answer. Total 10 points.',
+            'criteria' => 'Provide 3 to 5 scenario-specific criteria totaling exactly 10 points. Define full, partial and no credit; accept defensible approaches and concise reasoning, adapt to difficulty, and give constructive feedback.',
             'fixed_rubric' => [],
             'timeout' => (int) config('pm-ai.timeout_seconds'), 'retries' => 2, 'fallback' => 'hold', 'notify' => 'Editorial team',
         ];
@@ -76,7 +76,7 @@ final class WorkspaceRules
         }));
     }
 
-    /** Bounded by the existing unique daily slot and its configured cooldown. */
+    /** Bounded by the indexed daily date and its configured cooldown. */
     public static function recentScenarios(string $date, int $cooldown, bool $includeContent = false): \Illuminate\Support\Collection
     {
         return DB::table('scenarios')->whereNotNull('daily_slot')

@@ -24,7 +24,11 @@ final class RecoverDailyChallengeReview extends Command
 
     private const RETRYABLE_ERRORS = [
         'MODERATION_UNAVAILABLE', 'PROVIDER_UNAVAILABLE',
-        'QUEUE_DELIVERY_FAILED', 'QUEUE_JOB_FAILED', 'AI_PROCESSING_FAILED',
+        'QUEUE_DELIVERY_FAILED', 'QUEUE_JOB_FAILED', 'AI_PROCESSING_FAILED', 'RECONCILED_NO_DELIVERABLE',
+        'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED', 'PROVIDER_MODEL_NOT_FOUND', 'PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED',
+        'MODEL_NOT_ALLOWLISTED', 'MODEL_PRICE_NOT_APPROVED', 'PROVIDER_NOT_CONFIGURED', 'FEATURE_DISABLED',
+        'FEATURE_DAILY_LIMIT_REACHED', 'PROVIDER_REJECTED', 'PROVIDER_INVALID_REQUEST', 'INVALID_AI_RESPONSE', 'INCOMPLETE_AI_RESPONSE', 'RUBRIC_MISSING', 'RUBRIC_NOT_APPROVED', 'INVALID_RUBRIC',
+        'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED', 'BUDGET_NOT_CONFIGURED', 'FEATURE_AI_BUDGET_REACHED', 'DAILY_AI_BUDGET_REACHED', 'MONTHLY_AI_BUDGET_REACHED',
     ];
 
     public function handle(AiAdminAccess $access, DailyChallengeModerationProbe $probe,
@@ -62,7 +66,7 @@ final class RecoverDailyChallengeReview extends Command
         }
         $access->authorize($actor, 'ai.manage_editorial');
         $policy = $settings->get();
-        if (! $policy->enabled || ! $policy->auto_review || ! $settings->isReviewReady()) {
+        if (! $policy->auto_review || ! $settings->isReviewReady()) {
             $this->error('Automatic Daily Challenge reviews are not enabled or ready.');
             return self::FAILURE;
         }
@@ -81,11 +85,11 @@ final class RecoverDailyChallengeReview extends Command
                     throw new \RuntimeException('REVIEW_CHANGED_OR_INELIGIBLE');
                 }
                 DB::table('scenario_responses')->where('id', $id)->update([
-                    'ai_review_status' => 'queued', 'updated_at' => now(),
+                    'ai_review_status' => 'queued', 'ai_review_error_code' => null, 'updated_at' => now(),
                 ]);
                 $access->audit($actor->id, 'daily_challenge.review.recover',
                     'scenario_responses', $id,
-                    ['ai_review_status' => 'failed'], ['ai_review_status' => 'queued'], $reason);
+                    ['ai_review_status' => $response->ai_review_status], ['ai_review_status' => 'queued'], $reason);
             }, 3);
         } catch (Throwable) {
             // A concurrent authorized operation may already have queued the response.
@@ -119,9 +123,9 @@ final class RecoverDailyChallengeReview extends Command
 
     private function validateResponse(?object $response): ?string
     {
-        if (! $response || $response->ai_review_status !== 'failed'
+        if (! $response || ! in_array($response->ai_review_status, ['failed', null], true)
             || $response->ai_score !== null || $response->parent_id !== null) {
-            return 'The response is not a failed, unscored top-level answer.';
+            return 'The response is not a failed or never queued, unscored top-level answer.';
         }
         $scenario = DB::table('scenarios')->where('id', $response->scenario_id)
             ->whereNotNull('daily_slot')

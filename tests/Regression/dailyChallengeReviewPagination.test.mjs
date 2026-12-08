@@ -16,13 +16,14 @@ test('challenge lists use server numbered pagination and the shared pagination c
 test('review shell keeps approval in a separate fixed footer and opens after state renders', () => {
     assert.match(page, /useEffect\(\(\)=>\{if\(dialogOpen&&dialog.current&&!dialog.current.open\)/);
     assert.match(page, /pm-dc-dialog-body.*ref=\{dialogBody\}/);
-    assert.match(page, /<\/div>\{selected&&\['pending_review','scheduled','approved'\].*pm-dc-dialog-footer/);
+    assert.match(page, /<\/div>\{manualOpen&&.*\{selected&&\['pending_review','scheduled','approved'\].*pm-dc-dialog-footer/);
     assert.match(css, /\.pm-dc-main > \.pm-dc-editor\[open\] \{display:flex;flex-direction:column/);
     assert.match(css, /\.pm-dc-editor > \.pm-dc-dialog-body \{[^}]*overflow:auto/);
     assert.match(css, /\.pm-dc-heading-actions \{display:flex;align-items:flex-end/);
 });
 test('test approval stays private until an explicit, validated release', () => {
-    assert.match(page, /Approve test draft/);
+    assert.match(page, /saveDraft\(true\)}>Save draft/);
+    assert.match(page, /\/release`\)}>Release/);
     assert.match(controller, /allowPrivateTestReview: true/);
     assert.match(editorial, /bool \$allowPrivateTestReview = false/);
     assert.match(editorial, /str_starts_with\(\$draft->slot_key, 'daily-test:'\) && ! \$allowPrivateTestReview/);

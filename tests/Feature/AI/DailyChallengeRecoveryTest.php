@@ -261,6 +261,53 @@ final class DailyChallengeRecoveryTest extends TestCase
         return [$responseId, $requestId];
     }
 
+    public function test_review_readiness_is_independent_of_editorial_generation(): void
+    {
+        config()->set('pm-ai.editorial_enabled', false);
+        $policy = app(DailyChallengeSettings::class);
+        $this->assertFalse($policy->isReady());
+        $this->assertTrue($policy->isReviewReady());
+    }
+
+    public function test_disabled_review_records_safe_failure_without_deleting_response(): void
+    {
+        [$responseId, $original] = $this->failedMemberReview();
+        DB::table('scenario_responses')->where('id', $responseId)->update(['ai_review_status' => 'queued']);
+        DB::table('daily_challenge_settings')->where('id', 1)->update(['auto_review' => false]);
+        (new QueueDailyChallengeReview($responseId))->handle(app(AiGateway::class), app(DailyChallengeSettings::class));
+        $this->assertDatabaseHas('scenario_responses', ['id' => $responseId, 'ai_review_status' => 'failed',
+            'ai_review_error_code' => 'FEATURE_DISABLED', 'ai_score' => null, 'deleted_at' => null]);
+        $this->assertSame(1, DB::table('ai_requests')->where('feature_code', 'daily_challenge_review')->where('subject_id', $responseId)->count());
+    }
+
+    public function test_safe_irrelevant_answer_can_receive_a_real_zero_score(): void
+    {
+        [$responseId, $original] = $this->failedMemberReview();
+        config()->set('pm-ai.editorial_enabled', false);
+        DB::table('scenario_responses')->where('id', $responseId)->update(['body' => 'sfdsfd', 'ai_review_status' => 'queued']);
+        (new QueueDailyChallengeReview($responseId))->handle(app(AiGateway::class), app(DailyChallengeSettings::class));
+        $request = DB::table('ai_requests')->where('feature_code', 'daily_challenge_review')->where('subject_id', $responseId)->latest('id')->first();
+        $this->assertNotEquals($original, $request->id);
+        $this->assertSame('queued', $request->status);
+        Http::fake(function ($http) {
+            $safety = isset($http['text']['format']['schema']['properties']['allowed']);
+            $result = $safety ? ['allowed' => true] : [
+                'criteria' => [['key' => 'risk', 'points' => 0, 'evidence' => 'No risk identified.'],
+                    ['key' => 'action', 'points' => 0, 'evidence' => 'No action proposed.']],
+                'strengths' => [], 'gaps' => ['No relevant reasoning demonstrated.'],
+                'next_actions' => ['Identify the project risk and propose a next step.'],
+                'disclaimer' => 'AI educational feedback; not an official certification assessment.',
+            ];
+            return Http::response(['id' => 'resp_review_synthetic', 'status' => 'completed',
+                'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($result)]]]],
+                'usage' => ['input_tokens' => 100, 'output_tokens' => 100]]);
+        });
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($request->id);
+        $this->assertDatabaseHas('scenario_responses', ['id' => $responseId, 'ai_review_status' => 'completed', 'ai_score' => 0, 'ai_review_error_code' => null]);
+        $this->assertDatabaseHas('scenario_ai_reviews', ['response_id' => $responseId, 'total_score' => 0]);
+        Http::assertSentCount(3);
+    }
+
     public function test_failed_member_review_uses_a_new_deduplicated_request_after_audited_recovery(): void
     {
         [$responseId, $original] = $this->failedMemberReview();

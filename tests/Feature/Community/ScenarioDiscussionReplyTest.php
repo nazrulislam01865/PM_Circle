@@ -109,4 +109,57 @@ final class ScenarioDiscussionReplyTest extends TestCase
             'parent_id' => $parent->id, 'body' => 'Too late',
         ])->assertNotFound();
     }
+
+    public function test_assessment_data_is_visible_only_to_the_top_level_answer_author(): void
+    {
+        $this->withoutVite();
+        $author = $this->member();
+        $other = $this->member();
+        $scenario = $this->scenario();
+        $scenario->update(['daily_slot' => now('Asia/Dhaka')->toDateString()]);
+        $answer = $scenario->responses()->create([
+            'user_id' => $author->id, 'body' => 'Public answer A', 'ai_score' => 0,
+            'ai_feedback' => ['strengths' => ['private feedback A']], 'ai_review_status' => 'completed',
+        ]);
+        $pending = $scenario->responses()->create([
+            'user_id' => $other->id, 'body' => 'Public answer B', 'ai_review_status' => 'queued',
+        ]);
+        $pending->forceFill(['created_at' => now()->subMinute()])->save();
+        $scenario->responses()->create([
+            'user_id' => $other->id, 'parent_id' => $answer->id, 'body' => 'Public reply',
+            'ai_score' => 7, 'ai_feedback' => ['strengths' => ['private legacy reply feedback']],
+        ]);
+        $url = '/scenarios/'.$scenario->slug;
+        $private = ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS;
+        foreach ($private as $field) {
+            $this->assertArrayNotHasKey($field, $answer->fresh()->toArray());
+        }
+        $this->get($url)->assertOk()->assertInertia(function ($page) use ($private) {
+            $page->where('responses.data.0.body', 'Public answer A')->where('responses.data.1.body', 'Public answer B');
+            foreach ($private as $field) {
+                $page->missing('responses.data.0.'.$field)->missing('responses.data.1.'.$field)
+                    ->missing('responses.data.0.replies.0.'.$field);
+            }
+        });
+        foreach ([$url, '/dashboard/daily-challenge/'.$scenario->slug] as $route) {
+            $result = $this->actingAs($author)->get($route)->assertOk();
+            $this->assertStringContainsString('no-store', $result->headers->get('Cache-Control'));
+            $result->assertInertia(function ($page) use ($private) {
+                $page->where('responses.data.0.ai_score', 0)
+                    ->where('responses.data.0.ai_feedback.strengths.0', 'private feedback A')
+                    ->where('responses.data.0.ai_review_status', 'completed');
+                foreach ($private as $field) {
+                    $page->missing('responses.data.1.'.$field)->missing('responses.data.0.replies.0.'.$field);
+                }
+            });
+            $this->actingAs($other)->get($route)->assertOk()->assertInertia(function ($page) use ($private) {
+                $page->where('responses.data.1.ai_review_status', 'queued');
+                foreach ($private as $field) {
+                    $page->missing('responses.data.0.'.$field)->missing('responses.data.0.replies.0.'.$field);
+                }
+            });
+        }
+        $this->assertDatabaseHas('scenario_responses', ['id' => $answer->id, 'ai_score' => 0]);
+    }
+
 }

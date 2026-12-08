@@ -20,7 +20,7 @@ final class DailyChallengeSettings
 
     public function isReviewReady(): bool
     {
-        return (bool) config('pm-ai.enabled') && (bool) config('pm-ai.editorial_enabled')
+        return (bool) config('pm-ai.enabled')
             && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('daily_challenge_review', 'daily_challenge_api_key');
     }
 

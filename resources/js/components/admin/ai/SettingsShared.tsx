@@ -36,10 +36,10 @@ export function Actions({ children, form, processing, disabled }: { children?: R
 export function Notices({ saved, errors }: { saved: boolean; errors: object }) {
     return <>{saved && <p role="status" className="pm-admin-notice pm-admin-notice-success">Settings saved successfully.</p>}{Object.keys(errors).length > 0 && <div role="alert" className="pm-admin-notice pm-admin-notice-error">{Object.values(errors).join(' · ')}</div>}</>;
 }
-export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, children }: { feature: 'daily-challenge' | 'pmp' | 'lesson_ai_assistant'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
+export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, dailyOperation, children }: { dailyOperation?: 'scenario_generate' | 'daily_challenge_review'; feature: 'daily-challenge' | 'pmp' | 'lesson_ai_assistant'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
     const [open, setOpen] = useState(false);
     const [routingBusy, setRoutingBusy] = useState(false);
-    const operations = feature === 'daily-challenge' ? [{ value: 'scenario_generate', label: 'Daily Challenge generation' }, { value: 'daily_challenge_review', label: 'Daily Challenge review' }] : feature === 'lesson_ai_assistant' ? [{ value: 'lesson_ai_assistant', label: 'Course AI Assistant' }] : [{ value: 'pmp_explain', label: 'Question explanation' }, { value: 'pmp_followup', label: 'Follow-up tutoring' }];
+    const operations = feature === 'daily-challenge' ? [{ value: 'scenario_generate', label: 'Daily Challenge generation' }, { value: 'daily_challenge_review', label: 'Daily Challenge review' }].filter(item => !dailyOperation || item.value === dailyOperation) : feature === 'lesson_ai_assistant' ? [{ value: 'lesson_ai_assistant', label: 'Course AI Assistant' }] : [{ value: 'pmp_explain', label: 'Question explanation' }, { value: 'pmp_followup', label: 'Follow-up tutoring' }];
     const [tested, setTested] = useState<Connection | null>(null);
     const [activeOperation, setActiveOperation] = useState(operations[0].value);
     const [operationConnection, setOperationConnection] = useState<Connection | null>(null);
@@ -51,8 +51,17 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
     const secondary = review || followup;
     const diagnostic = review ? 'daily-challenge-review' : followup ? 'pmp-followup' : feature;
     const onOperationState = useCallback((code: string, saved: Connection | null | undefined, canTest: boolean) => {
-        setActiveOperation(code); setOperationConnection(saved ?? null); setOperationReady(canTest); setReviewTested(null); setTested(null);
-    }, []);
+        setActiveOperation(code); setOperationConnection(saved ?? null); setOperationReady(canTest);
+        if (dailyOperation === 'daily_challenge_review') {
+            // A picker busy-state change must not erase a just-completed diagnostic.
+            setReviewTested(previous => {
+                if (!previous || !saved || previous.model !== saved.model) return null;
+                if (previous.pending) return previous;
+                if (saved.checked_at && previous.checked_at && Date.parse(saved.checked_at) > Date.parse(previous.checked_at)) return null;
+                return previous;
+            });
+        } else { setReviewTested(null); setTested(null); }
+    }, [dailyOperation]);
     const { busy, retrySeconds, begin, finish, rateLimited } = useDiagnosticTest();
     const [error, setError] = useState('');
     const localRef = useRef<HTMLDialogElement>(null);
@@ -88,9 +97,9 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
     }
     const hint = 'Test runs a small, budgeted generation request using the saved primary model and its existing moderation policy. It does not create a challenge, exam attempt or member credit charge.';
     const manage = () => { setActiveOperation(operations[0].value); setOperationReady(false); setOperationConnection(null); setReviewTested(null); setOpen(true); dialog.current?.showModal(); };
-    if (inline) return <Panel title="Provider connection" action={<ConnectionStatus connection={dialogStatus}/>}>
+    if (inline) return <Panel title={dailyOperation==='daily_challenge_review'?'Daily Challenge answer review AI':dailyOperation==='scenario_generate'?'Challenge generation AI':'Provider connection'} action={<ConnectionStatus connection={dialogStatus}/>}>
         <div className="pm-dc-form"><small className="pm-admin-hint" role="status">{dialogStatus.message}</small>
-        <WorkspaceConnectionPicker inline operations={operations} onOperationState={onOperationState} portalContainer={null} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); setReviewTested(null); }} onSaved={() => { setTested(null); setReviewTested(null); setError(''); }} operationTestAction={<button type="button" className="pm-admin-button" disabled={busy || routingBusy || retrySeconds > 0 || !operationReady || !dialogStatus.configured} onClick={test}>{busy ? 'Testing…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : review ? 'Test answer review' : 'Test connection'}</button>}/>
+        <WorkspaceConnectionPicker inline idPrefix={dailyOperation??"connection"} operations={operations} onOperationState={onOperationState} portalContainer={null} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); setReviewTested(null); }} onSaved={() => { setTested(null); setReviewTested(null); setError(''); }} operationTestAction={<button type="button" className="pm-admin-button" disabled={busy || routingBusy || retrySeconds > 0 || !operationReady || !dialogStatus.configured} onClick={test}>{busy ? 'Testing…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : review ? 'Test answer review' : 'Test connection'}</button>}/>
         {error && <p className="pm-admin-error" role="alert">{error}</p>}
         {retrySeconds > 0 && <p className="pm-admin-hint" role="status">Connection test limit reached. Retry in {retrySeconds}s.</p>}
         </div>{children}

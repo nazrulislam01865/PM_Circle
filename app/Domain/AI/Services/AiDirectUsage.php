@@ -15,6 +15,7 @@ final class AiDirectUsage
     public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct'): int
     {
         return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType): int {
+            if (! empty($price['provider_managed_image_tool'])) $price['estimated_image_cost_usd'] = $estimate;
             $id = DB::table('ai_requests')->insertGetId([
                 'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature, 'subject_type' => $subjectType,
                 'status' => 'running', 'provider' => $provider, 'model' => $model, 'payload_encrypted' => Crypt::encryptString('{}'),
@@ -30,20 +31,48 @@ final class AiDirectUsage
         }, 3);
     }
 
-    public function settle(int $id, mixed $input, mixed $output, mixed $cached = 0, ?string $errorCode = null): void
+    public function settle(int $id, mixed $input, mixed $output, mixed $cached = 0, ?string $errorCode = null, ?array $toolUsage = null): void
     {
         if (! is_numeric($input) || ! is_numeric($output) || ! is_numeric($cached) || $input < 0 || $output < 0 || $cached < 0 || $cached > $input) {
             $this->unknown($id);
             throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
         }
-        DB::transaction(function () use ($id, $input, $output, $cached, $errorCode): void {
+        DB::transaction(function () use ($id, $input, $output, $cached, $errorCode, $toolUsage): void {
             $row = DB::table('ai_requests')->where('id', $id)->lockForUpdate()->first();
             if (! $row || $row->status !== 'running') return;
             $price = json_decode($row->model_price_snapshot, true, 512, JSON_THROW_ON_ERROR);
-            $cost = number_format((($input - $cached) * (float) $price['input'] + $cached * (float) $price['cached'] + $output * (float) $price['output']) / 1000000, 9, '.', '');
+            $amount = ($input - $cached) * (float) $price['input'] + $cached * (float) $price['cached'] + $output * (float) $price['output'];
+            if (isset($price['image_tool_price'])) {
+                // A text-only cover request must report separate tool usage. Never settle using only the mainline price.
+                $toolInput = $toolUsage['input_tokens'] ?? null;
+                $toolOutput = $toolUsage['output_tokens'] ?? null;
+                $textInput = $toolUsage['input_tokens_details']['text_tokens'] ?? null;
+                $imageInput = $toolUsage['input_tokens_details']['image_tokens'] ?? null;
+                if (! is_int($toolInput) || ! is_int($toolOutput) || $toolInput < 0 || $toolOutput <= 0 || $textInput !== $toolInput || $imageInput !== 0) {
+                    throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+                }
+                $toolPrice = $price['image_tool_price'];
+                // No discount is assumed when the provider does not report cached tool tokens.
+                $amount += $toolInput * (float) $toolPrice['input'] + $toolOutput * (float) $toolPrice['output'];
+                $input += $toolInput;
+                $output += $toolOutput;
+            }
+            if (! empty($price['provider_managed_image_tool'])) {
+                // The provider selects its own renderer. Use the reserved image allowance as
+                // an explicitly estimated cost, rather than silently recording text-only cost.
+                $toolInput = $toolUsage['input_tokens'] ?? null;
+                $toolOutput = $toolUsage['output_tokens'] ?? null;
+                if (is_int($toolInput) && $toolInput >= 0) $input += $toolInput;
+                if (is_int($toolOutput) && $toolOutput >= 0) $output += $toolOutput;
+                $hold = $price['estimated_image_cost_usd'] ?? null;
+                if ($hold === null) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+                $amount = max($amount, (float) $hold * 1000000);
+                $price['cost_estimated'] = true;
+            }
+            $cost = number_format($amount / 1000000, 9, '.', '');
             $this->budget->finish($id, $cost);
             if ($row->credential_ref && $row->subject_type !== 'workspace_credential_test') DB::afterCommit(fn () => app(AiCredentialHealth::class)->success($row->credential_ref));
-            DB::table('ai_requests')->where('id', $id)->update(['status' => $errorCode === null ? 'completed' : 'failed', 'error_code' => $errorCode, 'input_tokens' => (int) $input, 'cached_tokens' => (int) $cached, 'output_tokens' => (int) $output, 'cost_usd' => $cost, 'completed_at' => now(), 'lease_until' => null, 'updated_at' => now()]);
+            DB::table('ai_requests')->where('id', $id)->update(['model_price_snapshot'=>json_encode($price, JSON_THROW_ON_ERROR), 'status' => $errorCode === null ? 'completed' : 'failed', 'error_code' => $errorCode, 'input_tokens' => (int) $input, 'cached_tokens' => (int) $cached, 'output_tokens' => (int) $output, 'cost_usd' => $cost, 'completed_at' => now(), 'lease_until' => null, 'updated_at' => now()]);
         }, 3);
     }
 

@@ -352,3 +352,25 @@
 .pm-scenario-discussion .pm-community-responses-header {margin:0 0 var(--s2);}
 .pm-scenario-discussion .pm-response-card {border:0;border-top:1px solid var(--border);border-radius:0;box-shadow:none;padding:var(--s3) 0;margin:0;background:transparent;}
 .pm-scenario-discussion .pm-scenario-responses-empty {text-align:start;}
+
+/* Reuse the shared exam/lesson AI typing indicator without a second chat panel. */
+.pm-scenario-discussion .pm-ai-review-pending {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3);
+    min-width: 0; margin: var(--s2) 0 var(--s3);
+}
+.pm-scenario-discussion .pm-ai-review-pending > p {
+    flex: 1 1 12rem; min-width: 0; margin: 0;
+    font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui); color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+/* Guest response notice and actions need separate vertical breathing room. */
+.pm-scenario-discussion .pm-scenario-guest-prompt {display:grid;gap:var(--s3);min-width:0;}
+.pm-scenario-discussion .pm-scenario-guest-prompt .pm-submit-lock-notice {margin:0;align-items:flex-start;}
+.pm-scenario-discussion .pm-scenario-guest-prompt .pm-submit-lock-notice svg {flex-shrink:0;margin-top:0.15em;}
+.pm-scenario-discussion .pm-scenario-guest-actions {display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;}
+.pm-scenario-discussion .pm-scenario-submit-card:has(.pm-scenario-guest-prompt) {margin-bottom:var(--s4);}
+@media(max-width:30rem) {
+    .pm-scenario-discussion .pm-scenario-guest-actions {align-items:stretch;flex-direction:column;}
+    .pm-scenario-discussion .pm-scenario-guest-actions > .pm-button {width:100%;justify-content:center;}
+}

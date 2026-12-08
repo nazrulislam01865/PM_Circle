@@ -23,7 +23,7 @@ export function GuidedConnectionFields({options, profiles, models, providerId, n
     const adapter = providers.find(p => String(p.id) === providerId)?.adapter;
     const available = compatibleModules(options, adapter);
     const disabled = busy || !!plan;
-    const modelOptions = models.filter(m => m.provider === adapter && m.enabled && ['Text generation', 'Vision'].includes(m.capability) && /^(?:gpt-|o[1-9]|gemini-)/.test(m.code) && (!selected.includes('daily') || m.daily_challenge_compatible));
+    const modelOptions = models.filter(m => m.provider === adapter && m.enabled && ['Text generation', 'Vision'].includes(m.capability) && /^(?:gpt-|o[1-9]|gemini-)/.test(m.code) && (!selected.includes('daily') || m.daily_challenge_compatible)).filter((m,i,all)=>all.findIndex(other=>other.code===m.code)===i);
     return <>
         <label className="pm-admin-field"><span>Connection name</span><input required maxLength={100} placeholder="e.g. Main AI connection" value={name} disabled={disabled} onChange={event => onName(event.target.value)}/></label>
         <AdminChoice id="guided-ai-provider" label="AI provider" required options={providers.map(p => ({value: String(p.id), label: p.name}))} value={providerId} disabled={disabled} portalContainer={portalContainer} onChange={onProvider}/>

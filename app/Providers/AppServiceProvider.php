@@ -85,10 +85,6 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('admin-daily-generation', function (Request $request): Limit {
             $actor = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
 
-            if ($request->routeIs('admin.ai.daily-challenge.workspace.create') && $request->input('mode') === 'manual') {
-                return Limit::perMinute(20)->by('daily-manual-draft:'.$actor);
-            }
-
             return Limit::perMinute(5)->by('daily-generation:'.$actor);
         });
 

@@ -76,13 +76,26 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
         }
         $code = 'gpt-image-future-test';
         $this->postJson(self::AI.'/models', ['name'=>'Future image model','code'=>$code,'provider'=>'openai','capability'=>'Image generation','enabled'=>true,'availability'=>'Active'])->assertOk();
-        $this->getJson($url)->assertOk()->assertJsonFragment(['value'=>$code,'label'=>$code.' · Price required','disabled'=>true]);
+        $this->getJson($url)->assertOk()->assertJsonFragment(['value'=>$code,'label'=>$code.' · Model price required','disabled'=>true]);
         $this->assertNotContains($code, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels());
         $this->postJson('/admin/ai/model-prices', ['model'=>$code,'input_usd_per_m'=>5,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>10,'reason'=>'Synthetic price for test only'])->assertCreated();
         $this->getJson($url)->assertOk()->assertJsonFragment(['value'=>$code,'label'=>$code,'disabled'=>false]);
         $id = DB::table('ai_workspace_models')->where('code',$code)->value('id');
         $this->putJson(self::AI.'/models/'.$id, ['name'=>'Future image model','code'=>$code,'provider'=>'openai','capability'=>'Image generation','enabled'=>false,'availability'=>'Disabled'])->assertOk();
         $this->getJson($url)->assertOk()->assertJsonMissing(['value'=>$code]);
+    }
+
+    public function test_mainline_image_model_needs_only_its_own_price_and_accepts_zero_input_price(): void
+    {
+        $this->actingAs($this->admin());
+        $code = 'gpt-6-luna';
+        DB::table('ai_workspace_models')->updateOrInsert(['code'=>$code,'capability'=>'Image generation'], ['name'=>'Luna image','enabled'=>true,'availability'=>'Active','created_at'=>now(),'updated_at'=>now()]);
+        DB::table('ai_model_prices')->whereIn('model', [$code,'gpt-image-2.5-flare'])->delete();
+        $this->postJson('/admin/ai/model-prices', ['model'=>$code,'input_usd_per_m'=>0,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>10,'reason'=>'Synthetic price for test only'])->assertCreated();
+        $option = fn () => collect($this->getJson(self::AI.'/image-connection')->assertOk()->json('models'))->firstWhere('value',$code);
+        $this->assertSame([], $option()['missing_prices']);
+        $this->assertFalse($option()['disabled']);
+        $this->assertTrue(\App\Domain\AI\Services\EditorialImageConnection::priced($code));
     }
 
 }

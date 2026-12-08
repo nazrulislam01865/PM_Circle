@@ -29,7 +29,7 @@ test('bounded retries preserve settled request history and block unknown outcome
 test('missing safety configuration prevents admission without bypassing production moderation', () => {
     assert.match(service, /MODERATION_NOT_CONFIGURED/);
     assert.match(service, /environment\('local'\)/);
-    assert.match(controller, /Post Check moderation credential/);
+    assert.match(controller, /Daily Challenge AI safety connection/);
     assert.match(workspace, /MODERATION_NOT_CONFIGURED/);
 });
 test('scheduler honors separate generation time and preserves bounded legacy scheduling', () => {

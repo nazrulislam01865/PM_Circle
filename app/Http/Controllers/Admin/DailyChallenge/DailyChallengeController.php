@@ -145,7 +145,7 @@ final class DailyChallengeController extends Controller
                 archiveRecovery: (bool) ($data['archive_recovery'] ?? false));
         } catch (AiFailure $e) {
             throw ValidationException::withMessages(['date' => match ($e->safeCode) {
-                'MODERATION_NOT_CONFIGURED' => 'Configure the Daily Challenge credential with Moderations access in AI Workspace first.',
+                'MODERATION_NOT_CONFIGURED' => 'Configure the Daily Challenge AI safety connection in AI Workspace first.',
                 'PAST_PUBLICATION_DATE' => 'Choose today or a future date.',
                 'INELIGIBLE_PUBLICATION_DAY' => 'Choose an eligible publishing day.',
                 'TOPIC_COOLDOWN' => 'All enabled topics and keywords are in cooldown. Add more distinct topics or wait for the cooldown to end.',

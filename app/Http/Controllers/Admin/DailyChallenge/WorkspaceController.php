@@ -59,13 +59,14 @@ final class WorkspaceController extends Controller
         if ($section === 'setup' && $tab === 'ai') $props['coverConnection'] = app(\App\Domain\AI\Services\EditorialImageConnection::class)->status();
         if ($section === 'challenges') {
             $status = $request->query('status', 'all');
-            abort_unless(in_array($status, ['all','draft','pending_approval','approved','published','closed','failed','queued','backup'], true), 404);
+            abort_unless(in_array($status, ['all','draft','pending_approval','approved','published','closed','failed','queued','backup','test'], true), 404);
             // Bounded separate lists; published draft rows are represented by the scenario, not duplicated.
             $drafts = $this->drafts()->leftJoin('ai_requests as r','r.id','=','ai_editorial_drafts.request_id')->where('ai_editorial_drafts.status', '!=', 'published');
             $published = DB::table('scenarios')->whereNotNull('daily_slot');
-            if ($status === 'pending_approval') $drafts->whereNotNull('ai_editorial_drafts.payload_encrypted')->whereIn('ai_editorial_drafts.status', $settings->auto_publish ? ['pending_review'] : ['pending_review','scheduled']);
+            if ($status === 'pending_approval') $drafts->whereNotNull('ai_editorial_drafts.payload_encrypted')->where('slot_key', 'not like', 'daily-test:%')->whereIn('ai_editorial_drafts.status', $settings->auto_publish ? ['pending_review'] : ['pending_review','scheduled']);
             elseif ($status === 'draft') $drafts->whereIn('ai_editorial_drafts.status', ['pending_review','scheduled']);
             elseif ($status === 'backup') $drafts->where('slot_key', 'like', 'daily-backup:%');
+            elseif ($status === 'test') $drafts->where('slot_key', 'like', 'daily-test:%');
             elseif ($status !== 'all') $drafts->where('ai_editorial_drafts.status', $status);
             $props['drafts'] = in_array($status, ['published','closed'], true) ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->simplePaginate(20, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.status as request_status'], 'draft_page')->withQueryString()->through(function ($row) {
                 $content = $this->content($row);
@@ -169,37 +170,46 @@ final class WorkspaceController extends Controller
     public function create(Request $request, AiAdminAccess $access, AiGateway $gateway, DailyChallengeSettings $policy)
     {
         $access->authorize($request->user(),'ai.manage_editorial');
-        $mode = $request->validate(['mode'=>'required|in:manual,test','key'=>'required|uuid'])['mode'];
-        $slot = 'daily-backup:'.$request->input('key');
+        $data = $request->validate(['mode'=>'required|in:manual,test','key'=>'required|uuid','count'=>'sometimes|integer|between:1,5']);
+        $mode = $data['mode'];
+        $count = $mode === 'test' ? (int) ($data['count'] ?? 1) : 1;
+        $prefix = ($mode === 'test' ? 'daily-test:' : 'daily-backup:').$data['key'];
         try {
-            DB::transaction(function () use ($mode,$slot,$gateway,$policy,$access,$request) {
+            DB::transaction(function () use ($mode,$prefix,$count,$gateway,$policy,$access,$request) {
+                // Serialize admission with settings saves and scheduled generation. Replay the same batch safely.
+                DB::table('daily_challenge_settings')->where('id',1)->lockForUpdate()->firstOrFail();
+                $firstSlot = $mode === 'test' ? $prefix.':1' : $prefix;
+                if ($this->drafts()->where('slot_key',$firstSlot)->exists()) return;
                 if ($mode === 'test' && ! $policy->isReady()) throw new AiFailure('FEATURE_DISABLED',503);
                 if ($mode === 'test' && ! (app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation',false)) && ! filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret())) throw new AiFailure('MODERATION_NOT_CONFIGURED',503);
-                $inserted = DB::table('ai_editorial_drafts')->insertOrIgnore(['feature'=>'scenario_generate','slot_key'=>$slot,'status'=>$mode === 'test' ? 'queued' : 'pending_review','created_by_ai'=>$mode === 'test','created_at'=>now(),'updated_at'=>now()]);
-                if (! $inserted) return;
-                $id = $this->drafts()->where('slot_key',$slot)->value('id');
-                if ($mode === 'test') {
-                    $date = now('Asia/Dhaka')->toDateString();
-                    $brief = app(DailyChallengeGenerationBrief::class)->forDate($date, test: true);
-                    $gateway->submitEditorial('scenario_generate', $id, [
-                        'local_publication_date' => $date,
-                        ...app(\App\Domain\AI\Services\EditorialHistory::class)->scenarios(),
-                        'editorial_brief' => $brief,
-                        'topic' => 'Project management challenges; realistic and educational',
-                    ]);
-                    $this->drafts()->where('id', $id)->update(['generation_attempts' => 1]);
+                $date = now('Asia/Dhaka')->toDateString();
+                $briefs = $mode === 'test' ? app(DailyChallengeGenerationBrief::class)->forTests($date, $count) : [];
+                $history = $mode === 'test' ? app(\App\Domain\AI\Services\EditorialHistory::class)->scenarios(includeTests: true) : [];
+                for ($index = 0; $index < $count; $index++) {
+                    $slot = $mode === 'test' ? $prefix.':'.($index + 1) : $prefix;
+                    $id = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'scenario_generate','slot_key'=>$slot,'status'=>$mode === 'test' ? 'queued' : 'pending_review','created_by_ai'=>$mode === 'test','created_at'=>now(),'updated_at'=>now()]);
+                    if ($mode === 'test') {
+                        $gateway->submitEditorial('scenario_generate', $id, [
+                            'local_publication_date' => $date,
+                            ...$history,
+                            'editorial_brief' => $briefs[$index],
+                            'test_sample' => ['number' => $index + 1, 'total' => $count],
+                        ]);
+                        $this->drafts()->where('id', $id)->update(['generation_attempts' => 1]);
+                    }
+                    $access->audit($request->user()->id,'daily_challenge.draft.'.$mode,'ai_editorial_drafts',$id,null,['slot'=>$slot],'Administrator created draft');
                 }
-                $access->audit($request->user()->id,'daily_challenge.draft.'.$mode,'ai_editorial_drafts',$id,null,['slot'=>$slot],'Administrator created draft');
             },3);
         } catch (AiFailure $e) {
             throw ValidationException::withMessages(['action' => match ($e->safeCode) {
                 'TOPIC_POOL_EMPTY' => 'Add at least one enabled topic before testing generation.',
                 'FEATURE_DISABLED', 'EDITORIAL_NOT_CONFIGURED', 'PROVIDER_NOT_CONFIGURED' => 'Enable and configure Daily Challenge generation in AI Workspace.',
-                'MODERATION_NOT_CONFIGURED' => 'Configure the Daily Challenge credential with Moderations access in AI Workspace.',
+                'MODERATION_NOT_CONFIGURED' => 'Configure the Daily Challenge AI safety connection in AI Workspace.',
+                'DAILY_AI_BUDGET_REACHED', 'MONTHLY_AI_BUDGET_REACHED', 'FEATURE_AI_BUDGET_REACHED', 'BUDGET_NOT_CONFIGURED' => 'The AI budget cannot cover this batch. Reduce the number of test challenges or review the AI budget.',
                 default => 'Generation could not be queued: '.$e->safeCode,
             }]);
         }
-        return redirect('/admin/ai/daily-challenge/workspace?section=challenges')->with('status',$mode === 'test' ? 'Test draft queued. Refresh to see the result.' : 'Draft created. Open Edit to add content.');
+        return redirect('/admin/ai/daily-challenge/workspace?section=challenges'.($mode === 'test' ? '&status=test' : ''))->with('status',$mode === 'test' ? 'Test generation queued. Refresh to see the drafts. Test drafts cannot be published.' : 'Draft created. Open Edit to add content.');
     }
 
     public function show(Request $request, int $draft, AiAdminAccess $access)
@@ -225,6 +235,7 @@ final class WorkspaceController extends Controller
             'content.rubric_criteria.*.key'=>'required|string|distinct|max:60|regex:/^[a-z][a-z0-9_]*$/',
             'content.rubric_criteria.*.description'=>'required|string|max:500','content.rubric_criteria.*.max_points'=>'required|integer|between:1,10',
         ]);
+        if (($data['approve'] ?? false) && str_starts_with($row->slot_key, 'daily-test:')) throw ValidationException::withMessages(['action'=>'Test drafts are private and cannot be approved for publication.']);
         foreach ($data['content']['rubric_criteria'] as &$criterion) $criterion['max_points'] = (int) $criterion['max_points'];
         unset($criterion);
         if (array_sum(array_column($data['content']['rubric_criteria'], 'max_points')) !== 10) {

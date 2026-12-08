@@ -225,6 +225,7 @@ final class AiEditorialService
             if (! $draft || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true) || ! $draft->payload_encrypted) {
                 throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
             }
+            if ($draft->feature === 'scenario_generate' && str_starts_with($draft->slot_key, 'daily-test:')) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
@@ -254,7 +255,7 @@ final class AiEditorialService
             }
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if ($draft->feature === 'scenario_generate') {
-                if (str_starts_with($draft->slot_key, 'daily-backup:') || str_starts_with($draft->slot_key, 'daily-failed:')) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
+                if (str_starts_with($draft->slot_key, 'daily-backup:') || str_starts_with($draft->slot_key, 'daily-failed:') || str_starts_with($draft->slot_key, 'daily-test:')) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
                 $policy = app(DailyChallengeSettings::class)->get();
                 if ($policy->generate_time && str_starts_with($draft->slot_key, 'daily-scenario:')) {
                     $published = $this->publishAutomatedScenario($id, $actor->id);
@@ -351,8 +352,21 @@ final class AiEditorialService
                 ]);
                 return (int) $existing;
             }
-            if ($draft->request_id && DB::table('ai_requests')->where('id', $draft->request_id)->value('status') !== 'completed') {
+            $generation = $draft->request_id ? DB::table('ai_requests')->where('id', $draft->request_id)->first(['status', 'schema_version', 'error_code', 'payload_encrypted']) : null;
+            if ($draft->request_id && $generation?->status !== 'completed') {
                 throw new AiFailure('GENERATION_NOT_COMPLETED', 409);
+            }
+            // New template changes must not silently publish previously generated AI content.
+            if ($draft->status !== 'approved' && \App\Domain\DailyChallenge\Services\WorkspaceRules::active($settings)) {
+                $pinned = [];
+                try {
+                    if ($generation?->payload_encrypted) $pinned = json_decode(Crypt::decryptString($generation->payload_encrypted), true, 512, JSON_THROW_ON_ERROR)['context']['context']['editorial_brief']['workspace_template'] ?? [];
+                } catch (\Throwable) { /* An unverifiable snapshot requires review. */ }
+                $current = array_intersect_key(\App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings), array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria']));
+                if ((int) ($generation?->schema_version ?? 0) < \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION || $generation?->error_code !== null || $pinned != $current) {
+                    DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
+                    return null;
+                }
             }
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if (! is_array($data)) {

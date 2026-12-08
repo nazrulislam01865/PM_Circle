@@ -10,14 +10,14 @@ use JsonException;
 /** Small, bounded reference history: repeated keywords are allowed, repeated content is not desired. */
 final class EditorialHistory
 {
-    public function scenarios(): array
+    public function scenarios(bool $includeTests = false): array
     {
         $published = DB::table('scenarios')->whereNotNull('daily_slot')->whereNotNull('published_at')
             ->where('published_at', '>=', now()->subDays(30))
             ->orderByDesc('published_at')->orderByDesc('id')->limit(25)
             ->get(['title', 'summary', 'focus', 'situation']);
 
-        return $this->context('scenario_generate', $published->all(), 6);
+        return $this->context('scenario_generate', $published->all(), 6, $includeTests);
     }
 
     public function trends(): array
@@ -29,9 +29,10 @@ final class EditorialHistory
         return $this->context('trend_draft', $published->all(), 6);
     }
 
-    private function context(string $feature, array $published, int $limit): array
+    private function context(string $feature, array $published, int $limit, bool $includeTests = false): array
     {
         $pending = DB::table('ai_editorial_drafts')->where('feature', $feature)
+            ->when($feature === 'scenario_generate' && ! $includeTests, fn ($query) => $query->where('slot_key', 'not like', 'daily-test:%'))
             ->whereIn('status', ['pending_review', 'scheduled', 'approved'])
             ->whereNotNull('payload_encrypted')->where('created_at', '>=', now()->subDays(30))
             ->orderByDesc('id')->limit(4)->get(['payload_encrypted']);

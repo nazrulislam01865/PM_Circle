@@ -216,9 +216,16 @@ final class AiExecutionService
                 }
                 $validated['source_urls'] = $urls;
             }
+            $templateReview = false;
             if ($request->feature_code === 'scenario_generate') {
                 $brief = $context['context']['editorial_brief'] ?? [];
-                if (is_array($brief)) {
+                if ((int) $request->schema_version >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION) {
+                    $inspection = \App\Domain\DailyChallenge\Services\GenerationTemplate::inspect($validated, $brief);
+                    $validated = $inspection['content'];
+                    $templateReview = $inspection['requires_review'] || ($result['template_verified'] ?? false) !== true;
+                }
+                if ((int) $request->schema_version < 3 && ($brief['enforce_approved_tags'] ?? false)) $templateReview = true;
+                if ((int) $request->schema_version < 3 && is_array($brief)) {
                     // A manually supplied exact headline must survive model variation.
                     if (is_string($brief['admin_exact_title'] ?? null)
                         && trim($brief['admin_exact_title']) !== '') {
@@ -243,7 +250,7 @@ final class AiExecutionService
                 }
             }
             $cost = $this->cost($result, json_decode($request->model_price_snapshot, true));
-            DB::transaction(function () use ($id, $request, $payload, $validated, $result, $cost, $context): void {
+            DB::transaction(function () use ($id, $request, $payload, $validated, $result, $cost, $context, $templateReview): void {
                 $row = DB::table('ai_requests')->where('id', $id)->lockForUpdate()->first();
                 if (! $row || $row->status !== 'running') {
                     return;
@@ -300,7 +307,7 @@ final class AiExecutionService
                     if ($row->feature_code === 'scenario_generate') {
                         $slot = DB::table('ai_editorial_drafts')->where('id', $row->subject_id)->value('slot_key');
                         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
-                        if (str_starts_with((string) $slot, 'daily-scenario:') && $settings->auto_publish) {
+                        if (str_starts_with((string) $slot, 'daily-scenario:') && $settings->auto_publish && ! $templateReview) {
                             $status = 'scheduled';
                             $rules = \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings);
                             if ($settings->generate_time || ! empty($settings->workspace_rules)) {
@@ -332,7 +339,7 @@ final class AiExecutionService
                         ]);
                 }
                 DB::table('ai_requests')->where('id', $id)->update([
-                    'status' => 'completed', 'result_encrypted' => Crypt::encryptString(json_encode($validated, JSON_THROW_ON_ERROR)),
+                    'status' => 'completed', 'error_code' => $templateReview ? \App\Domain\DailyChallenge\Services\GenerationTemplate::REVIEW_REQUIRED : null, 'result_encrypted' => Crypt::encryptString(json_encode($validated, JSON_THROW_ON_ERROR)),
                     'provider_request_id' => mb_substr($result['id'], 0, 120),
                     'input_tokens' => $result['input_tokens'], 'cached_tokens' => $result['cached_tokens'],
                     'output_tokens' => $result['output_tokens'], 'cost_usd' => $cost,

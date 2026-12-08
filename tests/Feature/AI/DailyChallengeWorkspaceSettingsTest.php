@@ -82,7 +82,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
             'auto_review'=>false,'max_reviews_per_user_daily'=>3])->assertSessionHasNoErrors();
 
         $this->post(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid()])->assertSessionHasNoErrors();
-        $draft = DB::table('ai_editorial_drafts')->where('slot_key','like','daily-backup:%')->first();
+        $draft = DB::table('ai_editorial_drafts')->where('slot_key','like','daily-test:%')->first();
         $this->assertNotNull($draft);
         $request = DB::table('ai_requests')->find($draft->request_id);
         $brief = json_decode(Crypt::decryptString($request->payload_encrypted), true)['context']['context']['editorial_brief'];
@@ -97,20 +97,28 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $output = ['title'=>'Supplier negotiation','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
             'known_facts'=>['A deadline exists','Negotiation is possible'],'topics'=>['planning','Not approved','Negotiation'],
             'difficulty'=>'Beginner','focus'=>'Other','learner_prompt'=>'Which negotiation approach would you choose?',
-            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]]];
-        Http::fake(fn ($http) => str_ends_with($http->url(), '/moderations')
-            ? Http::response(['results'=>[['flagged'=>false]]])
-            : Http::response(['id'=>'synthetic-workspace-response','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($output)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]));
+            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]], 'template_issues'=>[]];
+        Http::fake(function ($http) use ($output) {
+            $properties = $http['text']['format']['schema']['properties'];
+            $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
+            if (isset($properties['template_compliant'])) $result['template_compliant'] = false;
+            return Http::response(['id'=>'synthetic-workspace-response','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($result)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]);
+        });
         app(AiExecutionService::class)->execute($request->id);
-        $this->assertDatabaseHas('ai_requests', ['id'=>$request->id,'status'=>'completed','credential_ref'=>'credential:'.$credential]);
+        $this->assertDatabaseHas('ai_requests', ['id'=>$request->id,'status'=>'completed','error_code'=>'TEMPLATE_REVIEW_REQUIRED','credential_ref'=>'credential:'.$credential]);
         $this->assertDatabaseHas('ai_editorial_drafts', ['id'=>$draft->id,'status'=>'pending_review','publication_at'=>null]);
         $saved = json_decode(Crypt::decryptString(DB::table('ai_editorial_drafts')->where('id',$draft->id)->value('payload_encrypted')), true);
-        $this->assertSame(['Procurement','Planning','Negotiation'], $saved['topics']);
-        $this->assertSame('Advanced', $saved['difficulty']);
-        $this->assertSame('Procurement', $saved['focus']);
+        $this->assertSame(['Planning','Negotiation'], $saved['topics']);
+        $this->assertSame('Beginner', $saved['difficulty']);
+        $this->assertSame('Other', $saved['focus']);
+        $this->assertArrayNotHasKey('template_issues', $saved);
         Http::assertSent(fn ($http) => str_ends_with($http->url(), '/responses')
             && $http->hasHeader('Authorization', 'Bearer synthetic-workspace-key1')
+            && str_contains($http['instructions'], $template['question'])
+            && $http['text']['verbosity'] === 'medium');
+        Http::assertSent(fn ($http) => isset($http['text']['format']['schema']['properties']['template_compliant'])
             && str_contains($http['input'][0]['content'], $template['question']));
+        Http::assertSentCount(3);
         $this->assertDatabaseCount('scenarios', 0);
 
         // Scheduled generation receives the same saved rules, rather than a separate prompt.
@@ -119,6 +127,80 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $payload = json_decode(Crypt::decryptString(DB::table('ai_requests')->find($scheduled->request_id)->payload_encrypted), true);
         $this->assertSame($brief, $payload['context']['context']['editorial_brief']);
         $this->assertSame('09:00', Carbon::parse($scheduled->publication_at, 'UTC')->setTimezone('Asia/Dhaka')->format('H:i'));
+    }
+
+    public function test_batch_is_bounded_idempotent_and_never_consumes_a_publication_slot(): void
+    {
+        $this->assignCredential('scenario_generate');
+        $this->put(self::BASE.'/settings', ['tab'=>'content','topics'=>"Procurement\nRisk management\nTeam leadership",'cooldown'=>7,'similarity'=>85,
+            'beginner'=>100,'intermediate'=>0,'advanced'=>0,'tone'=>'Concise English.','guidance'=>'Fictional workplaces.'])->assertSessionHasNoErrors();
+        $key = (string) Str::uuid();
+        $this->post(self::BASE.'/drafts', ['mode'=>'test','key'=>$key,'count'=>3])->assertSessionHasNoErrors();
+        $this->post(self::BASE.'/drafts', ['mode'=>'test','key'=>$key,'count'=>3])->assertSessionHasNoErrors();
+        $drafts = DB::table('ai_editorial_drafts')->where('slot_key','like','daily-test:'.$key.':%')->orderBy('id')->get();
+        $this->assertCount(3, $drafts);
+        $topics = [];
+        foreach ($drafts as $index => $draft) {
+            $this->assertNull($draft->publication_at);
+            $request = DB::table('ai_requests')->find($draft->request_id);
+            $this->assertSame(3, (int) $request->schema_version);
+            $payload = json_decode(Crypt::decryptString($request->payload_encrypted), true);
+            $topics[] = $payload['context']['context']['editorial_brief']['primary_topic'];
+            $this->assertSame($index + 1, $payload['context']['context']['test_sample']['number']);
+            $this->assertGreaterThanOrEqual(3000, $request->max_output_tokens);
+        }
+        $this->assertCount(3, array_unique($topics));
+        $this->assertDatabaseCount('ai_requests', 3);
+        $this->assertDatabaseCount('scenarios', 0);
+        $this->postJson(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid(),'count'=>6])->assertUnprocessable();
+        $this->postJson(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid(),'count'=>0])->assertUnprocessable();
+        $this->assertDatabaseCount('ai_requests', 3);
+        // Even an explicitly approved test row cannot be assigned or published.
+        $id = $drafts[0]->id;
+        DB::table('ai_editorial_drafts')->where('id',$id)->update(['status'=>'approved','reviewed_by'=>$this->admin->id,'payload_encrypted'=>Crypt::encryptString('{}')]);
+        $this->post(self::BASE.'/drafts/'.$id.'/assign', ['date'=>'2026-12-01'])->assertSessionHasErrors('date');
+        $this->assertNull(app(AiEditorialService::class)->publishAutomatedScenario($id));
+        $this->assertDatabaseCount('scenarios', 0);
+    }
+
+    public function test_budget_rejection_rolls_back_entire_test_batch(): void
+    {
+        $this->assignCredential('scenario_generate');
+        config()->set('pm-ai.editorial_budget_usd', 0);
+        DB::table('ai_workspace_limits')->where('scope','editorial_budget_usd')->update(['daily_usd'=>0]);
+        app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
+        $this->post(self::BASE.'/drafts', ['mode'=>'test','key'=>(string) Str::uuid(),'count'=>5])->assertSessionHasErrors('action');
+        $this->assertDatabaseCount('ai_editorial_drafts', 0);
+        $this->assertDatabaseCount('ai_requests', 0);
+    }
+
+    public function test_scheduled_template_change_requires_editor_review(): void
+    {
+        $this->assignCredential('scenario_generate');
+        DB::table('daily_challenge_settings')->where('id',1)->update(['enabled'=>true,'auto_publish'=>true,'generate_time'=>'06:00','publish_time'=>'08:00',
+            'workspace_rules'=>json_encode(array_replace(WorkspaceRules::defaults(), ['topics'=>'Procurement','beginner'=>100,'intermediate'=>0,'advanced'=>0,'cover_enabled'=>false]))]);
+        $slot = app(AiEditorialService::class)->queueScenarioSlot('2026-11-30');
+        $draft = DB::table('ai_editorial_drafts')->find($slot['draft_id']);
+        $output = ['title'=>'Supplier delay','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
+            'known_facts'=>['A deadline exists','Negotiation is possible'],'topics'=>['Planning','Risk'],
+            'difficulty'=>'Beginner','focus'=>'Procurement','learner_prompt'=>'Which approach would you choose?',
+            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]],'template_issues'=>[]];
+        Http::fake(function ($http) use ($output) {
+            $properties = $http['text']['format']['schema']['properties'];
+            $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
+            if (isset($properties['template_compliant'])) $result['template_compliant'] = true;
+            return Http::response(['id'=>'synthetic-template-verified','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($result)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]);
+        });
+        app(AiExecutionService::class)->execute($draft->request_id);
+        $this->assertDatabaseHas('ai_editorial_drafts', ['id'=>$draft->id,'status'=>'scheduled']);
+        $this->assertDatabaseHas('ai_requests', ['id'=>$draft->request_id,'status'=>'completed','error_code'=>null]);
+        $rules = WorkspaceRules::get(DB::table('daily_challenge_settings')->find(1));
+        $rules['question'] = 'Use a completely different decision question.';
+        DB::table('daily_challenge_settings')->where('id',1)->update(['workspace_rules'=>json_encode($rules)]);
+        $this->travelTo(Carbon::parse('2026-11-30 09:00:00','Asia/Dhaka'));
+        $this->assertNull(app(AiEditorialService::class)->publishAutomatedScenario($draft->id));
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$draft->id,'status'=>'pending_review']);
+        $this->assertDatabaseCount('scenarios',0);
     }
 
     public function test_content_rules_accept_six_thousand_characters_per_field(): void

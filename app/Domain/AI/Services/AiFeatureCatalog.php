@@ -91,7 +91,7 @@ final class AiFeatureCatalog
                 'difficulty' => $str(), 'focus' => $str(), 'learner_prompt' => $str(),
                 'rubric_criteria' => ['type' => 'array', 'items' => $object([
                     'key' => $str(), 'description' => $str(), 'max_points' => ['type' => 'integer'],
-                ])]]),
+                ])], ...($version >= 3 ? ['template_issues' => $strings()] : [])]),
             'trend_draft' => $object(['title' => $str(), 'summary' => $str(),
                 'body_markdown' => $str(), 'source_urls' => $strings()]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),

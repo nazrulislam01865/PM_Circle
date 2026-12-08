@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+const read = p => readFileSync(new URL(`../../${p}`,import.meta.url),'utf8');
+const gateway = read('app/Domain/AI/Services/AiGateway.php');
+const provider = read('app/Domain/AI/Providers/OpenAiResponsesProvider.php');
+const worker = read('app/Domain/AI/Services/AiExecutionService.php');
+const controller = read('app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php');
+const editorial = read('app/Domain/AI/Services/AiEditorialService.php');
+const page = read('resources/js/pages/admin/DailyChallenge.tsx');
+const history = read('app/Domain/AI/Services/EditorialHistory.php');
+const brief = read('app/Domain/DailyChallenge/Services/DailyChallengeGenerationBrief.php');
+const budget = read('app/Domain/AI/Services/AiBudgetService.php');
+test('workspace snapshots authoritative instructions, schema and reserved output allowance',()=>{
+    assert.match(gateway,/\$instructions = .*GenerationTemplate::instructions/);
+    assert.match(gateway,/\$schemaVersion = .*GenerationTemplate::SCHEMA_VERSION/);
+    assert.match(gateway,/\$settings->max_output_tokens = max\(/);
+    assert.match(provider,/unset\(\$context\['context'\]\['editorial_brief'\]\['workspace_template'\]\)/);
+    assert.match(provider,/\$workspaceGeneration \? 'medium' : 'low'/);
+    assert.match(budget,/independent output audit/);
+});
+test('only independently checked and current content is automatically published',()=>{
+    assert.match(provider,/\$stage === 'output'/);
+    assert.match(provider,/template_compliant/);
+    assert.match(worker,/GenerationTemplate::inspect/);
+    assert.match(worker,/\$result\['template_verified'\] \?\? false/);
+    assert.match(worker,/\$settings->auto_publish && ! \$templateReview/);
+    assert.match(editorial,/\$pinned != \$current/);
+});
+test('batch is bounded, idempotent, isolated and uses the saved topic pool once',()=>{
+    assert.match(controller,/'count'=>'sometimes\|integer\|between:1,5'/);
+    assert.match(controller,/where\('slot_key',\$firstSlot\)->exists\(\)/);
+    assert.match(controller,/->forTests\(\$date, \$count\)/);
+    assert.match(brief,/\$orderedTopics\[\$sample % count\(\$orderedTopics\)\]/);
+    assert.match(controller,/daily-test:/);
+    assert.match(editorial,/str_starts_with\(\$draft->slot_key, 'daily-test:'\)/);
+    assert.match(history,/where\('slot_key', 'not like', 'daily-test:%'\)/);
+    assert.match(page,/Number of test challenges/);
+    assert.match(page,/onTest\(Number\(testCount\)\)/);
+    assert.match(page,/\['test','Test drafts'\]/);
+});

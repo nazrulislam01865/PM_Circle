@@ -21,6 +21,10 @@ final class AiBudgetService
             $inputEstimate = 2 * $inputEstimate + 2 * $maxOutput + 1600;
             $maxOutput += 2 * \App\Domain\AI\Providers\ProviderSafety::MAX_OUTPUT_TOKENS;
         }
+        if ($feature === 'scenario_generate' && ($context['editorial_brief']['enforce_approved_tags'] ?? false)) {
+            // The independent output audit also receives the saved brief. Reserve its input cost.
+            $inputEstimate += (int) ceil(mb_strlen(json_encode($context['editorial_brief'], JSON_THROW_ON_ERROR)) / 2.5) + 400;
+        }
         $usd = max(0.000001, ceil((($inputEstimate * (float) $prices['input']
             + $maxOutput * (float) $prices['output']) / 1000000) * 1.2 * 1000000000) / 1000000000);
         $this->reserveAmount($requestId, $feature, $usd);

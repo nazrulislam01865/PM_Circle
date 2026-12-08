@@ -25,6 +25,9 @@ final class AiBudgetService
             // The independent output audit also receives the saved brief. Reserve its input cost.
             $inputEstimate += (int) ceil(mb_strlen(json_encode($context['editorial_brief'], JSON_THROW_ON_ERROR)) / 2.5) + 400;
         }
+        if ($feature === 'scenario_generate' && isset($context['corrective_generation']['issues'])) {
+            $inputEstimate += (int) ceil(mb_strlen(\App\Domain\DailyChallenge\Services\CorrectiveGeneration::instructions($context['corrective_generation']['issues'])) / 2.5);
+        }
         $usd = max(0.000001, ceil((($inputEstimate * (float) $prices['input']
             + $maxOutput * (float) $prices['output']) / 1000000) * 1.2 * 1000000000) / 1000000000);
         $this->reserveAmount($requestId, $feature, $usd);

@@ -14,6 +14,7 @@ final class ProviderSafety
     public function run(array $context, callable $generate, callable $classify, bool $auditTemplate = false): array
     {
         $usage = null;
+        $stage = 'input';
         try {
             $input = $context;
             unset($input['_ai_feature_code'], $input['_connection_diagnostic']);
@@ -21,25 +22,33 @@ final class ProviderSafety
             $decision = $classify($text, 'input');
             $usage = self::add($usage, $decision);
             $this->assertAllowed($decision);
+            $stage = 'generation';
             $result = $generate();
             $usage = self::add($usage, $result);
+            $stage = 'output';
             $decision = $classify(json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'output');
             $usage = self::add($usage, $decision);
             // The optional quality verdict must never weaken the independent safety decision.
             $templateVerified = null;
+            $templateIssues = [];
             if ($auditTemplate && is_array($decision['result'] ?? null)) {
-                $templateVerified = ($decision['result']['template_compliant'] ?? false) === true;
-                unset($decision['result']['template_compliant']);
+                $templateVerified = ($decision['result']['template_compliant'] ?? false) === true
+                    && is_array($decision['result']['template_issues'] ?? null)
+                    && array_is_list($decision['result']['template_issues']);
+                $templateIssues = is_array($decision['result']['template_issues'] ?? null)
+                    ? \App\Domain\DailyChallenge\Services\GenerationTemplate::qualityIssues($decision['result']['template_issues']) : [];
+                if ($templateIssues) $templateVerified = false;
+                unset($decision['result']['template_compliant'], $decision['result']['template_issues']);
             }
             $this->assertAllowed($decision);
             return [...$result, ...$usage,
-                ...($templateVerified !== null ? ['template_verified' => $templateVerified] : []),
+                ...($templateVerified !== null ? ['template_verified' => $templateVerified, 'template_issues' => $templateIssues] : []),
                 ...(in_array($context['_ai_feature_code'] ?? null, ['resume_rewrite', 'interview_answer_review'], true)
                     ? ['generation_tokens' => (int) $result['input_tokens'] + (int) $result['output_tokens']] : []),
             ];
         } catch (AiFailure $failure) {
             $known = self::add($usage, $failure->usage);
-            throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known);
+            throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known, details: [...$failure->details, 'stage' => $stage]);
         }
     }
 

@@ -217,15 +217,15 @@ final class AiEditorialService
         }, 3);
     }
 
-    public function approve(User $actor, int $id, string $reason): void
+    public function approve(User $actor, int $id, string $reason, bool $allowPrivateTestReview = false): void
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
-        DB::transaction(function () use ($actor, $id, $reason): void {
+        DB::transaction(function () use ($actor, $id, $reason, $allowPrivateTestReview): void {
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->lockForUpdate()->first();
             if (! $draft || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true) || ! $draft->payload_encrypted) {
                 throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
             }
-            if ($draft->feature === 'scenario_generate' && str_starts_with($draft->slot_key, 'daily-test:')) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
+            if ($draft->feature === 'scenario_generate' && str_starts_with($draft->slot_key, 'daily-test:') && ! $allowPrivateTestReview) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if (! is_array($data)) {
                 throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
@@ -357,7 +357,8 @@ final class AiEditorialService
                 throw new AiFailure('GENERATION_NOT_COMPLETED', 409);
             }
             // New template changes must not silently publish previously generated AI content.
-            if ($draft->status !== 'approved' && \App\Domain\DailyChallenge\Services\WorkspaceRules::active($settings)) {
+            if ($draft->status !== 'approved' && (\App\Domain\DailyChallenge\Services\WorkspaceRules::active($settings)
+                || (int) ($generation?->schema_version ?? 0) >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION)) {
                 $pinned = [];
                 try {
                     if ($generation?->payload_encrypted) $pinned = json_decode(Crypt::decryptString($generation->payload_encrypted), true, 512, JSON_THROW_ON_ERROR)['context']['context']['editorial_brief']['workspace_template'] ?? [];

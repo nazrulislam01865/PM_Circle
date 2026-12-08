@@ -5,6 +5,7 @@ namespace App\Domain\AI\Services;
 use App\Domain\AI\Contracts\AiProvider;
 use App\Domain\AI\Support\AiFailure;
 use App\Models\User;
+use App\Domain\DailyChallenge\Services\CorrectiveGeneration;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -223,6 +224,18 @@ final class AiExecutionService
                     $inspection = \App\Domain\DailyChallenge\Services\GenerationTemplate::inspect($validated, $brief);
                     $validated = $inspection['content'];
                     $templateReview = $inspection['requires_review'] || ($result['template_verified'] ?? false) !== true;
+                    if (CorrectiveGeneration::applies($request, $context)) {
+                        $issues = $inspection['issues'];
+                        if ($useExternalModeration && ($result['template_verified'] ?? false) !== true) {
+                            $issues = [...$issues, ...(($result['template_issues'] ?? []) ?: ['TEMPLATE_MISMATCH'])];
+                        }
+                        if (EditorialHistory::repeatsSummary($validated['summary'], $context['context']['recent_content_to_avoid'] ?? [])) $issues[] = 'REPEATED_CONTENT';
+                        if ($issues) {
+                            app(CorrectiveGeneration::class)->settle($request, $context, $issues, $result,
+                                $this->cost($result, json_decode($request->model_price_snapshot, true)), $validated);
+                            return;
+                        }
+                    }
                 }
                 if ((int) $request->schema_version < 3 && ($brief['enforce_approved_tags'] ?? false)) $templateReview = true;
                 if ((int) $request->schema_version < 3 && is_array($brief)) {
@@ -355,6 +368,20 @@ final class AiExecutionService
                 try { app(TrendAiConnection::class)->recordCompleted($request, null); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }
             }
         } catch (AiFailure $e) {
+            if (isset($request, $context) && CorrectiveGeneration::applies($request, $context)
+                && CorrectiveGeneration::canCorrect($e) && ($e->usage !== null || isset($result))) {
+                $usage = $e->usage ?? $result;
+                try {
+                    app(CorrectiveGeneration::class)->settle($request, $context, [$e->safeCode], $usage,
+                        $this->cost($usage, json_decode($request->model_price_snapshot, true)), null);
+                    return;
+                } catch (Throwable $settlementFailure) {
+                    report(new \RuntimeException('Daily Challenge correction settlement failed for request '.$id.' ('.$settlementFailure::class.').'));
+                    $this->recordProviderUsage($request, $usage);
+                    $this->fail($id, 'AI_PROCESSING_FAILED');
+                    return;
+                }
+            }
             if (isset($request) && ($e->usage !== null || isset($result))
                 && $e->safeCode !== 'PROVIDER_STATUS_UNKNOWN') {
                 $this->recordProviderUsage($request, $e->usage ?? $result);

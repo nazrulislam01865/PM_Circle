@@ -60,21 +60,21 @@ final class WorkspaceController extends Controller
         if ($section === 'challenges') {
             $status = $request->query('status', 'all');
             abort_unless(in_array($status, ['all','draft','pending_approval','approved','published','closed','failed','queued','backup','test'], true), 404);
-            // Bounded separate lists; published draft rows are represented by the scenario, not duplicated.
+            // Independently paginated lists; published drafts are represented by the scenario, not duplicated.
             $drafts = $this->drafts()->leftJoin('ai_requests as r','r.id','=','ai_editorial_drafts.request_id')->where('ai_editorial_drafts.status', '!=', 'published');
             $published = DB::table('scenarios')->whereNotNull('daily_slot');
-            if ($status === 'pending_approval') $drafts->whereNotNull('ai_editorial_drafts.payload_encrypted')->where('slot_key', 'not like', 'daily-test:%')->whereIn('ai_editorial_drafts.status', $settings->auto_publish ? ['pending_review'] : ['pending_review','scheduled']);
+            if ($status === 'pending_approval') $drafts->whereNotNull('ai_editorial_drafts.payload_encrypted')->whereIn('ai_editorial_drafts.status', $settings->auto_publish ? ['pending_review'] : ['pending_review','scheduled']);
             elseif ($status === 'draft') $drafts->whereIn('ai_editorial_drafts.status', ['pending_review','scheduled']);
             elseif ($status === 'backup') $drafts->where('slot_key', 'like', 'daily-backup:%');
             elseif ($status === 'test') $drafts->where('slot_key', 'like', 'daily-test:%');
             elseif ($status !== 'all') $drafts->where('ai_editorial_drafts.status', $status);
-            $props['drafts'] = in_array($status, ['published','closed'], true) ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->simplePaginate(20, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.status as request_status'], 'draft_page')->withQueryString()->through(function ($row) {
+            $props['drafts'] = in_array($status, ['published','closed'], true) ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.status as request_status'], 'draft_page')->withQueryString()->through(function ($row) {
                 $content = $this->content($row);
                 return ['id'=>$row->id,'title'=>$content['title'] ?? 'Generation request','topic'=>$content['focus'] ?? ($content['topics'][0] ?? '—'),
                     'difficulty'=>$content['difficulty'] ?? '—','status'=>$row->status,'slot_key'=>$row->slot_key,'publication_at'=>$row->publication_at,
                     'created_at'=>$row->created_at,'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'request_status'=>$row->request_status,'cover_status'=>$row->cover_status,'cover_error_code'=>$row->cover_error_code];
             });
-            $props['published'] = in_array($status, ['all','published','closed'], true) ? $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->simplePaginate(20, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug'], 'published_page')->withQueryString() : null;
+            $props['published'] = in_array($status, ['all','published','closed'], true) ? $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->orderByDesc('id')->paginate(10, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug'], 'published_page')->withQueryString() : null;
             $props['status'] = $status;
         }
         if ($section === 'setup' && $tab === 'content') {
@@ -235,7 +235,6 @@ final class WorkspaceController extends Controller
             'content.rubric_criteria.*.key'=>'required|string|distinct|max:60|regex:/^[a-z][a-z0-9_]*$/',
             'content.rubric_criteria.*.description'=>'required|string|max:500','content.rubric_criteria.*.max_points'=>'required|integer|between:1,10',
         ]);
-        if (($data['approve'] ?? false) && str_starts_with($row->slot_key, 'daily-test:')) throw ValidationException::withMessages(['action'=>'Test drafts are private and cannot be approved for publication.']);
         foreach ($data['content']['rubric_criteria'] as &$criterion) $criterion['max_points'] = (int) $criterion['max_points'];
         unset($criterion);
         if (array_sum(array_column($data['content']['rubric_criteria'], 'max_points')) !== 10) {
@@ -245,23 +244,25 @@ final class WorkspaceController extends Controller
             DB::transaction(function () use ($request, $draft, $data, $editorial) {
                 $editorial->edit($request->user(), $draft, $data['content'], 'Daily Challenge draft edited');
                 if ($data['approve'] ?? false) {
-                    $editorial->approve($request->user(), $draft, 'Daily Challenge editor approval');
+                    $editorial->approve($request->user(), $draft, 'Daily Challenge editor approval', allowPrivateTestReview: true);
                 }
             }, 3);
         }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>$e->safeCode]); }
         return back()->with('status', ($data['approve'] ?? false)
-            ? (str_starts_with($row->slot_key, 'daily-backup:') ? 'Draft saved and approved. Assign a publication date or keep it in the backup pool.' : 'Draft saved and approved. Scheduled publication follows your saved release settings.')
+            ? (str_starts_with($row->slot_key, 'daily-test:')
+                ? 'Test draft approved privately. It cannot be scheduled or published.'
+                : (str_starts_with($row->slot_key, 'daily-backup:') ? 'Draft saved and approved. Assign a publication date or keep it in the backup pool.' : 'Draft saved and approved. Scheduled publication follows your saved release settings.'))
             : 'Draft saved.');
     }
 
     public function approve(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)
     {
         $access->authorize($request->user(),'ai.manage_editorial');
-        $this->drafts()->where('id',$draft)->firstOrFail();
-        try { $editorial->approve($request->user(),$draft,'Daily Challenge editor approval'); }
+        $row = $this->drafts()->where('id',$draft)->firstOrFail();
+        try { $editorial->approve($request->user(),$draft,'Daily Challenge editor approval', allowPrivateTestReview: true); }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>$e->safeCode]); }
-        return back()->with('status','Draft approved.');
+        return back()->with('status', str_starts_with($row->slot_key, 'daily-test:') ? 'Test draft approved privately. It cannot be scheduled or published.' : 'Draft approved.');
     }
 
     public function assign(Request $request, int $draft, AiAdminAccess $access, DailyChallengeSettings $policy)

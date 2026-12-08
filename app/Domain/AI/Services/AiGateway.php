@@ -360,6 +360,12 @@ final class AiGateway
             $instructions = \App\Domain\DailyChallenge\Services\GenerationTemplate::instructions($context['editorial_brief']);
             $schemaVersion = \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION;
             $settings->max_output_tokens = max($settings->max_output_tokens, \App\Domain\DailyChallenge\Services\GenerationTemplate::MIN_OUTPUT_TOKENS);
+            if (isset($context['corrective_generation'])) {
+                $instructions .= \App\Domain\DailyChallenge\Services\CorrectiveGeneration::instructions($context['corrective_generation']['issues']);
+                // Never shrink an escalated allowance on a later correction.
+                $settings->max_output_tokens = min(5000, max($settings->max_output_tokens, (int) ($context['corrective_generation']['max_output_tokens'] ?? 0)));
+                if (in_array('OUTPUT_TRUNCATED', $context['corrective_generation']['issues'], true)) $settings->max_output_tokens = 5000;
+            }
         }
         return DB::transaction(function () use ($feature, $draftId, $context, $settings, $instructions, $price, $provider, $schemaVersion): array {
             $requestId = DB::table('ai_requests')->insertGetId([

@@ -145,6 +145,7 @@ final class DailyChallengeGenerationBrief
                 'editorial_notes' => $workspaceActive ? null : (trim((string) ($settings->generation_notes ?? '')) ?: null),
                 'enforce_approved_tags' => $workspaceActive,
                 'timeout_seconds' => (int) $rules['timeout'],
+                'corrective_retry_limit' => min(2, max(0, (int) $rules['retries'])),
                 'workspace_template' => array_intersect_key($rules,array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria'])),
             ];
         }

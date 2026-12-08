@@ -100,7 +100,27 @@ final class AiFeatureCatalog
 
     public function validate(string $feature, array $result, ?array $rubric = null, int $version = 2): array
     {
-        $this->validateShape($result, $this->schema($feature, $version));
+        try {
+            $this->validateShape($result, $this->schema($feature, $version));
+        } catch (AiFailure $failure) {
+            if ($feature === 'scenario_generate' && $version >= 3) {
+                $field = $failure->details['field'] ?? '';
+                throw new AiFailure(match ($field) {
+                    'rubric_criteria' => 'INVALID_ASSESSMENT_CRITERIA',
+                    'topics' => 'INVALID_TAGS',
+                    'known_facts' => 'INVALID_KEY_FACTS',
+                    'title' => 'INVALID_TITLE',
+                    'summary' => 'INVALID_TAKEAWAY',
+                    'situation' => 'INVALID_SCENARIO',
+                    'learner_prompt' => 'INVALID_DECISION_QUESTION',
+                    'focus' => 'TOPIC_MISMATCH',
+                    'difficulty' => 'DIFFICULTY_MISMATCH',
+                    'template_issues' => 'TEMPLATE_MISMATCH',
+                    default => 'INVALID_AI_RESPONSE',
+                }, 503);
+            }
+            throw $failure;
+        }
         if ($feature === 'interview_answer_review') {
             foreach (['strengths', 'improvements'] as $field) {
                 if (count($result[$field]) < ($field === 'strengths' && $version >= 2 ? 0 : 1) || count($result[$field]) > 5 || array_filter($result[$field], fn ($item) => mb_strlen($item) > 500)) {
@@ -114,20 +134,23 @@ final class AiFeatureCatalog
         if ($feature === 'scenario_generate') {
             $criteria = $result['rubric_criteria'];
             $keys = array_column($criteria, 'key');
+            $invalid = static fn (string $code) => new AiFailure($version >= 3 ? $code : 'INVALID_AI_RESPONSE', 503);
             if (count($criteria) < 2 || count($criteria) > 5
                 || count(array_unique($keys)) !== count($keys)
-                || count($result['known_facts']) < 2 || count($result['known_facts']) > 8
-                || count($result['topics']) < 1 || count($result['topics']) > 5
-                || mb_strlen($result['title']) > 180 || mb_strlen($result['summary']) > 1500
-                || mb_strlen($result['situation']) > 6000 || mb_strlen($result['learner_prompt']) > 1500
                 || array_sum(array_column($criteria, 'max_points')) !== 10) {
-                throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                throw $invalid('INVALID_ASSESSMENT_CRITERIA');
+            }
+            if (count($result['known_facts']) < 2 || count($result['known_facts']) > 8) throw $invalid('INVALID_KEY_FACTS');
+            if (count($result['topics']) < 1 || count($result['topics']) > 5) throw $invalid('INVALID_TAGS');
+            foreach (['title' => [180, 'INVALID_TITLE'], 'summary' => [1500, 'INVALID_TAKEAWAY'],
+                'situation' => [6000, 'INVALID_SCENARIO'], 'learner_prompt' => [1500, 'INVALID_DECISION_QUESTION']] as $field => [$max, $code]) {
+                if (mb_strlen($result[$field]) > $max) throw $invalid($code);
             }
             foreach ($criteria as $criterion) {
                 if (! preg_match('/^[a-z][a-z0-9_]{0,59}$/', $criterion['key'])
                     || $criterion['max_points'] < 1 || $criterion['max_points'] > 10
                     || mb_strlen($criterion['description']) > 500) {
-                    throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                    throw $invalid('INVALID_ASSESSMENT_CRITERIA');
                 }
             }
         }
@@ -160,10 +183,10 @@ final class AiFeatureCatalog
         return $result;
     }
 
-    private function validateShape(mixed $value, array $schema, int $depth = 0): void
+    private function validateShape(mixed $value, array $schema, int $depth = 0, string $field = ''): void
     {
         if ($depth > 8) {
-            throw new AiFailure('INVALID_AI_RESPONSE', 503);
+            throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
         }
         $type = $schema['type'];
         if (is_array($type)) {
@@ -178,25 +201,25 @@ final class AiFeatureCatalog
                 if (! is_array($value) || array_is_list($value)
                     || array_diff(array_keys($schema['properties']), array_keys($value))
                     || array_diff(array_keys($value), array_keys($schema['properties']))) {
-                    throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                    throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field ?: (is_array($value) ? (string) (array_values(array_diff(array_keys($schema['properties']), array_keys($value)))[0] ?? '') : '')]);
                 }
             }
             foreach ($schema['properties'] as $key => $child) {
-                $this->validateShape($value[$key], $child, $depth + 1);
+                $this->validateShape($value[$key], $child, $depth + 1, $field ?: $key);
             }
         } elseif ($type === 'array') {
             if (! is_array($value) || ! array_is_list($value) || count($value) > 40) {
-                throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
             }
             foreach ($value as $item) {
-                $this->validateShape($item, $schema['items'], $depth + 1);
+                $this->validateShape($item, $schema['items'], $depth + 1, $field);
             }
         } elseif ($type === 'string') {
             if (! is_string($value) || trim($value) === '' || mb_strlen($value) > 12000) {
-                throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
             }
         } elseif (($type === 'integer' && ! is_int($value)) || ($type === 'boolean' && ! is_bool($value))) {
-            throw new AiFailure('INVALID_AI_RESPONSE', 503);
+            throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
         }
     }
 }

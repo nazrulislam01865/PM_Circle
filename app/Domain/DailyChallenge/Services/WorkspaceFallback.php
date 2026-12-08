@@ -24,9 +24,12 @@ final class WorkspaceFallback
             $drafts = DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate');
             $failed = (clone $drafts)->where('slot_key', $slot)->lockForUpdate()->first();
             if ($failed) {
-                if ($failed->status !== 'failed' || $failed->generation_attempts < 1 + (int) $rules['retries']) return false;
+                if ($failed->status !== 'failed') return false;
                 $request = DB::table('ai_requests')->where('id', $failed->request_id)->first(['status', 'error_code']);
-                if (! $request || $request->status !== 'failed' || ! in_array($request->error_code, AiEditorialService::SCENARIO_RETRYABLE_ERRORS, true)
+                // Only a confirmed exhausted correction may bypass the legacy retry threshold.
+                $exhausted = $request && str_ends_with((string) $request->error_code, ':GENERATION_RETRY_EXHAUSTED');
+                if (! $request || $request->status !== 'failed'
+                    || (! $exhausted && ($failed->generation_attempts < 1 + (int) $rules['retries'] || ! in_array($request->error_code, AiEditorialService::SCENARIO_RETRYABLE_ERRORS, true)))
                     || DB::table('ai_requests')->where('feature_code', 'scenario_generate')->where('subject_type', 'editorial_draft')->where('subject_id', $failed->id)->whereNotIn('status', ['failed', 'cancelled'])->exists()) return false;
             } elseif (! $admissionFailed) return false;
             $recentTopics = DB::table('scenarios')->whereNotNull('daily_slot')->where('daily_slot', '>=', Carbon::parse($date)->subDays((int) $rules['cooldown'])->toDateString())->where('daily_slot', '<', $date)->pluck('focus')->map(fn ($value) => mb_strtolower(trim((string) $value)))->all();

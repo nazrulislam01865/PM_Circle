@@ -101,11 +101,23 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         Http::fake(function ($http) use ($output) {
             $properties = $http['text']['format']['schema']['properties'];
             $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
-            if (isset($properties['template_compliant'])) $result['template_compliant'] = false;
+            if (isset($properties['template_compliant'])) { $result['template_compliant'] = false; $result['template_issues'] = ['TOPIC_MISMATCH']; }
             return Http::response(['id'=>'synthetic-workspace-response','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($result)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]);
         });
         app(AiExecutionService::class)->execute($request->id);
-        $this->assertDatabaseHas('ai_requests', ['id'=>$request->id,'status'=>'completed','error_code'=>'TEMPLATE_REVIEW_REQUIRED','credential_ref'=>'credential:'.$credential]);
+        $this->assertDatabaseHas('ai_requests', ['id'=>$request->id,'status'=>'completed','error_code'=>'TOPIC_MISMATCH','credential_ref'=>'credential:'.$credential]);
+        $retry = DB::table('ai_editorial_drafts')->find($draft->id);
+        $this->assertSame('queued', $retry->status);
+        $this->assertSame(2, (int) $retry->generation_attempts);
+        $this->assertNotEquals($request->id, $retry->request_id);
+        $retryPayload = json_decode(Crypt::decryptString(DB::table('ai_requests')->find($retry->request_id)->payload_encrypted), true);
+        $this->assertSame($brief, $retryPayload['context']['context']['editorial_brief']);
+        $this->assertStringContainsString('Corrective generation', $retryPayload['instructions']);
+        $this->assertContains('INVALID_TAGS', $retryPayload['context']['context']['corrective_generation']['issues']);
+        app(AiExecutionService::class)->execute($retry->request_id);
+        $this->assertDatabaseHas('ai_requests',['id'=>$retry->request_id,'status'=>'completed','error_code'=>'TOPIC_MISMATCH:GENERATION_RETRY_EXHAUSTED']);
+        $this->assertDatabaseCount('ai_requests', 2);
+        $this->assertFalse(DB::table('ai_request_budget_allocations')->whereIn('request_id',[$request->id,$retry->request_id])->where('finalized',false)->exists());
         $this->assertDatabaseHas('ai_editorial_drafts', ['id'=>$draft->id,'status'=>'pending_review','publication_at'=>null]);
         $saved = json_decode(Crypt::decryptString(DB::table('ai_editorial_drafts')->where('id',$draft->id)->value('payload_encrypted')), true);
         $this->assertSame(['Planning','Negotiation'], $saved['topics']);
@@ -118,7 +130,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
             && $http['text']['verbosity'] === 'medium');
         Http::assertSent(fn ($http) => isset($http['text']['format']['schema']['properties']['template_compliant'])
             && str_contains($http['input'][0]['content'], $template['question']));
-        Http::assertSentCount(3);
+        Http::assertSentCount(6);
         $this->assertDatabaseCount('scenarios', 0);
 
         // Scheduled generation receives the same saved rules, rather than a separate prompt.
@@ -188,7 +200,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         Http::fake(function ($http) use ($output) {
             $properties = $http['text']['format']['schema']['properties'];
             $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
-            if (isset($properties['template_compliant'])) $result['template_compliant'] = true;
+            if (isset($properties['template_compliant'])) { $result['template_compliant'] = true; $result['template_issues'] = []; }
             return Http::response(['id'=>'synthetic-template-verified','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($result)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]);
         });
         app(AiExecutionService::class)->execute($draft->request_id);

@@ -18,9 +18,9 @@ test('scheduler is opt-in, uses verified dated sources and idempotent slots', ()
     assert.match(command,/\$selector->select\(\$settings\)/);
     assert.match(selector,/where\('rights_status', 'verified'\)/);
     assert.match(selector,/whereBetween\('published_at'/);
-    assert.match(selector,/limit\(8\)/);
+    assert.match(selector,/limit\(\$limit\)/);
     assert.match(selector,/limit\(24\)/);
-    assert.match(selector,/array_slice\(\$ranked, 0, 8\)/);
+    assert.match(selector,/array_slice\(\$ranked, 0, \$limit\)/);
     assert.match(command,/slot_key', \$slot\)->exists/);
     assert.match(command,/where\('status', 'approved'\)/);
     assert.match(command,/where\('publication_at', '<=', now\(\)\)/);
@@ -47,7 +47,7 @@ test('career trend keyword mode overrides legacy topics and both generators rece
     assert.match(editorial,/if \(\$keywords\) \$settings\['topics'\] = \[\]/);
     assert.match(editorial,/'editorial_keywords' => \$keywords/);
     assert.match(editorial,/EditorialHistory::class\)->scenarios\(\)/);
-    assert.match(editorial,/EditorialHistory::class\)->trends\(\)/);
+    assert.match(editorial,/EditorialHistory::class\)->trends\(/);
     assert.match(read('app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php'),/EditorialHistory::class\)->scenarios\(\)/);
     assert.match(history,/'recent_content_to_avoid'/);
     assert.match(history,/'situation'/);

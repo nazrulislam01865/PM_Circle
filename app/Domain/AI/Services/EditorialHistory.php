@@ -20,21 +20,22 @@ final class EditorialHistory
         return $this->context('scenario_generate', $published->all(), 6, $includeTests);
     }
 
-    public function trends(): array
+    public function trends(int $days = 30): array
     {
         $published = DB::table('trend_articles')->where('status', 'published')
-            ->orderByDesc('published_at')->orderByDesc('id')->limit(10)
+            ->where('published_at', '>=', now()->subDays(max(1, min(90, $days))))
+            ->orderByDesc('published_at')->orderByDesc('id')->limit(30)
             ->get(['title', 'summary', 'body_markdown']);
 
-        return $this->context('trend_draft', $published->all(), 6);
+        return $this->context('trend_draft', $published->all(), 12, false, $days);
     }
 
-    private function context(string $feature, array $published, int $limit, bool $includeTests = false): array
+    private function context(string $feature, array $published, int $limit, bool $includeTests = false, int $days = 30): array
     {
         $pending = DB::table('ai_editorial_drafts')->where('feature', $feature)
             ->when($feature === 'scenario_generate' && ! $includeTests, fn ($query) => $query->where('slot_key', 'not like', 'daily-test:%'))
             ->whereIn('status', ['pending_review', 'scheduled', 'approved'])
-            ->whereNotNull('payload_encrypted')->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('payload_encrypted')->where('created_at', '>=', now()->subDays(max(1, min(90, $days))))
             ->orderByDesc('id')->limit(4)->get(['payload_encrypted']);
         $drafts = [];
         foreach ($pending as $draft) {

@@ -24,6 +24,15 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
     {
         $rules = [
             'automation_enabled' => ['sometimes', 'boolean'],
+            'automatic_research' => ['sometimes', 'boolean'],
+            'research_max_tool_calls' => ['sometimes','integer','min:1','max:10'],
+            'research_daily_limit' => ['sometimes','integer','min:1','max:100'],
+            'research_retry' => ['sometimes', 'boolean'],
+            'quality_enabled' => ['sometimes', 'boolean'],
+            'unique_titles' => ['sometimes', 'boolean'],
+            'preferred_domains' => ['sometimes', 'nullable', 'string', 'max:1500'],
+            'excluded_domains' => ['sometimes', 'nullable', 'string', 'max:1500'],
+            'quality_instructions' => ['sometimes', 'required', 'string', 'max:1000'],
             'cover_enabled' => ['sometimes', 'boolean'],
             'cover_prompt' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'keywords' => ['sometimes', 'nullable', 'string', 'max:1000'],
@@ -48,7 +57,7 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
                 $rules[$key] = ['required', 'array', 'min:1', 'max:'.count($choices)];
                 $rules[$key.'.*'] = ['required', 'string', 'distinct', $allowed];
             } else {
-                $rules[$key] = ['required', 'string', $allowed];
+                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts'], true) ? 'sometimes' : 'required', 'string', $allowed];
             }
         }
 

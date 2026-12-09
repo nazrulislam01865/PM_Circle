@@ -17,7 +17,7 @@ export const aiWorkspaceLinks = [
 
 export const aiSettingsLinks = [
     { group: 'assistants', title: 'Course AI Assistant', href: '/admin/ai/course-assistant-settings', icon: BookOpen, description: 'Lesson tutoring, access, prompts and practice feedback.' },
-    { group: 'assistants', title: 'Career Trends', href: '/admin/ai/career-trends', icon: TrendingUp, description: 'Generate career reports and manage editorial instructions.' },
+    { group: 'assistants', title: 'Career Trends', href: '/admin/ai/career-trends?section=setup&tab=ai', icon: TrendingUp, description: 'Generate career reports and manage editorial instructions.' },
     { group: 'assistants', title: 'Daily Challenge AI', href: '/admin/ai/daily-challenge/workspace?section=setup&tab=ai', icon: CalendarDays, description: 'Generate scenarios, review answers and manage scheduling and fallback.' },
     { group: 'assistants', title: 'PMP Exam Simulator AI', href: '/admin/ai/pmp-settings', icon: ClipboardCheck, description: 'Question explanations and follow-up tutoring.' },
     { group: 'assistants', title: 'AI Resume Assistant', href: '/admin/ai/workspace/resume-assistant', icon: FileText, description: 'Resume extraction, analysis and writing suggestions.' },

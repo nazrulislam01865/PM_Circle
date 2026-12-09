@@ -14,7 +14,7 @@ function sizeError(size:string, customAllowed:boolean, standardSizes:string[]) {
     if(width>3840||height>3840||width%16||height%16||Math.max(width,height)>3*Math.min(width,height)||width*height<655360||width*height>8294400)return 'Use multiples of 16, up to 3840 px per edge, a ratio of 1:3 to 3:1, and 655,360–8,294,400 total pixels.';
     return customAllowed?'':'This model supports only the three standard sizes.';
 }
-export function EditorialImageConnectionPicker({onSaved,initialCredentialId}:{onSaved?:()=>void;initialCredentialId?:string} = {}) {
+export function EditorialImageConnectionPicker({onSaved,initialCredentialId,sharedWith="Career Trends"}:{onSaved?:()=>void;initialCredentialId?:string;sharedWith?:string} = {}) {
     const [data,setData]=useState<Data|null>(null);
     const [model,setModel]=useState('');
     const [size,setSize]=useState('');
@@ -74,7 +74,7 @@ export function EditorialImageConnectionPicker({onSaved,initialCredentialId}:{on
     return <div className="pm-dc-form">
         {error&&<p role="alert" className="pm-admin-error">{error}</p>}{notice&&<p role="status" className="pm-admin-notice pm-admin-notice-success">{notice}</p>}
         {!data&&!error&&<p role="status">Loading image connection…</p>}
-        {data&&<><small>Configuration: {data.status} · Shared with Career Trends</small><div className="pm-admin-field-grid">
+        {data&&<><small>Configuration: {data.status} · Shared with {sharedWith}</small><div className="pm-admin-field-grid">
             <AdminChoice id="editorial-image-provider" label="Provider" value={provider} options={providers} disabled={busy} onChange={v=>{setProvider(v);setKey('');setMoveToImage(false);}}/>
             <AdminChoice id="editorial-image-model" label="Image model" value={model} options={data.models.map(option=>({...option,disabled:false}))} disabled={busy} onChange={setModel}/>
             <AdminChoice id="editorial-image-size" label="Image aspect ratio" value={ratio} options={ratioOptions} disabled={busy} onChange={selectRatio}/>

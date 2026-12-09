@@ -84,7 +84,8 @@ final class OpenAiResponsesProvider implements AiProvider
                     $safetySchema['required'][] = 'template_issues';
                     $input['editorial_brief'] = $context['context']['editorial_brief'];
                 }
-                return $this->generateResponse($model, $safetyInstructions, $input, $safetySchema, ProviderSafety::MAX_OUTPUT_TOKENS, true);
+                return $this->generateResponse($model, $safetyInstructions, $input, $safetySchema,
+                    ($context['_ai_feature_code'] ?? '') === 'trend_draft' ? \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null) : ProviderSafety::MAX_OUTPUT_TOKENS, true);
             }, $workspaceGeneration);
     }
 
@@ -146,6 +147,7 @@ final class OpenAiResponsesProvider implements AiProvider
             }
             $timeout = min(45, max(8, (int) $savedTimeout));
         }
+        if ($feature === 'trend_draft' && ! $diagnostic) $timeout = (int) config('pm-ai.trend_generation_timeout_seconds', 40);
         if ($feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) $timeout = min(30, $timeout);
         $client = Http::withToken($key)->acceptJson()->timeout($timeout);
         if ($careerReview) {
@@ -155,7 +157,7 @@ final class OpenAiResponsesProvider implements AiProvider
         // HTTP allowance (15 + 35 + 15) below its 80-second job timeout.
         $callTimeout = $feature === 'daily_challenge_review'
             ? ($safetyCall ? 15 : 35)
-            : ($safetyCall ? 10 : ($feature === 'scenario_generate' ? $timeout : min(35, $timeout)));
+            : ($safetyCall ? 10 : (in_array($feature, ['scenario_generate','trend_draft'], true) ? $timeout : min(35, $timeout)));
         $client->withoutRedirecting()->connectTimeout(4)->timeout($callTimeout);
         $workspaceGeneration = $feature === 'scenario_generate' && ! $safetyCall
             && isset($schema['properties']['template_issues']);
@@ -179,6 +181,8 @@ final class OpenAiResponsesProvider implements AiProvider
             $body['reasoning'] = ['effort' => $safetyCall ? 'minimal' : ($daily ? config('pm-ai.daily_challenge_reasoning_effort', 'minimal')
                 : (($careerReview || $lessonAssistant) ? 'minimal' : config('pm-ai.pmp_reasoning_effort', 'minimal')))];
             $body['text']['verbosity'] = $workspaceGeneration ? 'medium' : 'low';
+        } elseif ($feature === 'trend_draft' && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
+            $body['reasoning'] = ['effort' => 'low'];
         } elseif ($daily && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
             // Low reasoning is shared by the supported GPT-5 and GPT-6 text families;
             // do not forward Nano-only minimal effort to newer models.
@@ -207,6 +211,14 @@ final class OpenAiResponsesProvider implements AiProvider
         if (($data['status'] ?? null) !== 'completed') {
             $reason = $data['incomplete_details']['reason'] ?? null;
             $code = $workspaceGeneration && $reason === 'max_output_tokens' ? 'OUTPUT_TRUNCATED' : ($workspaceGeneration && $reason === 'content_filter' ? 'CONTENT_REJECTED' : 'INCOMPLETE_AI_RESPONSE');
+            if ($feature === 'trend_draft') {
+                $code = match ($reason) {
+                    'max_output_tokens' => $safetyCall ? 'TREND_SAFETY_TRUNCATED' : 'OUTPUT_TRUNCATED',
+                    'content_filter' => 'CONTENT_REJECTED',
+                    default => 'INCOMPLETE_AI_RESPONSE',
+                };
+                throw new AiFailure($code, 503, usage: $metered, details: ['reason'=>$reason, 'output_tokens'=>(int) $out, 'output_limit'=>$maxOutputTokens]);
+            }
             throw new AiFailure($code, 503, usage: $metered);
         }
         $parts = $data['output'] ?? [];

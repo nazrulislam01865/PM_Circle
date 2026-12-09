@@ -22,11 +22,13 @@ final class PrepareCareerTrends extends Command
     {
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return self::SUCCESS;
         $settings = $policy->get();
+        app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->recover();
+        app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->retryRejectedOutput();
         if ($settings['cover_enabled']) {
             DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('cover_status', 'running')
                 ->where('updated_at', '<', now()->subMinutes(5))->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
             $ids = app(\App\Domain\AI\Services\EditorialImageConnection::class)->ready() ? DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->whereIn('status', ['pending_review', 'approved'])
-                ->whereNotNull('payload_encrypted')->whereNull('cover_status')->orderByDesc('id')->limit(5)->pluck('id') : [];
+                ->whereNotNull('payload_encrypted')->where(fn ($q) => $q->whereNull('cover_status')->orWhere('cover_status', 'queued'))->orderByDesc('id')->limit(5)->pluck('id') : [];
             foreach ($ids as $id) \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch((int) $id, 'trend_draft')->onQueue(config('pm-ai.editorial_queue'));
         }
         if (! $settings['automation_enabled']) return self::SUCCESS;
@@ -51,6 +53,11 @@ final class PrepareCareerTrends extends Command
         if (! $publication) return self::SUCCESS;
         $slot = CareerTrendSchedule::slot($publication);
         if (DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('slot_key', $slot)->exists()) return self::SUCCESS;
+        if ($settings['automatic_research']) {
+            try { app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit($slot, null, $publication); }
+            catch (AiFailure $failure) { $this->warn($failure->safeCode); }
+            return self::SUCCESS;
+        }
         $sources = $selector->select($settings);
         if (count($sources) < (int) $settings['minimum_sources']) {
             $this->warn('INSUFFICIENT_SOURCES: no AI request was queued for '.$slot);

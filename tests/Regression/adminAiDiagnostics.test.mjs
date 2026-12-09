@@ -32,16 +32,14 @@ test('all diagnostic controls prevent duplicate submissions and handle throttlin
     assert.match(hook, /running.current \|\| retryUntil.current > Date.now\(\)/);
     assert.match(hook, /response.headers.get\('Retry-After'\)/);
     assert.match(hook, /clearInterval\(interval\)/);
-    for (const page of ['resources/js/components/admin/ai/SettingsShared.tsx', 'resources/js/pages/admin/CareerTrendSettings.tsx']) {
-        const source = read(page);
-        assert.match(source, /if \(!begin\(\)\) return/);
-        assert.match(source, /rateLimited\(response\)/);
-        assert.match(source, /retrySeconds/);
-        assert.doesNotMatch(source, /Too many tests. Try again shortly./);
-    }
-    const career = read('resources/js/pages/admin/CareerTrendSettings.tsx');
-    assert.match(career, /rateLimited\(poll\)/);
-    assert.doesNotMatch(career, /code: 'TEST_FAILED'/);
+    const source = read('resources/js/components/admin/ai/SettingsShared.tsx');
+    assert.match(source, /if \(!begin\(\)\) return/);
+    assert.match(source, /rateLimited\(response\)/);
+    assert.match(source, /retrySeconds/);
+    assert.doesNotMatch(source, /Too many tests. Try again shortly./);
+    assert.match(source, /rateLimited\(poll\)/);
+    assert.doesNotMatch(source, /code: 'TEST_FAILED'/);
+    assert.match(read('resources/js/pages/admin/CareerTrendSettings.tsx'), /<ConnectionPanel[^>]*inline feature="career-trends"/);
 });
 
 test('all AI links remain accessible in one collapsible management group without changing existing routes', () => {

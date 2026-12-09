@@ -19,7 +19,8 @@ final class AiBudgetService
         if (isset(AiFeatureCatalog::FEATURES[$feature]) && (! in_array($feature, ['pmp_explain', 'pmp_followup'], true) || config('pm-ai.pmp_external_moderation'))) {
             // Reserve for both paid safety calls using the same provider price.
             $inputEstimate = 2 * $inputEstimate + 2 * $maxOutput + 1600;
-            $maxOutput += 2 * \App\Domain\AI\Providers\ProviderSafety::MAX_OUTPUT_TOKENS;
+            $maxOutput += 2 * ($feature === 'trend_draft'
+                ? \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['trend_safety_output_tokens'] ?? null) : \App\Domain\AI\Providers\ProviderSafety::MAX_OUTPUT_TOKENS);
         }
         if ($feature === 'scenario_generate' && ($context['editorial_brief']['enforce_approved_tags'] ?? false)) {
             // The independent output audit also receives the saved brief. Reserve its input cost.

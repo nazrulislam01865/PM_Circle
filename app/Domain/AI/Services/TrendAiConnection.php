@@ -83,7 +83,9 @@ final class TrendAiConnection
             $primary = app(AiFeatureRouting::class)->primaryAccounting('trend_draft', AiFeatureRouting::slot('trend_draft', $request->provider));
             if (! $actual || $actual !== ($primary['ref'] ?? null)) return;
         }
-        $this->record($request->provider, $request->model, $issue);
+        // Only sanitized operational diagnostics, never provider text or credentials.
+        $diagnostics = $issue === 'CONTENT_REJECTED' ? json_decode((string) DB::table('ai_requests')->where('id', $request->id)->value('generation_diagnostics'), true) : null;
+        $this->record($request->provider, $request->model, $issue, is_array($diagnostics) ? $diagnostics : null);
     }
 
     public function status(string $provider, ?string $model, bool $featureEnabled = true): array
@@ -155,7 +157,8 @@ final class TrendAiConnection
             default => $row->error_code ?: 'AI_PROCESSING_FAILED',
         };
         // Use the request's timestamp, not the polling time, so stale results never look fresh.
-        return $this->result($row->provider, $row->model, $issue, \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String());
+        $diagnostics = json_decode((string) $row->generation_diagnostics, true);
+        return $this->result($row->provider, $row->model, $issue, \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String(), is_array($diagnostics) ? $diagnostics : null);
     }
 
     private function pending(string $provider, ?string $model, string $uuid): array
@@ -163,9 +166,9 @@ final class TrendAiConnection
         return [...$this->result($provider, $model, 'TEST_PENDING', null), 'pending' => true, 'request_id' => $uuid];
     }
 
-    public function record(string $provider, ?string $model, ?string $issue): array
+    public function record(string $provider, ?string $model, ?string $issue, ?array $diagnostics = null): array
     {
-        $result = $this->result($provider, $model, $issue, now()->toIso8601String());
+        $result = $this->result($provider, $model, $issue, now()->toIso8601String(), $diagnostics);
         Cache::put($this->cacheKey($provider, $model), $result, now()->addMinutes(10));
         return $result;
     }
@@ -176,7 +179,7 @@ final class TrendAiConnection
         return app(AiWorkspaceCredentials::class)->healthFor(app(AiFeatureRouting::class)->primaryAccounting('trend_draft', $slot), $slot);
     }
 
-    private function result(string $provider, ?string $model, ?string $issue, ?string $checkedAt): array
+    private function result(string $provider, ?string $model, ?string $issue, ?string $checkedAt, ?array $diagnostics = null): array
     {
         $message = match ($issue) {
             null => 'Generation and mandatory moderation verified successfully.',
@@ -198,6 +201,8 @@ final class TrendAiConnection
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
             'PROVIDER_RATE_LIMITED' => 'Provider rate or quota limit reached. Try again later or switch provider.',
             'PROVIDER_INVALID_REQUEST' => 'Provider rejected the request. Check the model configuration.',
+            'CONTENT_REJECTED' => \App\Domain\Careers\Services\CareerTrendGeneration::rejectionMessage($diagnostics),
+            'AI_REFUSED' => 'The AI model refused the request. Review the request and model configuration before retrying.',
             'MODERATION_AUTH_FAILED' => 'Moderation API authentication failed.',
             'MODERATION_PERMISSION_DENIED' => 'Moderation key lacks required permissions.',
             'MODERATION_RATE_LIMITED' => 'Moderation API rate limit reached.',

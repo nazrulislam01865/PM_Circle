@@ -22,6 +22,7 @@ type Props = {
     homepageVisibility?: HomepageSectionVisibility;
     selectedCatalogCategory?: string;
     selectedDailySection?: string;
+    selectedTrendSection?: string;
     selectedDailyTab?: string;
     selectedPmpSection?: PmpPublicSection;
     onSelectPmpSection?: (section: PmpPublicSection) => void;
@@ -38,10 +39,10 @@ const adminDrawerMedia = '(max-width: 58rem)';
 
 const adminSidebarState = {
     scrollTop: 0,
-    groups: { daily: false, workspace: false, home: false, master: false, navigation: false, pmp: false, achievements: false, learning: false },
+    groups: { trend: false, daily: false, workspace: false, home: false, master: false, navigation: false, pmp: false, achievements: false, learning: false },
 };
 
-export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction }: Props) {
+export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedTrendSection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction }: Props) {
     const { auth } = usePage<{ auth?: { user?: { name?: string } | null } }>().props;
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchValue, setSearchValue] = useState('');
@@ -71,7 +72,9 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Trends page control', href: '/admin/public-pages/trends' },
         { title: 'Compare Plans control', href: '/admin/public-pages/compare-plans' },
         { title: 'Refund Policy control', href: '/admin/public-pages/refund-policy' },
-        { title: 'Trend reports', href: '/admin/trend-reports' },
+        { title: 'Career Trends reports', href: '/admin/ai/career-trends?section=reports' },
+        { title: 'Published & saved reports', href: '/admin/trend-reports' },
+        { title: 'Career Trends setup', href: '/admin/ai/career-trends?section=setup' },
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
         { title: 'Privacy Policy', href: '/admin/legal/privacy' },
         { title: 'Signup plans & validity', href: '/admin/membership-validity' },
@@ -82,6 +85,8 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Footer control', href: '/admin/footer' },
         { title: 'PMP public page', href: '/admin/exam-simulator/pmp' },
     ];
+    const isTrend = active === '/admin/ai/career-trends' || active.startsWith('/admin/trend-reports');
+    const [trendOpen, setTrendOpen] = useState(() => isTrend || adminSidebarState.groups.trend);
     const isDaily = active.startsWith('/admin/ai/daily-challenge/workspace');
     const [dailyOpen, setDailyOpen] = useState(() => isDaily || adminSidebarState.groups.daily);
     const isAchievements = active.startsWith('/admin/achievements');
@@ -92,7 +97,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     const isNavigation = active === '/admin/navigation' || active === '/admin/footer' || active === '/admin/page-visibility';
     const isPmp = active === '/admin/exam-simulator/pmp';
     const isPmpBank = active === '/admin/exam-simulator/pmp/questions';
-    const aiGroup = aiManagementGroupFor(active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
+    const aiGroup = aiManagementGroupFor(isTrend ? '' : active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
     const isAiWorkspace = !!aiGroup;
     const [workspaceOpen, setWorkspaceOpen] = useState(() => isAiWorkspace || adminSidebarState.groups.workspace);
     const isCatalogSettings = active === '/admin/learning/courses/catalog-settings';
@@ -153,8 +158,8 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     }, [mobileOpen]);
 
     useLayoutEffect(() => {
-        adminSidebarState.groups = { daily: dailyOpen, workspace: workspaceOpen, home: homeOpen, master: masterOpen, navigation: navOpen, pmp: pmpOpen, achievements: achievementsOpen, learning: learningOpen };
-    }, [dailyOpen, workspaceOpen, homeOpen, masterOpen, navOpen, pmpOpen, achievementsOpen, learningOpen]);
+        adminSidebarState.groups = { trend: trendOpen, daily: dailyOpen, workspace: workspaceOpen, home: homeOpen, master: masterOpen, navigation: navOpen, pmp: pmpOpen, achievements: achievementsOpen, learning: learningOpen };
+    }, [trendOpen, dailyOpen, workspaceOpen, homeOpen, masterOpen, navOpen, pmpOpen, achievementsOpen, learningOpen]);
 
     useLayoutEffect(() => {
         const sidebar = sidebarRef.current;
@@ -176,6 +181,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     useEffect(() => {
         setMobileOpen(false);
         if (isDaily) setDailyOpen(true);
+        if (isTrend) setTrendOpen(true);
         if (isAchievements) setAchievementsOpen(true);
         if (isLearning) setLearningOpen(true);
         if (isAiWorkspace) setWorkspaceOpen(true);
@@ -183,7 +189,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         if (isMaster) setMasterOpen(true);
         if (isNavigation) setNavOpen(true);
         if (isPmp) setPmpOpen(true);
-    }, [active, isDaily, isAiWorkspace, isHomepage, isMaster, isNavigation, isPmp, isAchievements, isLearning]);
+    }, [active, isTrend, isDaily, isAiWorkspace, isHomepage, isMaster, isNavigation, isPmp, isAchievements, isLearning]);
     const sectionLabel = homepageSections.find(section => section.key === selectedHomeSection)?.name;
     const catalogLabel = [...dropdownGroups, ...navigationGroups].find(group => group.key === selectedCatalogCategory)?.label;
     const pmpLabel = isPmp ? pmpPublicSections.find(section => section.key === selectedPmpSection)?.title : undefined;
@@ -291,7 +297,8 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                         <item.icon size={18} aria-hidden="true"/><span>{item.title}</span>
                     </Link>)}
                 </div>}
-                <Link href="/admin/trend-reports" aria-current={active === '/admin/trend-reports' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/trend-reports' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>Trend reports</span></Link>
+                <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isTrend ? 'is-active' : ''}`} aria-expanded={trendOpen} aria-controls="pm-admin-trend-submenu" onClick={() => setTrendOpen(open => !open)}><PanelTop size={18} aria-hidden="true"/><span>Career Trends</span>{trendOpen ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
+                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Career Trends sections">{[['reports','Reports'],['setup','Setup']].map(([key,label]) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/trend-reports') ? 'reports' : 'setup')) === key; return <Link key={key} href={`/admin/ai/career-trends?section=${key}`} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Website &amp; navigation</h2>
                 <Link href="/admin/branding" aria-current={isBranding ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isBranding ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>

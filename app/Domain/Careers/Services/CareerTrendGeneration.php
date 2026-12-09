@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Domain\Careers\Services;
+
+/** Bounded, separately metered report generation; never replay an unknown outcome. */
+final class CareerTrendGeneration
+{
+    public const RETRYABLE = ['OUTPUT_TRUNCATED', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE', 'TREND_QUALITY_BELOW_MINIMUM', 'TREND_REPEATED_CONTENT', 'UNVERIFIED_SOURCES'];
+
+    public static function outputAllowance(int $configured, int $attempt, int $minimum, int $retryMaximum): int
+    {
+        $base = max(1, $configured, $minimum);
+        $ceiling = max($base, $retryMaximum);
+        return $attempt > 1 ? min($ceiling, $base * 2) : $base;
+    }
+
+    public static function safetyAllowance(int $attempt = 1, ?int $pinned = null): int
+    {
+        if ($pinned !== null) return max(512, min(4096, $pinned));
+        $base = max(512, min(4096, (int) config('pm-ai.trend_generation_safety_tokens', 1024)));
+        return $attempt > 1 ? min(4096, $base * 2) : $base;
+    }
+
+    public static function corrective(string $code): string
+    {
+        return match ($code) {
+            'OUTPUT_TRUNCATED', 'INCOMPLETE_AI_RESPONSE', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE' => 'Keep every selected section concise. Complete the entire JSON object, including required citations and assessment, before ending.',
+            'UNVERIFIED_SOURCES' => 'Copy source URLs exactly from the supplied evidence. Do not invent or modify links.',
+            'TREND_QUALITY_BELOW_MINIMUM' => 'Improve factual support and actionable recommendations; do not inflate assessment scores.',
+            'TREND_REPEATED_CONTENT' => 'Choose a materially different evidence-supported report angle.',
+            default => '',
+        };
+    }
+
+    /** Separate content decisions from authentication and transport errors. */
+    public static function rejectionMessage(?array $diagnostics): string
+    {
+        $stage = match ($diagnostics['stage'] ?? null) {
+            'input' => 'input safety screening',
+            'generation' => 'report generation',
+            'output' => 'output safety screening',
+            default => 'an undetermined processing stage',
+        };
+        $origin = match ($diagnostics['reason'] ?? null) {
+            'classifier_denied' => 'The application safety classifier rejected the content',
+            'content_filter', 'SAFETY' => 'The AI provider safety filter stopped the response',
+            default => 'The content did not pass a safety check',
+        };
+        return $origin.' during '.$stage.'. This is not an API key permission error. Review the request guidance and evidence before retrying. If this was a connection test using the built-in sample, inspect the configured model and run history.';
+    }
+
+    public static function diagnostics(array $details, object $request, string $code): string
+    {
+        // Only bounded operational metadata; never store raw provider output or prompts.
+        $stage = $details['stage'] ?? 'validation';
+        $reason = $details['reason'] ?? null;
+        return json_encode([
+            'stage' => in_array($stage, ['input','generation','output','validation'], true) ? $stage : 'validation',
+            'reason' => in_array($reason, ['max_output_tokens','content_filter','MAX_TOKENS','SAFETY','classifier_denied'], true) ? $reason : null,
+            'code' => $code,
+            'output_tokens' => isset($details['output_tokens']) ? (int) $details['output_tokens'] : null,
+            'output_limit' => isset($details['output_limit']) ? (int) $details['output_limit'] : (int) $request->max_output_tokens,
+        ], JSON_THROW_ON_ERROR);
+    }
+}

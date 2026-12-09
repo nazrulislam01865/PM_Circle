@@ -17,8 +17,12 @@ final class CareerTrendSettings
         'market' => ['Bangladesh' => 'Bangladesh', 'Global' => 'Global'],
         'language' => ['English' => 'English', 'Bangla' => 'Bangla'],
         'sections' => ['executive_summary' => 'Executive summary', 'hiring_signals' => 'Hiring signals', 'skills' => 'Skills to watch', 'actions' => 'Recommended actions', 'sources' => 'Sources & links'],
-        'source_policy' => ['approved' => 'Approved sources only'],
-        'lookback_days' => ['7' => '7 days', '14' => '14 days', '30' => '30 days'],
+        'source_policy' => ['approved' => 'Approved / previously verified sources only'],
+        'max_sources' => ['3'=>'3','4'=>'4','5'=>'5','6'=>'6','7'=>'7','8'=>'8'],
+        'history_days' => ['30'=>'30 days','60'=>'60 days','90'=>'90 days'],
+        'quality_minimum' => ['70'=>'70','75'=>'75','80'=>'80','85'=>'85','90'=>'90','95'=>'95'],
+        'research_attempts' => ['1'=>'1','2'=>'2','3'=>'3'],
+        'lookback_days' => ['7' => '7 days', '14' => '14 days', '30' => '30 days', '60' => '60 days', '90' => '90 days'],
         'minimum_sources' => ['2' => '2', '3' => '3', '4' => '4', '5' => '5', '6' => '6', '7' => '7', '8' => '8'],
         'insufficient_sources' => ['hold' => 'Hold for review'],
     ];
@@ -27,6 +31,10 @@ final class CareerTrendSettings
     {
         return [
             'automation_enabled' => false, 'keywords' => '',
+            'automatic_research' => true, 'research_max_tool_calls' => '2', 'research_daily_limit' => '20', 'max_sources' => '8', 'history_days' => '90',
+            'quality_enabled' => true, 'quality_minimum' => '85', 'research_attempts' => '3',
+            'research_retry' => true, 'unique_titles' => true, 'preferred_domains' => '',
+            'excluded_domains' => '', 'quality_instructions' => 'Assess factual support, credibility, relevance, originality and practical usefulness. Do not reward unsupported claims.',
             'cover_enabled' => false, 'cover_prompt' => '',
             'template_tone' => 'Use clear, professional language. Separate evidence from interpretation.',
             'template_summary' => 'Summarize the most useful evidence and its implications in a short paragraph.',
@@ -38,7 +46,7 @@ final class CareerTrendSettings
             'market' => 'Bangladesh', 'language' => 'English',
             'title_pattern' => 'PM Career Trends | {publication_date}',
             'sections' => array_keys(self::OPTIONS['sections']), 'source_policy' => 'approved',
-            'lookback_days' => '7', 'minimum_sources' => '2', 'include_source_links' => true,
+            'lookback_days' => '30', 'minimum_sources' => '3', 'include_source_links' => true,
             'include_source_dates' => true, 'insufficient_sources' => 'hold',
         ];
     }
@@ -52,6 +60,6 @@ final class CareerTrendSettings
     {
         $row = DB::table('career_trend_settings')->where('id', 1)->value('settings');
 
-        return array_replace(self::defaults(), $row ? json_decode($row, true, 512, JSON_THROW_ON_ERROR) : []);
+        return array_diff_key(array_replace(self::defaults(), $row ? json_decode($row, true, 512, JSON_THROW_ON_ERROR) : []), array_flip(['research_tool_price_usd', 'research_reserve_usd']));
     }
 }

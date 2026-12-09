@@ -12,12 +12,13 @@ final class CareerTrendSourceSelector
     public function select(array $settings): array
     {
         $keywords = CareerTrendSettings::keywords($settings);
+        $limit = max((int)$settings['minimum_sources'], min(8, (int)($settings['max_sources'] ?? 8)));
         $query = DB::table('trend_sources')->where('rights_status', 'verified')
             ->whereBetween('published_at', [now()->subDays((int) $settings['lookback_days']), now()])
             ->orderByDesc('published_at')->orderByDesc('id');
 
         if (! $keywords) {
-            return $query->limit(8)->pluck('id')->all();
+            return $query->limit($limit)->pluck('id')->all();
         }
 
         // One bounded query; no AI request, new provider, or unverified sources.
@@ -35,7 +36,7 @@ final class CareerTrendSourceSelector
 
         // A lexical match is a preference, not proof of relevance. Keep other recent evidence
         // available for synonyms/context and let the model respect the verified-evidence constraint.
-        return array_column(array_slice($ranked, 0, 8), 'id');
+        return array_column(array_slice($ranked, 0, $limit), 'id');
     }
 
     public static function score(string $excerpt, array $keywords): int

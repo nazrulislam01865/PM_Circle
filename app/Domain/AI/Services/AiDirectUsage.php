@@ -12,12 +12,12 @@ final class AiDirectUsage
 {
     public function __construct(private readonly AiBudgetService $budget) {}
 
-    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct'): int
+    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null): int
     {
-        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType): int {
+        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId): int {
             if (! empty($price['provider_managed_image_tool'])) $price['estimated_image_cost_usd'] = $estimate;
             $id = DB::table('ai_requests')->insertGetId([
-                'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature, 'subject_type' => $subjectType,
+                'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature, 'subject_type' => $subjectType, 'subject_id' => $subjectId,
                 'status' => 'running', 'provider' => $provider, 'model' => $model, 'payload_encrypted' => Crypt::encryptString('{}'),
                 'model_price_snapshot' => json_encode($price, JSON_THROW_ON_ERROR), 'lease_until' => now()->addMinutes(3),
                 'created_at' => now(), 'updated_at' => now(),
@@ -42,6 +42,12 @@ final class AiDirectUsage
             if (! $row || $row->status !== 'running') return;
             $price = json_decode($row->model_price_snapshot, true, 512, JSON_THROW_ON_ERROR);
             $amount = ($input - $cached) * (float) $price['input'] + $cached * (float) $price['cached'] + $output * (float) $price['output'];
+            if (isset($price['web_search_price_usd'])) {
+                $calls = $toolUsage['web_search_calls'] ?? null;
+                if (! is_int($calls) || $calls < 0) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+                $amount += $calls * (float) $price['web_search_price_usd'] * 1000000;
+                $price['web_search_calls'] = $calls;
+            }
             if (isset($price['image_tool_price'])) {
                 // A text-only cover request must report separate tool usage. Never settle using only the mainline price.
                 $toolInput = $toolUsage['input_tokens'] ?? null;

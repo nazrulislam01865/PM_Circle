@@ -145,22 +145,22 @@ final class AiEditorialService
         });
     }
 
-    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null): array
+    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null, ?array $researchSettings = null): array
     {
         if (! config('pm-ai.editorial_enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
         $sources = DB::table('trend_sources')->whereIn('id', $sourceIds)
-            ->where('rights_status', 'verified')->get();
+            ->whereIn('rights_status', $researchSettings !== null ? ['verified','research'] : ['verified'])->get();
         if ($sources->count() !== count(array_unique($sourceIds)) || $sources->isEmpty()) {
             throw new AiFailure('UNVERIFIED_SOURCES', 422);
         }
-        $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+        $settings = $researchSettings ?? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
         $keywords = \App\Domain\Careers\Services\CareerTrendSettings::keywords($settings);
         // Legacy categories remain saved for use when persistent keyword mode is cleared.
         if ($keywords) $settings['topics'] = [];
         if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
-        return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication): array {
+        return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication, $researchSettings): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature' => 'trend_draft', 'slot_key' => $slot,
                 'source_refs_json' => json_encode($sources->pluck('id')->all()),
@@ -174,16 +174,17 @@ final class AiEditorialService
             }
             $context = $sources->map(fn ($s) => [
                 'url' => $s->canonical_url, 'publisher' => $s->publisher, 'published_at' => $s->published_at,
+                'evidence_type' => $s->rights_status, 'search_index_page_date' => $s->research_page_date ?? null,
                 'excerpt' => mb_substr(Crypt::decryptString($s->excerpt_encrypted), 0, 2200),
             ])->all();
             return ['draft_id' => $draft->id,
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
                     [
                         'verified_sources' => $context, 'report_settings' => $settings,
-                        'editorial_keywords' => $keywords, 'editorial_brief' => $brief,
+                        'editorial_keywords' => $keywords, 'editorial_brief' => $brief, 'automatic_research' => $researchSettings !== null,
                         'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(),
                         'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(),
-                        ...app(EditorialHistory::class)->trends(),
+                        ...app(EditorialHistory::class)->trends((int) ($settings['history_days'] ?? 30)),
                         'instruction' => 'Use only verified excerpts. Follow persistent editorial keywords when configured; otherwise follow selected topics. Respect language, audience and structure. Do not invent facts or sources.',
                     ])];
         });
@@ -201,7 +202,7 @@ final class AiEditorialService
             if (! $draft || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true)) {
                 throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
             }
-            $validated = app(AiFeatureCatalog::class)->validate($draft->feature, $content);
+            $validated = app(AiFeatureCatalog::class)->validate($draft->feature, $content, null, $draft->feature === 'trend_draft' ? 1 : 2);
             if ($draft->feature === 'scenario_generate') {
                 $settings = app(DailyChallengeSettings::class)->get();
                 $rules = WorkspaceRules::get($settings);
@@ -213,7 +214,7 @@ final class AiEditorialService
             }
             if ($draft->feature === 'trend_draft') {
                 $sources = DB::table('trend_sources')->whereIn('id',
-                    json_decode($draft->source_refs_json, true) ?: [])->pluck('canonical_url')->all();
+                    json_decode($draft->source_refs_json, true) ?: [])->whereIn('rights_status', ['verified','research'])->pluck('canonical_url')->all();
                 if (empty($validated['source_urls']) || array_diff($validated['source_urls'], $sources)) {
                     throw new AiFailure('UNVERIFIED_SOURCES', 422);
                 }
@@ -237,7 +238,7 @@ final class AiEditorialService
                 'reason' => $reason, 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
-                ...$resetCover, 'payload_encrypted' => $encrypted, 'reviewed_by' => null,
+                ...$resetCover, ...($draft->feature === 'trend_draft' ? ['trend_quality'=>null] : []), 'payload_encrypted' => $encrypted, 'reviewed_by' => null,
                 'status' => 'pending_review', 'updated_at' => now(),
             ]);
             $this->access->audit($actor->id, 'editorial.edit', 'ai_editorial_drafts',
@@ -272,7 +273,7 @@ final class AiEditorialService
             }
             if ($draft->feature === 'trend_draft') {
                 $sources = DB::table('trend_sources')->whereIn('id',
-                    json_decode($draft->source_refs_json, true) ?: [])->pluck('canonical_url')->all();
+                    json_decode($draft->source_refs_json, true) ?: [])->whereIn('rights_status', ['verified','research'])->pluck('canonical_url')->all();
                 if (empty($data['source_urls']) || array_diff($data['source_urls'], $sources)) {
                     throw new AiFailure('UNVERIFIED_SOURCES', 422);
                 }
@@ -292,10 +293,10 @@ final class AiEditorialService
         });
     }
 
-    public function publish(User $actor, int $id, string $reason): int
+    public function publish(User $actor, int $id, string $reason, bool $releaseTrendNow = false): int
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
-        return DB::transaction(function () use ($actor, $id, $reason): int {
+        return DB::transaction(function () use ($actor, $id, $reason, $releaseTrendNow): int {
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
                 DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
             }
@@ -303,6 +304,7 @@ final class AiEditorialService
             if (! $draft || $draft->status !== 'approved' || $draft->reviewed_by === null) {
                 throw new AiFailure('DRAFT_NOT_APPROVED', 409);
             }
+            if ($releaseTrendNow && $draft->feature !== 'trend_draft') throw new AiFailure('INVALID_EDITORIAL_DRAFT', 422);
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true);
             if ($draft->feature === 'scenario_generate') {
                 if (str_starts_with($draft->slot_key, 'daily-backup:') || str_starts_with($draft->slot_key, 'daily-failed:') || str_starts_with($draft->slot_key, 'daily-test:')) throw new AiFailure('DRAFT_NOT_SCHEDULED', 409);
@@ -315,11 +317,11 @@ final class AiEditorialService
                 $publishedId = $this->persistScenario($draft, $data, $actor->id);
                 $subject = 'scenarios';
             } elseif ($draft->feature === 'trend_draft') {
-                if ($draft->publication_at && Carbon::parse($draft->publication_at)->isFuture()) {
+                if (! $releaseTrendNow && $draft->publication_at && Carbon::parse($draft->publication_at)->isFuture()) {
                     throw new AiFailure('PUBLICATION_NOT_DUE', 409);
                 }
                 $sources = DB::table('trend_sources')->whereIn('id', json_decode($draft->source_refs_json, true) ?: [])
-                    ->where('rights_status', 'verified')->get();
+                    ->whereIn('rights_status', ['verified','research'])->get();
                 if ($sources->isEmpty() || empty($data['source_urls']) || array_diff($data['source_urls'], $sources->pluck('canonical_url')->all())) {
                     throw new AiFailure('UNVERIFIED_SOURCES', 422);
                 }
@@ -358,8 +360,9 @@ final class AiEditorialService
             }
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),
+                ...($releaseTrendNow ? ['publication_at' => now()] : []),
             ]);
-            $this->access->audit($actor->id, 'editorial.publish', $subject,
+            $this->access->audit($actor->id, $releaseTrendNow ? 'career_trends.release' : 'editorial.publish', $subject,
                 $publishedId, null, ['draft_id' => $id], $reason);
             return $publishedId;
         }, 3);

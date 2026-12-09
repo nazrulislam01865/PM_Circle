@@ -93,7 +93,7 @@ final class AiFeatureCatalog
                     'key' => $str(), 'description' => $str(), 'max_points' => ['type' => 'integer'],
                 ])], ...($version >= 3 ? ['template_issues' => $strings()] : [])]),
             'trend_draft' => $object(['title' => $str(), 'summary' => $str(),
-                'body_markdown' => $str(), 'source_urls' => $strings()]),
+                'body_markdown' => $str(), 'source_urls' => $strings(), ...($version >= 3 ? ['quality' => $object(['accuracy'=>['type'=>'integer'], 'credibility'=>['type'=>'integer'], 'relevance'=>['type'=>'integer'], 'originality'=>['type'=>'integer'], 'usefulness'=>['type'=>'integer'], 'notes'=>$str()])] : [])]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),
         };
     }

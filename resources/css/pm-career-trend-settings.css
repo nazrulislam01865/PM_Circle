@@ -90,3 +90,84 @@
 .pm-career-settings-panel .pm-admin-field:has(textarea) { align-items: start; }
 .pm-career-settings-panel .pm-admin-field textarea { min-height: calc(var(--control-height) + var(--s3)); font-size: var(--text-ui); line-height: var(--line-body); resize: vertical; }
 .pm-career-settings-panel .pm-admin-hint { overflow-wrap: anywhere; }
+
+/* Career Trends report dialog is nested within its paginated list. */
+.pm-dc-table-panel > .pm-trend-workspace-dialog {width:min(56rem,calc(100% - var(--s6)));max-width:calc(100% - var(--s6));max-height:calc(100dvh - var(--s6));padding:0;overflow:hidden}
+.pm-dc-table-panel > .pm-trend-workspace-dialog[open] {display:flex;flex-direction:column;gap:0}
+.pm-trend-workspace-dialog > .pm-dc-dialog-body {margin:0}
+
+/* Career Trends only: one focus ring around the compound search control. */
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control {
+    border-radius: var(--radius-control);
+    padding-inline-start: 0;
+    min-width: 0;
+}
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control:focus-within {
+    border-color: var(--focus);
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+}
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control > input:not([type=checkbox]),
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control > .pm-admin-choice-trigger {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    background: transparent;
+}
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control > input:not([type=checkbox]) { flex: 1 1 0; width: 0; min-width: 0; }
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control > .pm-admin-choice-trigger { width: auto; flex: 0 0 auto; }
+.pm-trend-setup .pm-career-settings .pm-admin-creatable-control > .pm-admin-choice-trigger:focus-visible { background: var(--blue-soft); }
+
+/* Keep the primary setup actions visible without covering the last form field. */
+.pm-trend-setup .pm-trend-setup-savebar {
+    position: sticky;
+    bottom: env(safe-area-inset-bottom, 0px);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--s3);
+    min-width: 0;
+    padding: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    box-shadow: var(--pm-guide-shadow);
+}
+.pm-trend-setup .pm-trend-setup-savebar > :is(.pm-trend-save-status,.pm-admin-error) { margin-inline-end: auto; }
+.pm-trend-setup .pm-trend-save-status { color: var(--pm-guide-green); font-size: var(--text-ui); }
+.pm-trend-setup .pm-career-settings { align-content: start; }
+.pm-trend-setup .pm-career-settings .pm-trend-setup-savebar .pm-career-settings-actions { justify-content: flex-end; }
+@container (max-width: 30rem) {
+    .pm-trend-setup .pm-trend-setup-savebar .pm-career-settings-actions { width: 100%; }
+    .pm-trend-setup .pm-trend-setup-savebar .pm-career-settings-actions .pm-admin-button { flex: 1 1 8rem; padding-inline: var(--s3); }
+}
+
+/* Fill the available admin workspace on short tabs as well as long ones. */
+#admin-main:has(> .pm-trend-setup) { grid-template-rows: auto auto minmax(min-content, 1fr); align-content: stretch; }
+.pm-trend-setup { display: flex; flex-direction: column; }
+.pm-trend-setup > .pm-career-settings,
+.pm-trend-setup > .pm-dc-table-panel { display: flex; flex-direction: column; flex: 1; }
+.pm-trend-setup .pm-trend-setup-savebar { margin-block-start: auto; }
+
+/* Compact Career Trends content tab: shared controls and tokens, no global overrides. */
+.pm-trend-content-compact .pm-trend-content-columns { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); gap:var(--s4); align-items:start; }
+.pm-trend-content-compact .pm-trend-content-stack { display:grid; gap:var(--s3); min-width:0; align-content:start; }
+.pm-trend-content-compact .pm-trend-content-columns > :last-child { border-inline-start:1px solid var(--border); padding-inline-start:var(--s4); }
+.pm-trend-content-compact .pm-career-settings-sections { display:block; }
+.pm-trend-content-compact .pm-career-settings-sections legend { float:none; }
+.pm-trend-content-compact .pm-feature-disclosure { box-shadow:none; background:var(--pm-guide-soft); padding:var(--s3); margin-block-start:var(--s2); }
+.pm-trend-content-compact .pm-admin-field textarea { min-height:var(--control-height); }
+@container (max-width: 40rem) {
+    .pm-trend-content-compact .pm-trend-content-columns { grid-template-columns:minmax(0,1fr); }
+    .pm-trend-content-compact .pm-trend-content-columns > :last-child { border-inline-start:0; padding-inline-start:0; }
+}
+@media(max-width:45rem) {
+    .pm-trend-content-compact .pm-trend-content-columns { grid-template-columns:minmax(0,1fr); }
+    .pm-trend-content-compact .pm-trend-content-columns > :last-child { border-inline-start:0; padding-inline-start:0; }
+}
+
+.pm-trend-research-summary { display:grid; gap:var(--s2); padding:var(--s3); border:1px solid var(--border); border-radius:var(--radius-control); background:var(--pm-guide-soft); }
+.pm-trend-research-summary ul { margin:0; padding-inline-start:var(--s4); font-size:var(--text-ui); }

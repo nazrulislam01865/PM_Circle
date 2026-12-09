@@ -28,5 +28,5 @@ export function publishingPreview(settings: { frequency?: string; timezone: stri
     const week = new Date(publish.getTime() + offset);
     const publicationDate = week.toISOString().slice(0, 10);
     week.setUTCDate(week.getUTCDate() - (week.getUTCDay() + 6) % 7);
-    return { draft: label(draft), publish: label(publish), weekStart: week.toISOString().slice(0, 10), publicationDate };
+    return { draftAt: draft.getTime(), draft: label(draft), publish: label(publish), weekStart: week.toISOString().slice(0, 10), publicationDate };
 }

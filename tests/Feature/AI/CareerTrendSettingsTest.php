@@ -46,4 +46,14 @@ final class CareerTrendSettingsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('topics');
     }
 
+    public function test_legacy_research_prices_do_not_block_saving_settings(): void
+    {
+        $admin = User::factory()->create(['is_admin'=>true]);
+        $values = CareerTrendSettings::defaults();
+        DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode(array_replace($values,['research_tool_price_usd'=>'1','research_reserve_usd'=>'0.01']))]);
+        $this->actingAs($admin)->put('/admin/ai/career-trends',$values)->assertSessionHasNoErrors();
+        $saved = app(CareerTrendSettings::class)->get();
+        $this->assertArrayNotHasKey('research_tool_price_usd',$saved);
+        $this->assertArrayNotHasKey('research_reserve_usd',$saved);
+    }
 }

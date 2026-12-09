@@ -18,7 +18,7 @@ final class GeminiTrendProvider implements AiProvider
         return app(ProviderSafety::class)->run($context,
             fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
             fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
-                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true));
+                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null), true));
     }
 
     private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
@@ -65,7 +65,15 @@ final class GeminiTrendProvider implements AiProvider
         $cached = data_get($data, 'usageMetadata.cachedContentTokenCount', 0);
         if (! is_int($in) || ! is_int($out) || ! is_int($thoughts) || ! is_int($cached) || $in < 0 || $out < 0 || $thoughts < 0 || $cached < 0 || $cached > $in) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
         $metered = ['input_tokens' => $in, 'cached_tokens' => $cached, 'output_tokens' => $out + $thoughts];
-        if (data_get($data, 'candidates.0.finishReason') !== 'STOP') throw new AiFailure('INCOMPLETE_AI_RESPONSE', 503, usage: $metered);
+        $reason = data_get($data, 'candidates.0.finishReason');
+        if ($reason !== 'STOP') {
+            $code = match ($reason) {
+                'MAX_TOKENS' => $safetyCall ? 'TREND_SAFETY_TRUNCATED' : 'OUTPUT_TRUNCATED',
+                'SAFETY' => 'CONTENT_REJECTED',
+                default => 'INCOMPLETE_AI_RESPONSE',
+            };
+            throw new AiFailure($code, 503, usage: $metered, details: ['reason'=>$reason, 'output_tokens'=>$out+$thoughts, 'output_limit'=>$maxOutputTokens]);
+        }
         if (! is_array($decoded) || $in < 1 || $out < 1) throw new AiFailure('INVALID_AI_RESPONSE', 503, usage: $metered);
 
         return ['id' => (string) ($data['responseId'] ?? ''), 'model' => (string) ($data['modelVersion'] ?? $model),

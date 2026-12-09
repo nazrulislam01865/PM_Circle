@@ -20,7 +20,7 @@ final class CareerTrendAutomationTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-03 08:00:00', 'Asia/Dhaka'));
         config(['pm-ai.enabled' => true, 'pm-ai.editorial_enabled' => true]);
         Queue::fake();
-        $settings = array_replace(CareerTrendSettings::defaults(), ['automation_enabled' => true, 'frequency' => 'daily', 'lead_hours' => '12']);
+        $settings = array_replace(CareerTrendSettings::defaults(), ['automation_enabled' => true, 'automatic_research'=>false, 'frequency' => 'daily', 'lead_hours' => '12']);
         DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode($settings)]);
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         $source = DB::table('trend_sources')->insertGetId([
@@ -68,7 +68,7 @@ final class CareerTrendAutomationTest extends TestCase
         $unverified = $insert('Risk management and communication unverified', 1, 'pending');
         $old = $insert('Risk management and communication old evidence', 200);
         $selector = app(\App\Domain\Careers\Services\CareerTrendSourceSelector::class);
-        $settings = array_replace(CareerTrendSettings::defaults(), ['keywords' => 'Risk management, Communication']);
+        $settings = array_replace(CareerTrendSettings::defaults(), ['keywords' => 'Risk management, Communication', 'lookback_days'=>'7']);
         $selected = $selector->select($settings);
         $this->assertSame($relevant, (int) $selected[0]);
         $this->assertCount(8, $selected);

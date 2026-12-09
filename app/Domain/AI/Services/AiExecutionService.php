@@ -220,6 +220,20 @@ final class AiExecutionService
                     throw new AiFailure('UNVERIFIED_SOURCES', 422);
                 }
                 $validated['source_urls'] = $urls;
+                $settings = $input['report_settings'];
+                if (($settings['unique_titles'] ?? false) && (EditorialHistory::repeatsSummary($validated['title'], array_map(fn ($title) => ['summary'=>$title], $input['recent_titles_to_avoid'] ?? [])) || EditorialHistory::repeatsSummary($validated['summary'], $input['recent_content_to_avoid'] ?? []))) {
+                    throw new AiFailure('TREND_REPEATED_CONTENT',422);
+                }
+                if ((int)$request->schema_version >= 3) {
+                    $quality = $validated['quality'];
+                    unset($validated['quality']);
+                    $scores = array_intersect_key($quality, array_flip(['accuracy','credibility','relevance','originality','usefulness']));
+                    if (count($scores) !== 5 || array_filter($scores, fn ($v) => ! is_int($v) || $v < 0 || $v > 20)) throw new AiFailure('INVALID_AI_RESPONSE',503);
+                    $quality['score'] = array_sum($scores);
+                    $quality['minimum'] = (int)($settings['quality_minimum'] ?? 85);
+                    DB::table('ai_editorial_drafts')->where('id',$request->subject_id)->where('request_id',$request->id)->update(['trend_quality'=>json_encode($quality, JSON_THROW_ON_ERROR)]);
+                    if ($quality['score'] < $quality['minimum']) throw new AiFailure('TREND_QUALITY_BELOW_MINIMUM',422);
+                }
             }
             $templateReview = false;
             if ($request->feature_code === 'scenario_generate') {
@@ -370,6 +384,19 @@ final class AiExecutionService
             if ($request->subject_type === 'feature_connection_test') {
                 try { app(FeatureConnectionStatus::class)->refreshCompleted($request); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }
             }
+            if ($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft') {
+                try {
+                    if (app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['cover_enabled']
+                        && app(EditorialImageConnection::class)->ready()) {
+                        $queued = DB::table('ai_editorial_drafts')->where('id', $request->subject_id)->where('feature', 'trend_draft')
+                            ->whereIn('status', ['pending_review', 'approved'])->whereNotNull('payload_encrypted')->whereNull('cover_status')
+                            ->update(['cover_status' => 'queued', 'cover_error_code' => null, 'updated_at' => now()]);
+                        if ($queued) \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch((int) $request->subject_id, 'trend_draft')->onQueue(config('pm-ai.editorial_queue'));
+                    }
+                } catch (Throwable $failure) {
+                    report(new \RuntimeException('Career Trends cover dispatch failed for draft '.$request->subject_id.' ('.$failure::class.').'));
+                }
+            }
             if ($request->feature_code === 'trend_draft') {
                 try { app(TrendAiConnection::class)->recordCompleted($request, null); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }
             }
@@ -410,6 +437,8 @@ final class AiExecutionService
                     ...$partialUsage, 'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
                     ...($request->feature_code === 'scenario_generate' && $request->subject_type === 'editorial_draft'
                         ? ['generation_diagnostics' => CorrectiveGeneration::diagnostics([], $e->details['stage'] ?? null, 'RECONCILING')] : []),
+                    ...($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft'
+                        ? ['generation_diagnostics' => \App\Domain\Careers\Services\CareerTrendGeneration::diagnostics($e->details, $request, 'RECONCILING')] : []),
                     'updated_at' => now(),
                 ]);
                 if ($request->subject_type === 'feature_connection_test') {
@@ -417,8 +446,12 @@ final class AiExecutionService
                 }
                 return;
             }
-            $this->fail($id, $e->safeCode, isset($request) && $request->feature_code === 'scenario_generate'
-                && $request->subject_type === 'editorial_draft' ? CorrectiveGeneration::diagnostics([], $e->details['stage'] ?? null, $e->safeCode) : null);
+            $diagnostics = null;
+            if (isset($request) && in_array($request->subject_type, ['editorial_draft', 'trend_connection_test'], true)) {
+                if ($request->feature_code === 'scenario_generate' && $request->subject_type === 'editorial_draft') $diagnostics = CorrectiveGeneration::diagnostics([], $e->details['stage'] ?? null, $e->safeCode);
+                if ($request->feature_code === 'trend_draft') $diagnostics = \App\Domain\Careers\Services\CareerTrendGeneration::diagnostics($e->details, $request, $e->safeCode);
+            }
+            $this->fail($id, $e->safeCode, $diagnostics);
         } catch (Throwable $e) {
             // No raw prompts, resumes, keys or provider responses in logs.
             report(new \RuntimeException('AI execution failed for request '.$id.' ('.$e::class.').'));
@@ -513,7 +546,7 @@ final class AiExecutionService
             }
             // A worker dying after claim may have reached the provider. Keep the budget hold
             // and require reconciliation rather than releasing it or replaying paid work.
-            if (($row->feature_code === 'daily_challenge_review' || ($row->feature_code === 'scenario_generate' && $row->subject_type === 'editorial_draft'
+            if (($row->feature_code === 'daily_challenge_review' || ($row->feature_code === 'trend_draft' && $row->subject_type === 'editorial_draft') || ($row->feature_code === 'scenario_generate' && $row->subject_type === 'editorial_draft'
                 && (int) $row->schema_version >= 3)) && $code === 'QUEUE_JOB_FAILED'
                 && in_array($row->status, ['running', 'provider_status_unknown'], true)) {
                 if ($row->status === 'running') DB::table('ai_requests')->where('id', $id)->update([
@@ -541,7 +574,7 @@ final class AiExecutionService
                 $candidate = $draft && $draft->status === 'queued' && (int) $draft->request_id === $id
                     ? CorrectiveGeneration::previousCandidate($draft, $row) : null;
                 DB::table('ai_editorial_drafts')->where('id', $row->subject_id)
-                    ->when($row->feature_code === 'scenario_generate', fn ($query) => $query->where('request_id', $id))
+                    ->when(in_array($row->feature_code, ['scenario_generate','trend_draft'], true), fn ($query) => $query->where('request_id', $id))
                     ->where('status', 'queued')->update($candidate
                         ? ['status' => 'pending_review', 'payload_encrypted' => $candidate->result_encrypted, 'request_id' => $candidate->id, 'updated_at' => now()]
                         : ['status' => 'failed', 'updated_at' => now()]);

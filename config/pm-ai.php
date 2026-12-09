@@ -7,6 +7,17 @@ return [
     'editorial_enabled' => (bool) env('PM_AI_EDITORIAL_ENABLED', false),
     'subscription_grants_enabled' => (bool) env('PM_AI_SUBSCRIPTION_GRANTS_ENABLED', false),
     'api_key' => env('OPENAI_API_KEY'),
+    // Native web search tariff (USD per search action). See OpenAI pricing; override centrally when it changes.
+    'web_search_price_usd' => (float) env('PM_AI_WEB_SEARCH_PRICE_USD', 0.01),
+    'trend_research_estimated_input_tokens_per_call' => max(1, (int) env('PM_AI_TREND_RESEARCH_INPUT_TOKENS_PER_CALL', 8000)),
+    'trend_research_timeout_seconds' => min(50, max(8, (int) env('PM_AI_TREND_RESEARCH_TIMEOUT_SECONDS', 45))),
+    'trend_research_output_tokens' => max(1, (int) env('PM_AI_TREND_RESEARCH_OUTPUT_TOKENS', 4096)),
+    'trend_research_max_output_tokens' => max(1, (int) env('PM_AI_TREND_RESEARCH_MAX_OUTPUT_TOKENS', 8192)),
+    // Report writing and safety have separate allowances from web research.
+    'trend_generation_output_tokens' => max(1, (int) env('PM_AI_TREND_GENERATION_OUTPUT_TOKENS', 4096)),
+    'trend_generation_retry_output_tokens' => max(1, (int) env('PM_AI_TREND_GENERATION_RETRY_OUTPUT_TOKENS', 8192)),
+    'trend_generation_safety_tokens' => max(512, min(4096, (int) env('PM_AI_TREND_GENERATION_SAFETY_TOKENS', 1024))),
+    'trend_generation_timeout_seconds' => min(45, max(8, (int) env('PM_AI_TREND_GENERATION_TIMEOUT_SECONDS', 40))),
     // Optional Career Trends provider; other features remain on OpenAI.
     'gemini_api_key' => env('GEMINI_API_KEY'),
     'gemini_trend_model' => env('PM_AI_GEMINI_TREND_MODEL'),

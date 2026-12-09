@@ -27,11 +27,17 @@ final class AiEditorialController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         $row = DB::table('ai_editorial_drafts')->find($draft);
         abort_unless($row, 404);
+        $generation = $row->feature === 'trend_draft' && $row->request_id ? DB::table('ai_requests')->where('id', $row->request_id)->first(['error_code','generation_diagnostics']) : null;
         return response()->json(['id' => $row->id, 'feature' => $row->feature,
             'status' => $row->status, 'publication_at' => $row->publication_at,
             'cover_status' => $row->cover_status, 'cover_error_code' => $row->cover_error_code,
             'error_code' => $row->request_id && $row->status === 'failed'
-                ? DB::table('ai_requests')->where('id', $row->request_id)->value('error_code') : null,
+                ? ($row->feature === 'trend_draft' ? $generation?->error_code : DB::table('ai_requests')->where('id', $row->request_id)->value('error_code')) : ($row->trend_research_error ?? null),
+            'generation_diagnostics' => $generation ? json_decode($generation->generation_diagnostics ?? 'null', true) : null,
+            'generation_attempts' => $row->feature === 'trend_draft' ? $row->generation_attempts : null,
+            'trend_research_diagnostics' => $row->feature === 'trend_draft' ? json_decode($row->trend_research_diagnostics ?? 'null', true) : null,
+            'trend_quality' => $row->feature === 'trend_draft' ? json_decode($row->trend_quality ?? 'null', true) : null,
+            'trend_sources' => $row->feature === 'trend_draft' ? DB::table('trend_sources')->whereIn('id', json_decode($row->source_refs_json ?? '[]',true) ?: [])->get(['canonical_url','publisher','published_at','research_page_date','rights_status']) : [],
             'content' => $row->payload_encrypted ? json_decode(Crypt::decryptString($row->payload_encrypted), true) : null]);
     }
 
@@ -66,6 +72,7 @@ final class AiEditorialController extends Controller
             'reason' => ['required', 'string', 'min:8', 'max:500'],
         ]);
         $id = DB::transaction(function () use ($data, $request, $access): int {
+            if (DB::table('trend_sources')->where('canonical_url',$data['canonical_url'])->exists()) throw \Illuminate\Validation\ValidationException::withMessages(['canonical_url'=>'This source already exists in the evidence library.']);
             $id = DB::table('trend_sources')->insertGetId([
                 'canonical_url' => $data['canonical_url'], 'publisher' => $data['publisher'],
                 'published_at' => $data['published_at'] ?? null,

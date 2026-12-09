@@ -23,7 +23,7 @@ test('schedule uses selected time zone, day, lead and time without an API', () =
 });
 test('career trend settings reuse admin controls and preserve the secured editorial boundary', () => {
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
-    for (const title of ['Schedule & approval', 'Topics & audience', 'Report template', 'AI integration', 'Sources & quality', 'Publishing preview']) assert.ok(page.includes(title));
+    for (const title of ['Schedule & approval', 'Topics & audience', 'Generation template', 'AI integration', 'Research & source policy', 'Publishing preview']) assert.ok(page.includes(title));
     assert.match(page, /<AdminLayout/);
     assert.match(page, /<AdminChoice/);
     assert.match(page, /<AdminCreatableMultiChoice/);
@@ -73,25 +73,69 @@ test('provider is pinned for queued Trends requests, test is metered and never p
     assert.doesNotMatch(connection, /DB::table\('ai_editorial_drafts'\)/);
     assert.match(connection, /where\('subject_id', \$actorId\)/);
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
-    assert.match(page, /while \(result.pending/);
-    assert.match(page, /<ConnectionDialogContent/);
+    const shared = read('resources/js/components/admin/ai/SettingsShared.tsx');
+    assert.match(page, /<ConnectionPanel[^>]*inline feature="career-trends"/);
+    assert.match(shared, /while \(result.pending/);
+    assert.match(shared, /JSON.stringify\(\{ provider: trendProvider \}\)/);
+    assert.match(shared, /career-trends\/connection-test/);
     assert.match(read('resources/js/components/admin/ai/ConnectionControls.tsx'), /connection.code === 'NOT_TESTED' \? 'Assigned · Test required'/);
     assert.match(read('routes/web.php'), /career-trends\/connection-test\/\{uuid\}/);
 });
 
 
-test('Career Trends balances its two settings columns and keeps advanced settings outside the grid', () => {
+test('Career Trends separates setup, reports and run history', () => {
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
-    const columns = page.split('<div className="pm-career-settings-column">');
-    assert.equal(columns.length, 3);
-    for (const title of ['Schedule & approval', 'Topics & audience', 'Publishing preview']) {
-        assert.ok(columns[1].includes(`title="${title}"`), title);
-    }
-    const [right, rest] = columns[2].split('            </div>\n            <SettingsDisclosure');
-    assert.ok(rest, 'Advanced settings must follow the two-column grid');
-    for (const title of ['Generation template · Report template', 'Cover image', 'AI integration']) {
-        assert.ok(right.includes(`title="${title}"`), title);
-    }
-    assert.match(rest, /title="Advanced sources & quality"/);
-    assert.match(rest, /<\/SettingsDisclosure>\s*<\/form>\s*<TrendDraftWorkspace/);
+    const reports = read('resources/js/pages/admin/CareerTrendReports.tsx');
+    for (const tab of ['schedule', 'content', 'ai', 'history']) assert.ok(page.includes(`'${tab}'`));
+    for (const title of ['Schedule & approval', 'Topics & audience', 'Generation template', 'Cover image', 'AI integration', 'Quality checks', 'Publishing preview']) assert.ok(page.includes(title));
+    assert.match(page, /<EditorialImageConnectionPicker/);
+    assert.match(reports, /<TrendDraftWorkspace/);
+    assert.match(read('resources/js/layouts/admin/AdminLayout.tsx'), /pm-admin-trend-submenu/);
+    const controller = read('app/Http/Controllers/Admin/AI/CareerTrendWorkspaceController.php');
+    assert.match(controller, /simplePaginate\(15/);
+    assert.match(controller, /ai\.manage_editorial/);
+    assert.match(controller, /lockForUpdate/);
+    assert.match(controller, /INSUFFICIENT_SOURCES/);
+    const workspace = read('resources/js/components/admin/career-trends/TrendDraftWorkspace.tsx');
+    assert.match(workspace, /document\.visibilityState/);
+    assert.match(workspace, /controller\.abort/);
+    assert.match(workspace, /Countdown/);
+});
+
+
+test('Career Trends setup has scoped single focus ring and sticky actions on all setup tabs', () => {
+    const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
+    const css = read('resources/css/pm-career-trend-settings.css');
+    const history = read('resources/js/components/admin/career-trends/TrendDraftWorkspace.tsx');
+    assert.doesNotMatch(page, /headingAction=/);
+    assert.match(page, /<Actions form="career-trends-settings"/);
+    assert.match(page, /\{actions\}\s*<\/form>/);
+    assert.match(history, /history&&<div className="pm-trend-setup-savebar[^>]*>[\s\S]*?button\('Refresh',reload\)/);
+    assert.match(css, /\.pm-trend-setup \.pm-trend-setup-savebar \{[\s\S]*?position: sticky;[\s\S]*?bottom: env/);
+    assert.match(css, /\.pm-admin-creatable-control:focus-within \{[\s\S]*?outline: 2px solid var\(--focus\)/);
+    assert.match(css, /\.pm-admin-creatable-control > input[^}]*outline: none;/);
+});
+test('Career Trends uses the Daily Challenge inline connection and image settings without cross-feature writes', () => {
+    const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
+    const shared = read('resources/js/components/admin/ai/SettingsShared.tsx');
+    const daily = read('resources/js/pages/admin/DailyChallenge.tsx');
+    assert.match(page, /<ConnectionPanel[^>]*feature="career-trends" trendProvider=\{settings.ai_provider\}/);
+    assert.doesNotMatch(page, /!providerChanged && <ConnectionPanel/);
+    assert.match(shared, /feature === 'career-trends' \? \[\{ value: 'trend_draft'/);
+    assert.match(shared, /isTrend \? '\/admin\/ai\/career-trends\/connection-test' :/);
+    assert.match(page, /<EditorialImageConnectionPicker sharedWith="Daily Challenge"/);
+    assert.match(page, /<EditorialCoverSettings compact id="trend"/);
+    assert.match(daily, /<EditorialCoverSettings compact id="daily"/);
+    assert.doesNotMatch(page, /daily-challenge\/workspace|<ConnectionDialogContent|<IntegrationCard/);
+});
+
+
+test('compact content setup preserves advanced fields and saved sticky actions', () => {
+    const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
+    assert.match(page, /<SettingsDisclosure title="Advanced options" hasError=/);
+    assert.match(page, /pm-trend-content-columns/);
+    for (const key of ['research_max_tool_calls','research_daily_limit','preferred_domains','excluded_domains','research_attempts','include_source_links','include_source_dates']) assert.ok(page.includes(key));
+    assert.doesNotMatch(page, /research_tool_price_usd|research_reserve_usd|pricingReady/);
+    assert.match(page, /<SettingsPanel title="Quality checks">/);
+    assert.doesNotMatch(page, /<SettingsPanel title="Content diversity">/);
 });

@@ -521,6 +521,13 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::post('/allowances', [$limits, 'publishAllowance'])->name('allowances');
         $trends = \App\Http\Controllers\Admin\AI\CareerTrendSettingsController::class;
         Route::get('/career-trends', [$trends, 'index'])->name('career-trends.index');
+        $trendWorkspace = \App\Http\Controllers\Admin\AI\CareerTrendWorkspaceController::class;
+        Route::get('/career-trends/drafts', [$trendWorkspace, 'index'])->name('career-trends.drafts');
+        Route::get('/career-trends/drafts/source-readiness', [$trendWorkspace, 'sourceReadiness'])->name('career-trends.source-readiness');
+        Route::post('/career-trends/drafts', [$trendWorkspace, 'generate'])->name('career-trends.generate');
+        Route::post('/career-trends/drafts/{draft}/retry', [$trendWorkspace, 'retry'])->whereNumber('draft')->name('career-trends.retry');
+        Route::post('/career-trends/drafts/{draft}/release', [$trendWorkspace, 'release'])->whereNumber('draft')->name('career-trends.release');
+        Route::post('/career-trends/drafts/{draft}/cover', [$trendWorkspace, 'cover'])->whereNumber('draft')->name('career-trends.cover');
         Route::put('/career-trends', [$trends, 'update'])->name('career-trends.update');
         Route::post('/career-trends/connection-test', [$trends, 'testConnection'])
             ->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('career-trends.connection-test');

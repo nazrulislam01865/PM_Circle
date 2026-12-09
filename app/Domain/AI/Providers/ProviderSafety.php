@@ -77,7 +77,7 @@ final class ProviderSafety
     {
         $value = $decision['result'] ?? null;
         if (! is_array($value) || array_keys($value) !== ['allowed'] || ! is_bool($value['allowed'])) throw new AiFailure('MODERATION_UNAVAILABLE', 503);
-        if (! $value['allowed']) throw new AiFailure('CONTENT_REJECTED', 422);
+        if (! $value['allowed']) throw new AiFailure('CONTENT_REJECTED', 422, details: ['reason' => 'classifier_denied']);
     }
 
     private static function add(?array $total, ?array $next): ?array

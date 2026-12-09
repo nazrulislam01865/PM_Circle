@@ -15,7 +15,8 @@ test('connection picker is shared and saves only approved workspace assignments'
     assert.match(controller, /\$routing->save\(\$feature/);
     assert.match(controller, /'backup_credential_id' => \$route\?->backup_credential_id/);
     assert.match(controller, /\$current === \$data\['expected'\]/);
-    for (const path of ['resources/js/components/admin/ai/SettingsShared.tsx', 'resources/js/pages/admin/CareerTrendSettings.tsx']) assert.match(read(path), /<WorkspaceConnectionPicker/);
+    assert.match(read('resources/js/components/admin/ai/SettingsShared.tsx'), /<WorkspaceConnectionPicker/);
+    assert.match(read('resources/js/pages/admin/CareerTrendSettings.tsx'), /<ConnectionPanel[^>]*inline feature="career-trends"/);
     assert.match(read('app/Domain/AI/Services/FeatureConnectionStatus.php'), /healthFor\(/);
     assert.match(read('app/Domain/AI/Services/TrendAiConnection.php'), /\$request->client_key !== \$this->fingerprint/);
 });

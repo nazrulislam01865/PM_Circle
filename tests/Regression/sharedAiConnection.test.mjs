@@ -2,19 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-test('all four AI settings share the Career Trends connection card and dialog controls', () => {
+test('AI settings share connection controls and Career Trends uses the shared inline panel', () => {
     const ui = read('resources/js/components/admin/ai/ConnectionControls.tsx');
     for (const name of ['pm-career-settings-integration', 'pm-career-settings-provider', 'pm-career-settings-status', 'pm-career-settings-dialog-actions', 'pm-admin-button-primary', 'pm-admin-button-quiet']) assert.ok(ui.includes(name));
     assert.match(ui, /<AdminChoice/);
     assert.match(ui, /disabled=\{testing \|\| retrySeconds > 0 \|\| routingBusy \|\| testDisabled \|\| connection.configured === false\}/);
     assert.match(ui, /fixed \? 'Close' : 'Use selection'/);
-    for (const file of ['resources/js/components/admin/ai/SettingsShared.tsx', 'resources/js/pages/admin/CareerTrendSettings.tsx']) {
-        const source = read(file);
-        assert.match(source, /<IntegrationCard/);
-        assert.match(source, /<ConnectionDialogContent/);
-        assert.match(source, /while \(result.pending/);
-        assert.match(source, /rateLimited\(poll\)/);
-    }
+    const source = read('resources/js/components/admin/ai/SettingsShared.tsx');
+    assert.match(source, /<IntegrationCard/);
+    assert.match(source, /<ConnectionDialogContent/);
+    assert.match(source, /while \(result.pending/);
+    assert.match(source, /rateLimited\(poll\)/);
+    assert.match(read('resources/js/pages/admin/CareerTrendSettings.tsx'), /<ConnectionPanel[^>]*inline feature="career-trends"/);
 });
 test('feature generation diagnostics use existing queue, budget and actor-owned receipts without publishing', () => {
     const service = read('app/Domain/AI/Services/FeatureConnectionStatus.php');

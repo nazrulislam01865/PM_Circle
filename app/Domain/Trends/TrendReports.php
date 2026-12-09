@@ -29,7 +29,7 @@ final class TrendReports
     {
         if ($rows->isEmpty()) return collect();
         return DB::table('trend_article_sources as a')->join('trend_sources as s', 's.id', '=', 'a.source_id')
-            ->whereIn('a.article_id', $rows->pluck('id'))->where('s.rights_status', 'verified')
+            ->whereIn('a.article_id', $rows->pluck('id'))->whereIn('s.rights_status', ['verified','research'])
             ->orderBy('s.id')->get(['a.article_id', 's.publisher as title', 's.canonical_url as url'])->groupBy('article_id');
     }
 

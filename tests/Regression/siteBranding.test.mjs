@@ -44,10 +44,10 @@ test('legacy footer editor delegates branding, product names are fixed and histo
     assert.doesNotMatch(migration, /DB::table\('(users|posts|comments|subscriptions)'\)/);
 });
 
-test('branding is a standalone sidebar link immediately after Overview, independent of submenu state', () => {
+test('branding is a standalone sidebar link in Website & navigation, independent of submenu state', () => {
     const layout = read('resources/js/layouts/admin/AdminLayout.tsx');
     const nav = layout.slice(layout.indexOf('<nav id="pm-admin-navigation"'), layout.indexOf('</nav>'));
-    assert.match(nav, /<span>Overview<\/span>\s*<\/Link>\s*<Link href="\/admin\/branding" aria-current=\{isBranding/);
+    assert.match(nav, /Website &amp; navigation<\/h2>\s*<Link href="\/admin\/branding" aria-current=\{isBranding/);
     assert.match(nav, /pm-admin-nav-link \$\{isBranding \? 'is-active' : ''\}/);
     assert.equal((layout.match(/<Link href="\/admin\/branding"/g) ?? []).length, 1);
     assert.match(layout, /const isNavigation = active === '\/admin\/navigation' \|\| active === '\/admin\/footer' \|\| active === '\/admin\/page-visibility';/);

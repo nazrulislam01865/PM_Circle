@@ -1,8 +1,8 @@
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { Facebook, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Twitter, Youtube } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { BrandArtwork } from '@/components/pm/Brand';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BrandArtwork, useSiteBranding } from '@/components/pm/Brand';
 import type { SiteFooterContent } from '@/types/pmp-public';
 
 export const footerSocialIcons = {
@@ -31,8 +31,19 @@ export function FooterAnchor({ href, children, className, label }: { href: strin
 }
 
 export function FooterBrand({ content, compact = false }: { content: SiteFooterContent; compact?: boolean }) {
+    const branding = useSiteBranding();
+    const footerLogo = branding.footer_logo_url;
+    const [failedLogo, setFailedLogo] = useState<string | null>(null);
+    const imageRef = useRef<HTMLImageElement>(null);
+    // Recover a failed SSR image even if its error event preceded hydration.
+    useEffect(() => {
+        const image = imageRef.current;
+        if (footerLogo && image?.complete && image.naturalWidth === 0) setFailedLogo(footerLogo);
+    }, [footerLogo]);
     return <FooterAnchor href={content.brand_href} className="pm-brand pm-unified-footer-brand" label="PMwaypoint">
-        <BrandArtwork small={compact} tagline={content.brand_tagline}/>
+        {footerLogo && failedLogo !== footerLogo
+            ? <img ref={imageRef} src={footerLogo} alt={branding.name} className={`pm-brand-image pm-brand-wordmark${compact ? ' pm-brand-wordmark-small' : ''}`} onError={() => setFailedLogo(footerLogo)}/>
+            : <BrandArtwork small={compact} tagline={content.brand_tagline}/>}
     </FooterAnchor>;
 }
 

@@ -27,7 +27,7 @@ final class SiteBrandingController extends Controller
         $uploaded = [];
 
         try {
-            foreach (['logo', 'favicon'] as $field) {
+            foreach (['logo', 'favicon', 'footer_logo'] as $field) {
                 if ($request->hasFile($field)) {
                     $path = $request->file($field)->storePublicly('branding', 'public');
                     if (! $path) {
@@ -48,7 +48,7 @@ final class SiteBrandingController extends Controller
                     throw ValidationException::withMessages(['revision' => 'Branding changed in another session. Reload before saving.']);
                 }
                 $content = $record->content ?? [];
-                foreach (['logo', 'favicon'] as $field) {
+                foreach (['logo', 'favicon', 'footer_logo'] as $field) {
                     if ($request->boolean('reset_'.$field)) {
                         unset($content[$field.'_path']);
                     } elseif (isset($uploaded[$field])) {

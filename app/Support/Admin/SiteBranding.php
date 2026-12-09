@@ -11,7 +11,7 @@ final class SiteBranding
 {
     public const KEY = 'site_branding';
 
-    private const CACHE_KEY = 'pmwaypoint:site-branding:v3';
+    private const CACHE_KEY = 'pmwaypoint:site-branding:v4';
 
     public const NAME = 'PMwaypoint';
 
@@ -20,10 +20,13 @@ final class SiteBranding
         return RequestMemo::remember(self::CACHE_KEY, fn () => \App\Support\Home\PublicHomepageCache::configuration(self::CACHE_KEY, 300, function (): array {
             $record = HomePageContent::query()->where('key', self::KEY)->first(['content', 'revision']);
             $content = $record?->content ?? [];
+            $footerLogo = self::url($content['footer_logo_path'] ?? null, '');
 
             return [
                 'name' => self::NAME,
                 'logo_url' => self::url($content['logo_path'] ?? null, '/images/branding/pmwaypoint.png'),
+                'footer_logo_url' => $footerLogo,
+                'custom_footer_logo' => $footerLogo !== '',
                 'favicon_url' => self::url($content['favicon_path'] ?? null, '/favicon.svg?v=pmwaypoint-1'),
                 'apple_icon_url' => self::url($content['favicon_path'] ?? null, '/apple-touch-icon.png?v=pmwaypoint-1'),
                 // An uploaded logo is complete artwork, never a symbol plus generated copy.

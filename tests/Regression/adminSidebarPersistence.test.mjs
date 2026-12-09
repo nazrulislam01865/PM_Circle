@@ -14,14 +14,14 @@ test('admin sidebar retains independent scroll position through page remounts', 
 
 test('all admin groups retain expansion state and active route opens its group', () => {
     for (const [flag, group, setter] of [
-        ['isAiWorkspace', 'workspace', 'setWorkspaceOpen'], ['isAi', 'ai', 'setAiOpen'],
+        ['isAiWorkspace', 'workspace', 'setWorkspaceOpen'], ['isDaily', 'daily', 'setDailyOpen'],
         ['isHomepage', 'home', 'setHomeOpen'], ['isMaster', 'master', 'setMasterOpen'],
         ['isNavigation', 'navigation', 'setNavOpen'], ['isPmp', 'pmp', 'setPmpOpen'], ['isAchievements', 'achievements', 'setAchievementsOpen'], ['isLearning', 'learning', 'setLearningOpen'],
     ]) {
         assert.ok(layout.includes(`useState(() => ${flag} || adminSidebarState.groups.${group})`));
         assert.ok(layout.includes(`if (${flag}) ${setter}(true)`));
     }
-    assert.match(layout, /adminSidebarState\.groups = \{ workspace: workspaceOpen, ai: aiOpen, home: homeOpen, master: masterOpen, navigation: navOpen, pmp: pmpOpen, achievements: achievementsOpen, learning: learningOpen \}/);
-    assert.match(layout, /!window\.matchMedia\('\(max-width: 45rem\)'\)\.matches/g);
+    assert.match(layout, /adminSidebarState\.groups = \{ daily: dailyOpen, workspace: workspaceOpen, home: homeOpen, master: masterOpen, navigation: navOpen, pmp: pmpOpen, achievements: achievementsOpen, learning: learningOpen \}/);
+    assert.match(layout, /!window\.matchMedia\(adminDrawerMedia\)\.matches/g);
     assert.match(layout, /onClick=\{\(\) => setMobileOpen\(false\)\}/);
 });

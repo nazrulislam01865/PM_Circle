@@ -92,9 +92,9 @@ export default function SiteFooterEditor({ footer, version, routeChoices }: Prop
         {Object.keys(errors).length > 0 && <p className="pm-admin-notice pm-admin-notice-error" role="alert"><AlertCircle size={18}/>{errors.version ?? Object.values(errors)[0]}</p>}
         <fieldset disabled={saving || uploading} className="pm-admin-panel pm-footer-admin-editor" aria-label="Footer settings">
             <section className="pm-footer-admin-section">
-                <div className="pm-admin-section-heading"><h2>Brand and description</h2><p>Logo and brand name are shared across the website.</p></div>
+                <div className="pm-admin-section-heading"><h2>Brand and description</h2><p>Configure the footer identity and description.</p></div>
                 {toggle('show_brand', 'Show brand logo and name')}
-                <p className="pm-admin-hint">Manage the shared logo and favicon in <Link href="/admin/branding">Site branding</Link>.</p>
+                <p className="pm-admin-hint">Upload a separate footer logo in <Link href="/admin/branding">Site branding</Link>.</p>
                 {text('brand_tagline', 'Brand byline')}{text('brand_href', 'Logo destination', 'route')}
                 {toggle('show_about', 'Show description')}{text('description', 'Description', 'textarea')}
             </section>

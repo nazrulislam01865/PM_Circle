@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 export type SiteBranding = {
     name: string;
     logo_url: string;
+    footer_logo_url?: string;
+    custom_footer_logo?: boolean;
     favicon_url: string;
     apple_icon_url: string;
     logo_mode: 'symbol' | 'wordmark';
@@ -16,6 +18,7 @@ export type SiteBranding = {
 
 export const defaultBranding: SiteBranding = {
     name: 'PMwaypoint', logo_url: '/images/branding/pmwaypoint.png',
+    footer_logo_url: '', custom_footer_logo: false,
     favicon_url: '/favicon.svg?v=pmwaypoint-1', apple_icon_url: '/apple-touch-icon.png?v=pmwaypoint-1',
     logo_mode: 'symbol', custom_logo: false, custom_favicon: false, revision: 0,
 };

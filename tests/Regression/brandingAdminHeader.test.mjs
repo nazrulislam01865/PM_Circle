@@ -5,12 +5,13 @@ const read = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 test('branding uses the existing local picker with separate upload limits and reset state', () => {
     const page = read('resources/js/pages/admin/SiteBranding.tsx');
     const picker = read('resources/js/components/pm/ImageUploadField.tsx');
-    assert.equal((page.match(/<ImageUploadField/g) ?? []).length, 2);
+    assert.equal((page.match(/<ImageUploadField/g) ?? []).length, 3);
     assert.doesNotMatch(page, /type="file"/);
     assert.match(page, /maxBytes=\{2 \* 1024 \* 1024\}/);
     assert.match(page, /acceptedTypes=\{\['image\/png'\]\} maxBytes=\{512 \* 1024\}/);
     assert.match(page, /reset_logo: reset/);
     assert.match(page, /reset_favicon: reset/);
+    assert.match(page, /reset_footer_logo: reset/);
     assert.match(picker, /removeExisting \? fallbackUrl : existingUrl/);
     assert.match(picker, /!acceptedTypes.includes\(next.type\) \|\| next.size > maxBytes/);
     assert.match(picker, /URL.revokeObjectURL/);

@@ -41,3 +41,5 @@
     .pm-home-v2-shell .pm-v2-header .pm-brand:has(.pm-brand-wordmark) { flex: 0 1 auto; min-width: 0; }
     .pm-home-v2-shell .pm-v2-header .pm-brand-wordmark { max-width: 100%; }
 }
+/* Preview the separate footer artwork against the actual footer background. */
+.pm-branding-footer-card .pm-image-upload-preview { background: var(--pm-v2-footer-bg); border-radius: var(--radius-control); }

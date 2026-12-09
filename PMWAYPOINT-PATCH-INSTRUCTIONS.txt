@@ -1,0 +1,4 @@
+PMwaypoint ratio-only Master Data update
+Base: PMwaypoint_Password_Login_Image_Ratio_Updated.zip.
+Apply this patch to the existing project root. Back up the database before migrating.
+Run php artisan migrate, the tests in docs/editorial-image-ratio-only-master-data.md, and npm run build:ssr. Do not skip the frontend build; compiled assets are not included in the full source archive.

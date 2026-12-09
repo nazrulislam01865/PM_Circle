@@ -6,7 +6,7 @@ import { AuthIntro } from '@/layouts/pm/OnboardingLayout';
 import { SignupButton, SignupField, SignupInput, SignupPassword } from '@/components/onboarding/SignupControls';
 import { VerificationFields, VerificationError, verificationRequest, useVerificationClock } from '@/components/onboarding/VerificationFields';
 
-export default function Login({ status, canResetPassword, localPasswordLogin = false }: { status?: string; canResetPassword: boolean; localPasswordLogin?: boolean }) {
+export default function Login({ status, canResetPassword }: { status?: string; canResetPassword: boolean }) {
     const [mode, setMode] = useState<'password' | 'otp'>('password');
     const [visible, setVisible] = useState(false);
     const [challenge, setChallenge] = useState(false);
@@ -30,13 +30,13 @@ export default function Login({ status, canResetPassword, localPasswordLogin = f
         setError(''); form.clearErrors();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.data.email.trim())) { form.setError('email', 'Enter a valid email address.'); return; }
         if (mode === 'password' && !form.data.password) { form.setError('password', 'Enter your password.'); return; }
-        if (localPasswordLogin) {
+        if (mode === 'password') {
             form.post('/login', { onFinish: () => { form.reset('password'); setVisible(false); } });
             return;
         }
         setBusy(true); setError('');
         try {
-            const result = await verificationRequest('/api/auth/login-code', { email: form.data.email.trim(), mode, password: mode === 'password' ? form.data.password : '', remember: form.data.remember });
+            const result = await verificationRequest('/api/auth/login-code', { email: form.data.email.trim(), mode: 'otp', remember: form.data.remember });
             clock.start(result); setMessage(result.message ?? ''); setChallenge(true); verification.reset();
         } catch (reason) {
             if (reason instanceof VerificationError && (reason.field === 'email' || reason.field === 'password')) form.setError(reason.field, reason.message);
@@ -62,19 +62,18 @@ export default function Login({ status, canResetPassword, localPasswordLogin = f
             <AuthIntro title={challenge ? 'Verify your login' : 'Welcome back'} subtitle={challenge ? 'Enter the six-digit code to sign in securely.' : 'Log in to your PMwaypoint account.'} icon={challenge ? ShieldCheck : LockKeyhole}/>
             {status && <p className="signup-verified-inline" role="status">{status}</p>}
             {challenge ? <form className="signup-form" onSubmit={event => { event.preventDefault(); if (!blocked && verification.data.code.length === 6) verification.post('/login/verify-code', { onError: () => verification.reset('code') }); }}>
-                {mode === 'password' && <p className="signup-verified-inline">✓ Password verified</p>}
-                <VerificationFields destination={form.data.email} destinationLabel={mode === 'otp' ? 'Email address' : undefined} value={verification.data.code} onChange={code => { verification.setData('code', code); verification.clearErrors(); setError(''); }} onEdit={() => void edit()} onResend={() => void resend()} seconds={clock.seconds} minutes={clock.minutes} busy={blocked} error={error || verification.errors.code} message={message}/>
+                <VerificationFields destination={form.data.email} destinationLabel="Email address" value={verification.data.code} onChange={code => { verification.setData('code', code); verification.clearErrors(); setError(''); }} onEdit={() => void edit()} onResend={() => void resend()} seconds={clock.seconds} minutes={clock.minutes} busy={blocked} error={error || verification.errors.code} message={message}/>
                 <div className="signup-step-actions"><SignupButton type="button" variant="outline" disabled={blocked} onClick={() => void edit()}>Back</SignupButton><SignupButton type="submit" forward disabled={blocked || verification.data.code.length !== 6 || !clock.minutes}>{verification.processing ? 'Verifying...' : 'Verify & log in'}</SignupButton></div>
             </form> : <>
-                {!localPasswordLogin && <div className="signup-login-switch" role="group" aria-label="Login method">
-                    {(['password', 'otp'] as const).map(value => <button key={value} type="button" aria-pressed={mode === value} disabled={blocked} onClick={() => changeMode(value)}>{value === 'password' ? 'Password + OTP' : 'Login with OTP'}</button>)}
-                </div>}
+                <div className="signup-login-switch" role="group" aria-label="Login method">
+                    {(['password', 'otp'] as const).map(value => <button key={value} type="button" aria-pressed={mode === value} disabled={blocked} onClick={() => changeMode(value)}>{value === 'password' ? 'Password' : 'Login with OTP'}</button>)}
+                </div>
                 <form className="signup-form signup-login-form" onSubmit={start} noValidate>
                     <SignupField id="email" label="Email address" required error={form.errors.email}><SignupInput id="email" name="email" invalid={!!form.errors.email} aria-describedby={form.errors.email ? "email-error" : undefined} type="email" autoComplete="username" value={form.data.email} onChange={event => { form.setData('email', event.target.value); form.clearErrors('email'); setError(''); }} required placeholder="you@example.com" disabled={blocked}/></SignupField>
                     <div className="signup-login-password" hidden={mode !== 'password'}><SignupField id="password" label="Password" required error={form.errors.password}><SignupPassword textToggle id="password" name="password" invalid={!!form.errors.password} aria-describedby={form.errors.password ? "password-error" : undefined} autoComplete="current-password" required={mode === 'password'} value={form.data.password} onChange={event => { form.setData('password', event.target.value); form.clearErrors('password'); setError(''); }} visible={mode === 'password' && visible} onToggle={() => setVisible(!visible)} placeholder="Enter your password" disabled={blocked || mode !== 'password'}/></SignupField></div>
                     <div className="signup-login-utilities"><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={form.data.remember} onChange={event => form.setData('remember', event.target.checked)}/> Remember me</label>{canResetPassword && <Link href="/forgot-password" className="signup-link">Forgot password?</Link>}</div>
                     {error && <div className="signup-error-alert" role="alert"><AlertCircle aria-hidden="true"/><span>{error}</span></div>}
-                    <SignupButton type="submit" forward disabled={blocked} className="signup-button--full">{blocked ? 'Continuing...' : localPasswordLogin ? 'Log in' : mode === 'password' ? 'Continue to verification' : 'Send login code'}</SignupButton>
+                    <SignupButton type="submit" forward disabled={blocked} className="signup-button--full">{blocked ? 'Continuing...' : mode === 'password' ? 'Log in' : 'Send login code'}</SignupButton>
                     <p className="signup-footline">New to PMwaypoint? <Link href="/register" className="signup-link">Create an account</Link></p>
                 </form>
             </>}

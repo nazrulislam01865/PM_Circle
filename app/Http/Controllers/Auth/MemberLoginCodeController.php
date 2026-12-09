@@ -10,7 +10,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -30,8 +29,8 @@ final class MemberLoginCodeController extends Controller
     {
         $data = $request->validate([
             'email' => ['required', 'email', 'max:255'],
-            'mode' => ['required', 'in:password,otp'],
-            'password' => ['required_if:mode,password', 'nullable', 'string', 'max:1024'],
+            'mode' => ['required', 'in:otp'],
+            'password' => ['prohibited'],
             'remember' => ['sometimes', 'boolean'],
         ]);
         $email = Str::lower(trim($data['email']));
@@ -39,16 +38,13 @@ final class MemberLoginCodeController extends Controller
         $this->limit('member-login-account:'.hash('sha256', $email), 10, 600);
         $request->session()->forget(['login.id', 'login.remember', self::SESSION]);
         $user = $this->eligible($email);
-        if ($data['mode'] === 'password' && (! $user || ! Hash::check($data['password'], $user->password))) {
-            throw ValidationException::withMessages(['login' => 'Sign-in failed. Check your email and password, or use Forgot password.']);
-        }
-        return $this->issue($request, $mail, $email, $data['mode'], $user, (bool) ($data['remember'] ?? false));
+        return $this->issue($request, $mail, $email, $user, (bool) ($data['remember'] ?? false));
     }
 
     public function resend(Request $request, EmailService $mail): JsonResponse
     {
         $challenge = $request->session()->get(self::SESSION);
-        if (! is_array($challenge) || ($challenge['authorization_expires'] ?? 0) <= time()) {
+        if (! is_array($challenge) || ($challenge['mode'] ?? null) !== 'otp' || ($challenge['authorization_expires'] ?? 0) <= time()) {
             throw ValidationException::withMessages(['code' => 'Start your login again.']);
         }
         if ($challenge['sent_at'] > time() - 60) {
@@ -56,18 +52,14 @@ final class MemberLoginCodeController extends Controller
         }
         $user = $this->eligible($challenge['email']);
         if (! $this->matches($user, $challenge)) $user = null;
-        if ($challenge['mode'] === 'password' && ! $user) {
-            $request->session()->forget(self::SESSION);
-            throw ValidationException::withMessages(['code' => 'Start your login again.']);
-        }
-        return $this->issue($request, $mail, $challenge['email'], $challenge['mode'], $user, $challenge['remember'], $challenge['authorization_expires']);
+        return $this->issue($request, $mail, $challenge['email'], $user, $challenge['remember'], $challenge['authorization_expires']);
     }
 
     public function verify(Request $request): mixed
     {
         $data = $request->validate(['code' => ['required', 'string', 'regex:/^[0-9]{6}$/']]);
         $challenge = $request->session()->get(self::SESSION);
-        if (! is_array($challenge) || $challenge['expires_at'] <= time() || $challenge['authorization_expires'] <= time()) {
+        if (! is_array($challenge) || ($challenge['mode'] ?? null) !== 'otp' || $challenge['expires_at'] <= time() || $challenge['authorization_expires'] <= time()) {
             throw ValidationException::withMessages(['code' => 'Your code has expired. Start again or request a new code.']);
         }
         $key = 'member-login-verify:'.$challenge['id'];
@@ -128,7 +120,7 @@ final class MemberLoginCodeController extends Controller
         RateLimiter::hit($key, $seconds);
     }
 
-    private function issue(Request $request, EmailService $mail, string $email, string $mode, ?User $user, bool $remember, ?int $authorizationExpires = null): JsonResponse
+    private function issue(Request $request, EmailService $mail, string $email, ?User $user, bool $remember, ?int $authorizationExpires = null): JsonResponse
     {
         $this->limit('member-login-email:'.hash('sha256', $email), 3, 600);
         $id = (string) Str::uuid();
@@ -149,18 +141,17 @@ final class MemberLoginCodeController extends Controller
                 $delivered = true;
             } catch (Throwable $exception) {
                 Log::warning('Member login code delivery failed.', ['exception_type' => $exception::class]);
-                if ($mode === 'password') return response()->json(['message' => 'Unable to send your login code. Please try again.'], 503);
                 // Keep the account binding so a later resend can recover from a
                 // transport failure. Never accept a code for an unsent challenge.
                 // The response remains identical to an unknown-account response.
             }
         }
         $request->session()->put(self::SESSION, [
-            'id' => $id, 'email' => $email, 'mode' => $mode, 'user_id' => $user?->id,
+            'id' => $id, 'email' => $email, 'mode' => 'otp', 'user_id' => $user?->id,
             'password_fingerprint' => $user ? $this->fingerprint($user) : '',
             'hash' => $this->codeHash($id, $code), 'remember' => $remember, 'delivered' => $delivered,
             'expires_at' => $expires, 'authorization_expires' => $authorizationExpires, 'sent_at' => $now,
         ]);
-        return response()->json(['message' => $mode === 'password' ? 'Verification code sent.' : 'If this email is eligible, a login code will be sent. If it does not arrive, use Resend code.', 'expires_in' => $expires - $now, 'resend_in' => 60]);
+        return response()->json(['message' => 'If this email is eligible, a login code will be sent. If it does not arrive, use Resend code.', 'expires_in' => $expires - $now, 'resend_in' => 60]);
     }
 }

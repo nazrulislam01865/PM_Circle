@@ -116,7 +116,7 @@ final class DailyChallengeReleaseScheduleTest extends TestCase
 
     public function test_direct_release_allows_multiple_same_day_challenges_and_never_replays_one_draft(): void
     {
-        DB::table('daily_challenge_settings')->where('id',1)->update(['enabled'=>false,'frequency'=>'weekly','workspace_rules'=>json_encode(['cover_enabled'=>true,'cooldown'=>7,'keywords'=>'Hybrid'])]);
+        DB::table('daily_challenge_settings')->where('id',1)->update(['enabled'=>false,'frequency'=>'weekly','workspace_rules'=>json_encode(['cover_enabled'=>false,'cooldown'=>7,'keywords'=>'Hybrid'])]);
         config()->set('pm-ai.enabled', false);
         $first = $this->draft();
         $second = $this->draft();
@@ -134,6 +134,125 @@ final class DailyChallengeReleaseScheduleTest extends TestCase
         $this->post(self::BASE.'/drafts/'.$first.'/release')->assertSessionHasErrors('action');
         $this->assertDatabaseCount('scenarios',2);
         $this->get(self::BASE.'?list=published')->assertInertia(fn (Assert $page) => $page->has('published.data',2));
+    }
+
+    public function test_manual_release_requires_cover_when_enabled_and_reuses_ready_private_asset(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $id = $this->draft();
+        DB::table('daily_challenge_settings')->where('id',1)->update(['workspace_rules'=>json_encode(['cover_enabled'=>true])]);
+        $this->post(self::BASE.'/drafts/'.$id.'/release')->assertSessionHasErrors('action');
+        $this->assertDatabaseCount('scenarios',0);
+        $this->get(self::BASE.'?list=drafts')->assertInertia(fn (Assert $page) => $page->where('drafts.data.0.cover_ready',false));
+        $path = 'daily-challenges/validated.webp';
+        \Illuminate\Support\Facades\Storage::disk('local')->put($path, 'previously validated fixture');
+        DB::table('ai_editorial_drafts')->where('id',$id)->update(['cover_status'=>'ready','cover_image_path'=>$path]);
+        $this->post(self::BASE.'/drafts/'.$id.'/release')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('scenarios',['slug'=>'supplier-delays-'.$id,'cover_image_path'=>$path]);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($path);
+        $this->assertDatabaseCount('scenarios',1);
+    }
+
+    public function test_published_recovery_reuses_private_cover_and_does_not_change_publication(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $id = $this->draft();
+        $this->post(self::BASE.'/drafts/'.$id.'/release')->assertSessionHasNoErrors();
+        $scenario = DB::table('scenarios')->where('slug','supplier-delays-'.$id)->first();
+        DB::table('daily_challenge_settings')->where('id',1)->update(['workspace_rules'=>json_encode(['cover_enabled'=>true])]);
+        $this->get(self::BASE.'?list=published')->assertInertia(fn (Assert $page) => $page->where('published.data.0.cover_draft_id',$id)->where('published.data.0.cover_ready',false));
+        $path = 'daily-challenges/recovery.webp';
+        \Illuminate\Support\Facades\Storage::disk('local')->put($path, 'previously validated fixture');
+        DB::table('ai_editorial_drafts')->where('id',$id)->update(['cover_status'=>'ready','cover_image_path'=>$path]);
+        $this->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$scenario->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('scenarios',['id'=>$scenario->id,'cover_image_path'=>$path,'published_at'=>$scenario->published_at,'expires_at'=>$scenario->expires_at,'slug'=>$scenario->slug]);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($path);
+        $this->assertDatabaseCount('scenarios',1);
+        $this->assertDatabaseCount('scenario_rubric_versions',1);
+        $this->assertDatabaseCount('ai_requests',0);
+        $this->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$scenario->id])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('ai_requests',0);
+    }
+
+    public function test_image_retry_refuses_unknown_outcome_and_unrelated_scenario(): void
+    {
+        $id = $this->draft();
+        $this->post(self::BASE.'/drafts/'.$id.'/release')->assertSessionHasNoErrors();
+        $other = $this->draft();
+        $this->post(self::BASE.'/drafts/'.$other.'/release')->assertSessionHasNoErrors();
+        $scenario = DB::table('scenarios')->where('slug','supplier-delays-'.$id)->first();
+        $unrelated = DB::table('scenarios')->where('slug','supplier-delays-'.$other)->first();
+        DB::table('daily_challenge_settings')->where('id',1)->update(['workspace_rules'=>json_encode(['cover_enabled'=>true])]);
+        DB::table('ai_editorial_drafts')->where('id',$id)->update(['cover_status'=>'unknown']);
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$scenario->id,'retry'=>true])->assertSessionHasErrors('action');
+        $this->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$unrelated->id,'retry'=>true])->assertSessionHasErrors('action');
+        \Illuminate\Support\Facades\Queue::assertNothingPushed();
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'cover_status'=>'unknown']);
+        $this->actingAs(User::factory()->create(['is_admin'=>false,'status'=>'active','email_verified_at'=>now()]))->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$scenario->id])->assertForbidden();
+    }
+
+    private function configureCoverProvider(): void
+    {
+        $model = 'gpt-image-cover-workflow-test';
+        config()->set(['pm-ai.editorial_image_api_key'=>'synthetic-image-key', 'pm-ai.daily_cover_budget_hold_usd'=>0.30,
+            'pm-ai.global_daily_budget_usd'=>10, 'pm-ai.global_monthly_budget_usd'=>100, 'pm-ai.editorial_budget_usd'=>5]);
+        DB::table('ai_workspace_slots')->where('slot','editorial_image_api_key')->update(['credential_id'=>null,'model'=>$model,'image_size'=>'1024x1024']);
+        DB::table('ai_workspace_models')->insert(['code'=>$model,'name'=>'Synthetic image model','enabled'=>true,'capability'=>'Image generation','availability'=>'Active','created_at'=>now(),'updated_at'=>now()]);
+        DB::table('ai_model_prices')->insert(['model'=>$model,'effective_from'=>now()->subDay(),'input_usd_per_m'=>1,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>2,'created_at'=>now(),'updated_at'=>now()]);
+        DB::table('ai_workspace_feature_routes')->where('feature_code','scenario_generate')->update(['daily_usd'=>5]);
+        foreach (['global_daily_budget_usd'=>10,'global_monthly_budget_usd'=>100,'editorial_budget_usd'=>5] as $scope=>$value) {
+            DB::table('ai_workspace_limits')->updateOrInsert(['scope'=>$scope],['daily_usd'=>$value]);
+        }
+        app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
+        app(\App\Domain\AI\Services\AiFeatureRouting::class)->forget();
+    }
+
+    public function test_approved_private_drafts_are_queued_by_scheduler_but_unapproved_test_drafts_are_not(): void
+    {
+        $this->configureCoverProvider();
+        DB::table('daily_challenge_settings')->where('id',1)->update(['workspace_rules'=>json_encode(['cover_enabled'=>true])]);
+        $approved = $this->draft();
+        $pending = $this->draft('Team leadership','pending_review');
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->artisan('daily-challenge:prepare-covers')->assertExitCode(0);
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::class, fn ($job) => $job->draftId === $approved && $job->allowPrivateRelease);
+        \Illuminate\Support\Facades\Queue::assertNotPushed(\App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::class, fn ($job) => $job->draftId === $pending);
+    }
+
+    public function test_published_missing_cover_is_generated_once_and_attached_to_existing_scenario(): void
+    {
+        $this->configureCoverProvider();
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        \Illuminate\Support\Facades\Queue::fake();
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        // Valid lossless 1024x1024 WebP, reused from existing image diagnostic tests.
+        \Illuminate\Support\Facades\Http::fake([config('pm-ai.endpoint').'/images/generations'=>\Illuminate\Support\Facades\Http::response([
+            'data'=>[['b64_json'=>'UklGRlAAAABXRUJQVlA4TEMAAAAv/8P/AAfQ//73v/8BgUCyv/kERfQ/4z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//zfAA==']], 'usage'=>['input_tokens'=>10,'output_tokens'=>20],
+        ])]);
+        $id = $this->draft();
+        $this->post(self::BASE.'/drafts/'.$id.'/release')->assertSessionHasNoErrors();
+        $scenario = DB::table('scenarios')->where('slug','supplier-delays-'.$id)->first();
+        DB::table('daily_challenge_settings')->where('id',1)->update(['workspace_rules'=>json_encode(['cover_enabled'=>true])]);
+        $this->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$scenario->id])->assertSessionHasNoErrors();
+        $this->post(self::BASE.'/drafts/'.$id.'/cover',['scenario_id'=>$scenario->id])->assertSessionHasNoErrors();
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::class, 1);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'cover_status'=>'queued']);
+        $job = new \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover($id, 'scenario_generate', true, $scenario->id);
+        app()->call([$job,'handle']);
+        app()->call([$job,'handle']);
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        $path = DB::table('scenarios')->where('id',$scenario->id)->value('cover_image_path');
+        $this->assertNotNull($path);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($path);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published','cover_status'=>'ready','cover_image_path'=>$path]);
+        $this->assertDatabaseHas('scenarios',['id'=>$scenario->id,'published_at'=>$scenario->published_at,'expires_at'=>$scenario->expires_at]);
+        $this->assertDatabaseCount('scenarios',1);
+        $this->assertDatabaseCount('scenario_rubric_versions',1);
+        $this->assertDatabaseHas('ai_requests',['subject_id'=>$id,'subject_type'=>'daily_challenge_image','status'=>'completed']);
     }
 
 }

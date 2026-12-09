@@ -31,8 +31,8 @@ export function ProviderIcon({provider}: {provider: string}) {
 export function Provider({provider, name}: {provider: string; name?: string}) {
     return <span className="pm-ai-workspace-provider"><ProviderIcon provider={provider}/><strong>{name??providerLabel(provider)}</strong></span>;
 }
-export function Table({columns, rows}: {columns: string[]; rows: ReactNode[][]}) {
-    return <div className="pm-ai-admin-table-wrap pm-ai-workspace-table"><table><thead><tr>{columns.map(col => <th key={col} scope="col">{col}</th>)}</tr></thead><tbody>{rows.length ? rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>) : <tr><td colSpan={columns.length} className="pm-ai-workspace-empty">No matching records.</td></tr>}</tbody></table></div>;
+export function Table({columns, rows, className = ''}: {columns: string[]; rows: ReactNode[][]; className?: string}) {
+    return <div className={`pm-ai-admin-table-wrap pm-ai-workspace-table ${className}`}><table><thead><tr>{columns.map(col => <th key={col} scope="col">{col}</th>)}</tr></thead><tbody>{rows.length ? rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>) : <tr><td colSpan={columns.length} className="pm-ai-workspace-empty">No matching records.</td></tr>}</tbody></table></div>;
 }
 export function Meter({value, limit}: {value: number; limit: number}) {
     return <div className="pm-ai-usage-track" role="progressbar" aria-label="Daily budget utilization" aria-valuemin={0} aria-valuemax={100} aria-valuenow={limit > 0 ? Math.min(100, Math.round(value / limit * 100)) : 0}><span style={{width: `${limit > 0 ? Math.min(100, value / limit * 100) : 0}%`}}/></div>;

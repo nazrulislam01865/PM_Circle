@@ -36,6 +36,8 @@ final class AiWorkspaceCredentials
             'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || (int) $imageCredential === (int) $row->id || $primaries->has($row->id) ? 'Active' : 'Standby'),
             'primary_features' => [...$labels($primaries->get($row->id)), ...((int) $imageCredential === (int) $row->id ? ['Editorial cover images'] : [])], 'backup_features' => $labels($backups->get($row->id)),
             'provider_name' => $byId->get($row->provider_id)?->name, 'provider_status' => $byId->get($row->provider_id)?->status,
+            'image_assigned' => (int) $imageCredential === (int) $row->id,
+            'legacy_image_only' => $row->slot !== EditorialImageConnection::SLOT && (int) $imageCredential === (int) $row->id && ! $assignments->except(EditorialImageConnection::SLOT)->contains($row->id) && ! $primaries->has($row->id) && ! $backups->has($row->id),
             'slot_active' => (int) $assignments->get($row->slot) === (int) $row->id, 'source' => 'registry', 'provider' => AiRuntimeSettings::SLOTS[$row->slot]['provider'],
             'pool' => $row->pool_label ?? AiRuntimeSettings::SLOTS[$row->slot]['pool'], 'routing_target' => AiRuntimeSettings::SLOTS[$row->slot]['name']])->all();
         foreach (AiRuntimeSettings::SLOTS as $slot => $metadata) {
@@ -140,10 +142,36 @@ final class AiWorkspaceCredentials
         return $savedId;
     }
 
+    /** An explicit image-only move must never detach a text default or feature route. */
+    public function hasTextAssignment(int $id): bool
+    {
+        return DB::table('ai_workspace_slots')->where('slot', '!=', EditorialImageConnection::SLOT)->where('credential_id', $id)->exists()
+            || DB::table('ai_workspace_feature_routes')->where(fn ($q) => $q->where('primary_credential_id', $id)->orWhere('backup_credential_id', $id))->exists();
+    }
+
+    public function assertCanMoveToImage(object $row): void
+    {
+        abort_if($this->hasTextAssignment((int) $row->id), 422, 'This key is assigned to a text feature or default. Keep it shared or create a dedicated image key.');
+        abort_if(DB::table('ai_workspace_credentials')->where('slot', EditorialImageConnection::SLOT)->where('name', $row->name)->where('id', '!=', $row->id)->exists(), 422, 'An image key with this name already exists. Rename the legacy key first.');
+        $unresolved = DB::table('ai_requests')->whereIn('status', ['queued', 'running', 'provider_status_unknown'])->where(fn ($q) => $q->where('credential_ref', 'credential:'.$row->id)->orWhereNotNull('routing_snapshot'))->select('credential_ref', 'routing_snapshot')->cursor();
+        foreach ($unresolved as $request) {
+            abort_if($request->credential_ref === 'credential:'.$row->id, 422, 'This key has unresolved AI requests. Resolve them before moving it.');
+            foreach (json_decode((string) $request->routing_snapshot, true) ?: [] as $route) abort_if((int) ($route['id'] ?? 0) === (int) $row->id, 422, 'This key has queued or unresolved AI requests. Resolve them before moving it.');
+        }
+    }
+
+    private function guardLegacyImageOnly(object $row): void
+    {
+        if ($row->slot !== EditorialImageConnection::SLOT && DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->where('credential_id', $row->id)->exists() && ! $this->hasTextAssignment((int) $row->id)) {
+            throw ValidationException::withMessages(['credential' => 'This key is assigned only to editorial images. Open Image setup and move it to the image-only pool before testing or rotating it.']);
+        }
+    }
+
     public function test(int $id, int $actor, AiAdminAccess $access, ?array $target = null): string
     {
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
         abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]) && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Select an enabled credential on a non-disabled provider.');
+        $this->guardLegacyImageOnly($row);
         $code = $this->probe($row->slot, Crypt::decryptString($row->secret_encrypted), $this->account($row), $target);
         if ($code === 'TEST_PENDING') return $code;
         if ($code === 'OPERATION_VERIFIED') Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:'.$id));
@@ -165,9 +193,22 @@ final class AiWorkspaceCredentials
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
         abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]), 404);
         abort_unless(DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
-        $code = $this->probe($row->slot, $secret, $this->account($row));
+        $this->guardLegacyImageOnly($row);
+        $imageSlot = DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->first();
+        $imageAssigned = (int) ($imageSlot?->credential_id ?? 0) === (int) $row->id;
+        $imageModel = $imageSlot?->model ?? config('pm-ai.daily_cover_model');
+        $imageSize = $imageSlot?->image_size ?? EditorialImageConnection::SIZES[0];
+        $imageTarget = ['scenario_generate', $imageModel, $imageSize];
+        $code = $this->probe($row->slot, $secret, $this->account($row), $row->slot === EditorialImageConnection::SLOT ? $imageTarget : null);
         if ($code !== 'OPERATION_VERIFIED') throw ValidationException::withMessages(['secret' => 'Replacement not activated: '.AiCredentialDiagnostic::message($code)]);
-        DB::transaction(function () use ($row, $secret, $actor, $access): void {
+        if ($imageAssigned && $row->slot !== EditorialImageConnection::SLOT) {
+            $code = $this->probe(EditorialImageConnection::SLOT, $secret, $this->account($row), $imageTarget);
+            if ($code !== 'OPERATION_VERIFIED') throw ValidationException::withMessages(['secret' => 'Replacement failed the image operation. The original key is unchanged. '.AiCredentialDiagnostic::message($code)]);
+        }
+        DB::transaction(function () use ($row, $secret, $actor, $access, $imageSlot, $imageAssigned): void {
+            $currentImage = DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->lockForUpdate()->first();
+            abort_unless((int) ($currentImage?->credential_id ?? 0) !== (int) $row->id || (($imageAssigned || $row->slot === EditorialImageConnection::SLOT) && $currentImage->model === $imageSlot?->model && $currentImage->image_size === $imageSlot?->image_size), 409, 'Image assignment changed during rotation. Test again.');
+            if ($row->slot === EditorialImageConnection::SLOT) abort_unless($currentImage?->model === $imageSlot?->model && $currentImage?->image_size === $imageSlot?->image_size, 409, 'Image model or size changed during rotation. Test again.');
             DB::table('ai_workspace_slots')->where('slot', $row->slot)->lockForUpdate()->first();
             abort_unless(DB::table('ai_workspace_credentials')->where('id', $row->id)->where('revision', $row->revision)->update([
                 'secret_encrypted' => Crypt::encryptString($secret), 'suffix' => substr($secret, -4), 'revision' => $row->revision + 1,
@@ -181,11 +222,19 @@ final class AiWorkspaceCredentials
 
     public function testAndActivate(string $slot, int $id, int $actor, AiAdminAccess $access): void
     {
+        abort_if($slot === EditorialImageConnection::SLOT, 422, 'Use Editorial image connection to test the exact image model and size before assigning a key.');
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->where('slot', $slot)->first();
         abort_unless($row && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', 'Active')->exists(), 422, 'Choose an enabled credential on an active provider.');
+        $this->guardLegacyImageOnly($row);
         if ($row->health_code !== 'OPERATION_VERIFIED' || ! $row->checked_at || ! \Illuminate\Support\Carbon::parse($row->checked_at)->gt(now()->subMinutes(15))) {
             $code = $this->test($id, $actor, $access);
-            if ($code !== 'OPERATION_VERIFIED') throw ValidationException::withMessages(['credential' => AiCredentialDiagnostic::message($code)]);
+            if ($code !== 'OPERATION_VERIFIED') {
+                $message = AiCredentialDiagnostic::message($code);
+                if ($code === 'PROVIDER_PERMISSION_DENIED' && in_array($slot, ['daily_challenge_api_key', 'api_key'], true)) {
+                    $message = 'OpenAI denied the text-generation test (POST /v1/responses). For a text key, check Responses Write access and project model permissions. For an image-only key, use Editorial image connection to test and assign the image operation instead. The current default is unchanged.';
+                }
+                throw ValidationException::withMessages(['credential' => $message]);
+            }
         }
         $this->activate($slot, $id, $actor, $access);
     }
@@ -209,10 +258,12 @@ final class AiWorkspaceCredentials
 
     public function activate(string $slot, ?int $id, int $actor, AiAdminAccess $access): void
     {
+        abort_if($slot === EditorialImageConnection::SLOT && $id !== null, 422, 'Use Editorial image connection to test the exact image model and size before assigning a key.');
         DB::transaction(function () use ($slot, $id, $actor, $access): void {
             DB::table('ai_workspace_slots')->where('slot', $slot)->lockForUpdate()->first();
             if ($id) {
                 $row = DB::table('ai_workspace_credentials')->where('id', $id)->where('slot', $slot)->lockForUpdate()->first();
+                if ($row) $this->guardLegacyImageOnly($row);
                 abort_unless($row && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', 'Active')->lockForUpdate()->first() && $row->enabled && $row->health_code === 'OPERATION_VERIFIED' && $row->checked_at
                     && \Illuminate\Support\Carbon::parse($row->checked_at)->gt(now()->subMinutes(15)), 422, 'Test this compatible credential successfully within 15 minutes before activating.');
             } else abort_unless(filled(config('pm-ai.'.$slot)), 422, 'No environment credential is configured.');

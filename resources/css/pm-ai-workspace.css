@@ -156,3 +156,20 @@
 .pm-ai-guided-modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:var(--s1) var(--s3);padding:0;min-width:0}
 .pm-ai-guided-modules .pm-ai-assistant-operation{padding:var(--s2) 0}
 .pm-ai-guided-modules > small{grid-column:1/-1}
+
+/* Saved connections: keep diagnostic text and actions in their own tracks. */
+.pm-ai-workspace-credential-table table{table-layout:fixed;min-width:68rem;width:100%}
+.pm-ai-workspace-credential-table th:nth-child(1){width:14%}
+.pm-ai-workspace-credential-table th:nth-child(2){width:12%}
+.pm-ai-workspace-credential-table th:nth-child(3){width:19%}
+.pm-ai-workspace-credential-table th:nth-child(4){width:11%}
+.pm-ai-workspace-credential-table th:nth-child(5){width:23%}
+.pm-ai-workspace-credential-table th:nth-child(6){width:21%}
+.pm-ai-workspace-credential-table td{max-width:none;min-width:0;overflow-wrap:anywhere;vertical-align:middle}
+.pm-ai-workspace-credential-table .pm-ai-credential-status{display:grid;justify-items:start;gap:var(--s2);min-width:0}
+.pm-ai-workspace-credential-table .pm-ai-credential-status>div{min-width:0;max-width:100%}
+.pm-ai-workspace-credential-table .pm-ai-workspace-pill{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;align-items:baseline;border-radius:var(--radius-control)}
+.pm-ai-workspace-credential-table td .pm-ai-credential-actions{min-width:0;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.pm-ai-workspace-credential-table .pm-ai-credential-actions .pm-admin-button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.pm-ai-workspace-credential-table th:last-child{text-align:right}
+.pm-ai-workspace-dialog .pm-admin-error{min-width:0;overflow-wrap:anywhere}

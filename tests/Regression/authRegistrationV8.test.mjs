@@ -16,8 +16,8 @@ const controller = read('app/Http/Controllers/Onboarding/OnboardingController.ph
 const registration = read('app/Actions/Fortify/CreateNewUser.php');
 const routes = read('routes/web.php');
 const css = read('resources/css/pm-signup.css');
-test('both login methods share the actual API and verification screen',()=>{
-    for(const label of ['Password + OTP','Login with OTP','Verify your login','Welcome back']) assert.ok(login.includes(label));
+test('password login uses Fortify and OTP uses the verification screen',()=>{
+    for(const label of ['Password','Login with OTP','Verify your login','Welcome back']) assert.ok(login.includes(label));
     assert.match(login,/verificationRequest\('\/api\/auth\/login-code'/); assert.match(login,/verification\.post\('\/login\/verify-code'/);
     assert.match(login,/form\.reset\('password'\)/); assert.match(login,/Forgot password\?/); assert.match(login,/Remember me/);
 });
@@ -26,9 +26,9 @@ test('three verification screens share six-digit OTP and real clock',()=>{
     assert.match(controls,/maxLength=\{6\}/); assert.match(controls,/autoComplete="one-time-code"/); assert.match(controls,/Array\.from\(\{ length: 6 \}/);
     assert.match(controls,/X-CSRF-TOKEN/); assert.match(controls,/clearInterval/);
 });
-test('member OTP is hashed, time-limited, single use, protected against direct legacy sign-in',()=>{
+test('member OTP remains hashed, time-limited, single use and account-bound',()=>{
     for(const pattern of [/random_int\(100000, 999999\)/,/hash_hmac\('sha256'/,/hash_equals/,/Cache::add\('member-login-used:/,/\$this->limit\(\$key, 5,/,/where\('is_admin', false\)/,/whereNotNull\('email_verified_at'\)/,/session\(\)->regenerate\(\)/,/TwoFactorAuthenticationChallenged/]) assert.match(backend,pattern);
-    assert.match(read('app/Providers/FortifyServiceProvider.php'),/if \(! \$isAdminEntry && ! \(\$request->is\('login'\) && \$this->localPasswordLogin\(\)\)\) \{\s*return null;/);
+    assert.match(read('app/Providers/FortifyServiceProvider.php'),/if \(! \$isAdminEntry && ! \$request->is\('login'\)\) \{\s*return null;/);
     assert.doesNotMatch(backend,/development_code|FIXED_CODE/);
 });
 test('mobile verifies with provider and server-side account creation cannot bypass it',()=>{
@@ -88,28 +88,27 @@ test('login and every registration stage keep the shared offer bar and dialog',(
     assert.match(frame,/<RewardOfferProvider discountLabel=\{label\}/);
     assert.match(login,/<AuthPageFrame/); assert.match(layout,/<AuthPageFrame/);
 });
-test('member login remains OTP-only outside explicit local development opt-in',()=>{
+test('password login is available in every environment without email OTP',()=>{
     const provider = read('app/Providers/FortifyServiceProvider.php');
-    assert.doesNotMatch(login,/emailLoginEnabled/);
-    assert.match(login,/if \(localPasswordLogin\) \{\s*form\.post\('\/login'/);
-    assert.match(provider,/app\(\)->environment\('local'\) && config\('pmwaypoint.local_password_login', false\)/);
-    assert.match(provider,/'localPasswordLogin' => \$this->localPasswordLogin\(\)/);
-    assert.match(read('config/pmwaypoint.php'),/env\('PMC_LOCAL_PASSWORD_LOGIN', false\)/);
-    assert.match(login,/!localPasswordLogin && <div className="signup-login-switch"/);
-    assert.doesNotMatch(backend,/member_email_login/);
-    assert.doesNotMatch(read('config/pmwaypoint.php'),/PMC_MEMBER_EMAIL_LOGIN/);
-    assert.match(login,/mode, password: mode === 'password'/);
+    assert.match(login,/if \(mode === 'password'\) \{\s*form\.post\('\/login'/);
+    assert.doesNotMatch(login,/localPasswordLogin|Password \+ OTP|Continue to verification/);
+    assert.doesNotMatch(provider,/localPasswordLogin|pmwaypoint.local_password_login/);
+    assert.match(provider,/Hash::check/);
+    assert.match(provider,/\$user->is_admin !== \$isAdminEntry/);
+    assert.match(provider,/\$user->status !== 'active'/);
+    assert.match(provider,/\$user->email_verified_at === null/);
+    assert.match(login,/mode: 'otp', remember: form.data.remember/);
+    assert.match(backend,/'mode' => \['required', 'in:otp'\]/);
+    assert.match(backend,/'password' => \['prohibited'\]/);
     assert.match(backend,/\$mail->send\(\$email, new SignupVerificationCode\(\$code, login: true\)/);
-    assert.match(backend,/\$data\['mode'\] === 'password'.*Hash::check/);
 });
 test('delivery failures cannot authenticate and passwordless resends retain their privacy and binding',()=>{
     assert.match(backend,/\$delivered = false;/);
     assert.match(backend,/\$mail->send[\s\S]*?\$delivered = true;/);
     assert.match(backend,/'delivered' => \$delivered/);
     assert.match(backend,/! \(\$challenge\['delivered'\] \?\? false\)/);
-    assert.match(backend,/if \(\$mode === 'password'\) return response\(\)->json[^\n]*503/);
     assert.match(backend,/If this email is eligible, a login code will be sent/);
-    assert.match(login,/destinationLabel=\{mode === 'otp' \? 'Email address' : undefined\}/);
+    assert.match(login,/destinationLabel="Email address"/);
     assert.match(backend,/\['log', 'array', 'failover'\]/);
 });
 
@@ -120,7 +119,7 @@ test('login method switches retain the password input without exposing it in OTP
     assert.match(login,/name="password"[\s\S]*?required=\{mode === 'password'\}/);
     assert.match(login,/visible=\{mode === 'password' && visible\}/);
     assert.match(login,/disabled=\{blocked \|\| mode !== 'password'\}/);
-    assert.match(login,/mode, password: mode === 'password' \? form.data.password : ''/);
+    assert.match(login,/mode: 'otp', remember: form.data.remember/);
     assert.match(css,/\.pm-login-v8 \.signup-login-password\[hidden\] \{ display:none; \}/);
 });
 test('selecting the active login method is a no-op and switching clears sensitive state',()=>{

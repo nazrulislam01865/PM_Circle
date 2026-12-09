@@ -50,12 +50,15 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
 
-        // Members normally require the email challenge; local development may opt in.
+        // Password login uses Fortify for both entry points; email OTP is a separate member flow.
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = Str::lower(trim((string) $request->input('email', '')));
             $isAdminEntry = $request->is('admin/login');
-            if (! $isAdminEntry && ! ($request->is('login') && $this->localPasswordLogin())) {
+            if (! $isAdminEntry && ! $request->is('login')) {
                 return null;
+            }
+            if (! $isAdminEntry) {
+                $request->session()->forget(['member_login_challenge', 'login.id', 'login.remember']);
             }
             $user = User::query()->where('email', $email)->first();
             if ($isAdminEntry) {
@@ -73,11 +76,6 @@ class FortifyServiceProvider extends ServiceProvider
         });
     }
 
-    private function localPasswordLogin(): bool
-    {
-        return app()->environment('local') && config('pmwaypoint.local_password_login', false);
-    }
-
     /**
      * Configure Fortify views.
      */
@@ -85,7 +83,6 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'localPasswordLogin' => $this->localPasswordLogin(),
             'status' => $request->session()->get('status'),
         ]));
 
@@ -125,7 +122,15 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $email = Str::lower(trim((string) $request->input(Fortify::username(), '')));
+            $throttleKey = Str::transliterate($email.'|'.$request->ip());
+
+            if ($request->is('login')) {
+                return [
+                    Limit::perMinute(5)->by($throttleKey),
+                    Limit::perMinutes(10, 10)->by('member-password-account:'.hash('sha256', $email)),
+                ];
+            }
 
             return Limit::perMinute(5)->by($throttleKey);
         });

@@ -29,6 +29,11 @@ final class AiWorkspaceTest extends TestCase
             'pm-ai.editorial_budget_usd' => 5,
         ]);
         DB::table('ai_features')->insert(['code' => 'pmp_explain', 'enabled' => true, 'model' => 'gpt-5-nano', 'created_at' => now(), 'updated_at' => now()]);
+        // Daily Challenge diagnostics resolve their own configured model, not the PMP model.
+        DB::table('ai_features')->updateOrInsert(
+            ['code' => 'scenario_generate'],
+            ['enabled' => true, 'model' => 'gpt-5-nano', 'created_at' => now(), 'updated_at' => now()],
+        );
         DB::table('ai_model_prices')->insert(['model' => 'gpt-5-nano', 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => .1, 'output_usd_per_m' => 2, 'created_at' => now(), 'updated_at' => now()]);
         Http::preventStrayRequests();
     }
@@ -42,11 +47,23 @@ final class AiWorkspaceTest extends TestCase
     {
         $this->withoutVite();
         $admin = $this->administrator();
+        $this->actingAs($admin);
         foreach (\App\Http\Controllers\Admin\AI\AiWorkspaceController::PAGES as $section) {
-            $this->actingAs($admin)->get(self::BASE.'/'.$section)->assertOk();
+            $response = $this->get(self::BASE.'/'.$section);
+            if ($section === 'course-assistant') {
+                // The legacy workspace URL intentionally redirects to dedicated settings.
+                $response->assertRedirect(route('admin.ai.course-assistant-settings.index'));
+                $this->get(route('admin.ai.course-assistant-settings.index'))
+                    ->assertOk()
+                    ->assertInertia(fn ($page) => $page->component('admin/CourseAssistantSettings'));
+            } else {
+                $response->assertOk();
+            }
         }
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($member)->get(self::BASE.'/overview')->assertForbidden();
+        $this->get(self::BASE.'/course-assistant')->assertForbidden();
+        $this->get(route('admin.ai.course-assistant-settings.index'))->assertForbidden();
         $this->postJson(self::BASE.'/credentials', [])->assertForbidden();
     }
 
@@ -281,6 +298,104 @@ final class AiWorkspaceTest extends TestCase
         config()->set('pm-ai.global_daily_budget_usd', 0);
         app(AiRuntimeSettings::class)->forget();
         $this->postJson(self::BASE.'/environment/daily_challenge_api_key/test')->assertOk()->assertJsonPath('code', 'BUDGET_NOT_CONFIGURED');
+        Http::assertSentCount(1);
+    }
+
+    public function test_image_only_key_denied_on_text_activation_gets_image_setup_guidance(): void
+    {
+        $this->configureCredentialDiagnostic();
+        $this->withoutVite();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response(['error' => ['code' => 'missing_scope']], 403)]);
+        $this->actingAs($this->administrator())->postJson(self::BASE.'/credentials', [
+            'slot' => 'daily_challenge_api_key', 'name' => 'Image only', 'enabled' => true, 'secret' => 'synthetic-image-key',
+        ])->assertOk();
+        $id = DB::table('ai_workspace_credentials')->where('name', 'Image only')->value('id');
+        $before = DB::table('ai_workspace_slots')->whereIn('slot', ['daily_challenge_api_key', 'editorial_image_api_key'])->pluck('credential_id', 'slot')->all();
+        $this->postJson(self::BASE.'/credentials/test-and-activate', ['slot' => 'daily_challenge_api_key', 'id' => $id])
+            ->assertUnprocessable()->assertJsonValidationErrors('credential')->assertJsonPath('errors.credential.0', 'OpenAI denied the text-generation test (POST /v1/responses). For a text key, check Responses Write access and project model permissions. For an image-only key, use Editorial image connection to test and assign the image operation instead. The current default is unchanged.');
+        $this->assertSame($before, DB::table('ai_workspace_slots')->whereIn('slot', ['daily_challenge_api_key', 'editorial_image_api_key'])->pluck('credential_id', 'slot')->all());
+        $this->get(self::BASE.'/keys?slot=editorial_image_api_key&image_key='.$id)->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('initialImageKey', (string) $id));
+        $this->getJson(self::BASE.'/image-connection')->assertOk()->assertJsonFragment(['name' => 'Image only'])->assertDontSee('synthetic-image-key');
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'https://api.openai.com/v1/responses'
+            && $request->hasHeader('Authorization', 'Bearer synthetic-image-key')
+            && $request['model'] === 'gpt-5-nano');
+    }
+
+    private function imageSetupPayload(int $id, bool $move = false): array
+    {
+        $slot = DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->first();
+        return ['credential_id' => $id, 'model' => 'gpt-image-credential-test', 'size' => '1024x1024',
+            'expected_model' => $slot->model ?? config('pm-ai.daily_cover_model'), 'expected_size' => $slot->image_size,
+            'expected_credential_id' => $slot->credential_id, 'move_to_image' => $move];
+    }
+
+    private function configureImageDiagnostic(): void
+    {
+        $this->configureCredentialDiagnostic();
+        config()->set('pm-ai.daily_cover_budget_hold_usd', 0.30);
+        DB::table('ai_workspace_models')->insert(['code' => 'gpt-image-credential-test', 'name' => 'Synthetic image model', 'enabled' => true, 'availability' => 'Active', 'capability' => 'Image generation', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_model_prices')->insert(['model' => 'gpt-image-credential-test', 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0, 'output_usd_per_m' => 2, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function imageDiagnosticResponse(): array
+    {
+        // Valid lossless 1024x1024 WebP fixture, no GD or network dependency.
+        return ['data' => [['b64_json' => 'UklGRlAAAABXRUJQVlA4TEMAAAAv/8P/AAfQ//73v/8BgUCyv/kERfQ/4z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//zfAA==']], 'usage' => ['input_tokens' => 10, 'output_tokens' => 20]];
+    }
+
+    public function test_legacy_image_only_key_moves_after_exact_image_probe_without_touching_text_default(): void
+    {
+        $this->configureImageDiagnostic();
+        Http::fake(['https://api.openai.com/v1/images/generations' => Http::response($this->imageDiagnosticResponse())]);
+        $this->actingAs($this->administrator());
+        $id = (int) $this->postJson(self::BASE.'/credentials', ['slot' => 'daily_challenge_api_key', 'name' => 'Legacy image', 'secret' => 'synthetic-image-only-key', 'enabled' => true])->assertOk()->json('credential_id');
+        $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
+        DB::table('ai_workspace_credentials')->where('id', $id)->update(['health_code' => 'PROVIDER_PERMISSION_DENIED']);
+        DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->update(['credential_id' => $id]);
+        $defaults = DB::table('ai_workspace_slots')->where('slot', '!=', 'editorial_image_api_key')->pluck('credential_id', 'slot')->all();
+        $this->postJson(self::BASE.'/credentials/'.$id.'/test')->assertUnprocessable()->assertJsonValidationErrors('credential');
+        Http::assertNothingSent();
+        $this->putJson(self::BASE.'/image-connection', $this->imageSetupPayload($id, true))->assertOk();
+        $this->assertDatabaseHas('ai_workspace_credentials', ['id' => $id, 'slot' => 'editorial_image_api_key', 'health_code' => 'OPERATION_VERIFIED', 'revision' => $row->revision + 1, 'secret_encrypted' => $row->secret_encrypted]);
+        $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'editorial_image_api_key', 'credential_id' => $id, 'model' => 'gpt-image-credential-test', 'image_size' => '1024x1024']);
+        $this->assertSame($defaults, DB::table('ai_workspace_slots')->where('slot', '!=', 'editorial_image_api_key')->pluck('credential_id', 'slot')->all());
+        $this->assertDatabaseHas('ai_requests', ['credential_ref' => 'credential:'.$id, 'status' => 'completed']);
+        $this->postJson(self::BASE.'/credentials/test-and-activate', ['slot' => 'daily_challenge_api_key', 'id' => $id])->assertUnprocessable();
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->url() === 'https://api.openai.com/v1/images/generations' && $request['size'] === '1024x1024' && $request->hasHeader('Authorization', 'Bearer synthetic-image-only-key'));
+    }
+
+    public function test_image_move_cannot_detach_a_text_default_and_rejected_probe_keeps_original_slot(): void
+    {
+        $this->configureImageDiagnostic();
+        Http::fake(['https://api.openai.com/v1/images/generations' => Http::response(['error' => ['code' => 'missing_scope']], 403)]);
+        $this->actingAs($this->administrator());
+        $id = (int) $this->postJson(self::BASE.'/credentials', ['slot' => 'daily_challenge_api_key', 'name' => 'Existing text', 'secret' => 'synthetic-image-shared-key', 'enabled' => true])->assertOk()->json('credential_id');
+        DB::table('ai_workspace_slots')->where('slot', 'daily_challenge_api_key')->update(['credential_id' => $id]);
+        $this->putJson(self::BASE.'/image-connection', $this->imageSetupPayload($id, true))->assertUnprocessable();
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'daily_challenge_api_key', 'credential_id' => $id]);
+        DB::table('ai_workspace_slots')->where('slot', 'daily_challenge_api_key')->update(['credential_id' => null]);
+        $this->putJson(self::BASE.'/image-connection', $this->imageSetupPayload($id, true))->assertUnprocessable();
+        $this->assertDatabaseHas('ai_workspace_credentials', ['id' => $id, 'slot' => 'daily_challenge_api_key']);
+        $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'editorial_image_api_key', 'credential_id' => null]);
+        Http::assertSentCount(1);
+    }
+
+    public function test_new_dedicated_image_key_is_saved_on_standby_and_verified_only_by_image_setup(): void
+    {
+        $this->configureImageDiagnostic();
+        Http::fake(['https://api.openai.com/v1/images/generations' => Http::response($this->imageDiagnosticResponse())]);
+        $this->actingAs($this->administrator());
+        $id = (int) $this->postJson(self::BASE.'/credentials', ['slot' => 'editorial_image_api_key', 'name' => 'New image', 'secret' => 'synthetic-new-image-key', 'enabled' => true])->assertOk()->json('credential_id');
+        $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'editorial_image_api_key', 'credential_id' => null]);
+        $this->postJson(self::BASE.'/credentials/test-and-activate', ['slot' => 'editorial_image_api_key', 'id' => $id])->assertUnprocessable();
+        Http::assertNothingSent();
+        $this->putJson(self::BASE.'/image-connection', $this->imageSetupPayload($id))->assertOk();
+        $this->assertDatabaseHas('ai_workspace_credentials', ['id' => $id, 'slot' => 'editorial_image_api_key', 'health_code' => 'OPERATION_VERIFIED']);
+        $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'editorial_image_api_key', 'credential_id' => $id]);
         Http::assertSentCount(1);
     }
 

@@ -23,6 +23,12 @@ final class HomepageMasterData
         'careers_type' => 'Employment types',
     ];
 
+    public const EDITORIAL_IMAGE_RATIO = 'editorial_image_ratio';
+
+    public const EDITORIAL_IMAGE_GROUPS = [
+        self::EDITORIAL_IMAGE_RATIO => 'Editorial image aspect ratios',
+    ];
+
     public const CAREER_TREND_GROUPS = [
         'career_trend_topic' => 'Career Trends topics',
         'career_trend_target_level' => 'Career Trends target levels',
@@ -34,7 +40,7 @@ final class HomepageMasterData
     /** Signup choices share the existing admin master-data editor, not the homepage editor. */
     public static function editableDropdownGroups(): array
     {
-        return self::CAREER_TREND_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS;
+        return self::CAREER_TREND_GROUPS + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS;
     }
 
     // Icons are implemented in the existing frontend and require a code release to add a new kind.
@@ -81,6 +87,9 @@ final class HomepageMasterData
 
     public static function isAllowedNewValue(string $category, string $value): bool
     {
+        if ($category === self::EDITORIAL_IMAGE_RATIO) {
+            return EditorialImageRatio::normalize($value) === $value;
+        }
         if (! array_key_exists($category, self::GROUPS) && ! array_key_exists($category, self::CAREER_TREND_GROUPS) && ! array_key_exists($category, SignupMasterData::GROUPS) && ! array_key_exists($category, CourseMasterData::GROUPS) && ! array_key_exists($category, InterviewMasterData::GROUPS) && ! array_key_exists($category, DailyChallengeMasterData::GROUPS)) {
             return false;
         }

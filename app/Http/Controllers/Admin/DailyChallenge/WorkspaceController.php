@@ -10,6 +10,7 @@ use App\Domain\AI\Services\FeatureConnectionStatus;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiFailureMessage;
 use App\Domain\DailyChallenge\Services\DailyChallengeGenerationBrief;
+use App\Domain\DailyChallenge\Services\DailyChallengeCoverWorkflow;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
 use App\Domain\DailyChallenge\Services\WorkspaceRules;
 use App\Domain\DailyChallenge\Services\KeywordCooldown;
@@ -93,7 +94,7 @@ final class WorkspaceController extends Controller
             elseif ($status === 'backup') $drafts->where('slot_key', 'like', 'daily-backup:%');
             elseif ($status === 'test') $drafts->where('slot_key', 'like', 'daily-test:%');
             elseif ($status !== 'all') $drafts->where('ai_editorial_drafts.status', $status);
-            $props['drafts'] = $list === 'published' ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.created_by_ai','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','reviewed_by','archive_recovery','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_error_code','r.error_code','r.generation_diagnostics','r.status as request_status','r.payload_encrypted as request_payload','r.created_at as request_created_at','r.updated_at as request_updated_at','r.completed_at as request_completed_at','r.lease_until','ai_editorial_drafts.updated_at as draft_updated_at'], 'draft_page')->withQueryString()->through(function ($row) use ($settings) {
+            $props['drafts'] = $list === 'published' ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.created_by_ai','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','reviewed_by','archive_recovery','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_image_path','cover_error_code','r.error_code','r.generation_diagnostics','r.status as request_status','r.payload_encrypted as request_payload','r.created_at as request_created_at','r.updated_at as request_updated_at','r.completed_at as request_completed_at','r.lease_until','ai_editorial_drafts.updated_at as draft_updated_at'], 'draft_page')->withQueryString()->through(function ($row) use ($settings) {
                 $content = $this->content($row);
                 $brief = [];
                 $context = [];
@@ -124,7 +125,7 @@ final class WorkspaceController extends Controller
                         ! WorkspaceRules::eligibleDay($settings, $day) => 'This date is outside the current publishing schedule.',
                         ! $content || ($row->request_id && $row->request_status !== 'completed') => 'Generation must finish first.',
                         $row->status === 'pending_review' || (! $settings->auto_publish && ($row->status !== 'approved' || ! $row->reviewed_by)) => 'Administrator approval required.',
-                        WorkspaceRules::get($settings)['cover_enabled'] && $row->cover_status !== 'ready' => 'Waiting for the cover image.',
+                        WorkspaceRules::get($settings)['cover_enabled'] && ($row->cover_status !== 'ready' || ! $row->cover_image_path) => 'Waiting for the cover image.',
                         ! in_array($row->status, ['scheduled','approved'], true) => 'Draft is not ready for release.',
                         default => null,
                     };
@@ -138,7 +139,7 @@ final class WorkspaceController extends Controller
                     'completed_at'=>$iso($row->request_completed_at),'lease_until'=>$iso($row->lease_until),
                     'retry_at'=>$retryAt,'can_retry'=>$canRetry,'correction_at'=>$context['corrective_generation']['retry_at'] ?? null,'keywords'=>$brief['keywords'] ?? [],
                     'timeout_seconds'=>(int) ($brief['timeout_seconds'] ?? WorkspaceRules::get($settings)['timeout']),
-                    'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'generation_diagnostics'=>$row->generation_diagnostics,'request_status'=>$row->request_status,'cover_status'=>$row->cover_status,'cover_error_code'=>$row->cover_error_code];
+                    'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'generation_diagnostics'=>$row->generation_diagnostics,'request_status'=>$row->request_status,'cover_status'=>$row->cover_status,'cover_ready'=>$row->cover_status === 'ready' && (bool) $row->cover_image_path,'cover_error_code'=>$row->cover_error_code];
             });
             if ($props['drafts']) {
                 // One bounded query for the current page, including attempts no longer referenced by request_id.
@@ -150,7 +151,24 @@ final class WorkspaceController extends Controller
                     return $draft;
                 });
             }
-            $props['published'] = $list === 'published' ? fn () => $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->orderByDesc('id')->paginate(10, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug','published_at','ai_generated'], 'published_page')->withQueryString() : null;
+            $props['published'] = $list === 'published' ? function () use ($published, $status) {
+                $page = $published->when($status !== 'all', fn ($q) => $q->where('status',$status))->orderByDesc('daily_slot')->orderByDesc('id')->paginate(10, ['id','title','focus','difficulty','status','daily_slot','expires_at','slug','published_at','ai_generated','cover_image_path'], 'published_page')->withQueryString();
+                // Resolve only missing covers on this page; verify the exact original slug, not just its numeric suffix.
+                $ids = $page->getCollection()->filter(fn ($row) => ! $row->cover_image_path)->map(function ($row) {
+                    return preg_match('/-(\d+)$/D', $row->slug, $match) ? (int) $match[1] : null;
+                })->filter()->unique();
+                $drafts = $ids->isEmpty() ? collect() : $this->drafts()->where('status', 'published')->whereIn('id', $ids)->get(['id','feature','status','payload_encrypted','cover_status','cover_error_code'])->keyBy('id');
+                return $page->through(function ($row) use ($drafts) {
+                    $row->cover_ready = (bool) $row->cover_image_path;
+                    $draft = preg_match('/-(\d+)$/D', $row->slug, $match) ? $drafts->get((int) $match[1]) : null;
+                    $verified = $draft && DailyChallengeCoverWorkflow::targetMatches($draft, $row);
+                    $row->cover_draft_id = $verified ? $draft->id : null;
+                    $row->cover_status = $row->cover_ready ? 'ready' : ($verified ? $draft->cover_status : null);
+                    $row->cover_error_code = $verified ? $draft->cover_error_code : null;
+                    unset($row->cover_image_path);
+                    return $row;
+                });
+            } : null;
             $props['status'] = $status;
         }
         if ($section === 'setup' && $tab === 'content') {
@@ -434,7 +452,7 @@ final class WorkspaceController extends Controller
             }, 3);
         }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>AiFailureMessage::describe($e->safeCode)]); }
-        return back()->with('status', ($data['approve'] ?? false) ? 'Draft saved and approved. Select Release to publish immediately.' : 'Draft saved.');
+        return back()->with('status', ($data['approve'] ?? false) ? 'Draft saved and approved. Release when the required cover is ready.' : 'Draft saved.');
     }
 
     public function approve(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)
@@ -443,7 +461,20 @@ final class WorkspaceController extends Controller
         $row = $this->drafts()->where('id',$draft)->firstOrFail();
         try { $editorial->approve($request->user(),$draft,'Daily Challenge editor approval', allowPrivateTestReview: true); }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>AiFailureMessage::describe($e->safeCode)]); }
-        return back()->with('status', str_starts_with($row->slot_key, 'daily-test:') ? 'Test draft approved. Select Release to publish immediately.' : 'Draft approved.');
+        return back()->with('status', str_starts_with($row->slot_key, 'daily-test:') ? 'Test draft approved. Release when the required cover is ready.' : 'Draft approved.');
+    }
+
+    public function cover(Request $request, int $draft, AiAdminAccess $access, DailyChallengeCoverWorkflow $covers)
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        $data = $request->validate(['scenario_id' => 'sometimes|required|integer|min:1', 'retry' => 'sometimes|boolean']);
+        try {
+            $covers->queue($draft, isset($data['scenario_id']) ? (int) $data['scenario_id'] : null, (bool) ($data['retry'] ?? false));
+        } catch (AiFailure $e) {
+            throw ValidationException::withMessages(['action' => AiFailureMessage::describe($e->safeCode)]);
+        }
+        $access->audit($request->user()->id, 'daily_challenge.cover.request', 'ai_editorial_drafts', $draft, null, ['scenario_id' => $data['scenario_id'] ?? null], 'Administrator requested cover generation or recovery');
+        return back()->with('status', 'Cover request accepted. Check the cover status.');
     }
 
     public function release(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)

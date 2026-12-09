@@ -219,6 +219,8 @@ Route::get('/posts/{post}/comments/{comment}/media/{filename}', [PostInteraction
     ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->name('posts.comments.media');
 Route::get('/daily-challenge', [ScenarioController::class, 'index'])->name('scenarios.index');
 Route::get('/scenarios/{scenario:slug}', [ScenarioController::class, 'show'])->name('scenarios.show');
+Route::get('/scenarios/{scenario}/cover/{filename}', [ScenarioController::class, 'cover'])
+    ->whereNumber('scenario')->where('filename', '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\\.webp')->name('scenarios.cover');
 // Member email login is independent of the administrator Fortify endpoint.
 Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::post('/api/auth/login-code', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'start'])->block(15, 15);
@@ -543,6 +545,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::put('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'edit'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.edit');
         Route::post('/daily-challenge/workspace/drafts/{draft}/approve', [$workspaceDaily, 'approve'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.approve');
         Route::post('/daily-challenge/workspace/drafts/{draft}/retry', [$workspaceDaily, 'retry'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.retry');
+        Route::post('/daily-challenge/workspace/drafts/{draft}/cover', [$workspaceDaily, 'cover'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.cover');
         Route::post('/daily-challenge/workspace/drafts/{draft}/release', [$workspaceDaily, 'release'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.release');
         Route::post('/daily-challenge/workspace/drafts/{draft}/assign', [$workspaceDaily, 'assign'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.assign');
         Route::put('/daily-challenge', [$daily, 'update'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.update');

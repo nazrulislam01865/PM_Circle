@@ -20,7 +20,7 @@ test('both editorial settings persist opt-in and bounded prompt with shared cont
 test('both editorial paths use one metered queue job, no automatic replay, private storage and publication guard', () => {
     const job = read('app/Domain/DailyChallenge/Jobs/GenerateDailyChallengeCover.php');
     assert.match(job, /\['scenario_generate', 'trend_draft'\]/);
-    assert.match(job, /if \(empty\(\$rules\['cover_enabled'\]\)\) return/);
+    assert.match(job, /if \(empty\(\$rules\['cover_enabled'\]\)\) \{ \$this->failQueued\('FEATURE_DISABLED'\); return/);
     assert.match(job, /\$meter->begin\(\$feature/);
     assert.match(job, /whereNull\('cover_status'\)/);
     assert.match(job, /\$tries = 1/);

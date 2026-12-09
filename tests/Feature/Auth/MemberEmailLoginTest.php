@@ -21,12 +21,23 @@ final class MemberEmailLoginTest extends TestCase
         Mail::fake();
     }
 
-    public function test_password_login_requires_a_real_code_and_cannot_be_bypassed(): void
+    public function test_password_login_works_in_production_without_sending_email_code(): void
+    {
+        $this->app->instance('env', 'production');
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $this->withSession(['member_login_challenge' => ['mode' => 'otp']])
+            ->post('/login', ['email' => strtoupper($member->email), 'password' => 'password', 'remember' => true])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($member);
+        $this->assertNull(session('member_login_challenge'));
+        Mail::assertNothingSent();
+    }
+
+    public function test_otp_login_remains_an_independent_method(): void
     {
         $member = User::factory()->create(['onboarding_step' => 3]);
-        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
-        $this->assertGuest();
-        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'password', 'password' => 'password'])->assertOk()->assertJsonMissingPath('development_code');
+        $this->get('/login')->assertOk();
+        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'otp'])->assertOk()->assertJsonMissingPath('development_code');
         $this->assertGuest();
         $code = Mail::sent(SignupVerificationCode::class)->sole()->code;
         $this->postJson('/api/auth/login-code/resend')->assertStatus(429);
@@ -37,66 +48,31 @@ final class MemberEmailLoginTest extends TestCase
         $this->assertNull(session('member_login_challenge'));
     }
 
-    public function test_legacy_switch_cannot_disable_otp_or_restore_password_only_login(): void
+    public function test_legacy_password_code_request_is_rejected_without_email(): void
     {
-        config(['pmwaypoint.member_email_login' => false]);
-        $member = User::factory()->create(['onboarding_step' => 3]);
-        $this->get('/login')->assertOk();
-        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
+        $member = User::factory()->create();
+        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'password', 'password' => 'password'])
+            ->assertUnprocessable()->assertJsonValidationErrors('mode');
         $this->assertGuest();
-        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'password', 'password' => 'password'])->assertOk();
-        Mail::assertSent(SignupVerificationCode::class, fn ($mail) => $mail->hasTo($member->email) && $mail->login);
-        $this->assertGuest();
-        $this->postJson('/api/auth/login-code/cancel')->assertOk();
-        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'otp'])->assertOk();
-        Mail::assertSentCount(2);
-        $this->assertGuest();
-        $code = Mail::sent(SignupVerificationCode::class)->last()->code;
-        $this->post('/login/verify-code', ['code' => $code])->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($member);
-    }
-
-    public function test_local_password_login_requires_explicit_opt_in_and_no_email_code(): void
-    {
-        $this->app->instance('env', 'local');
-        $member = User::factory()->create(['onboarding_step' => 3]);
-        config(['pmwaypoint.local_password_login' => false]);
-        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
-        $this->assertGuest();
-
-        config(['pmwaypoint.local_password_login' => true]);
-        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($member);
+        $this->assertNull(session('member_login_challenge'));
         Mail::assertNothingSent();
     }
 
-    public function test_local_password_login_flag_cannot_bypass_otp_in_production(): void
+    public function test_password_login_preserves_credentials_and_account_eligibility(): void
     {
-        $this->app->instance('env', 'production');
-        config(['pmwaypoint.local_password_login' => true]);
-        $member = User::factory()->create();
-        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertSessionHasErrors('email');
-        $this->assertGuest();
-    }
-
-    public function test_local_password_login_preserves_credentials_and_account_eligibility(): void
-    {
-        $this->app->instance('env', 'local');
-        config(['pmwaypoint.local_password_login' => true]);
         $member = User::factory()->create();
         $admin = User::factory()->create(['is_admin' => true]);
         $unverified = User::factory()->unverified()->create();
-        foreach ([[$member, 'wrong-password'], [$admin, 'password'], [$unverified, 'password']] as [$user, $password]) {
+        $inactive = User::factory()->create(['status' => 'suspended']);
+        foreach ([[$member, 'wrong-password'], [$admin, 'password'], [$unverified, 'password'], [$inactive, 'password']] as [$user, $password]) {
             $this->post('/login', ['email' => $user->email, 'password' => $password])->assertSessionHasErrors('email');
             $this->assertGuest();
         }
         Mail::assertNothingSent();
     }
 
-    public function test_local_password_login_still_requires_configured_authenticator(): void
+    public function test_password_login_still_requires_configured_authenticator(): void
     {
-        $this->app->instance('env', 'local');
-        config(['pmwaypoint.local_password_login' => true]);
         $member = User::factory()->withTwoFactor()->create();
         $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect(route('two-factor.login'));
         $this->assertGuest();
@@ -104,18 +80,27 @@ final class MemberEmailLoginTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_both_methods_use_the_existing_e2a_transport(): void
+    public function test_password_login_is_rate_limited(): void
+    {
+        $member = User::factory()->create();
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/login', ['email' => $member->email, 'password' => 'wrong-password'])->assertUnprocessable();
+        }
+        $this->postJson('/login', ['email' => $member->email, 'password' => 'password'])->assertStatus(429);
+        $this->assertGuest();
+        Mail::assertNothingSent();
+    }
+
+    public function test_only_otp_login_uses_existing_e2a_transport(): void
     {
         config(['transactional-mail.provider' => 'e2a', 'transactional-mail.e2a.api_key' => 'test-key', 'transactional-mail.e2a.sender' => 'sender@example.invalid']);
         Http::fake(['https://api.e2a.dev/v1/agents/*/messages' => Http::response(['status' => 'sent'], 200)]);
         $member = User::factory()->create();
-        foreach (['password', 'otp'] as $mode) {
-            $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => $mode, 'password' => $mode === 'password' ? 'password' : ''])->assertOk();
-            $this->assertTrue(session('member_login_challenge.delivered'));
-            $this->assertGuest();
-            $this->postJson('/api/auth/login-code/cancel')->assertOk();
-        }
-        Http::assertSentCount(2);
+        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'otp'])->assertOk();
+        $this->assertTrue(session('member_login_challenge.delivered'));
+        $this->assertGuest();
+        $this->postJson('/api/auth/login-code/cancel')->assertOk();
+        Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request['to'] === [$member->email]
             && $request['subject'] === 'Your PMwaypoint login code'
             && preg_match('/Your verification code is [0-9]{6}/', $request['text']) === 1);
@@ -146,23 +131,22 @@ final class MemberEmailLoginTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_failed_password_delivery_does_not_create_a_login_challenge(): void
+    public function test_password_login_does_not_depend_on_email_transport(): void
     {
-        config(['transactional-mail.provider' => 'e2a', 'transactional-mail.e2a.api_key' => 'test-key', 'transactional-mail.e2a.sender' => 'sender@example.invalid']);
-        Http::fake(['https://api.e2a.dev/v1/agents/*/messages' => Http::response(['status' => 'review'], 202)]);
-        $member = User::factory()->create();
-        $this->postJson('/api/auth/login-code', ['email' => $member->email, 'mode' => 'password', 'password' => 'password'])->assertStatus(503);
-        $this->assertNull(session('member_login_challenge'));
-        $this->assertGuest();
+        config(['transactional-mail.provider' => 'e2a']);
+        Http::fake();
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $this->post('/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($member);
+        Http::assertNothingSent();
     }
 
     public function test_invalid_credentials_do_not_disclose_account_eligibility(): void
     {
         $member = User::factory()->create();
-        $message = 'Sign-in failed. Check your email and password, or use Forgot password.';
         foreach ([$member->email, 'unknown@example.test'] as $email) {
-            $this->postJson('/api/auth/login-code', ['email' => $email, 'mode' => 'password', 'password' => 'wrong-password'])
-                ->assertUnprocessable()->assertJsonPath('errors.login.0', $message);
+            $this->postJson('/login', ['email' => $email, 'password' => 'wrong-password'])
+                ->assertUnprocessable()->assertJsonPath('errors.email.0', trans('auth.failed'));
             $this->assertGuest();
         }
         Mail::assertNothingSent();

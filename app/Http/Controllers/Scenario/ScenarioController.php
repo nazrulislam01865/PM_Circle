@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -104,6 +105,30 @@ class ScenarioController extends Controller
             ],
             'canInteract' => (bool) ($request->user()?->onboarding_step >= 3
                 && (!config('pmwaypoint.email_verification_required') || $request->user()?->hasVerifiedEmail())),
+        ]);
+    }
+
+    /** Serve only the exact cover attached to a released scenario, without relying on public/storage. */
+    public function cover(Scenario $scenario, string $filename): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $path = 'daily-challenges/'.$filename;
+        abort_unless(preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp\z/i', $filename)
+            && in_array($scenario->status, ['published', 'closed'], true)
+            && $scenario->published_at?->lte(now())
+            && $scenario->cover_image_path === $path, 404);
+
+        // The public copy is preferred. A lost public copy must not force another paid image request.
+        // The private disk is only read after verifying the exact published scenario association above.
+        $disk = Storage::disk('public');
+        if (! $disk->exists($path)) {
+            $disk = Storage::disk('local');
+            abort_unless($disk->exists($path), 404);
+        }
+
+        return $disk->response($path, $filename, [
+            'Content-Type' => 'image/webp',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'public, max-age=3600',
         ]);
     }
 

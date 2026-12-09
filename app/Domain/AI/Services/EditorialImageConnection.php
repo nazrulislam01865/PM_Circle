@@ -38,8 +38,36 @@ final class EditorialImageConnection
         ], true);
     }
 
+    /** Older image models only accept the three standard sizes. Other routes must pass the live probe. */
+    public static function allowsCustomSize(string $model): bool
+    {
+        return self::supportsIdentifier($model)
+            && ! preg_match('/^gpt-image-1(?:\.5|-mini)?(?:-|$)/D', $model);
+    }
+
+    /** Validate explicit dimensions before any paid provider call. */
+    public static function sizeError(string $size, ?string $model = null): ?string
+    {
+        if (in_array($size, self::SIZES, true)) return null;
+        if (! preg_match('/^([1-9][0-9]{0,3})x([1-9][0-9]{0,3})$/D', $size, $matches)) {
+            return 'Enter positive whole-number width and height in pixels.';
+        }
+        $width = (int) $matches[1];
+        $height = (int) $matches[2];
+        if ($width > 3840 || $height > 3840 || $width % 16 || $height % 16
+            || max($width, $height) > 3 * min($width, $height)
+            || $width * $height < 655360 || $width * $height > 8294400) {
+            return 'Use multiples of 16, edges up to 3840 px, aspect ratio 1:3 to 3:1, and 655360 to 8294400 total pixels.';
+        }
+        if ($model !== null && ! self::allowsCustomSize($model)) {
+            return 'This model supports only 1536x1024, 1024x1024 or 1024x1536.';
+        }
+        return null;
+    }
+
     public static function request(string $model, string $prompt, string $size = self::SIZES[0]): array
     {
+        if ($error = self::sizeError($size, $model)) throw new \InvalidArgumentException($error);
         if (self::directIdentifier($model)) {
             return ['/images/generations', ['model'=>$model, 'prompt'=>$prompt, ...self::parameters($size)]];
         }
@@ -112,13 +140,13 @@ final class EditorialImageConnection
         return array_map(function ($model) use ($prices) {
             $price = $prices->get($model);
             $ready = $price && (float) $price->input_usd_per_m >= 0 && (float) $price->output_usd_per_m > 0;
-            return ['value'=>$model,'label'=>$model.($ready ? '' : ' · Model price required'),'disabled'=>!$ready,'missing_prices'=>$ready ? [] : [$model]];
+            return ['value'=>$model,'label'=>$model.($ready ? '' : ' · Model price required'),'disabled'=>!$ready,'missing_prices'=>$ready ? [] : [$model], 'custom_size'=>self::allowsCustomSize($model)];
         }, $models);
     }
 
     public static function parameters(string $size = self::SIZES[0]): array
     {
-        if (! in_array($size, self::SIZES, true)) throw new \InvalidArgumentException('Unsupported image size.');
+        if ($error = self::sizeError($size)) throw new \InvalidArgumentException($error);
         return ['size'=>$size,'quality'=>'medium','n'=>1,'output_format'=>'webp','output_compression'=>80];
     }
 

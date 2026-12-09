@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { MessageCircle } from 'lucide-react';
 
 type ScenarioStory = {
+    id: number;
     title: string;
     situation: string;
     known_facts: string[];

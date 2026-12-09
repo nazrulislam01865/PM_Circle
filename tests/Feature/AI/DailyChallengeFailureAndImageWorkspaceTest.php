@@ -98,4 +98,18 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
         $this->assertTrue(\App\Domain\AI\Services\EditorialImageConnection::priced($code));
     }
 
+    public function test_invalid_custom_image_size_is_rejected_before_provider_request(): void
+    {
+        $this->actingAs($this->admin());
+        \Illuminate\Support\Facades\Http::fake();
+        $slot = DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->first();
+        $payload = ['credential_id'=>1, 'model'=>'gpt-image-2.6-flare', 'expected_model'=>$slot->model ?? config('pm-ai.daily_cover_model'), 'expected_size'=>$slot->image_size, 'expected_credential_id'=>$slot->credential_id];
+        foreach (['1536x865', '1200x400', '3840x3840'] as $size) {
+            $this->putJson(self::AI.'/image-connection', $payload+['size'=>$size])->assertUnprocessable()->assertJsonValidationErrors('size');
+        }
+        $this->putJson(self::AI.'/image-connection', array_replace($payload, ['model'=>'gpt-image-1.5', 'size'=>'1536x864']))->assertUnprocessable()->assertJsonValidationErrors('size');
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->assertSame($slot->image_size, DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->value('image_size'));
+    }
+
 }

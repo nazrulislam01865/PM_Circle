@@ -221,6 +221,7 @@ final class AiEditorialService
             $version = (int) DB::table('ai_editorial_draft_versions')->where('draft_id', $id)
                 ->max('version') + 1;
             $resetCover = [];
+            if ($draft->feature === 'scenario_generate' && in_array($draft->cover_status, ['queued', 'running', 'unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS', 409);
             if (in_array($draft->feature, ['scenario_generate', 'trend_draft'], true) && $draft->payload_encrypted) {
                 $prior = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
                 $changedCoverContext = $draft->feature === 'trend_draft'
@@ -281,6 +282,13 @@ final class AiEditorialService
             ]);
             $this->access->audit($actor->id, 'editorial.approve', 'ai_editorial_drafts',
                 $id, ['status' => $draft->status], ['status' => 'approved'], $reason);
+            if ($draft->feature === 'scenario_generate' && $rules['cover_enabled'] && $draft->cover_status === null) {
+                DB::afterCommit(function () use ($id): void {
+                    try { app(\App\Domain\DailyChallenge\Services\DailyChallengeCoverWorkflow::class)->queue($id); }
+                    catch (AiFailure) { /* Approval remains valid; the workspace exposes the pending cover and retry action. */ }
+                    catch (\Throwable $failure) { report(new \RuntimeException('Daily Challenge cover admission failed for draft '.$id.' ('.$failure::class.').')); }
+                });
+            }
         });
     }
 
@@ -370,7 +378,7 @@ final class AiEditorialService
             if ($draft->request_id && ! DB::table('ai_requests')->where('id', $draft->request_id)->where('status', 'completed')->exists()) {
                 throw new AiFailure('GENERATION_NOT_COMPLETED', 409);
             }
-            if (in_array($draft->cover_status, ['running', 'unknown'], true)) {
+            if (in_array($draft->cover_status, ['queued', 'running', 'unknown'], true)) {
                 throw new AiFailure('COVER_GENERATION_IN_PROGRESS', 409);
             }
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
@@ -463,7 +471,7 @@ final class AiEditorialService
                 ]);
                 return null;
             }
-            if ($rules['cover_enabled'] && $draft->cover_status !== 'ready') return null;
+            if ($rules['cover_enabled'] && ($draft->cover_status !== 'ready' || ! $draft->cover_image_path)) return null;
             $scenarioId = $this->persistScenario($draft, $data, $draft->reviewed_by ? (int) $draft->reviewed_by : null, $archive, true);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'published', 'published_at' => now(), 'updated_at' => now(),
@@ -496,14 +504,14 @@ final class AiEditorialService
         }
         $slot = $manualReleaseDate ?? (str_starts_with($draft->slot_key, 'daily-scenario:')
             ? substr($draft->slot_key, strlen('daily-scenario:')) : null);
-        $cover = $manualReleaseDate !== null && $draft->cover_status !== 'ready' ? null : ($draft->cover_image_path ?? null);
+        $cover = $draft->cover_status === 'ready' ? ($draft->cover_image_path ?? null) : null;
         $settings = app(DailyChallengeSettings::class)->get();
         if ($slot && $manualReleaseDate === null && ! $cooldownChecked) KeywordCooldown::assertAvailable($data, $slot, WorkspaceRules::get($settings), (int) $draft->id);
         if (WorkspaceRules::active($settings)) {
             $issues = \App\Domain\DailyChallenge\Services\GenerationTemplate::mandatoryIssues($data, WorkspaceRules::get($settings));
             if ($issues) throw new AiFailure($issues[0], 422);
         }
-        if ($slot && $manualReleaseDate === null && \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'] && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
+        if ($slot && \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled'] && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
         if ($cover) {
             $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);
             if (! is_string($bytes) || ! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);

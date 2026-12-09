@@ -132,21 +132,38 @@ Artisan::command('ai:publish-approved', function (): void {
 Artisan::command('daily-challenge:prepare-covers', function (): void {
     if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return;
     $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
-    if (! $settings->enabled || ! \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled']) return;
+    // Queued requests have not contacted the provider; a stale queue delivery can be retried explicitly.
+    \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')->where('cover_status', 'queued')->where('updated_at', '<', now()->subMinutes(15))->update(['cover_status' => 'failed', 'cover_error_code' => 'QUEUE_DELIVERY_FAILED', 'updated_at' => now()]);
     \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')->where('cover_status', 'running')->where('updated_at', '<', now()->subMinutes(5))->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
+    if (! \App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings)['cover_enabled']) return;
     if (! app(\App\Domain\AI\Services\EditorialImageConnection::class)->ready()) return;
     $ids = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('feature', 'scenario_generate')
         ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->whereNotNull('payload_encrypted')->whereNull('cover_status')
-        ->where(fn ($q) => $q->whereIn('slot_key', ['daily-scenario:'.now('Asia/Dhaka')->toDateString(), 'daily-scenario:'.now('Asia/Dhaka')->addDay()->toDateString()])->orWhere(fn ($q) => $q->where('archive_recovery', true)->where('slot_key', 'like', 'daily-scenario:%')))
+        ->where(function ($q) use ($settings) {
+            $q->where(fn ($approved) => $approved->where('status', 'approved')->whereNotNull('reviewed_by')
+                ->where(fn ($key) => $key->where('slot_key', 'like', 'daily-test:%')->orWhere('slot_key', 'like', 'daily-backup:%')));
+            if ($settings->enabled) $q->orWhere(fn ($scheduled) => $scheduled->whereIn('slot_key', ['daily-scenario:'.now('Asia/Dhaka')->toDateString(), 'daily-scenario:'.now('Asia/Dhaka')->addDay()->toDateString()])->orWhere(fn ($archive) => $archive->where('archive_recovery', true)->where('slot_key', 'like', 'daily-scenario:%')));
+        })
         ->orderBy('publication_at')->limit(5)->pluck('id');
-    foreach ($ids as $id) \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch((int) $id)->onQueue(config('pm-ai.editorial_queue'));
+    $covers = app(\App\Domain\DailyChallenge\Services\DailyChallengeCoverWorkflow::class);
+    foreach ($ids as $id) {
+        try { $covers->queue((int) $id); }
+        catch (\App\Domain\AI\Support\AiFailure $failure) { $this->warn('Draft '.$id.': '.$failure->safeCode); }
+        catch (\Throwable $failure) { report(new \RuntimeException('Cover queue admission failed for draft '.$id.' ('.$failure::class.').')); }
+    }
 })->purpose('Queue one metered cover per eligible daily draft');
 
 Artisan::command('daily-challenge:retry-cover {draft} {--trend : Retry a Career Trends cover instead}', function (): void {
     if (! app(\App\Domain\AI\Services\EditorialImageConnection::class)->ready()) { $this->error('Configure the editorial image connection and pricing first.'); return; }
     $id = (int) $this->argument('draft');
     $feature = $this->option('trend') ? 'trend_draft' : 'scenario_generate';
-    $changed = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', $feature)->when($feature === 'scenario_generate', fn ($q) => $q->where('slot_key', 'like', 'daily-scenario:%'))
+    if ($feature === 'scenario_generate') {
+        if (! \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', $feature)->where('cover_status', 'failed')->where('status', '!=', 'published')->exists()) { $this->error('Only confirmed failed, unpublished covers may be retried here.'); return; }
+        try { app(\App\Domain\DailyChallenge\Services\DailyChallengeCoverWorkflow::class)->queue($id, retry: true); }
+        catch (\App\Domain\AI\Support\AiFailure $failure) { $this->error($failure->safeCode); }
+        return;
+    }
+    $changed = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', $feature)
         ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->where('cover_status', 'failed')->update(['cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null, 'updated_at' => now()]);
     if (! $changed) { $this->error('Only confirmed failed, unpublished covers may be retried. Reconcile unknown outcomes first.'); return; }
     \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch($id, $feature)->onQueue(config('pm-ai.editorial_queue'));

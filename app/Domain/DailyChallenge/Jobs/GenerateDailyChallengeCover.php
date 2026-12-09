@@ -7,6 +7,7 @@ use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
+use App\Domain\DailyChallenge\Services\DailyChallengeCoverWorkflow;
 use App\Domain\DailyChallenge\Services\WorkspaceRules;
 use App\Domain\Careers\Services\CareerTrendSettings;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -30,11 +31,14 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
 
     public function uniqueId(): string { return (string) $this->draftId; }
 
-    public function __construct(public readonly int $draftId, public readonly string $feature = 'scenario_generate', public readonly bool $allowPrivateRelease = false) {}
+    public function __construct(public readonly int $draftId, public readonly string $feature = 'scenario_generate', public readonly bool $allowPrivateRelease = false, public readonly ?int $publishedScenarioId = null) {}
 
     public function handle(AiDirectUsage $meter, AiRuntimeSettings $runtime): void
     {
-        if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return;
+        if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) {
+            $this->failQueued('FEATURE_DISABLED');
+            return;
+        }
         $feature = $this->feature ?? 'scenario_generate';
         if (! in_array($feature, ['scenario_generate', 'trend_draft'], true)) return;
         $trend = $feature === 'trend_draft';
@@ -42,24 +46,36 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
             $rules = app(CareerTrendSettings::class)->get();
         } else {
             $daily = app(DailyChallengeSettings::class)->get();
-            if (! $daily->enabled) return;
+            if (! $daily->enabled && ! ($this->allowPrivateRelease ?? false)) return;
             $rules = WorkspaceRules::get($daily);
         }
-        if (empty($rules['cover_enabled'])) return;
+        if (empty($rules['cover_enabled'])) { $this->failQueued('FEATURE_DISABLED'); return; }
         $slot = EditorialImageConnection::SLOT;
         $runtime->clearCredentialSelection($slot);
-        if (! app(EditorialImageConnection::class)->ready()) return;
+        if (! app(EditorialImageConnection::class)->ready()) { $this->failQueued('IMAGE_PROVIDER_NOT_CONFIGURED'); return; }
         $query = DB::table('ai_editorial_drafts')->where('id', $this->draftId)->where('feature', $feature);
-        $claimed = (clone $query)->when(! $trend, function ($q) {
-            $q->where(function ($slot) {
-                $slot->where('slot_key', 'like', 'daily-scenario:%');
-                if ($this->allowPrivateRelease ?? false) {
-                    $slot->orWhere(fn ($approved) => $approved->where('status', 'approved')->whereNotNull('reviewed_by')
-                        ->where(fn ($key) => $key->where('slot_key', 'like', 'daily-test:%')->orWhere('slot_key', 'like', 'daily-backup:%')));
-                }
-            });
-        })->whereIn('status', ['pending_review', 'scheduled', 'approved'])->whereNotNull('payload_encrypted')->whereNull('cover_status')->update(['cover_status' => 'running', 'cover_error_code' => null, 'updated_at' => now()]);
-        if (! $claimed) return;
+        $recoveryId = $trend ? null : ($this->publishedScenarioId ?? null);
+        $eligible = (clone $query)->whereNotNull('payload_encrypted');
+        if ($recoveryId !== null) {
+            $eligible->where('status', 'published')->where('cover_status', 'queued');
+        } else {
+            $eligible->when(! $trend, function ($q) {
+                $q->where(function ($slot) {
+                    $slot->where('slot_key', 'like', 'daily-scenario:%');
+                    if ($this->allowPrivateRelease ?? false) {
+                        $slot->orWhere(fn ($approved) => $approved->where('status', 'approved')->whereNotNull('reviewed_by')
+                            ->where(fn ($key) => $key->where('slot_key', 'like', 'daily-test:%')->orWhere('slot_key', 'like', 'daily-backup:%')));
+                    }
+                });
+            })->whereIn('status', ['pending_review', 'scheduled', 'approved'])
+                ->where(fn ($q) => $q->whereNull('cover_status')->orWhere('cover_status', 'queued'));
+        }
+        if (! $trend && ! $daily->enabled && $recoveryId === null) $eligible->where('status', 'approved')->whereNotNull('reviewed_by');
+        $claimed = $eligible->update(['cover_status' => 'running', 'cover_error_code' => null, 'updated_at' => now()]);
+        if (! $claimed) {
+            if (! $trend && ! $daily->enabled && $recoveryId === null) $this->failQueued('FEATURE_DISABLED');
+            return;
+        }
         $requestId = null;
         $providerCalled = false;
         $settled = false;
@@ -67,6 +83,11 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
         try {
             $draft = (clone $query)->first();
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+            if ($draft->request_id && ! $trend && ! DB::table('ai_requests')->where('id', $draft->request_id)->where('status', 'completed')->exists()) throw new AiFailure('GENERATION_NOT_COMPLETED', 409);
+            if ($recoveryId !== null) {
+                $target = DB::table('scenarios')->where('id', $recoveryId)->first();
+                if (! $target || ! DailyChallengeCoverWorkflow::targetMatches($draft, $target) || $target->cover_image_path) throw new AiFailure('INVALID_EDITORIAL_DRAFT', 409);
+            }
             $connection = app(EditorialImageConnection::class);
             $model = $connection->model();
             $size = $connection->size();
@@ -81,8 +102,8 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
             $requestId = $meter->begin($feature, $model, $price, $hold, $account, subjectType: $trend ? 'trend_image' : 'daily_challenge_image');
             DB::table('ai_requests')->where('id', $requestId)->update(['subject_id' => $this->draftId]);
             (clone $query)->update(['cover_request_id' => $requestId]);
-            $providerCalled = true;
             [$endpoint, $payload] = EditorialImageConnection::request($model, $prompt, $size);
+            $providerCalled = true;
             $response = Http::withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(90)
                 ->post(config('pm-ai.endpoint').$endpoint, $payload);
             if (! $response->successful()) {
@@ -101,7 +122,18 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
             if (! $valid) throw new AiFailure('INVALID_COVER_IMAGE', 503);
             $path = ($trend ? 'homepage/' : 'daily-challenges/').Str::uuid().'.webp';
             if (! Storage::disk('local')->put($path, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
-            $saved = (clone $query)->where('cover_status', 'running')->whereIn('status', ['pending_review', 'scheduled', 'approved'])->where('payload_encrypted', $draft->payload_encrypted)->update(['cover_image_path' => $path, 'cover_status' => 'ready', 'cover_error_code' => null, 'updated_at' => now()]);
+            $saved = DB::transaction(function () use ($query, $draft, $recoveryId, $path, $bytes): bool {
+                $current = (clone $query)->where('cover_status', 'running')->where('payload_encrypted', $draft->payload_encrypted)->lockForUpdate()->first();
+                if (! $current) return false;
+                if ($recoveryId !== null) {
+                    $target = DB::table('scenarios')->where('id', $recoveryId)->lockForUpdate()->first();
+                    if (! $target || ! DailyChallengeCoverWorkflow::targetMatches($current, $target) || $target->cover_image_path) return false;
+                    if (! Storage::disk('public')->put($path, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
+                    DB::table('scenarios')->where('id', $recoveryId)->whereNull('cover_image_path')->update(['cover_image_path' => $path, 'updated_at' => now()]);
+                } elseif (! in_array($current->status, ['pending_review', 'scheduled', 'approved'], true)) return false;
+                (clone $query)->update(['cover_image_path' => $path, 'cover_status' => 'ready', 'cover_error_code' => null, 'updated_at' => now()]);
+                return true;
+            }, 3);
             if (! $saved) {
                 Storage::disk('local')->delete($path);
                 (clone $query)->where('cover_status', 'running')->update(['cover_status' => 'failed', 'cover_error_code' => 'DRAFT_CHANGED_DURING_IMAGE_GENERATION', 'updated_at' => now()]);
@@ -113,16 +145,25 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
                 else $meter->reject($requestId, 'IMAGE_PROCESSING_FAILED');
             }
             (clone $query)->where('cover_status', 'running')->update(['cover_status' => $unknown ? 'unknown' : 'failed', 'cover_error_code' => $unknown ? 'IMAGE_PROVIDER_STATUS_UNKNOWN' : ($failure instanceof AiFailure ? $failure->safeCode : 'IMAGE_PROCESSING_FAILED'), 'updated_at' => now()]);
-            if ($path) Storage::disk('local')->delete($path);
+            if ($path) {
+                Storage::disk('local')->delete($path);
+                if ($recoveryId !== null) Storage::disk('public')->delete($path);
+            }
         } finally {
             $runtime->clearCredentialSelection($slot);
         }
     }
 
+    private function failQueued(string $code): void
+    {
+        DB::table('ai_editorial_drafts')->where('id', $this->draftId)->where('feature', $this->feature ?? 'scenario_generate')
+            ->where('cover_status', 'queued')->update(['cover_status' => 'failed', 'cover_error_code' => $code, 'updated_at' => now()]);
+    }
+
     public function failed(Throwable $failure): void
     {
         $draft = DB::table('ai_editorial_drafts')->where('id', $this->draftId)->where('cover_status', 'running')->first();
-        if (! $draft) return;
+        if (! $draft) { $this->failQueued('QUEUE_JOB_FAILED'); return; }
         if ($draft->cover_request_id) app(AiDirectUsage::class)->unknown((int) $draft->cover_request_id);
         DB::table('ai_editorial_drafts')->where('id', $this->draftId)->where('cover_status', 'running')->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
     }

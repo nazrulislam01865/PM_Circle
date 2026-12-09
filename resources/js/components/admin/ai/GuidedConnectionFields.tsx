@@ -13,10 +13,10 @@ export function compatibleModules(options: GuidedOptions | undefined, adapter?: 
     return Object.keys(options.modules).filter(code => code === 'trends' ? adapter === options.trend_provider : adapter === 'openai');
 }
 
-export function GuidedConnectionFields({options, profiles, models, providerId, name, secret, selected, fallbackModel, plan, progress, busy, portalContainer, onProvider, onName, onSecret, onSelected, onModel}: {
+export function GuidedConnectionFields({options, profiles, models, providerId, name, secret, selected, fallbackModel, plan, progress, busy, portalContainer, onImageSetup, onProvider, onName, onSecret, onSelected, onModel}: {
     options?: GuidedOptions; profiles: Profile[]; models: Model[]; providerId: string; name: string; secret: string;
     selected: string[]; fallbackModel: string; plan: GuidedPlan | null; progress: string; busy: boolean; portalContainer: HTMLElement | null;
-    onProvider: (value: string) => void; onName: (value: string) => void; onSecret: (value: string) => void;
+    onImageSetup?: () => void; onProvider: (value: string) => void; onName: (value: string) => void; onSecret: (value: string) => void;
     onSelected: (value: string[]) => void; onModel: (value: string) => void;
 }) {
     const providers = profiles.filter(p => p.supported && p.status === 'Active' && ['openai', 'gemini'].includes(p.adapter) && compatibleModules(options, p.adapter).length > 0);
@@ -28,9 +28,10 @@ export function GuidedConnectionFields({options, profiles, models, providerId, n
         <label className="pm-admin-field"><span>Connection name</span><input required maxLength={100} placeholder="e.g. Main AI connection" value={name} disabled={disabled} onChange={event => onName(event.target.value)}/></label>
         <AdminChoice id="guided-ai-provider" label="AI provider" required options={providers.map(p => ({value: String(p.id), label: p.name}))} value={providerId} disabled={disabled} portalContainer={portalContainer} onChange={onProvider}/>
         {!plan && <label className="pm-admin-field"><span>API key</span><input required type="password" autoComplete="new-password" minLength={12} maxLength={512} disabled={busy} value={secret} onChange={event => onSecret(event.target.value)}/><small className="pm-admin-hint">Your key is encrypted and never displayed after saving.</small></label>}
+        {onImageSetup&&<Notice>Connecting an image-only API key? <button type="button" className="pm-admin-button" disabled={busy} onClick={onImageSetup}>Connect image service</button> Use the separate image setup for Daily Challenge and Career Trends covers.</Notice>}
         <fieldset className="pm-ai-management-detail-body pm-ai-guided-modules" disabled={disabled}>
             <legend>Use this connection for</legend>
-            {available.map(code => <label className="pm-admin-check-row pm-ai-assistant-operation" key={code}><span>{options?.modules[code]}</span><input type="checkbox" checked={selected.includes(code)} onChange={event => { const next = event.target.checked ? [...selected, code] : selected.filter(item => item !== code); onSelected(next); if (next.includes('daily') && !models.some(m => m.code === fallbackModel && m.daily_challenge_compatible)) onModel(''); }}/></label>)}
+            {available.map(code => <label className="pm-admin-check-row pm-ai-assistant-operation" key={code}><span>{options?.modules[code]}{code==='daily'?' (text & review)':''}{code==='trends'?' (text)':''}</span><input type="checkbox" checked={selected.includes(code)} onChange={event => { const next = event.target.checked ? [...selected, code] : selected.filter(item => item !== code); onSelected(next); if (next.includes('daily') && !models.some(m => m.code === fallbackModel && m.daily_challenge_compatible)) onModel(''); }}/></label>)}
             {available.length === 0 && <small className="pm-admin-hint">Select an active provider with compatible features.</small>}
             {options && adapter && options.trend_provider !== adapter && <small className="pm-admin-hint">Career Trends uses a different provider. Change it in Career Trends settings if needed.</small>}
         </fieldset>

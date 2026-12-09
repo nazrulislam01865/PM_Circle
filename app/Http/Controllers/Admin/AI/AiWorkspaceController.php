@@ -14,6 +14,7 @@ use App\Domain\AI\Services\AiWorkspaceCredentials;
 use App\Domain\AI\Services\AiWorkspaceProviders;
 use App\Domain\Careers\Services\CareerTrendSettings;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\HomepageMasterData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,8 @@ final class AiWorkspaceController extends Controller
         $target = $request->query('slot');
         if ($section === 'overview' || $featureSettings !== null) $data['gatewayEnabled'] = (bool) config('pm-ai.enabled');
         if ($section === 'keys' && is_string($target) && array_key_exists($target, AiRuntimeSettings::SLOTS)) $data['initialSlot'] = $target;
+        $imageKey = $request->query('image_key');
+        if ($section === 'keys' && $target === EditorialImageConnection::SLOT && is_string($imageKey) && preg_match('/^[1-9][0-9]{0,18}$/D', $imageKey)) $data['initialImageKey'] = $imageKey;
         if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage'], true)) {
             $data['providerProfiles'] = app(AiWorkspaceProviders::class)->rows();
             $filter = $request->query('provider');
@@ -444,8 +447,15 @@ final class AiWorkspaceController extends Controller
         $slot = DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->first();
         $keys = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p','p.id','=','c.provider_id')
             ->whereIn('c.slot', AiRuntimeSettings::explicitCredentialSlots(EditorialImageConnection::SLOT))->where('c.enabled',true)->where('p.status','Active')->where('p.adapter','openai')
-            ->orderBy('c.name')->get(['c.id','c.name','c.suffix','p.name as provider','p.id as provider_id']);
-        return response()->json(['model'=>$image->model(),'credential_id'=>$slot?->credential_id === null ? '' : (string) $slot->credential_id,
+            ->orderBy('c.name')->get(['c.id','c.name','c.suffix','c.slot','p.name as provider','p.id as provider_id']);
+        $textIds = DB::table('ai_workspace_slots')->where('slot', '!=', EditorialImageConnection::SLOT)->whereNotNull('credential_id')->pluck('credential_id')->map(fn ($id) => (int) $id)->all();
+        $routes = DB::table('ai_workspace_feature_routes')->whereNotNull('primary_credential_id')->orWhereNotNull('backup_credential_id')->get(['primary_credential_id', 'backup_credential_id']);
+        $textIds = array_merge($textIds, $routes->pluck('primary_credential_id')->map(fn ($id) => (int) $id)->all(), $routes->pluck('backup_credential_id')->map(fn ($id) => (int) $id)->all());
+        $keys->each(function ($key) use ($textIds) { $key->can_move_to_image = $key->slot !== EditorialImageConnection::SLOT && ! in_array((int) $key->id, $textIds, true); });
+        $ratioCategory = HomepageMasterData::EDITORIAL_IMAGE_RATIO;
+        $ratioPresets = array_map(fn ($option) => ['value' => $option['value'], 'label' => $option['label']],
+            HomepageMasterData::options(categories: [$ratioCategory])[$ratioCategory] ?? []);
+        return response()->json(['ratio_presets' => $ratioPresets, 'standard_sizes' => EditorialImageConnection::SIZES, 'model'=>$image->model(),'credential_id'=>$slot?->credential_id === null ? '' : (string) $slot->credential_id,
             'size'=>$image->size(),'status'=>$image->status(),'models'=>EditorialImageConnection::options(),'credentials'=>$keys])->header('Cache-Control','no-store');
     }
 
@@ -453,24 +463,50 @@ final class AiWorkspaceController extends Controller
     public function saveImageConnection(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['credential_id'=>['required','integer','min:1'],'model'=>['required','string','max:80'],'expected_model'=>['required','string','max:80'],'expected_credential_id'=>['nullable','integer','min:1'],'size'=>['required',Rule::in(EditorialImageConnection::SIZES)],'expected_size'=>['required',Rule::in(EditorialImageConnection::SIZES)]]);
+        $data = $request->validate(['credential_id'=>['required','integer','min:1'],'model'=>['required','string','max:80'],'expected_model'=>['required','string','max:80'],'expected_credential_id'=>['nullable','integer','min:1'],'size'=>['required','string','max:20'],'expected_size'=>['required','string','max:20'],'move_to_image'=>['sometimes','boolean']]);
+        if ($error = EditorialImageConnection::sizeError($data['size'], $data['model'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['size'=>$error]);
+        }
         abort_unless(EditorialImageConnection::priced($data['model']),422,'Choose an active image model with approved pricing.');
         $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p','p.id','=','c.provider_id')->where('c.id',$data['credential_id'])
             ->whereIn('c.slot',AiRuntimeSettings::explicitCredentialSlots(EditorialImageConnection::SLOT))->where('c.enabled',true)->where('p.status','Active')->where('p.adapter','openai')->first(['c.*']);
         abort_unless($key,422,'Choose an enabled OpenAI credential.');
         $slot = DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->first();
         abort_unless($slot && (string) $slot->credential_id === (string) ($data['expected_credential_id'] ?? '') && app(EditorialImageConnection::class)->model() === $data['expected_model'] && app(EditorialImageConnection::class)->size() === $data['expected_size'],409,'The image connection changed. Refresh and try again.');
+        $move = (bool) ($data['move_to_image'] ?? false) && $key->slot !== EditorialImageConnection::SLOT;
+        if ($move) $credentials->assertCanMoveToImage($key);
         $code = $credentials->probe(EditorialImageConnection::SLOT, \Illuminate\Support\Facades\Crypt::decryptString($key->secret_encrypted), ['ref'=>'credential:'.$key->id,'limit'=>$key->daily_budget_usd === null ? null : (float) $key->daily_budget_usd], ['scenario_generate',$data['model'],$data['size']]);
+        // Only a test of the currently assigned dedicated key and exact configuration may
+        // update its displayed failure state; a rejected candidate must not change the active key.
+        if ($code !== 'OPERATION_VERIFIED' && $code !== 'TEST_PENDING' && $key->slot === EditorialImageConnection::SLOT
+            && (int) $slot->credential_id === (int) $key->id && $data['model'] === $data['expected_model'] && $data['size'] === $data['expected_size']) {
+            DB::transaction(function () use ($slot, $key, $code): void {
+                $current = DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->lockForUpdate()->first();
+                if ($current && (int) $current->credential_id === (int) $key->id && $current->model === $slot->model && $current->image_size === $slot->image_size) {
+                    DB::table('ai_workspace_credentials')->where('id', $key->id)->where('revision', $key->revision)->update(['health_code' => $code, 'checked_at' => now()]);
+                }
+            }, 3);
+        }
         abort_unless($code === 'OPERATION_VERIFIED',422,$code === 'PROVIDER_PERMISSION_DENIED' ? ('Image access denied for '.$data['model'].'. Enable Write access to '.(EditorialImageConnection::directIdentifier($data['model']) ? 'Images (/v1/images/generations)' : 'Responses (/v1/responses) and image generation where required').', and check project model access and organization verification. No connection changes were saved. See the server log for the provider request ID.') : AiCredentialDiagnostic::message($code));
-        DB::transaction(function () use ($data,$key,$slot,$access,$request): void {
+        DB::transaction(function () use ($data,$key,$slot,$access,$request,$credentials,$move): void {
             $current = DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->lockForUpdate()->first();
             $fresh = DB::table('ai_workspace_credentials')->where('id',$key->id)->lockForUpdate()->first();
             abort_unless($current && (string) $current->credential_id === (string) $slot->credential_id && $current->model === $slot->model && $current->image_size === $slot->image_size && $fresh && $fresh->enabled && $fresh->revision === $key->revision && DB::table('ai_workspace_providers')->where('id',$fresh->provider_id)->where('status','Active')->exists() && EditorialImageConnection::priced($data['model']),409,'Configuration changed during testing. Test again.');
+            if ($move) {
+                $credentials->assertCanMoveToImage($fresh);
+                DB::table('ai_workspace_credentials')->where('id', $fresh->id)->update(['slot' => EditorialImageConnection::SLOT, 'pool_label' => 'Editorial cover images', 'revision' => $fresh->revision + 1, 'health_code' => 'OPERATION_VERIFIED', 'checked_at' => now(), 'updated_at' => now()]);
+                $access->audit($request->user()->id, 'credential.image_only', 'ai_workspace_credentials', $fresh->id, ['slot' => $fresh->slot], ['slot' => EditorialImageConnection::SLOT], 'Moved unused text credential to image-only pool after image verification');
+            } elseif ($fresh->slot === EditorialImageConnection::SLOT) {
+                DB::table('ai_workspace_credentials')->where('id', $fresh->id)->update(['health_code' => 'OPERATION_VERIFIED', 'checked_at' => now(), 'updated_at' => now()]);
+            }
             DB::table('ai_workspace_slots')->where('slot',EditorialImageConnection::SLOT)->update(['credential_id'=>$key->id,'model'=>$data['model'],'image_size'=>$data['size']]);
             $access->audit($request->user()->id,'editorial.image.connection','ai_workspace_credentials',$key->id,['model'=>$slot->model,'credential_id'=>$slot->credential_id,'size'=>$slot->image_size],['model'=>$data['model'],'credential_id'=>$key->id,'size'=>$data['size']],'Verified shared editorial image connection');
         },3);
+        if ($move || $key->slot === EditorialImageConnection::SLOT) {
+            \Illuminate\Support\Facades\Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:'.$key->id));
+        }
         app(AiRuntimeSettings::class)->forget();
-        return response()->json(['message'=>'Image connection verified and saved.']);
+        return response()->json(['message'=>$move ? 'Image connection verified. The existing key is now image-only.' : 'Image connection verified and saved.']);
     }
 
     public function deleteKey(Request $request, int $id, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
@@ -497,8 +533,8 @@ final class AiWorkspaceController extends Controller
             abort_unless(is_string($secret) && $secret !== '', 422, 'No environment credential is configured.');
             $data['secret'] = $secret;
         }
-        $credentials->save($data, $id, $request->user()->id, $access);
-        return response()->json(['message' => $import ? 'Managed copy saved. Test and activate it to replace the environment route.' : 'Credential saved.']);
+        $savedId = $credentials->save($data, $id, $request->user()->id, $access);
+        return response()->json(['credential_id' => (string) $savedId, 'message' => $import ? 'Managed copy saved. Test and activate it to replace the environment route.' : 'Credential saved.']);
     }
 
     public function rotateEnvironment(Request $request, string $slot, AiAdminAccess $access, AiWorkspaceCredentials $credentials)

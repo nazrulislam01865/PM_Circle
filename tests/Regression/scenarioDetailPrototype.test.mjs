@@ -52,6 +52,20 @@ test('guest and member details share the in-card title and the same illustration
     assert.match(page, /aria-current="page">\{scenario.title\}/);
     assert.match(story, /<ScenarioImage scenario=\{scenario\} className="pm-scenario-detail-image" \/>\s*<section className="pm-scenario-detail-section" aria-labelledby="scenario-situation-heading">/);
     const image = read('resources/js/components/scenarios/ScenarioImage.tsx');
-    assert.match(image, /setSrc\(src === fallbackImage \? null : fallbackImage\)/);
+    assert.match(image, /onError=\{\(\) => setSrc/);
     assert.match(css, /\.pm-scenario-detail-article \.pm-scenario-detail-image \{[^}]*width: 100%;[^}]*object-fit: cover;[^}]*var\(--radius-control\)/);
+});
+
+
+test('detail cover height is capped at 300px without forcing a tall mobile image or stretching it', () => {
+    const selector = /\.pm-scenario-detail-article \.pm-scenario-detail-image\s*\{([^}]+)\}/g;
+    const rules = [...css.matchAll(selector)];
+    assert.equal(rules.length, 1);
+    const banner = rules[0][1];
+    assert.match(banner, /width:\s*100%;/);
+    assert.match(banner, /(?:^|\n)\s*height:\s*auto;/);
+    assert.match(banner, /max-height:\s*300px;/);
+    assert.match(banner, /aspect-ratio:\s*16\s*\/\s*9;/);
+    assert.match(banner, /object-fit:\s*cover;/);
+    assert.match(banner, /object-position:\s*center;/);
 });

@@ -23,7 +23,7 @@ test('explicit release keeps slot and cooldown guards under the settings lock', 
 });
 test('drafts and published are mutually exclusive paginated tabs', () => {
     assert.match(controller, /\$list === 'published' \? null : \$drafts/);
-    assert.match(controller, /\$list === 'published' \? fn \(\) => \$published/);
+    assert.match(controller, /\$list === 'published' \? function \(\) use \(\$published, \$status\)/);
     assert.match(page, /list=drafts/);
     assert.match(page, /list=published/);
 });

@@ -55,6 +55,108 @@ final class PmpExamAdminManagementTest extends TestCase
         ];
     }
 
+    public function test_question_bank_returns_only_a_page_of_summaries_and_editor_loads_one_record(): void
+    {
+        $this->actingAs($this->admin());
+        $base = '/admin/exam-simulator/pmp/questions';
+        foreach (range(1, 21) as $number) {
+            $this->post($base, [...$this->question(), 'prompt' => "PMP paging fixture $number"])->assertSessionHasNoErrors();
+        }
+        $this->get($base.'?search=PMP+paging+fixture')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('admin/PmpQuestionBank')->where('tab', 'bank')
+            ->where('questions.total', 21)->has('questions.data', 20)
+            ->missing('questions.data.0.options')->missing('questions.data.0.option_rationales')
+            ->missing('questions.data.0.references')->missing('editor'));
+        $this->get($base.'?search=PMP+paging+fixture&page=2')->assertInertia(fn ($page) => $page
+            ->has('questions.data', 1)->where('questions.current_page', 2));
+        $this->get($base.'?tab=settings')->assertInertia(fn ($page) => $page
+            ->where('tab', 'settings')->where('questions', null)->missing('editor'));
+        $id = (int) DB::table('pmp_exam_questions')->where('prompt', 'PMP paging fixture 21')->value('id');
+        $this->get($base.'/'.$id.'/edit')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('admin/PmpQuestionBank')->where('editor.question.id', $id)
+            ->where('editor.question.prompt', 'PMP paging fixture 21')
+            ->where('editor.question.options.B', 'Analyze impact')
+            ->where('editor.questionTypes.0.value', 'Single Select')->missing('questions'));
+        $this->get($base.'/create')->assertOk()->assertInertia(fn ($page) => $page
+            ->where('editor.question', null)->where('editor.questionTypes.0.value', 'Single Select')->missing('questions'));
+        $this->get($base.'/999999999/edit')->assertNotFound();
+        $this->actingAs($this->member())->get($base.'/'.$id.'/edit')->assertForbidden();
+        $this->get($base.'/create')->assertForbidden();
+    }
+
+    public function test_pmp_classification_catalog_controls_editor_filters_and_new_questions(): void
+    {
+        $this->actingAs($this->admin());
+        $base = '/admin/exam-simulator/pmp/questions';
+        $this->post($base, $this->question())->assertSessionHasNoErrors();
+        $id = DB::table('pmp_exam_questions')->value('id');
+        $domain = DB::table('master_data_options')->where('category', 'pmp_exam_domain')->where('value', 'Process')->first();
+        $this->patch('/admin/master-data/'.$domain->id, ['label' => 'Process delivery', 'sort_order' => 1, 'is_active' => true])->assertSessionHasNoErrors();
+        $this->get($base.'/create')->assertInertia(fn ($page) => $page
+            ->where('editor.classification.domain.0.value', 'Process')->where('editor.classification.domain.0.label', 'Process delivery'));
+        $this->get($base)->assertInertia(fn ($page) => $page->where('classification.domain.0.label', 'Process delivery'));
+        $this->patch('/admin/master-data/'.$domain->id, ['label' => 'Process delivery', 'sort_order' => 1, 'is_active' => false])->assertSessionHasNoErrors();
+        $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.classification.domain', 2));
+        $this->get($base.'/'.$id.'/edit')->assertInertia(fn ($page) => $page->has('editor.classification.domain', 3)
+            ->where('editor.classification.domain.2.value', 'Process'));
+        $this->postJson($base, $this->question())->assertUnprocessable()->assertJsonValidationErrors('domain');
+        $this->getJson($base.'/sample-options?domain=Process')->assertUnprocessable();
+        $this->put($base.'/'.$id, $this->question())->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('pmp_exam_questions', ['id' => $id, 'domain' => 'Process']);
+        $file = UploadedFile::fake()->createWithContent('questions.csv', "domain,question,option_a,option_b,option_c,option_d,correct,difficulty,active\nProcess,New question,A,B,C,D,B,Moderate,0\n");
+        $this->post($base.'/import', ['file' => $file])->assertSessionHasErrors('file');
+        $this->assertDatabaseMissing('pmp_exam_questions', ['prompt' => 'New question']);
+    }
+
+    public function test_pmp_question_type_uses_master_data_without_allowing_unsupported_scoring_formats(): void
+    {
+        $this->actingAs($this->admin());
+        $base = '/admin/exam-simulator/pmp/questions';
+        $type = DB::table('master_data_options')->where('category', 'question_type')->where('value', 'single_choice')->first();
+        $this->assertNotNull($type);
+        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Single answer', 'sort_order' => 10, 'is_active' => true])
+            ->assertSessionHasNoErrors();
+        $this->get($base.'/create')->assertInertia(fn ($page) => $page
+            ->where('editor.questionTypes.0.value', 'Single Select')->where('editor.questionTypes.0.label', 'Single answer'));
+        $this->assertSame('Single answer', array_column(\App\Support\Admin\CourseMasterData::options()['question_type'], 'label', 'value')['single_choice']);
+        $this->assertCount(6, \App\Support\Admin\PmpQuestionTypes::options());
+        $this->assertSame(['Single Select'], \App\Support\Admin\PmpQuestionTypes::values());
+        $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.questionTypes', 6));
+        foreach (['multiple_choice', 'true_false', 'fill_blank', 'numeric', 'open_ended'] as $unsupported) {
+            $this->postJson($base, [...$this->question(), 'question_type' => $unsupported])
+                ->assertUnprocessable()->assertJsonValidationErrors('question_type');
+        }
+        $this->postJson($base, [...$this->question(), 'question_type' => 'Multiple Select'])
+            ->assertUnprocessable()->assertJsonValidationErrors('question_type');
+        $this->postJson('/admin/master-data', ['category' => 'question_type', 'value' => 'Multiple Select', 'label' => 'Multiple Select'])
+            ->assertUnprocessable()->assertJsonValidationErrors('value');
+        $this->post($base, [...$this->question(), 'question_type' => 'Single Select'])->assertSessionHasNoErrors();
+        $id = DB::table('pmp_exam_questions')->value('id');
+        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Single answer', 'sort_order' => 10, 'is_active' => false])->assertSessionHasNoErrors();
+        $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.questionTypes', 5));
+        $this->postJson($base, $this->question())->assertUnprocessable()->assertJsonValidationErrors('question_type');
+        $this->delete('/admin/master-data/'.$type->id)->assertRedirect();
+        $this->assertDatabaseMissing('master_data_options', ['id' => $type->id]);
+        $this->assertDatabaseHas('pmp_exam_questions', ['id' => $id, 'question_type' => 'Single Select']);
+        $this->get($base.'/'.$id.'/edit')->assertInertia(fn ($page) => $page->where('editor.questionTypes.5.value', 'Single Select')->where('editor.questionTypes.5.can_save', true));
+        $this->post('/admin/master-data', ['category' => 'question_type', 'value' => 'single_choice', 'label' => 'Choose one'])->assertSessionHasNoErrors();
+        $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.questionTypes', 6));
+        $this->assertSame('Choose one', array_column(\App\Support\Admin\PmpQuestionTypes::options(), 'label', 'value')['Single Select']);
+    }
+
+    public function test_question_type_delete_is_admin_only_and_scoped_to_question_types(): void
+    {
+        $type = DB::table('master_data_options')->where('category', 'question_type')->where('value', 'numeric')->first();
+        $other = DB::table('master_data_options')->where('category', 'course_question_kind')->first();
+        $this->actingAs($this->member())->delete('/admin/master-data/'.$type->id)->assertForbidden();
+        $this->actingAs($this->admin())->delete('/admin/master-data/'.$other->id)->assertNotFound();
+        $this->delete('/admin/master-data/'.$type->id)->assertRedirect();
+        $this->assertDatabaseMissing('master_data_options', ['id' => $type->id]);
+        $this->assertNotContains('numeric', \App\Support\Admin\CourseMasterData::values()['question_type']);
+        $this->post('/admin/master-data', ['category' => 'question_type', 'value' => 'numeric', 'label' => 'Calculate'])->assertSessionHasNoErrors();
+        $this->assertContains('numeric', \App\Support\Admin\CourseMasterData::values()['question_type']);
+    }
+
     public function test_only_admin_can_manage_exam_settings_and_questions(): void
     {
         $this->get('/admin/exam-simulator/pmp/questions')->assertRedirect();

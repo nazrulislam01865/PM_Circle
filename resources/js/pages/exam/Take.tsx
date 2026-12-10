@@ -5,6 +5,7 @@ import { Head, router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { examSecondsUntilExpiry, examServerClockOffset } from '@/components/exam/examCountdownMath';
 import { examBase, examResult, type ExamQuestion, type ExamResponses, type ExamResponse } from '@/components/exam/ExamShared';
+import { useExamQuestionBatch } from '@/components/exam/useExamQuestionBatch';
 import { SiteHeader } from '@/components/pm/SiteHeader';
 
 type Strikes = Record<string, string[]>;
@@ -18,10 +19,16 @@ function localTools(id: number): { strikes: Strikes; highlights: Highlights } {
     } catch { return { strikes: {}, highlights: {} }; }
 }
 
-export default function Take({ attempt, questions, responses: initial }: {
+type TakeProps = {
     attempt: { id: number; expiresAt: string; serverNow?: string; total: number; durationSeconds: number };
-    questions: ExamQuestion[]; responses: ExamResponses;
-}) {
+    questions: ExamQuestion[]; questionIds: number[]; questionBatchSize: number; responses: ExamResponses;
+};
+
+export default function Take(props: TakeProps) {
+    return <ExamSession key={props.attempt.id} {...props}/>;
+}
+
+function ExamSession({ attempt, questions: initialQuestions, questionIds, questionBatchSize, responses: initial }: TakeProps) {
     const [index, setIndex] = useState(0);
     const [responses, setResponses] = useState<ExamResponses>(initial);
     const [guideOpen, setGuideOpen] = useState(false);
@@ -58,8 +65,10 @@ export default function Take({ attempt, questions, responses: initial }: {
         }
     }, [seconds, attempt.id]);
 
-    const question = questions[index];
-    const selected = responses[question.id] ?? initialResponse;
+    const questions = useMemo(() => questionIds.map(id => ({ id })), [questionIds]);
+    const { question, error: questionError, retry: retryQuestions } = useExamQuestionBatch(attempt.id, questionIds, index, questionBatchSize, 'take', initialQuestions);
+    const questionId = questionIds[index];
+    const selected = responses[questionId] ?? initialResponse;
     const answeredCount = questions.filter(q => Boolean(responses[q.id]?.choice)).length;
     const markedIndexes = questions.flatMap((q, i) => responses[q.id]?.marked ? [i] : []);
     // Every issued question is available, even if earlier questions are unanswered.
@@ -103,17 +112,18 @@ export default function Take({ attempt, questions, responses: initial }: {
         setNavStart(Math.floor(next / 20) * 20);
     };
     const toggleStrike = (key: string) => {
+        if (!question) return;
         // An eliminated option stays visible but can never remain a submitted answer.
-        if (!(tools.strikes[question.id] ?? []).includes(key) && selected.choice === key) {
-            updateResponse(question.id, { choice: null });
+        if (!(tools.strikes[questionId] ?? []).includes(key) && selected.choice === key) {
+            updateResponse(questionId, { choice: null });
         }
         setTools(prev => {
-            const before = prev.strikes[question.id] ?? [];
-            return { ...prev, strikes: { ...prev.strikes, [question.id]: before.includes(key) ? before.filter(v => v !== key) : [...before, key] } };
+            const before = prev.strikes[questionId] ?? [];
+            return { ...prev, strikes: { ...prev.strikes, [questionId]: before.includes(key) ? before.filter(v => v !== key) : [...before, key] } };
         });
     };
     const chooseOption = (key: string) => {
-        if (!strikeMode && !(tools.strikes[question.id] ?? []).includes(key)) updateResponse(question.id, { choice: key });
+        if (question && !strikeMode && !(tools.strikes[questionId] ?? []).includes(key)) updateResponse(questionId, { choice: key });
     };
     const startMarkedReview = (target = markedIndexes[0]) => {
         if (target === undefined) return;
@@ -122,7 +132,7 @@ export default function Take({ attempt, questions, responses: initial }: {
         goto(target, true);
     };
     const removeReviewMark = () => {
-        updateResponse(question.id, { marked: false });
+        updateResponse(questionId, { marked: false });
         if (reviewingMarked) {
             const next = markedIndexes.find(i => i > index) ?? markedIndexes.find(i => i < index);
             if (next === undefined) setReviewingMarked(false);
@@ -130,11 +140,11 @@ export default function Take({ attempt, questions, responses: initial }: {
         }
     };
     const highlightText = (selection: string, force = false) => {
-        if ((!highlightMode && !force) || !question.prompt.includes(selection) || selection.length > 280) return;
+        if (!question || (!highlightMode && !force) || !question.prompt.includes(selection) || selection.length > 280) return;
         setTools(prev => {
-            const current = prev.highlights[question.id] ?? {};
+            const current = prev.highlights[questionId] ?? {};
             const values = current.prompt ?? [];
-            return { ...prev, highlights: { ...prev.highlights, [question.id]: { ...current, prompt: values.includes(selection) ? values : [...values, selection] } } };
+            return { ...prev, highlights: { ...prev.highlights, [questionId]: { ...current, prompt: values.includes(selection) ? values : [...values, selection] } } };
         });
         window.getSelection()?.removeAllRanges();
     };
@@ -166,11 +176,11 @@ export default function Take({ attempt, questions, responses: initial }: {
         };
         window.addEventListener('keydown', keyboard);
         return () => window.removeEventListener('keydown', keyboard);
-    }, [guideOpen, finishOpen, calcOpen, index, highlightMode]);
+    }, [guideOpen, finishOpen, calcOpen, index, highlightMode, question]);
 
     const unhighlightText = (text: string) => setTools(prev => {
-        const current = prev.highlights[question.id] ?? {};
-        return { ...prev, highlights: { ...prev.highlights, [question.id]: { ...current, prompt: (current.prompt ?? []).filter(value => value !== text) } } };
+        const current = prev.highlights[questionId] ?? {};
+        return { ...prev, highlights: { ...prev.highlights, [questionId]: { ...current, prompt: (current.prompt ?? []).filter(value => value !== text) } } };
     });
     const submit = async () => {
         // A double click must never send duplicate submission requests.
@@ -228,10 +238,10 @@ export default function Take({ attempt, questions, responses: initial }: {
         return Number.isFinite(initialRemaining) && initialRemaining > 0 ? initialRemaining : 1;
     }, [attempt.id, attempt.durationSeconds, attempt.expiresAt, serverClockOffset]);
     return <div className="pm-app pm-exam pm-exam-taking"><PageAvailabilityBoundary/><Head title="PMP Practice Exam"/><SiteHeader active="/exams/pmp" authenticatedMemberNavigation showOffer={false}/>
-        <PmpExamTakingView questions={questions} responses={responses} index={index} selected={selected} seconds={seconds} duration={duration}
+        <PmpExamTakingView questions={questions} currentQuestion={question} questionError={questionError} onRetryQuestion={retryQuestions} responses={responses} index={index} selected={selected} seconds={seconds} duration={duration}
             guideOpen={guideOpen} strikeMode={strikeMode} highlightMode={highlightMode} reviewingMarked={reviewingMarked}
-            markedIndexes={markedIndexes} navStart={navStart} strikes={tools.strikes[question.id] ?? []} highlights={tools.highlights[question.id]?.prompt ?? []}
-            canVisit={canVisit} goto={goto} onGuide={setGuideOpen} onToggleMark={() => selected.marked ? removeReviewMark() : updateResponse(question.id, { marked: true })}
+            markedIndexes={markedIndexes} navStart={navStart} strikes={tools.strikes[questionId] ?? []} highlights={tools.highlights[questionId]?.prompt ?? []}
+            canVisit={canVisit} goto={goto} onGuide={setGuideOpen} onToggleMark={() => selected.marked ? removeReviewMark() : updateResponse(questionId, { marked: true })}
             onToggleStrike={() => setStrikeMode(v => !v)} onToggleHighlight={toggleHighlightMode} onCalculator={() => setCalcOpen(true)}
             onSelection={recordSelection} onRemoveHighlight={unhighlightText} onChoose={chooseOption} onStrike={toggleStrike}
             onPageStartChange={setNavStart} onNavigate={(target, marked) => marked ? startMarkedReview(target) : goto(target)} onReviewMarked={() => startMarkedReview()}

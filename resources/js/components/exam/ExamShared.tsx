@@ -1,5 +1,4 @@
-import { Link } from '@inertiajs/react';
-import { Check, ChevronRight, CircleHelp, Flag, Layers, Lightbulb, X } from 'lucide-react';
+import { Check, CircleHelp, Flag, Layers, Lightbulb, X } from 'lucide-react';
 import { useState, type ReactNode, type CSSProperties } from 'react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
@@ -21,22 +20,6 @@ export const examReview = (id: number) => `${examBase}/attempts/${id}/review`;
 
 export function ExamPage({ shell, children, className = '' }: { shell: DashboardShellData; children: ReactNode; className?: string }) {
     return <MemberDashboardLayout dashboard={shell}><div className={`pm-exam pm-exam-page${className ? ` ${className}` : ''}`}>{children}</div></MemberDashboardLayout>;
-}
-
-type ExamBreadcrumbPart = string | { label: string; href?: string };
-export function ExamBreadcrumb({ parts = [] }: { parts?: ExamBreadcrumbPart[] }) {
-    const trail = [
-        { label: 'Home', href: '/dashboard' },
-        { label: 'Learn & Practice', href: '/dashboard/learning' },
-        { label: 'PMP® Exam Simulator', href: parts.length ? examBase : null },
-        ...parts.map(part => typeof part === 'string' ? { label: part, href: null } : { label: part.label, href: part.href ?? null }),
-    ];
-    return <nav className="pm-course-detail-breadcrumb pm-exam-breadcrumb" aria-label="Breadcrumb">
-        {trail.map((item, index) => <span key={`${item.label}-${index}`} className="pm-exam-crumb">
-            {index > 0 && <ChevronRight aria-hidden="true" size={15}/>}
-            {item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current={index === trail.length - 1 ? 'page' : undefined}>{item.label}</span>}
-        </span>)}
-    </nav>;
 }
 
 export function ExamStatus({ total, correct, answered }: { total: number; correct: number; answered: number }) {

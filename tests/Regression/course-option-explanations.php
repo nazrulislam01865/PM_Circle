@@ -38,7 +38,7 @@ $sheets['Lessons'][2] = ['L1','M1','1','Lesson title','reading','Outcome','','',
 $sheets['Reading'][2] = ['L1','1','Reading heading','Reading body'];
 $sheets['Knowledge_Check'][1] = [...$sheets['Knowledge_Check'][1], 'question_type', 'option_a_explanation','option_b_explanation','option_c_explanation','option_d_explanation'];
 $sheets['Knowledge_Check'][2] = ['L1','1','Question','First','Second','Third','Fourth','B','Correct feedback','','single_choice','Reason A','','Reason C','Reason D'];
-$choices = ['course_level'=>['Beginner'],'course_question_kind'=>['question','scenario'],'course_question_difficulty'=>['Easy','Moderate','Hard']];
+$choices = ['course_level'=>['Beginner'],'question_type'=>QuestionAnswers::TYPES,'course_question_kind'=>['question','scenario'],'course_question_difficulty'=>['Easy','Moderate','Hard']];
 $mapper = new CourseWorkbookMapper;
 $mapped = $mapper->map($sheets,$choices)[0];
 check($mapped['presentation']['faq'] === [], 'omitted Course_FAQ generates no entries');

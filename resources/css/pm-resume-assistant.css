@@ -39,7 +39,7 @@
 .pm-resume-preview-card > header { padding: var(--s4); }
 /* A4 document uses its own centrally defined template roles, not application headings. */
 .pm-resume-paper-frame { background: var(--track); padding: var(--s3); container-type: inline-size; position: relative; display: grid; gap: var(--s3); }
-.pm-resume-paper { background: var(--surface); color: var(--pm-cv-ink); min-height: 141.4286cqi; padding: 3cqi 5.5cqi 5cqi; box-shadow: var(--pm-guide-shadow); font: var(--regular) var(--pm-resume-paper-body)/1.35 var(--pm-cv-font); overflow-wrap: anywhere; display: flex; flex-direction: column; min-width: 0; }
+.pm-resume-paper { box-sizing: border-box; background: var(--surface); color: var(--pm-cv-ink); min-height: 141.4286cqi; padding: 3cqi 5.5cqi 5cqi; box-shadow: var(--pm-guide-shadow); font: var(--regular) var(--pm-resume-paper-body)/1.35 var(--pm-cv-font); overflow-wrap: anywhere; display: flex; flex-direction: column; min-width: 0; }
 .pm-cv-measure { position: absolute; visibility: hidden; pointer-events: none; inset: 0 0 auto; margin: var(--s3); min-height: 0; box-shadow: none; }
 .pm-cv-page-content { flex: 1; }
 .pm-resume-paper-header { text-align: center; padding-bottom: 2cqi; }
@@ -66,7 +66,8 @@
 .pm-cv-footer { display: flex; justify-content: space-between; color: var(--pm-cv-muted); font-size: var(--pm-cv-small); margin-top: 1cqi; }
 .pm-resume-entry-editor { display: grid; gap: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .pm-resume-field-wide { grid-column: 1/-1; }
-.pm-resume-add { justify-self: start; }
+.pm-resume-add { justify-self: end; max-width: 100%; min-width: 0; white-space: normal; text-align: center; }
+@container pm-resume-builder (max-width: 33.75rem) { .pm-resume-add { width: 100%; justify-self: stretch; } }
 .pm-resume-preview-only { max-width: var(--pm-guide-reading-width); margin-inline: auto; display: grid; gap: var(--s3); }
 .pm-resume-builder-dialog { max-height: calc(100dvh - var(--s8)); overflow: auto; font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui); color: var(--pm-guide-body-color); background: var(--surface); }
 .pm-resume-builder-dialog [data-slot="dialog-title"] { font: var(--bold) var(--pm-guide-text-dialog-title)/var(--line-h2) var(--font-ui); color: var(--ink); }
@@ -137,3 +138,11 @@
 .pm-resume-improvement-ideas { display: grid; gap: var(--s2); }
 .pm-resume-improvement-ideas ul { list-style: disc; padding-inline-start: var(--s5); }
 .pm-resume-improvement-ideas li + li { margin-top: var(--s1); }
+
+/* Full CV view uses a single sticky action rail and readable A4 paper. */
+.pm-resume-preview-only { max-width: min(100%, 58rem); }
+.pm-resume-preview-toolbar { position: sticky; top: var(--pm-resume-rail-top); z-index: 4; display:flex; align-items:center; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; padding:var(--s3); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card); }
+.pm-resume-preview-only .pm-resume-paper-frame { background:var(--canvas); }
+.pm-resume-paper .pm-cv-bullet { font-weight:var(--regular); }
+.pm-resume-paper-entry { padding-top:1.1cqi; }
+@container pm-resume-builder (max-width: 33.75rem) { .pm-resume-preview-toolbar > .pm-button { flex:1; } .pm-resume-preview-toolbar .pm-resume-builder-actions .pm-button { flex:1; } }

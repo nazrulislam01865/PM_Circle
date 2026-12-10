@@ -56,7 +56,7 @@ test('deep course, exam, interview and community pages preserve their parent rou
 test('aliases, query strings, fallback and non-navigable groups are safe', () => {
     assert.deepEqual(memberBreadcrumbs('/learning?tab=courses&page=2'),memberBreadcrumbs('/dashboard/learning?tab=courses'));
     assert.deepEqual(memberBreadcrumbs('/exams/pmp?tab=ai'),memberBreadcrumbs('/exams/pmp/'));
-    assert.equal(memberBreadcrumbs('/exams/pmp').find(item => item.label === 'Exam Simulator').href, undefined);
+    assert.equal(memberBreadcrumbs('/exams/pmp').find(item => item.label === 'Exam Simulator').href, '/simulators');
     assert.deepEqual(memberBreadcrumbs('/unknown-route'), []);
     assert.deepEqual(labels('/unknown-route',{}, {title:'Page title',parents:[{label:'Parent',href:'/learning'}]}),['Home','Parent','Page title']);
     assert.deepEqual(labels('/settings/profile?tab=imports'), ['Home','Profile & career','My profile']);
@@ -84,4 +84,14 @@ test('one member layout owns the accessible trail and suppresses only replaced m
 test('Explore AI uses the administrator-configured page title in the member trail', () => {
     assert.deepEqual(labels('/explore-ai'), ['Home','Explore AI tools']);
     assert.deepEqual(labels('/explore-ai', {}, {title:'AI tools for professionals'}), ['Home','AI tools for professionals']);
+});
+
+test('exam simulator parent links to the registered catalog across exam pages', () => {
+    for (const url of ['/exams/pmp', '/exams/pmp/attempts/42', '/exams/pmp/attempts/42/result', '/exams/pmp/attempts/42/review', '/exams/scrum', '/simulators/scrum']) {
+        const items = memberBreadcrumbs(url);
+        assert.equal(items.find(item => item.label === 'Exam Simulator')?.href, '/simulators', url);
+        assert.equal(items.at(-1).href, undefined, url);
+    }
+    assert.equal(memberBreadcrumbs('/simulators').at(-1).href, undefined);
+    assert.match(read('routes/web.php'), /Route::inertia\('\/simulators', 'exam\/Browse'\)/);
 });

@@ -69,6 +69,24 @@ final class LessonQuestionManagementTest extends TestCase
         $this->assertDatabaseCount('learning_course_questions', 1);
     }
 
+    public function test_shared_question_types_control_course_authoring_without_changing_saved_answers(): void
+    {
+        $course = $this->course();
+        $url = "/admin/learning/courses/{$course->id}/questions";
+        $this->actingAs($this->user(true));
+        $data = [...$this->question($course, 0, 'MULTI'), 'question_type' => 'multiple_choice', 'correct_option' => 'A,B'];
+        $this->post($url, $data)->assertSessionHasNoErrors();
+        $saved = $course->questions()->sole();
+        $type = \App\Models\MasterDataOption::query()->where('category', 'question_type')->where('value', 'multiple_choice')->firstOrFail();
+        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Choose several', 'sort_order' => 1, 'is_active' => false])->assertSessionHasNoErrors();
+        $this->assertNotContains('multiple_choice', \App\Support\Admin\CourseMasterData::values()['question_type']);
+        $this->post($url, $data)->assertSessionHasErrors('question_type');
+        $this->assertSame('A,B', $saved->fresh()->correct_option);
+        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Choose several', 'sort_order' => 1, 'is_active' => true])->assertSessionHasNoErrors();
+        $this->get('/admin/learning/courses/'.$course->id.'/edit?tab=questions')->assertInertia(fn (Assert $page) => $page
+            ->where('dropdowns.question_type.0.value', 'multiple_choice')->where('dropdowns.question_type.0.label', 'Choose several'));
+    }
+
     public function test_selected_lesson_import_is_atomic_and_saves_scenario(): void
     {
         $course = $this->course();

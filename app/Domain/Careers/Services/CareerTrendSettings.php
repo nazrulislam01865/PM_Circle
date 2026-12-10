@@ -15,7 +15,6 @@ final class CareerTrendSettings
         'topics' => ['job_demand' => 'PM job demand', 'skills_tools' => 'Skills & tools', 'certification' => 'Certification trends', 'ai' => 'AI at work', 'business_analysis' => 'Business analysis'],
         'target_levels' => ['coordinator' => 'Coordinator', 'project_manager' => 'Project Manager', 'senior_pm' => 'Senior PM'],
         'market' => ['Bangladesh' => 'Bangladesh', 'Global' => 'Global'],
-        'language' => ['English' => 'English', 'Bangla' => 'Bangla'],
         'sections' => ['executive_summary' => 'Executive summary', 'hiring_signals' => 'Hiring signals', 'skills' => 'Skills to watch', 'actions' => 'Recommended actions', 'sources' => 'Sources & links'],
         'source_policy' => ['approved' => 'Approved / previously verified sources only'],
         'max_sources' => ['3'=>'3','4'=>'4','5'=>'5','6'=>'6','7'=>'7','8'=>'8'],
@@ -35,7 +34,8 @@ final class CareerTrendSettings
             'quality_enabled' => true, 'quality_minimum' => '85', 'research_attempts' => '3',
             'research_retry' => true, 'unique_titles' => true, 'preferred_domains' => '',
             'excluded_domains' => '', 'quality_instructions' => 'Assess factual support, credibility, relevance, originality and practical usefulness. Do not reward unsupported claims.',
-            'cover_enabled' => false, 'cover_prompt' => '',
+            'cover_enabled' => true, 'cover_prompt' => '',
+            'template_title' => 'Write a concise, specific, evidence-based headline that highlights the main finding. Avoid generic report names, date-only titles, clickbait and unsupported claims.',
             'template_tone' => 'Use clear, professional language. Separate evidence from interpretation.',
             'template_summary' => 'Summarize the most useful evidence and its implications in a short paragraph.',
             'template_body' => 'Use the selected report sections. Explain evidence, practical implications and actions for the audience. Cite verified sources and avoid unsupported claims.',
@@ -56,10 +56,25 @@ final class CareerTrendSettings
         return \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) ($settings['keywords'] ?? ''), '/[,\r\n]+/');
     }
 
+    /** Normalize legacy settings, including queued snapshots, to the supported report language. */
+    public static function normalize(array $settings): array
+    {
+        return array_replace(self::defaults(), $settings, ['language' => 'English']);
+    }
+
+    /** The fixed pattern is an alternative to unique AI-written headlines, not competing guidance. */
+    public static function generationSettings(array $settings): array
+    {
+        $settings = self::normalize($settings);
+        if ($settings['unique_titles']) unset($settings['title_pattern']);
+
+        return $settings;
+    }
+
     public function get(): array
     {
         $row = DB::table('career_trend_settings')->where('id', 1)->value('settings');
 
-        return array_diff_key(array_replace(self::defaults(), $row ? json_decode($row, true, 512, JSON_THROW_ON_ERROR) : []), array_flip(['research_tool_price_usd', 'research_reserve_usd']));
+        return array_diff_key(self::normalize($row ? json_decode($row, true, 512, JSON_THROW_ON_ERROR) : []), array_flip(['research_tool_price_usd', 'research_reserve_usd']));
     }
 }

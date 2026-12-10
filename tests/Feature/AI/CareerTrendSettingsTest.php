@@ -31,6 +31,25 @@ final class CareerTrendSettingsTest extends TestCase
         $this->assertSame($values, app(CareerTrendSettings::class)->get());
     }
 
+    public function test_title_guidance_is_saved_and_legacy_language_is_forced_to_english(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/career-trends';
+        $legacy = array_replace(CareerTrendSettings::defaults(), ['language' => 'Bangla']);
+        unset($legacy['template_title']);
+        DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode($legacy)]);
+        $settings = app(CareerTrendSettings::class)->get();
+        $this->assertSame('English', $settings['language']);
+        $this->assertNotEmpty($settings['template_title']);
+        $values = array_replace($settings, ['template_title' => 'Lead with a verified market-specific finding.']);
+        unset($values['language']);
+        $this->actingAs($admin)->put($url, $values)->assertSessionHasNoErrors();
+        $this->assertSame($values['template_title'], app(CareerTrendSettings::class)->get()['template_title']);
+        $this->put($url, $values + ['language' => 'Bangla'])->assertSessionHasNoErrors();
+        $this->assertSame('English', json_decode(DB::table('career_trend_settings')->where('id', 1)->value('settings'), true)['language']);
+        $this->putJson($url, array_replace($values, ['template_title' => str_repeat('a', 1001)]))->assertUnprocessable()->assertJsonValidationErrors('template_title');
+    }
+
     public function test_keyword_only_settings_do_not_require_legacy_topics(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

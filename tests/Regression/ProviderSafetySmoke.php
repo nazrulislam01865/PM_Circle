@@ -13,4 +13,9 @@ try{$s->run([],fn()=>throw new RuntimeException('Generation must not run'),fn()=
 try{$s->run([],fn()=>result(['answer'=>'x']),fn()=>result(['allowed'=>'yes']));throw new RuntimeException('expected malformed');}catch(AiFailure $e){check($e->safeCode==='MODERATION_UNAVAILABLE');check($e->usage['output_tokens']===3);}
 try{$s->run([],fn()=>throw new AiFailure('PROVIDER_STATUS_UNKNOWN',503),fn()=>result(['allowed'=>true]));throw new RuntimeException('expected unknown');}catch(AiFailure $e){check($e->safeCode==='PROVIDER_STATUS_UNKNOWN');check($e->usage['input_tokens']===7&&!$e->retrySafe);}
 try{$s->run([],fn()=>result(['answer'=>'x']),fn($text,$stage)=>result(['allowed'=>$stage==='input']));throw new RuntimeException('expected output rejection');}catch(AiFailure $e){check($e->safeCode==='CONTENT_REJECTED');check($e->details['reason']==='classifier_denied' && $e->details['stage']==='output');check($e->usage['input_tokens']===21);}
+$trend = ['title'=>'Hiring signals','body_markdown'=>'Professional recommendations','source_urls'=>['https://publisher.example/article'],'quality'=>['accuracy'=>18]];
+check(ProviderSafety::trendScreeningInput(json_encode($trend),'output')['generated_career_report']===$trend);
+check(ProviderSafety::trendScreeningInput(json_encode($trend),'input')['editorial_research_context']===$trend);
+check(str_contains(ProviderSafety::TREND_INSTRUCTIONS,'Reject actual unsafe content'));
+try{$s->run(['_ai_feature_code'=>'trend_draft'],fn()=>result($trend),fn($text,$stage)=>result(['allowed'=>$stage==='input']));throw new RuntimeException('expected trend rejection');}catch(AiFailure $e){check($e->safeCode==='CONTENT_REJECTED');check($e->details['stage']==='output'&&!$e->retrySafe);}
 echo "$checks provider safety assertions passed\n";

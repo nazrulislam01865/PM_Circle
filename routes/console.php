@@ -164,9 +164,9 @@ Artisan::command('daily-challenge:retry-cover {draft} {--trend : Retry a Career 
         return;
     }
     $changed = \Illuminate\Support\Facades\DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', $feature)
-        ->whereIn('status', ['pending_review', 'scheduled', 'approved'])->where('cover_status', 'failed')->update(['cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null, 'updated_at' => now()]);
+        ->whereIn('status', ['pending_review', 'approved'])->where('cover_status', 'failed')->update(['cover_status' => 'queued', 'cover_error_code' => null, 'cover_request_id' => null, 'updated_at' => now()]);
     if (! $changed) { $this->error('Only confirmed failed, unpublished covers may be retried. Reconcile unknown outcomes first.'); return; }
-    \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch($id, $feature)->onQueue(config('pm-ai.editorial_queue'));
+    app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class)->dispatch($id);
 })->purpose('Explicitly retry a confirmed failed editorial cover');
 
 Artisan::command('daily-challenge:publish', function (): void {
@@ -229,7 +229,7 @@ if (config('pm-ai.enabled')) {
 }
 Schedule::command('daily-challenge:expire')->everyMinute()->withoutOverlapping();
 if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
-    Schedule::command('ai:prepare-trends')->everyFifteenMinutes()->withoutOverlapping();
+    Schedule::command('ai:prepare-trends')->everyMinute()->withoutOverlapping();
     Schedule::command('ai:prepare-scenarios')->everyMinute()->when(function () {
         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
         $clock = now('Asia/Dhaka')->format('H:i');

@@ -1,7 +1,7 @@
-import { isChoiceQuestion } from '@/components/learning/questionAnswerTypes';
+import { isChoiceQuestion, type QuestionType } from '@/components/learning/questionAnswerTypes';
 import { Plus, Trash2 } from 'lucide-react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
-import { QuestionAnswerFields, blankOptionExplanations, type AnswerFields } from './QuestionAnswerFields';
+import { QuestionAnswerFields, newQuestionAnswers, type AnswerFields } from './QuestionAnswerFields';
 
 type Choice = { value: string; label: string };
 export type KnowledgeCheckInput = AnswerFields & {
@@ -12,8 +12,8 @@ export type ReferenceLinkInput = { title: string; url: string; description: stri
 type SharedProps = { lessonIndex: number; errors: Record<string, string>; canAttach: boolean };
 const fieldError = (errors: Record<string, string>, key: string) => errors[key] ? <small className="pm-admin-error" role="alert" id={`${key}-error`} data-course-error={key}>{errors[key]}</small> : null;
 
-export function LessonKnowledgeChecks({ lessonIndex, errors, canAttach, questions, onChange, kinds, difficulties }: SharedProps & {
-    readingSections?: {heading:string}[]; questions: KnowledgeCheckInput[]; onChange: (questions: KnowledgeCheckInput[]) => void; kinds: Choice[]; difficulties: Choice[];
+export function LessonKnowledgeChecks({ lessonIndex, errors, canAttach, questions, onChange, kinds, difficulties, questionTypes }: SharedProps & {
+    readingSections?: {heading:string}[]; questions: KnowledgeCheckInput[]; onChange: (questions: KnowledgeCheckInput[]) => void; kinds: Choice[]; difficulties: Choice[]; questionTypes: Choice[];
 }) {
     const prefix = `lessons.${lessonIndex}.knowledge_checks`;
     const supportedKinds = kinds.filter(option => ['question', 'scenario'].includes(option.value));
@@ -32,13 +32,13 @@ export function LessonKnowledgeChecks({ lessonIndex, errors, canAttach, question
                 </div>
                 {question.kind === 'scenario' && <><label className="pm-admin-field"><span>Scenario text (optional)</span><textarea aria-invalid={!!errors[`${key}.scenario_text`] || undefined} aria-describedby={errors[`${key}.scenario_text`] ? `${key}.scenario_text-error` : undefined} rows={3} maxLength={10000} value={question.scenario_text} onChange={e => update(index, { scenario_text: e.target.value })}/>{fieldError(errors, `${key}.scenario_text`)}</label><label className="pm-admin-field"><span>Scenario video URL (optional)</span><input aria-invalid={!!errors[`${key}.scenario_video_url`] || undefined} aria-describedby={errors[`${key}.scenario_video_url`] ? `${key}.scenario_video_url-error` : undefined} type="url" maxLength={2000} value={question.scenario_video_url} onChange={e => update(index, { scenario_video_url: e.target.value })}/>{fieldError(errors, `${key}.scenario_video_url`)}</label></>}
                 <label className="pm-admin-field"><span>Question</span><textarea required aria-invalid={!!errors[`${key}.prompt`] || undefined} aria-describedby={errors[`${key}.prompt`] ? `${key}.prompt-error` : undefined} rows={2} maxLength={10000} value={question.prompt} onChange={e => update(index, { prompt: e.target.value })}/>{fieldError(errors, `${key}.prompt`)}</label>
-                <QuestionAnswerFields id={key} value={question} onChange={patch=>update(index,patch)} error={field=>fieldError(errors,`${key}.${field}`)}/>
+                <QuestionAnswerFields questionTypes={questionTypes} id={key} value={question} onChange={patch=>update(index,patch)} error={field=>fieldError(errors,`${key}.${field}`)}/>
                 {!isChoiceQuestion(question.question_type)&&<label className="pm-admin-field"><span>Correct answer explanation</span><textarea required aria-invalid={!!errors[`${key}.explanation`] || undefined} aria-describedby={errors[`${key}.explanation`] ? `${key}.explanation-error` : undefined} rows={3} maxLength={10000} value={question.explanation} onChange={e => update(index, { explanation: e.target.value })}/>{fieldError(errors, `${key}.explanation`)}</label>}
                 {!isChoiceQuestion(question.question_type)&&<label className="pm-admin-field"><span>Incorrect answer feedback (optional)</span><textarea rows={3} maxLength={10000} value={question.incorrect_feedback ?? ''} onChange={e=>update(index,{incorrect_feedback:e.target.value})}/>{fieldError(errors,`${key}.incorrect_feedback`)}</label>}
             </div>;
         })}
         {fieldError(errors, prefix)}
-        <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={!canAttach || questions.length >= 50 || !supportedKinds.length || !supportedDifficulties.length} onClick={() => onChange([...questions, { kind: supportedKinds.find(item => item.value === 'question')?.value ?? supportedKinds[0].value, difficulty: supportedDifficulties.find(item => item.value === 'Moderate')?.value ?? supportedDifficulties[0].value, prompt: '', options: { A: '', B: '', C: '', D: '' }, correct_option: '', option_explanations:blankOptionExplanations(), explanation: '', scenario_text: '', scenario_video_url: '' }])}><Plus size={16}/> Add question</button>
+        <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={!canAttach || questions.length >= 50 || !supportedKinds.length || !supportedDifficulties.length || !questionTypes.length} onClick={() => onChange([...questions, { kind: supportedKinds.find(item => item.value === 'question')?.value ?? supportedKinds[0].value, difficulty: supportedDifficulties.find(item => item.value === 'Moderate')?.value ?? supportedDifficulties[0].value, prompt: '', ...newQuestionAnswers(questionTypes[0].value as QuestionType), explanation: '', scenario_text: '', scenario_video_url: '' }])}><Plus size={16}/> Add question</button>
     </div>;
 }
 

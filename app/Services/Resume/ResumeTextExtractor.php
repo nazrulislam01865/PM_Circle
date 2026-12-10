@@ -77,6 +77,7 @@ class ResumeTextExtractor
 
     private function readDocx(string $path): string
     {
+        $relationships = [];
         if (class_exists(ZipArchive::class)) {
             $archive = new ZipArchive();
             if ($archive->open($path) !== true) {
@@ -88,6 +89,17 @@ class ResumeTextExtractor
                     throw new RuntimeException('The Word document text is too large to analyse safely.');
                 }
                 $xml = $archive->getFromName('word/document.xml');
+                $rel = $archive->statName('word/_rels/document.xml.rels');
+                if ($rel && $rel['size'] <= 262144 && class_exists(\DOMDocument::class)) {
+                    $rels = new \DOMDocument();
+                    $bytes = $archive->getFromName('word/_rels/document.xml.rels');
+                    if (is_string($bytes) && !str_contains($bytes, '<!DOCTYPE') && @$rels->loadXML($bytes, LIBXML_NONET)) {
+                        foreach ($rels->getElementsByTagNameNS('*', 'Relationship') as $item) {
+                            $url = $item->getAttribute('Target');
+                            if ($item->getAttribute('TargetMode') === 'External' && str_ends_with($item->getAttribute('Type'), '/hyperlink') && preg_match('~^https?://[^\s<>]+$~iD', $url) && strlen($url) <= 2048) $relationships[$item->getAttribute('Id')] = $url;
+                        }
+                    }
+                }
             } finally {
                 $archive->close();
             }
@@ -107,6 +119,12 @@ class ResumeTextExtractor
             throw new RuntimeException('The Word document does not contain readable document text.');
         }
 
+        // Preserve hyperlink targets alongside their visible label; never open or fetch them.
+        if ($relationships) $xml = preg_replace_callback('~<w:hyperlink\b([^>]*)>(.*?)</w:hyperlink>~s', static function ($m) use ($relationships) {
+            if (!preg_match('/\br:id="([^"]+)"/', $m[1], $id) || !isset($relationships[$id[1]])) return $m[0];
+            $url = $relationships[$id[1]];
+            return $m[2].(str_contains(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_XML1, 'UTF-8'), $url) ? '' : ' '.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').' ');
+        }, $xml);
         // Preserve paragraph and table boundaries without executing document macros or external links.
         $xml = preg_replace('/<w:(?:p|tr)\b[^>]*>/i', "\n", $xml);
         $xml = preg_replace('/<w:tab\s*\/>/i', "\t", $xml);

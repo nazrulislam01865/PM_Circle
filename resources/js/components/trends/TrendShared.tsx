@@ -1,8 +1,17 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRight, CalendarDays, Clock3, ExternalLink, Sparkles } from 'lucide-react';
 import { HomePhoto } from '@/components/home/v2/HomePhoto';
+import { useState } from 'react';
+import { ImageOff } from 'lucide-react';
 import type { ReferencePhotoKey } from '@/components/home/v2/reference';
 import { type TrendArticle, trendArticleHref } from '@/data/pm-trends';
+
+/** A generated cover must never be silently replaced with a prototype photograph. */
+export function TrendCoverImage({source, className='', eager=false, alt=''}:{source?:string|null;className?:string;eager?:boolean;alt?:string}) {
+    const [failed,setFailed] = useState<string|null>(null);
+    if (!source || failed===source) return <div className={`pm-trend-cover-missing ${className}`} role="img" aria-label="Cover image unavailable"><ImageOff size={24} aria-hidden="true"/></div>;
+    return <img src={source} className={`pm-trend-generated-cover ${className}`} alt={alt} loading={eager?'eager':'lazy'} fetchPriority={eager?'high':undefined} decoding="async" onError={()=>setFailed(source)}/>;
+}
 
 export function TrendBadges({ article, articlePage = false }: { article: TrendArticle; articlePage?: boolean }) {
     return <div className="pm-trend-badges">
@@ -15,7 +24,7 @@ export function TrendBadges({ article, articlePage = false }: { article: TrendAr
 export function TrendCard({ article }: { article: TrendArticle }) {
     return <article className="pm-trend-card">
         <Link className="pm-trend-image-link" href={trendArticleHref(article.slug)} aria-label={`Read ${article.title}`}>
-            <img src={article.thumbnail} alt="" loading="lazy" width="250" height="96"/>
+            <TrendCoverImage source={article.thumbnail}/>
         </Link>
         <div className="pm-trend-card-content">
             <TrendBadges article={article}/>
@@ -39,7 +48,7 @@ export function TrendReportRow({ article }: { article: TrendArticle }) {
     const fallback: ReferencePhotoKey = article.category === 'AI at Work' ? 'tutor' : article.category === 'Career Paths' ? 'stakeholder' : 'scrum';
     return <article className="pm-public-trends-row">
         <Link className="pm-public-trends-image" href={trendArticleHref(article.slug)} aria-label={`Read ${article.title}`}>
-            <HomePhoto photo={fallback} source={article.thumbnail} alt=""/>
+            {article.classification==='AI Analysis'&&!article.sample?<TrendCoverImage source={article.thumbnail}/>:<HomePhoto photo={fallback} source={article.thumbnail} alt=""/>}
         </Link>
         <div className="pm-public-trends-copy">
             <p className="pm-public-trends-meta"><strong>{article.category}</strong><span> · {article.sample ? 'Sample report' : article.classification}</span></p>

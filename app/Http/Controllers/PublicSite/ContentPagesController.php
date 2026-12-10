@@ -52,6 +52,26 @@ final class ContentPagesController extends Controller
         return Inertia::render('trends/Index', ['content' => $content['banner'], 'listing' => $content['listing'], 'reports' => $reports, 'topics' => $topics, 'filters' => ['search' => $search, 'topic' => $topic]]);
     }
 
+    public function trendCover(string $slug, string $filename): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $row = TrendReports::published()->where('slug', $slug)->first(['presentation']);
+        abort_unless($row, 404);
+        $meta = TrendReports::presentation($row);
+        foreach (['hero', 'thumbnail'] as $key) {
+            $path = \App\Domain\Trends\TrendCover::storedPath($meta[$key] ?? null);
+            if ($path && basename($path) === $filename) {
+                $disk = \Illuminate\Support\Facades\Storage::disk('public');
+                // Like Daily Challenge, a missing public copy does not require a paid regeneration.
+                if (! $disk->exists($path)) {
+                    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                    if (! $disk->exists($path)) continue;
+                }
+                return $disk->response($path, $filename, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
+            }
+        }
+        abort(404);
+    }
+
     public function show(string $slug): Response
     {
         $row = TrendReports::published()->where('slug', $slug)->first();

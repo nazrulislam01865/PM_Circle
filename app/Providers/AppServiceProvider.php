@@ -124,6 +124,10 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Independent budget: browsing question batches must not throttle answer saves.
+        RateLimiter::for('pmp-exam-question-batch', fn (Request $request) => Limit::perMinute(120)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         // Submitting an exam is idempotent; limit abusive retries per member and attempt,
         // without letting earlier attempts block a new submission.
         RateLimiter::for('pmp-exam-submit', function (Request $request): array {

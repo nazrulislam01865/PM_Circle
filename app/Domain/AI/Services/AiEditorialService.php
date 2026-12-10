@@ -155,7 +155,7 @@ final class AiEditorialService
         if ($sources->count() !== count(array_unique($sourceIds)) || $sources->isEmpty()) {
             throw new AiFailure('UNVERIFIED_SOURCES', 422);
         }
-        $settings = $researchSettings ?? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+        $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($researchSettings ?? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get());
         $keywords = \App\Domain\Careers\Services\CareerTrendSettings::keywords($settings);
         // Legacy categories remain saved for use when persistent keyword mode is cleared.
         if ($keywords) $settings['topics'] = [];
@@ -180,7 +180,7 @@ final class AiEditorialService
             return ['draft_id' => $draft->id,
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
                     [
-                        'verified_sources' => $context, 'report_settings' => $settings,
+                        'verified_sources' => $context, 'report_settings' => \App\Domain\Careers\Services\CareerTrendSettings::generationSettings($settings),
                         'editorial_keywords' => $keywords, 'editorial_brief' => $brief, 'automatic_research' => $researchSettings !== null,
                         'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(),
                         'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(),
@@ -188,6 +188,18 @@ final class AiEditorialService
                         'instruction' => 'Use only verified excerpts. Follow persistent editorial keywords when configured; otherwise follow selected topics. Respect language, audience and structure. Do not invent facts or sources.',
                     ])];
         });
+    }
+
+    /** Do not approve/release a repeated report; the original draft remains editable. */
+    private function assertTrendDistinct(object $draft, array $content): void
+    {
+        $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+        // Also honor the pinned policy when the generation was already flagged for duplication.
+        $flagged = $draft->request_id && DB::table('ai_requests')->where('id', $draft->request_id)->value('error_code') === 'TREND_REPEATED_CONTENT';
+        if ($settings['unique_titles'] || $flagged) {
+            $matches = app(EditorialHistory::class)->trendDuplicates($content, (int) $settings['history_days'], (int) $draft->id, true);
+            if ($matches) throw new AiFailure('TREND_REPEATED_CONTENT', 422, details: ['duplicate_fields' => $matches]);
+        }
     }
 
     /** Approval does not publish; two separate privileged actions are audited. */
@@ -238,11 +250,20 @@ final class AiEditorialService
                 'reason' => $reason, 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
-                ...$resetCover, ...($draft->feature === 'trend_draft' ? ['trend_quality'=>null] : []), 'payload_encrypted' => $encrypted, 'reviewed_by' => null,
+                ...$resetCover, ...($draft->feature === 'trend_draft' && ! \App\Domain\Careers\Services\CareerTrendGeneration::qualityHeld($draft->trend_quality) ? ['trend_quality'=>null] : []), 'payload_encrypted' => $encrypted, 'reviewed_by' => null,
                 'status' => 'pending_review', 'updated_at' => now(),
             ]);
+            if ($draft->feature === 'trend_draft' && $draft->request_id && ! app(EditorialHistory::class)->trendDuplicates($validated, (int) app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['history_days'], (int) $id)) {
+                DB::table('ai_requests')->where('id', $draft->request_id)->where('status', 'completed')->where('error_code', 'TREND_REPEATED_CONTENT')->update(['error_code' => null]);
+            }
             $this->access->audit($actor->id, 'editorial.edit', 'ai_editorial_drafts',
                 $id, ['version' => $version - 1], ['version' => $version], $reason);
+            if ($draft->feature === 'trend_draft' && ($resetCover || $draft->cover_status === null)) {
+                DB::afterCommit(function () use ($id): void {
+                    try { app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class)->queue($id); }
+                    catch (\Throwable $failure) { report(new \RuntimeException('Career Trend cover admission failed for draft '.$id.' ('.$failure::class.').')); }
+                });
+            }
         }, 3);
     }
 
@@ -250,6 +271,9 @@ final class AiEditorialService
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
         DB::transaction(function () use ($actor, $id, $reason, $allowPrivateTestReview): void {
+            if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->exists()) {
+                DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
+            }
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
                 DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
             }
@@ -272,6 +296,8 @@ final class AiEditorialService
                 }
             }
             if ($draft->feature === 'trend_draft') {
+                if (\App\Domain\Careers\Services\CareerTrendGeneration::qualityHeld($draft->trend_quality)) throw new AiFailure('TREND_QUALITY_BELOW_MINIMUM', 422);
+                $this->assertTrendDistinct($draft, $data);
                 $sources = DB::table('trend_sources')->whereIn('id',
                     json_decode($draft->source_refs_json, true) ?: [])->whereIn('rights_status', ['verified','research'])->pluck('canonical_url')->all();
                 if (empty($data['source_urls']) || array_diff($data['source_urls'], $sources)) {
@@ -290,6 +316,12 @@ final class AiEditorialService
                     catch (\Throwable $failure) { report(new \RuntimeException('Daily Challenge cover admission failed for draft '.$id.' ('.$failure::class.').')); }
                 });
             }
+            if ($draft->feature === 'trend_draft') {
+                DB::afterCommit(function () use ($id): void {
+                    try { app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class)->queue($id); }
+                    catch (\Throwable $failure) { report(new \RuntimeException('Career Trend cover admission failed for draft '.$id.' ('.$failure::class.').')); }
+                });
+            }
         });
     }
 
@@ -297,6 +329,9 @@ final class AiEditorialService
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
         return DB::transaction(function () use ($actor, $id, $reason, $releaseTrendNow): int {
+            if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->exists()) {
+                DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
+            }
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
                 DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->first();
             }
@@ -317,6 +352,8 @@ final class AiEditorialService
                 $publishedId = $this->persistScenario($draft, $data, $actor->id);
                 $subject = 'scenarios';
             } elseif ($draft->feature === 'trend_draft') {
+                if (\App\Domain\Careers\Services\CareerTrendGeneration::qualityHeld($draft->trend_quality)) throw new AiFailure('TREND_QUALITY_BELOW_MINIMUM', 422);
+                $this->assertTrendDistinct($draft, $data);
                 if (! $releaseTrendNow && $draft->publication_at && Carbon::parse($draft->publication_at)->isFuture()) {
                     throw new AiFailure('PUBLICATION_NOT_DUE', 409);
                 }

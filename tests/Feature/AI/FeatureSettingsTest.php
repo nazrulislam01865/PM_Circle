@@ -74,6 +74,21 @@ final class FeatureSettingsTest extends TestCase
         ]])->assertUnprocessable()->assertJsonValidationErrors('features.pmp_followup.enabled');
     }
 
+    public function test_pmp_tutor_switches_preserve_the_latest_saved_connection_models(): void
+    {
+        config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
+        $this->artisan('pm-ai:setup-pmp-chat', ['--local-test' => true])->assertExitCode(0);
+        $before = DB::table('ai_features')->whereIn('code', ['pmp_explain', 'pmp_followup'])->pluck('model', 'code')->all();
+        $url = '/admin/ai/pmp-settings';
+        $this->actingAs($this->admin())->from($url)->put($url, ['features' => [
+            'pmp_explain' => ['enabled' => false],
+            'pmp_followup' => ['enabled' => false],
+        ]])->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->assertEquals($before, DB::table('ai_features')->whereIn('code', ['pmp_explain', 'pmp_followup'])->pluck('model', 'code')->all());
+        $this->assertDatabaseHas('ai_features', ['code' => 'pmp_explain', 'enabled' => false]);
+        $this->assertDatabaseHas('ai_features', ['code' => 'pmp_followup', 'enabled' => false]);
+    }
+
     public function test_workspace_feature_switches_are_reflected_in_pmp_settings(): void
     {
         $this->withoutVite();

@@ -4,7 +4,7 @@ $root = dirname(__DIR__, 2);
 $requirements = [
     'database/migrations/2026_11_16_000004_create_pmp_exam_settings.php' => ['pmp_exam_settings', 'rules_snapshot'],
     'app/Services/Exam/PmpQuestionImporter.php' => ['fgetcsv', 'ZipArchive', 'DOMDocument', 'DB::transaction', 'ValidationException'],
-    'app/Http/Controllers/Admin/PmpExamBankController.php' => ['whereJsonContains', 'paginate(20)', 'import(', 'updateSettings('],
+    'app/Http/Controllers/Admin/PmpExamBankController.php' => ['whereJsonContains', 'paginate(20,', 'import(', 'updateSettings('],
     'app/Http/Controllers/Exam/PmpExamController.php' => ['selectQuestionIds', "'rules_snapshot'", "'full_question_count'"],
     'resources/js/pages/admin/PmpQuestionBank.tsx' => ['AdminLayout', 'Import questions', 'Save exam settings'],
 ];

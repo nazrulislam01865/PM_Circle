@@ -55,7 +55,7 @@ final class CareerTrendWorkspaceTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin'=>true]);
         $member = User::factory()->create(['is_admin'=>false]);
-        $settings = \App\Domain\Careers\Services\CareerTrendSettings::defaults();
+        $settings = array_replace(\App\Domain\Careers\Services\CareerTrendSettings::defaults(), ['cover_enabled' => false]);
         DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode($settings)]);
         $source = DB::table('trend_sources')->insertGetId([
             'canonical_url'=>'https://example.org/release-evidence','publisher'=>'Example','published_at'=>now()->subDay(),
@@ -79,4 +79,30 @@ final class CareerTrendWorkspaceTest extends TestCase
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$draft,'status'=>'published']);
         $this->assertDatabaseHas('ai_audit_events',['action'=>'career_trends.release','actor_id'=>$admin->id]);
     }
+
+    public function test_duplicate_check_uses_complete_values_and_excludes_current_draft(): void
+    {
+        $history = app(\App\Domain\AI\Services\EditorialHistory::class);
+        $long = str_repeat('A detailed evidence-based observation. ', 20);
+        $content = ['title'=>'Current report', 'summary'=>$long];
+        $id = DB::table('ai_editorial_drafts')->insertGetId([
+            'feature'=>'trend_draft','slot_key'=>'trend:current','status'=>'pending_review',
+            'payload_encrypted'=>Crypt::encryptString(json_encode($content)), 'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $this->assertSame([], $history->trendDuplicates($content, 90, $id));
+        $other = DB::table('ai_editorial_drafts')->insertGetId([
+            'feature'=>'trend_draft','slot_key'=>'trend:other','status'=>'pending_review',
+            'payload_encrypted'=>Crypt::encryptString(json_encode(['title'=>'Another report','summary'=>$long])), 'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $this->assertSame(['summary'], $history->trendDuplicates($content, 90, $id));
+        $this->assertSame([], $history->trendDuplicates($content, 90, $id, true));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->getJson('/admin/ai/editorial/'.$id)->assertOk()->assertJsonPath('duplicate_fields', []);
+        DB::table('ai_editorial_drafts')->where('id',$other)->update(['status'=>'approved']);
+        $this->getJson('/admin/ai/editorial/'.$id)->assertOk()->assertJsonPath('duplicate_fields', ['summary']);
+        $this->assertSame(['summary'], $history->trendDuplicates($content, 90, $id, true));
+        $this->assertSame([], $history->trendDuplicates(['title'=>'Current report','summary'=>$long.' A genuinely distinct ending.'], 90, $id, true));
+        $this->assertSame(['title'], $history::trendMatch(['title'=>'PROJECT MANAGEMENT!','summary'=>'New evidence'], ['title'=>'Project management','summary'=>'Different evidence']));
+    }
+
 }

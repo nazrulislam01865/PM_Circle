@@ -36,7 +36,7 @@ test('other module screens retain their existing controls under reusable advance
     const shared = read('resources/js/components/admin/ai/SettingsShared.tsx');
     assert.match(shared, /export function SettingsDisclosure/);
     assert.match(shared, /onInvalidCapture/);
-    for (const [page, title] of [['CourseAssistantSettings','Advanced usage & credits'], ['PmpAiSettings','Advanced tutor settings'], ['CareerTrendSettings','Advanced sources & quality'], ['DailyChallenge','Advanced fallback settings']]) {
+    for (const [page, title] of [['CourseAssistantSettings','Advanced usage & credits'], ['CareerTrendSettings','Advanced sources & quality'], ['DailyChallenge','Advanced fallback settings']]) {
         assert.ok(read(`resources/js/pages/admin/${page}.tsx`).includes(`<SettingsDisclosure title="${title}"`));
     }
 });

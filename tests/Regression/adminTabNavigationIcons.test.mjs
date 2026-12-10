@@ -22,9 +22,11 @@ test('legal navigation identifies the current document and retains a separate pr
     assert.match(source, /<\/nav>\s*<a href=\{`\/\$\{document\}`\}/);
 });
 test('existing admin section navigation receives semantic icons without changing routes or actions', () => {
-    for (const name of ['TrendReportEditor','PmpQuestionBank','InterviewCatalog','AiUsageManagement','DailyChallenge','PageVisibility','AchievementBadges']) {
+    for (const name of ['TrendReportEditor','InterviewCatalog','AiUsageManagement','DailyChallenge','PageVisibility','AchievementBadges']) {
         assert.match(page(name), /<AdminTabLabel icon=/, name);
     }
+    assert.match(page('PmpQuestionBank'), /<PmpManagementTabs/);
+    assert.match(read('resources/js/components/admin/PmpManagementTabs.tsx'), /<AdminTabLabel icon=/);
     const component = read('resources/js/components/admin/AdminTabLabel.tsx');
     assert.match(component, /aria-hidden="true" focusable="false"/);
     assert.match(read('resources/css/pm-admin.css'), /\.pm-admin-content \.pm-public-page-tabs \{[^}]*overflow-x:auto/);

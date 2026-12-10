@@ -30,6 +30,47 @@ final class EditorialHistory
         return $this->context('trend_draft', $published->all(), 12, false, $days);
     }
 
+    /** Compare full stored values, excluding the draft itself. Pending work is advisory;
+     * approval/release compare only committed reports to avoid two pending drafts blocking each other. */
+    public function trendDuplicates(array $content, int $days, int $draftId, bool $committedOnly = false): array
+    {
+        $since = now()->subDays(max(1, min(90, $days)));
+        $published = DB::table('trend_articles')->where('status', 'published')
+            ->where('published_at', '>=', $since)->orderByDesc('id')->select(['title', 'summary'])->cursor();
+        $pending = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
+            ->where('id', '!=', $draftId)->whereIn('status', $committedOnly ? ['approved', 'scheduled'] : ['pending_review', 'approved', 'scheduled'])
+            ->where('created_at', '>=', $since)->whereNotNull('payload_encrypted')->orderByDesc('id')->select('payload_encrypted');
+        // Stream the date-bounded history without sending it to the provider or accumulating plaintext.
+        $matches = [];
+        foreach ($published as $row) {
+            $matches = array_unique([...$matches, ...self::trendMatch($content, (array) $row)]);
+            if (count($matches) === 2) return array_values($matches);
+        }
+        foreach ($pending->cursor() as $row) {
+            try {
+                $prior = json_decode(Crypt::decryptString($row->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+            } catch (DecryptException | JsonException) {
+                continue;
+            }
+            if (! is_array($prior)) continue;
+            $matches = array_unique([...$matches, ...self::trendMatch($content, $prior)]);
+            if (count($matches) === 2) break;
+        }
+        return array_values($matches);
+    }
+
+    public static function trendMatch(array $content, array $prior): array
+    {
+        $matches = [];
+        foreach (['title', 'summary'] as $field) {
+            if (is_string($content[$field] ?? null) && is_string($prior[$field] ?? null)
+                && self::repeatsSummary($content[$field], [['summary' => $prior[$field]]])) {
+                $matches[] = $field;
+            }
+        }
+        return $matches;
+    }
+
     private function context(string $feature, array $published, int $limit, bool $includeTests = false, int $days = 30): array
     {
         $pending = DB::table('ai_editorial_drafts')->where('feature', $feature)

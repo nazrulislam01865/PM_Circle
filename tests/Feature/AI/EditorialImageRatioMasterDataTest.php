@@ -86,6 +86,20 @@ final class EditorialImageRatioMasterDataTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_connection_save_rejects_inconsistent_ratio_before_any_paid_request(): void
+    {
+        $slot = DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->first();
+        $this->putJson(self::IMAGE_CONNECTION, [
+            'credential_id' => 1, 'model' => 'gpt-image-2.5-flare',
+            'expected_model' => $slot->model ?? 'gpt-image-2.5-flare',
+            'expected_credential_id' => $slot->credential_id,
+            'expected_size' => $slot->image_size,
+            'size' => '1536x864', 'ratio' => '1:1',
+        ])->assertUnprocessable()->assertJsonValidationErrors('ratio');
+        $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'editorial_image_api_key', 'image_size' => $slot->image_size]);
+        Http::assertNothingSent();
+    }
+
     public function test_member_cannot_manage_or_read_editorial_image_presets(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]));

@@ -52,11 +52,12 @@ final class TrendReports
             'slug' => $row->slug, 'title' => $row->title, 'summary' => $row->summary, 'category' => $row->category,
             'classification' => $row->ai_generated ? 'AI Analysis' : (($verified || ! empty($meta['sources'])) ? 'Industry Source' : 'Editorial report'),
             'date' => Carbon::parse($row->published_at)->format('j M Y'), 'readMinutes' => $meta['readMinutes'] ?? 1,
-            'thumbnail' => $meta['thumbnail'] ?? '/images/trends/ai-adoption.webp', 'attribution' => $meta['attribution'] ?? '',
+            'thumbnail' => $row->ai_generated && empty($meta['sample']) ? TrendCover::url($row->slug, $meta['thumbnail'] ?? $meta['hero'] ?? null) : ($meta['thumbnail'] ?? TrendCover::LEGACY_PLACEHOLDER), 'attribution' => $meta['attribution'] ?? '',
             'sources' => $verified ?: ($meta['sources'] ?? []), 'sample' => (bool) ($meta['sample'] ?? false),
         ];
         if ($detail) {
             $result += array_intersect_key($meta, array_flip(['articleTitle', 'articleLead', 'articleCategoryLabel', 'hero', 'intro', 'listingDate']));
+            if ($row->ai_generated && empty($meta['sample'])) $result['hero'] = TrendCover::url($row->slug, $meta['hero'] ?? $meta['thumbnail'] ?? null);
             $result['intro'] ??= '';
             $result['readMinutes'] = $meta['readMinutes'] ?? self::readingMinutes($row->body_markdown);
             $result['sections'] = json_decode($row->sections ?? '[]', true) ?: [];

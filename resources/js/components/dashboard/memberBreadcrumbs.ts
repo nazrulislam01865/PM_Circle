@@ -3,7 +3,7 @@ export type MemberCrumb = { label: string; href?: string };
 export type BreadcrumbFallback = { title: string; currentLabel?: string; parents?: readonly MemberCrumb[] };
 const home: MemberCrumb = { label: 'Home', href: '/dashboard' };
 const learn: MemberCrumb = { label: 'Learn & Practice', href: '/learning' };
-const exams: MemberCrumb = { label: 'Exam Simulator' }; // Sidebar group, not a navigable member page.
+const exams: MemberCrumb = { label: 'Exam Simulator', href: '/simulators' }; // Registered simulator catalog.
 const profile: MemberCrumb = { label: 'My profile', href: '/settings/profile' };
 const account: MemberCrumb = { label: 'Account' };
 const career: MemberCrumb = { label: 'Profile & career' };
@@ -99,7 +99,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
         if (path.startsWith('/help-center/requests/')) return trail(help, {label:'My support requests',href:'/help-center/requests'}, current('Support request'));
         return trail(help, current(path.endsWith('/guides') ? 'Guides' : 'Contact support'));
     }
-    if (within('/pm-trends')) return path === '/pm-trends' ? trail(current('Trends')) : trail({label:'Trends',href:'/pm-trends'}, current(fallback?.currentLabel ?? 'Report'));
+    if (within('/pm-trends')) return path === '/pm-trends' ? trail(career, current('Career Trends')) : trail(career, {label:'Career Trends',href:'/pm-trends'}, current(fallback?.currentLabel ?? 'Report'));
     const publicLabels: Record<string, string> = {'/about':'About Us','/terms':'Terms and Conditions','/privacy':'Privacy Policy','/refund-policy':'Refund Policy','/contact':'Contact Us','/discover-pm':'Discover project management'};
     if (path === '/terms' || path === '/privacy') return trail(current(text(field(field(props.legalPage, 'content'), 'title'), publicLabels[path])));
     if (publicLabels[path]) return trail(current(publicLabels[path]));

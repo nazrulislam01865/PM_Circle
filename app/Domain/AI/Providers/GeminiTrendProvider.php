@@ -17,8 +17,8 @@ final class GeminiTrendProvider implements AiProvider
         if (! $useExternalModeration) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
         return app(ProviderSafety::class)->run($context,
             fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
-            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
-                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null), true));
+            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' '.ProviderSafety::TREND_INSTRUCTIONS.' Stage: '.$stage,
+                ProviderSafety::trendScreeningInput($text, $stage), ProviderSafety::SCHEMA, \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null), true));
     }
 
     private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array

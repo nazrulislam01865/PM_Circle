@@ -5,6 +5,7 @@ import { LockKeyhole, Users } from 'lucide-react';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
 import { useState } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { CommentThreadHeading } from '@/components/community/CommentThreadEntry';
 import { CommunityComment, type CommunityCommentData } from '@/components/community/CommunityComment';
 import { CommentComposer, type SavedComment } from '@/components/community/CommentComposer';
 import { postAuthorHref, postAuthorUnavailable } from '@/components/community/PostAuthorLinks';
@@ -39,7 +40,7 @@ export default function PostShow({ post, comments, viewerReaction, viewerSaved, 
                     mode="detail" isGuest={!canInteract} onJoin={setJoinAction}
                     onRemoved={() => router.visit('/community')}
                     onUpdated={updated => updated.status && updated.status !== 'published' ? router.visit('/community?tab=private') : router.reload({ only: ['post'] })}/>
-                <section className="pm-post-comments-panel" id="post-comments"><div className="pm-post-comments-heading"><h2>Comments ({commentCount})</h2></div>
+                <section className="pm-post-comments-panel" id="post-comments"><CommentThreadHeading count={commentCount}/>
                     <CommentComposer postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
                         canInteract={canInteract} onJoin={setJoinAction} onCreated={addComment}/>
                     {!canInteract && <div className="pm-post-composer-footer"><span><LockKeyhole size={14}/>Log in or join to comment and reply.</span><div><Link href="/login" className="pm-button pm-button-outline pm-button-sm">Log in</Link><Link href="/register" className="pm-button pm-button-sm">Join free</Link></div></div>}

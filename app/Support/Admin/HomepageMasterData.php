@@ -40,7 +40,7 @@ final class HomepageMasterData
     /** Signup choices share the existing admin master-data editor, not the homepage editor. */
     public static function editableDropdownGroups(): array
     {
-        return self::CAREER_TREND_GROUPS + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS;
+        return self::CAREER_TREND_GROUPS + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
     }
 
     // Icons are implemented in the existing frontend and require a code release to add a new kind.
@@ -59,7 +59,7 @@ final class HomepageMasterData
         return collect($groups)->map(fn (string $label, string $value) => [
             'value' => $value,
             'label' => $label,
-            'can_add' => ! in_array($value, ['course_access', 'course_question_kind', 'course_question_difficulty', 'course_resource_kind', 'interview_mode', 'daily_challenge_frequency', 'daily_challenge_weekday'], true),
+            'can_add' => ! isset(PmpClassificationMasterData::GROUPS[$value]) && ! in_array($value, ['course_access', 'course_question_kind', 'course_question_difficulty', 'course_resource_kind', 'interview_mode', 'daily_challenge_frequency', 'daily_challenge_weekday'], true),
             'is_icon' => false,
         ])->values()->all();
     }
@@ -87,6 +87,12 @@ final class HomepageMasterData
 
     public static function isAllowedNewValue(string $category, string $value): bool
     {
+        if (isset(PmpClassificationMasterData::GROUPS[$category])) {
+            return in_array($value, PmpClassificationMasterData::supported($category), true);
+        }
+        if ($category === QuestionTypeMasterData::CATEGORY) {
+            return in_array($value, QuestionTypeMasterData::supported('course'), true);
+        }
         if ($category === self::EDITORIAL_IMAGE_RATIO) {
             return EditorialImageRatio::normalize($value) === $value;
         }

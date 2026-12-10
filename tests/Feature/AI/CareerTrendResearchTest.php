@@ -46,12 +46,15 @@ final class CareerTrendResearchTest extends TestCase
         $member = User::factory()->create(['is_admin'=>false]);
         $admin = User::factory()->create(['is_admin'=>true]);
         $url = '/admin/ai/career-trends/drafts';
-        $body = ['slot_key'=>'trend:research-test','brief'=>'Agile project roles'];
+        $body = ['slot_key'=>'trend:research-test', 'brief'=>'Legacy override must not be used', 'automatic'=>false, 'source_ids'=>[999999]];
         $this->actingAs($member)->postJson($url,$body)->assertForbidden();
         $receipt = $this->actingAs($admin)->postJson($url,$body)->assertStatus(202)->assertJsonPath('status','research_queued')->json();
         $this->postJson($url,$body)->assertStatus(202)->assertJsonPath('draft_id',$receipt['draft_id']);
         $this->assertDatabaseCount('trend_sources',0);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$receipt['draft_id'],'request_id'=>null]);
+        $context = json_decode(\Illuminate\Support\Facades\Crypt::decryptString(DB::table('ai_editorial_drafts')->where('id',$receipt['draft_id'])->value('trend_research_context')),true);
+        $this->assertNull($context['brief']);
+        $this->assertTrue($context['settings']['automatic_research']);
         Http::assertNothingSent();
     }
 
@@ -74,7 +77,7 @@ final class CareerTrendResearchTest extends TestCase
         $ids = app(CareerTrendResearch::class)->discover($settings,null,$draft);
         $this->assertCount(2,$ids);
         $this->assertDatabaseCount('trend_sources',2);
-        Http::assertSent(fn($request)=>$request->hasHeader('Authorization','Bearer test-configured-ai-key') && $request['model']==='gpt-4.1-mini' && $request['tools'][0]['type']==='web_search');
+        Http::assertSent(fn($request)=>$request->hasHeader('Authorization','Bearer test-configured-ai-key') && $request['model']==='gpt-4.1-mini' && $request['tools'][0]['type']==='web_search' && $request['text']['format']['strict']===true && $request['text']['format']['type']==='json_schema');
         $this->assertDatabaseHas('ai_requests',['feature_code'=>'trend_draft','subject_type'=>'trend_web_research','subject_id'=>$draft,'status'=>'completed','cost_usd'=>'0.010300000']);
         $this->assertDatabaseHas('trend_sources',['canonical_url'=>'https://pmi.org/a','rights_status'=>'research','verified_by'=>null,'published_at'=>null]);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$draft,'trend_search_calls'=>1]);
@@ -154,6 +157,50 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertSame(1,$stats['eligible']);
         $this->assertDatabaseHas('ai_requests',['subject_id'=>$draft,'subject_type'=>'trend_web_research','status'=>'completed']);
     }
+    public function test_explicit_schema_incompatibility_retries_with_json_mode_and_same_model(): void
+    {
+        $settings = $this->configure(['minimum_sources'=>'2','research_retry'=>true,'research_attempts'=>'3']);
+        Queue::fake();
+        $id = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit('trend:format-fallback',null)['draft_id'];
+        $urls = ['https://pmi.org/a','https://ilo.org/b'];
+        $row = ['page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>'Project management employment research.'];
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>Http::sequence()
+            ->push(['error'=>['param'=>'text.format.type','code'=>'unsupported_value','message'=>'json_schema is not supported']],400)
+            ->push(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>array_map(fn ($url)=>['url'=>$url],$urls)]],
+                ['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode(['sources'=>array_map(fn ($url)=>$row+['url'=>$url],$urls)])]]],
+            ]])]);
+        $job = new ResearchCareerTrend($id);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'research_queued','trend_research_error'=>'TREND_SEARCH_SCHEMA_UNSUPPORTED']);
+        $this->travel(11)->seconds();
+        Queue::assertPushed(ResearchCareerTrend::class);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'queued']);
+        $this->assertDatabaseCount('trend_sources',2);
+        Http::assertSentCount(2);
+        Http::assertSent(fn($request)=>$request['model']==='gpt-4.1-mini' && $request['text']['format']['type']==='json_object');
+    }
+
+    public function test_research_refusal_does_not_auto_retry_or_create_report(): void
+    {
+        $this->configure(['research_retry'=>true,'research_attempts'=>'3']);
+        Queue::fake();
+        $id = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit('trend:research-refused',null)['draft_id'];
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>Http::response([
+            'status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>[['url'=>'https://pmi.org/a']]]],
+                ['type'=>'message','content'=>[['type'=>'refusal','refusal'=>'declined']]],
+            ],
+        ])]);
+        (new ResearchCareerTrend($id))->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'failed','trend_research_error'=>'TREND_SEARCH_CONTENT_REJECTED','request_id'=>null]);
+        $this->assertDatabaseCount('trend_sources',0);
+        Http::assertSentCount(1);
+    }
+
     public function test_report_truncation_retries_without_research_then_allows_approval_and_release(): void
     {
         $this->configure(['minimum_sources'=>'2','quality_enabled'=>false,'research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
@@ -189,7 +236,8 @@ final class CareerTrendResearchTest extends TestCase
         app(\App\Domain\AI\Services\AiExecutionService::class)->execute($first->id);
         $this->assertDatabaseHas('ai_requests',['id'=>$first->id,'status'=>'failed','error_code'=>'OUTPUT_TRUNCATED']);
         $this->assertSame('generation',json_decode(DB::table('ai_requests')->where('id',$first->id)->value('generation_diagnostics'),true)['stage']);
-        $this->travel(6)->minutes();
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'queued']);
+        $this->travel(11)->seconds();
         $queue->retryRejectedOutput();
         $retry = DB::table('ai_editorial_drafts')->find($id);
         $this->assertNotEquals($first->id,$retry->request_id);
@@ -207,4 +255,142 @@ final class CareerTrendResearchTest extends TestCase
         $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
     }
+
+    public function test_duplicate_output_is_retained_and_cannot_release_until_corrected(): void
+    {
+        $this->configure(['minimum_sources'=>'2','quality_enabled'=>false,'research_retry'=>false,'research_attempts'=>'3','cover_enabled'=>false]);
+        config(['pm-ai.trend_generation_output_tokens'=>4096,'pm-ai.trend_generation_retry_output_tokens'=>8192]);
+        Queue::fake();
+        DB::table('ai_features')->where('code','trend_draft')->update(['max_output_tokens'=>1200]);
+        $urls = ['https://pmi.org/a','https://ilo.org/b'];
+        $sources = array_map(fn ($url) => ['url'=>$url,'page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>'Project teams benefit from communication and planning skills.'], $urls);
+        $report = ['title'=>'Communication and planning skills for project managers','summary'=>'Two sources discuss communication and planning skills.','body_markdown'=>'## Skills to watch\nFocus on communication and planning.','source_urls'=>$urls];
+        $searchCalls = 0;
+        $generationCalls = 0;
+        $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$searchCalls,&$generationCalls,$sources,$urls,$report,$response) {
+            if (isset($request['tools'])) {
+                ++$searchCalls;
+                return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                    ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>array_map(fn ($url)=>['url'=>$url],$urls)]],
+                    ['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode(['sources'=>$sources])]]],
+                ]]);
+            }
+            if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
+            ++$generationCalls;
+            return $response($report);
+        }]);
+        $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
+        $id = $queue->admit('trend:duplicate-review',null)['draft_id'];
+        (new ResearchCareerTrend($id))->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $admin = User::factory()->create(['is_admin'=>true]);
+        DB::table('trend_articles')->insert([
+            'slug'=>'existing-trend', 'title'=>$report['title'], 'summary'=>'An earlier report.',
+            'body_markdown'=>'Earlier report', 'status'=>'published', 'approved_by'=>$admin->id,
+            'published_at'=>now(), 'created_at'=>now(), 'updated_at'=>now(),
+        ]);
+        $draft = DB::table('ai_editorial_drafts')->find($id);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($draft->request_id);
+        $this->assertDatabaseHas('ai_requests',['id'=>$draft->request_id,'status'=>'completed','error_code'=>'TREND_REPEATED_CONTENT']);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
+        $this->assertSame(1,$searchCalls);
+        $this->assertSame(1,$generationCalls);
+        $url = '/admin/ai/editorial/'.$id;
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('content.title',$report['title'])->assertJsonPath('error_code','TREND_REPEATED_CONTENT')->assertJsonPath('duplicate_fields', ['title']);
+        $this->postJson($url.'/approve',['reason'=>'Reviewed evidence'])->assertStatus(422)->assertJsonPath('code','TREND_REPEATED_CONTENT')->assertJsonPath('duplicate_fields', ['title']);
+        // A retry of the same draft adopts newly saved title guidance without redoing successful research.
+        $newGuidance = 'Lead with a verified planning or communication finding.';
+        $settings = array_replace(app(CareerTrendSettings::class)->get(), ['template_title' => $newGuidance]);
+        DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode($settings)]);
+        $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/retry')->assertStatus(202);
+        $retry = DB::table('ai_editorial_drafts')->find($id);
+        $this->assertNotEquals($draft->request_id, $retry->request_id);
+        $request = DB::table('ai_requests')->find($retry->request_id);
+        $input = json_decode(\Illuminate\Support\Facades\Crypt::decryptString($request->payload_encrypted), true)['context']['context'];
+        $this->assertSame($newGuidance, $input['report_settings']['template_title']);
+        $this->assertSame('English', $input['report_settings']['language']);
+        $this->assertArrayNotHasKey('title_pattern', $input['report_settings']);
+        $this->assertSame(['title'], $input['previous_duplicate_fields']);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($retry->request_id);
+        $this->assertSame(1,$searchCalls);
+        $this->assertSame(2,$generationCalls);
+        $report['title'] = 'Practical planning habits for delivery teams';
+        $this->patchJson($url,['content'=>$report,'reason'=>'Revised repeated headline'])->assertSuccessful();
+        $this->getJson($url)->assertOk()->assertJsonPath('duplicate_fields', [])->assertJsonPath('error_code', null);
+        $this->postJson($url.'/approve',['reason'=>'Reviewed revised report'])->assertSuccessful();
+        $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
+    }
+
+    public function test_low_quality_candidate_automatically_enriches_evidence_and_passes_on_same_draft(): void
+    {
+        $this->configure(['minimum_sources'=>'2','max_sources'=>'4','quality_enabled'=>true,'quality_minimum'=>'80','research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
+        Queue::fake();
+        $urls = ['https://pmi.org/a','https://ilo.org/b','https://pmi.org/c','https://ilo.org/d'];
+        $row = ['page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>'Recent evidence on project management career skills.'];
+        $report = ['title'=>'Planning skills for project delivery teams','summary'=>'Recent evidence discusses practical planning and communication skills.','body_markdown'=>'## Recommended actions\nBuild practical planning skills.','source_urls'=>array_slice($urls,0,2)];
+        $searches = 0; $writes = 0;
+        $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$searches,&$writes,$urls,$row,$report,$response) {
+            if (isset($request['tools'])) {
+                $found = array_slice($urls,$searches++ === 0 ? 0 : 2,2);
+                return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                    ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>array_map(fn ($url)=>['url'=>$url],$found)]],
+                    ['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode(['sources'=>array_map(fn ($url)=>$row+['url'=>$url],$found)])]]],
+                ]]);
+            }
+            if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
+            ++$writes;
+            $points = $writes === 1 ? 15 : 17;
+            return $response(array_replace($report,['source_urls'=>$writes===1?array_slice($urls,0,2):$urls,'quality'=>['accuracy'=>$points,'credibility'=>$points,'relevance'=>$points,'originality'=>$points,'usefulness'=>$points,'notes'=>'Scope and evidence checked.']]));
+        }]);
+        $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
+        $id = $queue->admit('trend:quality-correction',null)['draft_id'];
+        $job = new ResearchCareerTrend($id);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $first = DB::table('ai_editorial_drafts')->find($id);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($first->request_id);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'queued']);
+        $this->assertDatabaseHas('ai_requests',['id'=>$first->request_id,'status'=>'completed','error_code'=>'TREND_QUALITY_BELOW_MINIMUM']);
+        $this->assertNotNull(DB::table('ai_editorial_drafts')->where('id',$id)->value('payload_encrypted'));
+        Queue::assertPushed(\App\Domain\Careers\Jobs\CorrectCareerTrend::class);
+        $this->assertTrue($queue->correct($id,(int)$first->request_id));
+        $this->assertFalse($queue->correct($id,(int)$first->request_id));
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'research_queued']);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $second = DB::table('ai_editorial_drafts')->find($id);
+        $this->assertCount(4,json_decode($second->source_refs_json,true));
+        $input = json_decode(\Illuminate\Support\Facades\Crypt::decryptString(DB::table('ai_requests')->where('id',$second->request_id)->value('payload_encrypted')),true);
+        $this->assertEquals(75,$input['context']['context']['previous_quality_feedback']['score']);
+        $this->assertSame($report['title'],$input['context']['context']['previous_report_candidate']['title']);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($second->request_id);
+        $done = DB::table('ai_editorial_drafts')->find($id);
+        $this->assertSame('pending_review',$done->status);
+        $this->assertEquals(85,json_decode($done->trend_quality,true)['score']);
+        $this->assertSame(2,$searches);
+        $this->assertSame(2,$writes);
+        $this->assertDatabaseCount('ai_editorial_drafts',1);
+        $this->assertDatabaseCount('trend_articles',0);
+    }
+
+    public function test_private_low_quality_report_cannot_be_approved_or_clear_hold_by_editing(): void
+    {
+        $this->configure(['quality_enabled'=>true,'quality_minimum'=>'80','cover_enabled'=>false]);
+        $admin = User::factory()->create(['is_admin'=>true]);
+        $urls = ['https://pmi.org/a','https://ilo.org/b'];
+        $ids = [];
+        foreach ($urls as $url) $ids[] = DB::table('trend_sources')->insertGetId(['canonical_url'=>$url,'publisher'=>parse_url($url,PHP_URL_HOST),'published_at'=>now(),'content_hash'=>hash('sha256',$url),'rights_status'=>'verified','verified_by'=>$admin->id,'excerpt_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString('Career evidence'),'created_at'=>now(),'updated_at'=>now()]);
+        $content = ['title'=>'Career evidence','summary'=>'Two sources provide a limited signal.','body_markdown'=>'## Actions\nBuild relevant skills.','source_urls'=>$urls];
+        $id = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'trend_draft','slot_key'=>'trend:quality-hold','status'=>'pending_review','source_refs_json'=>json_encode($ids),'payload_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString(json_encode($content)),'trend_quality'=>json_encode(['score'=>75,'minimum'=>80]),'created_at'=>now(),'updated_at'=>now()]);
+        $url = '/admin/ai/editorial/'.$id;
+        $this->actingAs($admin)->postJson($url.'/approve',['reason'=>'Reviewed evidence'])->assertStatus(422)->assertJsonPath('code','TREND_QUALITY_BELOW_MINIMUM');
+        $content['summary'] = 'Revised summary, still limited evidence.';
+        $this->patchJson($url,['content'=>$content,'reason'=>'Revised report summary'])->assertSuccessful();
+        $this->assertEquals(75,json_decode(DB::table('ai_editorial_drafts')->where('id',$id)->value('trend_quality'),true)['score']);
+        $this->postJson($url.'/approve',['reason'=>'Reviewed revised report'])->assertStatus(422)->assertJsonPath('code','TREND_QUALITY_BELOW_MINIMUM');
+        $this->assertDatabaseCount('trend_articles',0);
+    }
+
 }

@@ -18,9 +18,11 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** A bounded exam workflow: questions are retrieved in one query, scoring stays server-side. */
+/** Bounded question batches; scoring stays server-side. */
 final class PmpExamController extends Controller
 {
+    private const QUESTION_BATCH_SIZE = 20;
+
     public function entry(Request $request, CurrentMemberPlan $plans): RedirectResponse
     {
         // Resolve access only on navigation, not on every shared header render.
@@ -292,9 +294,35 @@ final class PmpExamController extends Controller
                 'serverNow' => now()->toIso8601String(),
                 'total' => $record->total_questions,
                 'durationSeconds' => (int) round(Carbon::parse($record->started_at)->diffInSeconds(Carbon::parse($record->expires_at), true))],
-            'questions' => $this->questions($record, false),
+            'questionIds' => $this->questionIds($record),
+            'questionBatchSize' => self::QUESTION_BATCH_SIZE,
+            'questions' => $this->questions($record, false, 0),
             'responses' => $this->responses($record->id),
         ]);
+    }
+
+    /** Fetch only the requested block from the immutable attempt order. */
+    public function questionBatch(Request $request, int $attempt, CurrentMemberPlan $plans): JsonResponse
+    {
+        $this->authorizeMember($request, $plans);
+        $record = $this->ownedAttempt($attempt, $request->user()->id);
+        $data = $request->validate([
+            'start' => ['required', 'integer', 'min:0'],
+            'mode' => ['required', Rule::in(['take', 'review'])],
+        ]);
+        $review = $data['mode'] === 'review';
+        if ($review) {
+            abort_unless($record->status === 'completed', 403, 'Finish your exam before reviewing answers.');
+        } else {
+            abort_unless($record->status === 'in_progress' && Carbon::parse($record->expires_at)->isFuture(), 409, 'This attempt has ended.');
+        }
+        $start = (int) $data['start'];
+        abort_if($start % self::QUESTION_BATCH_SIZE !== 0 || $start >= count($this->questionIds($record)), 422, 'Invalid question batch.');
+
+        return response()->json([
+            'start' => $start,
+            'questions' => $this->questions($record, $review, $start),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function answer(Request $request, int $attempt, CurrentMemberPlan $plans): JsonResponse
@@ -372,7 +400,8 @@ final class PmpExamController extends Controller
         return Inertia::render('exam/Review', [
             'shell' => $overview->shell($request->user()),
             'attempt' => ['id' => $record->id, 'total' => $record->total_questions, 'correct' => $record->correct_count],
-            'questions' => $this->questions($record, true),
+            'questionIndex' => $this->reviewIndex($record),
+            'questionBatchSize' => self::QUESTION_BATCH_SIZE,
             'responses' => $this->responses($record->id),
         ]);
     }
@@ -447,15 +476,19 @@ final class PmpExamController extends Controller
         return array_map('intval', json_decode($record->question_ids, true, 512, JSON_THROW_ON_ERROR));
     }
 
-    private function questions(object $record, bool $includeAnswers): array
+    private function questions(object $record, bool $includeAnswers, int $start): array
     {
-        $ids = $this->questionIds($record);
-        $records = DB::table('pmp_exam_questions')->whereIn('id', $ids)->get()->keyBy('id');
+        $ids = array_slice($this->questionIds($record), $start, self::QUESTION_BATCH_SIZE);
+        $columns = ['id', 'domain', 'difficulty', 'prompt', 'options'];
+        if ($includeAnswers) {
+            $columns = [...$columns, 'code', 'correct_option', 'explanation', 'other_options', 'takeaway', 'concepts', 'references', 'approach', 'industry'];
+        }
+        $records = DB::table('pmp_exam_questions')->whereIn('id', $ids)->get($columns)->keyBy('id');
         return collect($ids)->map(function ($id) use ($records, $includeAnswers) {
             $row = $records->get($id);
             abort_unless($row, 409, 'A question from this attempt is unavailable.');
             $question = [
-                'id' => $row->id, 'domain' => $row->domain, 'difficulty' => $row->difficulty,
+                'id' => (int) $row->id, 'domain' => $row->domain, 'difficulty' => $row->difficulty,
                 'prompt' => $row->prompt, 'options' => json_decode($row->options, true, 512, JSON_THROW_ON_ERROR),
             ];
             return $includeAnswers ? [...$question, 'code' => $row->code, 'correct' => $row->correct_option,
@@ -464,6 +497,25 @@ final class PmpExamController extends Controller
                 'references' => $row->references, 'approach' => $row->approach,
                 'industry' => $row->industry] : $question;
         })->all();
+    }
+
+    /** Review filter metadata only: never transfer all question bodies or answer keys. */
+    private function reviewIndex(object $record): array
+    {
+        $ids = $this->questionIds($record);
+        $rows = DB::table('pmp_exam_questions as q')
+            ->leftJoin('pmp_exam_attempt_answers as a', function ($join) use ($record) {
+                $join->on('a.question_id', '=', 'q.id')->where('a.attempt_id', '=', $record->id);
+            })
+            ->whereIn('q.id', $ids)
+            ->selectRaw('q.id, CASE WHEN a.choice IS NOT NULL AND a.choice <> q.correct_option THEN 1 ELSE 0 END AS missed')
+            ->get()->keyBy('id');
+
+        return array_map(static function ($id) use ($rows): array {
+            $row = $rows->get($id);
+            abort_unless($row, 409, 'A question from this attempt is unavailable.');
+            return ['id' => $id, 'missed' => (bool) $row->missed];
+        }, $ids);
     }
 
     private function thresholds(object $record): array

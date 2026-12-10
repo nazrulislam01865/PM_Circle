@@ -8,9 +8,11 @@ use App\Http\Requests\Admin\UpdateMasterDataOptionRequest;
 use App\Models\MasterDataOption;
 use App\Support\Admin\HomepageMasterData;
 use App\Support\Admin\InterviewMasterData;
+use App\Support\Admin\QuestionTypeMasterData;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,6 +36,7 @@ final class MasterDataController extends Controller
     {
         $groups = $navigation ? HomepageMasterData::NAVIGATION_GROUPS : HomepageMasterData::editableDropdownGroups();
         $selected = request()->query('category');
+        if (! $navigation && $selected === 'pmp_question_type') $selected = QuestionTypeMasterData::CATEGORY;
         if (! is_string($selected) || ! array_key_exists($selected, $groups)) {
             $selected = array_key_first($groups);
         }
@@ -42,6 +45,7 @@ final class MasterDataController extends Controller
             'categories' => HomepageMasterData::categories($navigation),
             'selectedCategory' => $selected,
             'navigation' => $navigation,
+            'supportedQuestionTypes' => ! $navigation && $selected === QuestionTypeMasterData::CATEGORY ? collect(QuestionTypeMasterData::definitions())->map(fn (string $label, string $value) => ['value' => $value, 'label' => $label])->values()->all() : [],
             'options' => HomepageMasterData::options(includeInactive: true, categories: array_keys($groups)),
         ]);
     }
@@ -86,4 +90,13 @@ final class MasterDataController extends Controller
         return to_route($request->routeIs('admin.navigation.update') ? 'admin.navigation.index' : 'admin.master-data.index', ['category' => $masterDataOption->category])->with('status', 'Value updated.');
     }
 
+    public function destroy(Request $request, MasterDataOption $masterDataOption): RedirectResponse
+    {
+        abort_unless($request->user()?->is_admin === true, 403);
+        abort_unless($masterDataOption->category === QuestionTypeMasterData::CATEGORY, 404);
+        // Remove only the authoring catalog entry; question records retain their stable scoring code.
+        $masterDataOption->delete();
+
+        return to_route('admin.master-data.index', ['category' => QuestionTypeMasterData::CATEGORY])->with('status', 'Question type removed from Master Data. Existing questions are unchanged.');
+    }
 }

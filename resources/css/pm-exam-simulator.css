@@ -7,11 +7,6 @@
 .pm-exam h3 { font-size:var(--type-h4); line-height:var(--type-line-h4); font-weight:var(--type-weight-bold); }
 .pm-exam :is(button,input,select) { font-family:var(--font); }
 .pm-exam-action { max-width:100%; white-space:normal; }
-/* Use the existing public course breadcrumb styles across exam pages. */
-.pm-exam-breadcrumb a { text-decoration:none; }
-.pm-exam-crumb { display:inline-flex; align-items:center; gap:var(--space-2); min-width:0; }
-.pm-exam-crumb>svg { flex:none; color:var(--border); }
-.pm-exam-crumb [aria-current="page"] { color:var(--text); overflow-wrap:anywhere; }
 .pm-exam-panel { background:var(--surface); border:1px solid var(--divider); border-radius:var(--card-radius); box-shadow:0 1px 3px var(--pm-color-fx-324); min-width:0; }
 .pm-exam-intro { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0, .85fr); align-items:center; gap:var(--space-6); margin:0 0 var(--space-6); }
 .pm-exam-intro-main { min-width:0; }
@@ -242,10 +237,6 @@
 
 /* Exam result report — prototype layout. Scoped so existing exam and member UI stay intact. */
 .pm-exam-report { color:var(--text); font-family:var(--font); font-size:var(--text-body); }
-.pm-exam-report-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin:0 0 var(--s4); color:var(--muted); font-size:var(--type-caption); }
-.pm-exam-report-breadcrumb a { color:var(--muted); text-decoration:none; }
-.pm-exam-report-breadcrumb a:hover { color:var(--primary); }
-.pm-exam-report-breadcrumb [aria-current="page"] { color:var(--text); font-weight:var(--type-weight-bold); }
 .pm-exam-report-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-4); margin-bottom:var(--s4); }
 .pm-exam-report-heading h1 { margin:0 0 var(--s1); font-size:var(--type-h2-mobile); line-height:var(--type-line-h1); letter-spacing: var(--pm-tracking-neg-p5px); }
 .pm-exam-report-heading p { margin:0; font-size:var(--pm-guide-text-lead); color:var(--muted); line-height:var(--line-body); }
@@ -291,7 +282,6 @@
 .pm-exam-report-actions .pm-exam-report-action { min-height:var(--control-height); padding:var(--s2) var(--pm-guide-button-pad-inline); font:var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); border-radius:var(--radius-control); white-space:normal; }
 .pm-exam .pm-exam-report-home { display:inline-flex; align-items:center; min-height:var(--control-height); padding:var(--s2); color:var(--blue); font-size:var(--text-ui); text-decoration:underline; }
 .pm-exam-report-home:hover { color:var(--primary-hover); }
-.pm-exam .pm-exam-report-footnote { margin:var(--s3) 0 0; font-size:var(--text-ui); color:var(--muted); }
 @media (max-width: 56.25rem) {
     .pm-exam-report-summary { grid-template-columns: repeat(4,minmax(0,1fr)); }
     .pm-exam-report-summary h2 { grid-column: 1/-1; }
@@ -329,7 +319,6 @@
     color: var(--ink);
     font-family: var(--font-ui);
 }
-.pm-exam-result-page .pm-exam-report-breadcrumb { margin-bottom: var(--s4); }
 .pm-exam-result-page .pm-exam-report-heading { margin-bottom: var(--s4); }
 .pm-exam-result-page .pm-exam-report-heading h1 {
     font-size: var(--pm-member-workspace-title);
@@ -411,3 +400,8 @@
 .pm-pmp-sample-exam-summary > .pm-exam-action { margin-bottom: var(--s2); }
 .pm-pmp-public-sample-confirm { width: min(92vw, 30rem); }
 .pm-pmp-public-sample-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
+
+/* Inline question batch loading: keep the existing exam rail and navigation in place. */
+.pm-exam-question-loading { min-height: 16rem; }
+.pm-exam-question-loading > div { display: grid; gap: var(--s3); justify-items: stretch; }
+.pm-exam-question-loading [role="alert"] .btn { justify-self: start; }

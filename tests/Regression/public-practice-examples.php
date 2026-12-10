@@ -23,7 +23,7 @@ $sheets['Courses'][2]=['C1','Course','Description','Learners','Beginner','Englis
 $sheets['Modules'][2]=['M1','C1','1','Module','Summary'];
 $sheets['Lessons'][2]=['L1','M1','1','Lesson','reading','Outcome','','',''];
 $sheets['Reading'][2]=['L1','1','Heading','Reading body'];
-$choices=['course_level'=>['Beginner'],'course_question_kind'=>['question','scenario'],'course_question_difficulty'=>['Easy','Moderate','Hard']];
+$choices=['course_level'=>['Beginner'],'question_type'=>\App\Services\Learning\QuestionAnswers::TYPES,'course_question_kind'=>['question','scenario'],'course_question_difficulty'=>['Easy','Moderate','Hard']];
 $mapper=new Mapper;
 check($mapper->map($sheets,$choices)[0]['presentation']['practice_examples']===[],'no invented practice examples');
 $sheets['Practice_Examples']=[1=>['course_id','item_order','question','answer'],2=>['C1','1','Legacy','Answer']];

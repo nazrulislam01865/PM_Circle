@@ -43,7 +43,7 @@
 <main class="cv-sheet">
 <header>
     <h1>{{ ($fields['name'] ?? '') ?: 'Your name' }}</h1>
-    @if(($document['headline'] ?? '') ?: ($fields['role'] ?? ''))<div class="headline">{{ ($document['headline'] ?? '') ?: ($fields['role'] ?? '') }}</div>@endif
+    @if(($headline = (($document['headline'] ?? '') ?: ($fields['role'] ?? ''))) && trim($headline) !== trim($fields['location'] ?? ''))<div class="headline">{{ ($document['headline'] ?? '') ?: ($fields['role'] ?? '') }}</div>@endif
     @if(!empty($fields['location']))<div class="location">{{ $fields['location'] }}</div>@endif
     <div class="contacts">@foreach(array_filter([$document['phone'] ?? '', $fields['email'] ?? '', $document['portfolio'] ?? '', $document['github'] ?? '', $document['linkedin'] ?? ''], fn ($value) => trim((string) $value) !== '') as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
 </header>

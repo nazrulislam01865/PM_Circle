@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { AdminChoice } from '@/components/admin/AdminChoice';
 import { ArrowDown, ArrowUp, Check, Plus, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -13,13 +14,15 @@ export type SampleQuestionOption = {
 type Props = {
     value: number[];
     initialOptions: SampleQuestionOption[];
+    domainOptions: {value: string; label: string}[];
     disabled?: boolean;
     onChange: (ids: number[]) => void;
 };
 
 /** Admin-only bounded search; selected IDs stay ordered independently of the result pages. */
-export function PmpSampleQuestionSelect({ value, initialOptions, disabled = false, onChange }: Props) {
+export function PmpSampleQuestionSelect({ value, initialOptions, domainOptions, disabled = false, onChange }: Props) {
     const [open, setOpen] = useState(false);
+    const [dialogContent, setDialogContent] = useState<HTMLDivElement | null>(null);
     const [search, setSearch] = useState('');
     const [domain, setDomain] = useState('');
     const [options, setOptions] = useState<SampleQuestionOption[]>([]);
@@ -97,7 +100,7 @@ export function PmpSampleQuestionSelect({ value, initialOptions, disabled = fals
                 </Dialog.Trigger>
                 <Dialog.Portal>
                     <Dialog.Overlay className="pm-pmp-sample-overlay"/>
-                    <Dialog.Content className="pm-pmp-sample-dialog" aria-describedby="pm-pmp-sample-dialog-description"
+                    <Dialog.Content ref={setDialogContent} className="pm-pmp-sample-dialog" aria-describedby="pm-pmp-sample-dialog-description"
                         onOpenAutoFocus={event => { event.preventDefault(); searchRef.current?.focus(); }}>
                         <header className="pm-pmp-sample-dialog-heading">
                             <div><Dialog.Title>Select sample exam questions</Dialog.Title>
@@ -109,10 +112,9 @@ export function PmpSampleQuestionSelect({ value, initialOptions, disabled = fals
                                 <input ref={searchRef} type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}
                                     placeholder="Search code, ID, or keyword" aria-label="Search active exam questions"/>
                             </label>
-                            <select value={domain} onChange={event => setDomain(event.target.value)} aria-label="Filter questions by domain">
-                                <option value="">All domains</option><option value="People">People</option>
-                                <option value="Process">Process</option><option value="Business Environment">Business Environment</option>
-                            </select>
+                            <AdminChoice id="pmp-sample-domain" label="Domain" value={domain} placeholder="All domains" clearable
+                                options={domainOptions}
+                                onChange={setDomain} portalContainer={dialogContent}/>
                         </div>
                         <div className="pm-pmp-sample-search-meta"><span>First 20 matching active questions · Refine your search for more</span>
                             <div><strong>{value.length}/20 selected</strong>
@@ -127,7 +129,7 @@ export function PmpSampleQuestionSelect({ value, initialOptions, disabled = fals
                                 : options.map(item => <label className="pm-pmp-sample-result" key={item.id}>
                                     <input type="checkbox" checked={value.includes(item.id)} disabled={disabled || (value.length >= 20 && !value.includes(item.id))}
                                         onChange={() => addOrRemove(item)}/>
-                                    <span><strong>{item.code}</strong><small>{item.domain}</small><span className="pm-pmp-sample-prompt">{item.prompt}</span></span>
+                                    <span><strong>{item.code}</strong><small>{domainOptions.find(option => option.value === item.domain)?.label ?? item.domain}</small><span className="pm-pmp-sample-prompt">{item.prompt}</span></span>
                                 </label>)}
                         </div>
                         <footer className="pm-pmp-sample-dialog-footer"><span>Selections are saved when you click <strong>Save exam settings</strong>.</span>
@@ -140,7 +142,7 @@ export function PmpSampleQuestionSelect({ value, initialOptions, disabled = fals
         {selected.length > 0 && <ol className="pm-pmp-sample-selected" aria-label="Selected sample questions in exam order">
             {selected.map((item, index) => <li key={item.id}>
                 <span className="pm-pmp-sample-number">{index + 1}</span>
-                <div className="pm-pmp-sample-selected-detail"><strong>{item.code} <span>· {item.domain}</span></strong>
+                <div className="pm-pmp-sample-selected-detail"><strong>{item.code} <span>· {domainOptions.find(option => option.value === item.domain)?.label ?? item.domain}</span></strong>
                     <p title={item.prompt}>{item.prompt}</p>
                     {!item.is_active && <small role="alert" className="pm-pmp-sample-error">Inactive: remove this question before saving.</small>}
                 </div>

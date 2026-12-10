@@ -22,6 +22,7 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
         $choices = CourseMasterData::values($current ? [
             'course_question_kind' => $current->kind,
             'course_question_difficulty' => $current->difficulty,
+            'question_type' => $current->question_type,
         ] : []);
 
         return [
@@ -48,7 +49,7 @@ final class SaveLearningCourseQuestionRequest extends FormRequest
             'scenario_text' => ['nullable', 'string', 'max:10000'],
             'scenario_video_url' => ['nullable', 'url:https', 'max:2000'],
             'prompt' => ['required', 'string', 'max:10000'],
-            'question_type' => ['sometimes', Rule::in(\App\Services\Learning\QuestionAnswers::TYPES)],
+            'question_type' => [in_array('single_choice', $choices['question_type'] ?? [], true) ? 'sometimes' : 'required', Rule::in($choices['question_type'] ?? [])],
             'options' => ['sometimes', 'array:A,B,C,D'],
             'options.A' => ['nullable', 'string', 'max:10000'],
             'options.B' => ['nullable', 'string', 'max:10000'],

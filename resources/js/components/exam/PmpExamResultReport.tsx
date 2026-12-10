@@ -99,11 +99,11 @@ function PracticeSummary({ attempt }: { attempt: ExamResultSummary }) {
     </section>;
 }
 
-export function PmpExamResultReport({ attempt, domains, readinessThresholds, subtitle, breadcrumb, actions, notice }: {
+export function PmpExamResultReport({ attempt, domains, readinessThresholds, subtitle, actions, notice }: {
     attempt: ExamResultSummary; domains: DomainScore[]; readinessThresholds: Thresholds; subtitle: string;
-    breadcrumb?: ReactNode; actions: ReactNode; notice?: ReactNode;
+    actions: ReactNode; notice?: ReactNode;
 }) {
-    return <div className="pm-exam-report">{breadcrumb}
+    return <div className="pm-exam-report">
             <header className="pm-exam-report-heading">
                 <div><h1>Exam Result Report</h1><p>{subtitle}</p></div>
                 <span className="pm-exam-report-label">SIMULATOR REPORT</span>
@@ -117,6 +117,5 @@ export function PmpExamResultReport({ attempt, domains, readinessThresholds, sub
 
             <PracticeSummary attempt={attempt}/>
         <div className="pm-exam-report-actions">{actions}</div>{notice}
-        <p className="pm-exam-report-footnote">PMwaypoint practice results are for preparation only.</p>
     </div>;
 }

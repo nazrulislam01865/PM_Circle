@@ -1,28 +1,38 @@
 import { ChevronLeft, ChevronRight, SearchX } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ExamOptionList, ExamStatus, type ExamQuestion, type ExamResponses } from './ExamShared';
+import { ExamQuestionLoading } from './ExamQuestionLoading';
+import { useExamQuestionBatch } from './useExamQuestionBatch';
 import { PmpReviewExplanation } from './PmpReviewExplanation';
 import { matchesReviewFilter, reviewQuestionMetadata, type ReviewFilter } from './pmpReviewContent';
 type Filter = ReviewFilter;
+export type ReviewQuestionIndex = { id: number; missed: boolean };
+type RemoteReview = { attemptId: number; index: ReviewQuestionIndex[]; batchSize: number };
 const filters: { value: Filter; label: string }[] = [
     { value: 'all', label: 'All Questions' }, { value: 'missed', label: 'Missed' },
     { value: 'unanswered', label: 'Unanswered' }, { value: 'flagged', label: 'Flagged' },
 ];
 
 /** Shared question review; only the authenticated caller can supply an AI chat footer. */
-export function PmpExamReviewView({ questions, responses, total, correct, initial = 'all', showRationales = true, actions, renderQuestionFooter }: {
+export function PmpExamReviewView({ questions, responses, total, correct, initial = 'all', showRationales = true, actions, renderQuestionFooter, remote }: {
     questions: ExamQuestion[]; responses: ExamResponses; total: number; correct: number; initial?: Filter; showRationales?: boolean;
-    actions: ReactNode; renderQuestionFooter?: (question: ExamQuestion) => ReactNode;
+    actions: ReactNode; renderQuestionFooter?: (question: ExamQuestion) => ReactNode; remote?: RemoteReview;
 }) {
     const [filter, setFilter] = useState<Filter>(initial);
     const [position, setPosition] = useState(0);
-    const answered = useMemo(() => questions.filter(q => Boolean(responses[q.id]?.choice)).length, [questions, responses]);
-    const filtered = useMemo(() => questions.filter(question =>
-        matchesReviewFilter(question, responses[question.id], filter)
-    ), [questions, responses, filter]);
-    const question = filtered[position] ?? null;
+    const ids = useMemo(() => (remote?.index ?? questions).map(q => q.id), [remote?.index, questions]);
+    const answered = useMemo(() => ids.filter(id => Boolean(responses[id]?.choice)).length, [ids, responses]);
+    const filtered = useMemo(() => remote ? remote.index.filter(item => {
+        if (filter === 'missed') return item.missed;
+        if (filter === 'unanswered') return !responses[item.id]?.choice;
+        if (filter === 'flagged') return Boolean(responses[item.id]?.marked);
+        return true;
+    }) : questions.filter(question => matchesReviewFilter(question, responses[question.id], filter)), [remote, questions, responses, filter]);
+    const active = filtered[position];
+    const batch = useExamQuestionBatch(remote?.attemptId, ids, active ? ids.indexOf(active.id) : -1, remote?.batchSize ?? 20, 'review');
+    const question = remote ? batch.question : questions.find(q => q.id === active?.id);
     const selectFilter = (next: Filter) => { setFilter(next); setPosition(0); };
-    const emptyCopy = questions.length === 0
+    const emptyCopy = ids.length === 0
         ? { title: 'No questions available', description: 'There are no reviewable questions for this attempt.' }
         : {
             all: { title: 'No questions available', description: 'There are no reviewable questions for this attempt.' },
@@ -48,29 +58,29 @@ export function PmpExamReviewView({ questions, responses, total, correct, initia
                 <p className="pm-review-filter-count" aria-live="polite">{filtered.length} question{filtered.length === 1 ? ' matches' : 's match'} this filter.</p>
             </section>
         </aside>
-        {question ? <section key={question.id} className="pm-exam-panel pm-exam-review-question" aria-label="Question review">
+        {active ? <section key={active.id} className="pm-exam-panel pm-exam-review-question" aria-label="Question review">
             <header className="pm-review-question-header"><div className="pm-exam-review-prevnext">
                 <button type="button" aria-label="Previous filtered question" disabled={position === 0}
                     onClick={() => setPosition(i => i - 1)}><ChevronLeft size={17}/></button>
                 <button type="button" aria-label="Next filtered question" disabled={position === filtered.length - 1}
                     onClick={() => setPosition(i => i + 1)}><ChevronRight size={17}/></button>
             </div><strong>Question {position + 1} of {filtered.length}</strong>
-                <div className="pm-review-question-badges"><span>{question.domain}</span><span>{question.difficulty}</span>
+                {question && <div className="pm-review-question-badges"><span>{question.domain}</span><span>{question.difficulty}</span>
                     {metadata?.approach && <span>{metadata.approach}</span>}
                     {responses[question.id]?.marked && <span className="pm-review-marked">Flagged</span>}
-                </div>
+                </div>}
             </header>
-            <div className="pm-exam-review-main"><p className="pm-exam-question-prompt">{question.prompt}</p>
+            {question ? <div className="pm-exam-review-main"><p className="pm-exam-question-prompt">{question.prompt}</p>
                 <ExamOptionList question={question} chosen={responses[question.id]?.choice} readonly reveal/>
                 {!responses[question.id]?.choice && <p className="pm-exam-review-unanswered">You left this question unanswered.</p>}
                 <ReviewRationales key={question.id} question={question} initiallyOpen={showRationales}/>
                 {renderQuestionFooter?.(question)}
-            </div>
+            </div> : <ExamQuestionLoading error={batch.error} onRetry={batch.retry}/>}
         </section> : <section className="pm-exam-panel pm-exam-review-question pm-review-empty-state" aria-labelledby="pm-review-empty-title">
             <div className="pm-review-empty-icon" aria-hidden="true"><SearchX size={24}/></div>
             <h2 id="pm-review-empty-title">{emptyCopy.title}</h2>
             <p>{emptyCopy.description}</p>
-            {questions.length > 0 && filter !== 'all' && <button type="button" className="btn small" onClick={() => selectFilter('all')}>View all questions</button>}
+            {ids.length > 0 && filter !== 'all' && <button type="button" className="btn small" onClick={() => selectFilter('all')}>View all questions</button>}
         </section>}
         </div>
     </>;

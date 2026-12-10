@@ -14,12 +14,7 @@ export default function Result({ shell, attempt, domains, readinessThresholds }:
     const { startExam, starting, startError } = useExamStart();
     return <ExamPage shell={shell} className="pm-exam-result-page">
         <Head title="Exam Result Report"/>
-        <PmpExamResultReport attempt={attempt} domains={domains} readinessThresholds={readinessThresholds} subtitle={`PMP® Practice Exam · Attempt ${String(attempt.id).padStart(2, '0')}`}
-            breadcrumb={<nav className="pm-exam-report-breadcrumb" aria-label="Breadcrumb">
-                <Link href="/dashboard/learning">Learn &amp; Practice</Link><span aria-hidden="true">/</span>
-                <Link href={examBase}>PMP® Exam Simulator</Link><span aria-hidden="true">/</span>
-                <span aria-current="page">Exam Result</span>
-            </nav>}
+        <PmpExamResultReport attempt={attempt} domains={domains} readinessThresholds={readinessThresholds} subtitle="PMP® Practice Exam"
             actions={<>                <Link className="btn small pm-exam-report-action" href={`${examReview(attempt.id)}?filter=missed`}>
                     <ClipboardCheck size={16} aria-hidden="true"/>Review Missed Questions
                 </Link>

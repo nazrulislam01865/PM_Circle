@@ -12,7 +12,8 @@ final class CourseMasterData
         'course_category' => 'Course categories',
         'course_level' => 'Course levels',
         'course_access' => 'Course membership access',
-        'course_question_kind' => 'Course question types',
+        'course_question_kind' => 'Course question formats',
+        QuestionTypeMasterData::CATEGORY => 'Question types',
         'course_question_difficulty' => 'Course question difficulty',
         'course_resource_kind' => 'Course resource types',
         'course_takeaway_type' => 'Takeaway types',
@@ -31,11 +32,14 @@ final class CourseMasterData
                 'value' => $row->value, 'label' => $row->label,
             ])->values()->all())->all();
 
+        $result[QuestionTypeMasterData::CATEGORY] = QuestionTypeMasterData::filter($result[QuestionTypeMasterData::CATEGORY] ?? [], 'course');
+
         // Editing must remain possible when an administrator has archived a used option.
         foreach ($selected as $category => $value) {
             if (! array_key_exists($category, self::GROUPS) || ! is_string($value) || $value === '') {
                 continue;
             }
+            if ($category === QuestionTypeMasterData::CATEGORY && ! in_array($value, QuestionTypeMasterData::supported('course'), true)) continue;
             if (! in_array($value, array_column($result[$category] ?? [], 'value'), true)) {
                 $result[$category][] = ['value' => $value, 'label' => $value.' (inactive)'];
             }

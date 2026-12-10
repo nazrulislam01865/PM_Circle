@@ -107,3 +107,6 @@
  .pm-trend-article-byline { font-size:var(--type-caption); gap:6px; }
  .pm-trend-article-toolbar { align-items:flex-start; }
 }
+
+/* Preserve the complete generated illustration in compact legacy cards too. */
+.pm-trend-image-link img.pm-trend-generated-cover { object-fit: contain; object-position: center; }

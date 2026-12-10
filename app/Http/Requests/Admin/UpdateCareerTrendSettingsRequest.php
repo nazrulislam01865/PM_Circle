@@ -36,6 +36,7 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'cover_enabled' => ['sometimes', 'boolean'],
             'cover_prompt' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'keywords' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'template_title' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_tone' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_summary' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_body' => ['sometimes', 'required', 'string', 'max:2000'],

@@ -69,6 +69,10 @@ final class OpenAiResponsesProvider implements AiProvider
                 }
                 $safetySchema = ProviderSafety::SCHEMA;
                 $input = ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text];
+                if (($context['_ai_feature_code'] ?? '') === 'trend_draft') {
+                    $safetyInstructions .= ' '.ProviderSafety::TREND_INSTRUCTIONS;
+                    $input = ProviderSafety::trendScreeningInput($text, $stage);
+                }
                 if ($workspaceGeneration) {
                     // Do not wrap a structured editorial request in another JSON string called message.
                     // Retain the entire screened context and label the stage; no content is exempt.

@@ -8,6 +8,7 @@ use App\Models\User;
 final class ResumeDocument
 {
     public const CONTACT = ['headline', 'phone', 'portfolio', 'github', 'linkedin'];
+    public const EXTRA_SECTIONS = ['publications', 'competitions', 'leadership', 'references', 'additional'];
     public const SECTIONS = [
         'education' => ['title', 'location', 'subtitle', 'period', 'description', 'courses'],
         'experience' => ['title', 'location', 'subtitle', 'period', 'description', 'technical', 'soft'],
@@ -18,12 +19,17 @@ final class ResumeDocument
         'interests' => ['title', 'description'],
         'languages' => ['title', 'description'],
         'certifications' => ['title', 'subtitle', 'period', 'description'],
+        'publications' => ['title', 'subtitle', 'period', 'description'],
+        'competitions' => ['title', 'subtitle', 'period', 'description'],
+        'leadership' => ['title', 'subtitle', 'period', 'description'],
+        'references' => ['title', 'subtitle', 'description'],
+        'additional' => ['title', 'description'],
     ];
 
     public static function rules(): array
     {
         $keys = implode(',', [...self::CONTACT, ...array_keys(self::SECTIONS)]);
-        $rules = ['document' => ['sometimes', 'array:'.$keys, 'required_array_keys:'.implode(',', array_keys(self::SECTIONS))]];
+        $rules = ['document' => ['sometimes', 'array:'.$keys, 'required_array_keys:'.implode(',', array_diff(array_keys(self::SECTIONS), self::EXTRA_SECTIONS))]];
         foreach (self::CONTACT as $key) {
             $rules['document.'.$key] = ['nullable', 'string', 'max:255'];
         }

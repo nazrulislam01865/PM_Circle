@@ -4,12 +4,50 @@
 /* The shared pm-public-trends-wrap owns the body width, as on the Trends list. */
 .pm-report-reading { width: 100%; min-width: 0; }
 .pm-public-trends-detail .pm-report-reading a:not(.pm-guide-button) { text-decoration: underline; }
-.pm-public-trends-detail .pm-report-publication { margin-top: var(--pm-guide-s8); margin-bottom: var(--pm-guide-s6); }
-.pm-report-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--pm-guide-s3); padding-block: var(--pm-guide-s3); border-block: 1px solid var(--pm-guide-line); }
-.pm-public-trends-detail .pm-guide-button.is-outline { border-color: var(--pm-guide-report-action-border); }
-.pm-public-trends-detail .pm-guide-button[aria-pressed="true"] { background: var(--pm-guide-pale); }
+.pm-public-trends-detail .pm-report-publication { margin: 0; }
+.pm-report-head-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--pm-guide-s4);
+    margin-top: var(--pm-guide-s8);
+    margin-bottom: var(--pm-guide-s6);
+}
+.pm-report-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: var(--pm-guide-s2);
+    margin-left: auto;
+}
+.pm-report-action-button,
+.pm-report-action-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 .875rem;
+    border: 0;
+    background: transparent;
+    border-radius: var(--radius-control);
+    color: var(--pm-guide-blue);
+    text-decoration: none;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+.pm-report-action-button:hover,
+.pm-report-action-link:hover {
+    background: transparent;
+    color: var(--pm-guide-blue);
+}
+.pm-report-action-button[aria-pressed="true"] { color: var(--pm-guide-blue); background: transparent; }
+.pm-report-action-button:hover { text-decoration: none; opacity: .8; }
+.pm-report-action-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pm-public-trends-detail .pm-report-reading a.pm-report-action-link { text-decoration: none; }
 .pm-public-trends-detail .pm-report-photo { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--pm-guide-radius-card); background: var(--pm-guide-soft); }
-.pm-report-reading > .pm-report-photo { margin-top: var(--pm-guide-s6); }
+.pm-public-trends-detail .pm-report-reading > .pm-report-photo { margin-top: 0; height: 400px; aspect-ratio: auto; object-fit: contain; object-position: center; }
 .pm-report-body { display: grid; gap: var(--pm-guide-s6); margin-top: var(--pm-guide-s6); }
 .pm-public-trends-detail .pm-report-reading h2 { color: var(--pm-guide-ink); font-size: var(--pm-guide-report-section-heading); font-weight: var(--pm-guide-weight-h2); line-height: var(--pm-guide-line-h2); letter-spacing: var(--pm-guide-report-section-tracking); margin-bottom: var(--pm-guide-s2); }
 .pm-report-section { min-width: 0; }
@@ -19,16 +57,22 @@
 .pm-report-notice strong { color: var(--pm-guide-ink); font-size: var(--pm-guide-text-body); font-weight: var(--pm-guide-weight-h2); }
 .pm-report-notice p { margin-top: var(--pm-guide-s1); }
 .pm-report-comments { border-top: 1px solid var(--pm-guide-line); margin-top: var(--pm-guide-s6); padding-top: var(--pm-guide-s5); scroll-margin-top: calc(var(--header-height) + var(--pm-guide-s12)); }
-.pm-report-comment-login, .pm-report-comment-form { display: grid; justify-items: start; gap: var(--pm-guide-s2); margin-block: var(--pm-guide-s4); }
-.pm-report-comment-form textarea { resize: vertical; }
-.pm-report-error { color: var(--pm-guide-error); font-size: var(--pm-guide-text-meta); }
-.pm-public-trends-detail .pm-report-comment-list { list-style: none; padding: 0; }
-.pm-report-comment-list li { white-space: pre-wrap; overflow-wrap: anywhere; padding-block: var(--pm-guide-s3); border-bottom: 1px solid var(--pm-guide-line); }
+.pm-report-comment-login { display: grid; justify-items: start; gap: var(--pm-guide-s2); margin-block: var(--pm-guide-s4); }
 .pm-report-related { margin-top: var(--pm-guide-s10); }
 .pm-report-related > a { display: inline-block; margin-top: var(--pm-guide-s3); }
 @media (max-width: 40.625rem) {
     .pm-report-main { padding-block: var(--pm-guide-s6); }
-    .pm-public-trends-detail .pm-report-publication { margin-top: var(--pm-guide-s4); margin-bottom: var(--pm-guide-s4); }
+    .pm-report-head-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--pm-guide-s3);
+        margin-top: var(--pm-guide-s4);
+        margin-bottom: var(--pm-guide-s4);
+    }
+    .pm-report-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
 }
 
 .pm-report-markdown { display: grid; gap: var(--pm-guide-s3); overflow-wrap: anywhere; }
@@ -38,3 +82,52 @@
 
 .pm-report-markdown h3 { color: var(--pm-guide-ink); font-size: var(--pm-guide-text-h3); font-weight: var(--pm-guide-weight-h2); line-height: var(--pm-guide-line-h3); }
 .pm-report-markdown h4 { color: var(--pm-guide-ink); font-size: var(--pm-guide-text-h4); font-weight: var(--pm-guide-weight-control); line-height: var(--pm-guide-line-h4); }
+
+.pm-public-trends-detail .pm-report-photo.pm-trend-cover-missing { display: grid; place-items: center; }
+
+/* Logged-in detail shares the Daily Challenge card, discussion and sidebar. */
+.pm-member-trends .pm-member-report-back { display: inline-flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); font-weight: var(--pm-guide-weight-control); }
+.pm-member-trends .pm-member-report-layout { min-width: 0; align-items: start; }
+.pm-member-trends .pm-member-report-layout > * { min-width: 0; }
+.pm-member-trends .pm-member-report-heading { margin-bottom: var(--s4); }
+.pm-member-trends .pm-member-report-heading .pm-scenario-detail-kicker { margin-bottom: var(--s2); }
+.pm-member-trends .pm-member-report-heading .pm-scenario-detail-title { margin: 0 0 var(--s3); font: var(--pm-guide-weight-h2) var(--text-h2)/var(--line-h2) var(--font-ui); }
+.pm-member-trends .pm-member-report-lead { color: var(--muted); }
+.pm-member-trends .pm-report-head-row { margin: var(--s2) 0 var(--s4); }
+.pm-member-trends .pm-report-reading > .pm-report-photo { width: auto; max-width: 100%; height: auto; max-height: 400px; margin-inline: auto; object-fit: contain; aspect-ratio: auto; }
+.pm-member-trends .pm-report-reading > .pm-trend-cover-missing { width: 100%; aspect-ratio: 16 / 9; }
+.pm-member-trends .pm-report-reading .pm-report-body { min-width: 0; margin-top: var(--s4); gap: var(--s5); }
+.pm-member-trends .pm-report-reading :is(h2,h3) { font: var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui); margin-bottom: var(--s2); }
+.pm-member-trends .pm-report-markdown :is(p,li,a) { overflow-wrap: anywhere; }
+.pm-member-trends .pm-report-markdown li + li { margin-top: var(--s2); }
+.pm-member-trends .pm-report-markdown table { display: block; max-width: 100%; overflow-x: auto; }
+.pm-member-trends .pm-report-notice { margin-top: var(--s5); }
+.pm-member-trends .pm-report-actions { margin: var(--s4) 0 0; padding-top: var(--s2); border-top: 1px solid var(--border); justify-content: flex-end; }
+.pm-member-trends .pm-post-discussion > .pm-report-comments { margin: 0; border-top: 1px solid var(--border); scroll-margin-top: calc(var(--header-height) + var(--pm-guide-s12)); }
+.pm-member-trends .pm-scenario-sidebar-col .pm-topic-nav-item { gap: var(--s2); }
+.pm-member-trends .pm-scenario-sidebar-col .pm-topic-nav-item span { min-width: 0; overflow-wrap: anywhere; }
+.pm-member-trends .pm-scenario-sidebar-col .pm-topic-nav-item svg { flex: none; }
+.pm-member-trends .pm-member-report-source-note { font: var(--regular) var(--text-sm)/var(--line-body) var(--font-ui); overflow-wrap: anywhere; margin: var(--s1) 0 var(--s2); }
+.pm-member-trends .pm-member-report-all { display: inline-block; margin-top: var(--s3); }
+
+.pm-member-sidebar-layout .pm-dash-body .pm-member-trends .pm-member-report-layout.is-single-column { grid-template-columns: minmax(0,1fr); }
+
+@container member-workspace (max-width: 53.125rem) {
+    .pm-member-sidebar-layout .pm-dash-body .pm-member-trends .pm-member-report-layout { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Keep both report information cards together below the member header.
+   The grid bounds the sticky rail; long rails remain independently scrollable. */
+@container member-workspace (width > 53.125rem) {
+    .pm-member-trends .pm-member-report-layout > .pm-scenario-sidebar-col {
+        --pm-report-sidebar-top: calc(var(--header-height) + var(--pm-member-offer-top, 0px) + var(--s4));
+        position: sticky;
+        top: var(--pm-report-sidebar-top);
+        align-self: start;
+        max-height: calc(100vh - var(--pm-report-sidebar-top) - var(--s4));
+        max-height: calc(100dvh - var(--pm-report-sidebar-top) - var(--s4));
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scroll-padding-block: var(--s2);
+    }
+}

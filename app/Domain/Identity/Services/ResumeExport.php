@@ -11,7 +11,9 @@ final class ResumeExport
     public const SECTIONS = [
         'education' => 'Education', 'experience' => 'Work Experience', 'research' => 'Research Work',
         'projects' => 'Projects', 'skills' => 'Skills', 'achievements' => 'Achievements',
-        'interests' => 'Interests', 'languages' => 'Languages', 'certifications' => 'Certifications',
+        'interests' => 'Interests', 'languages' => 'Languages', 'certifications' => 'Certifications', 'publications' => 'Publications and Research',
+        'competitions' => 'Research Competitions & Shared Tasks', 'leadership' => 'Leadership & Activities',
+        'references' => 'References', 'additional' => 'Additional Information',
     ];
 
     public static function rows(array $document, string $section): array
@@ -24,7 +26,7 @@ final class ResumeExport
         $details = [];
         foreach (['description' => '', 'courses' => 'Courses', 'technical' => 'Technical Skills', 'soft' => 'Soft Skills', 'team' => 'Team Members'] as $key => $label) {
             foreach (preg_split('/\R/u', (string) ($row[$key] ?? '')) ?: [] as $line) {
-                $line = preg_replace('/^[•\-]\s*/u', '', trim($line));
+                $line = preg_replace('/^(?:[•◦▪●○‣·*]|[-–—]\s)\s*/u', '', trim($line));
                 if ($line !== '') $details[] = [$label, $line];
             }
         }

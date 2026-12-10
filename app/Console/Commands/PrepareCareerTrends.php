@@ -27,9 +27,17 @@ final class PrepareCareerTrends extends Command
         if ($settings['cover_enabled']) {
             DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('cover_status', 'running')
                 ->where('updated_at', '<', now()->subMinutes(5))->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
-            $ids = app(\App\Domain\AI\Services\EditorialImageConnection::class)->ready() ? DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->whereIn('status', ['pending_review', 'approved'])
-                ->whereNotNull('payload_encrypted')->where(fn ($q) => $q->whereNull('cover_status')->orWhere('cover_status', 'queued'))->orderByDesc('id')->limit(5)->pluck('id') : [];
-            foreach ($ids as $id) \App\Domain\DailyChallenge\Jobs\GenerateDailyChallengeCover::dispatch((int) $id, 'trend_draft')->onQueue(config('pm-ai.editorial_queue'));
+            $covers = app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class);
+            $ids = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->whereIn('status', ['pending_review', 'approved'])
+                ->whereNotNull('payload_encrypted')->where(fn ($q) => $q->whereNull('trend_quality')->orWhereRaw("CAST(trend_quality->>'score' AS INTEGER) >= CAST(trend_quality->>'minimum' AS INTEGER)"))
+                ->whereNull('cover_status')->orderBy('id')->limit(5)->pluck('id');
+            foreach ($ids as $id) $covers->queue((int) $id);
+            $queued = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('cover_status', 'queued')
+                ->whereIn('status', ['pending_review', 'approved', 'published'])->where('updated_at', '<', now()->subMinute())->orderBy('id')->limit(5)->get(['id', 'status']);
+            foreach ($queued as $row) {
+                $articleId = $row->status === 'published' ? \App\Domain\Trends\TrendCover::publishedArticleId((int) $row->id) : null;
+                if ($row->status !== 'published' || $articleId) $covers->dispatch((int) $row->id, $articleId);
+            }
         }
         if (! $settings['automation_enabled']) return self::SUCCESS;
 

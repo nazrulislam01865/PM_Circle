@@ -2,6 +2,8 @@
 
 namespace App\Services\Exam;
 
+use App\Support\Admin\PmpQuestionTypes;
+use App\Support\Admin\PmpClassificationMasterData;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -55,6 +57,11 @@ final class PmpQuestionImporter
             }
         }
 
+        $classification = PmpClassificationMasterData::values(PmpClassificationMasterData::options());
+        $questionTypes = PmpQuestionTypes::values();
+        if (! in_array(PmpQuestionTypes::DEFAULT, $questionTypes, true)) {
+            throw ValidationException::withMessages(['file' => 'The supported PMP question type is not configured in Master Data.']);
+        }
         $prepared = [];
         $errors = [];
         $seen = [];
@@ -134,13 +141,14 @@ final class PmpQuestionImporter
 
             $rules = [
                 'code' => ['required', 'regex:/^[a-zA-Z0-9_-]+$/', 'max:70'],
-                'domain' => ['required', Rule::in(['People', 'Process', 'Business Environment'])],
-                'difficulty' => ['required', Rule::in(['Easy', 'Moderate', 'Hard'])],
+                'domain' => ['required', Rule::in($classification['domain'])],
+                'difficulty' => ['required', Rule::in($classification['difficulty'])],
                 'prompt' => ['required', 'string', 'max:10000'],
                 'options.*' => ['required', 'string', 'max:10000'],
                 'correct_option' => ['required', Rule::in(['A', 'B', 'C', 'D'])],
                 'correct_answer_text' => ['required', 'string', 'max:10000'],
                 'explanation' => ['nullable', 'string', 'max:10000'],
+                'review_status' => ['required', Rule::in($classification['review_status'])],
             ];
             $rules += ['takeaway' => ['nullable', 'string', 'max:10000'], 'concepts' => ['nullable', 'string', 'max:10000']];
             if (! $isWorkbook) {
@@ -150,18 +158,18 @@ final class PmpQuestionImporter
                 $rules += [
                     'eco_task_id' => ['nullable', 'string', 'max:24'],
                     'eco_task_focus' => ['nullable', 'string', 'max:255'],
-                    'approach' => ['required', Rule::in(PmpQuestionContent::APPROACHES)],
+                    'approach' => ['required', Rule::in($classification['approach'])],
                     'option_rationales.*' => ['nullable', 'string', 'max:10000'],
                     'pmbok_performance_domain' => ['nullable', 'string', 'max:150'],
                     'legacy_knowledge_area' => ['nullable', 'string', 'max:150'],
                     'industry' => ['nullable', 'string', 'max:120'],
-                    'question_type' => ['required', Rule::in(['Single Select'])],
+                    'question_type' => ['required', Rule::in($questionTypes)],
                     'reference_publication' => ['nullable', 'string', 'max:255'],
                     'reference_section' => ['nullable', 'string', 'max:100'],
                     'reference_heading' => ['nullable', 'string', 'max:255'],
                     'reference_pdf_page' => ['nullable', 'integer', 'between:1,32767'],
                     'eco_reference' => ['nullable', 'string', 'max:350'],
-                    'review_status' => ['required', Rule::in(PmpQuestionContent::REVIEW_STATUSES)],
+                    'review_status' => ['required', Rule::in($classification['review_status'])],
                 ];
             }
             $validator = Validator::make($data, $rules);

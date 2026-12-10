@@ -142,7 +142,7 @@ export function PmpPublicSampleExam({ sampleQuestion = null, sampleQuestions = [
             if (event.key.toLowerCase() === 'h') { event.preventDefault(); toggleHighlightMode(); }
         }}>
         {finished ? <PmpSampleReview questions={questions} responses={responses} onTryAgain={tryAgain} timedOut={seconds === 0} readinessThresholds={readinessThresholds}/> :
-            <PmpExamTakingView questions={questions} responses={responses} index={currentIndex} selected={{ choice, marked }} seconds={seconds} duration={duration}
+            <PmpExamTakingView questions={questions} currentQuestion={question} responses={responses} index={currentIndex} selected={{ choice, marked }} seconds={seconds} duration={duration}
                 guideOpen={guideOpen} strikeMode={strikeMode} highlightMode={highlightMode} reviewingMarked={reviewingMarked} markedIndexes={markedIndexes} navStart={navStart}
                 strikes={questionStrikes} highlights={questionHighlights} canVisit={() => true} goto={goTo} onGuide={setGuideOpen} onToggleMark={toggleMark}
                 onToggleStrike={() => setStrikeMode(previous => !previous)} onToggleHighlight={toggleHighlightMode} onCalculator={() => setCalcOpen(true)}

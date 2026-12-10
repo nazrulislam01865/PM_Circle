@@ -78,7 +78,7 @@ final class CareerTrendResearch
         return [...array_values($first), ...$remaining];
     }
 
-    public function discover(array $settings, ?string $brief, int $draft): array
+    public function discover(array $settings, ?string $brief, int $draft, bool $enrich = false): array
     {
         // Resolve execution limits and the current assigned AI connection on every attempt.
         $current = app(CareerTrendSettings::class)->get();
@@ -100,7 +100,7 @@ final class CareerTrendResearch
             if (count($ids) >= $max) break;
         }
         $carried = count($ids);
-        if ($carried >= $minimum) {
+        if ($carried >= $minimum && (! $enrich || $carried >= $max)) {
             $this->saveProgress($draft, $ids, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried,'search_calls'=>0]);
             return $ids;
         }
@@ -109,6 +109,9 @@ final class CareerTrendResearch
         } catch (AiFailure $failure) {
             $stats = array_replace($failure->details, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried]);
             $this->saveProgress($draft, $ids, $stats);
+            // Optional enrichment must not discard an already sufficient, policy-compliant set.
+            // Do not proceed on a refusal, ambiguous outcome, auth or budget failure.
+            if ($enrich && $carried >= $minimum && in_array($failure->safeCode, ['TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED'], true)) return $ids;
             throw new AiFailure($failure->safeCode, $failure->httpStatus, $failure->retrySafe, $failure->usage, $stats);
         }
         $stats = $result['diagnostics'];

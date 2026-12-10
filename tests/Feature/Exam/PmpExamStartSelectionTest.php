@@ -44,6 +44,46 @@ final class PmpExamStartSelectionTest extends TestCase
         }
     }
 
+    public function test_question_batches_are_bounded_ordered_private_and_preserve_scoring(): void
+    {
+        $this->questions(45);
+        DB::table('pmp_exam_settings')->insert([
+            'id' => 1, 'full_question_count' => 45, 'shuffle_questions' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $owner = $this->member();
+        $other = $this->member();
+        $url = $this->actingAs($owner)->postJson('/exams/pmp/start')->assertOk()->json('takeUrl');
+        $attempt = (int) basename($url);
+        $ids = array_map('intval', json_decode(DB::table('pmp_exam_attempts')->find($attempt)->question_ids, true));
+        $this->get($url)->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->component('exam/Take')->has('questionIds', 45)->has('questions', 20)
+            ->where('questionBatchSize', 20)->where('questions.0.id', $ids[0])
+            ->missing('questions.0.correct')->missing('questions.0.explanation')->etc());
+        $batch = $url.'/question-batch';
+        $last = $this->getJson($batch.'?mode=take&start=40')->assertOk()
+            ->assertJsonCount(5, 'questions')->assertJsonMissingPath('questions.0.correct')
+            ->assertJsonMissingPath('questions.0.explanation');
+        $this->assertSame(array_slice($ids, 40), array_column($last->json('questions'), 'id'));
+        $this->getJson($batch.'?mode=take&start=20')->assertOk()->assertJsonCount(20, 'questions');
+        $this->getJson($batch.'?mode=take&start=21')->assertStatus(422);
+        $this->getJson($batch.'?mode=take&start=60')->assertStatus(422);
+        $this->getJson($batch.'?mode=take&start=-1')->assertStatus(422);
+        $this->getJson($batch.'?mode=review&start=0')->assertForbidden();
+        $this->actingAs($other)->getJson($batch.'?mode=take&start=0')->assertNotFound();
+        $this->actingAs($owner)->putJson($url.'/answer', ['questionId' => $ids[44], 'choice' => 'B', 'marked' => true])->assertOk();
+        $this->putJson($url.'/answer', ['questionId' => $ids[20], 'choice' => 'A', 'marked' => false])->assertOk();
+        $this->postJson($url.'/submit')->assertOk();
+        $this->assertDatabaseHas('pmp_exam_attempts', ['id' => $attempt, 'correct_count' => 1, 'status' => 'completed']);
+        $this->getJson($batch.'?mode=take&start=0')->assertStatus(409);
+        $this->get($url.'/review')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->component('exam/Review')->has('questionIndex', 45)->missing('questions')
+            ->where('questionIndex.20.missed', true)->where('questionIndex.44.missed', false)->etc());
+        $this->getJson($batch.'?mode=review&start=40')->assertOk()->assertJsonCount(5, 'questions')
+            ->assertJsonPath('questions.4.correct', 'B');
+        $this->actingAs($other)->getJson($batch.'?mode=review&start=40')->assertNotFound();
+    }
+
     public function test_coverage_counts_every_issued_question_and_new_mixed_random_sets_do_not_leak(): void
     {
         $this->questions(5);

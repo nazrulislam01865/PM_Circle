@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState, useMemo, type ReactNode } from 'react';
 import { FileText, Phone, Mail, House, Github, Linkedin } from 'lucide-react';
-import { resumeSections, type ResumeDocument } from './ResumeDocumentFields';
+import { privateResumeSections as resumeSections, type ResumeDocument } from './resumeFieldSchema';
 
 export type ResumeFields = Record<'name' | 'email' | 'role' | 'company' | 'location' | 'summary' | 'period' | 'responsibilities' | 'skills' | 'degree' | 'institution' | 'certification', string>;
 export type ResumeExtra = { primaryExperience?: { role: string; company: string } | null; primaryEducationYear?: string | null; experiences: { role: string; company: string; period: string; responsibilities: string | null }[]; educations: { degree: string; institution: string; year?: string | null }[]; certifications: string[] };
@@ -9,12 +9,12 @@ export const sampleResume: ResumeFields = { name: 'Samira Rahman', email: 'samir
 
 type PaperBlock = { content: ReactNode; keepNext?: boolean };
 function buildBlocks(data: ResumeFields, document: ResumeDocument): PaperBlock[] {
-    const blocks: PaperBlock[] = [{content:<header className="pm-resume-paper-header"><h2>{data.name || 'Your name'}</h2>{(document.headline || data.role) && <strong>{document.headline || data.role}</strong>}{data.location && <p>{data.location}</p>}<div className="pm-cv-contact">{([[Phone,document.phone],[Mail,data.email],[House,document.portfolio],[Github,document.github],[Linkedin,document.linkedin]] as const).map(([ContactIcon,value],i)=>value?<span key={i}><ContactIcon aria-hidden="true"/>{String(value)}</span>:null)}</div></header>}];
+    const blocks: PaperBlock[] = [{content:<header className="pm-resume-paper-header"><h2>{data.name || 'Your name'}</h2>{(document.headline || data.role) && (document.headline || data.role).trim() !== data.location.trim() && <strong>{document.headline || data.role}</strong>}{data.location && <p>{data.location}</p>}<div className="pm-cv-contact">{([[Phone,document.phone],[Mail,data.email],[House,document.portfolio],[Github,document.github],[Linkedin,document.linkedin]] as const).map(([ContactIcon,value],i)=>value?<span key={i}><ContactIcon aria-hidden="true"/>{String(value)}</span>:null)}</div></header>}];
     const heading=(title:string)=>blocks.push({content:<h3>{title}</h3>,keepNext:true});
-    const text=(value:string|null|undefined,label?:string,bullet=false)=>{if(value?.trim()) for(const line of value.split(/\n/).map(v=>v.trim()).filter(Boolean)) blocks.push({content:bullet?<p className="pm-cv-bullet">{label&&<b>{label}: </b>}{line.replace(/^[•\-]\s*/, '')}</p>:<p>{label&&<b>{label}: </b>}{line}</p>});};
+    const text=(value:string|null|undefined,label?:string,bullet=false)=>{if(value?.trim()) for(const line of value.split(/\n/).map(v=>v.trim()).filter(Boolean)) blocks.push({content:bullet?<p className="pm-cv-bullet">{label&&<b>{label}: </b>}{line.replace(/^(?:[•◦▪●○‣·*]|[-–—]\s)\s*/u, '')}</p>:<p>{label&&<b>{label}: </b>}{line}</p>});};
     if(data.summary.trim()){heading('Personal Profile');text(data.summary);}
     for(const section of resumeSections){
-        const rows=document[section.id].filter(row=>Object.values(row).some(v=>v?.trim()));
+        const rows=(document[section.id] ?? []).filter(row=>Object.values(row).some(v=>v?.trim()));
         if(!rows.length)continue;
         heading(section.title);
         for(const row of rows){
@@ -43,7 +43,10 @@ export const ResumeDraftPreview = memo(function ResumeDraftPreview({ data, docum
             const width=node.getBoundingClientRect().width;
             if(!width)return;
             // A4 ratio minus top/bottom paper margins and footer space.
-            const available=width*(297/210-.12)/.89;
+            const paper = node.closest('.pm-resume-paper') as HTMLElement | null;
+            const paperWidth = paper?.getBoundingClientRect().width ?? width / .89;
+            const style = paper ? getComputedStyle(paper) : null;
+            const available=paperWidth*297/210-(parseFloat(style?.paddingTop??'0')+parseFloat(style?.paddingBottom??'0'))-paperWidth*.035;
             const heights=children.map(child=>child.getBoundingClientRect().height);
             const result:number[][]=[[]];let used=0;
             heights.forEach((height,i)=>{

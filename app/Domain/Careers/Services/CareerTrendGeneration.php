@@ -7,6 +7,18 @@ final class CareerTrendGeneration
 {
     public const RETRYABLE = ['OUTPUT_TRUNCATED', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE', 'TREND_QUALITY_BELOW_MINIMUM', 'TREND_REPEATED_CONTENT', 'UNVERIFIED_SOURCES'];
 
+    public static function canCorrect(array $settings, int $attempt, string $code): bool
+    {
+        return ! empty($settings['research_retry']) && $attempt < min(3, max(1, (int) ($settings['research_attempts'] ?? 1)))
+            && in_array($code, self::RETRYABLE, true);
+    }
+
+    public static function qualityHeld(?string $json): bool
+    {
+        $quality = json_decode($json ?? 'null', true);
+        return is_array($quality) && isset($quality['score'], $quality['minimum']) && $quality['score'] < $quality['minimum'];
+    }
+
     public static function outputAllowance(int $configured, int $attempt, int $minimum, int $retryMaximum): int
     {
         $base = max(1, $configured, $minimum);
@@ -26,8 +38,8 @@ final class CareerTrendGeneration
         return match ($code) {
             'OUTPUT_TRUNCATED', 'INCOMPLETE_AI_RESPONSE', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE' => 'Keep every selected section concise. Complete the entire JSON object, including required citations and assessment, before ending.',
             'UNVERIFIED_SOURCES' => 'Copy source URLs exactly from the supplied evidence. Do not invent or modify links.',
-            'TREND_QUALITY_BELOW_MINIMUM' => 'Improve factual support and actionable recommendations; do not inflate assessment scores.',
-            'TREND_REPEATED_CONTENT' => 'Choose a materially different evidence-supported report angle.',
+            'TREND_QUALITY_BELOW_MINIMUM' => 'Address weak assessment criteria using the supplied evidence: narrow the scope, cite exact URLs for findings, state limitations, and give specific actions for the configured audience. Assess the revised report honestly; do not inflate scores.',
+            'TREND_REPEATED_CONTENT' => 'Correct the identified repeated title or summary. Follow the title instructions, use a specific headline grounded in the evidence, and never repeat a generic report label plus the date. Choose a materially different evidence-supported angle when the summary repeats.',
             default => '',
         };
     }

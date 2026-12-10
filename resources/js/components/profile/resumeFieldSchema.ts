@@ -9,10 +9,19 @@ export const resumeSections = [
     { id: 'languages', title: 'Languages', fields: [['title','Language'],['description','Proficiency']] },
     { id: 'certifications', title: 'Certifications', fields: [['title','Certification'],['subtitle','Issuer'],['period','Date / validity'],['description','Details']] },
 ] as const;
+export const extraResumeSections = [
+    {id:'publications', title:'Publications and Research', fields:[['title','Publication title'],['subtitle','Authors / publication'],['period','Date'],['description','Details']]},
+    {id:'competitions', title:'Research Competitions & Shared Tasks', fields:[['title','Competition / task'],['subtitle','Result / organiser'],['period','Date'],['description','Details']]},
+    {id:'leadership', title:'Leadership & Activities', fields:[['title','Role / activity'],['subtitle','Organisation'],['period','Date'],['description','Details']]},
+    {id:'references', title:'References', fields:[['title','Name'],['subtitle','Role / organisation'],['description','Contact and relationship']]},
+    {id:'additional', title:'Additional Information', fields:[['title','Original section heading'],['description','Details']]},
+] as const;
+export const privateResumeSections = [...resumeSections, ...extraResumeSections] as const;
 export type ResumeSectionId = typeof resumeSections[number]['id'];
+export type PrivateResumeSectionId = typeof privateResumeSections[number]['id'];
 export type ResumeEntry = Partial<Record<'title'|'location'|'subtitle'|'period'|'description'|'courses'|'technical'|'soft'|'team', string | null>>;
 export type ResumeContactKey = 'headline'|'phone'|'portfolio'|'github'|'linkedin';
-export type ResumeDocument = Record<ResumeContactKey,string|null> & Record<ResumeSectionId,ResumeEntry[]>;
+export type ResumeDocument = Record<ResumeContactKey,string|null> & Record<ResumeSectionId,ResumeEntry[]> & Partial<Record<Exclude<PrivateResumeSectionId, ResumeSectionId>,ResumeEntry[]>>;
 export const contactFields = [['headline','Professional headline'],['phone','Phone'],['portfolio','Portfolio URL or label'],['github','GitHub username or URL'],['linkedin','LinkedIn username or URL']] as const;
 
 export const resumeIdentityFields = [['name','Full name'],['email','Email'],['role','Current role'],['location','Location']] as const;

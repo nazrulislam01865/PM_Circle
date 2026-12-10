@@ -164,8 +164,10 @@ final class ResumeProfileSync
     private function requireIdentity(array $entry, array $keys, array $limits, string $path): void
     {
         foreach ($keys as $key) {
-            if (blank($entry[$key] ?? null)) throw ValidationException::withMessages([$path.'.title' => 'Complete the required title and identity fields for this entry.']);
-            $this->limit($entry[$key], $limits[$key], $path.'.title');
+            $field = in_array($key, ['degree', 'job_title'], true) ? 'subtitle' : 'title';
+            $label = match ($key) { 'degree' => 'degree or qualification', 'job_title' => 'job title', 'institution' => 'institution', 'organization' => 'company', default => 'title' };
+            if (blank($entry[$key] ?? null)) throw ValidationException::withMessages([$path.'.'.$field => 'Enter the '.$label.' for this entry.']);
+            $this->limit($entry[$key], $limits[$key], $path.'.'.$field);
         }
     }
 

@@ -47,8 +47,8 @@ test('empty filters offer truthful feedback and a client-side reset without chan
     assert.match(view, /Unanswered questions are listed separately/);
     assert.match(view, /No unanswered questions/);
     assert.match(view, /No flagged questions/);
-    assert.match(view, /questions.length === 0/);
-    assert.match(view, /questions.length > 0 && filter !== 'all'/);
+    assert.match(view, /ids.length === 0/);
+    assert.match(view, /ids.length > 0 && filter !== 'all'/);
     assert.match(view, /onClick=\{\(\) => selectFilter\('all'\)\}>View all questions/);
     assert.match(view, /setFilter\(next\); setPosition\(0\)/);
     assert.match(view, /aria-labelledby="pm-review-empty-title"/);

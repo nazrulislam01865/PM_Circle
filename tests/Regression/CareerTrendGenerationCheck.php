@@ -31,4 +31,14 @@ check($diagnostics['reason']==='classifier_denied','Local safety rejection origi
 check(str_contains(Generation::rejectionMessage($diagnostics),'application safety classifier') && str_contains(Generation::rejectionMessage($diagnostics),'input safety screening'),'Local rejection distinguished from provider filtering');
 check(str_contains(Generation::rejectionMessage(['stage'=>'generation','reason'=>'content_filter']),'AI provider safety filter'),'Provider rejection distinguished');
 check(str_contains(Generation::rejectionMessage(null),'undetermined processing stage'),'Legacy rejection does not invent a cause');
+$policy=['research_retry'=>true,'research_attempts'=>3];
+check(Generation::canCorrect($policy,1,'TREND_QUALITY_BELOW_MINIMUM'),'First low quality candidate automatically corrected');
+check(Generation::canCorrect($policy,2,'TREND_REPEATED_CONTENT'),'Second duplicate candidate automatically corrected');
+check(!Generation::canCorrect($policy,3,'TREND_QUALITY_BELOW_MINIMUM'),'Correction cap enforced');
+check(!Generation::canCorrect(['research_retry'=>false,'research_attempts'=>3],1,'TREND_QUALITY_BELOW_MINIMUM'),'Disabled retries honored');
+check(!Generation::canCorrect($policy,1,'PROVIDER_STATUS_UNKNOWN'),'Unknown paid outcome not replayed');
+check(!Generation::canCorrect($policy,1,'CONTENT_REJECTED'),'Safety refusal not replayed');
+check(Generation::qualityHeld('{"score":75,"minimum":80}'),'75/80 report held');
+check(!Generation::qualityHeld('{"score":80,"minimum":80}'),'Passing quality not held');
+check(!Generation::qualityHeld(null),'No invented score for legacy drafts');
 echo "$checks checks passed\n";

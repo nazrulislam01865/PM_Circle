@@ -12,9 +12,10 @@ test('all report lists share the Daily Challenge tab component and failed URL is
     assert.match(read('resources/js/pages/admin/TrendReports.tsx'), /<TrendReportTabs current="published"/);
     assert.match(read('app/Http/Controllers/Admin/AI/CareerTrendSettingsController.php'), /\$request->query\('list'\) === 'failed'/);
 });
-test('evidence readiness and known failure messages are visible before paid generation', () => {
-    assert.match(workspace, /source-readiness/);
-    assert.match(workspace, /availability\.available<availability\.minimum/);
+test('one-click generation checks evidence readiness on the server before paid report generation', () => {
+    assert.match(workspace, /await api\(base,\{slot_key:key\}\)/);
+    assert.doesNotMatch(workspace, /source-readiness|Report focus \(optional\)|Advanced: manual sources/);
+    assert.match(workspace, /data\.code === 'INSUFFICIENT_SOURCES'/);
     const messages = JSON.parse(read('resources/js/lib/ai-failure-messages.json')).messages;
     for (const key of ['INSUFFICIENT_SOURCES','UNVERIFIED_SOURCES','DRAFT_NOT_RETRYABLE','RETRY_WAITING']) assert.ok(messages[key]);
     const controller = read('app/Http/Controllers/Admin/AI/CareerTrendWorkspaceController.php');

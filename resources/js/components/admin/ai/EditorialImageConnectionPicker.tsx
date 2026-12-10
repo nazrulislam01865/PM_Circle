@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
-import { editDimensions, ratioFor, sizeForRatio } from './editorialImageDimensions.mjs';
+import { editDimensions, ratioFor, sameRatio, sizeForRatio } from './editorialImageDimensions.mjs';
 
 type Option = {value:string;label:string;disabled?:boolean;missing_prices?:string[];custom_size?:boolean};
 type Key = {id:number|string;name:string;suffix:string;provider:string;provider_id:number|string;slot:string;can_move_to_image:boolean};
@@ -39,7 +39,7 @@ export function EditorialImageConnectionPicker({onSaved,initialCredentialId,shar
         if(!data||busy||dimensionError)return;
         setBusy(true);setError('');setNotice('');
         try {
-            const res=await fetch(endpoint,{method:'PUT',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:JSON.stringify({model,size,expected_size:data.size,credential_id:Number(key),expected_model:data.model,expected_credential_id:data.credential_id?Number(data.credential_id):null,move_to_image:moveToImage})});
+            const res=await fetch(endpoint,{method:'PUT',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:JSON.stringify({model,size,ratio,expected_size:data.size,credential_id:Number(key),expected_model:data.model,expected_credential_id:data.credential_id?Number(data.credential_id):null,move_to_image:moveToImage})});
             const result=await res.json().catch(()=>({}));
             if(!res.ok)throw new Error(Object.values(result.errors??{}).flat().join(' · ')||result.message||`Image connection failed (${res.status}).`);
             await load();setNotice(result.message);onSaved?.();
@@ -52,7 +52,7 @@ export function EditorialImageConnectionPicker({onSaved,initialCredentialId,shar
     const standardSizes=data?.standard_sizes??[];
     const dimensionError=ratio!=='custom'&&/^(?:[1-9][0-9]*x|x[1-9][0-9]*)$/.test(size)
         ? 'Enter a dimension that gives whole-number pixels at the selected ratio, or choose Custom ratio.'
-        : sizeError(size,customAllowed,standardSizes);
+        : sizeError(size,customAllowed,standardSizes) || (ratio!=='custom'&&!sameRatio(size,ratio) ? 'Width and height must match the selected aspect ratio exactly.' : '');
     const presetSize=(value:string)=>sizeForRatio(value,size,standardSizes,customAllowed,candidate=>!sizeError(candidate,customAllowed,standardSizes));
     const compatiblePresets=presets.filter(p=>presetSize(p.value)!==null);
     const resetPreset=compatiblePresets[0];
@@ -74,7 +74,7 @@ export function EditorialImageConnectionPicker({onSaved,initialCredentialId,shar
     return <div className="pm-dc-form">
         {error&&<p role="alert" className="pm-admin-error">{error}</p>}{notice&&<p role="status" className="pm-admin-notice pm-admin-notice-success">{notice}</p>}
         {!data&&!error&&<p role="status">Loading image connection…</p>}
-        {data&&<><small>Configuration: {data.status} · Shared with {sharedWith}</small><div className="pm-admin-field-grid">
+        {data&&<><small>Configuration: {data.status} · Shared with {sharedWith} · Saved size: {data.size.replace('x',' × ')} px</small><div className="pm-admin-field-grid">
             <AdminChoice id="editorial-image-provider" label="Provider" value={provider} options={providers} disabled={busy} onChange={v=>{setProvider(v);setKey('');setMoveToImage(false);}}/>
             <AdminChoice id="editorial-image-model" label="Image model" value={model} options={data.models.map(option=>({...option,disabled:false}))} disabled={busy} onChange={setModel}/>
             <AdminChoice id="editorial-image-size" label="Image aspect ratio" value={ratio} options={ratioOptions} disabled={busy} onChange={selectRatio}/>

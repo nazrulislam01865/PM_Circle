@@ -20,7 +20,8 @@ test('PMP settings update only existing tutor enable flags and allowlisted model
     assert.match(update, /ai_prompt_versions/);
     assert.match(update, /ai_model_prices/);
     assert.doesNotMatch(update, /pmp_exam_settings|pmp_exam_questions|ai_chat_limit_policies|credit_tariff/);
-    assert.match(read('resources/js/pages/admin/PmpQuestionBank.tsx'), /AI settings/);
+    assert.match(read('resources/js/pages/admin/PmpQuestionBank.tsx'), /<PmpManagementTabs/);
+    assert.match(read('resources/js/components/admin/PmpManagementTabs.tsx'), /AI settings/);
 });
 test('retired automated checking cannot execute queued AI calls', () => {
     for (const name of ['CheckCommunityPost','CheckCommunityComment']) assert.match(read(`app/Domain/AI/Jobs/${name}.php`), /public function handle\(\): void \{\}/);

@@ -154,13 +154,13 @@ final class CourseWorkbookMapper
                         $revisit = $this->number($row['revisit_section_order'] ?? '', 'Knowledge_Check', $row['_row'], 'revisit_section_order');
                         if ($revisit !== null && ! isset($groups['Reading'][$lid][$revisit])) $this->fail('Knowledge_Check', $row['_row'], 'Revisit section does not exist in this lesson.');
                         $reasons = [];
-                        $questionType = ($row['question_type'] ?? '') ?: 'single_choice';
+                        $questionType = $this->choice($row['question_type'] ?? '', 'single_choice', $choices['question_type'] ?? [], 'Knowledge_Check', $row['_row'], 'question type');
                         if (QuestionAnswers::choices($questionType) && array_key_exists('option_a_explanation', $row)) {
                             foreach ($questionType === 'true_false' ? ['A','B'] : ['A','B','C','D'] as $letter) {
                                 $reasons[$letter] = $row['option_'.strtolower($letter).'_explanation'] ?? '';
                             }
                         }
-                        $lesson['knowledge_checks'][] = [...($reasons ? ['option_explanations'=>$reasons] : []), 'kind'=>$this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Knowledge_Check', $row['_row'], 'kind'), 'difficulty'=>$this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Knowledge_Check', $row['_row'], 'difficulty'), 'question_type'=>($row['question_type'] ?? '') ?: 'single_choice','prompt'=>$row['question'],'options'=>['A'=>$row['option_a'],'B'=>$row['option_b'],'C'=>$row['option_c'],'D'=>$row['option_d']], 'correct_option'=>$row['correct_option'],'explanation'=>$row['correct_feedback'],'incorrect_feedback'=>$row['incorrect_feedback'] ?: null,'revisit_section_order'=>$revisit,'scenario_text'=>($row['scenario_text'] ?? '') ?: null,'scenario_video_url'=>($row['scenario_video_url'] ?? '') ?: null];
+                        $lesson['knowledge_checks'][] = [...($reasons ? ['option_explanations'=>$reasons] : []), 'kind'=>$this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Knowledge_Check', $row['_row'], 'kind'), 'difficulty'=>$this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Knowledge_Check', $row['_row'], 'difficulty'), 'question_type'=>$questionType,'prompt'=>$row['question'],'options'=>['A'=>$row['option_a'],'B'=>$row['option_b'],'C'=>$row['option_c'],'D'=>$row['option_d']], 'correct_option'=>$row['correct_option'],'explanation'=>$row['correct_feedback'],'incorrect_feedback'=>$row['incorrect_feedback'] ?: null,'revisit_section_order'=>$revisit,'scenario_text'=>($row['scenario_text'] ?? '') ?: null,'scenario_video_url'=>($row['scenario_video_url'] ?? '') ?: null];
                     }
                     $references = [];
                     $lesson['reference_citations'] = [];
@@ -208,7 +208,7 @@ final class CourseWorkbookMapper
             return ['question' => $row['question'], 'answer' => $row['answer']];
         }
         if (($row['answer'] ?? '') !== '') $this->fail('Practice_Examples', $row['_row'], 'Use correct_option for typed questions; do not duplicate it in the legacy answer column.');
-        if (! in_array($type, QuestionAnswers::TYPES, true)) $this->fail('Practice_Examples', $row['_row'], 'Unknown question type.');
+        if (! in_array($type, $choices['question_type'] ?? [], true)) $this->fail('Practice_Examples', $row['_row'], 'Unknown question type.');
         $example = ['question' => $row['question'], 'question_type' => $type,
             'kind' => $this->choice($row['kind'] ?? '', 'question', $choices['course_question_kind'], 'Practice_Examples', $row['_row'], 'kind'),
             'difficulty' => $this->choice($row['difficulty'] ?? '', 'Moderate', $choices['course_question_difficulty'], 'Practice_Examples', $row['_row'], 'difficulty'),

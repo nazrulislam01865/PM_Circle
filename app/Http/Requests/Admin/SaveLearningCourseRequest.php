@@ -164,6 +164,12 @@ final class SaveLearningCourseRequest extends FormRequest
             if (! empty($lesson['uid'])) $historicTypes[$lesson['uid']] = CourseMasterData::historicalTakeawayTypes($lesson);
         }
         $activeTakeawayTypes = $choices['course_takeaway_type'] ?? [];
+        $historicExampleTypes = [];
+        foreach ($course?->presentationData()['practice_examples'] ?? [] as $example) {
+            if (is_string($example['id'] ?? null) && is_string($example['question_type'] ?? null)) {
+                $historicExampleTypes[$example['id']] = $example['question_type'];
+            }
+        }
 
         return [
             'title' => ['required', 'string', 'max:180'],
@@ -201,7 +207,7 @@ final class SaveLearningCourseRequest extends FormRequest
             'presentation.practice_examples.*.answer' => ['nullable', 'string', 'max:10000'],
             'presentation.practice_examples.*.kind' => ['nullable', Rule::in(['question', 'scenario'])],
             'presentation.practice_examples.*.difficulty' => ['nullable', Rule::in(['Easy', 'Moderate', 'Hard'])],
-            'presentation.practice_examples.*.question_type' => ['nullable', Rule::in(\App\Services\Learning\QuestionAnswers::TYPES)],
+            'presentation.practice_examples.*.question_type' => ['nullable', new \App\Rules\ActivePublicQuestionType($choices['question_type'] ?? [], $historicExampleTypes)],
             'presentation.practice_examples.*.options' => ['nullable', 'array:A,B,C,D'],
             'presentation.practice_examples.*.options.*' => ['nullable', 'string', 'max:10000'],
             'presentation.practice_examples.*.correct_option' => ['nullable', 'string', 'max:10000'],

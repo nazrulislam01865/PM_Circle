@@ -24,7 +24,7 @@ test('scheduler is opt-in, uses verified dated sources and idempotent slots', ()
     assert.match(command,/slot_key', \$slot\)->exists/);
     assert.match(command,/where\('status', 'approved'\)/);
     assert.match(command,/where\('publication_at', '<=', now\(\)\)/);
-    assert.match(read('routes/console.php'),/ai:prepare-trends'\)->everyFifteenMinutes\(\)->withoutOverlapping/);
+    assert.match(read('routes/console.php'),/ai:prepare-trends'\)->everyMinute\(\)->withoutOverlapping/);
 });
 test('daily keywords rotate while career trend keywords remain persistent', () => {
     const settings=read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php');

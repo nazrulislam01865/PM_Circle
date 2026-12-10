@@ -157,6 +157,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/learning/courses/{course}/resources/{resource}', [LearningCourseContentController::class, 'updateResource'])->middleware('throttle:20,1')->whereNumber(['course', 'resource'])->name('learning-courses.resources.update');
     Route::patch('/learning/courses/{course}/resources/{resource}/status', [LearningCourseContentController::class, 'resourceStatus'])->middleware('throttle:20,1')->whereNumber(['course', 'resource'])->name('learning-courses.resources.status');
     Route::get('/exam-simulator/pmp/questions', [PmpExamBankController::class, 'index'])->name('pmp-questions.index');
+    Route::get('/exam-simulator/pmp/questions/create', [PmpExamBankController::class, 'create'])->name('pmp-questions.create');
+    Route::get('/exam-simulator/pmp/questions/{question}/edit', [PmpExamBankController::class, 'edit'])->whereNumber('question')->name('pmp-questions.edit');
     Route::get('/exam-simulator/pmp/questions/sample-options', [PmpExamBankController::class, 'sampleOptions'])->middleware('throttle:60,1')->name('pmp-questions.sample-options');
     Route::put('/exam-simulator/pmp/settings', [PmpExamBankController::class, 'updateSettings'])->middleware('throttle:20,1')->name('pmp-questions.settings');
     Route::post('/exam-simulator/pmp/questions', [PmpExamBankController::class, 'store'])->middleware('throttle:30,1')->name('pmp-questions.store');
@@ -181,6 +183,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data.index');
     Route::post('/master-data', [MasterDataController::class, 'store'])->middleware('throttle:20,1')->name('master-data.store');
     Route::patch('/master-data/{masterDataOption}', [MasterDataController::class, 'update'])->middleware('throttle:30,1')->name('master-data.update');
+    Route::delete('/master-data/{masterDataOption}', [MasterDataController::class, 'destroy'])->middleware('throttle:20,1')->name('master-data.destroy');
 });
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -188,6 +191,8 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
 // Public Trends listing and report details use the existing editorial article store.
 Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->name('pm-trends.index');
+Route::get('/pm-trends/{slug}/cover/{filename}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trendCover'])
+    ->where('slug', '[a-z0-9-]+')->where('filename', '[a-fA-F0-9-]{36}\.webp')->name('pm-trends.cover');
 Route::get('/pm-trends/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')->name('pm-trends.show');
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
@@ -335,6 +340,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::get('/exams/pmp/start-options', [PmpExamController::class, 'startOptions'])->middleware('throttle:30,1')->name('exams.pmp.start-options');
     Route::post('/exams/pmp/start', [PmpExamController::class, 'start'])->middleware('throttle:pmp-exam-start')->name('exams.pmp.start');
     Route::get('/exams/pmp/attempts/{attempt}', [PmpExamController::class, 'take'])->whereNumber('attempt')->name('exams.pmp.take');
+    Route::get('/exams/pmp/attempts/{attempt}/question-batch', [PmpExamController::class, 'questionBatch'])->middleware('throttle:pmp-exam-question-batch')->whereNumber('attempt')->name('exams.pmp.question-batch');
     Route::put('/exams/pmp/attempts/{attempt}/answer', [PmpExamController::class, 'answer'])->middleware('throttle:120,1')->whereNumber('attempt')->name('exams.pmp.answer');
     Route::post('/exams/pmp/attempts/{attempt}/submit', [PmpExamController::class, 'submit'])->middleware('throttle:pmp-exam-submit')->whereNumber('attempt')->name('exams.pmp.submit');
     Route::get('/exams/pmp/attempts/{attempt}/result', [PmpExamController::class, 'result'])->whereNumber('attempt')->name('exams.pmp.result');

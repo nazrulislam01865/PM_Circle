@@ -16,6 +16,17 @@ final class EditorialImageConnection
         return (string) (DB::table('ai_workspace_slots')->where('slot', self::SLOT)->value('model') ?? config('pm-ai.daily_cover_model'));
     }
 
+    /** Read model and dimensions together so a settings save cannot mix two configurations. */
+    public function configuration(): array
+    {
+        $row = DB::table('ai_workspace_slots')->where('slot', self::SLOT)->first(['model', 'image_size']);
+
+        return [
+            'model' => (string) ($row?->model ?? config('pm-ai.daily_cover_model')),
+            'size' => (string) ($row?->image_size ?? self::SIZES[0]),
+        ];
+    }
+
     public const SIZES = ['1536x1024', '1024x1024', '1024x1536'];
 
     public function size(): string
@@ -63,6 +74,20 @@ final class EditorialImageConnection
             return 'This model supports only 1536x1024, 1024x1024 or 1024x1536.';
         }
         return null;
+    }
+
+    /** The exact pixel dimensions are the source of truth; a preset is a ratio, not a resolution. */
+    public static function ratio(string $size): ?string
+    {
+        return \App\Support\Admin\EditorialImageRatio::normalize(str_replace('x', ':', $size));
+    }
+
+    public static function ratioMatches(string $size, string $ratio): bool
+    {
+        if ($ratio === 'custom') return self::ratio($size) !== null;
+        $expected = \App\Support\Admin\EditorialImageRatio::normalize($ratio);
+
+        return $expected !== null && self::ratio($size) === $expected;
     }
 
     public static function request(string $model, string $prompt, string $size = self::SIZES[0]): array
@@ -152,14 +177,25 @@ final class EditorialImageConnection
 
     public static function validImage(string|false $bytes, string $size = self::SIZES[0]): bool
     {
-        $dimensions = $bytes ? @getimagesizefromstring($bytes) : false;
-        return $dimensions && ($dimensions[0].'x'.$dimensions[1]) === $size && ($dimensions['mime'] ?? '') === 'image/webp' && strlen($bytes) <= 8000000;
+        return self::actualSize($bytes) === $size && self::sizeError($size) === null;
+    }
+
+    /** Read the encoded file's dimensions, never resize or crop a provider result to pass validation. */
+    public static function actualSize(string|false $bytes): ?string
+    {
+        if (! $bytes || strlen($bytes) > 8000000) return null;
+        $dimensions = @getimagesizefromstring($bytes);
+
+        return $dimensions && ($dimensions['mime'] ?? '') === 'image/webp'
+            ? $dimensions[0].'x'.$dimensions[1] : null;
     }
 
     public function status(): string
     {
         if (! $this->runtime->credential(self::SLOT)) return 'Not configured';
-        if (! self::priced($this->model()) || (float) config('pm-ai.daily_cover_budget_hold_usd') <= 0) return 'Pricing required';
+        $configuration = $this->configuration();
+        if (! self::priced($configuration['model']) || (float) config('pm-ai.daily_cover_budget_hold_usd') <= 0) return 'Pricing required';
+        if (self::sizeError($configuration['size'], $configuration['model']) !== null) return 'Invalid image dimensions';
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return 'AI disabled';
         return 'Configured';
     }

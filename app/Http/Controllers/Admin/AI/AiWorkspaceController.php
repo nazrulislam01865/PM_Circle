@@ -463,9 +463,12 @@ final class AiWorkspaceController extends Controller
     public function saveImageConnection(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['credential_id'=>['required','integer','min:1'],'model'=>['required','string','max:80'],'expected_model'=>['required','string','max:80'],'expected_credential_id'=>['nullable','integer','min:1'],'size'=>['required','string','max:20'],'expected_size'=>['required','string','max:20'],'move_to_image'=>['sometimes','boolean']]);
+        $data = $request->validate(['credential_id'=>['required','integer','min:1'],'model'=>['required','string','max:80'],'expected_model'=>['required','string','max:80'],'expected_credential_id'=>['nullable','integer','min:1'],'size'=>['required','string','max:20'],'ratio'=>['sometimes','required','string','max:20'],'expected_size'=>['required','string','max:20'],'move_to_image'=>['sometimes','boolean']]);
         if ($error = EditorialImageConnection::sizeError($data['size'], $data['model'])) {
             throw \Illuminate\Validation\ValidationException::withMessages(['size'=>$error]);
+        }
+        if (isset($data['ratio']) && ! EditorialImageConnection::ratioMatches($data['size'], $data['ratio'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['ratio'=>'The width and height must match the selected aspect ratio exactly.']);
         }
         abort_unless(EditorialImageConnection::priced($data['model']),422,'Choose an active image model with approved pricing.');
         $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p','p.id','=','c.provider_id')->where('c.id',$data['credential_id'])

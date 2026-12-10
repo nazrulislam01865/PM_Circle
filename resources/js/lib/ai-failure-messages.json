@@ -67,6 +67,8 @@
     "IMAGE_STORAGE_FAILED": "The generated image could not be saved. Check storage availability and permissions.",
     "IMAGE_PROCESSING_FAILED": "The cover image could not be processed.",
     "IMAGE_JOB_INTERRUPTED": "The cover image job was interrupted. Verify its outcome before retrying.",
+    "INVALID_IMAGE_DIMENSIONS": "The saved image dimensions are not supported by the configured model. Test and save valid dimensions in Image generation connection.",
+    "IMAGE_DIMENSION_MISMATCH": "The image provider returned different dimensions from the saved configuration. No incorrectly sized cover was attached. Check Run history for the requested and returned sizes.",
     "INVALID_COVER_IMAGE": "The image provider returned an invalid or unsupported cover image.",
     "DRAFT_CHANGED_DURING_IMAGE_GENERATION": "The draft changed while the cover image was being generated. Review the updated draft.",
     "COVER_IMAGE_NOT_READY": "The cover image is not ready. Publication remains on hold.",

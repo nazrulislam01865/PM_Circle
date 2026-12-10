@@ -6,7 +6,7 @@ import {
     Award, Bookmark, BookOpen, CalendarDays, ClipboardCheck, FileCheck2,
     ChevronDown, ChevronLeft, ClipboardList, Crown, History,
     Home, Info, LayoutGrid, CirclePlay, LockKeyhole, MessagesSquare, Mic, Settings, Sparkle, Sparkles,
-    UserRound, UsersRound, X,
+    UserRound, UsersRound, Newspaper, X,
 } from 'lucide-react';
 import { Brand } from '@/components/pm/Brand';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -15,7 +15,7 @@ import { memberSidebarActive, memberSidebarContains, memberSidebarGroups, member
 
 const icons = { home: Home, learning: CirclePlay, 'course-group': BookOpen, courses: LayoutGrid, certificates: Award, exams: ClipboardList, pmp: ClipboardCheck, scrum: FileCheck2,
     challenge: CalendarDays, profile: UserRound,
-    resume: Sparkles, interview: Mic, badges: Award, community: MessagesSquare, members: UsersRound,
+    resume: Sparkles, interview: Mic, trends: Newspaper, badges: Award, community: MessagesSquare, members: UsersRound,
     saved: Bookmark, 'saved-courses': Bookmark, plan: Crown, settings: Settings, activity: History, help: Info };
 
 function AiBadge() {

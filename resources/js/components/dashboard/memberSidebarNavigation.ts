@@ -1,5 +1,5 @@
 /** Approved member menu order, with nested course and exam navigation. */
-export type MemberSidebarId = 'home' | 'learning' | 'course-group' | 'courses' | 'certificates' | 'exams' | 'pmp' | 'scrum' | 'challenge' | 'profile' | 'resume' | 'interview' | 'badges' | 'community' | 'members' | 'saved' | 'saved-courses' | 'plan' | 'settings' | 'activity' | 'help';
+export type MemberSidebarId = 'home' | 'learning' | 'course-group' | 'courses' | 'certificates' | 'exams' | 'pmp' | 'scrum' | 'challenge' | 'profile' | 'resume' | 'interview' | 'trends' | 'badges' | 'community' | 'members' | 'saved' | 'saved-courses' | 'plan' | 'settings' | 'activity' | 'help';
 export type MemberSidebarItem = { id: MemberSidebarId; label: string; href: string; premium?: boolean };
 export type MemberSidebarEntry = MemberSidebarItem | { id: 'course-group' | 'exams'; label: string; children: MemberSidebarItem[]; premium?: boolean };
 export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }[] = [
@@ -20,6 +20,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
         { id: 'profile', label: 'My profile', href: '/settings/profile' },
         { id: 'resume', label: 'AI Resume Assistant', href: '/settings/profile?tab=assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
+        { id: 'trends', label: 'Career Trends', href: '/pm-trends' },
         { id: 'badges', label: 'Achievements', href: '/dashboard/features/achievements', premium: true },
     ] },
     { title: 'Community', items: [
@@ -62,6 +63,7 @@ export function memberSidebarActive(url: string): MemberSidebarId | undefined {
     if (within('/exams/scrum') || within('/simulators/scrum') || path === '/dashboard/features/scrum') return 'scrum';
     if (within('/settings/profile')) return parsed.searchParams.get('tab') === 'assistant' ? 'resume' : 'profile';
     if (within('/dashboard/resume-assistant') || within('/ai-resume-assistant') || path === '/dashboard/features/resume') return 'resume';
+    if (within('/pm-trends')) return 'trends';
     if (within('/interview-preparation')) return 'interview';
     if (path === '/dashboard/features/achievements') return 'badges';
     if (within('/community') || within('/posts')) return 'community';

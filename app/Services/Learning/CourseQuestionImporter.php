@@ -115,7 +115,7 @@ final class CourseQuestionImporter
                 'scenario_text' => ['nullable', 'string', 'max:10000'],
                 'scenario_video_url' => ['nullable', 'url:https', 'max:2000'],
                 'prompt' => ['required', 'string', 'max:10000'],
-                'question_type' => ['required', Rule::in(QuestionAnswers::TYPES)],
+                'question_type' => ['required', Rule::in($choices['question_type'] ?? [])],
                 'options.*' => ['nullable', 'string', 'max:10000'],
                 'correct_option' => ['required', 'string', 'max:10000'],
                 'incorrect_feedback' => ['nullable', 'string', 'max:10000'],

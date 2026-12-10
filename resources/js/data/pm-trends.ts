@@ -10,8 +10,8 @@ export type TrendArticle = {
     readMinutes: number;
     category: string;
     classification: 'AI Analysis' | 'Industry Source' | 'Editorial report';
-    thumbnail: string;
-    hero?: string;
+    thumbnail: string | null;
+    hero?: string | null;
     attribution: string;
     sources?: { title: string; url: string; reportTitle?: string; description?: string }[];
     intro?: string;

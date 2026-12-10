@@ -4,8 +4,8 @@ import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Download
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { CourseFileUpload } from './CourseFileUpload';
-import { QuestionAnswerFields, blankOptionExplanations, type AnswerFields } from './QuestionAnswerFields';
-import { isChoiceQuestion, questionTypeLabel } from '@/components/learning/questionAnswerTypes';
+import { QuestionAnswerFields, blankOptionExplanations, newQuestionAnswers, type AnswerFields } from './QuestionAnswerFields';
+import { isChoiceQuestion, questionTypeLabel, type QuestionType } from '@/components/learning/questionAnswerTypes';
 
 type Section = { title: string; topics: string[] };
 type Course = { id: number; title: string; outline: Section[]; lessons: {uid?: string; title: string; section_title?: string; topic_title?: string; reading_sections?: {heading:string}[]}[] };
@@ -18,7 +18,7 @@ export type LessonContentData = { initialTab?: 'questions' | 'resources' | 'refe
 type QuestionInput = Omit<Question, 'id' | 'correct_option'> & { correct_option: Question['correct_option'] | '' };
 const initialQuestion = (course: Course): QuestionInput => ({
     code: '', lesson_uid: null, scenario_text: '', scenario_video_url: '', section_title: course.outline[0]?.title ?? '', topic_title: course.outline[0]?.topics[0] ?? '',
-    kind: 'question', question_type:'single_choice', difficulty: 'Moderate', prompt: '', options: { A: '', B: '', C: '', D: '' },
+    kind: 'question', question_type:undefined, difficulty: 'Moderate', prompt: '', options: { A: '', B: '', C: '', D: '' },
     correct_option: '', option_explanations:blankOptionExplanations(), explanation: '', is_published: false,
 });
 function questionDefaults(course: Course, dropdowns: Dropdowns): QuestionInput {
@@ -28,6 +28,8 @@ function questionDefaults(course: Course, dropdowns: Dropdowns): QuestionInput {
     };
     return {
         ...initialQuestion(course),
+        ...(dropdowns.question_type?.length ? newQuestionAnswers(dropdowns.question_type[0].value as QuestionType) : {}),
+        explanation: '',
         kind: preferred('course_question_kind', 'question') as QuestionInput['kind'],
         difficulty: preferred('course_question_difficulty', 'Moderate') as QuestionInput['difficulty'],
     };
@@ -168,7 +170,7 @@ export function LessonContentManager({ course, questions, resources, filters, dr
                 </div>
             </section>
             <section className="pm-course-admin-section pm-course-attachment-panel" id="course-question-editor">
-                <div className="pm-course-admin-heading"><div><h2>{selectedLesson ? 'Lesson questions' : 'Question bank'}</h2><p>{questions.total} {questions.total===1?'question':'questions'}</p></div><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={working} onClick={() => { if (questionFormOpen && editingId === null) resetQuestion(); else { setEditingId(null); setQuestionInput(scopedQuestionDefaults()); setQuestionErrors({}); setQuestionFormOpen(true); } }}>{questionFormOpen && !editingId ? <X size={16}/> : <Plus size={16}/>} {questionFormOpen && !editingId ? 'Close form' : 'Add question'}</button></div>
+                <div className="pm-course-admin-heading"><div><h2>{selectedLesson ? 'Lesson questions' : 'Question bank'}</h2><p>{questions.total} {questions.total===1?'question':'questions'}</p></div><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={working || !dropdowns.question_type?.length} onClick={() => { if (questionFormOpen && editingId === null) resetQuestion(); else { setEditingId(null); setQuestionInput(scopedQuestionDefaults()); setQuestionErrors({}); setQuestionFormOpen(true); } }}>{questionFormOpen && !editingId ? <X size={16}/> : <Plus size={16}/>} {questionFormOpen && !editingId ? 'Close form' : 'Add question'}</button></div>
                 {questionFormOpen && <form id="course-question-form" className="pm-course-content-question-form" onSubmit={submitQuestion} noValidate>
                     <div className="pm-course-content-form-grid">
                         <AdminChoice id="question-kind" label="Question format" required value={questionInput.kind} options={choices('course_question_kind', questionInput.kind).filter(option=>['question','scenario'].includes(option.value))} onChange={next => setQuestionInput(old => ({ ...old, kind: next as QuestionInput['kind'] }))} error={questionErrors.kind}/>
@@ -181,7 +183,7 @@ export function LessonContentManager({ course, questions, resources, filters, dr
                         {questionInput.kind==='scenario'&&<><label className="pm-admin-field pm-course-admin-wide"><span>Scenario text (optional)</span><textarea rows={4} maxLength={10000} value={questionInput.scenario_text ?? ''} onChange={e => setQuestionInput(old => ({...old, scenario_text:e.target.value}))}/>{fieldError('scenario_text')}</label>
                         <label className="pm-admin-field pm-course-admin-wide"><span>Scenario video (optional direct HTTPS video URL)</span><input type="url" maxLength={2000} value={questionInput.scenario_video_url ?? ''} onChange={e => setQuestionInput(old => ({...old, scenario_video_url:e.target.value}))}/>{fieldError('scenario_video_url')}</label></>}
                         <label className="pm-admin-field pm-course-admin-wide"><span>Question text</span><textarea required rows={4} maxLength={10000} value={questionInput.prompt} onChange={e => setQuestionInput(old => ({ ...old, prompt: e.target.value }))}/>{fieldError('prompt')}</label>
-                        <QuestionAnswerFields id="question-answer" value={questionInput} onChange={patch=>setQuestionInput(old=>({...old,...patch}))} error={fieldError}/>
+                        <QuestionAnswerFields questionTypes={dropdowns.question_type ?? []} id="question-answer" value={questionInput} onChange={patch=>setQuestionInput(old=>({...old,...patch}))} error={fieldError}/>
                         {!isChoiceQuestion(questionInput.question_type)&&<label className="pm-admin-field pm-course-admin-wide"><span>Correct answer explanation</span><textarea rows={3} maxLength={10000} value={questionInput.explanation ?? ''} onChange={e => setQuestionInput(old => ({ ...old, explanation: e.target.value }))}/>{fieldError('explanation')}</label>}
                         {!isChoiceQuestion(questionInput.question_type)&&<label className="pm-admin-field pm-course-admin-wide"><span>Incorrect answer feedback (optional)</span><textarea rows={3} maxLength={10000} value={questionInput.incorrect_feedback ?? ''} onChange={e=>setQuestionInput(old=>({...old,incorrect_feedback:e.target.value}))}/>{fieldError('incorrect_feedback')}</label>}
                     </div>
@@ -195,7 +197,7 @@ export function LessonContentManager({ course, questions, resources, filters, dr
                     <button type="submit" className="pm-admin-button" disabled={working}><Search size={16}/> Filter</button>
                 </form>
                 {questions.data.length ? <ul className="pm-course-attachment-list">{questions.data.map(question => <li className="pm-course-attachment-row" key={question.id}>
-                    <div className="pm-course-attachment-copy"><h3>{question.prompt}</h3><div className="pm-course-attachment-meta"><span>{(dropdowns.course_question_kind ?? []).find(item=>item.value===question.kind)?.label ?? question.kind}</span><span>{(dropdowns.course_question_difficulty ?? []).find(item=>item.value===question.difficulty)?.label ?? question.difficulty}</span>{!selectedLesson && <span>{question.section_title} / {question.topic_title}{question.lesson_uid ? ` / ${course.lessons.find(lesson=>lesson.uid===question.lesson_uid)?.title ?? 'Unlinked lesson'}` : ' / Shared topic'}</span>}</div><small className="pm-admin-meta">{questionTypeLabel(question.question_type)} · ID: {question.code}</small></div>
+                    <div className="pm-course-attachment-copy"><h3>{question.prompt}</h3><div className="pm-course-attachment-meta"><span>{(dropdowns.course_question_kind ?? []).find(item=>item.value===question.kind)?.label ?? question.kind}</span><span>{(dropdowns.course_question_difficulty ?? []).find(item=>item.value===question.difficulty)?.label ?? question.difficulty}</span>{!selectedLesson && <span>{question.section_title} / {question.topic_title}{question.lesson_uid ? ` / ${course.lessons.find(lesson=>lesson.uid===question.lesson_uid)?.title ?? 'Unlinked lesson'}` : ' / Shared topic'}</span>}</div><small className="pm-admin-meta">{(dropdowns.question_type ?? []).find(option=>option.value===(question.question_type??'single_choice'))?.label ?? questionTypeLabel(question.question_type)} · ID: {question.code}</small></div>
                     <div className="pm-course-attachment-actions"><span className={`pm-course-admin-status ${question.is_published?'is-published':''}`}>{question.is_published?'Published':'Draft'}</span><button className="pm-admin-button" type="button" disabled={working} onClick={()=>editQuestion(question)}>Edit</button><button type="button" className="pm-admin-button" disabled={working} onClick={()=>updateQuestionStatus(question)}>{switching===question.id?'Updating…':question.is_published?'Unpublish':'Publish'}</button></div>
                 </li>)}</ul> : <p className="pm-course-admin-empty"><BookOpen size={18}/>{filters.search || filters.section || filters.type!=='all'?'No matching questions. Try another filter.':'No questions yet. Add a question or import a workbook.'}</p>}
                 <div className="pm-course-admin-pagination"><span>{questions.total === 0 ? 'No questions' : `${questions.from}–${questions.to} of ${questions.total}`}</span><LinkedPagination links={questions.links} label="Question pages" preserveState/></div>

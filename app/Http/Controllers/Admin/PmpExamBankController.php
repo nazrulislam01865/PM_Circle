@@ -9,6 +9,8 @@ use App\Http\Requests\Admin\UpdatePmpExamSettingsRequest;
 use App\Services\Exam\PmpExamSettings;
 use App\Services\Exam\PmpQuestionImporter;
 use App\Services\Exam\PmpQuestionContent;
+use App\Support\Admin\PmpQuestionTypes;
+use App\Support\Admin\PmpClassificationMasterData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,47 +27,43 @@ final class PmpExamBankController extends Controller
 {
     public function index(Request $request, PmpExamSettings $settings): Response
     {
+        $classification = PmpClassificationMasterData::options();
+        $values = PmpClassificationMasterData::values($classification);
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'domain' => ['nullable', Rule::in(['People', 'Process', 'Business Environment'])],
-            'status' => ['nullable', Rule::in(['all', 'active', 'inactive'])],
-            'review_status' => ['nullable', Rule::in(PmpQuestionContent::REVIEW_STATUSES)],
+            'domain' => ['nullable', Rule::in($values['domain'])],
+            'status' => ['nullable', Rule::in(['all', ...$values['status']])],
+            'review_status' => ['nullable', Rule::in($values['review_status'])],
             'page' => ['nullable', 'integer', 'min:1'],
+            'tab' => ['nullable', Rule::in(['bank', 'settings'])],
         ]);
-        $query = DB::table('pmp_exam_questions');
-        if (($filters['search'] ?? '') !== '') {
-            $term = '%'.strtolower($filters['search']).'%';
-            $query->where(fn ($q) => $q->whereRaw('LOWER(code) LIKE ?', [$term])
-                ->orWhereRaw('LOWER(prompt) LIKE ?', [$term]));
+        $tab = $filters['tab'] ?? 'bank';
+        $questions = null;
+        if ($tab === 'bank') {
+            $query = DB::table('pmp_exam_questions');
+            if (($filters['search'] ?? '') !== '') {
+                $term = '%'.strtolower($filters['search']).'%';
+                $query->where(fn ($q) => $q->whereRaw('LOWER(code) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(prompt) LIKE ?', [$term]));
+            }
+            if (! empty($filters['domain'])) {
+                $query->where('domain', $filters['domain']);
+            }
+            if (($filters['status'] ?? 'all') !== 'all') {
+                $query->where('is_active', $filters['status'] === 'active');
+            }
+            if (! empty($filters['review_status'])) {
+                $query->where('review_status', $filters['review_status']);
+            }
+            $questions = $query->orderByDesc('id')->paginate(20, [
+                'id', 'code', 'domain', 'difficulty', 'prompt', 'approach', 'correct_option', 'review_status', 'is_active',
+            ])->withQueryString()->through(fn ($q) => [
+                'id' => (int) $q->id, 'code' => $q->code, 'domain' => $q->domain,
+                'difficulty' => $q->difficulty, 'prompt' => Str::limit($q->prompt, 220),
+                'approach' => $q->approach, 'correct_option' => $q->correct_option,
+                'review_status' => $q->review_status, 'is_active' => (bool) $q->is_active,
+            ]);
         }
-        if (! empty($filters['domain'])) {
-            $query->where('domain', $filters['domain']);
-        }
-        if (($filters['status'] ?? 'all') !== 'all') {
-            $query->where('is_active', $filters['status'] === 'active');
-        }
-        if (! empty($filters['review_status'])) {
-            $query->where('review_status', $filters['review_status']);
-        }
-        $questions = $query->orderByDesc('id')->paginate(20)->withQueryString();
-        $questions->through(fn ($q) => [
-            'id' => (int) $q->id,
-            'code' => $q->code, 'domain' => $q->domain, 'difficulty' => $q->difficulty,
-            'prompt' => $q->prompt, 'options' => json_decode($q->options, true, 512, JSON_THROW_ON_ERROR),
-            'correct_option' => $q->correct_option, 'correct_answer_text' => $q->correct_answer_text, 'explanation' => $q->explanation,
-            'other_options' => $q->other_options, 'takeaway' => $q->takeaway,
-            'concepts' => $q->concepts, 'references' => $q->references,
-            'eco_task_id' => $q->eco_task_id, 'eco_task_focus' => $q->eco_task_focus,
-            'approach' => $q->approach,
-            'option_rationales' => $q->option_rationales ? json_decode($q->option_rationales, true, 512, JSON_THROW_ON_ERROR) : null,
-            'pmbok_performance_domain' => $q->pmbok_performance_domain,
-            'legacy_knowledge_area' => $q->legacy_knowledge_area, 'industry' => $q->industry,
-            'question_type' => $q->question_type, 'reference_publication' => $q->reference_publication,
-            'reference_section' => $q->reference_section, 'reference_heading' => $q->reference_heading,
-            'reference_pdf_page' => $q->reference_pdf_page, 'eco_reference' => $q->eco_reference,
-            'review_status' => $q->review_status,
-            'is_active' => (bool) $q->is_active,
-        ]);
         $stats = DB::table('pmp_exam_questions')->selectRaw('COUNT(*) AS total')
             ->selectRaw('SUM(CASE WHEN is_active THEN 1 ELSE 0 END) AS active')
             ->selectRaw("SUM(CASE WHEN review_status = 'Approved' AND NOT is_active THEN 1 ELSE 0 END) AS ready")
@@ -88,6 +86,8 @@ final class PmpExamBankController extends Controller
         })->filter()->values()->all();
 
         return Inertia::render('admin/PmpQuestionBank', [
+            'tab' => $tab,
+            'classification' => $classification,
             'settings' => $currentSettings,
             'selectedSampleQuestions' => $selectedSamples,
             'selectedSampleQuestion' => $selectedSamples[0] ?? null,
@@ -99,12 +99,52 @@ final class PmpExamBankController extends Controller
         ]);
     }
 
+    public function create(): Response
+    {
+        return Inertia::render('admin/PmpQuestionBank', [
+            'editor' => ['question' => null, 'questionTypes' => PmpQuestionTypes::options(), 'classification' => PmpClassificationMasterData::options()],
+        ]);
+    }
+
+    public function edit(int $question): Response
+    {
+        $record = DB::table('pmp_exam_questions')->where('id', $question)->first();
+        abort_unless($record, 404);
+
+        return Inertia::render('admin/PmpQuestionBank', [
+            'editor' => ['question' => $this->editorQuestion($record), 'questionTypes' => PmpQuestionTypes::options($record->question_type),
+                'classification' => PmpClassificationMasterData::options((array) $record)],
+        ]);
+    }
+
+    private function editorQuestion(object $q): array
+    {
+        return [
+            'id' => (int) $q->id,
+            'code' => $q->code, 'domain' => $q->domain, 'difficulty' => $q->difficulty,
+            'prompt' => $q->prompt, 'options' => json_decode($q->options, true, 512, JSON_THROW_ON_ERROR),
+            'correct_option' => $q->correct_option, 'correct_answer_text' => $q->correct_answer_text, 'explanation' => $q->explanation,
+            'other_options' => $q->other_options, 'takeaway' => $q->takeaway,
+            'concepts' => $q->concepts, 'references' => $q->references,
+            'eco_task_id' => $q->eco_task_id, 'eco_task_focus' => $q->eco_task_focus,
+            'approach' => $q->approach,
+            'option_rationales' => $q->option_rationales ? json_decode($q->option_rationales, true, 512, JSON_THROW_ON_ERROR) : null,
+            'pmbok_performance_domain' => $q->pmbok_performance_domain,
+            'legacy_knowledge_area' => $q->legacy_knowledge_area, 'industry' => $q->industry,
+            'question_type' => $q->question_type, 'reference_publication' => $q->reference_publication,
+            'reference_section' => $q->reference_section, 'reference_heading' => $q->reference_heading,
+            'reference_pdf_page' => $q->reference_pdf_page, 'eco_reference' => $q->eco_reference,
+            'review_status' => $q->review_status,
+            'is_active' => (bool) $q->is_active,
+        ];
+    }
+
     /** Search public-sample candidates without loading the entire question bank into the editor. */
     public function sampleOptions(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'domain' => ['nullable', Rule::in(['People', 'Process', 'Business Environment'])],
+            'domain' => ['nullable', Rule::in(PmpClassificationMasterData::values(PmpClassificationMasterData::options())['domain'])],
         ]);
         $search = trim($validated['search'] ?? '');
         $query = DB::table('pmp_exam_questions')->where('is_active', true);
@@ -155,7 +195,7 @@ final class PmpExamBankController extends Controller
             }
             throw $exception;
         }
-        return back()->with('status', 'Question added to the PMP question bank.');
+        return to_route('admin.pmp-questions.index')->with('status', 'Question added to the PMP question bank.');
     }
 
     public function update(SavePmpExamQuestionRequest $request, int $question): RedirectResponse
@@ -174,7 +214,7 @@ final class PmpExamBankController extends Controller
             }
             DB::table('pmp_exam_questions')->where('id', $question)->update([...$prepared, 'updated_at' => now()]);
         });
-        return back()->with('status', 'Question updated.');
+        return to_route('admin.pmp-questions.index')->with('status', 'Question updated.');
     }
 
     public function toggle(Request $request, int $question): RedirectResponse

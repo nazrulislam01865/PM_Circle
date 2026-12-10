@@ -41,20 +41,24 @@ final class FeatureSettingsController extends Controller
             'features.pmp_explain' => ['required', 'array:enabled,model'],
             'features.pmp_followup' => ['required', 'array:enabled,model'],
             'features.*.enabled' => ['required', 'boolean'],
-            'features.*.model' => ['required', Rule::in($models)],
+            'features.*.model' => ['sometimes', 'required', Rule::in($models)],
         ]);
         if ($data['features']['pmp_followup']['enabled'] && ! $data['features']['pmp_explain']['enabled']) {
             throw ValidationException::withMessages(['features.pmp_followup.enabled' => 'Enable question explanations before follow-up tutoring.']);
         }
-        DB::transaction(function () use ($data, $request, $access): void {
+        DB::transaction(function () use ($data, $request, $access, $models): void {
             $rows = DB::table('ai_features')->whereIn('code', self::PMP)->orderBy('code')->lockForUpdate()->get()->keyBy('code');
             foreach (self::PMP as $code) {
                 $before = $rows->get($code);
                 if (! $before) throw ValidationException::withMessages(['features' => 'Initialize the existing PMP AI features first.']);
-                $values = $data['features'][$code];
-                if ($values['enabled'] && (! DB::table('ai_prompt_versions')->where('feature_code', $code)->where('version', $before->prompt_version)->whereNotNull('published_at')->exists()
+                // Connection management saves models independently. Do not overwrite a newer
+                // connection when the administrator only saves tutor switches.
+                $values = ['enabled' => $data['features'][$code]['enabled'],
+                    'model' => $data['features'][$code]['model'] ?? $before->model];
+                if ($values['enabled'] && (! in_array($values['model'], $models, true)
+                    || ! DB::table('ai_prompt_versions')->where('feature_code', $code)->where('version', $before->prompt_version)->whereNotNull('published_at')->exists()
                     || ! DB::table('ai_model_prices')->where('model', $values['model'])->where('effective_from', '<=', now())->exists())) {
-                    throw ValidationException::withMessages(["features.$code.model" => 'An approved prompt and current model price are required.']);
+                    throw ValidationException::withMessages(["features.$code.model" => 'An allowed model, approved prompt and current model price are required.']);
                 }
                 if ((bool) $before->enabled === (bool) $values['enabled'] && $before->model === $values['model']) continue;
                 DB::table('ai_features')->where('id', $before->id)->update([...$values, 'updated_at' => now()]);

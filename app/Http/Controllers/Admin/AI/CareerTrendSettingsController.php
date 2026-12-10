@@ -34,7 +34,7 @@ final class CareerTrendSettingsController extends Controller
         }
 
         return Inertia::render('admin/CareerTrendSettings', [
-            'settings' => $values,
+            'settings' => array_diff_key($values, ['language' => true]),
             'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
             'tab' => in_array($request->query('tab'), ['schedule', 'content', 'ai', 'history'], true) ? $request->query('tab') : 'schedule',
             'coverModel' => fn () => app(\App\Domain\AI\Services\EditorialImageConnection::class)->model(),
@@ -99,7 +99,7 @@ final class CareerTrendSettingsController extends Controller
             $before = DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
             abort_unless($before, 503, 'Career Trends settings have not been initialized.');
             $old = json_decode($before->settings, true, 512, JSON_THROW_ON_ERROR);
-            $values = array_replace(CareerTrendSettings::defaults(), $old, $values);
+            $values = CareerTrendSettings::normalize(array_replace($old, $values));
             $values['cover_enabled'] = (bool) $values['cover_enabled'];
             foreach (['automatic_research','research_retry','quality_enabled','unique_titles'] as $flag) $values[$flag] = (bool)$values[$flag];
             foreach (['preferred_domains','excluded_domains'] as $field) {

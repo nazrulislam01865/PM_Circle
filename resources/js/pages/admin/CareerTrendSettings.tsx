@@ -15,17 +15,17 @@ type Provider = 'openai' | 'gemini';
 type TrendConnection = Omit<Connection, 'configured'> & { provider: Provider; label: string };
 type Settings = {
     ai_provider: Provider;
-    cover_enabled: boolean; cover_prompt: string; automation_enabled: boolean; keywords: string; template_tone: string; template_summary: string; template_body: string;
+    cover_enabled: boolean; cover_prompt: string; automation_enabled: boolean; keywords: string; template_title: string; template_tone: string; template_summary: string; template_body: string;
     frequency: string; publish_day: string; publish_time: string; timezone: string;
     lead_hours: string; publishing_mode: string; topics: string[]; target_levels: string[];
-    market: string; language: string; title_pattern: string; sections: string[];
+    market: string; title_pattern: string; sections: string[];
     source_policy: string; lookback_days: string; minimum_sources: string;
     research_max_tool_calls:string; research_daily_limit:string; automatic_research:boolean; research_retry:boolean; quality_enabled:boolean; unique_titles:boolean; max_sources:string; history_days:string; quality_minimum:string; research_attempts:string; preferred_domains:string; excluded_domains:string; quality_instructions:string;
     include_source_links: boolean; include_source_dates: boolean; insufficient_sources: string;
 };
 type Option = { value: string; label: string };
 type Props = { researchConfigured:boolean; tab?: string; coverModel: string; coverConnection: string; settings: Settings; options: Record<string, Option[]>; connections: Record<Provider, TrendConnection> };
-type SelectKey = Exclude<keyof Settings, 'ai_provider' | 'topics' | 'target_levels' | 'sections' | 'include_source_links' | 'include_source_dates' | 'title_pattern' | 'automation_enabled' | 'keywords' | 'template_tone' | 'template_summary' | 'template_body' | 'cover_enabled' | 'cover_prompt' | 'automatic_research' | 'research_retry' | 'quality_enabled' | 'unique_titles' | 'preferred_domains' | 'excluded_domains' | 'quality_instructions' | 'research_max_tool_calls' | 'research_daily_limit'>;
+type SelectKey = Exclude<keyof Settings, 'ai_provider' | 'topics' | 'target_levels' | 'sections' | 'include_source_links' | 'include_source_dates' | 'title_pattern' | 'automation_enabled' | 'keywords' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'cover_enabled' | 'cover_prompt' | 'automatic_research' | 'research_retry' | 'quality_enabled' | 'unique_titles' | 'preferred_domains' | 'excluded_domains' | 'quality_instructions' | 'research_max_tool_calls' | 'research_daily_limit'>;
 
 function SettingsPanel({ title, children }: { title: string; children: ReactNode }) {
     return <section className="pm-admin-panel pm-career-settings-panel"><h2>{title}</h2>{children}</section>;
@@ -68,11 +68,10 @@ export default function CareerTrendSettings({ settings, options, connections, co
     const choice = (key: SelectKey, label: string) => <AdminChoice id={`career-trends-${key}`} label={label} value={form.data[key]}
         options={key === 'publish_time' ? (timeOptions.some(item => item.value === form.data.publish_time) ? timeOptions : [...timeOptions, { value: form.data.publish_time, label: form.data.publish_time }]) : options[key]}
         onChange={value => form.setData(key, value)} error={errorFor(key)} required/>;
-    const instruction = (key: 'keywords' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'excluded_domains' | 'quality_instructions', label: string, maxLength = 1000, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={maxLength} value={form.data[key]} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
+    const instruction = (key: 'keywords' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'excluded_domains' | 'quality_instructions', label: string, maxLength = 1000, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={maxLength} value={form.data[key]} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
     const multi = (key: 'topics' | 'target_levels', label: string) => <AdminCreatableMultiChoice id={`career-trends-${key}`} label={label} options={options[key]}
         value={form.data[key]} onChange={value => form.setData(key, value)} maxSelections={500} error={errorFor(key)}/>;
     const researchFields = ['preferred_domains','excluded_domains','research_max_tool_calls','research_daily_limit','research_attempts','include_source_links','include_source_dates','insufficient_sources','max_sources'] as const;
-    const providerChanged = form.data.ai_provider !== settings.ai_provider;
     const connection = connections[settings.ai_provider];
     const actions = <div className="pm-trend-setup-savebar">
         {form.recentlySuccessful && <span role="status" className="pm-trend-save-status">Settings saved successfully.</span>}
@@ -85,7 +84,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
     return <AdminLayout title="Career Trends setup" subtitle="Configure how AI generates and publishes approved reports." active="/admin/ai/career-trends" selectedTrendSection="setup">
         <Head title="Career Trends | PMwaypoint"/>
         <div className="pm-dc-main pm-dc-setup pm-trend-setup">
-        <nav className="pm-dc-tabs" aria-label="Career Trends setup">{[['schedule','Schedule'],['content','Topics & content'],['ai','AI & fallback'],['history','Run history']].map(([key,label]) => <Link key={key} href={`/admin/ai/career-trends?section=setup&tab=${key}`} preserveState preserveScroll only={['tab']} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}</nav>
+        <nav className="pm-dc-tabs" aria-label="Career Trends setup">{[['schedule','Schedule'],['content','Topics & content'],['ai','AI & images'],['history','Run history']].map(([key,label]) => <Link key={key} href={`/admin/ai/career-trends?section=setup&tab=${key}`} preserveState preserveScroll only={['tab']} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}</nav>
         {tab === 'history' ? <TrendDraftWorkspace key="history" history minimum={Number(settings.minimum_sources)} coverEnabled={settings.cover_enabled} timezone={settings.timezone}/> :
         <form id="career-trends-settings" className="pm-career-settings" onSubmit={event => { event.preventDefault(); form.put('/admin/ai/career-trends', { preserveScroll: true, onSuccess: () => form.defaults() }); }}>
             {form.hasErrors && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Please correct the settings and try again. {Object.values(form.errors).join(' · ')}</p>}
@@ -104,7 +103,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
                     {instruction('keywords', 'Keywords (optional)', 1000, 2)}
                     <p className="pm-admin-hint">Comma-separated keywords stay active for every run.</p>
                     {multi('topics', 'Topics')}{multi('target_levels', 'Target levels')}
-                    <div className="pm-admin-field-grid">{choice('market', 'Market')}{choice('language', 'Language')}</div>
+                    {choice('market', 'Market')}
                 </SettingsPanel>
                 <SettingsPanel title="Research & source policy">
                     <CheckField checked={form.data.automatic_research} onChange={value=>form.setData('automatic_research',value)}>Automatically discover recent web sources</CheckField>
@@ -115,7 +114,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
                         <div className="pm-admin-field-grid">{instruction('preferred_domains','Allowed publisher domains (optional)',1500)}{instruction('excluded_domains','Excluded domains (optional)',1500)}</div>
                         <div className="pm-admin-field-grid">{([['research_max_tool_calls','Maximum tool calls per request','1'],['research_daily_limit','Daily research request limit','1']] as const).map(([key,label,step])=><Field key={key} id={`career-trends-${key}`} label={label} error={errorFor(key)}><input id={`career-trends-${key}`} type="number" min={step} step={step} value={form.data[key]} onChange={e=>form.setData(key,e.target.value)}/></Field>)}</div>
                         <p className="pm-admin-hint">Research uses your existing AI budget. Verify factual claims and source dates before approval.</p>
-                        <CheckField checked={form.data.research_retry} onChange={value=>form.setData('research_retry',value)}>Automatically retry temporary failures</CheckField>
+                        <CheckField checked={form.data.research_retry} onChange={value=>form.setData('research_retry',value)}>Automatically improve research and reports</CheckField>
                         {choice('research_attempts','Maximum automatic attempts per stage')}
                         <div className="pm-career-settings-quality-checks"><CheckField checked={form.data.include_source_links} onChange={checked => form.setData('include_source_links', checked)}>Include source links</CheckField><CheckField checked={form.data.include_source_dates} onChange={checked => form.setData('include_source_dates', checked)}>Include source dates when known</CheckField></div>
                     </SettingsDisclosure>
@@ -127,7 +126,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
                             {!form.data.unique_titles&&<><div className="pm-admin-field"><label htmlFor="career-trends-title">Title pattern</label><input id="career-trends-title" required maxLength={160} value={form.data.title_pattern} aria-invalid={!!errorFor('title_pattern') || undefined} onChange={e => form.setData('title_pattern', e.target.value)}/>{errorFor('title_pattern') && <small role="alert" className="pm-admin-error">{errorFor('title_pattern')}</small>}</div><p className="pm-admin-hint">Use {'{week_start}'} or {'{publication_date}'}.</p></>}
                             <fieldset className="pm-career-settings-sections"><legend>Sections</legend><div>{options.sections.map(option => <CheckField key={option.value} checked={form.data.sections.includes(option.value)} onChange={checked => form.setData('sections', checked ? [...form.data.sections, option.value] : form.data.sections.filter(value => value !== option.value))}>{option.label}</CheckField>)}{errorFor('sections') && <small role="alert" className="pm-admin-error">{errorFor('sections')}</small>}</div></fieldset>
                         </div>
-                        <div className="pm-trend-content-stack">{instruction('template_tone', 'Language and tone')}{instruction('template_summary', 'Summary instructions')}{instruction('template_body', 'Report instructions', 2000)}</div>
+                        <div className="pm-trend-content-stack">{instruction('template_title', 'Title instructions')}{instruction('template_tone', 'Writing tone')}{instruction('template_summary', 'Summary instructions')}{instruction('template_body', 'Report instructions', 2000)}</div>
                     </div>
                 </SettingsPanel>
                 <SettingsPanel title="Quality checks">
@@ -139,12 +138,6 @@ export default function CareerTrendSettings({ settings, options, connections, co
             </div>}
             {tab === 'ai' && <div className="pm-dc-stack">
                 <ConnectionPanel key={settings.ai_provider} inline feature="career-trends" trendProvider={settings.ai_provider} connection={{ ...connection, configured: false }}/>
-                <SettingsDisclosure title="Advanced AI integration & fallback" hasError={providerChanged || !!errorFor('ai_provider')}>
-                    <AdminChoice id="career-trends-provider-family" label="Provider family" value={form.data.ai_provider} options={Object.values(connections).map(item => ({ value: item.provider, label: item.label }))} disabled={form.processing} onChange={value => { if (value === 'openai' || value === 'gemini') form.setData('ai_provider', value); }} error={errorFor('ai_provider')}/>
-                    <p className="pm-admin-hint">Only change the provider family when switching between OpenAI and Gemini. The connection above uses the saved family until settings are saved.</p>
-                    {providerChanged && <p role="status" className="pm-admin-hint">Save settings to switch providers. Existing explicit primary credentials must be reset in AI Workspace first.</p>}
-                    <div className="pm-dc-actions pm-dc-actions-end"><Link className="pm-admin-button" href="/admin/ai/workspace/features">Manage fallback routing</Link></div>
-                </SettingsDisclosure>
                 <Panel title="Image generation connection"><EditorialImageConnectionPicker sharedWith="Daily Challenge" onSaved={() => router.reload({only:['coverModel','coverConnection']})}/></Panel>
                 <Panel title="Generation settings">
                     <SettingsDisclosure title="Cover image" hasError={!!(errorFor('cover_prompt') || errorFor('cover_enabled'))}>
@@ -157,7 +150,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
         </div>
         <dialog ref={dialogRef} className="pm-career-settings-dialog pm-ai-connection-dialog" aria-labelledby="career-dialog-title">
             <div className="pm-career-settings-dialog-head"><h2 id="career-dialog-title">Preview draft</h2><button type="button" className="pm-admin-button" aria-label="Close dialog" onClick={() => dialogRef.current?.close()}><X size={18}/></button></div>
-            <p className="pm-admin-hint">Template preview only. No AI request is made. Scheduled drafts use the saved research policy and require editor approval.</p><h3>{form.data.unique_titles?'Unique evidence-based headline':form.data.title_pattern.replaceAll('{week_start}', schedule.weekStart).replaceAll('{publication_date}', schedule.publicationDate)}</h3><p>Proposed publication: {schedule.publish} ({form.data.timezone})</p><p>Keywords: {form.data.keywords || 'None'}</p><p>{form.data.template_summary}</p><p>{form.data.template_body}</p><ul>{options.sections.filter(option => form.data.sections.includes(option.value)).map(option => <li key={option.value}>{option.label}</li>)}</ul>
+            <p className="pm-admin-hint">Template preview only. No AI request is made. Scheduled drafts use the saved research policy and require editor approval.</p><h3>{form.data.unique_titles?'Unique evidence-based headline':form.data.title_pattern.replaceAll('{week_start}', schedule.weekStart).replaceAll('{publication_date}', schedule.publicationDate)}</h3><p>Proposed publication: {schedule.publish} ({form.data.timezone})</p><p>Keywords: {form.data.keywords || 'None'}</p><p><strong>Title instructions: </strong>{form.data.template_title}</p><p>{form.data.template_summary}</p><p>{form.data.template_body}</p><ul>{options.sections.filter(option => form.data.sections.includes(option.value)).map(option => <li key={option.value}>{option.label}</li>)}</ul>
             <button type="button" className="pm-admin-button pm-admin-button-primary" onClick={() => dialogRef.current?.close()}>Close</button>
         </dialog>
     </AdminLayout>;

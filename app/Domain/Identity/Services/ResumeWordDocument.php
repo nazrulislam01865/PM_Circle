@@ -49,7 +49,7 @@ final class ResumeWordDocument
     {
         $body = self::text((string) (($fields['name'] ?? '') ?: 'Your name'), 'Candidate');
         foreach ([['Headline', ($document['headline'] ?? '') ?: ($fields['role'] ?? '')], ['Location', $fields['location'] ?? '']] as [$style, $value]) {
-            if (trim((string) $value) !== '') $body .= self::text((string) $value, $style);
+            if (trim((string) $value) !== '' && !($style === 'Headline' && trim((string) $value) === trim((string) ($fields['location'] ?? '')))) $body .= self::text((string) $value, $style);
         }
         $contacts = array_filter([$document['phone'] ?? '', $fields['email'] ?? '', $document['portfolio'] ?? '', $document['github'] ?? '', $document['linkedin'] ?? ''], fn ($value) => trim((string) $value) !== '');
         if ($contacts) $body .= self::text(implode(' | ', $contacts), 'Contacts');

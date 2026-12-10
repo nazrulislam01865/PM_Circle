@@ -69,6 +69,10 @@ final class OpenAiResponsesProvider implements AiProvider
                 }
                 $safetySchema = ProviderSafety::SCHEMA;
                 $input = ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text];
+                if (in_array($context['_ai_feature_code'] ?? '', ['resume_analyze', 'resume_rewrite'], true)) {
+                    $safetyInstructions .= ' '.ProviderSafety::RESUME_INSTRUCTIONS;
+                    $input = ProviderSafety::resumeScreeningInput($text, $stage, $context['_ai_feature_code']);
+                }
                 if (($context['_ai_feature_code'] ?? '') === 'trend_draft') {
                     $safetyInstructions .= ' '.ProviderSafety::TREND_INSTRUCTIONS;
                     $input = ProviderSafety::trendScreeningInput($text, $stage);
@@ -200,7 +204,7 @@ final class OpenAiResponsesProvider implements AiProvider
         }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'UPSTREAM_HTTP_ERROR', 'http_status' => $response->status()]);
-            if (in_array($feature, ['trend_draft', 'scenario_generate', 'daily_challenge_review'], true) || $diagnostic || $lessonAssistant) {
+            if (in_array($feature, ['trend_draft', 'scenario_generate', 'daily_challenge_review'], true) || $diagnostic || $lessonAssistant || in_array($feature, ['resume_analyze', 'resume_rewrite'], true)) {
                 $code = $response->json('error.code');
                 throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
             }
@@ -215,6 +219,14 @@ final class OpenAiResponsesProvider implements AiProvider
         if (($data['status'] ?? null) !== 'completed') {
             $reason = $data['incomplete_details']['reason'] ?? null;
             $code = $workspaceGeneration && $reason === 'max_output_tokens' ? 'OUTPUT_TRUNCATED' : ($workspaceGeneration && $reason === 'content_filter' ? 'CONTENT_REJECTED' : 'INCOMPLETE_AI_RESPONSE');
+            if (in_array($feature, ['resume_analyze', 'resume_rewrite'], true)) {
+                $code = match ($reason) {
+                    'max_output_tokens' => $safetyCall ? 'MODERATION_UNAVAILABLE' : 'OUTPUT_TRUNCATED',
+                    'content_filter' => 'CONTENT_REJECTED',
+                    default => 'INCOMPLETE_AI_RESPONSE',
+                };
+                throw new AiFailure($code, 503, usage: $metered, details: ['reason' => $reason, 'output_tokens' => (int) $out, 'output_limit' => $maxOutputTokens]);
+            }
             if ($feature === 'trend_draft') {
                 $code = match ($reason) {
                     'max_output_tokens' => $safetyCall ? 'TREND_SAFETY_TRUNCATED' : 'OUTPUT_TRUNCATED',

@@ -22,10 +22,13 @@
         .contacts .contact-separator { padding-inline: 2mm; color: var(--cv-muted); }
         h2 { display: flex; align-items: baseline; gap: 2mm; font-size: 16pt; line-height: 1.25; margin: 4mm 0 2mm; break-after: avoid; }
         h2::after { content: ''; flex: 1; border-bottom: 1px solid var(--cv-ink); }
-        .entry { margin: 2mm 0 1mm; break-after: avoid; }
+        .entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 36%); gap: 3mm; align-items: start; margin: 2.2mm 0 1mm; break-after: avoid; }
         .entry strong { display: block; font-size: 12pt; }
+        .entry-main { min-width: 0; }
+        .entry-side { min-width: 0; text-align: right; display: grid; justify-items: end; gap: .4mm; }
         .entry em { display: block; font-size: 8pt; }
         .subtitle { color: var(--cv-secondary); }
+        .entry-side .subtitle { text-align: right; }
         p { margin: 0; white-space: pre-wrap; }
         ul { margin: 0 0 1mm; padding-left: 4mm; }
         li { margin-bottom: .4mm; }
@@ -35,6 +38,7 @@
         .cv-label { width: 25%; font-weight: bold; }
         .cv-year { width: 12%; }.cv-issuer { width: 20%; text-align: right; }
         button { font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); min-height: var(--control-touch); color: var(--surface); background: var(--blue); border: 0; border-radius: var(--radius-control); padding: var(--s2) var(--s4); cursor: pointer; }
+        .entry:not(:has(.entry-side)) { grid-template-columns: minmax(0, 1fr); }
         @media print { .cv-toolbar { display: none; } body { margin: 0; background: white; } .cv-sheet { width: auto; min-height: 0; margin: 0; padding: 0; } }
     </style>
 </head>
@@ -45,7 +49,7 @@
     <h1>{{ ($fields['name'] ?? '') ?: 'Your name' }}</h1>
     @if(($headline = (($document['headline'] ?? '') ?: ($fields['role'] ?? ''))) && trim($headline) !== trim($fields['location'] ?? ''))<div class="headline">{{ ($document['headline'] ?? '') ?: ($fields['role'] ?? '') }}</div>@endif
     @if(!empty($fields['location']))<div class="location">{{ $fields['location'] }}</div>@endif
-    <div class="contacts">@foreach(array_filter([$document['phone'] ?? '', $fields['email'] ?? '', $document['portfolio'] ?? '', $document['github'] ?? '', $document['linkedin'] ?? ''], fn ($value) => trim((string) $value) !== '') as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
+    <div class="contacts">@foreach(\App\Domain\Identity\Services\ResumeExport::contactValues($fields, $document) as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
 </header>
 @if(!empty($fields['summary']))<h2>Personal Profile</h2><p>{{ $fields['summary'] }}</p>@endif
 @foreach(\App\Domain\Identity\Services\ResumeExport::SECTIONS as $section => $title)
@@ -59,7 +63,18 @@
         @else
             @foreach($rows as $row)
                 @php($details = \App\Domain\Identity\Services\ResumeExport::details($row))
-                <div class="entry" @if(!$details) style="break-after:auto" @endif><strong>{{ $row['title'] ?? '' }}</strong>@if(!empty($row['location']))<em>{{ $row['location'] }}</em>@endif @if(!empty($row['subtitle']))<div class="subtitle">{{ $row['subtitle'] }}</div>@endif @if(!empty($row['period']))<em>{{ $row['period'] }}</em>@endif</div>
+                <div class="entry" @if(!$details) style="break-after:auto" @endif>
+                    <div class="entry-main">
+                        <strong>{{ $row['title'] ?? '' }}</strong>
+                        @if(!empty($row['subtitle']))<div class="subtitle">{{ $row['subtitle'] ?? '' }}</div>@endif
+                    </div>
+                    @if(!empty($row['location']) || !empty($row['period']))
+                        <div class="entry-side">
+                            @if(!empty($row['location']))<em>{{ $row['location'] }}</em>@endif
+                            @if(!empty($row['period']))<em>{{ $row['period'] }}</em>@endif
+                        </div>
+                    @endif
+                </div>
                 @if($details)
                 <ul>@foreach($details as [$label, $line])<li>@if($label)<strong>{{ $label }}:</strong> @endif{{ $line }}</li>@endforeach</ul>
                 @endif

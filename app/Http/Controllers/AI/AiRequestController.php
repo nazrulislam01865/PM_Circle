@@ -38,7 +38,8 @@ final class AiRequestController extends Controller
                 'input_tokens' => (int) $row->input_tokens, 'cached_input_tokens' => (int) $row->cached_tokens,
                 'output_tokens' => (int) $row->output_tokens,
             ];
-            $response['result'] = json_decode(Crypt::decryptString($row->result_encrypted), true);
+            // Synchronous private extraction returns its content only to the upload request.
+            if ($row->result_encrypted !== null) $response['result'] = json_decode(Crypt::decryptString($row->result_encrypted), true);
         } elseif (in_array($row->status, ['failed', 'cancelled', 'provider_status_unknown'], true)) {
             $response['code'] = $row->error_code ?: 'RECONCILING';
         }

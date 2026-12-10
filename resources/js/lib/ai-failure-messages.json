@@ -118,7 +118,15 @@
     "DAILY_CHALLENGE_DISABLED": "Daily Challenge automation is disabled.",
     "RETRY_LIMIT_REACHED": "The retry limit has been reached. Review the request history.",
     "PROVIDER_TIMEOUT": "The provider did not respond within the configured timeout. Verify the request outcome before retrying.",
-    "INVALID_MODEL": "The configured model is invalid or unavailable."
+    "INVALID_MODEL": "The configured model is invalid or unavailable.",
+    "EXTRACTION_OUTPUT_LIMIT": "The configured résumé extraction output token limit was reached.",
+    "EXTRACTION_INCOMPLETE": "The provider did not complete résumé extraction.",
+    "EXTRACTION_INVALID_OUTPUT": "The extracted résumé did not pass structured data validation.",
+    "EXTRACTION_DECLINED": "The provider declined résumé extraction.",
+    "EXTRACTION_TOKEN_CONFIGURATION_REJECTED": "The provider rejected the configured extraction output token limit.",
+    "EXTRACTION_SCHEMA_REJECTED": "The provider rejected the structured resume output format.",
+    "EXTRACTION_REASONING_REJECTED": "The provider rejected the reasoning configuration.",
+    "EXTRACTION_PROVIDER_REJECTED": "The provider rejected the extraction request."
   },
   "stages": {
     "input": "Input safety screening",

@@ -33,6 +33,42 @@ final class ResumeExport
         return $details;
     }
 
+
+    public static function contactValues(array $fields, array $document): array
+    {
+        return array_values(array_filter([
+            self::cleanContactValue((string) ($document['phone'] ?? ''), 'phone'),
+            trim((string) ($fields['email'] ?? '')),
+            self::cleanContactValue((string) ($document['portfolio'] ?? ''), 'portfolio'),
+            self::cleanContactValue((string) ($document['github'] ?? ''), 'github'),
+            self::cleanContactValue((string) ($document['linkedin'] ?? ''), 'linkedin'),
+        ], static fn (string $value): bool => $value !== ''));
+    }
+
+    public static function cleanContactValue(string $value, string $type): string
+    {
+        $value = trim(preg_replace('/\s+/u', ' ', $value));
+        if ($value === '') return '';
+        if (in_array($type, ['phone', 'email'], true)) return $value;
+
+        if (preg_match('~((?:https?://|www\.)[^\s|<>]+)~i', $value, $match)) {
+            return rtrim($match[1], ',;)');
+        }
+
+        return $value;
+    }
+
+    public static function normalizeImportedContacts(array $fields, array $document): array
+    {
+        foreach (['portfolio', 'github', 'linkedin'] as $type) {
+            if (isset($document[$type])) $document[$type] = self::cleanContactValue($document[$type], $type);
+        }
+        if (isset($document['headline']) && isset($fields['name']) && strcasecmp(trim($document['headline']), trim($fields['name'])) === 0) {
+            unset($document['headline']);
+        }
+        return $document;
+    }
+
     public function render(array $fields, array $document, string $format): Response
     {
         $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Frame-Options' => 'DENY'];

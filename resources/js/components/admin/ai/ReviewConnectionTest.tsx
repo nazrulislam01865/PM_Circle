@@ -1,3 +1,4 @@
+import { CheckCircle2, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './WorkspaceShared';
 import { useDiagnosticTest } from './useDiagnosticTest';
@@ -5,7 +6,7 @@ import { useDiagnosticTest } from './useDiagnosticTest';
 type Diagnostic = { connected: boolean; pending: boolean; request_id?: string; message: string; code?: string | null };
 
 /** Runs the existing budgeted synthetic diagnostic, not a member review. */
-export function ReviewConnectionTest({ code, enabled }: { code: string; enabled: boolean }) {
+export function ReviewConnectionTest({ code, enabled, label = 'Test operation', compact = false }: { code: string; enabled: boolean; label?: string; compact?: boolean }) {
     const { busy, retrySeconds, begin, finish, rateLimited } = useDiagnosticTest();
     const [result, setResult] = useState<Diagnostic | null>(null);
     const [error, setError] = useState('');
@@ -33,5 +34,6 @@ export function ReviewConnectionTest({ code, enabled }: { code: string; enabled:
         } catch (e) { if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'Connection test failed.'); }
         finally { if (!abort.signal.aborted) finish(); }
     }
-    return <div className="pm-admin-field"><Button disabled={!enabled || busy || retrySeconds > 0} onClick={() => void test()}>{busy ? 'Testing…' : retrySeconds ? `Retry in ${retrySeconds}s` : 'Test operation'}</Button>{result && <small role="status">{result.message}{result.code && !result.pending ? ` (${result.code})` : ''}</small>}{error && <small className="pm-admin-error" role="alert">{error}</small>}</div>;
+    if (compact) return <div className="pm-ai-compact-test"><Button disabled={!enabled || busy || retrySeconds > 0} onClick={() => void test()}>{busy ? 'Testing…' : retrySeconds ? `Retry in ${retrySeconds}s` : label}</Button>{(busy || result || error || retrySeconds>0)&&<div className={`pm-ai-test-feedback ${error||retrySeconds>0||(!busy&&result&&!result.connected)?'is-error':!busy&&result?.connected?'is-success':''}`} role={error?'alert':'status'}>{busy?<LoaderCircle className="animate-spin" aria-hidden="true"/>:result?.connected&&!error&&!retrySeconds?<CheckCircle2 aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}<div><strong>{busy?'Checking connection':error?'Test failed':retrySeconds>0?'Retry shortly':result?.connected?'Connection verified':'Connection needs attention'}</strong><p>{error || (retrySeconds>0?`Please wait ${retrySeconds} seconds before testing again.`:result?.message ?? 'Running a test using your saved settings.')}</p>{!busy&&result?.code&&!result.connected&&<small>{result.code}</small>}</div></div>}</div>;
+    return <div className="pm-admin-field"><Button disabled={!enabled || busy || retrySeconds > 0} onClick={() => void test()}>{busy ? 'Testing…' : retrySeconds ? `Retry in ${retrySeconds}s` : label}</Button>{result && <small role="status">{result.message}{result.code && !result.pending ? ` (${result.code})` : ''}</small>}{error && <small className="pm-admin-error" role="alert">{error}</small>}</div>;
 }

@@ -54,10 +54,13 @@
 .pm-resume-paper h3::after { content: ''; flex: 1; border-bottom: 1px solid var(--pm-cv-ink); }
 .pm-resume-builder .pm-resume-paper p { margin: 0; white-space: pre-wrap; }
 .pm-cv-block { display: flow-root; }
-.pm-resume-paper-entry { padding-top: .8cqi; padding-bottom: .45cqi; }
-.pm-resume-paper-entry > strong { display: block; font-size: var(--pm-cv-entry); }
-.pm-resume-paper-entry > em { display: block; font-size: var(--pm-cv-small); }
-.pm-resume-paper-entry > p { color: var(--pm-cv-secondary); }
+.pm-resume-paper-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,36%); gap:1.2cqi; align-items:start; padding-top: .8cqi; padding-bottom: .45cqi; break-inside:avoid; }
+.pm-resume-paper-entry:not(:has(.pm-resume-paper-entry-side)) { grid-template-columns:minmax(0,1fr); }
+.pm-resume-paper-entry-main { min-width:0; }
+.pm-resume-paper-entry-main > strong { display:block; font-size:var(--pm-cv-entry); }
+.pm-resume-paper-entry-main > p { color:var(--pm-cv-secondary); }
+.pm-resume-paper-entry-side { min-width:0; display:grid; justify-items:end; gap:.35cqi; text-align:right; overflow-wrap:anywhere; }
+.pm-resume-paper-entry-side > em { display:block; font-size:var(--pm-cv-small); }
 .pm-resume-paper .pm-cv-bullet { position: relative; padding-inline-start: 1.4cqi; padding-bottom: .15cqi; }
 .pm-cv-bullet::before { content: '•'; position: absolute; inset-inline-start: 0; }
 .pm-cv-label-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3fr); gap: 1cqi; padding-block: .3cqi; }
@@ -139,10 +142,77 @@
 .pm-resume-improvement-ideas ul { list-style: disc; padding-inline-start: var(--s5); }
 .pm-resume-improvement-ideas li + li { margin-top: var(--s1); }
 
-/* Full CV view uses a single sticky action rail and readable A4 paper. */
+/* Full CV actions stay above the document in normal flow. */
 .pm-resume-preview-only { max-width: min(100%, 58rem); }
-.pm-resume-preview-toolbar { position: sticky; top: var(--pm-resume-rail-top); z-index: 4; display:flex; align-items:center; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; padding:var(--s3); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card); }
+.pm-resume-preview-toolbar { position: static; display:flex; align-items:center; justify-content:space-between; gap:var(--s3); flex-wrap:wrap; padding:var(--s3); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-card); }
 .pm-resume-preview-only .pm-resume-paper-frame { background:var(--canvas); }
 .pm-resume-paper .pm-cv-bullet { font-weight:var(--regular); }
-.pm-resume-paper-entry { padding-top:1.1cqi; }
 @container pm-resume-builder (max-width: 33.75rem) { .pm-resume-preview-toolbar > .pm-button { flex:1; } .pm-resume-preview-toolbar .pm-resume-builder-actions .pm-button { flex:1; } }
+
+.pm-resume-upload-dialog[data-slot="dialog-content"] { max-height: calc(100dvh - 2 * var(--s4)); overflow-y:auto; }
+.pm-resume-upload-error { display:flex; align-items:flex-start; gap:var(--s2); background:var(--canvas); color:var(--ink); }
+.pm-resume-upload-error > svg { flex:none; width:var(--icon); height:var(--icon); color:var(--muted); }
+.pm-resume-upload-error > div { display:grid; gap:var(--s1); min-width:0; }
+.pm-resume-upload-error small,.pm-resume-import-choice small { color:var(--muted); font-size:var(--text-sm); }
+.pm-resume-import-options,.pm-resume-import-choice > span { display:grid; gap:var(--s2); min-width:0; }
+.pm-resume-import-choice { padding:var(--s3); border:1px solid var(--border); border-radius:var(--radius-control); align-items:flex-start; }
+.pm-resume-dialog-footer { flex-wrap:wrap; }
+@media (max-width:33.75rem) { .pm-resume-dialog-footer .pm-button { flex:1 1 auto; } }
+
+/* Import review is a three-row modal: header and actions stay visible while content scrolls. */
+.pm-resume-upload-dialog[data-slot="dialog-content"] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; width:min(35rem,calc(100% - 2 * var(--s4))); max-height:calc(100dvh - 2 * var(--s4)); }
+.pm-resume-upload-dialog.is-review[data-slot="dialog-content"] { width:min(48rem,calc(100% - 2 * var(--s4))); }
+.pm-resume-import-body { display:grid; align-content:start; gap:var(--s3); min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain; padding-inline-end:var(--s1); }
+.pm-resume-import-methods { display:grid; gap:var(--s2); }
+.pm-resume-method { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:var(--s3); align-items:center; text-align:start; padding:var(--s3); border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); color:var(--ink); cursor:pointer; }
+.pm-resume-method[aria-pressed="true"] { border-color:var(--blue); background:var(--canvas); }
+.pm-resume-method > svg,.pm-resume-import-success > svg { width:var(--icon); height:var(--icon); flex:none; color:var(--blue); }
+.pm-resume-method span { display:grid; gap:var(--s1); }
+.pm-resume-method small { color:var(--muted); font-size:var(--text-sm); }
+.pm-resume-import-success { display:flex; gap:var(--s2); align-items:center; padding:var(--s3); border:1px solid var(--pm-guide-editorial-success-border); background:var(--pm-guide-editorial-success-surface); color:var(--ink); border-radius:var(--radius-control); }
+.pm-resume-import-success > svg { color:var(--green); }
+.pm-resume-import-success p { color:var(--muted); font-size:var(--text-sm); }
+.pm-resume-review-group { display:grid; gap:var(--s2); min-width:0; }
+.pm-resume-review-group h4 { font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui); color:var(--ink); margin-top:var(--s1); }
+.pm-resume-extract-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pm-resume-extract-summary:empty { display:none; }
+.pm-resume-review-item { border:1px solid var(--border); border-radius:var(--radius-control); overflow:hidden; min-width:0; }
+.pm-resume-review-item > summary { display:flex; align-items:center; gap:var(--s2); padding:var(--s3); list-style:none; }
+.pm-resume-review-item > summary::-webkit-details-marker { display:none; }
+.pm-resume-review-item > summary > svg { flex:none; width:var(--icon); height:var(--icon); margin-inline-start:auto; color:var(--muted); }
+.pm-resume-review-item[open] > summary > svg { transform:rotate(180deg); }
+.pm-resume-review-item[open] > summary { border-bottom:1px solid var(--border); }
+.pm-resume-review-item > p,.pm-resume-review-item > pre { padding:var(--s3); margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.pm-resume-review-count { color:var(--muted); font-size:var(--text-sm); font-weight:var(--regular); margin-inline-start:auto; }
+.pm-resume-review-count + svg { margin-inline-start:0!important; }
+.pm-resume-review-entries { display:grid; gap:var(--s2); padding:var(--s2); }
+.pm-resume-review-entry { display:grid; gap:var(--s2); background:var(--canvas); padding:var(--s3); border-radius:var(--radius-control); }
+.pm-resume-review-entry dt { font-weight:var(--semibold); font-size:var(--text-sm); color:var(--ink); }
+.pm-resume-review-entry dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.pm-resume-upload-error { border-color:var(--red); background:var(--danger-soft); }
+.pm-resume-upload-error > svg { color:var(--red); }
+.pm-resume-upload-dialog .pm-resume-dialog-footer { background:var(--surface); flex-shrink:0; }
+@media (max-width:33.75rem) { .pm-resume-upload-dialog[data-slot="dialog-content"] { padding:var(--s3); } .pm-resume-extract-summary { grid-template-columns:minmax(0,1fr); } .pm-resume-upload-dialog .pm-resume-dialog-footer .pm-button { flex:1 1 auto; } }
+
+/* Private AI analysis: opaque surface, stable shared backdrop, scrollable body and visible actions. */
+.pm-resume-analysis-overlay[data-slot="dialog-overlay"] { background:var(--pm-guide-dialog-backdrop); opacity:1; animation:none; }
+.pm-resume-analysis-dialog[data-slot="dialog-content"] { display:grid; grid-template-rows:auto minmax(0,1fr); width:min(40rem,calc(100% - 2 * var(--s4))); max-height:calc(100dvh - 2 * var(--s4)); overflow:hidden; background:var(--surface); opacity:1; animation:none; box-shadow:var(--pm-guide-dialog-shadow); }
+.pm-resume-analysis-panel { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0; min-width:0; gap:var(--s3); }
+.pm-resume-analysis-body { display:grid; align-content:start; min-height:0; min-width:0; gap:var(--s3); overflow:auto; overscroll-behavior:contain; padding-inline-end:var(--s1); }
+.pm-resume-analysis-form,.pm-resume-analysis-results { display:grid; gap:var(--s3); min-width:0; }
+.pm-resume-analysis-dialog .pm-field { display:grid; gap:var(--s1); margin:0; min-width:0; }
+.pm-resume-analysis-type,.pm-resume-analysis-state { display:flex; gap:var(--s3); align-items:flex-start; padding:var(--s3); border:1px solid var(--border); border-radius:var(--radius-control); background:var(--canvas); color:var(--ink); min-width:0; }
+.pm-resume-analysis-type svg,.pm-resume-analysis-state svg { flex:none; width:var(--icon); height:var(--icon); color:var(--blue); }
+.pm-resume-analysis-state > div,.pm-resume-analysis-type > div { display:grid; gap:var(--s1); min-width:0; }
+.pm-resume-analysis-state p,.pm-resume-analysis-type p { color:var(--muted); font-size:var(--text-sm); margin:0; overflow-wrap:anywhere; }
+.pm-resume-analysis-state.is-success { border-color:var(--pm-guide-editorial-success-border); background:var(--pm-guide-editorial-success-surface); }
+.pm-resume-analysis-state.is-success svg { color:var(--green); }
+.pm-resume-analysis-state.is-error { border-color:var(--danger,var(--border)); }
+.pm-resume-analysis-state.is-error svg { color:var(--danger,var(--muted)); }
+.pm-resume-analysis-result { display:grid; gap:var(--s2); padding:var(--s3); border:1px solid var(--border); border-radius:var(--radius-control); min-width:0; overflow-wrap:anywhere; }
+.pm-resume-analysis-result h4 { margin:0; color:var(--ink); font:var(--bold) var(--text-h4)/var(--line-h4) var(--font-ui); }
+.pm-resume-analysis-result ul { margin:0; list-style:disc; padding-inline-start:var(--s5); }
+.pm-resume-analysis-result li+li { margin-top:var(--s2); }
+.pm-resume-analysis-result p { margin:0; white-space:pre-wrap; }
+.pm-resume-analysis-actions { display:flex; justify-content:flex-end; gap:var(--s2); flex-wrap:wrap; padding-top:var(--s3); border-top:1px solid var(--border); background:var(--surface); }
+@media(max-width:33.75rem) { .pm-resume-analysis-dialog[data-slot="dialog-content"] { padding:var(--s3); } .pm-resume-analysis-actions .pm-button { flex:1 1 auto; } }

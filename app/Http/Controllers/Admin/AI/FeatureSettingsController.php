@@ -104,6 +104,35 @@ final class FeatureSettingsController extends Controller
     public function connection(Request $request, string $feature, AiAdminAccess $access, FeatureConnectionStatus $connection): JsonResponse
     {
         $access->authorize($request->user(), in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? 'ai.manage_editorial' : 'ai.manage_features');
+        if ($feature === 'resume_extract') {
+            $settings = app(\App\Domain\AI\Services\ResumeExtractionSettings::class);
+            $routing = app(AiFeatureRouting::class);
+            $slot = AiFeatureRouting::slot($feature);
+            $model = $settings->model();
+            $account = $routing->primaryAccounting($feature, $slot);
+            $credentials = app(\App\Domain\AI\Services\AiWorkspaceCredentials::class);
+            $code = 'PROVIDER_NOT_CONFIGURED';
+            if (! config('pm-ai.enabled')) {
+                $code = 'FEATURE_DISABLED';
+            } elseif ($account && is_string($model) && $routing->compatible($feature, 'openai', $model)) {
+                if (preg_match('/^credential:([0-9]+)$/D', $account['ref'], $match)) {
+                    $code = $credentials->test((int) $match[1], $request->user()->id, $access, [$feature, $model, null, true]);
+                } elseif ($account['ref'] === 'credential:env:'.$slot) {
+                    $code = $credentials->testEnvironment($slot, $request->user()->id, $access, [$feature, $model, null, true]);
+                }
+            }
+            $access->audit($request->user()->id, 'feature.connection.test', 'ai_connection_test', $request->user()->id, null,
+                ['feature' => $feature, 'code' => $code], 'Administrator tested saved resume extraction connection');
+            $message = match ($code) {
+                'OPERATION_VERIFIED' => 'Saved extraction connection and sample résumé verified. Member imports also require available credits and a running AI worker.',
+                'PROVIDER_AUTH_FAILED' => 'The saved API key is invalid or no longer accepted. Replace or select a valid extraction key, then test again.',
+                'PROVIDER_NOT_CONFIGURED' => 'Select and save a valid extraction model and API key first.',
+                'FEATURE_DISABLED' => 'Enable the AI gateway before testing.',
+                'TEST_PENDING' => 'A connection test is already running. Check again shortly.',
+                default => \App\Domain\AI\Services\AiCredentialDiagnostic::message($code),
+            };
+            return response()->json(['connected' => $code === 'OPERATION_VERIFIED', 'pending' => false, 'code' => $code, 'message' => $message]);
+        }
         $model = match ($feature) {
             'daily-challenge' => DB::table('ai_features')->where('code', 'scenario_generate')->value('model'),
             'daily-challenge-review' => DB::table('ai_features')->where('code', 'daily_challenge_review')->value('model'),

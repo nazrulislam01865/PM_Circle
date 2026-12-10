@@ -7,23 +7,30 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/** Meter synchronous provider calls without storing private input or deducting member credits. */
+/** Meter synchronous provider calls without storing private input; optional member reservations use the shared ledger. */
 final class AiDirectUsage
 {
     public function __construct(private readonly AiBudgetService $budget) {}
 
-    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null): int
+    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null, ?int $memberId = null, int $hold = 0, ?int $creditRate = null): int
     {
-        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId): int {
+        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId, $memberId, $hold, $creditRate): int {
+            if ($memberId !== null) {
+                DB::table('users')->where('id', $memberId)->lockForUpdate()->first(['id']);
+                if ($feature === 'resume_extract' && DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', $feature)->whereIn('status', ['running', 'provider_status_unknown'])->exists()) throw new AiFailure('RECONCILING', 409);
+                $price['member_credit_rate'] = $creditRate;
+            }
             if (! empty($price['provider_managed_image_tool'])) $price['estimated_image_cost_usd'] = $estimate;
             $id = DB::table('ai_requests')->insertGetId([
                 'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature, 'subject_type' => $subjectType, 'subject_id' => $subjectId,
+                'user_id' => $memberId, 'estimated_hold' => $hold,
                 'status' => 'running', 'provider' => $provider, 'model' => $model, 'payload_encrypted' => Crypt::encryptString('{}'),
                 'model_price_snapshot' => json_encode($price, JSON_THROW_ON_ERROR), 'lease_until' => now()->addMinutes(3),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->budget->reserveAmount($id, $feature, $estimate);
             $this->budget->reserveCredential($id, $credential);
+            if ($memberId !== null && $hold > 0) app(AiCreditService::class)->reserve($memberId, $id, $hold);
             if ($runId && in_array($runTable, ['post_check_runs', 'comment_check_runs'], true)) {
                 DB::table($runTable)->where('id', $runId)->update(['workspace_accounted' => true, 'credential_ref' => $credential['ref'], 'credential_day' => now('UTC')->toDateString()]);
             }
@@ -39,7 +46,10 @@ final class AiDirectUsage
         }
         DB::transaction(function () use ($id, $input, $output, $cached, $errorCode, $toolUsage): void {
             $row = DB::table('ai_requests')->where('id', $id)->lockForUpdate()->first();
-            if (! $row || $row->status !== 'running') return;
+            if (! $row || $row->status !== 'running') {
+                if ($row?->user_id !== null && $row->status === 'provider_status_unknown') throw new AiFailure('RECONCILING', 503);
+                return;
+            }
             $price = json_decode($row->model_price_snapshot, true, 512, JSON_THROW_ON_ERROR);
             $amount = ($input - $cached) * (float) $price['input'] + $cached * (float) $price['cached'] + $output * (float) $price['output'];
             if (isset($price['web_search_price_usd'])) {
@@ -77,8 +87,13 @@ final class AiDirectUsage
             }
             $cost = number_format($amount / 1000000, 9, '.', '');
             $this->budget->finish($id, $cost);
+            $charge = 0;
+            if ($row->user_id !== null && (int) $row->estimated_hold > 0) {
+                $charge = $errorCode === null ? ResumeCreditPricing::settle(['input_tokens' => $input, 'output_tokens' => $output], (int) $price['member_credit_rate'], (int) $row->estimated_hold) : 0;
+                app(AiCreditService::class)->finish((int) $row->user_id, $id, $charge);
+            }
             if ($row->credential_ref && $row->subject_type !== 'workspace_credential_test') DB::afterCommit(fn () => app(AiCredentialHealth::class)->success($row->credential_ref));
-            DB::table('ai_requests')->where('id', $id)->update(['model_price_snapshot'=>json_encode($price, JSON_THROW_ON_ERROR), 'status' => $errorCode === null ? 'completed' : 'failed', 'error_code' => $errorCode, 'input_tokens' => (int) $input, 'cached_tokens' => (int) $cached, 'output_tokens' => (int) $output, 'cost_usd' => $cost, 'completed_at' => now(), 'lease_until' => null, 'updated_at' => now()]);
+            DB::table('ai_requests')->where('id', $id)->update(['model_price_snapshot'=>json_encode($price, JSON_THROW_ON_ERROR), 'final_charge' => $charge, 'status' => $errorCode === null ? 'completed' : 'failed', 'error_code' => $errorCode, 'input_tokens' => (int) $input, 'cached_tokens' => (int) $cached, 'output_tokens' => (int) $output, 'cost_usd' => $cost, 'completed_at' => now(), 'lease_until' => null, 'updated_at' => now()]);
         }, 3);
     }
 
@@ -88,6 +103,7 @@ final class AiDirectUsage
             $row = DB::table('ai_requests')->where('id', $id)->lockForUpdate()->first();
             if (! $row || $row->status !== 'running') return;
             $this->budget->finish($id, null);
+            if ($row->user_id !== null && (int) $row->estimated_hold > 0) app(AiCreditService::class)->finish((int) $row->user_id, $id, 0);
             DB::table('ai_requests')->where('id', $id)->update(['status' => 'failed', 'error_code' => $code, 'completed_at' => now(), 'lease_until' => null, 'updated_at' => now()]);
         }, 3);
     }

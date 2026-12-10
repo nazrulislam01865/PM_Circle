@@ -130,12 +130,12 @@ final class AiWorkspaceController extends Controller
             $resumeSettings = app(ResumeExtractionSettings::class);
             $result[] = ['code' => 'resume_extract', 'name' => 'AI Resume Assistant · Extraction', 'category' => 'Interactive', 'slot' => 'resume_extract_api_key',
             'model' => $resumeSettings->model(), 'configured_enabled' => $resumeSettings->configuredEnabled(), 'enabled' => $resumeSettings->enabled(),
-            'daily_limit' => $resumeSettings->dailyLimit(), 'output_token_limit' => $resumeSettings->outputLimit(), 'credit_tariff' => null, 'href' => '/admin/ai/workspace/resume-assistant'];
+            'daily_limit' => $resumeSettings->dailyLimit(), 'output_token_limit' => $resumeSettings->outputLimit(), 'credit_tariff' => $resumeSettings->creditRate(), 'href' => '/admin/ai/workspace/resume-assistant'];
         }
         $routes = DB::table('ai_workspace_feature_routes')->when($only !== null, fn ($query) => $query->whereIn('feature_code', $only))->get()->keyBy('feature_code');
         return array_map(function ($feature) use ($routes) {
             $route = $routes->get($feature['code']);
-            return [...$feature, 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($feature['code']), 'daily_usd' => AiFeatureCatalog::usesSharedCredits($feature['code']) || $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
+            return [...$feature, 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'shared_credit_wallet' => $feature['code'] === 'resume_extract' || AiFeatureCatalog::usesSharedCredits($feature['code']), 'daily_usd' => AiFeatureCatalog::usesSharedCredits($feature['code']) || $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
         }, $result);
     }
 
@@ -362,7 +362,7 @@ final class AiWorkspaceController extends Controller
         abort_unless($codes, 404);
         $data = $request->validate([
             'changes' => ['required', 'array', 'list', 'min:1', 'max:'.count($codes)],
-            'changes.*' => ['required', 'array:code,expected_model,expected_credential_id,expected_enabled,primary_model,primary_credential_id,enabled'],
+            'changes.*' => ['required', 'array:code,expected_model,expected_credential_id,expected_enabled,primary_model,primary_credential_id,enabled,expected_output_token_limit,output_token_limit'],
             'changes.*.code' => ['required', 'distinct', Rule::in($codes)],
             'changes.*.expected_model' => ['present', 'nullable', 'string', 'max:80'],
             'changes.*.expected_credential_id' => ['present', 'nullable', 'integer', 'min:1'],
@@ -370,7 +370,12 @@ final class AiWorkspaceController extends Controller
             'changes.*.primary_model' => ['sometimes', 'required', 'string', 'max:80'],
             'changes.*.primary_credential_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'changes.*.enabled' => ['sometimes', 'boolean'],
+            'changes.*.expected_output_token_limit' => ['sometimes', 'required', 'integer', 'between:2000,10000'],
+            'changes.*.output_token_limit' => ['sometimes', 'required', 'integer', 'between:2000,10000'],
         ]);
+        foreach ($data['changes'] as $change) {
+            if (array_key_exists('output_token_limit', $change) && ($change['code'] !== 'resume_extract' || ! isset($change['expected_output_token_limit']))) throw \Illuminate\Validation\ValidationException::withMessages(['changes' => 'Invalid extraction token settings.']);
+        }
         $routing->saveAssistantBasics($data['changes'], $request->user()->id, $access);
 
         return response()->json(['message' => 'Assistant settings saved.']);

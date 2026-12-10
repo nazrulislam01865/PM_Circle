@@ -35,7 +35,11 @@ final class AiCredentialDiagnostic
                 ->where('credential_ref', $account['ref'])->whereIn('status', ['running', 'provider_status_unknown'])->exists()) {
                 return 'PROVIDER_STATUS_UNKNOWN';
             }
+            $resumeBody = $feature === 'resume_extract' && $provider === 'openai' && ($target[3] ?? false) ? $this->resumeDiagnosticBody($model) : null;
             $estimate = max(0.000001, ceil((1000 * (float) $price['input'] + self::OUTPUT_LIMIT * (float) $price['output']) * 1.2 * 1000) / 1000000000);
+            if ($resumeBody) {
+                $estimate = max(.000001, ((strlen(json_encode($resumeBody, JSON_THROW_ON_ERROR)) / 2.5 + 1000) * (float) $price['input'] + $resumeBody['max_output_tokens'] * (float) $price['output']) / 1000000 * 1.2);
+            }
             if ($image) {
                 $estimate = (float) config('pm-ai.daily_cover_budget_hold_usd');
                 if ($estimate <= 0) return 'BUDGET_NOT_CONFIGURED';
@@ -49,6 +53,9 @@ final class AiCredentialDiagnostic
                 if ($image) {
                     [$endpoint, $payload] = EditorialImageConnection::request($model, 'A simple blue notebook on a white desk, no text.', $size);
                     $response = $this->client()->timeout(90)->withToken($secret)->post(config('pm-ai.endpoint').$endpoint, $payload);
+                } elseif ($resumeBody) {
+                    if (PHP_SAPI !== 'cli' && function_exists('set_time_limit')) @set_time_limit(55);
+                    $response = $this->client()->timeout(min(45, (int) config('pm-ai.resume_extract_timeout_seconds')))->withToken($secret)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $resumeBody);
                 } else {
                     $response = $this->generate($provider, $model, $secret);
                 }
@@ -57,7 +64,7 @@ final class AiCredentialDiagnostic
                         $this->usage->unknown($id);
                         return 'PROVIDER_STATUS_UNKNOWN';
                     }
-                    $code = $image ? EditorialImageConnection::rejection($response, $model, $endpoint) : $this->httpCode($response);
+                    $code = $image ? EditorialImageConnection::rejection($response, $model, $endpoint) : ($resumeBody ? \App\Domain\AI\Support\ResumeProviderRejection::classify($response->status(), $response->json('error.code'), $response->json('error.param'))['code'] : $this->httpCode($response));
                     $this->usage->reject($id, $code);
                     return $code;
                 }
@@ -68,6 +75,14 @@ final class AiCredentialDiagnostic
                     $valid = EditorialImageConnection::validImage($bytes, $size);
                 } else {
                     [$input, $output, $cached, $valid] = $this->result($provider, is_array($data) ? $data : []);
+                }
+                if ($resumeBody) {
+                    try {
+                        $parsed = CvExtractionService::validateTemplateResponse($data, '');
+                        $valid = $valid && ($parsed['fields']->name ?? null) === 'Example Candidate';
+                    } catch (Throwable) {
+                        $valid = false;
+                    }
                 }
                 // A successful text diagnostic must report positive input and output usage.
                 $valid = $valid && is_numeric($input) && is_numeric($output) && $input > 0 && $output > 0;
@@ -130,6 +145,14 @@ final class AiCredentialDiagnostic
         $error = $response->json('error.code');
         if (! is_string($error)) $error = collect($response->json('error.details', []))->pluck('reason')->first(fn ($item) => is_string($item));
         return ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null);
+    }
+
+    /** Synthetic extraction uses the saved model, endpoint, schema and token limit. */
+    private function resumeDiagnosticBody(string $model): array
+    {
+        return CvExtractionService::templateRequestBody($model,
+            "Name: Example Candidate\nRole: Project coordinator\nExperience\nExample Organisation | Project coordinator\nCoordinated delivery schedules and tracked risks.",
+            app(ResumeExtractionSettings::class));
     }
 
     private function generate(string $provider, string $model, #[\SensitiveParameter] string $secret): \Illuminate\Http\Client\Response

@@ -69,4 +69,15 @@ final class AssistantBasicSettingsTest extends TestCase
         $this->putJson(self::URL, ['changes' => [$this->change('resume_extract', ['expected_model' => 'your_model', 'expected_enabled' => true, 'enabled' => false])]])->assertOk();
         $this->assertDatabaseHas('ai_workspace_feature_routes', ['feature_code' => 'resume_extract', 'primary_model' => 'your_model', 'enabled_override' => false, 'request_daily_limit' => 7, 'output_token_limit' => 6000]);
     }
+    public function test_extraction_output_limit_can_be_changed_in_basic_form(): void
+    {
+        $this->actingAs($this->setupFeatures());
+        DB::table('ai_workspace_feature_routes')->updateOrInsert(['feature_code' => 'resume_extract'], ['primary_model' => 'your_model', 'enabled_override' => true, 'request_daily_limit' => 7, 'output_token_limit' => 6000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        $change = $this->change('resume_extract', ['expected_model' => 'your_model', 'expected_enabled' => true, 'expected_output_token_limit' => 6000, 'output_token_limit' => 10000]);
+        $this->putJson(self::URL, ['changes' => [$change]])->assertOk();
+        $this->assertDatabaseHas('ai_workspace_feature_routes', ['feature_code' => 'resume_extract', 'primary_model' => 'your_model', 'enabled_override' => true, 'request_daily_limit' => 7, 'output_token_limit' => 10000]);
+        $this->putJson(self::URL, ['changes' => [$change]])->assertConflict();
+        $this->putJson(self::URL, ['changes' => [$this->change('resume_rewrite', ['expected_output_token_limit' => 6000, 'output_token_limit' => 10000])]])->assertUnprocessable();
+        Http::assertNothingSent();
+    }
 }

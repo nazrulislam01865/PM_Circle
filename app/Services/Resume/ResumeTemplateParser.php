@@ -102,6 +102,7 @@ final class ResumeTemplateParser
         }
         if (count($groups) === 1) $warnings[] = 'No recognized CV section headings were found. Use the source text to complete the template manually.';
         $warnings[] = 'Local extraction is format-dependent. Check dates, entry boundaries, links and any unmatched text before applying. Long fields may need manual shortening. No AI is used.';
+        $document = \App\Domain\Identity\Services\ResumeExport::normalizeImportedContacts($fields, $document);
         return ['fields' => $fields, 'document' => $document, 'warnings' => $warnings, 'source_text' => $text];
     }
 

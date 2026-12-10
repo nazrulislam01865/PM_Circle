@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const root = new URL('../../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+test('actual request builder preserves saved model, output limit and shared schema', () => {
+    const code = `namespace App\\Domain\\AI\\Services { class ResumeExtractionSettings { public function outputLimit(): int { return 7777; } } } namespace { require 'app/Domain/Identity/Services/ResumeDocument.php'; require 'app/Domain/AI/Services/CvExtractionService.php'; $settings = new App\\Domain\\AI\\Services\\ResumeExtractionSettings; echo json_encode(array_map(fn($model) => App\\Domain\\AI\\Services\\CvExtractionService::templateRequestBody($model, 'Synthetic CV', $settings), ['gpt-5-nano','gpt-4.1-mini'])); }`;
+    const [nano, other] = JSON.parse(execFileSync('php', ['-r', code], {cwd: root, encoding: 'utf8'}));
+    assert.deepEqual(nano.reasoning, {effort:'minimal'});
+    assert.equal(other.reasoning, undefined);
+    assert.equal(nano.model, 'gpt-5-nano');
+    assert.equal(other.model, 'gpt-4.1-mini');
+    assert.equal(nano.max_output_tokens, 7777);
+    assert.equal(other.max_output_tokens, 7777);
+    assert.equal(nano.store, false);
+    assert.equal(nano.input[0].content, 'Synthetic CV');
+    assert.deepEqual(nano.text.format.schema, other.text.format.schema);
+    assert.equal(nano.text.format.strict, true);
+});
+test('queued import keeps private input encrypted and does not persist it in job payload', () => {
+    const queue=read('app/Domain/AI/Services/ResumeExtractionQueue.php');
+    const job=read('app/Jobs/ExtractResumeDraft.php');
+    assert.match(queue,/Crypt::encryptString\(json_encode\(\$state/);
+    assert.match(queue,/pm:resume-import:'.\$memberId.':'.\$id/);
+    assert.match(queue,/new ExtractResumeDraft\(\$memberId, \$id, \$lock->owner\(\)\)/);
+    assert.match(job,/public int \$tries = 1/);
+    assert.match(job,/public int \$timeout = 120/);
+    assert.match(job,/\$state\['status'\] \?\? null\) !== 'queued'/);
+    assert.ok(job.indexOf("['status' => 'running']") < job.indexOf('$extractor->extractTemplate'));
+    assert.match(read('config/queue.php'),/REDIS_QUEUE_RETRY_AFTER', 180/);
+});
+test('member polling is scoped to the authenticated owner and free import has independent throttle', () => {
+    const controller=read('app/Http/Controllers/Account/ResumeAssistantController.php');
+    const routes=read('routes/web.php');
+    const provider=read('app/Providers/AppServiceProvider.php');
+    assert.match(controller,/\$imports->read\(\(int\) \$request->user\(\)->id, \$id\)/);
+    assert.match(controller,/\['status' => \$state\['status'\], 'import_id' => \$id\], 202/);
+    assert.match(routes,/extract\/\{id\}.*whereUuid\('id'\)/);
+    assert.match(provider,/\$mode = \$request->boolean\('use_ai'\) \? 'ai' : 'local'/);
+    assert.match(controller,/'EXTRACTION_ALREADY_RUNNING', 'RATE_LIMITED'/);
+    assert.match(controller,/'PROVIDER_RATE_LIMITED' =>/);
+    assert.match(controller,/'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED' =>/);
+});
+test('review modal has scrollable middle and compact operation diagnostics', () => {
+    const page=read('resources/js/pages/account/ResumeAssistant.tsx');
+    const css=read('resources/css/pm-resume-assistant.css');
+    const admin=read('resources/js/components/admin/ai/AssistantSettingsForm.tsx');
+    assert.match(page,/while \(response.status===202\)/);
+    assert.match(page,/pm-resume-import-body/);
+    assert.match(page,/pm-resume-review-item/);
+    assert.match(page,/Use extracted details/);
+    assert.match(css,/grid-template-rows:auto minmax\(0,1fr\) auto/);
+    assert.match(css,/\.pm-resume-import-body \{[^}]*overflow:auto/);
+    assert.match(admin,/pm-ai-resume-test-row/);
+    assert.match(admin,/label="Test saved connection" compact/);
+});

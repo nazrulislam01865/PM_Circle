@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Account;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Services\ResumeCreditPricing;
+use App\Domain\AI\Services\ResumeExtractionQueue;
+use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Billing\Queries\MemberFeatureAccess;
 use App\Http\Controllers\Controller;
@@ -35,7 +37,7 @@ final class ResumeAssistantController extends Controller
         if ($encrypted = $request->session()->get('resume_assistant.'.$request->user()->id)) {
             try { $draft = json_decode(Crypt::decryptString($encrypted), true, flags: JSON_THROW_ON_ERROR); } catch (\Throwable) { $request->session()->forget('resume_assistant.'.$request->user()->id); }
         }
-        return Inertia::render('account/ResumeAssistant', ['profile' => $snapshot, 'draft' => $draft, 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::allows($plan, 'plus') && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled()]);
+        return Inertia::render('account/ResumeAssistant', ['profile' => $snapshot, 'draft' => $draft, 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::allows($plan, 'plus') && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::allows($plan, 'plus') && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
     }
     public function extract(Request $request, \App\Services\Resume\ResumeTextExtractor $reader, \App\Services\Resume\ResumeTemplateParser $parser): \Illuminate\Http\JsonResponse
     {
@@ -49,18 +51,77 @@ final class ResumeAssistantController extends Controller
         $file = $request->file('resume');
         try {
             $text = $reader->extractTemplate($file->getPathname(), strtolower($file->getClientOriginalExtension()));
-            $result = $request->boolean('use_ai')
-                ? app(\App\Domain\AI\Services\CvExtractionService::class)->extractTemplate($text, $request->user()->id)
-                : $parser->parse($text);
+            if ($request->boolean('use_ai')) {
+                $imports = app(ResumeExtractionQueue::class);
+                $id = $imports->start((int) $request->user()->id, $text, strtolower($file->getClientOriginalExtension()) === 'pdf');
+                return $this->extractionStatus($request, $id, $imports);
+            }
+            $result = $parser->parse($text);
             if (strtolower($file->getClientOriginalExtension()) === 'pdf') {
                 $result['warnings'][] = 'PDF extraction reads the first ten pages. Check the original document for any additional pages.';
             }
             return response()->json($result)->header('Cache-Control', 'private, no-store');
         } catch (\App\Domain\AI\Support\AiFailure $error) {
-            return response()->json(['message' => $error->httpStatus === 429 ? 'Your AI extraction limit has been reached. Use local extraction or try again later.' : 'AI extraction is temporarily unavailable. Use local extraction or contact support.', 'code' => $error->safeCode], $error->httpStatus)->header('Cache-Control', 'private, no-store');
+            return $this->extractionError($error);
         } catch (\RuntimeException $error) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['resume' => $request->boolean('use_ai') ? 'AI extraction could not finish. Use local extraction or contact support before retrying.' : $error->getMessage()]);
+            throw \Illuminate\Validation\ValidationException::withMessages(['resume' => $request->boolean('use_ai') ? 'AI import could not finish. You can still import without AI.' : $error->getMessage()]);
         }
+    }
+
+    public function extractionStatus(Request $request, string $id, ResumeExtractionQueue $imports): \Illuminate\Http\JsonResponse
+    {
+        $state = $imports->read((int) $request->user()->id, $id);
+        if (! $state) {
+            return response()->json(['message' => 'This import has expired. Choose your document again.'], 404)->header('Cache-Control', 'private, no-store');
+        }
+        if ($state['status'] === 'completed') {
+            // Preserve JSON objects for empty field/section maps after encrypted cache round-trips.
+            $result = $state['result'];
+            $result['fields'] = (object) $result['fields'];
+            $result['document'] = (object) $result['document'];
+            return response()->json($result)->header('Cache-Control', 'private, no-store');
+        }
+        if ($state['status'] === 'failed') {
+            return $this->extractionError(new AiFailure($state['code'], (int) $state['http_status'], details: ['request_id' => $state['reference'] ?? null]));
+        }
+        if ($state['status'] === 'queued' && $state['start_by'] < now()->timestamp) {
+            $imports->expireQueued((int) $request->user()->id, $id);
+            $state = $imports->read((int) $request->user()->id, $id);
+            if ($state && in_array($state['status'], ['completed', 'failed'], true)) {
+                return $this->extractionStatus($request, $id, $imports);
+            }
+            if (! $state) {
+                return $this->extractionError(new AiFailure('EXTRACTION_QUEUE_TIMEOUT', 503));
+            }
+        }
+        return response()->json(['status' => $state['status'], 'import_id' => $id], 202)->header('Cache-Control', 'private, no-store');
+    }
+
+    private function extractionError(AiFailure $error): \Illuminate\Http\JsonResponse
+    {
+        $message = match ($error->safeCode) {
+            'EXTRACTION_OUTPUT_LIMIT' => 'AI could not finish this longer document. You can import it without AI. No credits were charged.',
+            'EXTRACTION_INCOMPLETE', 'EXTRACTION_INVALID_OUTPUT' => 'AI could not read all the details. Import without AI or try again. No credits were charged.',
+            'EXTRACTION_DECLINED' => 'AI could not process this document. You can import it without AI.',
+            'INSUFFICIENT_CREDITS' => 'You do not have enough AI credits. Import without AI or top up your balance.',
+            'RECONCILING', 'PROVIDER_STATUS_UNKNOWN' => 'Your previous AI request is still being checked. You can import without AI in the meantime.',
+            'FEATURE_DAILY_LIMIT_REACHED' => 'Your daily AI limit has been reached. Import without AI or try again later.',
+            'NOT_ENTITLED' => 'AI extraction is not included in your current plan. You can import without AI.',
+            'PAYMENT_REVIEW_REQUIRED' => 'Your AI credit account needs attention. You can import without AI.',
+            'EXTRACTION_ALREADY_RUNNING', 'RATE_LIMITED' => 'Another résumé import is already running. Try again after it finishes, or import without AI.',
+            'PROVIDER_RATE_LIMITED' => 'The AI provider is receiving too many requests. Try again shortly, or import without AI.',
+            'EXTRACTION_QUEUE_TIMEOUT', 'EXTRACTION_QUEUE_FAILED', 'EXTRACTION_QUEUE_UNAVAILABLE' => 'AI import could not finish. Please retry or import without AI.',
+            'DAILY_AI_BUDGET_REACHED', 'MONTHLY_AI_BUDGET_REACHED', 'FEATURE_AI_BUDGET_REACHED' => 'The AI service has reached its spending limit. You can still import without AI.',
+            'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED' => 'The AI connection needs attention from an administrator. You can still import without AI.',
+            'PROVIDER_QUOTA_EXHAUSTED' => 'The AI service has reached its provider quota. You can still import without AI.',
+            'PROVIDER_NOT_CONFIGURED', 'MODEL_PRICE_NOT_APPROVED', 'INVALID_FEATURE_CONFIGURATION',
+            'EXTRACTION_TOKEN_CONFIGURATION_REJECTED', 'EXTRACTION_SCHEMA_REJECTED', 'EXTRACTION_REASONING_REJECTED', 'PROVIDER_INVALID_REQUEST',
+            'PROVIDER_MODEL_NOT_FOUND', 'EXTRACTION_PROVIDER_REJECTED', 'PROVIDER_REJECTED' => 'AI import is temporarily unavailable. You can still import your résumé without AI.',
+            default => 'AI import is temporarily unavailable. You can still import your résumé without AI.',
+        };
+        // Keep technical details available for administrators, not in the member-facing message.
+        return response()->json(['message' => $message, 'errors' => ['resume' => [$message]], 'code' => $error->safeCode,
+            'reference' => isset($error->details['request_id']) ? (int) $error->details['request_id'] : null], $error->httpStatus)->header('Cache-Control', 'private, no-store');
     }
 
     public function export(ResumeAssistantRequest $request, \App\Domain\Identity\Services\ResumeExport $exports): \Illuminate\Http\Response

@@ -379,6 +379,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::get('/dashboard/resume-assistant', \App\Http\Controllers\Account\ResumeAssistantController::class)->name('member.resume-assistant');
     Route::post('/dashboard/resume-assistant/export', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'export'])->middleware('throttle:resume-assistant-export')->name('member.resume-assistant.export');
     Route::post('/dashboard/resume-assistant/extract', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extract'])->middleware('throttle:resume-assistant-extract')->name('member.resume-assistant.extract');
+    Route::get('/dashboard/resume-assistant/extract/{id}', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extractionStatus'])->whereUuid('id')->middleware('throttle:60,1,resume-import-status:')->name('member.resume-assistant.extract.status');
     Route::post('/dashboard/resume-assistant', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'save'])->middleware(['throttle:15,1', \App\Http\Middleware\SyncProfileCompletionReward::class])->name('member.resume-assistant.save');
     Route::get('/help-center/guides', [\App\Http\Controllers\Account\SupportController::class, 'guides'])->name('support.guides');
     Route::get('/help-center/contact', [\App\Http\Controllers\Account\SupportController::class, 'create'])->name('support.create');
@@ -545,7 +546,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/course-assistant-settings', [$featureSettings, 'courseAssistant'])->name('course-assistant-settings.index');
         Route::put('/course-assistant-settings', [$featureSettings, 'updateCourseAssistant'])->name('course-assistant-settings.update');
         Route::post('/feature-connection/{feature}', [$featureSettings, 'connection'])
-            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'pmp-followup', 'resume_analyze', 'resume_rewrite', 'interview_answer_review', 'lesson_ai_assistant'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feature-connection');
+            ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'pmp-followup', 'resume_analyze', 'resume_rewrite', 'resume_extract', 'interview_answer_review', 'lesson_ai_assistant'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('feature-connection');
         Route::get('/feature-connection/{feature}/{uuid}', [$featureSettings, 'connectionStatus'])
             ->whereIn('feature', ['daily-challenge', 'daily-challenge-review', 'pmp', 'resume_analyze', 'pmp-followup', 'resume_rewrite', 'interview_answer_review', 'lesson_ai_assistant'])->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic-status')->name('feature-connection.status');
         $daily = \App\Http\Controllers\Admin\DailyChallenge\DailyChallengeController::class;

@@ -51,7 +51,7 @@ final class ResumeWordDocument
         foreach ([['Headline', ($document['headline'] ?? '') ?: ($fields['role'] ?? '')], ['Location', $fields['location'] ?? '']] as [$style, $value]) {
             if (trim((string) $value) !== '' && !($style === 'Headline' && trim((string) $value) === trim((string) ($fields['location'] ?? '')))) $body .= self::text((string) $value, $style);
         }
-        $contacts = array_filter([$document['phone'] ?? '', $fields['email'] ?? '', $document['portfolio'] ?? '', $document['github'] ?? '', $document['linkedin'] ?? ''], fn ($value) => trim((string) $value) !== '');
+        $contacts = ResumeExport::contactValues($fields, $document);
         if ($contacts) $body .= self::text(implode(' | ', $contacts), 'Contacts');
         if (trim((string) ($fields['summary'] ?? '')) !== '') {
             $body .= self::text('Personal Profile', 'Section').self::text((string) $fields['summary']);
@@ -69,13 +69,22 @@ final class ResumeWordDocument
                 continue;
             }
             foreach ($rows as $row) {
-                $entry = [];
-                foreach (['title' => 'Entry', 'location' => 'LocationEntry', 'subtitle' => 'Subtitle', 'period' => 'Period'] as $key => $style) {
-                    if (trim((string) ($row[$key] ?? '')) !== '') $entry[] = [$row[$key], $style];
-                }
                 $details = ResumeExport::details($row);
-                foreach ($entry as $i => [$value, $style]) {
-                    $body .= self::text((string) $value, $style, ($i < count($entry) - 1 || $details) ? '<w:keepNext/>' : '');
+                $left = $right = '';
+                foreach (['title' => 'Entry', 'subtitle' => 'Subtitle'] as $key => $style) {
+                    if (trim((string) ($row[$key] ?? '')) !== '') $left .= self::text((string) $row[$key], $style, $details ? '<w:keepNext/>' : '');
+                }
+                foreach (['location' => 'LocationEntry', 'period' => 'Period'] as $key => $style) {
+                    if (trim((string) ($row[$key] ?? '')) !== '') $right .= self::text((string) $row[$key], $style, '<w:jc w:val="right"/>'.($details ? '<w:keepNext/>' : ''));
+                }
+                if ($right !== '') {
+                    $cells = '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+                    foreach ([[$left, 6746], [$right, 3794]] as [$paragraphs, $width]) {
+                        $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$width.'" w:type="dxa"/></w:tcPr>'.($paragraphs ?: '<w:p/>').'</w:tc>';
+                    }
+                    $body .= self::table([$cells.'</w:tr>'], [6746, 3794]);
+                } else {
+                    $body .= $left;
                 }
                 foreach ($details as [$label, $line]) {
                     $body .= self::paragraph(($label ? self::run($label.': ', '<w:b/>') : '').self::run($line), 'Bullet', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');

@@ -90,12 +90,12 @@ final class AiWorkspaceCredentials
         }
     }
 
-    public function testEnvironment(string $slot, int $actor, AiAdminAccess $access): string
+    public function testEnvironment(string $slot, int $actor, AiAdminAccess $access, ?array $target = null): string
     {
         $secret = config('pm-ai.'.$slot);
         abort_unless(is_string($secret) && $secret !== '', 422, 'No environment credential is configured.');
         abort_unless(DB::table('ai_workspace_providers')->where('adapter', AiRuntimeSettings::SLOTS[$slot]['provider'])->where('is_default', true)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
-        $code = $this->probe($slot, $secret, ['ref' => 'credential:env:'.$slot, 'limit' => null]);
+        $code = $this->probe($slot, $secret, ['ref' => 'credential:env:'.$slot, 'limit' => null], $target);
         if ($code === 'TEST_PENDING') return $code;
         if ($code === 'OPERATION_VERIFIED') Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:env:'.$slot));
         Cache::put($this->environmentCacheKey($slot), ['health_code' => $code, 'checked_at' => now()->toIso8601String()], now()->addMinutes(15));

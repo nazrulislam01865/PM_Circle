@@ -112,8 +112,8 @@ final class AiUsageDashboardController extends Controller
             'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($row->code),
             'editable_member_limits' => ! in_array($row->code, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true),
         ])->all();
-        $limits[] = ['code' => 'resume_extract', 'credits' => null, 'daily_limit' => (int) ($routes->get('resume_extract')?->request_daily_limit ?? config('pm-ai.resume_extract_daily_limit', 3)),
-            'daily_usd' => $routes->get('resume_extract')?->daily_usd, 'editable_member_limits' => true, 'shared_credit_wallet' => false];
+        $limits[] = ['code' => 'resume_extract', 'credits' => app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate(), 'daily_limit' => (int) ($routes->get('resume_extract')?->request_daily_limit ?? config('pm-ai.resume_extract_daily_limit', 3)),
+            'daily_usd' => $routes->get('resume_extract')?->daily_usd, 'editable_member_limits' => true, 'shared_credit_wallet' => true];
         return $limits;
     }
 

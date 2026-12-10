@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState, useMemo, type ReactNode } from 'react';
 import { FileText, Phone, Mail, House, Github, Linkedin } from 'lucide-react';
 import { privateResumeSections as resumeSections, type ResumeDocument } from './resumeFieldSchema';
+import { cleanResumeContactValue } from './resumeContactValue';
 
 export type ResumeFields = Record<'name' | 'email' | 'role' | 'company' | 'location' | 'summary' | 'period' | 'responsibilities' | 'skills' | 'degree' | 'institution' | 'certification', string>;
 export type ResumeExtra = { primaryExperience?: { role: string; company: string } | null; primaryEducationYear?: string | null; experiences: { role: string; company: string; period: string; responsibilities: string | null }[]; educations: { degree: string; institution: string; year?: string | null }[]; certifications: string[] };
@@ -9,7 +10,14 @@ export const sampleResume: ResumeFields = { name: 'Samira Rahman', email: 'samir
 
 type PaperBlock = { content: ReactNode; keepNext?: boolean };
 function buildBlocks(data: ResumeFields, document: ResumeDocument): PaperBlock[] {
-    const blocks: PaperBlock[] = [{content:<header className="pm-resume-paper-header"><h2>{data.name || 'Your name'}</h2>{(document.headline || data.role) && (document.headline || data.role).trim() !== data.location.trim() && <strong>{document.headline || data.role}</strong>}{data.location && <p>{data.location}</p>}<div className="pm-cv-contact">{([[Phone,document.phone],[Mail,data.email],[House,document.portfolio],[Github,document.github],[Linkedin,document.linkedin]] as const).map(([ContactIcon,value],i)=>value?<span key={i}><ContactIcon aria-hidden="true"/>{String(value)}</span>:null)}</div></header>}];
+    const contacts = [
+        { Icon: Phone, value: cleanResumeContactValue('phone', document.phone) },
+        { Icon: Mail, value: cleanResumeContactValue('email', data.email) },
+        { Icon: House, value: cleanResumeContactValue('portfolio', document.portfolio) },
+        { Icon: Github, value: cleanResumeContactValue('github', document.github) },
+        { Icon: Linkedin, value: cleanResumeContactValue('linkedin', document.linkedin) },
+    ].filter(contact => contact.value);
+    const blocks: PaperBlock[] = [{content:<header className="pm-resume-paper-header"><h2>{data.name || 'Your name'}</h2>{(document.headline || data.role) && (document.headline || data.role).trim() !== data.location.trim() && <strong>{document.headline || data.role}</strong>}{data.location && <p>{data.location}</p>}<div className="pm-cv-contact">{contacts.map(({ Icon, value },i)=><span key={i}><Icon aria-hidden="true"/>{value}</span>)}</div></header>}];
     const heading=(title:string)=>blocks.push({content:<h3>{title}</h3>,keepNext:true});
     const text=(value:string|null|undefined,label?:string,bullet=false)=>{if(value?.trim()) for(const line of value.split(/\n/).map(v=>v.trim()).filter(Boolean)) blocks.push({content:bullet?<p className="pm-cv-bullet">{label&&<b>{label}: </b>}{line.replace(/^(?:[•◦▪●○‣·*]|[-–—]\s)\s*/u, '')}</p>:<p>{label&&<b>{label}: </b>}{line}</p>});};
     if(data.summary.trim()){heading('Personal Profile');text(data.summary);}
@@ -25,7 +33,7 @@ function buildBlocks(data: ResumeFields, document: ResumeDocument): PaperBlock[]
                 blocks.push({content:<div className="pm-cv-achievement"><span>{row.period}</span><p>{row.title}</p><span>{row.subtitle}</span></div>});continue;
             }
             const hasDetails=Boolean([row.description,row.courses,row.technical,row.soft,row.team].some(value=>value?.trim()));
-            blocks.push({content:<div className="pm-resume-paper-entry"><strong>{row.title}</strong>{row.location&&<em>{row.location}</em>}{row.subtitle&&<p>{row.subtitle}</p>}{row.period&&<em>{row.period}</em>}</div>,keepNext:hasDetails});
+            blocks.push({content:<div className="pm-resume-paper-entry"><div className="pm-resume-paper-entry-main"><strong>{row.title}</strong>{row.subtitle&&<p>{row.subtitle}</p>}</div>{(row.location||row.period)&&<div className="pm-resume-paper-entry-side">{row.location&&<em>{row.location}</em>}{row.period&&<em>{row.period}</em>}</div>}</div>,keepNext:hasDetails});
             text(row.description,undefined,true);text(row.courses,'Courses',true);text(row.technical,'Technical Skills',true);text(row.soft,'Soft Skills',true);text(row.team,'Team Members',true);
         }
     }

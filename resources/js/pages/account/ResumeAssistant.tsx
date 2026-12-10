@@ -1,13 +1,15 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { ArrowRight, FileText, Info, Sparkles, UploadCloud, UserRound, LoaderCircle } from 'lucide-react';
+import { ArrowRight, FileText, Info, Sparkles, UploadCloud, UserRound, LoaderCircle, CircleAlert, CheckCircle2, ChevronDown } from 'lucide-react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import { FormField } from '@/components/pm/FormField';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ResumeAiReview, type ResumeAiProps } from '@/components/profile/ResumeAiReview';
+import { ResumeAiReview, type ResumeAiProps, type ResumeReviewReceipt } from '@/components/profile/ResumeAiReview';
+import { resumeAnalysisContext } from '@/components/profile/resumeAnalysisContext';
 import { resumeSuggestionContext } from '@/components/profile/resumeSuggestionContext';
 import { ResumeDraftPreview, sampleResume, type ResumeExtra, type ResumeFields } from '@/components/profile/ResumeDraftPreview';
 import { qualityChecks } from '@/components/profile/resumeQuality';
+import { normalizeResumeContacts } from '@/components/profile/resumeContactValue';
 import { exportResumeDraft, type ResumeExportFormat } from '@/components/profile/resumeExport';
 import type { ResumeLongField, ResumeSectionId } from '@/components/profile/resumeFieldSchema';
 import { ProfileSectionJump } from '@/components/profile/ProfileSectionJump';
@@ -21,8 +23,8 @@ const jumpSections = [{id:'basic',label:'Basic details'},{id:'summary',label:'Pe
 type Section = typeof jumpSections[number]['id'];
 type SuggestionTarget = { label: string; text: string } & ({kind:'summary'} | {kind:'entry'; section:ResumeSectionId; index:number; field:ResumeLongField});
 type Draft = Partial<ResumeFields> & { version: string; document?: ResumeDocument };
-type Extracted = { fields: Partial<ResumeFields>; document: Partial<ResumeDocument>; warnings: string[]; source_text: string };
-type Props = ResumeAiProps & { profile: { fields: ResumeFields; version: string; extra: ResumeExtra; document: ResumeDocument }; draft: Draft | null; aiExtractionEnabled?: boolean };
+type Extracted = { fields: Partial<ResumeFields>; document: Partial<ResumeDocument>; warnings: string[]; source_text: string; credits_charged?: number };
+type Props = ResumeAiProps & { profile: { fields: ResumeFields; version: string; extra: ResumeExtra; document: ResumeDocument }; draft: Draft | null; aiExtractionEnabled?: boolean; aiExtractionCreditRate?: number | null };
 const labels: Record<keyof ResumeFields, string> = { ...Object.fromEntries(resumeIdentityFields) as Record<typeof resumeIdentityFields[number][0],string>, company:'Company',summary:'Summary',period:'Employment period',responsibilities:'Responsibilities',skills:'Skills',degree:'Degree',institution:'Institution',certification:'Certification' };
 const limits: Record<keyof ResumeFields, number> = { name:255,email:255,role:80,company:150,location:241,summary:2000,period:110,responsibilities:4000,skills:5000,degree:180,institution:180,certification:100 };
 
@@ -30,10 +32,10 @@ function EditorSection({ id, icon, children }: { id: Section; icon: ReactNode; c
     return <section className="pm-resume-editor-section" id={`resume-${id}`} aria-labelledby={`resume-${id}-title`}><h3 id={`resume-${id}-title`}>{icon}{jumpSections.find(section=>section.id===id)?.label}</h3>{children}</section>;
 }
 
-export default function ResumeAssistant({ profile, draft, resumes, features, aiExtractionEnabled = false }: Props) {
+export default function ResumeAssistant({ profile, draft, resumes, features, aiExtractionEnabled = false, aiExtractionCreditRate = null }: Props) {
     const { memberShell, profileResumeImportsVisible } = usePage<{ memberShell: DashboardShellData; profileResumeImportsVisible?: boolean }>().props;
     const [data,setData] = useState<ResumeFields>(()=>Object.fromEntries(Object.entries(profile.fields).map(([key,value])=>[key, String(draft && key in draft ? draft[key as keyof ResumeFields] ?? '' : value ?? '')])) as ResumeFields);
-    const [cv,setCv] = useState<ResumeDocument>(()=>draft?.document ?? profile.document);
+    const [cv,setCv] = useState<ResumeDocument>(()=>normalizeResumeContacts(draft?.document ?? profile.document, draft?.name ?? profile.fields.name));
     const [version,setVersion] = useState(draft?.version ?? profile.version);
     const [sample,setSample] = useState(false);
     const [previewOnly,setPreviewOnly] = useState(false);
@@ -52,12 +54,19 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
     const [busy,setBusy] = useState(false);
     const [aiSection,setAiSection] = useState<SuggestionTarget|'analysis'|null>(null);
     const [suggestionBusy,setSuggestionBusy] = useState(false);
+    const [reviewBusy,setReviewBusy] = useState(false);
+    const [reviewReceipt,setReviewReceipt] = useState<ResumeReviewReceipt|null>(null);
+    const [reviewSource,setReviewSource] = useState('draft');
+    const reviewRequestKey = useRef<string|null>(null);
     const canRewrite = features.some(feature=>feature.code==='resume_rewrite');
     const editorBusy = busy || suggestionBusy;
     const [uploadFile,setUploadFile] = useState<File|null>(null);
     const [dragging,setDragging] = useState(false);
     const [extracted,setExtracted] = useState<Extracted|null>(null);
     const [uploadError,setUploadError] = useState('');
+    const [importStage,setImportStage] = useState<'reading'|'queued'|'running'>('reading');
+    const [importMode,setImportMode] = useState<'ai'|'local'>('local');
+    const [uploadReference,setUploadReference] = useState<number|null>(null);
     const [useAiExtraction,setUseAiExtraction] = useState(false);
     const [submitConfirm,setSubmitConfirm] = useState(false);
     const input = useRef<HTMLInputElement>(null);
@@ -82,30 +91,45 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
         if (editorBusy || inFlight.current || !files?.length) return;
         const file=files[0];
         if (files.length!==1 || !/\.(pdf|docx)$/i.test(file.name) || file.size>5*1024*1024 || file.size===0) {setErrors(old=>({...old,upload:'Choose one non-empty PDF or DOCX file up to 5 MB.'}));return;}
-        setErrors(old=>({...old,upload:''}));setExtracted(null);setUploadError('');setUseAiExtraction(false);setUploadFile(file);
+        setErrors(old=>({...old,upload:''}));setExtracted(null);setUploadError('');setUploadReference(null);setUseAiExtraction(false);setUploadFile(file);
     };
     const choose = (event: ChangeEvent<HTMLInputElement>) => {
         selectFile(event.currentTarget.files);event.currentTarget.value='';
     };
-    const upload = async () => {
+    const upload = async (withAi = useAiExtraction) => {
         if (!uploadFile || inFlight.current) return;
-        inFlight.current=true;setBusy(true);setUploadError('');
-        const payload=new FormData();payload.append('resume',uploadFile);if(useAiExtraction){payload.append('use_ai','1');payload.append('ai_consent','1');}
+        inFlight.current=true;setBusy(true);setUploadError('');setUploadReference(null);setImportStage('reading');setImportMode(withAi?'ai':'local');
+        const payload=new FormData();payload.append('resume',uploadFile);if(withAi){payload.append('use_ai','1');payload.append('ai_consent','1');}
         try {
-            const response=await fetch('/dashboard/resume-assistant/extract', {method:'POST',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:payload,cache:'no-store',signal:AbortSignal.timeout(useAiExtraction?70000:45000)});
-            if (response.status===429) {
-                const seconds=Number(response.headers.get('Retry-After'));
-                const detail=await response.json().catch(()=>null);throw new Error(detail?.code==='FEATURE_DAILY_LIMIT_REACHED'?'Daily AI extraction limit reached. Uncheck AI extraction to continue locally.':`Too many extraction requests. ${seconds>0?`Try again in ${Math.ceil(seconds)} seconds.`:'Please try again shortly.'}`);
+            let response=await fetch('/dashboard/resume-assistant/extract', {method:'POST',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:payload,cache:'no-store',signal:AbortSignal.timeout(withAi?145000:45000)});
+            if (response.status===419 || response.status===401) throw new Error('Your session has expired. Sign in again to continue.');
+            if (response.status===413) throw new Error('This file is too large. Choose a smaller file.');
+            if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Import is temporarily unavailable. Try again later.');
+            let result=await response.json();
+            // AI imports run in the existing interactive worker. Never resend a paid request while polling.
+            const importId = result.import_id;
+            const deadline = Date.now()+390000;
+            while (response.status===202) {
+                if (typeof importId!=='string' || !/^[0-9a-f-]{36}$/i.test(importId)) throw new Error('The import reference was missing. Please try again.');
+                setImportStage(result.status==='running'?'running':'queued');
+                if (Date.now()>=deadline) throw new Error('The AI import is taking longer than expected. Try again after it finishes or import without AI.');
+                await new Promise(resolve=>setTimeout(resolve,3000));
+                response=await fetch(`/dashboard/resume-assistant/extract/${encodeURIComponent(importId)}`, {headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+                if (response.status===401 || response.status===419) throw new Error('Your session has expired. Sign in again to continue.');
+                if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Unable to check the import. Please try again later.');
+                result=await response.json();
             }
-            if (response.status===419 || response.status===401) throw new Error('Your session has expired. Sign in again before retrying.');
-            if (response.status===403) throw new Error('Your membership does not allow résumé extraction.');
-            if (response.status===413) throw new Error('The file exceeds the server upload limit. Choose a smaller file.');
-            if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('The server could not process this document. Please try again.');
-            const result=await response.json();
-            if (!response.ok) throw new Error(response.status===422?(result.errors?.resume?.[0]??'Choose a valid PDF or DOCX.'):(result.message??'Extraction is temporarily unavailable. Please try again.'));
+            if (!response.ok) {
+                if (Number.isSafeInteger(result.reference) && result.reference>0) setUploadReference(result.reference);
+                if (result.code && typeof result.message==='string') throw new Error(result.message);
+                if (response.status===429) {const retry=Number(response.headers.get('Retry-After'));throw new Error(retry>0?`Please wait ${retry} seconds before trying again.`:'Too many requests. Try again shortly.');}
+                if (response.status===404) throw new Error('This import has expired. Choose your document again.');
+                if (response.status===403) throw new Error('This import is not available to your account.');
+                throw new Error(response.status===422?(result.errors?.resume?.[0]??'Choose a valid PDF or DOCX.'):'Import is temporarily unavailable. Try again later.');
+            }
             if (!result.fields || !result.document || !Array.isArray(result.warnings) || typeof result.source_text!=='string') throw new Error('The extraction response was incomplete. Please try again.');
-            setExtracted(result);
-        } catch (error) {setUploadError(error instanceof Error&&error.name==='TimeoutError'?'Extraction timed out. Try a smaller document.':error instanceof Error?error.message:'Unable to extract this document.');}
+            setExtracted({...result, document:normalizeResumeContacts(result.document,result.fields.name)});
+        } catch (error) {setUploadError(error instanceof Error&&error.name==='TimeoutError'?'Import is taking longer than expected. Try again later or import without AI.':error instanceof Error?error.message:'Unable to extract this document.');}
         finally {inFlight.current=false;setBusy(false);}
     };
     const applyExtracted = () => {
@@ -114,7 +138,7 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
         const fields={...extracted.fields};delete fields.email;
         const base=sample?(realDraft.current?.fields??profile.fields):data;
         const baseCv=sample?(realDraft.current?.document??profile.document):cv;
-        setData({...base,...fields});setCv({...baseCv,...extracted.document});
+        setData({...base,...fields});setCv(normalizeResumeContacts({...baseCv,...extracted.document},fields.name??base.name));
         setSample(false);realDraft.current=null;setUploadFile(null);setExtracted(null);setUploadError('');setErrors({});
         setMessage('Extracted details added to your draft. Review all fields before saving or submitting.');
         document.getElementById('resume-basic')?.scrollIntoView({block:'start'});
@@ -178,24 +202,36 @@ export default function ResumeAssistant({ profile, draft, resumes, features, aiE
         </div>
         <Dialog open={submitConfirm} onOpenChange={setSubmitConfirm}><DialogContent className="pm-resume-builder-dialog"><DialogHeader><DialogTitle>Submit profile</DialogTitle><DialogDescription>Apply the reviewed résumé to your profile Overview and Edit profile, and save the complete CV privately. Matching entries are updated and new entries added; existing records and verified credentials are preserved. Your existing profile visibility settings apply to the imported fields.</DialogDescription></DialogHeader><div className="pm-resume-builder-actions"><button type="button" className="pm-button pm-button-outline" onClick={()=>setSubmitConfirm(false)}>Cancel</button><button type="button" className="pm-button" disabled={busy||sample||stale} onClick={()=>save('submit')}>Submit profile</button></div></DialogContent></Dialog>
         <Dialog open={!!uploadFile} onOpenChange={open=>{if(!open&&!busy){setUploadFile(null);setExtracted(null);}}}>
-            <DialogContent className="pm-resume-builder-dialog pm-resume-upload-dialog" showCloseButton={!busy} onEscapeKeyDown={event=>{if(busy)event.preventDefault();}} onInteractOutside={event=>{if(busy)event.preventDefault();}}>
-                <DialogHeader><DialogTitle>{extracted?'Review extracted résumé':'Import your résumé'}</DialogTitle><DialogDescription>{extracted?'Review the information before adding it to your editable draft.':'Extract text from your document directly into the AI Resume Assistant.'}</DialogDescription></DialogHeader>
-                <div className="pm-resume-upload-file"><FileText aria-hidden="true"/><div><strong>{uploadFile?.name}</strong><p className="pm-resume-builder-meta">{Math.max(1,Math.ceil((uploadFile?.size??0)/1024))} KB · {uploadFile?.name.split('.').pop()?.toUpperCase()}</p></div></div>
-                {busy&&<div className="pm-resume-upload-status" role="status"><LoaderCircle className="animate-spin" aria-hidden="true"/> {useAiExtraction?'Extracting résumé with AI…':'Extracting résumé details…'}</div>}
-                {uploadError&&<p role="alert" className="pm-error pm-resume-upload-error">{uploadError}</p>}
-                {extracted?<div className="pm-resume-extract-review">
-                    <p className="pm-resume-builder-meta">Detected {Object.keys(extracted.fields).length} basic fields and {resumeSections.reduce((total,section)=>total+(extracted.document[section.id]?.length??0),0)} section entries. Existing entries in detected sections will be replaced; other sections are kept.</p>
-                    <dl className="pm-resume-extract-summary">{Object.entries(extracted.fields).map(([key,value])=><div key={key}><dt>{labels[key as keyof ResumeFields]??key}</dt><dd>{value}</dd></div>)}{resumeSections.filter(section=>extracted.document[section.id]?.length).map(section=><div key={section.id}><dt>{section.title}</dt><dd>{extracted.document[section.id]?.length} entries</dd></div>)}</dl>
-                    {extracted.warnings.map((warning,i)=><p className="pm-resume-builder-meta" key={i}>{warning}</p>)}
-                    <details><summary>View extracted source text</summary><pre>{extracted.source_text}</pre></details>
-                </div>:<><p className="pm-resume-builder-meta">PDF or DOCX, up to 5 MB. The source file is processed temporarily; your existing saved résumé and profile are unchanged.</p>{aiExtractionEnabled&&<label className="pm-account-check"><input type="checkbox" checked={useAiExtraction} disabled={busy} onChange={e=>{setUseAiExtraction(e.target.checked);setUploadError('');}}/> I consent to sending the extracted résumé text to the configured AI provider for structured extraction.</label>}<p className="pm-resume-builder-meta">{useAiExtraction?'AI extraction uses the configured daily allowance. Review all returned information.':'Local extraction: no AI provider is contacted.'}</p></>}
-                <div className="pm-resume-builder-actions pm-resume-dialog-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>{setUploadFile(null);setExtracted(null);}}>Cancel</button><button type="button" className="pm-button" disabled={busy} onClick={extracted?applyExtracted:upload}>{busy?'Extracting…':extracted?'Use extracted details':useAiExtraction?'Extract with AI':'Extract résumé'}</button></div>
+            <DialogContent className={`pm-resume-builder-dialog pm-resume-upload-dialog${extracted?' is-review':''}`} showCloseButton={!busy} onEscapeKeyDown={event=>{if(busy)event.preventDefault();}} onInteractOutside={event=>{if(busy)event.preventDefault();}}>
+                <DialogHeader><DialogTitle>{extracted?'Review extracted résumé':'Import your résumé'}</DialogTitle><DialogDescription>{extracted?'Review the information before adding it to your draft.':'Choose how to import your document.'}</DialogDescription></DialogHeader>
+                <div className="pm-resume-import-body" key={extracted?'review':'choose'}>
+                    <div className="pm-resume-upload-file"><FileText aria-hidden="true"/><div><strong>{uploadFile?.name}</strong><p className="pm-resume-builder-meta">{Math.max(1,Math.ceil((uploadFile?.size??0)/1024))} KB · {uploadFile?.name.split('.').pop()?.toUpperCase()}</p></div></div>
+                    {busy&&<div className="pm-resume-upload-status" role="status"><LoaderCircle className="animate-spin" aria-hidden="true"/><div><strong>{importStage==='queued'?'Waiting for AI':importStage==='running'?'Extracting résumé with AI…':'Reading your document…'}</strong><p className="pm-resume-builder-meta">{importMode==='ai'?'Your details will appear here when ready.':'This does not use AI credits.'}</p></div></div>}
+                    {uploadError&&<div role="alert" className="pm-resume-upload-error"><CircleAlert aria-hidden="true"/><div><strong>Import could not finish</strong><p>{uploadError}</p>{uploadReference!==null&&<small>Support reference: #{uploadReference}</small>}</div></div>}
+                    {extracted?<div className="pm-resume-extract-review">
+                        <div className="pm-resume-import-success"><CheckCircle2 aria-hidden="true"/><div><strong>Résumé ready to review</strong><p>{Object.keys(extracted.fields).length} basic fields · {resumeSections.reduce((total,section)=>total+(extracted.document[section.id]?.length??0),0)} section entries</p></div></div>
+                        <p className="pm-resume-builder-meta">Imported details replace existing entries in matching sections only. Other sections stay unchanged. Your saved profile is not changed until you submit it.</p>
+                        <div className="pm-resume-review-group"><h4>Basic details</h4><dl className="pm-resume-extract-summary">{Object.entries(extracted.fields).filter(([key])=>key!=='summary').map(([key,value])=><div key={key}><dt>{labels[key as keyof ResumeFields]??key}</dt><dd>{value}</dd></div>)}{contactFields.filter(([key])=>!!extracted.document[key]).map(([key,label])=><div key={key}><dt>{label}</dt><dd>{extracted.document[key]}</dd></div>)}</dl>{extracted.fields.summary&&<details className="pm-resume-review-item"><summary>Professional summary<ChevronDown aria-hidden="true"/></summary><p>{extracted.fields.summary}</p></details>}</div>
+                        <div className="pm-resume-review-group"><h4>Extracted sections</h4>{resumeSections.filter(section=>extracted.document[section.id]?.length).map(section=>{const rows=extracted.document[section.id]??[];return <details className="pm-resume-review-item" key={section.id}><summary><span>{section.title}</span><span className="pm-resume-review-count">{rows.length} {rows.length===1?'entry':'entries'}</span><ChevronDown aria-hidden="true"/></summary><div className="pm-resume-review-entries">{rows.map((row,index)=><dl key={index} className="pm-resume-review-entry">{Object.entries(row).filter(([,value])=>typeof value==='string'&&value.trim()).map(([field,value])=><div key={field}><dt>{field.charAt(0).toUpperCase()+field.slice(1)}</dt><dd>{value}</dd></div>)}</dl>)}</div></details>;})}</div>
+                        {typeof extracted.credits_charged === 'number' && <p className="pm-resume-builder-meta">AI credits used: {extracted.credits_charged}</p>}
+                        {extracted.warnings.map((warning,i)=><p className="pm-resume-builder-meta" key={i}>{warning}</p>)}
+                        <details className="pm-resume-review-item"><summary>View extracted source text<ChevronDown aria-hidden="true"/></summary><pre>{extracted.source_text}</pre></details>
+                    </div>:!busy&&<div className="pm-resume-import-options">
+                        <div className="pm-resume-import-methods" role="group" aria-label="Import method">
+                            <button type="button" className="pm-resume-method" aria-pressed={!useAiExtraction} onClick={()=>{setUseAiExtraction(false);setUploadError('');setUploadReference(null);}}><FileText aria-hidden="true"/><span><strong>Standard import</strong><small>Extract text without AI. No credits used.</small></span>{!useAiExtraction&&<CheckCircle2 aria-hidden="true"/>}</button>
+                            {aiExtractionEnabled&&<button type="button" className="pm-resume-method" aria-pressed={useAiExtraction} onClick={()=>{setUseAiExtraction(true);setUploadError('');setUploadReference(null);}}><Sparkles aria-hidden="true"/><span><strong>AI import</strong><small>Organise details into résumé sections using shared AI credits.</small></span>{useAiExtraction&&<CheckCircle2 aria-hidden="true"/>}</button>}
+                        </div>
+                        {useAiExtraction&&<p className="pm-resume-builder-meta">By selecting Import with AI, you consent to sending extracted résumé text to the configured AI provider. {aiExtractionCreditRate===null?'Uses shared AI credits.':`${aiExtractionCreditRate} ${aiExtractionCreditRate===1?'credit':'credits'} per 1,000 tokens.`} Charged for successful imports.</p>}
+                        <p className="pm-resume-builder-meta">Review the imported details before saving. Your saved profile stays unchanged.</p>
+                    </div>}
+                </div>
+                <div className="pm-resume-builder-actions pm-resume-dialog-footer"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>{setUploadFile(null);setExtracted(null);}}>Cancel</button>{!extracted&&useAiExtraction&&uploadError&&<button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>{setUseAiExtraction(false);void upload(false);}}>Import without AI</button>}<button type="button" className="pm-button" disabled={busy} onClick={()=>extracted?applyExtracted():void upload()}>{busy?'Importing…':extracted?'Use extracted details':useAiExtraction?'Import with AI':'Import without AI'}</button></div>
             </DialogContent>
         </Dialog>
-        <Dialog open={aiSection==='analysis'} onOpenChange={open=>{if(!open)setAiSection(null);}}>
-            <DialogContent className="pm-resume-builder-dialog">
-                <DialogHeader><DialogTitle>Review résumé with AI</DialogTitle><DialogDescription>Choose your current editable draft or a saved uploaded résumé. Verify the review against your original CV.</DialogDescription></DialogHeader>
-                {aiSection==='analysis' && !sample && <ResumeAiReview key="analysis" resumes={resumes} features={features} currentDraft={JSON.stringify({role:data.role,company:data.company,summary:data.summary,experience:cv.experience,education:cv.education,projects:cv.projects,research:cv.research,skills:cv.skills,certifications:cv.certifications,achievements:cv.achievements,languages:cv.languages,interests:cv.interests})}/>}
+        <Dialog open={aiSection==='analysis'} onOpenChange={open=>{if(!open&&!reviewBusy)setAiSection(null);}}>
+            <DialogContent className="pm-resume-builder-dialog pm-resume-analysis-dialog" overlayClassName="pm-resume-analysis-overlay" showCloseButton={!reviewBusy} onEscapeKeyDown={event=>{if(reviewBusy)event.preventDefault();}} onInteractOutside={event=>{if(reviewBusy)event.preventDefault();}}>
+                <DialogHeader><DialogTitle>Review résumé with AI</DialogTitle><DialogDescription>Get personalized feedback on your résumé without changing your draft.</DialogDescription></DialogHeader>
+                {aiSection==='analysis' && !sample && <ResumeAiReview key="analysis" resumes={resumes} features={features} onBusyChange={setReviewBusy} initialReceipt={reviewReceipt} onReceiptChange={setReviewReceipt} reviewRequestKey={reviewRequestKey} initialSource={reviewSource} onSourceChange={setReviewSource} onClose={()=>setAiSection(null)} currentDraft={resumeAnalysisContext(data,cv,features.find(feature=>feature.code==='resume_analyze')?.max_input_chars??18000)}/>}
             </DialogContent>
         </Dialog>
     </MemberDashboardLayout>;

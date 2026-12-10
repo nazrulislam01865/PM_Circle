@@ -5,9 +5,9 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 
 test('paid operations do not expose or submit optional caps', () => {
     const ui = read('resources/js/components/admin/ai/AiFeatureLimitEditor.tsx');
-    assert.match(ui, /row\.shared_credit_wallet \? null : row\.code === 'resume_extract'/);
-    assert.match(ui, /!row\.shared_credit_wallet && <label[^>]*><span>Additional daily provider budget/);
-    assert.match(ui, /if \(!row\.shared_credit_wallet && fields\.daily_usd/);
+    assert.match(ui, /row\.code === 'resume_extract' \? <label/);
+    assert.match(ui, /!row\.shared_credit_wallet \|\| row\.code === 'resume_extract'\) && <label[^>]*><span>Additional daily provider budget/);
+    assert.match(ui, /if \(\(!row\.shared_credit_wallet \|\| row\.code === 'resume_extract'\) && fields\.daily_usd/);
     assert.match(ui, /if \(row\.code === 'resume_extract' && fields\.request_daily_limit/);
     const admin = read('app/Http/Controllers/Admin/AI/AiUsageDashboardController.php');
     assert.match(admin, /'request_daily_limit' => \$fixed \|\| \$shared \? \['prohibited'\]/);

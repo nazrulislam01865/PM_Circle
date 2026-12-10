@@ -21,14 +21,15 @@ test('editor extraction is explicit opt-in with existing document validation and
  const service=read('app/Domain/AI/Services/CvExtractionService.php');
  const page=read('resources/js/pages/account/ResumeAssistant.tsx');
  assert.match(controller,/boolean\('use_ai'\) && ! \$request->boolean\('ai_consent'\)/);
- assert.match(controller,/extractTemplate\(\$text, \$request->user\(\)->id\)/);
+ assert.match(controller,/\$imports->start\(\(int\) \$request->user\(\)->id, \$text/);
+ assert.match(read('app/Jobs/ExtractResumeDraft.php'), /extractTemplate\(\$state\['text'\], \$this->memberId\)/);
  assert.match(controller,/\$parser->parse\(\$text\)/);
  assert.match(service,/ResumeDocument::rules\(\)/);
  assert.match(service,/'store' => false/);
  assert.match(service,/directCandidates\('resume_extract', 'resume_extract_api_key'\)/);
  assert.match(service,/\$ledger->settle/);
  assert.match(page,/useState\(false\);\n    const \[submitConfirm/);
- assert.match(page,/I consent to sending the extracted résumé text/);
+ assert.match(page,/you consent to sending extracted résumé text/);
 });
 test('draft AI requests use existing gateway consent, credit reservation and queue without saving profile documents', () => {
  const context=read('app/Domain/AI/Services/AiSubjectContext.php');

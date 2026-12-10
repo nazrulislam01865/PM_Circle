@@ -42,9 +42,13 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
     public function test_consented_editor_extraction_uses_workspace_model_and_never_saves_cv(): void
     {
         $this->price();
-        config()->set('pmwaypoint.temporary_paid_access_enabled', true);
-        $user = User::factory()->create(['onboarding_step' => 3]);
-        DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => 'pro', 'created_at' => now(), 'updated_at' => now()]);
+        config()->set('pm-ai.enabled', true);
+        $user = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $plan = DB::table('plans')->where('code', 'plus')->value('id') ?? DB::table('plans')->insertGetId(['code' => 'plus', 'name' => 'Plus', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $price = DB::table('plan_prices')->where('plan_id', $plan)->where('active', true)->value('id') ?? DB::table('plan_prices')->insertGetId(['plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT', 'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $user->id, 'plan_price_id' => $price, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['credit_tariff' => 2]);
+        app(\App\Domain\AI\Services\AiCreditService::class)->grant($user->id, 'test', 'extract-test', 100);
         DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini', 'enabled_override' => true, 'request_daily_limit' => 1, 'output_token_limit' => 3000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
         $this->mock(ResumeTextExtractor::class, fn ($mock) => $mock->shouldReceive('extractTemplate')->once()->andReturn(str_repeat('Example candidate coordinates delivery. ', 4)));
         $document = array_fill_keys(ResumeDocument::CONTACT, '');
@@ -53,10 +57,94 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
         Http::fake(['*api.openai.com/v1/responses' => Http::response(['status' => 'completed', 'usage' => ['input_tokens' => 100, 'output_tokens' => 80], 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode(['fields' => ['name' => 'Example candidate', 'role' => '', 'company' => '', 'location' => '', 'summary' => 'Coordinates delivery.'], 'document' => $document])]]]]])]);
         $this->actingAs($user)->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true])->assertUnprocessable();
         Http::assertNothingSent();
-        $this->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])->assertOk()->assertJsonPath('document.projects.0.title', 'Example project');
+        $this->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])->assertOk()->assertJsonPath('document.projects.0.title', 'Example project')->assertJsonPath('credits_charged', 1);
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer test-resume-key') && $request['model'] === 'gpt-4.1-mini' && $request['store'] === false);
-        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'status' => 'completed', 'input_tokens' => 100, 'output_tokens' => 80]);
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'user_id' => $user->id, 'status' => 'completed', 'input_tokens' => 100, 'output_tokens' => 80, 'final_charge' => 1]);
         $this->assertDatabaseMissing('profile_resumes', ['user_id' => $user->id]);
+    }
+
+    public function test_queued_resume_extraction_is_private_and_charges_only_on_success(): void
+    {
+        $this->price();
+        config()->set('pm-ai.enabled', true);
+        $user = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $plan = DB::table('plans')->where('code', 'plus')->value('id') ?? DB::table('plans')->insertGetId(['code' => 'plus', 'name' => 'Plus', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $price = DB::table('plan_prices')->where('plan_id', $plan)->where('active', true)->value('id') ?? DB::table('plan_prices')->insertGetId(['plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT', 'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $user->id, 'plan_price_id' => $price, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['credit_tariff' => 2]);
+        app(\App\Domain\AI\Services\AiCreditService::class)->grant($user->id, 'test', 'queued-extract-test', 100);
+        DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini', 'enabled_override' => true, 'request_daily_limit' => 1, 'output_token_limit' => 3000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        $this->mock(ResumeTextExtractor::class, fn ($mock) => $mock->shouldReceive('extractTemplate')->once()->andReturn(str_repeat('Example candidate coordinates delivery. ', 4)));
+        $document = array_fill_keys(ResumeDocument::CONTACT, '');
+        foreach (ResumeDocument::SECTIONS as $section => $keys) $document[$section] = [];
+        $document['projects'] = [['title' => 'Example project']];
+        Http::fake(['*api.openai.com/v1/responses' => Http::response(['status' => 'completed', 'usage' => ['input_tokens' => 100, 'output_tokens' => 80], 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode(['fields' => ['name' => 'Example candidate', 'role' => '', 'company' => '', 'location' => '', 'summary' => 'Coordinates delivery.'], 'document' => $document])]]]]])]);
+        \Illuminate\Support\Facades\Bus::fake([\App\Jobs\ExtractResumeDraft::class]);
+        $response = $this->actingAs($user)->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])->assertAccepted()->assertJsonPath('status', 'queued');
+        $id = $response->json('import_id');
+        $path = '/dashboard/resume-assistant/extract/'.$id;
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('ai_requests', ['feature_code' => 'resume_extract', 'user_id' => $user->id]);
+        $this->getJson($path)->assertAccepted()->assertJsonPath('status', 'queued');
+        $other = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $this->actingAs($other)->getJson($path)->assertNotFound();
+        $this->actingAs($user);
+        $job = null;
+        \Illuminate\Support\Facades\Bus::assertDispatched(\App\Jobs\ExtractResumeDraft::class, function ($queued) use (&$job, $user, $id) {
+            $job = $queued;
+            return $queued->memberId === $user->id && $queued->importId === $id && $queued->queue === config('pm-ai.resume_extract_queue');
+        });
+        $this->assertStringNotContainsString('Example candidate coordinates delivery', serialize($job));
+        $this->assertStringNotContainsString('Example candidate coordinates delivery', \Illuminate\Support\Facades\Cache::get('pm:resume-import:'.$user->id.':'.$id));
+        app()->call([$job, 'handle']);
+        app()->call([$job, 'handle']); // A duplicate delivery must not repeat the paid call.
+        Http::assertSentCount(1);
+        $this->getJson($path)->assertOk()->assertJsonPath('document.projects.0.title', 'Example project')->assertJsonPath('credits_charged', 1);
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'user_id' => $user->id, 'status' => 'completed', 'final_charge' => 1]);
+        $this->assertDatabaseMissing('profile_resumes', ['user_id' => $user->id]);
+    }
+
+    public function test_incomplete_extraction_releases_member_credits_and_records_reason(): void
+    {
+        $this->price();
+        config()->set('pm-ai.enabled', true);
+        $user = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $plan = DB::table('plans')->where('code', 'plus')->value('id') ?? DB::table('plans')->insertGetId(['code' => 'plus', 'name' => 'Plus', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $price = DB::table('plan_prices')->where('plan_id', $plan)->where('active', true)->value('id') ?? DB::table('plan_prices')->insertGetId(['plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT', 'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $user->id, 'plan_price_id' => $price, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['credit_tariff' => 2]);
+        $credits = app(\App\Domain\AI\Services\AiCreditService::class);
+        $credits->grant($user->id, 'test', 'incomplete-extract-test', 100);
+        DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini', 'enabled_override' => true, 'output_token_limit' => 6000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        $this->mock(ResumeTextExtractor::class, fn ($mock) => $mock->shouldReceive('extractTemplate')->once()->andReturn(str_repeat('Example candidate coordinates delivery. ', 4)));
+        Http::fake(['*api.openai.com/v1/responses' => Http::response(['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens'], 'usage' => ['input_tokens' => 100, 'output_tokens' => 6000], 'output' => []])]);
+        $this->actingAs($user)->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])->assertUnprocessable()->assertJsonPath('code', 'EXTRACTION_OUTPUT_LIMIT');
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'user_id' => $user->id, 'status' => 'failed', 'error_code' => 'EXTRACTION_OUTPUT_LIMIT', 'final_charge' => 0, 'output_tokens' => 6000]);
+        $this->assertSame(100, $credits->balance($user->id)['available']);
+        $this->assertSame(0, $credits->balance($user->id)['reserved']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_provider_rejection_records_specific_code_and_releases_member_credits(): void
+    {
+        $this->price();
+        config()->set('pm-ai.enabled', true);
+        $user = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $plan = DB::table('plans')->where('code', 'plus')->value('id') ?? DB::table('plans')->insertGetId(['code' => 'plus', 'name' => 'Plus', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $price = DB::table('plan_prices')->where('plan_id', $plan)->where('active', true)->value('id') ?? DB::table('plan_prices')->insertGetId(['plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT', 'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $user->id, 'plan_price_id' => $price, 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['credit_tariff' => 2]);
+        $credits = app(\App\Domain\AI\Services\AiCreditService::class);
+        $credits->grant($user->id, 'test', 'rejected-extract-test', 100);
+        DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini', 'enabled_override' => true, 'output_token_limit' => 6000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        $this->mock(ResumeTextExtractor::class, fn ($mock) => $mock->shouldReceive('extractTemplate')->once()->andReturn(str_repeat('Example candidate coordinates delivery. ', 4)));
+        Http::fake(['*api.openai.com/v1/responses' => Http::response(['error' => ['code' => 'invalid_json_schema', 'param' => 'text.format.schema', 'message' => 'Private provider error text']], 400)]);
+        $response = $this->actingAs($user)->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])->assertStatus(503)->assertJsonPath('code', 'EXTRACTION_SCHEMA_REJECTED');
+        $this->assertStringNotContainsString('Private provider error text', $response->getContent());
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'user_id' => $user->id, 'status' => 'failed', 'error_code' => 'EXTRACTION_SCHEMA_REJECTED', 'final_charge' => 0]);
+        $this->assertSame(100, $credits->balance($user->id)['available']);
+        $this->assertSame(0, $credits->balance($user->id)['reserved']);
+        Http::assertSentCount(1);
     }
 
     public function test_editor_draft_context_requires_consent_and_does_not_need_uploaded_resume(): void

@@ -63,9 +63,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('resume-assistant-extract', function (Request $request): array {
             $member = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
+            $mode = $request->boolean('use_ai') ? 'ai' : 'local';
             return [
-                Limit::perMinute(3)->by('resume-assistant-extract-minute:'.$member),
-                Limit::perHour(20)->by('resume-assistant-extract-hour:'.$member),
+                Limit::perMinute(3)->by('resume-assistant-extract-minute:'.$mode.':'.$member),
+                Limit::perHour(20)->by('resume-assistant-extract-hour:'.$mode.':'.$member),
             ];
         });
 

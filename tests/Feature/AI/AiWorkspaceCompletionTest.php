@@ -54,4 +54,31 @@ final class AiWorkspaceCompletionTest extends TestCase
         $this->assertEqualsWithDelta(.08, (float) DB::table('ai_budget_usage')->where('scope', 'feature:resume_extract')->value('reserved_usd'), .000000001);
         $this->assertEqualsWithDelta(.08, (float) DB::table('ai_budget_usage')->where('scope', self::KEY['ref'])->value('reserved_usd'), .000000001);
     }
+    public function test_member_extraction_uses_wallet_and_releases_unsuccessful_holds(): void
+    {
+        config()->set('pm-ai.global_daily_budget_usd', 10);
+        config()->set('pm-ai.global_monthly_budget_usd', 10);
+        $member = \App\Models\User::factory()->create();
+        $credits = app(\App\Domain\AI\Services\AiCreditService::class);
+        $credits->grant($member->id, 'test', 'extraction-credit-test', 100);
+        $usage = app(AiDirectUsage::class);
+        $id = $usage->begin('resume_extract', 'gpt-4o-mini', self::PRICE, .10, self::KEY, memberId: $member->id, hold: 30, creditRate: 2);
+        $this->assertSame(70, $credits->balance($member->id)['available']);
+        $usage->settle($id, 2500, 1500);
+        $usage->settle($id, 2500, 1500); // duplicate settlement cannot charge again
+        $this->assertSame(92, $credits->balance($member->id)['available']);
+        $this->assertDatabaseHas('ai_requests', ['id' => $id, 'user_id' => $member->id, 'status' => 'completed', 'final_charge' => 8]);
+        $failed = $usage->begin('resume_extract', 'gpt-4o-mini', self::PRICE, .10, self::KEY, memberId: $member->id, hold: 30, creditRate: 2);
+        $usage->settle($failed, 2500, 10000, 0, 'EXTRACTION_OUTPUT_LIMIT');
+        $this->assertSame(92, $credits->balance($member->id)['available']);
+        $this->assertSame(0, $credits->balance($member->id)['reserved']);
+        $this->assertDatabaseHas('ai_requests', ['id' => $failed, 'status' => 'failed', 'error_code' => 'EXTRACTION_OUTPUT_LIMIT', 'final_charge' => 0, 'output_tokens' => 10000]);
+        try {
+            $usage->begin('resume_extract', 'gpt-4o-mini', self::PRICE, .10, self::KEY, memberId: $member->id, hold: 100, creditRate: 2);
+            $this->fail('Insufficient credits must reject admission.');
+        } catch (AiFailure $failure) {
+            $this->assertSame('INSUFFICIENT_CREDITS', $failure->safeCode);
+        }
+        $this->assertDatabaseCount('ai_requests', 2);
+    }
 }

@@ -267,11 +267,22 @@ final class AiFeatureRouting
                     $nextModel = $change['primary_model'] ?? $model;
                     $nextCredential = array_key_exists('primary_credential_id', $change) ? ($change['primary_credential_id'] === null ? null : (int) $change['primary_credential_id']) : $credential;
                     $nextEnabled = array_key_exists('enabled', $change) ? (bool) $change['enabled'] : $enabled;
-                    if ($nextModel === $model && $nextCredential === $credential && $nextEnabled === $enabled) continue;
+                    $outputChanged = false;
+                    if ($extract && isset($change['output_token_limit'])) {
+                        $currentOutput = (int) ($route?->output_token_limit ?? config('pm-ai.resume_extract_max_output_tokens'));
+                        abort_unless($currentOutput === (int) $change['expected_output_token_limit'], 409, 'Extraction token settings changed. Reload before saving.');
+                        $outputChanged = (int) $change['output_token_limit'] !== $currentOutput;
+                    }
+                    if ($nextModel === $model && $nextCredential === $credential && $nextEnabled === $enabled && ! $outputChanged) continue;
+                    if ($outputChanged && $nextModel === $model && $nextCredential === $credential && ($nextEnabled === $enabled || ! $nextEnabled)) {
+                        DB::table('ai_workspace_feature_routes')->upsert([['feature_code' => $feature, 'output_token_limit' => $change['output_token_limit'], 'enabled_override' => $nextEnabled, 'created_at' => now(), 'updated_at' => now()]], ['feature_code'], ['output_token_limit', 'enabled_override', 'updated_at']);
+                        $access->audit($actor, 'feature.settings.update', 'ai_features', 0, ['output_token_limit' => $currentOutput, 'enabled' => $enabled], ['output_token_limit' => $change['output_token_limit'], 'enabled' => $nextEnabled], 'Resume extraction output limit updated');
+                        continue;
+                    }
 
                     // A misconfigured operation must still be possible to turn off. Do not
                     // change its connection, quotas or backup merely to disable it.
-                    if (! $nextEnabled && $nextModel === $model && $nextCredential === $credential) {
+                    if (! $nextEnabled && $nextModel === $model && $nextCredential === $credential && ! $outputChanged) {
                         if ($extract) {
                             DB::table('ai_workspace_feature_routes')->upsert([['feature_code' => $feature, 'enabled_override' => false, 'created_at' => now(), 'updated_at' => now()]], ['feature_code'], ['enabled_override', 'updated_at']);
                         } else {
@@ -285,6 +296,7 @@ final class AiFeatureRouting
                             'primary_model' => $nextModel, 'primary_credential_id' => $nextCredential,
                             'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
                             'strategy' => $route?->strategy ?? 'primary_only', 'enabled' => $nextEnabled,
+                            ...($outputChanged ? ['output_token_limit' => $change['output_token_limit']] : []),
                         ], $actor, $access);
                     } catch (ValidationException $e) {
                         $name = match ($feature) {

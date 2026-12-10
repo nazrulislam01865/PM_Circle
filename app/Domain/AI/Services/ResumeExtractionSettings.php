@@ -22,6 +22,14 @@ final class ResumeExtractionSettings
         return $this->routing->route('resume_extract')?->primary_model ?? config('pm-ai.resume_extract_model');
     }
 
+    /** Use the existing central metered resume tariff, not a second credit pool. */
+    public function creditRate(): int
+    {
+        $rate = \Illuminate\Support\Facades\DB::table('ai_features')->where('code', 'resume_rewrite')->value('credit_tariff');
+        if ($rate === null) throw new \App\Domain\AI\Support\AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
+        return (int) $rate;
+    }
+
     public function dailyLimit(): int
     {
         return (int) ($this->routing->route('resume_extract')?->request_daily_limit ?? config('pm-ai.resume_extract_daily_limit', 3));

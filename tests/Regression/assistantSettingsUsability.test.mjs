@@ -30,7 +30,8 @@ test('basic module writes are permissioned, scoped, atomic and preserve advanced
     assert.match(service, /\$this->save\(\$feature/);
     assert.match(service, /'backup_credential_id' => \$route\?->backup_credential_id/);
     assert.match(service, /'strategy' => \$route\?->strategy/);
-    assert.doesNotMatch(service, /credit_tariff|daily_usd|request_daily_limit|output_token_limit/);
+    assert.doesNotMatch(service, /credit_tariff|daily_usd|request_daily_limit/);
+    assert.match(service, /expected_output_token_limit/);
 });
 test('other module screens retain their existing controls under reusable advanced disclosures', () => {
     const shared = read('resources/js/components/admin/ai/SettingsShared.tsx');

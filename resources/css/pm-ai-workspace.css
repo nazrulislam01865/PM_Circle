@@ -173,3 +173,24 @@
 .pm-ai-workspace-credential-table .pm-ai-credential-actions .pm-admin-button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .pm-ai-workspace-credential-table th:last-child{text-align:right}
 .pm-ai-workspace-dialog .pm-admin-error{min-width:0;overflow-wrap:anywhere}
+
+.pm-ai-resume-settings { display:grid; gap:var(--s4); }
+.pm-ai-resume-settings .pm-ai-assistant-actions { align-items:flex-end; }
+
+/* Resume-specific diagnostic controls: a compact button, aligned selector, independent status. */
+.pm-ai-resume-test-row { display:grid; grid-template-columns:minmax(0,16rem) minmax(0,1fr); gap:var(--s2) var(--s3); align-items:end; padding-top:var(--s2); }
+.pm-ai-compact-test { display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:var(--s2); min-width:0; align-self:end; }
+.pm-ai-compact-test > .pm-admin-button { width:auto; min-width:9rem; white-space:normal; }
+.pm-ai-resume-test-row:has(.pm-ai-test-feedback) { align-items:start; }
+.pm-ai-resume-test-row:has(.pm-ai-test-feedback) .pm-ai-compact-test { display:contents; }
+.pm-ai-resume-test-row:has(.pm-ai-test-feedback) .pm-ai-compact-test > .pm-admin-button { align-self:end; justify-self:start; }
+.pm-ai-resume-test-row .pm-ai-test-feedback { grid-column:1/-1; }
+.pm-ai-test-feedback { display:flex; align-items:flex-start; gap:var(--s2); width:100%; min-width:0; padding:var(--s3); border:1px solid var(--border); background:var(--canvas); border-radius:var(--radius-control); color:var(--ink); }
+.pm-ai-test-feedback > svg { width:var(--icon); height:var(--icon); flex:none; }
+.pm-ai-test-feedback > div { min-width:0; overflow-wrap:anywhere; }
+.pm-ai-test-feedback p,.pm-ai-test-feedback small { color:var(--muted); font-size:var(--text-sm); margin:0; }
+.pm-ai-test-feedback.is-success { border-color:var(--pm-guide-editorial-success-border); background:var(--pm-guide-editorial-success-surface); }
+.pm-ai-test-feedback.is-success > svg { color:var(--green); }
+.pm-ai-test-feedback.is-error > svg { color:var(--red); }
+.pm-ai-resume-settings .pm-ai-assistant-actions > .pm-ai-compact-test { flex:1 1 18rem; }
+@media(max-width:45rem) { .pm-ai-resume-test-row { grid-template-columns:minmax(0,1fr); } .pm-ai-resume-test-row .pm-ai-compact-test > .pm-admin-button { justify-self:stretch; width:100%; } .pm-ai-resume-settings .pm-ai-assistant-actions > .pm-ai-compact-test { flex-basis:100%; } }

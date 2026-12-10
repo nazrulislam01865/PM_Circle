@@ -15,7 +15,7 @@ class AnalyzeProfileResume implements ShouldQueue
 
     // Provider timeouts are ambiguous; require an explicit member retry to avoid duplicate charges.
     public int $tries = 1;
-    public int $timeout = 80;
+    public int $timeout = 120;
 
     public function __construct(public readonly int $importId) {}
 

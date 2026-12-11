@@ -99,12 +99,14 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     const isNavigation = active === '/admin/navigation' || active === '/admin/footer' || active === '/admin/page-visibility';
     const isPmp = active === '/admin/exam-simulator/pmp';
     const isPmpBank = active === '/admin/exam-simulator/pmp/questions';
-    const aiGroup = aiManagementGroupFor(isTrend ? '' : active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
+    const isCourseAi = active === '/admin/ai/course-assistant-settings';
+    const aiGroup = aiManagementGroupFor(isTrend || isCourseAi ? '' : active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
     const isAiWorkspace = !!aiGroup;
     const [workspaceOpen, setWorkspaceOpen] = useState(() => isAiWorkspace || adminSidebarState.groups.workspace);
     const isCatalogSettings = active === '/admin/learning/courses/catalog-settings';
     const isBulkUpload = active.startsWith('/admin/learning/courses/import');
-    const isLearning = active.startsWith('/admin/learning/courses') && !isCatalogSettings;
+    const isCourseLibrary = active.startsWith('/admin/learning/courses') && !isCatalogSettings && !isBulkUpload;
+    const isLearning = isCourseLibrary || isBulkUpload || isCourseAi;
     const [learningOpen, setLearningOpen] = useState(() => isLearning || adminSidebarState.groups.learning);
     const [homeOpen, setHomeOpen] = useState(() => isHomepage || adminSidebarState.groups.home);
     const [masterOpen, setMasterOpen] = useState(() => isMaster || adminSidebarState.groups.master);
@@ -242,8 +244,9 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     <BookOpen size={18} aria-hidden="true"/><span>Courses</span>{learningOpen ? <ChevronDown size={17} aria-hidden="true"/> : <ChevronRight size={17} aria-hidden="true"/>}
                 </button>
                 {learningOpen && <div id="pm-admin-learning-submenu" className="pm-admin-submenu" aria-label="Courses sections">
-                    <Link href={applicationUrl("/admin/learning/courses")} aria-current={isLearning && !isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isLearning && !isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Course library</span></Link>
+                    <Link href={applicationUrl("/admin/learning/courses")} aria-current={isCourseLibrary ? 'page' : undefined} className={`pm-admin-submenu-link ${isCourseLibrary ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Course library</span></Link>
                     <Link href={applicationUrl("/admin/learning/courses/import")} aria-current={isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Bulk upload</span></Link>
+                    <Link href={applicationUrl("/admin/ai/course-assistant-settings")} aria-current={isCourseAi ? 'page' : undefined} className={`pm-admin-submenu-link ${isCourseAi ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>AI settings</span></Link>
                 </div>}
                 <Link href={applicationUrl("/admin/exam-simulator/pmp/questions")} aria-current={isPmpBank ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isPmpBank ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>

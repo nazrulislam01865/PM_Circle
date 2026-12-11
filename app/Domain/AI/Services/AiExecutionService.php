@@ -4,6 +4,8 @@ namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Contracts\AiProvider;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\AiHttp;
+use App\Domain\AI\Support\ProviderHttpFailure;
 use App\Models\User;
 use App\Domain\DailyChallenge\Services\CorrectiveGeneration;
 use Illuminate\Support\Facades\Crypt;
@@ -25,11 +27,15 @@ final class AiExecutionService
     public function execute(int $id): void
     {
         $claimed = DB::table('ai_requests')->where('id', $id)->where('status', 'queued')
-            ->update(['status' => 'running', 'updated_at' => now()]);
+            ->where(fn ($query) => $query->whereNull('retry_at')->orWhere('retry_at', '<=', now()))
+            ->update(['status' => 'running', 'retry_at' => null, 'error_code' => null,
+                'execution_attempts' => DB::raw('execution_attempts + 1'),
+                'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')), 'updated_at' => now()]);
         if (! $claimed) {
             return;
         }
         $request = DB::table('ai_requests')->find($id);
+        $providerStarted = false;
         try {
             $payload = json_decode(Crypt::decryptString($request->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
             if ($request->user_id) {
@@ -203,7 +209,10 @@ final class AiExecutionService
                 && ! $skipDailyGenerationModeration;
             if (LessonAiContext::isLesson($request->subject_type)) unset($context['lesson_limits'], $context['context']['estimated_input_chars']);
             $context['_ai_feature_code'] = $request->feature_code;
-            $result = $this->generateWithRouting($request, $instructions, $context, $useExternalModeration);
+            $providerStarted = true;
+            $result = AiHttp::forRequest($id,
+                in_array($request->subject_type, ['feature_connection_test', 'trend_connection_test'], true),
+                fn () => $this->generateWithRouting($request, $instructions, $context, $useExternalModeration));
             $rubric = $context['rubric'] ?? null;
             $validated = $this->catalog->validate($request->feature_code, $result['result'], $rubric, (int) $request->schema_version);
             if ($request->feature_code === CourseStartingPoint::FEATURE) {
@@ -409,7 +418,7 @@ final class AiExecutionService
             if ($trendCorrection) {
                 \App\Domain\Careers\Jobs\CorrectCareerTrend::dispatch((int)$request->subject_id, (int)$request->id)->onQueue(config('pm-ai.editorial_queue'))->delay(now()->addSeconds(10));
             }
-            if ($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft' && $trendDecision === null && ! $trendCorrection && ($validated['article_meta']['coverEnabled'] ?? true) && $trendReviewCode !== 'TREND_QUALITY_BELOW_MINIMUM') {
+            if ($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft' && $trendDecision === null && ! $trendCorrection && ($validated['article_meta']['coverEnabled'] ?? true) && $trendReviewCode === null) {
                 try { app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class)->queue((int) $request->subject_id); }
                 catch (Throwable $failure) { report(new \RuntimeException('Career Trends cover admission failed for draft '.$request->subject_id.' ('.$failure::class.').')); }
             }
@@ -417,6 +426,7 @@ final class AiExecutionService
                 try { app(TrendAiConnection::class)->recordCompleted($request, null); } catch (Throwable) { /* Diagnostics cannot interrupt settlement. */ }
             }
         } catch (AiFailure $e) {
+            if (isset($request) && ! isset($result) && app(AiExecutionRetry::class)->defer($request, $e)) return;
             if (isset($request) && in_array($request->feature_code, ['resume_analyze', 'resume_rewrite'], true)) {
                 // Do not log CV content, raw upstream messages, or credentials.
                 $stage = $e->details['stage'] ?? null;
@@ -463,6 +473,7 @@ final class AiExecutionService
                 // Keep all reservations until the unknown stage is reconciled. Record only known usage.
                 DB::table('ai_requests')->where('id', $id)->where('status', 'running')->update([
                     ...$partialUsage, 'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
+                    ...(isset($e->details['provider_request_id']) ? ['provider_request_id' => $e->details['provider_request_id']] : []),
                     ...($request->feature_code === 'scenario_generate' && $request->subject_type === 'editorial_draft'
                         ? ['generation_diagnostics' => CorrectiveGeneration::diagnostics([], $e->details['stage'] ?? null, 'RECONCILING')] : []),
                     ...($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft'
@@ -483,9 +494,21 @@ final class AiExecutionService
         } catch (Throwable $e) {
             // No raw prompts, resumes, keys or provider responses in logs.
             report(new \RuntimeException('AI execution failed for request '.$id.' ('.$e::class.').'));
+            if ($providerStarted && ! isset($result)) {
+                $this->markUnknown($id);
+                return;
+            }
             if (isset($request, $result)) $this->recordProviderUsage($request, $result);
             $this->fail($id, 'AI_PROCESSING_FAILED');
         }
+    }
+
+    /** A worker exception after provider entry is ambiguous until reconciled. */
+    private function markUnknown(int $id): void
+    {
+        DB::table('ai_requests')->where('id', $id)->where('status', 'running')->update([
+            'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING', 'updated_at' => now(),
+        ]);
     }
 
     /** Only explicit rejection or local admission failure is eligible for the approved backup. */
@@ -498,7 +521,7 @@ final class AiExecutionService
         ]];
         $seen = [];
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
-        foreach ($routes as $route) {
+        foreach (array_slice($routes, 0, 2) as $route) {
             $slot = $route['slot'];
             if (in_array($request->feature_code, ['interview_answer_review', 'resume_analyze', 'resume_rewrite', AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)
                 && ! app(AiFeatureRouting::class)->compatible($request->feature_code, $route['provider'], $route['model'])) {
@@ -517,12 +540,8 @@ final class AiExecutionService
                 if ($credential !== null && isset($seen[$credential['ref']])) continue;
                 if ($credential !== null) {
                     $seen[$credential['ref']] = true;
-                    try { $this->budget->reserveCredential($request->id, $credential); }
-                    catch (AiFailure $e) {
-                        if ($e->safeCode !== 'DAILY_AI_BUDGET_REACHED') throw $e;
-                        $last = $e;
-                        continue;
-                    }
+                    // An approved backup is not permission to bypass a credential's spending cap.
+                    $this->budget->reserveCredential($request->id, $credential);
                 }
                 if ($route['provider'] === 'gemini' && $request->feature_code !== 'trend_draft') throw new AiFailure('FEATURE_UNAVAILABLE', 503);
                 $changed = $request->model !== $route['model'] || $request->provider !== $route['provider'];
@@ -544,7 +563,12 @@ final class AiExecutionService
                     return $result;
                 } catch (AiFailure $e) {
                     if ($credential !== null && (str_starts_with($e->safeCode, 'PROVIDER_') || $e->safeCode === 'MODERATION_UNAVAILABLE')) app(AiCredentialHealth::class)->failure($credential['ref'], $e->safeCode);
-                    if (! $e->retrySafe) throw $e;
+                    if (ProviderHttpFailure::canDefer($e)) {
+                        // Never move to another key to escape a rate/quota limit.
+                        $request->routing_snapshot = json_encode([$route], JSON_THROW_ON_ERROR);
+                        throw $e;
+                    }
+                    if (! ProviderHttpFailure::allowsFallback($e)) throw $e;
                     $last = $e;
                     $this->budget->releaseCredential($request->id);
                 }
@@ -574,16 +598,18 @@ final class AiExecutionService
             if (! $row || ! in_array($row->status, ['queued', 'running', 'provider_status_unknown'], true)) {
                 return;
             }
-            // A worker dying after claim may have reached the provider. Keep the budget hold
-            // and require reconciliation rather than releasing it or replaying paid work.
-            if (($row->feature_code === 'daily_challenge_review' || ($row->feature_code === 'trend_draft' && $row->subject_type === 'editorial_draft') || ($row->feature_code === 'scenario_generate' && $row->subject_type === 'editorial_draft'
-                && (int) $row->schema_version >= 3)) && $code === 'QUEUE_JOB_FAILED'
-                && in_array($row->status, ['running', 'provider_status_unknown'], true)) {
-                if ($row->status === 'running') DB::table('ai_requests')->where('id', $id)->update([
-                    'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING',
-                    ...($row->feature_code === 'scenario_generate' ? ['generation_diagnostics' => CorrectiveGeneration::diagnostics([], null, 'RECONCILING')] : []),
-                    'updated_at' => now(),
-                ]);
+            // Only the existing audited reconciliation action can release an unknown outcome.
+            if ($row->status === 'provider_status_unknown' && $code !== 'RECONCILED_NO_DELIVERABLE') return;
+            if ($code === 'QUEUE_DELIVERY_FAILED' && ($row->status !== 'queued'
+                || ($row->lease_until && now()->lt(\Illuminate\Support\Carbon::parse($row->lease_until))))) return;
+            // A queued delivery failure may be a stale duplicate; never terminate a deferred request.
+            if ($code === 'QUEUE_JOB_FAILED' && $row->status === 'queued' && $row->retry_at) return;
+            // All running feature requests can have reached the provider, not only editorial work.
+            if ($code === 'QUEUE_JOB_FAILED' && $row->status === 'running') {
+                // A failed duplicate delivery is not proof that the active worker died.
+                // Expired claims are also recovered by ai:recover.
+                if ($row->lease_until && now()->lt(\Illuminate\Support\Carbon::parse($row->lease_until))) return;
+                $this->markUnknown($id);
                 return;
             }
             if ($diagnostics === null && $row->feature_code === 'scenario_generate' && $row->subject_type === 'editorial_draft') {
@@ -591,7 +617,7 @@ final class AiExecutionService
                 $diagnostics = CorrectiveGeneration::diagnostics($previous['issues'] ?? [], $previous['stage'] ?? null, $code);
             }
             // Preserve confirmed partial provider usage when an administrator settles an ambiguous review.
-            $knownCost = $row->feature_code === 'daily_challenge_review' && $row->status === 'provider_status_unknown'
+            $knownCost = $row->status === 'provider_status_unknown'
                 && $code === 'RECONCILED_NO_DELIVERABLE' && $row->cost_usd !== null ? (string) $row->cost_usd : null;
             $this->budget->finish($id, $knownCost);
             if ($row->user_id) {
@@ -624,7 +650,7 @@ final class AiExecutionService
             DB::table('ai_requests')->where('id', $id)->update([
                 'status' => 'failed', 'error_code' => mb_substr($code, 0, 80),
                 ...($diagnostics !== null ? ['generation_diagnostics' => $diagnostics] : []),
-                'lease_until' => null, 'completed_at' => now(), 'updated_at' => now(),
+                'lease_until' => null, 'retry_at' => null, 'completed_at' => now(), 'updated_at' => now(),
             ]);
             if ($draft && $row->feature_code === 'scenario_generate') {
                 DB::afterCommit(fn () => \App\Domain\DailyChallenge\Services\GenerationFailureNotifier::send((int) $draft->id, (int) $row->id));

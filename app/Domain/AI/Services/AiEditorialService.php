@@ -57,8 +57,15 @@ final class AiEditorialService
     {
         $parts = explode(':', (string) $code, 2);
         return in_array($parts[0], self::SCENARIO_RETRYABLE_ERRORS, true)
-            || in_array($parts[0], ['PROVIDER_MODEL_NOT_FOUND','MODEL_PRICE_NOT_APPROVED','MODEL_NOT_CONFIGURED','MODERATION_NOT_CONFIGURED','OUTPUT_TRUNCATED','CONTENT_REJECTED'], true)
+            || in_array($parts[0], ['PROVIDER_MODEL_NOT_FOUND','PROVIDER_RESOURCE_NOT_FOUND','MODEL_PRICE_NOT_APPROVED','MODEL_NOT_CONFIGURED','MODERATION_NOT_CONFIGURED','OUTPUT_TRUNCATED','CONTENT_REJECTED'], true)
             || isset(\App\Domain\DailyChallenge\Services\CorrectiveGeneration::DIRECTIONS[$parts[0]]);
+    }
+
+    public static function automaticallyRetryable(?string $code): bool
+    {
+        return in_array($code, self::SCENARIO_RETRYABLE_ERRORS, true)
+            && ! in_array($code, ['PROVIDER_NOT_CONFIGURED', 'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED',
+                'PROVIDER_QUOTA_EXHAUSTED', 'MODERATION_AUTH_FAILED', 'MODERATION_PERMISSION_DENIED'], true);
     }
 
     public static function retryAt(object $request, int $attempts): Carbon
@@ -101,7 +108,7 @@ final class AiEditorialService
                     ->where('subject_type', 'editorial_draft')->where('subject_id', $draft->id);
                 $last = (clone $requests)->orderByDesc('id')->first(['id', 'status', 'error_code', 'updated_at', 'completed_at']);
                 if (! $last || (int) $last->id !== (int) $draft->request_id || $last->status !== 'failed'
-                    || ! ($manual ? self::manualRetryable($last->error_code) : in_array($last->error_code, self::SCENARIO_RETRYABLE_ERRORS, true))
+                    || ! ($manual ? self::manualRetryable($last->error_code) : self::automaticallyRetryable($last->error_code))
                     || (clone $requests)->whereNotIn('status', ['failed', 'cancelled'])->exists()) {
                     return ['draft_id' => $draft->id, 'status' => 'failed', 'blocked' => 'RECONCILIATION_OR_REVIEW_REQUIRED'];
                 }

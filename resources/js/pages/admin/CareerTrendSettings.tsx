@@ -161,7 +161,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
             </div>}
             {tab === 'ai' && <div className="pm-dc-stack">
                 <ConnectionPanel key={settings.ai_provider} inline feature="career-trends" trendProvider={settings.ai_provider} connection={{ ...connection, configured: false }}/>
-                <Panel title="Image generation connection"><EditorialImageConnectionPicker sharedWith="Daily Challenge" onSaved={() => router.reload({only:['coverModel','coverConnection']})}/></Panel>
+                <EditorialImageConnectionPicker sharedWith="Daily Challenge" onSaved={() => router.reload({only:['coverModel','coverConnection']})}/>
                 <Panel title="Generation settings">
                     <SettingsDisclosure title="Cover image" hasError={!!(errorFor('cover_prompt') || errorFor('cover_enabled') || errorFor('cover_size'))}>
                         <p className="pm-admin-hint">Trend covers must be 16:10. This resolution applies only to Trends & News; the shared image model and Daily Challenge settings are unchanged. If a cover cannot be generated, publication can proceed without it.</p><EditorialCoverSettings compact id="trend" enabled={form.data.cover_enabled} prompt={form.data.cover_prompt} model={coverModel} connection={coverConnection} onEnabled={value => form.setData('cover_enabled', value)} onPrompt={value => form.setData('cover_prompt', value)} error={errorFor('cover_prompt')} enabledError={errorFor('cover_enabled')}/>

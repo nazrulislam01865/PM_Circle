@@ -25,7 +25,7 @@ test('inline connection selection uses actual workspace provider, model and cred
     assert.match(picker, /inline \? "API credential"/);
     assert.match(picker, /k\.provider_id === provider/);
     assert.match(backend, /'default_provider_id'/);
-    assert.match(panel, /ConnectionStatus connection=\{dialogStatus\}/);
+    assert.match(panel, /ConnectionStatus connection=\{headerStatus\}/);
     assert.match(picker, /window\.setInterval\(update, 30_000\)/);
     assert.doesNotMatch(page, /id="secret" readOnly/);
 });

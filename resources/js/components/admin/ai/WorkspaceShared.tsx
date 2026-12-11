@@ -1,5 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import { aiStatusMessage } from '@/lib/ai-failure-message';
+import { connectionPresentation } from './connection-presentation';
 import { Link } from '@inertiajs/react';
 import { Info, CircleDot, Sparkles, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -23,8 +24,10 @@ export function Metric({label, value, description, icon: Icon}: {label: string; 
     return <div className="pm-admin-panel pm-ai-workspace-metric"><div className="pm-admin-stat-head">{label}<span className="pm-ai-workspace-icon"><Icon size={19} aria-hidden="true"/></span></div><strong className="pm-admin-stat-number">{value}</strong><span className="pm-ai-admin-muted">{description}</span></div>;
 }
 export function Status({value}: {value: string}) {
-    const tone = ['Active', 'Approved', 'OPERATION_VERIFIED', 'RUNTIME_RECOVERED', 'completed'].includes(value) ? 'good' : ['Standby', 'Price missing', 'Not tested', 'Not configured', 'ACCESS_VERIFIED', 'TEST_PENDING', 'MODEL_NOT_CONFIGURED', 'MODEL_PRICE_MISSING'].includes(value) ? 'warn' : ['Disabled', 'failed', 'provider_status_unknown', 'AUTH_OR_SCOPE_DENIED', 'PROVIDER_RATE_LIMITED', 'PROVIDER_UNAVAILABLE', 'CONNECTION_UNAVAILABLE', 'INVALID_RESPONSE', 'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_MODEL_NOT_FOUND', 'PROVIDER_STATUS_UNKNOWN', 'PROVIDER_FAILURE', 'BUDGET_NOT_CONFIGURED', 'DAILY_AI_BUDGET_REACHED', 'MONTHLY_AI_BUDGET_REACHED', 'FEATURE_AI_BUDGET_REACHED', 'POST_CHECK_KEY_DENIED', 'POST_CHECK_RATE_LIMITED'].includes(value) ? 'bad' : '';
-    return <span className={`pm-ai-workspace-pill ${tone}`}><i aria-hidden="true"/>{value === 'OPERATION_VERIFIED' ? 'Operation verified' : value === 'ACCESS_VERIFIED' ? 'Access verified · retest' : aiStatusMessage(({failed:'Failed',completed:'Completed',provider_status_unknown:'Awaiting confirmation'} as Record<string,string>)[value] ?? value)}</span>;
+    const tone = ['Active', 'Approved', 'OPERATION_VERIFIED', 'RUNTIME_RECOVERED', 'completed'].includes(value) ? 'good' : ['Standby', 'Price missing', 'Not tested', 'Not configured', 'ACCESS_VERIFIED', 'TEST_PENDING', 'MODEL_NOT_CONFIGURED', 'MODEL_PRICE_MISSING', 'PROVIDER_RATE_LIMITED', 'PROVIDER_MODEL_NOT_FOUND', 'PROVIDER_RESOURCE_NOT_FOUND'].includes(value) ? 'warn' : ['Disabled', 'failed', 'provider_status_unknown', 'AUTH_OR_SCOPE_DENIED', 'PROVIDER_UNAVAILABLE', 'CONNECTION_UNAVAILABLE', 'INVALID_RESPONSE', 'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_STATUS_UNKNOWN', 'PROVIDER_FAILURE', 'BUDGET_NOT_CONFIGURED', 'DAILY_AI_BUDGET_REACHED', 'MONTHLY_AI_BUDGET_REACHED', 'FEATURE_AI_BUDGET_REACHED', 'POST_CHECK_KEY_DENIED', 'POST_CHECK_RATE_LIMITED'].includes(value) ? 'bad' : '';
+    const diagnostic = /^[A-Z][A-Z0-9_]*$/.test(value);
+    const label = value === 'OPERATION_VERIFIED' ? 'Operation verified' : value === 'RUNTIME_RECOVERED' ? 'Recovered' : value === 'ACCESS_VERIFIED' ? 'Access verified' : diagnostic ? connectionPresentation({code: value, connected: false, message: ''}).label : aiStatusMessage(value);
+    return <span className={`pm-ai-workspace-pill ${tone}`} title={diagnostic ? aiStatusMessage(value) : undefined}><i aria-hidden="true"/>{label}</span>;
 }
 export function ProviderIcon({provider}: {provider: string}) {
     return <span className={`pm-ai-workspace-icon pm-ai-workspace-provider-icon ${provider==='openai'?'openai':provider==='gemini'?'gemini':'anthropic'}`}>{provider==='openai'?<CircleDot size={21} aria-hidden="true"/>:provider==='gemini'?<Sparkles size={21} aria-hidden="true"/>:<span aria-hidden="true">A</span>}</span>;

@@ -86,3 +86,12 @@
 .pm-ai-admin-confirm input{flex:none;margin-top:var(--s1)}
 .pm-ai-admin-free-section[open]>summary{margin-bottom:var(--s3)}
 @media(max-width:42rem){.pm-ai-admin-related{align-items:stretch}.pm-ai-admin-related>*{flex:1 1 auto}.pm-ai-admin-credit-total{text-align:left}}
+
+/* Compact plan summaries; editing remains available without competing long forms. */
+.pm-ai-admin-membership-card .pm-ai-plan-edit{border-top:1px solid var(--border);padding-top:var(--s3)}
+.pm-ai-admin-membership-card .pm-ai-plan-edit>summary{color:var(--blue);font-weight:var(--semibold);cursor:pointer}
+.pm-ai-admin-membership-card .pm-ai-admin-credit-card{padding:var(--s3);gap:var(--s3)}
+.pm-ai-admin-membership-card .pm-ai-admin-credit-card textarea{min-height:4rem}
+.pm-ai-admin-membership-card .pm-ai-admin-credit-card>button{justify-self:end;width:auto;max-width:100%}
+.pm-ai-admin-section .pm-ai-workspace-pagination{padding-inline:0}
+.pm-ai-admin-section .pm-ai-log-table{border:1px solid var(--border);border-radius:var(--radius-control)}

@@ -58,8 +58,8 @@ final class AiManagementController extends Controller
             && ($data['min_plan'] !== 'free' || $data['credit_tariff'] !== 0)) {
             abort(422, 'Daily Challenge AI review must remain free.');
         }
-        if ($code === \App\Domain\AI\Services\CourseStartingPoint::FEATURE && $data['model'] !== 'gpt-5-nano') {
-            abort(422, 'Course recommendations must use gpt-5-nano.');
+        if (in_array($code, [AiFeatureCatalog::LESSON_ASSISTANT, \App\Domain\AI\Services\CourseStartingPoint::FEATURE], true) && (! app(AiFeatureRouting::class)->compatible($code, 'openai', $data['model']) || ! AiFeatureRouting::price($data['model']))) {
+            abort(422, 'Choose an approved, compatible Course AI model with current pricing.');
         }
         if (in_array($code, ['scenario_generate', 'daily_challenge_review'], true)
             && (! app(AiFeatureRouting::class)->compatible($code, 'openai', $data['model']) || ! AiFeatureRouting::price($data['model']))) {

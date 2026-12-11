@@ -137,6 +137,8 @@ final class CvExtractionService
         ];
         if (str_starts_with($model, 'gpt-5-nano')) {
             $body['reasoning'] = ['effort' => 'minimal'];
+        } elseif (str_starts_with($model, 'gpt-6-luna')) {
+            $body['reasoning'] = ['effort' => 'low'];
         }
         return $body;
     }
@@ -233,11 +235,7 @@ final class CvExtractionService
             $credential = $candidate['account'];
             $timeout = (int) floor($deadline - microtime(true));
             if ($timeout < 2) throw $last;
-            try { $requestId = $ledger->begin('resume_extract', $model, $price, $estimate, $credential, memberId: $memberId, hold: $hold, creditRate: $rate); }
-            catch (\App\Domain\AI\Support\AiFailure $e) {
-                if ($e->safeCode !== 'DAILY_AI_BUDGET_REACHED') throw $e;
-                $last = $e; continue;
-            }
+            $requestId = $ledger->begin('resume_extract', $model, $price, $estimate, $credential, memberId: $memberId, hold: $hold, creditRate: $rate);
             try {
                 if (! $attemptTaken) {
                     $this->takeDailyLimit($memberId);
@@ -247,7 +245,7 @@ final class CvExtractionService
                 $ledger->reject($requestId, $failure->safeCode);
                 throw $failure;
             }
-            try { $response = AiHttp::client()->withToken($candidate['key'])->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout($timeout)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $body); }
+            try { $response = AiHttp::client(feature: 'resume_extract', requestId: $requestId)->withToken($candidate['key'])->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout($timeout)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $body); }
             catch (ConnectionException) {
                 $ledger->unknown($requestId);
                 app(AiCredentialHealth::class)->failure($credential['ref'], 'PROVIDER_STATUS_UNKNOWN');
@@ -269,7 +267,7 @@ final class CvExtractionService
                     'provider_request_id' => is_string($providerId) && preg_match('/^req_[A-Za-z0-9_-]{1,100}$/D', $providerId) ? $providerId : null,
                 ]);
                 $last = new AiFailure($safe ? $diagnostic['code'] : 'RECONCILING', $status === 429 && $diagnostic['code'] === 'PROVIDER_RATE_LIMITED' ? 429 : 503, details: ['request_id' => $requestId]);
-                if (in_array($status, [401,402,403,404,429], true)) continue;
+                if ($safe && in_array($diagnostic['health_code'], ['PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED', 'PROVIDER_MODEL_NOT_FOUND'], true)) continue;
                 throw $last;
             }
             $payload = $response->json();

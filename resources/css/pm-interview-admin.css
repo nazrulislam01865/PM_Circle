@@ -4,9 +4,9 @@
 .pm-interview-admin-stats svg{color:var(--blue);flex:none}
 .pm-interview-admin-stats span{font-size:var(--text-ui);color:var(--muted)}
 .pm-interview-admin-stats strong{margin-left:auto;font-size:var(--text-h2);font-variant-numeric:tabular-nums}
-.pm-interview-admin-tabs{display:flex;gap:var(--s2);overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:var(--s4)}
-.pm-interview-admin-tabs button{flex:none;border:0;border-bottom:2px solid transparent;background:transparent;padding:var(--s3);cursor:pointer;color:var(--muted);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui)}
-.pm-interview-admin-tabs button[aria-selected=true]{color:var(--blue);border-color:var(--blue)}
+.pm-interview-admin-tabs{display:flex;min-width:0;max-width:100%;gap:var(--s2);overflow-x:auto;border-bottom:1px solid var(--border);margin-bottom:var(--s4)}
+.pm-interview-admin-tabs button,.pm-interview-admin-tabs a{flex:none;border:0;border-bottom:2px solid transparent;background:transparent;padding:var(--s3);cursor:pointer;text-decoration:none;color:var(--muted);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui)}
+.pm-interview-admin-tabs [aria-current=page]{color:var(--blue);border-color:var(--blue)}
 .pm-interview-admin-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
 .pm-interview-admin-groups>.pm-admin-panel,.pm-interview-admin-settings{min-width:0;padding:var(--s4)}
 .pm-interview-admin-title{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3);margin-bottom:var(--s4)}
@@ -96,3 +96,40 @@
 .pm-interview-config .pm-admin-choice-field + .pm-admin-field-grid{margin-top:var(--s4)}
 .pm-interview-config-actions{display:flex;justify-content:flex-end;gap:var(--s3)}
 .pm-interview-required.pm-admin-error{display:inline}
+
+/* Inline editors: no dialog sizing, overlay or viewport height restriction. */
+.pm-interview-inline-editor{min-width:0;padding:var(--s5);scroll-margin-top:var(--s5)}
+.pm-interview-inline-editor form,.pm-interview-inline-fields{display:grid;gap:var(--s4);min-width:0}
+.pm-interview-inline-fields{border:0;padding:0;margin:0}
+.pm-interview-inline-editor .pm-admin-field>small{color:var(--muted);font-size:var(--text-xs)}
+.pm-interview-inline-editor .pm-admin-choice-field{min-width:0}
+.pm-interview-inline-editor .pm-admin-choice-trigger{width:100%}
+.pm-interview-inline-editor footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--s2);padding-top:var(--s4);border-top:1px solid var(--border)}
+.pm-interview-inline-editor h2:focus{outline:none}
+.pm-interview-config .pm-interview-config-options .pm-interview-admin-checkbox{padding-top:0}
+.pm-interview-config .pm-feature-disclosure-body{display:grid;gap:var(--s3)}
+.pm-interview-config-actions{flex-wrap:wrap}
+@media(max-width:38rem){.pm-interview-inline-editor{padding:var(--s4)}.pm-interview-inline-editor footer .pm-admin-button{flex:1}.pm-interview-inline-editor .pm-interview-admin-title .pm-admin-button{max-width:100%;white-space:normal}}
+
+@media(min-width:64rem){.pm-interview-set-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Interview forms use identical label metrics and single-line control heights. */
+:is(.pm-interview-inline-editor,.pm-interview-config,.pm-interview-admin-filters) .pm-admin-field > :is(span:first-child,label){font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);margin:0;min-width:0;overflow-wrap:anywhere}
+:is(.pm-interview-inline-editor,.pm-interview-config,.pm-interview-admin-filters) .pm-admin-field{gap:var(--s2);align-content:start}
+:is(.pm-interview-inline-editor,.pm-interview-config,.pm-interview-admin-filters) .pm-admin-field > :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),.pm-admin-choice-trigger){height:var(--control-height);min-height:var(--control-height);box-sizing:border-box}
+.pm-interview-admin-grid,.pm-interview-config .pm-admin-field-grid{align-items:start}
+.pm-interview-inline-editor .pm-interview-admin-grid > .pm-interview-admin-checkbox{align-self:start;padding-top:calc(var(--text-ui) * var(--line-ui) + var(--s2));min-height:calc(var(--control-height) + var(--text-ui) * var(--line-ui) + var(--s2));align-items:center}
+.pm-interview-practice-panel{display:grid;gap:var(--s4)}
+.pm-interview-practice-panel > .pm-interview-admin-title{margin-bottom:0}
+.pm-interview-practice-section{display:grid;gap:var(--s3);padding-top:var(--s4);border-top:1px solid var(--border);min-width:0}
+.pm-interview-practice-section h3{font:var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui);margin:0;color:var(--ink)}
+.pm-interview-practice-section .pm-admin-choice-field + .pm-admin-field-grid{margin-top:0}
+.pm-interview-config-options{align-self:center}
+/* Sticky within the form, below the shared floating dropdown layer. */
+.pm-interview-inline-editor footer.pm-interview-sticky-actions,.pm-interview-config-actions.pm-interview-sticky-actions,.pm-ai-interview-settings .pm-ai-assistant-actions.pm-interview-sticky-actions{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:var(--pm-guide-sticky-action-layer);align-self:end;padding:var(--s3);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-control);box-shadow:var(--pm-guide-shadow);gap:var(--s2)}
+.pm-ai-interview-settings .pm-ai-assistant-form > .pm-interview-sticky-actions{margin-top:var(--s3)}
+.pm-interview-sticky-actions .pm-admin-button{min-height:var(--control-height);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui);white-space:normal;text-align:center}
+@media(max-width:45rem){.pm-interview-config .pm-admin-field-grid,.pm-interview-admin-grid{grid-template-columns:minmax(0,1fr)}.pm-interview-inline-editor .pm-interview-admin-grid > .pm-interview-admin-checkbox{padding-top:0;min-height:var(--control-height)}.pm-interview-config-actions .pm-admin-button{flex:1}.pm-interview-sticky-actions .pm-admin-button{min-height:var(--control-touch)}}
+
+.pm-interview-focus-field{grid-column:1/-1}
+@media(min-width:64rem){.pm-interview-config .pm-interview-mix-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

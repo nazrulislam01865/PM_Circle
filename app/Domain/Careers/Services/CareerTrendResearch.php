@@ -89,11 +89,10 @@ final class CareerTrendResearch
         $ids = [];
         $known = [];
         // Reuse only evidence already found for this draft, under its saved policy.
-        foreach (DB::table('trend_sources')->whereIn('id', $previous)->whereIn('rights_status',['verified','research'])->get(['id','canonical_url','published_at','research_page_date','rights_status']) as $source) {
+        $stored = $previous ? DB::table('trend_sources')->whereIn('id', $previous)->whereIn('rights_status', ['verified','research'])->get(['id','canonical_url','published_at','research_page_date','rights_status']) : [];
+        foreach ($stored as $source) {
             $url = self::canonicalUrl($source->canonical_url);
-            $host = $url ? parse_url($url, PHP_URL_HOST) : null;
-            $allowed = self::domains($settings['preferred_domains'] ?? '');
-            if (! $host || ($allowed && ! self::matches($host, $allowed)) || self::matches($host,self::domains($settings['excluded_domains'] ?? '')) || ! self::freshStoredSource($source, $settings)) continue;
+            if ($url === null || ! self::eligibleStoredSource($source, $settings)) continue;
             if (isset($known[$url])) continue;
             $known[$url] = true;
             $ids[] = (int)$source->id;

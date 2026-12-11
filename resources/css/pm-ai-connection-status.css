@@ -1,0 +1,31 @@
+/* Shared connection health, using the existing PMwaypoint semantic tokens. */
+.pm-ai-connection-status.pm-career-settings-status { white-space:nowrap; flex-shrink:0; color:var(--pm-guide-muted); background:var(--pm-guide-soft); }
+.pm-ai-connection-status.pm-career-settings-status.is-success { color:var(--pm-guide-green); background:var(--pm-guide-green-bg); }
+.pm-ai-connection-status.pm-career-settings-status.is-warning { color:var(--pm-guide-amber); background:var(--pm-guide-amber-bg); }
+.pm-ai-connection-status.pm-career-settings-status.is-error { color:var(--pm-guide-error); background:var(--pm-guide-soft); }
+.pm-ai-connection-notice { display:grid; gap:var(--s1); min-width:0; padding:var(--s3); border-radius:var(--radius-control); background:var(--pm-guide-soft); color:var(--pm-guide-muted); font-size:var(--pm-admin-settings-control-text, var(--text-ui)); overflow-wrap:anywhere; }
+.pm-ai-connection-notice.is-success { background:var(--pm-guide-green-bg); color:var(--pm-guide-green); }
+.pm-ai-connection-notice.is-warning { background:var(--pm-guide-amber-bg); color:var(--pm-guide-amber); }
+.pm-ai-connection-notice.is-error { color:var(--pm-guide-error); }
+.pm-ai-connection-notice p { margin:0; color:inherit; }
+.pm-ai-connection-notice summary { cursor:pointer; width:fit-content; text-decoration:underline; }
+.pm-ai-connection-notice-details { display:grid; gap:var(--s1); margin-top:var(--s2); }
+@media(max-width:40rem) {
+    .pm-feature-panel-heading:has(.pm-ai-connection-status), .pm-ai-workspace-panel > header:has(.pm-ai-connection-status) { flex-wrap:wrap; gap:var(--s2); }
+}
+
+/* One action rail for shared provider forms, using standard admin control tokens. */
+.pm-ai-connection-picker .pm-ai-connection-actions,
+.pm-ai-connection-picker .pm-ai-connection-error { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:var(--s2); }
+.pm-ai-connection-picker .pm-ai-connection-actions > .pm-admin-button,
+.pm-ai-connection-picker .pm-ai-connection-error > .pm-admin-button { min-height:var(--pm-admin-settings-action-height); padding:var(--s2) var(--s3); font:var(--pm-guide-weight-control) var(--pm-admin-settings-control-text)/var(--pm-guide-line-control) var(--font-ui); max-width:100%; white-space:normal; text-align:center; }
+.pm-ai-connection-picker .pm-ai-connection-error > p { flex:1 1 16rem; min-width:0; margin:0; overflow-wrap:anywhere; }
+@media(max-width:40rem) { .pm-ai-connection-picker .pm-ai-connection-actions > .pm-admin-button { flex:1 1 100%; } .pm-ai-connection-picker .pm-ai-connection-error > .pm-admin-button { width:100%; } }
+
+.pm-ai-route-verify { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s2); justify-content:flex-end; }
+.pm-ai-route-verify > p { flex:1 1 12rem; margin:0; overflow-wrap:anywhere; }
+.pm-ai-route-verify > .pm-admin-button, .pm-ai-connection-footer > .pm-admin-button { min-height:var(--pm-admin-settings-action-height); padding:var(--s2) var(--s3); font:var(--pm-guide-weight-control) var(--pm-admin-settings-control-text)/var(--pm-guide-line-control) var(--font-ui); white-space:normal; }
+
+/* Resume and interview use the same standard action dimensions without changing table buttons. */
+.pm-ai-workspace .pm-ai-assistant-actions .pm-admin-button,
+.pm-ai-workspace .pm-ai-route-verify .pm-admin-button { min-height:var(--pm-admin-settings-action-height); padding:var(--s2) var(--s3); font:var(--pm-guide-weight-control) var(--pm-admin-settings-control-text)/var(--pm-guide-line-control) var(--font-ui); white-space:normal; text-align:center; }

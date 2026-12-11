@@ -189,9 +189,8 @@ class ProfileController extends Controller
             $user->save();
         }
 
-        // Update profile model attributes
-        $profile = $user->profile ?? new Profile(['user_id' => $user->id]);
-        $profile->user_id = $user->id;
+        // Resolve the persisted profile rather than a stale authenticated relation.
+        $profile = $user->profile()->firstOrNew();
 
         foreach ([
             'headline',
@@ -218,6 +217,7 @@ class ProfileController extends Controller
         }
 
         $profile->save();
+        $user->setRelation('profile', $profile);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile details updated successfully.')]);
 

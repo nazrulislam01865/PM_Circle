@@ -30,6 +30,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         parent::setUp();
         $this->travelTo(Carbon::parse('2026-11-30 07:00:00', 'Asia/Dhaka'));
         Queue::fake();
+        Http::preventStrayRequests();
         config()->set('pm-ai.enabled', true);
         config()->set('pm-ai.editorial_enabled', true);
         config()->set('pm-ai.daily_challenge_api_key', 'synthetic-default-daily-key');
@@ -142,7 +143,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $output = ['title'=>'Supplier negotiation','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
             'known_facts'=>['A deadline exists','Negotiation is possible'],'topics'=>['planning','Not approved','Negotiation'],
             'difficulty'=>'Beginner','focus'=>'Other','learner_prompt'=>'Which negotiation approach would you choose?',
-            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]], 'template_issues'=>[]];
+            'rubric_criteria'=>\Tests\Support\AiResponsesFixture::rubric(), 'template_issues'=>[]];
         Http::fake(function ($http) use ($output) {
             $properties = $http['text']['format']['schema']['properties'];
             $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
@@ -163,6 +164,13 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->assertSame($brief, $retryPayload['context']['context']['editorial_brief']);
         $this->assertStringContainsString('Corrective generation', $retryPayload['instructions']);
         $this->assertContains('INVALID_TAGS', $retryPayload['context']['context']['corrective_generation']['issues']);
+        $retryAt = DB::table('ai_requests')->where('id', $retry->request_id)->value('retry_at');
+        $this->assertNotNull($retryAt);
+        $callsBeforeRetry = Http::recorded()->count();
+        app(AiExecutionService::class)->execute($retry->request_id);
+        $this->assertDatabaseHas('ai_requests', ['id' => $retry->request_id, 'status' => 'queued']);
+        Http::assertSentCount($callsBeforeRetry);
+        $this->travelTo(Carbon::parse($retryAt, 'UTC')->addSecond());
         app(AiExecutionService::class)->execute($retry->request_id);
         $this->assertDatabaseHas('ai_requests',['id'=>$retry->request_id,'status'=>'completed','error_code'=>'TOPIC_MISMATCH:GENERATION_RETRY_EXHAUSTED']);
         $this->assertDatabaseCount('ai_requests', 2);
@@ -185,8 +193,21 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         Http::assertSentCount(6);
         $this->assertDatabaseCount('scenarios', 0);
 
-        // Scheduled generation receives the same saved rules, rather than a separate prompt.
-        $slot = app(AiEditorialService::class)->queueScenarioSlot('2026-11-30');
+        // Private test drafts reserve their topic too. The same-day schedule must
+        // fail without creating a request or contacting the provider.
+        try {
+            app(AiEditorialService::class)->queueScenarioSlot('2026-11-30');
+            $this->fail('A reserved topic must not be reused within the cooldown.');
+        } catch (\App\Domain\AI\Support\AiFailure $failure) {
+            $this->assertSame('TOPIC_COOLDOWN', $failure->safeCode);
+        }
+        $this->assertDatabaseCount('ai_requests', 2);
+        $this->assertDatabaseMissing('ai_editorial_drafts', ['slot_key' => 'daily-scenario:2026-11-30']);
+        Http::assertSentCount(6);
+
+        // An eligible weekday outside the seven-day cooldown receives the same
+        // saved rules, rather than a separate prompt.
+        $slot = app(AiEditorialService::class)->queueScenarioSlot('2026-12-14');
         $scheduled = DB::table('ai_editorial_drafts')->find($slot['draft_id']);
         $payload = json_decode(Crypt::decryptString(DB::table('ai_requests')->find($scheduled->request_id)->payload_encrypted), true);
         $this->assertSame($brief, $payload['context']['context']['editorial_brief']);
@@ -259,7 +280,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $output = ['title'=>'Supplier delay','summary'=>'Consider alternative suppliers before making a decision.',
             'situation'=>'A supplier faces a delay.','known_facts'=>['A deadline exists','Negotiation is possible'],
             'topics'=>['Planning','Risk'],'difficulty'=>'Beginner','focus'=>'Procurement','learner_prompt'=>'Which approach would you choose?',
-            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]],'template_issues'=>[]];
+            'rubric_criteria'=>\Tests\Support\AiResponsesFixture::rubric(),'template_issues'=>[]];
         Http::fake(function ($http) use ($output) {
             $properties = $http['text']['format']['schema']['properties'];
             $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
@@ -276,6 +297,13 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $retry = DB::table('ai_editorial_drafts')->find($draft->id);
         $this->assertSame('queued', $retry->status);
         $this->assertSame(2, (int) $retry->generation_attempts);
+        $retryAt = DB::table('ai_requests')->where('id', $retry->request_id)->value('retry_at');
+        $this->assertNotNull($retryAt);
+        $callsBeforeRetry = Http::recorded()->count();
+        app(AiExecutionService::class)->execute($retry->request_id);
+        $this->assertDatabaseHas('ai_requests', ['id' => $retry->request_id, 'status' => 'queued']);
+        Http::assertSentCount($callsBeforeRetry);
+        $this->travelTo(Carbon::parse($retryAt, 'UTC')->addSecond());
         app(AiExecutionService::class)->execute($retry->request_id);
         $last = DB::table('ai_requests')->find($retry->request_id);
         $this->assertSame('CONTENT_REJECTED', $last->error_code);
@@ -301,7 +329,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $output = ['title'=>'Supplier delay','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
             'known_facts'=>['A deadline exists','Negotiation is possible'],'topics'=>['Planning','Risk'],
             'difficulty'=>'Beginner','focus'=>'Procurement','learner_prompt'=>'Which approach would you choose?',
-            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose a response','max_points'=>5]],'template_issues'=>[]];
+            'rubric_criteria'=>\Tests\Support\AiResponsesFixture::rubric(),'template_issues'=>[]];
         Http::fake(function ($http) use ($output) {
             $properties = $http['text']['format']['schema']['properties'];
             $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
@@ -373,6 +401,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
     }
     public function test_assessment_settings_are_saved_and_snapshotted_in_generation_brief(): void
     {
+        $this->withoutVite();
         $rubric = [
             ['key'=>'analysis','description'=>'Identify the main constraints','max_points'=>5],
             ['key'=>'decision','description'=>'Explain a justified decision','max_points'=>5],

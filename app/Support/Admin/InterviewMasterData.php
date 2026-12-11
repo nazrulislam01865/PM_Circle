@@ -14,6 +14,7 @@ final class InterviewMasterData
         'interview_type' => 'Interview question types',
         'interview_count' => 'Interview question counts',
         'interview_mode' => 'Interview answer modes',
+        'interview_difficulty' => 'Interview question difficulty',
     ];
 
     public static function category(string $group): string
@@ -21,7 +22,7 @@ final class InterviewMasterData
         return 'interview_'.$group;
     }
 
-    /** Return all six groups in one query, with stable option keys. */
+    /** Return all interview groups in one query, with stable option keys. */
     public static function options(bool $includeInactive = false): array
     {
         $query = DB::table('master_data_options')->whereIn('category', array_keys(self::GROUPS));
@@ -43,7 +44,7 @@ final class InterviewMasterData
             return false;
         }
         $group = substr($category, strlen('interview_'));
-        $limit = ['industry' => 40, 'role' => 70, 'experience' => 30, 'type' => 100, 'mode' => 12, 'count' => 3][$group];
+        $limit = ['industry' => 40, 'role' => 70, 'experience' => 30, 'type' => 100, 'mode' => 12, 'count' => 3, 'difficulty' => 12][$group];
         if (mb_strlen($value) > $limit) {
             return false;
         }

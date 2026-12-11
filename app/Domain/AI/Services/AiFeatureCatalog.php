@@ -56,7 +56,7 @@ final class AiFeatureCatalog
         if (! $feature || ! $feature->enabled || ! config('pm-ai.enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
-        if (in_array($code, [self::LESSON_ASSISTANT, self::STARTING_POINT], true) && $feature->model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
+        if (in_array($code, [self::LESSON_ASSISTANT, self::STARTING_POINT], true) && ! \App\Domain\AI\Providers\NanoCourseSafety::supportsModel((string) $feature->model)) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         if (($code !== 'trend_draft' && ! preg_match('/^(?:gpt-|o[1-9])/', $feature->model)) || ! in_array($feature->model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true)) {
             throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         }

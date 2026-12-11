@@ -5,108 +5,99 @@ namespace Tests\Feature\AI;
 use App\Domain\AI\Providers\OpenAiResponsesProvider;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\DailyChallenge\Services\DailyChallengeModerationProbe;
+use Database\Seeders\DailyChallengeAiSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\AiResponsesFixture as Fixture;
 use Tests\TestCase;
 
 final class DailyChallengeModerationProviderTest extends TestCase
 {
-    public function test_malformed_successful_moderation_payload_fails_closed(): void
-    {
-        config()->set('pm-ai.daily_challenge_api_key', 'synthetic-test-key');
-        config()->set('pm-ai.post_check_api_key', 'synthetic-omni-key');
-        config()->set('pm-ai.timeout_seconds', 8);
-        Http::fake([
-            '*/moderations' => Http::response(['results' => []], 200),
-            '*/responses' => Http::response(['status' => 'completed'], 200),
-        ]);
+    use RefreshDatabase;
 
-        try {
-            app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational challenge', [
-                '_ai_feature_code' => 'scenario_generate',
-                'context' => ['topic' => 'Project management'],
-            ], app(AiFeatureCatalog::class)->schema('scenario_generate'), 1700);
-            $this->fail('Malformed moderation result should block generation.');
-        } catch (AiFailure $error) {
-            $this->assertSame('MODERATION_UNAVAILABLE', $error->safeCode);
-        }
-        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/responses'));
-    }
-    public function test_daily_challenge_uses_daily_key_for_both_safety_checks_and_responses(): void
+    protected function setUp(): void
     {
+        parent::setUp();
         config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
         config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
         config()->set('pm-ai.api_key', 'exam-test-key');
+        config()->set('pm-ai.global_daily_budget_usd', 5);
+        config()->set('pm-ai.editorial_budget_usd', 1);
         config()->set('pm-ai.timeout_seconds', 8);
-        Http::fake([
-            '*/moderations' => Http::response(['results' => [['flagged' => false]]], 200),
-            '*/responses' => Http::response([
-                'id' => 'resp_challenge_test', 'model' => 'gpt-5-nano', 'status' => 'completed',
-                'output' => [['content' => [['type' => 'output_text',
-                    'text' => '{"title":"Project scenario"}']]]],
-                'usage' => ['input_tokens' => 70, 'output_tokens' => 30,
-                    'input_tokens_details' => ['cached_tokens' => 0]],
-            ], 200),
-        ]);
+        config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
+        config()->set('pm-ai.global_monthly_budget_usd', 100);
+        $this->seed(DailyChallengeAiSeeder::class);
+        Http::preventStrayRequests();
+    }
 
-        $result = app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational challenge', [
-            '_ai_feature_code' => 'scenario_generate',
-            'context' => ['topic' => 'Project management'],
-        ], app(AiFeatureCatalog::class)->schema('scenario_generate'), 1700);
+    private function generate(string $feature, array $context): array
+    {
+        return app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational challenge',
+            ['_ai_feature_code' => $feature, ...$context], app(AiFeatureCatalog::class)->schema($feature), 1700);
+    }
 
-        $this->assertSame('Project scenario', $result['result']['title']);
+    private function assertSafetyAndGeneration(string $generationField): void
+    {
         Http::assertSentCount(3);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses')
-            && $request->hasHeader('Authorization', 'Bearer daily-responses-test-key')
-            && $request['model'] === 'gpt-5-nano');
-        $moderations = collect(Http::recorded())->filter(fn ($pair) =>
-            str_ends_with($pair[0]->url(), '/moderations'));
-        $this->assertCount(2, $moderations);
-        foreach ($moderations as $pair) {
-            $this->assertTrue($pair[0]->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
-            $this->assertSame('omni-moderation-latest', $pair[0]['model']);
+        $calls = Http::recorded();
+        foreach ($calls as [$request]) {
+            $this->assertTrue(str_ends_with($request->url(), '/responses'));
+            $this->assertTrue($request->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
+            $this->assertSame('gpt-5-nano', $request['model']);
         }
+        $this->assertArrayHasKey('allowed', $calls[0][0]['text']['format']['schema']['properties']);
+        $this->assertArrayHasKey($generationField, $calls[1][0]['text']['format']['schema']['properties']);
+        $this->assertArrayHasKey('allowed', $calls[2][0]['text']['format']['schema']['properties']);
+    }
+
+    public function test_malformed_successful_safety_payload_fails_closed(): void
+    {
+        Http::fake(['*/responses' => Http::sequence()->push(Fixture::completed(['allowed' => 'true']))]);
+        try {
+            $this->generate('scenario_generate', ['context' => ['topic' => 'Project management']]);
+            $this->fail('Malformed safety result should block generation.');
+        } catch (AiFailure $error) {
+            $this->assertSame('MODERATION_UNAVAILABLE', $error->safeCode);
+            $this->assertSame('input', $error->details['stage']);
+        }
+        Http::assertSentCount(1);
+    }
+
+    public function test_daily_challenge_uses_daily_key_for_both_safety_checks_and_responses(): void
+    {
+        Http::fake(['*/responses' => Http::sequence()
+            ->push(Fixture::completed(['allowed' => true]))
+            ->push(Fixture::completed(Fixture::challenge()))
+            ->push(Fixture::completed(['allowed' => true]))]);
+        $result = $this->generate('scenario_generate', ['context' => ['topic' => 'Project management']]);
+        $this->assertSame('Project scenario', $result['result']['title']);
+        $this->assertSafetyAndGeneration('title');
+        $this->assertSame(210, $result['input_tokens']);
     }
 
     public function test_daily_challenge_member_review_uses_daily_key_for_safety(): void
     {
-        config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
-        config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
-        Http::fake([
-            '*/moderations' => Http::response(['results' => [['flagged' => false]]], 200),
-            '*/responses' => Http::response([
-                'id' => 'resp_review_test', 'model' => 'gpt-5-nano', 'status' => 'completed',
-                'output' => [['content' => [['type' => 'output_text',
-                    'text' => '{"score":8}']]]],
-                'usage' => ['input_tokens' => 80, 'output_tokens' => 25,
-                    'input_tokens_details' => ['cached_tokens' => 0]],
-            ], 200),
-        ]);
-
-        $result = app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational evaluation', [
-            '_ai_feature_code' => 'daily_challenge_review',
-            'context' => ['answer' => 'Discuss delivery risks before accepting a change'],
-        ], app(AiFeatureCatalog::class)->schema('daily_challenge_review'), 1000);
-
-        $this->assertSame(8, $result['result']['score']);
-        Http::assertSentCount(3);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses')
-            && $request->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
-        $this->assertCount(2, collect(Http::recorded())->filter(fn ($pair) =>
-            str_ends_with($pair[0]->url(), '/moderations')
-            && $pair[0]->hasHeader('Authorization', 'Bearer daily-responses-test-key')));
+        $rubric = Fixture::rubric();
+        $review = ['criteria' => array_map(fn ($row) => ['key' => $row['key'], 'points' => $row['max_points'], 'evidence' => 'The answer addresses the criterion.'], $rubric),
+            'strengths' => ['Clear response'], 'gaps' => [], 'next_actions' => ['Compare options'], 'disclaimer' => 'Educational feedback'];
+        Http::fake(['*/responses' => Http::sequence()
+            ->push(Fixture::completed(['allowed' => true]))
+            ->push(Fixture::completed($review))
+            ->push(Fixture::completed(['allowed' => true]))]);
+        $result = $this->generate('daily_challenge_review', ['context' => ['answer' => 'Assess risks and communicate before choosing a response.'],
+            'rubric' => ['criteria' => $rubric, 'max_score' => 10]]);
+        $this->assertSame($review, $result['result']);
+        $this->assertSafetyAndGeneration('criteria');
     }
 
     public function test_daily_challenge_fails_closed_without_daily_key(): void
     {
         config()->set('pm-ai.daily_challenge_api_key', null);
-        config()->set('pm-ai.post_check_api_key', 'retired-key-must-not-be-used');
         Http::fake();
-
         try {
-            app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational challenge', [
-                '_ai_feature_code' => 'daily_challenge_review', 'context' => ['answer' => 'Safe'],
-            ], app(AiFeatureCatalog::class)->schema('daily_challenge_review'), 1000);
-            $this->fail('A missing Daily Challenge key must block review before sending data.');
+            $this->generate('daily_challenge_review', ['context' => ['answer' => 'Safe']]);
+            $this->fail('Missing key must block review before sending data.');
         } catch (AiFailure $error) {
             $this->assertSame('PROVIDER_NOT_CONFIGURED', $error->safeCode);
         }
@@ -115,38 +106,41 @@ final class DailyChallengeModerationProviderTest extends TestCase
 
     public function test_daily_challenge_probe_uses_daily_key(): void
     {
-        config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
-        config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
-        Http::fake(['*/moderations' => Http::response([
-            'results' => [['flagged' => false]],
-        ], 200, ['x-request-id' => 'req_syntheticprobe01'])]);
-
-        $result = app(\App\Domain\DailyChallenge\Services\DailyChallengeModerationProbe::class)->check();
-        $this->assertTrue($result['ok']);
+        Http::fake(['*/responses' => Http::response(Fixture::completed(['allowed' => true]), 200)]);
+        $result = app(DailyChallengeModerationProbe::class)->check();
+        $this->assertTrue($result['ok'], $result['code']);
         $this->assertSame(200, $result['http_status']);
         Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations')
-            && $request->hasHeader('Authorization', 'Bearer daily-responses-test-key'));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses')
+            && $request->hasHeader('Authorization', 'Bearer daily-responses-test-key')
+            && isset($request['text']['format']['schema']['properties']['allowed']));
     }
 
-    public function test_daily_challenge_rejects_omni_denial_without_calling_responses(): void
+    public function test_daily_challenge_rejects_responses_permission_denial_before_generation(): void
     {
-        config()->set('pm-ai.daily_challenge_api_key', 'daily-responses-test-key');
-        config()->set('pm-ai.post_check_api_key', 'post-omni-test-key');
-        Http::fake([
-            '*/moderations' => Http::response(['error' => ['message' => 'Forbidden']], 403),
-            '*/responses' => Http::response(['status' => 'completed'], 200),
-        ]);
-
+        Http::fake(['*/responses' => Http::sequence()->push(['error' => ['code' => 'missing_scope']], 403)]);
         try {
-            app(OpenAiResponsesProvider::class)->generate('gpt-5-nano', 'Educational challenge', [
-                '_ai_feature_code' => 'scenario_generate', 'context' => ['topic' => 'Project management'],
-            ], app(AiFeatureCatalog::class)->schema('scenario_generate'), 1700);
-            $this->fail('A denied Omni moderation must block generation.');
+            $this->generate('scenario_generate', ['context' => ['topic' => 'Project management']]);
+            $this->fail('Denied safety request must block generation.');
         } catch (AiFailure $error) {
-            $this->assertSame('MODERATION_PERMISSION_DENIED', $error->safeCode);
+            $this->assertSame('PROVIDER_PERMISSION_DENIED', $error->safeCode);
+            $this->assertSame('input', $error->details['stage']);
         }
-        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/responses'));
+        Http::assertSentCount(1);
     }
 
+    public function test_malformed_challenge_skips_output_safety_without_losing_usage(): void
+    {
+        Http::fake(['*/responses' => Http::sequence()->push(Fixture::completed(['allowed' => true]))
+            ->push(Fixture::completed(['title' => 'Missing required fields']))]);
+        try {
+            $this->generate('scenario_generate', ['context' => ['topic' => 'Project management']]);
+            $this->fail('Incomplete challenge must not be returned.');
+        } catch (AiFailure $error) {
+            $this->assertSame('INVALID_AI_RESPONSE', $error->safeCode);
+            $this->assertSame('validation', $error->details['stage']);
+            $this->assertSame(140, $error->usage['input_tokens']);
+        }
+        Http::assertSentCount(2);
+    }
 }

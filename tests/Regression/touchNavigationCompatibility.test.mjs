@@ -30,8 +30,8 @@ test('touch and compact primary navigation uses real GET anchors while desktop k
         const source = read(`resources/js/components/${path}.tsx`);
         assert.match(source, /const Link = usePrimaryNavigationLink\(\)/);
     }
-    assert.match(read('resources/js/components/dashboard/DashboardHeader.tsx'), /<InertiaLink href="\/logout" method="post" as="button"/);
-    assert.match(read('resources/js/components/dashboard/DashboardSidebar.tsx'), /href=\{item.href\} onClick=\{closeOnVisit\}/);
+    assert.match(read('resources/js/components/dashboard/DashboardHeader.tsx'), /<InertiaLink href=\{applicationUrl\("\/logout"\)\} method="post" as="button"/);
+    assert.match(read('resources/js/components/dashboard/DashboardSidebar.tsx'), /href=\{applicationUrl\(item.href\)\} onClick=\{closeOnVisit\}/);
     assert.match(read('resources/js/components/home/v2/HomeHeader.tsx'), /const closeOnVisit = Link === 'a' \? undefined : close/);
     assert.match(read('resources/js/components/dashboard/MemberHomeHeader.tsx'), /min-width: 1401px\) and \(hover: hover\) and \(pointer: fine\)/);
 });

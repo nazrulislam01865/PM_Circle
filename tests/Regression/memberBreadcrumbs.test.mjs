@@ -53,7 +53,7 @@ test('deep course, exam, interview and community pages preserve their parent rou
     assert.equal(labels('/learning/student-beginner/modules/1/activities/2',{path:{level:'Beginner'},activity:{title:'Activity'}}).at(-1),'Activity');
 });
 
-test('aliases, query strings, fallback and non-navigable groups are safe', () => {
+test('aliases, query strings, fallback and group destinations are safe', () => {
     assert.deepEqual(memberBreadcrumbs('/learning?tab=courses&page=2'),memberBreadcrumbs('/dashboard/learning?tab=courses'));
     assert.deepEqual(memberBreadcrumbs('/exams/pmp?tab=ai'),memberBreadcrumbs('/exams/pmp/'));
     assert.equal(memberBreadcrumbs('/exams/pmp').find(item => item.label === 'Exam Simulator').href, '/simulators');
@@ -72,7 +72,7 @@ test('one member layout owns the accessible trail and suppresses only replaced m
     assert.match(publicLayout, /<MemberDashboardLayout dashboard=\{memberShell\} breadcrumbFallback=\{banner\}/);
     assert.match(view, /<nav className="pm-member-breadcrumb" aria-label="Breadcrumb">/);
     assert.match(view, /aria-current=\{last \? 'page' : undefined\}/);
-    assert.match(view, /<Link href=\{item.href\}>/);
+    assert.match(view, /<Link href=\{applicationUrl\(item.href\)\}>/);
     assert.match(css, /font-size: var\(--pm-guide-text-meta\)/);
     assert.match(css, /font-family: var\(--pm-guide-font\)/);
     assert.match(css, /flex-wrap: wrap/);
@@ -93,5 +93,22 @@ test('exam simulator parent links to the registered catalog across exam pages', 
         assert.equal(items.at(-1).href, undefined, url);
     }
     assert.equal(memberBreadcrumbs('/simulators').at(-1).href, undefined);
-    assert.match(read('routes/web.php'), /Route::inertia\('\/simulators', 'exam\/Browse'\)/);
+    assert.match(read('routes/application.php'), /Route::inertia\('\/simulators', 'exam\/Browse'\)/);
+});
+
+
+test('career, community and account parents use existing destinations without changing the current page', () => {
+    for (const url of ['/interview-preparation', '/interview-preparation/sessions/3', '/interview-preparation/results', '/interview-preparation/results/3', '/settings/profile?tab=assistant', '/pm-trends/example', '/dashboard/features/achievements']) {
+        const items = memberBreadcrumbs(url);
+        assert.equal(items.find(item => item.label === 'Profile & career')?.href, '/settings/profile', url);
+        assert.equal(items.at(-1).href, undefined, url);
+    }
+    const results = memberBreadcrumbs('/interview-preparation/results/3');
+    assert.deepEqual(results.map(item => item.href), ['/dashboard', '/settings/profile', '/interview-preparation', '/interview-preparation/results', undefined]);
+    assert.equal(memberBreadcrumbs('/members/5').find(item => item.label === 'Community')?.href, '/community');
+    assert.equal(memberBreadcrumbs('/settings/security').find(item => item.label === 'Account')?.href, '/settings/account');
+    assert.match(read('resources/js/components/dashboard/MemberBreadcrumb.tsx'), /item.href && available\(item.href\)/);
+    assert.match(read('routes/settings.php'), /Route::get\('settings\/profile'/);
+    assert.match(read('routes/settings.php'), /Route::get\('settings\/account'/);
+    assert.match(read('routes/application.php'), /Route::get\('\/community'/);
 });

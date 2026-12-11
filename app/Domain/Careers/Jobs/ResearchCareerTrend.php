@@ -3,6 +3,7 @@
 namespace App\Domain\Careers\Jobs;
 
 use App\Domain\AI\Services\AiEditorialService;
+use App\Domain\AI\Services\AiExecutionRetry;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\CareerTrendResearch;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,7 +26,7 @@ final class ResearchCareerTrend implements ShouldQueue
         $row = DB::transaction(function () {
             $row = DB::table('ai_editorial_drafts')->where('id',$this->draftId)->where('feature','trend_draft')->lockForUpdate()->first();
             if (! $row || $row->status !== 'research_queued' || $row->request_id || Carbon::parse($row->trend_research_due_at)->isFuture()) return null;
-            DB::table('ai_editorial_drafts')->where('id',$row->id)->update(['status'=>'researching','trend_research_attempts'=>$row->trend_research_attempts+1,'trend_research_error'=>null,'trend_research_diagnostics'=>null,'updated_at'=>now()]);
+            DB::table('ai_editorial_drafts')->where('id',$row->id)->update(['status'=>'researching','trend_research_attempts'=>$row->trend_research_attempts+1,'trend_research_error'=>null,'updated_at'=>now()]);
             return $row;
         },3);
         if (! $row) return;
@@ -34,7 +35,7 @@ final class ResearchCareerTrend implements ShouldQueue
             if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
             $input = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
             $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($input['settings']);
-            $sources = $research->discover($settings, $input['brief'], $row->id, (int) $row->generation_attempts > 0 || $row->trend_research_error === 'TREND_RESEARCH_ENRICHING');
+            $sources = $research->discover($settings, $input['brief'], $row->id, $row->trend_research_error === 'TREND_RESEARCH_ENRICHING');
             if (count($sources) < (int)$settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES',422);
             // Sufficient eligible evidence proceeds to writing; do not buy an optional extra search.
             // Source IDs and admission are committed atomically. No request exists before this point.
@@ -56,14 +57,17 @@ final class ResearchCareerTrend implements ShouldQueue
     {
         $currentPolicy = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
         $retry = ($settings['research_retry'] ?? false) && ($currentPolicy['research_retry'] ?? false) && $attempt < min(3,(int)($settings['research_attempts'] ?? 1),(int)$currentPolicy['research_attempts'])
-            && in_array($code,['INSUFFICIENT_SOURCES','TREND_SEARCH_UNAVAILABLE','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_SCHEMA_UNSUPPORTED'],true);
-        $due = now()->addSeconds($code === 'TREND_SEARCH_RATE_LIMITED' ? 60 : 10 * $attempt);
+            && in_array($code,['INSUFFICIENT_SOURCES','TREND_SEARCH_RATE_LIMITED','TREND_SEARCH_UNAVAILABLE','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_SCHEMA_UNSUPPORTED'],true);
+        // Provider retry headers take priority; evidence/format corrections retain the existing short delay.
+        $transient = in_array($code, ['TREND_SEARCH_RATE_LIMITED', 'TREND_SEARCH_UNAVAILABLE'], true);
+        $delay = $transient ? AiExecutionRetry::delay($attempt, (int) ($diagnostics['retry_after_seconds'] ?? 0), random_int(0, 10)) : 10 * $attempt;
+        $due = now()->addSeconds($delay);
         $updated = DB::table('ai_editorial_drafts')->where('id',$this->draftId)->where('status','researching')->whereNull('request_id')->update([
             ...($diagnostics ? ['trend_research_diagnostics'=>json_encode($diagnostics, JSON_THROW_ON_ERROR)] : []),
             'status'=>$retry?'research_queued':(DB::table('ai_editorial_drafts')->where('id',$this->draftId)->whereNotNull('payload_encrypted')->exists()?'pending_review':($code === 'INSUFFICIENT_SOURCES' ? 'cancelled' : 'failed')),'trend_research_error'=>!$retry && $code === 'INSUFFICIENT_SOURCES' ? 'TREND_NO_PUBLISH' : $code,'trend_research_due_at'=>$retry?$due:null,'updated_at'=>now(),
         ]);
         // The same draft continues automatically. Scheduler remains a recovery path.
-        if ($retry && $updated) self::dispatch($this->draftId)->onQueue(config('pm-ai.editorial_queue'))->delay($due);
+        if ($retry && $updated && config('queue.default') !== 'sync') self::dispatch($this->draftId)->onQueue(config('pm-ai.editorial_queue'))->delay($due);
     }
 
     public function failed(Throwable $e): void

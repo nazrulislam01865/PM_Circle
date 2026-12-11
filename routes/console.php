@@ -16,7 +16,8 @@ if (config('jobspy.enabled')) {
 // Durable request rows are also the transactional outbox; a missed dispatch is recovered safely.
 Artisan::command('ai:recover', function (): void {
     $pending = \Illuminate\Support\Facades\DB::table('ai_requests')
-        ->where('status', 'queued')->where('lease_until', '<', now())
+        ->where('status', 'queued')->where('lease_until', '<=', now())
+        ->where(fn ($query) => $query->whereNull('retry_at')->orWhere('retry_at', '<=', now()))
         ->orderBy('id')->limit(100)->get(['id', 'feature_code', 'dispatch_count']);
     foreach ($pending as $row) {
         if ($row->dispatch_count >= 5) {
@@ -26,14 +27,14 @@ Artisan::command('ai:recover', function (): void {
         }
         $claimed = \Illuminate\Support\Facades\DB::table('ai_requests')
             ->where('id', $row->id)->where('status', 'queued')
-            ->where('lease_until', '<', now())->update([
+            ->where('lease_until', '<=', now())
+            ->where(fn ($query) => $query->whereNull('retry_at')->orWhere('retry_at', '<=', now()))->update([
                 'lease_until' => now()->addSeconds(config('pm-ai.lease_seconds')),
                 'dispatch_count' => $row->dispatch_count + 1, 'updated_at' => now(),
             ]);
         if ($claimed) {
-            \App\Domain\AI\Jobs\ExecuteAiRequest::dispatch($row->id, match ($row->feature_code) { 'scenario_generate' => 80, 'daily_challenge_review' => \App\Domain\AI\Jobs\ExecuteAiRequest::DAILY_REVIEW_TIMEOUT, default => 65 })
-                ->onQueue(in_array($row->feature_code, ['scenario_generate', 'trend_draft'], true)
-                    ? config('pm-ai.editorial_queue') : config('pm-ai.queue'));
+            \App\Domain\AI\Jobs\ExecuteAiRequest::dispatch($row->id, \App\Domain\AI\Jobs\ExecuteAiRequest::timeoutFor($row->feature_code))
+                ->onQueue(\App\Domain\AI\Jobs\ExecuteAiRequest::queueFor($row->feature_code));
         }
     }
     // A running request that outlived its lease is ambiguous, NOT assumed refundable.

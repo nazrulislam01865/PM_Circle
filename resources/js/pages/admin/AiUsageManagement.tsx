@@ -1,9 +1,11 @@
 import { applicationUrl } from '@/lib/application-url';
 import { aiFailureMessage, aiStatusMessage } from '@/lib/ai-failure-message';
-import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
+import { RegistryTable, WorkspacePagination, WorkspaceTabs, type Page } from '@/components/admin/ai/WorkspaceNavigation';
+import { Table, Status } from '@/components/admin/ai/WorkspaceShared';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Coins, Gauge, Plus, RefreshCw, Search, ShieldCheck, UsersRound } from 'lucide-react';
+import { AiProviderUsageOverview, type ProviderUsage } from '@/components/admin/ai/AiProviderUsageOverview';
 import { AiFeatureLimitEditor, type FeatureLimit } from '@/components/admin/ai/AiFeatureLimitEditor';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { AiFeatureSelect, AiMonthlyCreditEditor, AiPlanPolicyEditor, type AiPolicy, type AiAllowance, type AiHardLimits, type FeatureScope, type PlanCode } from '@/components/admin/ai/AiAllocationEditors';
@@ -32,10 +34,12 @@ type MemberDetail = {
 };
 type Props = {
     capabilities: Permission;
-    configuration: { enabled: boolean; shared_assistant_allowance?: boolean; hard_limits: AiHardLimits; subscription_grants_enabled: boolean; complimentary_grants_enabled: boolean; purchases_enabled: boolean };
-    totals: { total_requests: number; input_tokens: number; output_tokens: number; member_credits: number; cost_usd: number | string };
+    configuration: { enabled: boolean; shared_assistant_allowance?: boolean; execution: { reference_cache: boolean; max_additional_attempts: number; initial_retry_seconds: number; provider_concurrency: number }; hard_limits: AiHardLimits; subscription_grants_enabled: boolean; complimentary_grants_enabled: boolean; purchases_enabled: boolean };
+    totals: { total_requests: number; execution_retries: number; unknown_requests: number | null; input_tokens: number; output_tokens: number; member_credits: number; cost_usd: number | string };
+    providerUsage: ProviderUsage;
     featureLimits: FeatureLimit[];
-    byFeature: FeatureUsage[]; policies: Policy[]; overrides: Override[]; allowances: Allowance[]; audit: Audit[];
+    initialFeature?: string | null;
+    byFeature: FeatureUsage[]; policies: Policy[]; overrides: Override[]; allowances: Allowance[]; audit: Page<Audit> | null; initialTab?: Tab | null; initialReport?: string;
 };
 type Tab = 'overview' | 'plans' | 'members' | 'reports';
 type ApiError = { message?: string; errors?: Record<string, string[]>; code?: string };
@@ -77,8 +81,9 @@ function UsageMeter({ title, used, pending, limit }: { title: string; used: numb
     </div>;
 }
 
-export default function AiUsageManagement({ capabilities, configuration, totals, byFeature, policies, overrides, allowances, audit, featureLimits = [] }: Props) {
-    const [tab, setTab] = useState<Tab>(capabilities.credits || capabilities.quotas ? 'plans' : 'overview');
+export default function AiUsageManagement({ capabilities, configuration, totals, providerUsage, byFeature, policies, overrides, allowances, audit, featureLimits = [], initialFeature, initialTab, initialReport = 'usage' }: Props) {
+    const [tab, setTab] = useState<Tab>(initialFeature ? 'plans' : initialTab ?? (capabilities.credits || capabilities.quotas ? 'plans' : 'overview'));
+    const reportView = initialReport;
     const [busy, setBusy] = useState<string | null>(null);
     const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
     const [search, setSearch] = useState('');
@@ -91,7 +96,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
     const [resolution, setResolution] = useState({ uuid: '', reason: '', confirmed: false });
     const [revokeReasons, setRevokeReasons] = useState<Record<number, string>>({});
 
-    const refresh = () => router.reload({ only: ['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit', 'featureLimits'] });
+    const refresh = () => router.reload({ only: ['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit', 'featureLimits', 'providerUsage'] });
     async function act<T>(key: string, action: () => Promise<T>, success: string, after?: () => Promise<void> | void) {
         if (busy) return;
         setBusy(key);
@@ -152,14 +157,13 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
         {notice && <div role={notice.kind === 'error' ? 'alert' : 'status'} className={`pm-admin-notice pm-admin-notice-${notice.kind}`}>
             {notice.kind === 'success' ? <CheckCircle2 size={17}/> : <AlertTriangle size={17}/>} {notice.text}
         </div>}
-        <nav className="pm-ai-admin-tabs" aria-label="AI management sections">
-            {([['overview', 'Overview'], ['plans', 'Plan credits & limits'], ['members', 'Member usage & overrides'], ['reports', 'Reports & audit']] as [Tab, string][]).map(([key, text]) =>
-                <button type="button" key={key} onClick={() => setTab(key)} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{text}</AdminTabLabel></button>)}
-        </nav>
+        <WorkspaceTabs label="AI usage management sections" active={tab} onChange={key=>setTab(key as Tab)} tabs={[
+            {key:'overview',label:'Overview'}, {key:'plans',label:'Plan credits & limits'}, {key:'members',label:'Member usage & overrides'}, {key:'reports',label:'Reports & audit'}
+        ]}/>
         {tab === 'overview' && <>
             <div className="pm-admin-stats">
                 {[
-                    { label: 'Requests · last 30 days', value: fmt(totals.total_requests), Icon: Activity },
+                    { label: 'Logical operations · last 30 days', value: fmt(totals.total_requests), Icon: Activity },
                     { label: 'Provider tokens · last 30 days', value: fmt(Number(totals.input_tokens) + Number(totals.output_tokens)), Icon: Gauge },
                     { label: 'Member credits used', value: fmt(totals.member_credits), Icon: Coins },
                     { label: 'Estimated provider cost (USD)', value: `$${Number(totals.cost_usd).toFixed(4)}`, Icon: Clock3 },
@@ -167,6 +171,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                     <div className="pm-admin-stat-head">{label}<Icon size={19} aria-hidden="true"/></div><strong className="pm-admin-stat-number">{value}</strong>
                 </article>)}
             </div>
+            <AiProviderUsageOverview usage={providerUsage} retries={Number(totals.execution_retries)} unknownRequests={Number(totals.unknown_requests ?? 0)}/>
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Current usage policies</h2><p>Effective versions are enforced server-side. Changes create audited versions; historical usage is preserved.</p></div>
                 <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Plan</th><th>Feature</th><th>Daily / cycle</th><th>Per chat</th><th>Concurrent</th><th>Tokens / cycle</th><th>Next change</th></tr></thead>
                     <tbody>{latestPolicies.map(item => <tr key={`${item.plan}-${item.scope}`}>
@@ -179,27 +184,32 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             </section>
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Operating safeguards</h2><p>Limits below are system-wide ceilings, even if an administrator allocates more.</p></div>
                 <div className="pm-ai-admin-ceilings">{Object.entries(configuration.hard_limits).map(([key, value]) => <div key={key}><span>{key.replaceAll('_', ' ')}</span><strong>{fmt(value)}</strong></div>)}</div>
+                <h3>Central execution policy</h3>
+                <div className="pm-ai-admin-ceilings">{[
+                    ['Reference caching', configuration.execution.reference_cache ? 'Enabled' : 'Direct reads'],
+                    ['Automatic retry', `${configuration.execution.max_additional_attempts} additional attempts at most`],
+                    ['Initial local backoff', `${configuration.execution.initial_retry_seconds}s + jitter`],
+                    ['Provider concurrency', fmt(configuration.execution.provider_concurrency)],
+                    ['Shared assistant wallet', configuration.shared_assistant_allowance ? 'Enabled' : 'Legacy policy'],
+                    ['Cooldown and deduplication', 'Always enforced'],
+                ].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+                <p className="pm-admin-hint">Retry limits shown apply to centralized request execution, not editorial correction stages. Provider retry delays take precedence.</p>
                 <p className="pm-admin-hint">An OpenAI API project spending limit is separate from PMwaypoint member tokens, replies, and credits. No API key or private chat content is displayed here.</p>
             </section>
         </>}
         {tab === 'plans' && <>
             <section className="pm-admin-panel pm-ai-admin-section">
                 <div className="pm-ai-admin-section-heading"><h2>Membership AI allocations</h2><p>Set monthly credits for each plan. In shared assistant mode, paid PMP and Course AI use this wallet; hard safety ceilings, concurrency and explicit member overrides still apply.</p></div>
-                <div className="pm-ai-admin-ceilings">
-                    <div><span>Paid monthly grants</span><strong>{'Configured per plan'}</strong></div>
-                    <div><span>Complimentary monthly grants</span><strong>{'Configured per plan'}</strong></div>
-                    <div><span>Credit purchases</span><strong>{configuration.purchases_enabled ? 'Enabled' : 'Disabled by server'}</strong></div>
-                </div>
-                <p className="pm-admin-hint">Paid grants use the subscription cycle; An active increase tops up the current eligible cycle by the difference. Decreases apply to future allocations; existing credits are not removed. Eligible members receive credits on their next AI request or scheduled allocation.</p>
+                <p className="pm-admin-hint">Increases top up eligible cycles; decreases affect future allocations only. Existing credits are not removed. Credit purchases: {configuration.purchases_enabled ? 'enabled' : 'disabled by server'}.</p>
                 {!capabilities.credits && <p className="pm-admin-hint">Credit-management permission is required to change monthly credits or grant extra credits.</p>}
             </section>
             <div className="pm-ai-admin-plan-grid" aria-label="Separate Plus and Pro AI allocations">
                 {latestAllowances.map(({ plan, record, upcoming }) => <section key={plan} className="pm-admin-panel pm-ai-admin-section pm-ai-admin-membership-card">
                     <div className="pm-ai-admin-plan-header"><div><h2 className="pm-ai-admin-plan-name">{plan.toUpperCase()} plan</h2><p>Monthly member allocation</p></div><strong className="pm-ai-admin-credit-total">{record ? fmt(record.monthly_credits) : '—'} <small>credits / month</small></strong></div>
-                    {capabilities.credits ? <AiMonthlyCreditEditor plan={plan} complimentaryDefault={configuration.complimentary_grants_enabled} record={record} upcoming={upcoming} busy={busy !== null}
-                        onSave={(code, data) => act(`credits-${code}`, () => api('/admin/ai/allowances', { method: 'POST', data }), `${code.toUpperCase()} monthly allowance saved.`)}/>
+                    {capabilities.credits ? <details className="pm-ai-admin-free-section pm-ai-plan-edit" open={!record}><summary>Edit monthly credits</summary><AiMonthlyCreditEditor plan={plan} complimentaryDefault={configuration.complimentary_grants_enabled} record={record} upcoming={upcoming} busy={busy !== null}
+                        onSave={(code, data) => act(`credits-${code}`, () => api('/admin/ai/allowances', { method: 'POST', data }), `${code.toUpperCase()} monthly allowance saved.`)}/></details>
                         : <p className="pm-admin-hint">Monthly credit allocation is read-only or not visible with your permissions.</p>}
-                    <div className="pm-ai-admin-section-heading"><h2>Current reply limits</h2><p>{configuration.shared_assistant_allowance ? 'Stored policies: positive paid-plan reply and PMP token limits use server safety ceilings instead. Zero disables the corresponding limit; concurrency and explicit member overrides still apply.' : 'Legacy mode: stored reply and PMP token policies apply, subject to server safety ceilings.'}</p></div>
+                    <div className="pm-ai-admin-section-heading"><h2>Stored reply limits</h2><p>{configuration.shared_assistant_allowance ? 'Shared wallet mode: safety ceilings and explicit overrides apply.' : 'Legacy mode: stored limits apply within safety ceilings.'}</p></div>
                     <div className="pm-ai-admin-table-wrap pm-ai-admin-plan-summary"><table><thead><tr><th>Feature</th><th>Daily</th><th>Cycle</th><th>At once</th></tr></thead>
                         <tbody>{latestPolicies.filter(item => item.plan === plan).map(({ scope, active }) => <tr key={scope}><td>{scope === 'feature:pmp' ? 'PMP tutor' : 'Course / Ask AI'}</td>
                             <td>{active ? fmt(Math.min(active.max_daily, configuration.hard_limits.daily)) : '—'}</td><td>{active ? fmt(Math.min(active.max_cycle, configuration.hard_limits.cycle)) : '—'}</td><td>{active ? fmt(Math.min(active.max_concurrent, configuration.hard_limits.concurrent)) : '—'}</td></tr>)}</tbody></table></div>
@@ -214,7 +224,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                 <AiPlanPolicyEditor plan="free" policies={policies} limits={configuration.hard_limits} busy={busy !== null}
                     onSave={(code: PlanCode, data: Record<string, unknown>) => act(`policy-${code}`, () => api('/admin/ai/chat-limits/policies', { method: 'POST', data }), 'Free plan reply limits saved.')}/>
             </details>}
-            {capabilities.quotas && <AiFeatureLimitEditor rows={featureLimits} busy={busy !== null} onSave={(code, data) => act(`feature-limits-${code}`, () => api(`/admin/ai/usage-management/feature-limits/${code}`, { method: 'PUT', data }), 'AI usage limits saved.')}/>}
+            {capabilities.quotas && <AiFeatureLimitEditor key={initialFeature ?? "all"} initialFeature={initialFeature} rows={featureLimits} busy={busy !== null} onSave={(code, data) => act(`feature-limits-${code}`, () => api(`/admin/ai/usage-management/feature-limits/${code}`, { method: 'PUT', data }), 'AI usage limits saved.')}/>}
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Related AI controls</h2><p>Manage refill packages and global provider spending limits.</p></div>
                 <div className="pm-ai-admin-related"><Link className="pm-admin-button" href={applicationUrl("/admin/ai/refill-packages")}>Refill packages</Link><Link className="pm-admin-button" href={applicationUrl("/admin/ai/workspace/budget")}>Provider budgets</Link></div>
             </section>
@@ -309,21 +319,17 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             </>}
         </>}
         {tab === 'reports' && <>
-            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Credit and quota consistency</h2><p>Run a read-only check of wallet, credit ledger and reply counters. No balances or requests are modified.</p></div>
+            <WorkspaceTabs label="Report sections" active={reportView} tabs={[{key:'usage',label:'Feature usage',icon:'activity',href:'/admin/ai/usage-management?tab=reports&report=usage'},{key:'audit',label:'Audit history',icon:'history',href:'/admin/ai/usage-management?tab=reports&report=audit'},{key:'consistency',label:'Consistency check',icon:'security',href:'/admin/ai/usage-management?tab=reports&report=consistency'}]}/>
+            {reportView === 'consistency' && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Credit and quota consistency</h2><p>Run a read-only check of wallet, credit ledger and reply counters. No balances or requests are modified.</p></div>
                 <div className="pm-ai-admin-related"><button type="button" className="pm-admin-button" disabled={busy !== null} onClick={() => void act('reconcile', async () => setReconciliation(await api<Reconciliation>('/admin/ai/credits/reconciliation')), 'Consistency check completed.')}>{busy === 'reconcile' ? 'Checking…' : 'Check consistency'}</button></div>
                 {reconciliation && <><div className="pm-ai-admin-ceilings">{([['Wallet mismatches', reconciliation.wallet_mismatches], ['Ledger mismatches', reconciliation.ledger_mismatches], ['Quota counter mismatches', reconciliation.chat_bucket_mismatches]] as const).map(([label, rows]) => <div key={label}><span>{label}</span><strong>{rows.length}{rows.length === 100 ? '+' : ''}</strong>{rows.length > 0 && <small className="pm-admin-hint">Member IDs: {Array.from(new Set(rows.map(row => row.user_id))).join(', ')}</small>}</div>)}</div><p className="pm-admin-hint">Mismatches require reconciliation; do not reset wallets or quota counters.</p></>}
-            </section>
-            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Feature usage · last 30 days</h2><p>Aggregated provider usage and costs. No member message content is included.</p></div>
-                <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Feature</th><th>Status</th><th>Requests</th><th>Tokens</th><th>Provider cost (USD)</th></tr></thead><tbody>
-                    {byFeature.map(row => <tr key={`${row.feature_code}:${row.status}`}><td>{row.feature_code}</td><td>{row.status}</td><td>{fmt(row.total)}</td><td>{fmt(row.tokens)}</td><td>${Number(row.cost_usd).toFixed(5)}</td></tr>)}
-                    {byFeature.length === 0 && <tr><td colSpan={5}>No AI requests in the last 30 days.</td></tr>}
-                </tbody></table></div></section>
-            <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Recent administrator audit events</h2><p>Read-only change history. Stored hashes protect before/after snapshots; request payloads are never displayed.</p></div>
-                <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Reason</th></tr></thead><tbody>
-                    {audit.map(row => <tr key={row.id}><td>{dateLabel(row.created_at)}</td><td>{row.actor_name ?? 'System / deleted user'}</td><td>{row.action}</td><td>{row.reason}</td></tr>)}
-                    {audit.length === 0 && <tr><td colSpan={4}>No recorded changes.</td></tr>}
-                </tbody></table></div>
-            </section>
+            </section>}
+            {reportView === 'usage' && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Feature usage · last 30 days</h2><p>Aggregated provider usage and costs. No member message content is included.</p></div>
+                <RegistryTable columns={['Feature','Status','Requests','Tokens','Provider cost (USD)']} rows={byFeature.map(row=>[row.feature_code.replaceAll('_',' '),<Status value={row.status}/>,fmt(row.total),fmt(row.tokens),`$${Number(row.cost_usd).toFixed(5)}`])}/></section>}
+            {reportView === 'audit' && audit && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Administrator audit history</h2><p>Read-only change history. Request payloads are never displayed.</p></div>
+                <Table className="pm-ai-log-table pm-ai-log-table--usage-audit" columns={['Time','Actor','Action','Reason']} rows={audit.data.map(row=>[dateLabel(row.created_at),row.actor_name??'System / deleted user',<><strong>{row.action.replace(/[._]/g,' ')}</strong><small className="pm-ai-admin-muted">{row.action}</small></>,row.reason])}/>
+                <WorkspacePagination page={audit} preserveState/>
+            </section>}
         </>}
     </AdminLayout>;
 }

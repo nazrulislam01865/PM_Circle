@@ -33,6 +33,23 @@ final class CompleteAiSettingsNavigationTest extends TestCase
         $this->putJson('/admin/ai/workspace/features/resume_extract', [])->assertForbidden();
     }
 
+    public function test_interview_admin_ai_tab_reuses_the_central_operation_and_permissions(): void
+    {
+        $this->withoutVite();
+        Http::preventStrayRequests();
+        config()->set('pm-ai.enabled', false);
+        $this->get('/admin/interview-preparation/ai')->assertRedirect();
+        $member = User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]);
+        $this->actingAs($member)->get('/admin/interview-preparation/ai')->assertForbidden();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
+        $this->actingAs($admin)->get('/admin/interview-preparation/ai')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('admin/AiWorkspace')->where('interviewContext', true)->where('section', 'interview-assistant')
+            ->has('features', 1)->where('features.0.code', 'interview_answer_review')->where('gatewayEnabled', false));
+        $this->get('/admin/ai/workspace/interview-assistant')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('admin/AiWorkspace')->missing('interviewContext')->has('features', 1)->where('features.0.code', 'interview_answer_review'));
+        Http::assertNothingSent();
+    }
+
     public function test_new_resume_page_reads_existing_route_updates_without_altering_other_features(): void
     {
         $this->withoutVite();

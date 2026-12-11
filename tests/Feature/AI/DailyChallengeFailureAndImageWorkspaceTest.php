@@ -43,7 +43,7 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
         GenerationFailureNotifier::send($draft,$latest);
         $this->assertDatabaseHas('notifications',['notifiable_id'=>$admin->id,'event_key'=>'daily-challenge-failed:'.$latest]);
         $message = json_decode(DB::table('notifications')->where('event_key','daily-challenge-failed:'.$latest)->where('notifiable_id',$admin->id)->value('data'), true)['message'];
-        $this->assertStringContainsString('The AI provider is receiving too many requests.', $message);
+        $this->assertStringContainsString('The AI provider has reached its request or token rate limit.', $message);
         $this->assertStringNotContainsString('PROVIDER_RATE_LIMITED', $message);
         $this->assertSame(1,DB::table('notifications')->where('event_key','daily-challenge-failed:'.$latest)->where('notifiable_id',$admin->id)->count());
         $this->assertDatabaseMissing('notifications',['notifiable_id'=>$member->id,'event_key'=>'daily-challenge-failed:'.$latest]);

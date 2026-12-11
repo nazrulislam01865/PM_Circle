@@ -70,8 +70,12 @@ final class AiBudgetService
     public function reserveCredential(int $requestId, array $credential): void
     {
         DB::transaction(function () use ($requestId, $credential): void {
-            $request = DB::table('ai_requests')->where('id', $requestId)->lockForUpdate()->first(['status']);
+            $request = DB::table('ai_requests')->where('id', $requestId)->lockForUpdate()->first(['status', 'credential_ref']);
             if ($request?->status !== 'running') throw new AiFailure('FEATURE_UNAVAILABLE', 503);
+            // A deferred attempt keeps its existing credential reservation. Do not
+            // insert the same request/bucket allocation twice or move its hold to a new key.
+            if ($request->credential_ref === $credential['ref']) return;
+            if ($request->credential_ref !== null) throw new AiFailure('CONFIGURATION_CHANGED', 409);
             $hold = DB::table('ai_request_budget_allocations as a')->join('ai_budget_usage as b', 'b.id', '=', 'a.bucket_id')
                 ->where('a.request_id', $requestId)->where('b.scope', 'global')->where('a.finalized', false)->value('a.reserved_usd');
             if ($hold === null) throw new AiFailure('BUDGET_NOT_CONFIGURED', 503);

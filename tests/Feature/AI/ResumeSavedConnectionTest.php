@@ -23,8 +23,17 @@ final class ResumeSavedConnectionTest extends TestCase
         Http::preventStrayRequests();
         Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()->push(['error' => ['code' => 'invalid_api_key', 'message' => 'private upstream detail']], 401)->push(['status' => 'completed', 'usage' => ['input_tokens' => 100, 'output_tokens' => 80], 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode(['fields' => ['name' => 'Example Candidate', 'role' => '', 'company' => '', 'location' => '', 'summary' => ''], 'document' => array_merge(array_fill_keys(ResumeDocument::CONTACT, ''), array_fill_keys(array_keys(ResumeDocument::SECTIONS), []))])]]]]])]);
         $this->actingAs($admin)->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()->assertJsonPath('code', 'PROVIDER_AUTH_FAILED')->assertDontSee('private upstream detail')->assertDontSee('synthetic-extraction-key');
-        $this->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()->assertJsonPath('connected', true);
+        // An explicit diagnostic must respect the shared cooldown after an authentication failure.
+        $this->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()
+            ->assertJsonPath('connected', false)->assertJsonPath('code', 'PROVIDER_AUTH_FAILED');
+        Http::assertSentCount(1);
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->travel(61)->seconds(); // The guard's default Retry-After is 60 seconds.
+        $this->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()
+            ->assertJsonPath('connected', true)->assertJsonPath('code', 'OPERATION_VERIFIED');
         Http::assertSentCount(2);
+        $this->assertDatabaseCount('ai_requests', 2);
+        $this->assertSame(0, DB::table('ai_requests')->whereNotNull('user_id')->count());
         Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer synthetic-extraction-key') && $request['model'] === 'gpt-4.1-mini' && $request['max_output_tokens'] === 3000 && $request['text']['format']['schema'] === CvExtractionService::templateSchema());
         $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'subject_type' => 'workspace_credential_test', 'user_id' => null, 'status' => 'failed', 'error_code' => 'PROVIDER_AUTH_FAILED']);
         $this->assertDatabaseHas('ai_requests', ['feature_code' => 'resume_extract', 'subject_type' => 'workspace_credential_test', 'user_id' => null, 'status' => 'completed']);

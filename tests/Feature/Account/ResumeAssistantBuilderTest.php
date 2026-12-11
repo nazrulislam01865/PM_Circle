@@ -81,7 +81,7 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->assertArrayNotHasKey('private_resume_document', $profile->toArray());
         $this->assertStringNotContainsString('Private research', $profile->getRawOriginal('private_resume_document'));
         $this->assertSame('Original degree', $existing->fresh()->degree);
-        $this->get('/settings/profile/resume/export?format=pdf')->assertOk()->assertSee('Private research')->assertSee('Private achievement');
+        $this->actingAs($user->fresh())->get('/settings/profile/resume/export?format=pdf')->assertOk()->assertSee('Private research')->assertSee('Private achievement');
         $word = $this->get('/settings/profile/resume/export?format=word')->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         $this->assertWordContains($word->getContent(), 'CV university');
     }
@@ -110,7 +110,7 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->assertSame(['PHP', 'SQL'], $user->fresh()->profile->skills);
         $this->assertTrue((bool) $credential->fresh()->verified);
         foreach (['overview', 'edit'] as $tab) {
-            $this->get('/settings/profile?tab='.$tab)->assertOk()->assertInertia(fn ($page) => $page
+            $this->actingAs($user->fresh())->get('/settings/profile?tab='.$tab)->assertOk()->assertInertia(fn ($page) => $page
                 ->where('profileData.educations.0.institution', 'Example University')
                 ->where('profileData.experiences.0.organization', 'Example Company')
                 ->where('profileData.editor_details.records.research.0.title', 'Example research'));

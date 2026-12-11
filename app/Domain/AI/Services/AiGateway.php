@@ -4,6 +4,7 @@ namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Jobs\ExecuteAiRequest;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\AiHttp;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
@@ -85,13 +86,20 @@ final class AiGateway
         if (! $metered && $feature->credit_tariff > $max) {
             throw new AiFailure('PRICE_CHANGED', 409);
         }
-        if (! app(AiFeatureRouting::class)->configured($featureCode, $featureCode === 'daily_challenge_review'
-            ? 'daily_challenge_api_key' : 'api_key')) {
+        $routing = app(AiFeatureRouting::class);
+        $slot = AiFeatureRouting::slot($featureCode);
+        if (! $routing->configured($featureCode, $slot)) {
             throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         }
         if ($featureCode === 'daily_challenge_review'
             && ((int) $feature->credit_tariff !== 0 || ! app(AiFeatureRouting::class)->compatible($featureCode, 'openai', $feature->model))) {
             throw new AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
+        }
+        // Avoid creating another request or reserving credits during a known provider restriction.
+        // The transport rechecks admission for every physical operation, including a later worker race.
+        $block = AiHttp::status(AiHttp::endpoint('openai', $feature->model), $routing->primarySecret($featureCode, $slot), $feature->model);
+        if ($block && in_array($block['code'], ['PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_UNAVAILABLE'], true)) {
+            throw new AiFailure($block['code'], 503, details: ['retry_at' => $block['retry_at']]);
         }
         $rateKey = 'ai-admission:'.$user->id;
         if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($rateKey,
@@ -107,8 +115,7 @@ final class AiGateway
             && (int) $context['context']['estimated_input_chars'] > (int) $feature->max_input_chars) {
             throw new AiFailure('MESSAGE_TOO_LONG', 422);
         }
-        $prompt = DB::table('ai_prompt_versions')->where('feature_code', $featureCode)
-            ->where('version', $feature->prompt_version)->whereNotNull('published_at')->first();
+        $prompt = AiReferenceCache::prompt($featureCode, (int) $feature->prompt_version);
         if (! $prompt) {
             throw new AiFailure('PROMPT_NOT_PUBLISHED', 503);
         }
@@ -313,7 +320,8 @@ final class AiGateway
             'status' => $request->status, 'credits_reserved' => (int) $request->estimated_hold,
             'credits_charged' => (int) $request->final_charge,
             'status_url' => '/ai/requests/'.$request->request_uuid,
-            'conversation_id' => $request->conversation_id];
+            'conversation_id' => $request->conversation_id,
+            ...($request->status === 'queued' && ($request->retry_at ?? null) ? ['retry_at' => \Illuminate\Support\Carbon::parse($request->retry_at)->toIso8601String()] : [])];
     }
 
     /** Staff-generated editorial requests have no member wallet or chat quota. */
@@ -339,7 +347,7 @@ final class AiGateway
             $previous = DB::table('ai_requests')->where('feature_code', 'trend_draft')->where('subject_type', 'editorial_draft')->where('subject_id', $draftId);
             $trendAttempt = (clone $previous)->count() + 1;
             $context['trend_generation_attempt'] = $trendAttempt;
-            $lastTrendRun = (clone $previous)->whereIn('status', ['failed','completed'])->latest('id')->first(['error_code', 'generation_diagnostics']);
+            $lastTrendRun = (clone $previous)->whereIn('status', ['failed','completed'])->latest('id')->first(['error_code', 'generation_diagnostics', 'max_output_tokens', 'payload_encrypted']);
             $trendLastError = $lastTrendRun?->error_code;
             $trendLastDiagnostics = json_decode($lastTrendRun?->generation_diagnostics ?? 'null', true) ?: [];
             $draft = DB::table('ai_editorial_drafts')->where('id', $draftId)->first(['trend_quality','payload_encrypted']);
@@ -360,12 +368,14 @@ final class AiGateway
                 ];
             }
             $settings->max_output_tokens = \App\Domain\Careers\Services\CareerTrendGeneration::outputAllowance(
-                (int) $settings->max_output_tokens, $trendAttempt,
-                (int) config('pm-ai.trend_generation_output_tokens', 4096), (int) config('pm-ai.trend_generation_retry_output_tokens', 8192));
-            $context['trend_safety_output_tokens'] = \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance($trendAttempt);
+                (int) $settings->max_output_tokens,
+                (int) config('pm-ai.trend_generation_output_tokens', 4096), (int) config('pm-ai.trend_generation_retry_output_tokens', 8192),
+                $lastTrendRun ? (int) $lastTrendRun->max_output_tokens : null, $trendLastError === 'OUTPUT_TRUNCATED');
+            $previousSafety = ! empty($lastTrendRun?->payload_encrypted) ? (json_decode(Crypt::decryptString($lastTrendRun->payload_encrypted), true, 512, JSON_THROW_ON_ERROR)['context']['context']['trend_safety_output_tokens'] ?? null) : null;
+            $safetyLimit = \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: is_int($previousSafety) ? $previousSafety : null);
+            $context['trend_safety_output_tokens'] = \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $trendLastError === 'TREND_SAFETY_TRUNCATED' ? $safetyLimit * 2 : $safetyLimit);
         }
-        $prompt = DB::table('ai_prompt_versions')->where('feature_code', $feature)
-            ->where('version', $settings->prompt_version)->whereNotNull('published_at')->first();
+        $prompt = AiReferenceCache::prompt($feature, (int) $settings->prompt_version);
         $price = DB::table('ai_model_prices')->where('model', $settings->model)
             ->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
         if ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->compatible($feature, 'openai', $settings->model)) {
@@ -428,7 +438,8 @@ final class AiGateway
             'model_price_snapshot' => json_encode(['input' => $price->input_usd_per_m,
                 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m,
                 'price_id' => $price->id]),
-            'lease_until' => $retryAt->copy()->addSeconds((int) config('pm-ai.lease_seconds')),
+            'retry_at' => $retryAt->isFuture() ? $retryAt : null,
+            'lease_until' => $retryAt->isFuture() && config('queue.default') === 'sync' ? $retryAt : $retryAt->copy()->addSeconds((int) config('pm-ai.lease_seconds')),
             'created_at' => now(), 'updated_at' => now(),
         ]);
             $this->budget->reserve($requestId, $feature, $context, [

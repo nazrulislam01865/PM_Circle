@@ -4,7 +4,7 @@ import { retryAfterSeconds } from './diagnostic-retry';
 import { useDiagnosticTest } from './useDiagnosticTest';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link } from '@inertiajs/react';
-import { type ConnectionDisplay } from './ConnectionControls';
+import { type ConnectionDisplay, ConnectionStatus } from './ConnectionControls';
 
 type Operation = { value: string; label: string };
 type Credential = { id: string; name: string; provider: string; provider_id: string; suffix: string | null; health_code: string | null; eligible: boolean; routing_target: string; shared: boolean };
@@ -23,8 +23,8 @@ async function json(response: Response) {
 }
 
 /** A shortcut to the workspace's existing route writer; no secret inputs or separate settings. */
-export function WorkspaceConnectionPicker({ operations, portalContainer, disabled, onSaved, onBusy, onHealthChanged, onOperationState, inline = false, operationTestAction, idPrefix = "connection" }: {
-    idPrefix?: string; inline?: boolean; operationTestAction?: ReactNode; operations: Operation[]; portalContainer: HTMLElement | null; disabled: boolean;
+export function WorkspaceConnectionPicker({ operations, portalContainer, disabled, onSaved, onBusy, onHealthChanged, onOperationState, inline = false, operationTestAction, idPrefix = "connection", refreshHealth = true }: {
+    idPrefix?: string; inline?: boolean; refreshHealth?: boolean; operationTestAction?: ReactNode; operations: Operation[]; portalContainer: HTMLElement | null; disabled: boolean;
     onSaved: (feature: string, model: string) => void; onHealthChanged?: () => void; onBusy: (busy: boolean) => void;
     onOperationState?: (operation: string, connection: Options['connection'], canTest: boolean) => void;
 }) {
@@ -50,6 +50,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [operation, refresh]);
+    const isCourseInline = inline && operation === 'lesson_ai_assistant';
     const selected = data?.credentials.find(k => k.id === selection);
     const changed = !!data && (selection !== data.selected || model !== data.model);
     const visibleCredentials = data?.credentials.filter(k => !inline || k.provider_id === provider) ?? [];
@@ -63,11 +64,14 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
     const validSelection = selection === 'default' ? !!data?.default_name : !!selected?.eligible;
     const canSave = !!data && changed && validSelection && data.models.includes(model);
     const canTest = !!data?.connection?.configured && !changed && !loading && !busy;
-    useEffect(() => { onOperationState?.(operation, data?.connection, canTest); }, [operation, data, canTest, onOperationState]);
+    useEffect(() => {
+        const saved = data?.feature === operation ? data.connection : null;
+        onOperationState?.(operation, saved ?? (!loading && error ? {connected:false, configured:false, model:null, checked_at:null, code:'STATUS_UNAVAILABLE', message:error} : null), !!saved && canTest);
+    }, [operation, data, canTest, loading, error, onOperationState]);
     // Refresh saved health (read only) while this inline workspace is visible and idle.
     // Never overwrite unsaved selections or interfere with an in-flight diagnostic.
     useEffect(() => {
-        if (!inline || !data || changed || locked) return;
+        if (!refreshHealth || !inline || !data || changed || locked) return;
         const controller = new AbortController();
         let reading = false;
         const update = async () => {
@@ -89,7 +93,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         };
         const timer = window.setInterval(update, 30_000);
         return () => { window.clearInterval(timer); controller.abort(); };
-    }, [inline, data, changed, locked, operation]);
+    }, [refreshHealth, inline, data, changed, locked, operation]);
     async function save() {
         if (!data || locked || lock.current || !canSave) return;
         lock.current = true; setBusy(true); onBusy(true); setError(''); setNotice('');
@@ -127,21 +131,22 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
                 ...visibleCredentials.map(k => ({value:k.id,label:`${k.name} · ${k.provider}${k.shared ? ' (shared)' : ''}${k.eligible ? '' : ' · Test required'}`})),
                 ...(data.selected !== 'default' && !data.credentials.some(k => k.id === data.selected) ? [{value:data.selected,label:'Saved credential — unavailable'}] : [])
             ]} portalContainer={portalContainer} disabled={locked} onChange={v => {setSelection(v); setNotice('');}}/></div>
-            {selected && (!inline || changed) && <div className="pm-ai-connection-selection"><strong>{selected.name}{selected.suffix ? ` · ••••${selected.suffix}` : ''}</strong><small className="pm-admin-hint">{selected.routing_target}{selected.shared ? ' · Explicitly shared with this operation' : ''}</small><span className={`pm-career-settings-status ${selected.eligible ? 'is-configured' : ''}`}><i aria-hidden="true"/>{selected.eligible ? 'Credential verified' : selected.health_code === 'OPERATION_VERIFIED' ? 'Refresh credential test' : selected.health_code ? selected.health_code.replaceAll('_',' ') : 'Credential not tested'}</span></div>}
-            {selected && !selected.eligible && (!inline || changed) && <p className="pm-admin-hint">Test the selected key with this model before saving.</p>}
+            {selected && (!inline || changed) && <div className="pm-ai-connection-selection"><strong>{selected.name}{selected.suffix ? ` · ••••${selected.suffix}` : ''}</strong><small className="pm-admin-hint">{selected.routing_target}{selected.shared ? ' · Explicitly shared with this operation' : ''}</small><ConnectionStatus connection={{connected:selected.eligible, configured:true, model, checked_at:null, code:selected.eligible?'OPERATION_VERIFIED':selected.health_code??'NOT_TESTED', message:'Latest credential check', verification:'model'}}/></div>}
+            {selected && !selected.eligible && (!inline || changed) && !isCourseInline && <p className="pm-admin-hint">Test the selected key with this model before saving.</p>}
             {selection === 'default' && !data.default_name && <p className="pm-admin-hint">No default credential is configured. Select a saved API key above.</p>}
             {!data.credentials.length && <p className="pm-admin-hint">No compatible saved credentials. <Link href={applicationUrl(`${base}/keys?slot=${encodeURIComponent(data.slot)}`)}>Add an API key in AI Workspace</Link>.</p>}
             {['scenario_generate', 'daily_challenge_review'].includes(operation) && <p className="pm-admin-hint">Select a model, save and test. <Link href={applicationUrl(`${base}/models`)}>Manage models &amp; prices</Link>.</p>}
             {!!data.unpriced_models?.length && <p className="pm-admin-hint">Models marked Price required need a published price in <Link href={applicationUrl(`${base}/models`)}>Models &amp; prices</Link>.</p>}
             {!data.models.includes(model) && <p className="pm-admin-error">The model needs approved pricing and configuration in AI Workspace. <Link href={applicationUrl(`${base}/models`)}>Manage models &amp; prices</Link>.</p>}
-            <div className="pm-career-settings-dialog-actions">
-                {selected && !selected.eligible && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0 || !data.models.includes(model)} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : 'Test credential'}</button>}
-                <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={locked || !canSave} onClick={save}>{busy ? 'Working…' : 'Save connection'}</button>
+            {isCourseInline && <p className="pm-admin-hint pm-course-ai-connection-help">{changed ? selected && !selected.eligible ? 'Verify the selected API key before saving your connection.' : 'Save connection changes before running a connection test.' : selected && !selected.eligible ? 'API key verification and saved connection testing are separate checks.' : 'Test the saved connection when needed.'}</p>}
+            <div className="pm-career-settings-dialog-actions pm-ai-connection-actions">
+                {selected && !selected.eligible && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0 || !data.models.includes(model)} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : isCourseInline ? 'Verify API key' : 'Test credential'}</button>}
                 {inline && operationTestAction}
+                <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={locked || !canSave} onClick={save}>{busy ? 'Working…' : 'Save connection'}</button>
             </div>
-            {changed && <small className="pm-admin-hint">Save your selection before testing the operation.</small>}
+            {changed && !isCourseInline && <small className="pm-admin-hint">Save your selection before testing the operation.</small>}
         </>}
-        {error && <p role="alert" className="pm-admin-error">{error} <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy || disabled} onClick={() => setRefresh(v => v + 1)}>Refresh options</button></p>}
+        {error && <div className="pm-ai-connection-error"><p role="alert" className="pm-admin-error">{error}</p><button type="button" className="pm-admin-button" disabled={busy || disabled} onClick={() => setRefresh(v => v + 1)}>Refresh options</button></div>}
         {notice && <p role="status" className="pm-admin-hint">{notice}</p>}
     </section>;
 }

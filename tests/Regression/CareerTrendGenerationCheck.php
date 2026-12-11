@@ -8,13 +8,14 @@ function check(bool $ok,string $label): void {
     if (!$ok) { fwrite(STDERR,"FAIL: $label\n"); exit(1); }
     ++$checks; echo "PASS: $label\n";
 }
-check(Generation::outputAllowance(1200,1,4096,8192)===4096,'Independent first report allowance');
-check(Generation::outputAllowance(1200,2,4096,8192)===8192,'Retry increases report allowance');
-check(Generation::outputAllowance(1200,6,4096,8192)===8192,'Retry remains bounded');
-check(Generation::outputAllowance(12000,2,4096,8192)===12000,'Explicit higher allowance is preserved');
-check(Generation::outputAllowance(1500,2,2000,3000)===3000,'Custom limits honored');
+check(Generation::outputAllowance(1200,4096,8192)===4096,'Independent first report allowance');
+check(Generation::outputAllowance(1200,4096,8192,4096)===4096,'Ordinary correction does not inflate allowance');
+check(Generation::outputAllowance(1200,4096,8192,4096,true)===8192,'Observed truncation increases allowance');
+check(Generation::outputAllowance(1200,4096,8192,8192,true)===8192,'Retry remains bounded');
+check(Generation::outputAllowance(12000,4096,8192,12000,true)===12000,'Explicit higher allowance is preserved');
+check(Generation::outputAllowance(1500,2000,3000,2000,true)===3000,'Custom limits honored');
+check(Generation::outputAllowance(1200,4096,8192,8192)===8192,'Retain previously expanded allowance');
 check(Generation::safetyAllowance()===1024,'Independent safety allowance');
-check(Generation::safetyAllowance(2)===2048,'Safety retry allowance');
 check(Generation::safetyAllowance(pinned:2048)===2048,'Pinned safety allowance is preserved');
 check(Generation::safetyAllowance(pinned:99999)===4096,'Safety cap enforced');
 check(in_array('OUTPUT_TRUNCATED',Generation::RETRYABLE,true),'Definitive truncation retryable');
@@ -41,4 +42,7 @@ check(!Generation::canCorrect($policy,1,'CONTENT_REJECTED'),'Safety refusal not 
 check(Generation::qualityHeld('{"score":75,"minimum":80}'),'75/80 report held');
 check(!Generation::qualityHeld('{"score":80,"minimum":80}'),'Passing quality not held');
 check(!Generation::qualityHeld(null),'No invented score for legacy drafts');
+check(!Generation::needsMoreEvidence('{"score":75,"minimum":80,"accuracy":18,"credibility":18}'),'Writing quality alone reuses evidence');
+check(Generation::needsMoreEvidence('{"score":65,"minimum":80,"accuracy":10,"credibility":18}'),'Weak evidence dimension permits bounded enrichment');
+check(!Generation::needsMoreEvidence('{"score":85,"minimum":80,"accuracy":10,"credibility":18}'),'Passing report not researched again');
 echo "$checks checks passed\n";

@@ -139,6 +139,31 @@ final class InterviewAdminCatalogTest extends TestCase
         $this->assertDatabaseHas('master_data_options', ['category' => 'interview_industry', 'value' => 'energy']);
     }
 
+    public function test_question_difficulty_uses_master_data_and_protects_referenced_values(): void
+    {
+        $this->actingAs($this->admin());
+        $this->assertDatabaseHas('master_data_options', ['category' => 'interview_difficulty', 'value' => 'Medium']);
+        $this->post('/admin/master-data', [
+            'category' => 'interview_difficulty', 'value' => 'Expert', 'label' => 'Expert level',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $set = DB::table('interview_question_sets')->value('id');
+        $payload = [
+            'set_id' => $set, 'type' => 'General', 'text' => 'How do you plan a complex project delivery?',
+            'is_active' => true, 'sort_order' => 10,
+        ];
+        $this->post('/admin/interview-preparation/questions', $payload + ['difficulty' => 'Unconfigured'])
+            ->assertSessionHasErrors('difficulty');
+        $this->post('/admin/interview-preparation/questions', $payload + ['difficulty' => 'Expert'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('interview_questions', ['text' => $payload['text'], 'difficulty' => 'Expert']);
+        $id = DB::table('master_data_options')->where('category', 'interview_difficulty')->where('value', 'Expert')->value('id');
+        $this->delete('/admin/interview-preparation/options/'.$id)->assertSessionHasErrors('delete');
+        $this->post('/admin/interview-preparation/questions', array_replace($payload, [
+            'text' => 'How do you handle a complex delivery change?', 'difficulty' => null,
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('interview_questions', ['text' => 'How do you handle a complex delivery change?', 'difficulty' => null]);
+    }
+
     public function test_csv_import_to_selected_set_and_atomic_rejection_of_invalid_rows(): void
     {
         $this->actingAs($this->admin());
@@ -239,6 +264,21 @@ final class InterviewAdminCatalogTest extends TestCase
         $this->get('/interview-preparation/sessions/'.$session->id)->assertOk();
         $this->postJson('/interview-preparation/sessions/'.$session->id.'/answer', ['position' => 0, 'mode' => 'type', 'answer' => 'I would review capacity.'])->assertOk()->assertJsonPath('answer.evaluation.suggested_answer', 'Discuss resource availability and capacity.');
         $this->assertDatabaseHas('interview_sessions', ['id' => $session->id, 'minutes_per_question' => 4]);
+    }
+
+    public function test_basic_practice_save_preserves_hidden_labels_and_untouched_advanced_settings(): void
+    {
+        $this->actingAs($this->admin())->put('/admin/interview-preparation/settings', [
+            'minutes_per_question' => 4, 'hero_title' => 'Delivery interview',
+            'mix_labels' => ['recommended' => 'Balanced', 'common' => 'Common', 'focus' => 'Specialist'],
+            'focus_percent' => 50, 'focus_common_percent' => 30,
+            'role_profiles' => [['role' => 'Project Manager', 'profession' => 'Delivery Leadership', 'focus' => ['capacity']]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $before = \App\Domain\Interview\PracticeSettings::load();
+        $this->put('/admin/interview-preparation/settings', [
+            'minutes_per_question' => 6, 'allow_new_sessions' => false,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(array_replace($before, ['minutes_per_question' => 6, 'allow_new_sessions' => false]), \App\Domain\Interview\PracticeSettings::load());
     }
 
     public function test_prompt_activation_preserves_routing_and_requires_permission_and_current_version(): void

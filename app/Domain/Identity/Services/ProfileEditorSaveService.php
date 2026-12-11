@@ -5,7 +5,6 @@ namespace App\Domain\Identity\Services;
 use App\Models\Certification;
 use App\Models\Education;
 use App\Models\Experience;
-use App\Models\Profile;
 use App\Models\ProfileProject;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -30,8 +29,10 @@ final class ProfileEditorSaveService
                 $user->save();
             }
 
-            $profile = $user->profile ?? new Profile(['user_id' => $user->id]);
-            $profile->user_id = $user->id;
+            // Read the persisted row for a write, not a previously cached null or
+            // stale profile on the authenticated user. The member write middleware
+            // already serializes profile updates on the owning user row.
+            $profile = $user->profile()->firstOrNew();
             foreach (['headline', 'phone', 'role', 'industry', 'country', 'city', 'about', 'skills', 'languages',
                 'linkedin_url', 'open_to_opportunities'] as $key) {
                 if (array_key_exists($key, $data)) {
@@ -140,6 +141,7 @@ final class ProfileEditorSaveService
                 if ($profile->isDirty() || ! $profile->exists) {
                     $profile->save();
                 }
+                $user->setRelation('profile', $profile);
                 return;
             }
 
@@ -221,6 +223,7 @@ final class ProfileEditorSaveService
             $details['records'] = $records;
             $profile->editor_details = $details;
             $profile->save();
+            $user->setRelation('profile', $profile);
         });
     }
     /** Merge CV-shaped inputs with legacy fields that are no longer editable on this page. */

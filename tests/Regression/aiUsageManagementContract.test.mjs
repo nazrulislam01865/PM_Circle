@@ -83,7 +83,7 @@ test('audit reasons remain required but have no eight-character minimum', () => 
 
 test('AI usage refresh uses Inertia reload options supported by the installed router', () => {
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
-    assert.match(page, /router\.reload\(\{ only: \['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit', 'featureLimits'\] \}\)/);
+    assert.match(page, /router\.reload\(\{ only: \['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit', 'featureLimits', 'providerUsage'\] \}\)/);
     assert.doesNotMatch(page, /router\.reload\(\{[^}]*preserveScroll/s);
 });
 

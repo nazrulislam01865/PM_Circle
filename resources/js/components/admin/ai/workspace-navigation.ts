@@ -16,7 +16,7 @@ export const aiWorkspaceLinks = [
 ].map(item => ({ ...item, href: `${base}/${item.key}` }));
 
 export const aiSettingsLinks = [
-    { group: 'assistants', title: 'Course AI Assistant', href: '/admin/ai/course-assistant-settings', icon: BookOpen, description: 'Lesson tutoring, access, prompts and practice feedback.' },
+    { group: 'assistants', title: 'Course AI Assistant', href: '/admin/ai/course-assistant-settings', icon: BookOpen, description: 'Lesson tutoring, connection and member access.' },
     { group: 'assistants', title: 'Career Trends', href: '/admin/ai/career-trends?section=setup&tab=ai', icon: TrendingUp, description: 'Generate career reports and manage editorial instructions.' },
     { group: 'assistants', title: 'Daily Challenge AI', href: '/admin/ai/daily-challenge/workspace?section=setup&tab=ai', icon: CalendarDays, description: 'Generate scenarios, review answers and manage scheduling and fallback.' },
     { group: 'assistants', title: 'PMP Exam Simulator AI', href: '/admin/ai/pmp-settings', icon: ClipboardCheck, description: 'Question explanations and follow-up tutoring.' },
@@ -46,7 +46,7 @@ export const aiManagementGroups = [
         workspace('usage', 'Usage & analytics', 'Review actual costs, requests and token usage.'),
     ] },
     { key: 'advanced', title: 'Advanced', icon: Settings2, description: 'Manage operation-level routing and troubleshoot AI services.', links: [
-        workspace('features', 'Advanced feature routing', 'Configure primary and backup routes, model assignments and operation limits.'),
+        workspace('features', 'Advanced feature routing', 'Configure primary and backup routes, model assignments and assistant instructions.'),
         workspace('health', 'Connection health', 'Run connection checks and review recent failures.'),
         workspace('audit', 'Audit logs', 'Review configuration changes and diagnostic history.'),
     ] },

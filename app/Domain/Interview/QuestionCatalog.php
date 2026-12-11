@@ -99,7 +99,7 @@ final class QuestionCatalog
     /** Six option groups in one query; no per-control database lookups. */
     public function choices(): array
     {
-        $rows = DB::table('master_data_options')->whereIn('category', array_keys(\App\Support\Admin\InterviewMasterData::GROUPS))->where('is_active', true)
+        $rows = DB::table('master_data_options')->whereIn('category', array_keys(array_diff_key(\App\Support\Admin\InterviewMasterData::GROUPS, ['interview_difficulty' => true])))->where('is_active', true)
             ->orderBy('sort_order')->orderBy('id')->get(['category', 'value', 'label']);
         $choices = ['industry' => [], 'role' => [], 'experience' => [], 'type' => [], 'count' => [], 'mode' => []];
         foreach ($rows as $row) {

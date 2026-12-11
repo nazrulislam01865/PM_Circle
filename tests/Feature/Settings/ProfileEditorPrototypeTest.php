@@ -79,6 +79,7 @@ final class ProfileEditorPrototypeTest extends TestCase
 
     public function test_owner_overview_loads_persisted_editor_sections_without_exposing_them_on_privacy_tab(): void
     {
+        $this->withoutVite();
         $member = User::factory()->create(['onboarding_step' => 3]);
         $member->profile()->create([
             'editor_details' => [
@@ -147,9 +148,13 @@ final class ProfileEditorPrototypeTest extends TestCase
                 'public_speaking' => 'Project leadership seminar.',
             ],
         ];
+        // Simulate an authenticated model that loaded its profile before the first save.
+        $member->setRelation('profile', null);
         $this->actingAs($member)->patch(route('profile.update'), $compact)
             ->assertSessionHasNoErrors()->assertRedirect(route('profile.edit', ['tab' => 'edit']));
         $profile = $member->fresh()->profile;
+        $this->assertSame(1, $member->profile()->count());
+        $this->assertSame($profile->id, $member->profile->id);
         $this->assertSame('Delivery Lead', $profile->role);
         $this->assertSame('Led a delivery programme.', $profile->editor_details['compact']['selected_projects']);
         $this->assertSame($before['records'], $profile->editor_details['records']);
@@ -161,6 +166,22 @@ final class ProfileEditorPrototypeTest extends TestCase
         $detailed['editor_details'] = $before;
         $this->actingAs($member)->patch(route('profile.update'), $detailed)->assertSessionHasNoErrors();
         $this->assertSame('Led a delivery programme.', $member->fresh()->profile->editor_details['compact']['selected_projects']);
+    }
+
+    public function test_basic_profile_update_uses_existing_row_when_relation_is_stale(): void
+    {
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $profile = $member->profile()->create(['headline' => 'Existing headline', 'role' => 'Project Manager']);
+        $member->setRelation('profile', null);
+
+        $this->actingAs($member)->patch(route('profile.update'), [
+            'headline' => 'Updated headline', 'phone' => '+880 1712 345678',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('profile.edit'));
+
+        $this->assertSame(1, $member->profile()->count());
+        $this->assertSame($profile->id, $member->profile->id);
+        $this->assertSame('Updated headline', $profile->fresh()->headline);
+        $this->assertSame('Project Manager', $profile->fresh()->role);
     }
 
     public function test_compact_editor_rejects_unsafe_urls_and_unknown_fields(): void
@@ -215,7 +236,7 @@ final class ProfileEditorPrototypeTest extends TestCase
         unset($records);
         $this->actingAs($member)->patch(route('profile.update'), $payload)->assertSessionHasNoErrors();
         $member = $member->fresh();
-        $this->get(route('profile.edit', ['tab' => 'overview']))->assertOk()->assertInertia(fn ($page) => $page
+        $this->actingAs($member)->get(route('profile.edit', ['tab' => 'overview']))->assertOk()->assertInertia(fn ($page) => $page
             ->where('profileData.editor_details.records.research.0.title', 'Delivery research')
             ->where('profileData.editor_details.records.skill_groups.0.skills', 'PHP, TypeScript')
             ->where('profileData.editor_details.records.interests.0.title', 'Reading')
@@ -281,6 +302,7 @@ final class ProfileEditorPrototypeTest extends TestCase
 
     public function test_exact_resume_profile_editor_preserves_legacy_data_and_private_cv(): void
     {
+        $this->withoutVite();
         $member = User::factory()->create(['onboarding_step' => 3]);
         $legacy = $this->payload();
         $legacy['email'] = $member->email;

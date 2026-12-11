@@ -3,6 +3,7 @@
 namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\AiHttp;
 use App\Domain\AI\Jobs\ExecuteAiRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -93,6 +94,7 @@ final class TrendAiConnection
         $issue = $this->configurationIssue($provider, $model);
         if ($issue) return $this->result($provider, $model, $issue, null);
         if (! $featureEnabled || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return $this->result($provider, $model, 'FEATURE_DISABLED', null);
+        if ($blocked = $this->providerBlock($provider, $model)) return $blocked;
         $cached = Cache::get($this->cacheKey($provider, $model));
 
         return is_array($cached) ? [...$cached, ...$this->credentialHealth($provider)] : $this->result($provider, $model, 'NOT_TESTED', null);
@@ -108,6 +110,7 @@ final class TrendAiConnection
         }
         $feature = DB::table('ai_features')->where('code', 'trend_draft')->first();
         if (! $feature || ! $feature->enabled) return $this->record($provider, $model, 'FEATURE_DISABLED');
+        if ($blocked = $this->providerBlock($provider, $model)) return $blocked;
         $price = DB::table('ai_model_prices')->where('model', $model)
             ->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
         if (! $price) return $this->record($provider, $model, 'MODEL_PRICE_MISSING');
@@ -117,9 +120,11 @@ final class TrendAiConnection
                 // Serialize test admission with the settings record, and reuse in-flight tests.
                 DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
                 $existing = DB::table('ai_requests')->where('subject_type', 'trend_connection_test')
-                    ->where('subject_id', $actorId)->where('provider', $provider)->where('model', $model)->where('client_key', $this->fingerprint($provider, $model))
-                    ->whereIn('status', ['queued', 'running'])->where('lease_until', '>', now())->latest('id')->first();
-                if ($existing) return $this->pending($provider, $model, $existing->request_uuid);
+                    ->where('provider', $provider)->where('model', $model)->where('client_key', $this->fingerprint($provider, $model))
+                    ->whereIn('status', ['queued', 'running'])->latest('id')->first();
+                if ($existing) return (int) $existing->subject_id === $actorId
+                    ? $this->pending($provider, $model, $existing->request_uuid)
+                    : [...$this->result($provider, $model, 'TEST_PENDING', null), 'pending' => true];
                 $uuid = (string) Str::uuid();
                 $context = ['context' => ['diagnostic' => true, 'sample' => 'A project team reviewed a schedule.'], 'message' => null];
                 $instructions = 'This is an internal connection diagnostic, not a report for publication. Return the required JSON fields: title, summary and body_markdown must each contain the single word Test; source_urls must be an empty array. No external facts.';
@@ -161,6 +166,12 @@ final class TrendAiConnection
         return $this->result($row->provider, $row->model, $issue, \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String(), is_array($diagnostics) ? $diagnostics : null);
     }
 
+    private function providerBlock(string $provider, ?string $model): ?array
+    {
+        $block = AiHttp::status(AiHttp::endpoint($provider, $model), $this->key($provider), $model);
+        return $block ? [...$this->result($provider, $model, $block['code'], null), ...$block] : null;
+    }
+
     private function pending(string $provider, ?string $model, string $uuid): array
     {
         return [...$this->result($provider, $model, 'TEST_PENDING', null), 'pending' => true, 'request_id' => $uuid];
@@ -169,7 +180,7 @@ final class TrendAiConnection
     public function record(string $provider, ?string $model, ?string $issue, ?array $diagnostics = null): array
     {
         $result = $this->result($provider, $model, $issue, now()->toIso8601String(), $diagnostics);
-        Cache::put($this->cacheKey($provider, $model), $result, now()->addMinutes(10));
+        Cache::put($this->cacheKey($provider, $model), $result, now()->addMinutes(5));
         return $result;
     }
 
@@ -199,7 +210,7 @@ final class TrendAiConnection
             'PROVIDER_PERMISSION_DENIED' => 'API permission denied. Check key access to the selected model.',
             'PROVIDER_MODEL_NOT_FOUND', 'PROVIDER_MODEL_UNSUPPORTED' => 'The selected model is unavailable or does not support generation.',
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
-            'PROVIDER_RATE_LIMITED' => 'Provider rate or quota limit reached. Try again later or switch provider.',
+            'PROVIDER_RATE_LIMITED' => 'Provider rate limit reached. Retry after the provider cooldown.',
             'PROVIDER_INVALID_REQUEST' => 'Provider rejected the request. Check the model configuration.',
             'CONTENT_REJECTED' => \App\Domain\Careers\Services\CareerTrendGeneration::rejectionMessage($diagnostics),
             'AI_REFUSED' => 'The AI model refused the request. Review the request and model configuration before retrying.',

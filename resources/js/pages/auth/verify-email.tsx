@@ -29,6 +29,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 
                         <TextLink
                             href={logout()}
+                            as="button"
                             className="mx-auto block text-sm"
                         >
                             Log out

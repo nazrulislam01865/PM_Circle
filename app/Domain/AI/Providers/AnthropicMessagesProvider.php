@@ -18,7 +18,7 @@ final class AnthropicMessagesProvider implements AiProvider
         return app(ProviderSafety::class)->run($context,
             fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
             fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
-                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true));
+                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true), schema: $schema);
     }
 
     private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
@@ -31,7 +31,7 @@ final class AnthropicMessagesProvider implements AiProvider
         if (! $key) throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         try {
-            $response = AiHttp::client()->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds', 25)))->post('https://api.anthropic.com/v1/messages', [
+            $response = AiHttp::client(feature: $feature, operation: $safetyCall ? 'safety' : 'generation')->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds', 25)))->post('https://api.anthropic.com/v1/messages', [
                 'model' => $model, 'max_tokens' => $maxOutputTokens, 'system' => $instructions,
                 'messages' => [['role' => 'user', 'content' => $message]],
                 'tools' => [['name' => 'pmwaypoint_structured_answer', 'description' => 'Return the requested answer as structured data only.', 'input_schema' => $schema]],
@@ -39,9 +39,9 @@ final class AnthropicMessagesProvider implements AiProvider
             ]);
         } catch (ConnectionException) { throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503); }
         if (! $response->successful()) {
-            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            $code = $response->json('error.code') ?? $response->json('error.type');
-            throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401,402,403,404,429], true));
+            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ProviderHttpFailure::details($response));
+            $code = ProviderHttpFailure::errorCode((array) $response->json());
+            throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401,402,403,404,429], true), details: ProviderHttpFailure::details($response));
         }
         $data = $response->json();
         $tool = collect($data['content'] ?? [])->filter(fn ($part) => ($part['type'] ?? null) === 'tool_use' && ($part['name'] ?? null) === 'pmwaypoint_structured_answer');

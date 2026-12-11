@@ -35,7 +35,13 @@ final class InterviewAiReviewTest extends TestCase
         DB::table('ai_features')->where('code', InterviewAiReview::FEATURE)->update(['enabled' => true]);
         DB::table('ai_model_prices')->insert(['model' => 'gpt-5-nano', 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.5, 'output_usd_per_m' => 2, 'created_at' => now(), 'updated_at' => now()]);
         app(AiCreditService::class)->grant($this->member->id, 'test', 'interview-review-grant', 100, now()->addWeek());
-        $session = DB::table('interview_sessions')->insertGetId(['user_id' => $this->member->id, 'industry' => 'software', 'role' => 'Project Manager', 'experience' => 'mid', 'question_types' => json_encode(['Situational']), 'answer_mode' => 'both', 'questions' => json_encode([['text' => 'How do you manage delivery risk?']]), 'question_count' => 1, 'status' => 'in_progress', 'created_at' => now(), 'updated_at' => now()]);
+        $session = DB::table('interview_sessions')->insertGetId(['user_id' => $this->member->id, 'industry' => 'software', 'role' => 'Project Manager', 'experience' => 'mid', 'question_types' => json_encode(['Situational']), 'answer_mode' => 'both', 'questions' => json_encode([
+            ['text' => 'How do you manage delivery risk?'],
+            ['text' => 'How do you manage a scope change?'],
+            ['text' => 'How do you communicate with stakeholders?'],
+            ['text' => 'How do you prioritize project work?'],
+            ['text' => 'How do you measure project success?'],
+        ], JSON_THROW_ON_ERROR), 'question_count' => 5, 'status' => 'in_progress', 'created_at' => now(), 'updated_at' => now()]);
         $this->answerId = DB::table('interview_answers')->insertGetId(['interview_session_id' => $session, 'position' => 0, 'answer' => $this->answer, 'mode' => 'type', 'status' => 'submitted', 'score' => null, 'created_at' => now(), 'updated_at' => now()]);
     }
 

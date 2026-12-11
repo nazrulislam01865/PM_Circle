@@ -26,6 +26,10 @@ final class DailyChallengeAiTest extends TestCase
         config()->set('pm-ai.editorial_enabled', true);
         config()->set('pm-ai.daily_challenge_api_key', 'test-key-unused');
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
+        config()->set('pm-ai.global_daily_budget_usd', 5);
+        config()->set('pm-ai.editorial_budget_usd', 1);
+        config()->set('pm-ai.global_monthly_budget_usd', 100);
+        config()->set('pm-ai.daily_cover_enabled', false);
     }
 
     private function enable(bool $publish = true): void
@@ -202,6 +206,7 @@ final class DailyChallengeAiTest extends TestCase
             ]);
             DB::table('ai_editorial_drafts')->where('id', $draftId)
                 ->update(['request_id' => $requestId]);
+            DB::transaction(fn () => app(\App\Domain\AI\Services\AiBudgetService::class)->reserveAmount($requestId, 'scenario_generate', 0.001));
 
             app(AiExecutionService::class)->execute($requestId);
             $this->assertSame($case['moderate'], $fake->seenModeration[$index]);

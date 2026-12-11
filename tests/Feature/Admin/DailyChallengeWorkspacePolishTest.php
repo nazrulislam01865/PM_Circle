@@ -26,15 +26,15 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_generation_limit_does_not_consume_the_read_or_manual_draft_budget(): void
+    public function test_generation_limit_applies_to_manual_ai_drafts_but_not_reads(): void
     {
         for ($i = 0; $i < 5; $i++) {
             $this->postJson(self::BASE.'/drafts', ['mode' => 'test', 'key' => 'invalid'])->assertUnprocessable();
         }
         $this->postJson(self::BASE.'/drafts', ['mode' => 'test', 'key' => 'invalid'])->assertStatus(429);
         $this->get(self::BASE.'?section=challenges')->assertOk();
-        $this->post(self::BASE.'/drafts', ['mode' => 'manual', 'key' => (string) Str::uuid()])->assertRedirect();
-        $this->assertDatabaseCount('ai_editorial_drafts', 1);
+        $this->postJson(self::BASE.'/drafts', ['mode' => 'manual', 'key' => (string) Str::uuid(), 'content' => ['focus' => 'Planning', 'difficulty' => 'Intermediate', 'situation' => 'A delivery risk needs a decision.']])->assertStatus(429);
+        $this->assertDatabaseCount('ai_editorial_drafts', 0);
     }
 
     public function test_review_filter_and_save_and_approve_use_the_same_reviewed_content(): void
@@ -47,8 +47,8 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $content = [
             'title' => 'Supplier delays', 'summary' => 'Review the options.', 'situation' => 'A supplier faces a delay.',
             'learner_prompt' => 'What would you do?', 'known_facts' => ['A deadline exists', 'Negotiation is possible'],
-            'topics' => ['Procurement'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
-            'rubric_criteria' => [['key' => 'risk', 'description' => 'Assess the risk', 'max_points' => 5], ['key' => 'action', 'description' => 'Choose an action', 'max_points' => 5]],
+            'topics' => ['Planning', 'Risk'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
+            'rubric_criteria' => \Tests\Support\AiResponsesFixture::rubric(),
         ];
         $id = DB::table('ai_editorial_drafts')->insertGetId([
             'feature' => 'scenario_generate', 'slot_key' => 'daily-scenario:'.now('Asia/Dhaka')->toDateString(),
@@ -58,7 +58,7 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->get(self::BASE.'?section=challenges&status=pending_approval')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('drafts.data.0.id', $id)->where('drafts.data.0.status', 'pending_review'));
         $invalid = $content;
-        $invalid['rubric_criteria'][0]['max_points'] = 4;
+        $invalid['rubric_criteria'][0]['max_points'] = 3;
         $this->putJson(self::BASE.'/drafts/'.$id, ['content' => $invalid, 'approve' => true])->assertUnprocessable();
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $id, 'status' => 'pending_review']);
         $content['title'] = 'Reviewed supplier delays';
@@ -79,7 +79,7 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
             'title' => 'Supplier delays', 'summary' => 'Review the options.', 'situation' => 'A supplier faces a delay.',
             'learner_prompt' => 'What would you do?', 'known_facts' => ['A deadline exists', 'Negotiation is possible'],
             'topics' => ['Planning', 'Risk'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
-            'rubric_criteria' => [['key' => 'risk', 'description' => 'Assess the risk', 'max_points' => 5], ['key' => 'action', 'description' => 'Choose an action', 'max_points' => 5]],
+            'rubric_criteria' => \Tests\Support\AiResponsesFixture::rubric(),
         ];
         $slot = 'daily-test:'.Str::uuid().':1';
         $id = DB::table('ai_editorial_drafts')->insertGetId([
@@ -90,7 +90,7 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->get(self::BASE.'?section=challenges&status=pending_approval')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('drafts.data.0.id', $id));
         $invalid = $content;
-        $invalid['rubric_criteria'][0]['max_points'] = 4;
+        $invalid['rubric_criteria'][0]['max_points'] = 3;
         $this->putJson(self::BASE.'/drafts/'.$id, ['content' => $invalid, 'approve' => true])->assertUnprocessable();
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $id, 'status' => 'pending_review']);
         $this->put(self::BASE.'/drafts/'.$id, ['content' => $content, 'approve' => true])->assertSessionHasNoErrors();
@@ -102,7 +102,7 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->assertDatabaseCount('scenarios', 0);
     }
 
-    public function test_challenge_drafts_have_numbered_server_pagination(): void
+    public function test_failed_challenge_drafts_have_numbered_server_pagination(): void
     {
         $rows = [];
         for ($i = 0; $i < 12; $i++) {
@@ -110,10 +110,10 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
                 'status' => 'failed', 'created_at' => now(), 'updated_at' => now()];
         }
         DB::table('ai_editorial_drafts')->insert($rows);
-        $this->get(self::BASE.'?section=challenges&status=test')->assertOk()
+        $this->get(self::BASE.'?section=challenges&list=failed')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('drafts.data', 10)->where('drafts.total', 12)
                 ->where('drafts.current_page', 1)->where('drafts.last_page', 2)->has('drafts.links', 4));
-        $this->get(self::BASE.'?section=challenges&status=test&draft_page=2')->assertOk()
+        $this->get(self::BASE.'?section=challenges&list=failed&draft_page=2')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('drafts.data', 2)->where('drafts.total', 12)
                 ->where('drafts.current_page', 2)->where('drafts.from', 11)->where('drafts.to', 12));
     }

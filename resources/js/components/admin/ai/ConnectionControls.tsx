@@ -4,15 +4,33 @@ import { Link } from '@inertiajs/react';
 import { Bot, ExternalLink } from 'lucide-react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import type { ReactNode } from 'react';
+import { connectionPresentation } from './connection-presentation';
+import '../../../../css/pm-ai-connection-status.css';
 
 export type ConnectionDisplay = {
     configured?: boolean; operation?: string; code?: string | null; credential_health_code?: string | null; credential_checked_at?: string | null; label?: string; credential_name?: string | null; routing_target?: string; model: string | null; connected: boolean; checked_at: string | null;
-    message: string; pending?: boolean; verification?: 'generation' | 'moderation' | 'model' | 'responses';
+    message: string; retry_at?: string | null; remediation_required?: boolean; pending?: boolean; verification?: 'generation' | 'moderation' | 'model' | 'responses';
 };
 export function ConnectionStatus({ connection }: { connection: ConnectionDisplay }) {
-    const text = connection.pending ? 'Testing…' : connection.connected
-        ? (connection.verification === 'model' ? 'Model access verified' : 'Connected') : connection.code === 'PROVIDER_NOT_CONFIGURED' ? 'Not assigned' : connection.code === 'NOT_TESTED' ? 'Assigned · Test required' : connection.code === 'FEATURE_DISABLED' ? 'Disabled' : connection.code === 'PROVIDER_STATUS_UNKNOWN' ? (connection.operation === 'daily_challenge_review' ? 'Test incomplete · Retry available' : 'Needs reconciliation') : 'Disconnected';
-    return <span className={`pm-career-settings-status ${connection.pending || connection.code === 'NOT_TESTED' ? '' : connection.connected ? 'is-configured' : 'is-disconnected'}`}><i aria-hidden="true"/>{text}</span>;
+    const { label, tone } = connectionPresentation(connection);
+    return <span className={`pm-career-settings-status pm-ai-connection-status is-${tone}`}><i aria-hidden="true"/>{label}</span>;
+}
+/** Shared diagnostic summary, rendered before settings controls. No requests are made here. */
+export function ConnectionNotice({ connection, label }: { connection: ConnectionDisplay; label?: string }) {
+    const { tone, summary } = connectionPresentation(connection);
+    const checked = [connection.checked_at, connection.credential_checked_at].filter((value): value is string => !!value).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];
+    return <div className={`pm-ai-connection-notice is-${tone}`}>
+        <p role="status">{label && <strong>{label}: </strong>}{summary}</p>
+        {connection.retry_at && <p>Retry after {new Date(connection.retry_at).toLocaleString()}.</p>}
+        {connection.remediation_required && <p>Correct the provider issue, then verify the API key in Connect AI.</p>}
+        <details><summary>Connection details</summary><div className="pm-ai-connection-notice-details">
+            <p>{connection.message}</p>
+            {connection.credential_name && <p>API credential: {connection.credential_name}</p>}
+            {connection.model && <p>Model: {connection.model}</p>}
+            {connection.credential_health_code && <p>Credential health: {aiStatusMessage(connection.credential_health_code)}</p>}
+            {checked && <p>Last recorded check: {new Date(checked).toLocaleString()}</p>}
+        </div></details>
+    </div>;
 }
 function CredentialHealth({ connection }: { connection: ConnectionDisplay }) {
     if (!connection.credential_name) return null;

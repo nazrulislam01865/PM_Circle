@@ -206,7 +206,7 @@ function AiSetup({rules,settings,connection,reviewConnection,timeout,fail,coverM
                     <div className="pm-dc-actions pm-dc-actions-end"><Link className="pm-admin-button" href={applicationUrl(`${base}?section=setup&tab=history&history_view=reviews`)}>Answer review history</Link><Button primary type="submit" disabled={reviewForm.processing}>{reviewForm.processing?'Saving…':'Save review settings'}</Button></div>
                 </form>
             </ConnectionPanel>
-            <Panel title="Image generation connection"><EditorialImageConnectionPicker onSaved={()=>router.reload({only:['coverConnection','coverModel']})}/></Panel>
+            <EditorialImageConnectionPicker onSaved={()=>router.reload({only:['coverConnection','coverModel']})}/>
             <Panel title="Generation settings">
                 <form className="pm-dc-form" onSubmit={e=>{e.preventDefault();form.put(applicationUrl(`${base}/settings`),{preserveScroll:true,...fail});}}>
                     <SettingsDisclosure title="Cover image" hasError={!!(form.errors.cover_prompt||form.errors.cover_enabled)}><EditorialCoverSettings compact id="daily" enabled={form.data.cover_enabled} prompt={form.data.cover_prompt} model={coverModel} connection={coverConnection} onEnabled={v=>form.setData('cover_enabled',v)} onPrompt={v=>form.setData('cover_prompt',v)} error={form.errors.cover_prompt} enabledError={form.errors.cover_enabled}/></SettingsDisclosure>

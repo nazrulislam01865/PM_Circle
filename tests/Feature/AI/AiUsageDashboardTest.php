@@ -57,6 +57,8 @@ final class AiUsageDashboardTest extends TestCase
                 ->where('capabilities.quotas', true)
                 ->where('capabilities.credits', true)
                 ->has('byFeature')
+                ->where('providerUsage.calls', 0)
+                ->where('configuration.execution.max_additional_attempts', 2)
             );
         $this->getJson('/admin/ai/usage-management/members?q=test')->assertOk();
         $this->getJson('/admin/ai/credits/reconciliation')->assertOk()->assertJsonPath('auto_repaired', false);

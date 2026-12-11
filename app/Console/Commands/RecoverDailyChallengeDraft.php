@@ -152,7 +152,8 @@ final class RecoverDailyChallengeDraft extends Command
     private function authorizedActor(): ?User
     {
         $input = $this->option('actor');
-        if (! is_string($input) || ! ctype_digit($input) || (int) $input < 1) {
+        // CLI options are strings; programmatic Artisan calls may pass an integer.
+        if ((! is_int($input) && (! is_string($input) || ! ctype_digit($input))) || (int) $input < 1) {
             return null;
         }
         $actor = User::find((int) $input);

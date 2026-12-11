@@ -21,7 +21,7 @@ final class AiRequestController extends Controller
             $receipt = $gateway->submit($request->user(), $request->validated());
             return response()->json($receipt, in_array($receipt['status'], ['completed', 'failed'], true) ? 200 : 202);
         } catch (AiFailure $e) {
-            return response()->json(['code' => $e->safeCode, 'message' => $e->safeCode === 'INSUFFICIENT_CREDITS' && isset($e->details['available'], $e->details['required']) ? sprintf('This request needs %d credits; you have %d available.', $e->details['required'], $e->details['available']) : $this->safeMessage($e->safeCode), ...($e->safeCode === 'INSUFFICIENT_CREDITS' ? $e->details : [])], $e->httpStatus);
+            return response()->json(['code' => $e->safeCode, 'message' => $e->safeCode === 'INSUFFICIENT_CREDITS' && isset($e->details['available'], $e->details['required']) ? sprintf('This request needs %d credits; you have %d available.', $e->details['required'], $e->details['available']) : $this->safeMessage($e->safeCode), ...($e->safeCode === 'INSUFFICIENT_CREDITS' ? $e->details : []), ...(!empty($e->details['retry_at']) ? ['retry_at' => $e->details['retry_at']] : [])], $e->httpStatus);
         }
     }
 
@@ -33,6 +33,9 @@ final class AiRequestController extends Controller
         $response = ['request_id' => $row->request_uuid, 'status' => $row->status,
             'feature' => $row->feature_code, 'credits_reserved' => (int) $row->estimated_hold,
             'credits_charged' => (int) $row->final_charge];
+        if ($row->status === 'queued' && $row->retry_at !== null) {
+            $response['retry_at'] = \Illuminate\Support\Carbon::parse($row->retry_at)->toIso8601String();
+        }
         if ($row->status === 'completed') {
             $response['usage'] = [
                 'input_tokens' => (int) $row->input_tokens, 'cached_input_tokens' => (int) $row->cached_tokens,
@@ -86,6 +89,8 @@ final class AiRequestController extends Controller
             'COURSE_AI_CYCLE_LIMIT' => 'Your membership cycle AI reply allowance has been reached.',
             'COURSE_AI_CONCURRENT_LIMIT' => 'Another AI request is pending. Wait for it to finish or check its status.',
             'RATE_LIMITED' => 'Too many AI submissions in a short time. Try again in one minute.',
+            'PROVIDER_RATE_LIMITED', 'PROVIDER_UNAVAILABLE' => 'AI is temporarily busy. Try again after the provider cooldown. No credits were charged.',
+            'PROVIDER_QUOTA_EXHAUSTED' => 'AI is temporarily unavailable. An administrator must review the provider billing or quota.',
 
             'INSUFFICIENT_CREDITS' => 'Your available AI credit balance is insufficient.',
             'AI_CREDIT_RATE_NOT_CONFIGURED' => 'An administrator must configure a positive credit charge for this assistant. No credits were charged.',

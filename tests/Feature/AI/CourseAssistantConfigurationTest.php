@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 final class CourseAssistantConfigurationTest extends TestCase
@@ -41,9 +42,19 @@ final class CourseAssistantConfigurationTest extends TestCase
         $this->assertDatabaseHas('ai_workspace_feature_routes', ['feature_code' => $code, 'primary_credential_id' => $credential, 'daily_usd' => null]);
         $this->getJson($connectionUrl)->assertOk()->assertJsonPath('selected', (string) $credential)->assertDontSee('synthetic-dedicated-course-key');
         $this->putJson($connectionUrl, $assignment)->assertConflict();
-        $this->get('/admin/ai/course-assistant-settings')->assertOk()->assertInertia(fn ($page) => $page->where('feature.min_plan', 'pro')->where('feature.credit_tariff', 3));
+        $this->get('/admin/ai/course-assistant-settings')->assertOk()->assertInertia(fn ($page) => $page->where('feature.min_plan', 'pro')->missing('feature.credit_tariff'));
         $routeBefore = DB::table('ai_workspace_feature_routes')->where('feature_code', $code)->first();
-        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => true, 'min_plan' => 'plus', 'credit_tariff' => 4, 'output_token_limit' => 1000, 'lesson_context_bytes' => 10000, 'lesson_history_messages' => 4])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
+        $limitsUrl = '/admin/ai/usage-management/feature-limits/'.$code;
+        Http::fake();
+        DB::table('ai_workspace_credentials')->where('id', $credential)->update(['health_code' => 'PROVIDER_RATE_LIMITED']);
+        $this->putJson($limitsUrl, ['credit_tariff' => 4, 'output_token_limit' => 1000, 'lesson_context_bytes' => 10000, 'lesson_history_messages' => 4])->assertOk()->assertJsonPath('saved', true);
+        Http::assertNothingSent();
+        $this->get('/admin/ai/usage-management?feature='.$code)->assertOk()->assertInertia(fn ($page) => $page->where('initialFeature', $code)->where('featureLimits', fn ($features) => collect($features)->contains(fn ($feature) => $feature['code'] === $code && $feature['output_token_limit'] === 1000 && $feature['lesson_context_bytes'] === 10000 && $feature['lesson_history_messages'] === 4)));
+        $this->putJson($limitsUrl, ['output_token_limit' => 5001, 'lesson_context_bytes' => 5999, 'lesson_history_messages' => 3])->assertUnprocessable()->assertJsonValidationErrors(['output_token_limit', 'lesson_context_bytes', 'lesson_history_messages']);
+        $this->putJson('/admin/ai/usage-management/feature-limits/ask_ai', ['lesson_context_bytes' => 10000])->assertUnprocessable();
+        $this->putJson('/admin/ai/course-assistant-settings', ['enabled' => true, 'min_plan' => 'plus', 'output_token_limit' => 1200])->assertUnprocessable()->assertJsonValidationErrors('output_token_limit');
+        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => true, 'min_plan' => 'plus'])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
+        DB::table('ai_workspace_credentials')->where('id', $credential)->update(['health_code' => 'OPERATION_VERIFIED']);
         $this->assertDatabaseHas('ai_features', ['code' => $code, 'enabled' => true, 'min_plan' => 'plus', 'credit_tariff' => 4, 'daily_limit' => null, 'max_output_tokens' => 1000, 'tariff_version' => 3, 'lesson_context_bytes' => 10000, 'lesson_history_messages' => 4]);
         $this->assertEquals($routeBefore, DB::table('ai_workspace_feature_routes')->where('feature_code', $code)->first());
         $this->get('/admin/ai/workspace/features')->assertOk()->assertInertia(fn ($page) => $page->where('features', fn ($features) => collect($features)->contains(fn ($feature) => $feature['code'] === $code && $feature['min_plan'] === 'plus' && (int) $feature['credit_tariff'] === 4)));
@@ -57,11 +68,12 @@ final class CourseAssistantConfigurationTest extends TestCase
         $this->assertDatabaseHas('ai_requests', ['feature_code' => $code, 'subject_type' => 'feature_connection_test', 'user_id' => null]);
         $limited = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         $this->actingAs($limited)->get('/admin/ai/course-assistant-settings')->assertOk()->assertInertia(fn ($page) => $page->where('canBudget', true));
-        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => false, 'min_plan' => 'plus', 'output_token_limit' => 1000, 'credit_tariff' => 0])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('ai_features', ['code' => $code, 'enabled' => false, 'credit_tariff' => 0]);
+        $this->from('/admin/ai/course-assistant-settings')->put('/admin/ai/course-assistant-settings', ['enabled' => false, 'min_plan' => 'plus'])->assertRedirect('/admin/ai/course-assistant-settings')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('ai_features', ['code' => $code, 'enabled' => false, 'credit_tariff' => 4, 'max_output_tokens' => 1000]);
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $limited->id]);
         $this->actingAs(User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]));
         $this->putJson('/admin/ai/course-assistant-settings', [])->assertForbidden();
         $this->putJson('/admin/ai/workspace/features/'.$code, [])->assertForbidden();
+        $this->putJson($limitsUrl, ['output_token_limit' => 1200])->assertForbidden();
     }
 }

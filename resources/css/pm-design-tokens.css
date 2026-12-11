@@ -168,6 +168,7 @@
        Overlay and content share a layer: portal insertion order keeps a later
        modal's backdrop above the earlier modal, including nested dialogs.
        Portaled select menus and other floating controls stay above the modal. */
+    --pm-guide-sticky-action-layer: 10;
     --pm-guide-dialog-layer: 900;
     --pm-guide-floating-layer: 1000;
     --pm-compose-width: 40rem;

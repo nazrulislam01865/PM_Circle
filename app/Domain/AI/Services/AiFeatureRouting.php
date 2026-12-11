@@ -158,7 +158,7 @@ final class AiFeatureRouting
 
     public function compatible(string $feature, string $adapter, string $model): bool
     {
-        if (in_array($feature, [AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)) return $adapter === 'openai' && $model === \App\Domain\AI\Providers\NanoCourseSafety::MODEL && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
+        if (in_array($feature, [AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)) return $adapter === 'openai' && \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model) && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
         if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) {
             // Only approved OpenAI Responses text families with structured-output support.
             return $adapter === 'openai'
@@ -184,8 +184,7 @@ final class AiFeatureRouting
             if (! $row) {
                 throw ValidationException::withMessages(['enabled' => 'Run the course AI feature migration first.']);
             }
-            $settings = $this->catalogSettings($row, $data);
-            $settings += array_intersect_key($data, array_flip(['lesson_context_bytes', 'lesson_history_messages']));
+            $settings = $this->catalogSettings($row, array_intersect_key($data, array_flip(['enabled', 'min_plan'])));
             if (($settings['enabled'] ?? $row->enabled) && (! $this->compatible($feature, 'openai', $row->model) || ! self::price($row->model))) {
                 throw ValidationException::withMessages(['enabled' => 'Assign a compatible approved model with current pricing in AI integration first.']);
             }
@@ -210,6 +209,9 @@ final class AiFeatureRouting
             }
             $settings = $row && ! in_array($feature, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true)
                 ? $this->catalogSettings($row, $data) : [];
+            if ($row && $feature === AiFeatureCatalog::LESSON_ASSISTANT) {
+                $settings += array_intersect_key($data, array_flip(['lesson_context_bytes', 'lesson_history_messages']));
+            }
             $settings = array_filter($settings, fn ($value, $key) => ($value === null) !== ($row->{$key} === null) || $value != $row->{$key}, ARRAY_FILTER_USE_BOTH);
             $routeValues = array_intersect_key($data, array_flip(['daily_usd']));
             if (AiFeatureCatalog::usesSharedCredits($feature) && array_key_exists('daily_usd', $routeValues)) {

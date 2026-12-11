@@ -29,7 +29,12 @@ final class AiWorkspaceController extends Controller
         'interview-assistant' => ['interview_answer_review'],
     ];
 
-    public function index(Request $request, string $section, AiAdminAccess $access, AiWorkspaceCredentials $credentials, AiRuntimeSettings $runtime)
+    public function interviewSettings(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials, AiRuntimeSettings $runtime)
+    {
+        return $this->index($request, 'interview-assistant', $access, $credentials, $runtime, interviewContext: true);
+    }
+
+    public function index(Request $request, string $section, AiAdminAccess $access, AiWorkspaceCredentials $credentials, AiRuntimeSettings $runtime, bool $interviewContext = false)
     {
         $access->authorize($request->user(), 'ai.view_workspace');
         abort_unless(in_array($section, self::PAGES, true), 404);
@@ -40,6 +45,11 @@ final class AiWorkspaceController extends Controller
         }
         $featureSettings = self::FEATURE_SETTINGS[$section] ?? null;
         $data = ['section' => $section, 'initialProvider' => 'all'];
+        if ($section === 'health') {
+            $view = $request->query('view');
+            $data['healthView'] = in_array($view, ['events', 'failures', 'guidance'], true) ? $view : 'connections';
+        }
+        if ($interviewContext) $data['interviewContext'] = true;
         $target = $request->query('slot');
         if ($section === 'overview' || $featureSettings !== null) $data['gatewayEnabled'] = (bool) config('pm-ai.enabled');
         if ($section === 'keys' && is_string($target) && array_key_exists($target, AiRuntimeSettings::SLOTS)) $data['initialSlot'] = $target;
@@ -53,7 +63,7 @@ final class AiWorkspaceController extends Controller
                 if ($profile) $data['initialProvider'] = $section === 'models' ? $profile['adapter'] : (string) $profile['id'];
             }
         }
-        if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'features', 'health', 'budget', 'usage'], true)) {
+        if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'features', 'budget', 'usage'], true) || ($section === 'health' && $data['healthView'] === 'connections')) {
             $slots = match ($section) {
                 'resume-assistant' => ['api_key', 'resume_extract_api_key'],
                 'interview-assistant' => ['api_key'],
@@ -64,6 +74,16 @@ final class AiWorkspaceController extends Controller
         }
         if ($featureSettings !== null || in_array($section, ['overview', 'features', 'budget'], true)) {
             $data['features'] = $this->features($featureSettings);
+            if ($featureSettings !== null) {
+                // Reuse saved diagnostics; rendering settings never runs a paid test.
+                $diagnostics = app(\App\Domain\AI\Services\FeatureConnectionStatus::class);
+                foreach ($data['features'] as &$feature) {
+                    $feature['connection'] = $feature['code'] === 'resume_extract'
+                        ? $this->extractionConnectionStatus($feature, $credentials)
+                        : $diagnostics->status($feature['code'], $feature['model'], $feature['enabled']);
+                }
+                unset($feature);
+            }
         }
         if (in_array($section, ['keys', 'overview'], true)) {
             $data['guidedConnection'] = app(AiGuidedConnection::class)->options();
@@ -81,21 +101,48 @@ final class AiWorkspaceController extends Controller
         }
         if ($section === 'audit') {
             $data['audit'] = DB::table('ai_audit_events as e')->leftJoin('users as u', 'u.id', '=', 'e.actor_id')
-                ->orderByDesc('e.id')->select('e.id', 'e.action', 'e.subject_type', 'e.subject_id', 'e.reason', 'e.created_at', 'u.name as actor_name')->paginate(25);
+                ->orderByDesc('e.id')->select('e.id', 'e.action', 'e.subject_type', 'e.subject_id', 'e.reason', 'e.created_at', 'u.name as actor_name')
+                ->paginate(15);
+        }
+        if ($section === 'features') {
+            $data['featureView'] = $request->query('view') === 'prompts' ? 'prompts' : 'routing';
         }
         if ($section === 'health') {
-            $data['healthEvents'] = DB::table('ai_audit_events as e')->leftJoin('ai_workspace_credentials as c', 'c.id', '=', 'e.subject_id')
-                ->where('e.subject_type', 'ai_workspace_credentials')->whereIn('e.action', ['credential.test', 'credential.rotate', 'credential.runtime.failure', 'credential.runtime.recovered'])
-                ->orderByDesc('e.id')->limit(25)->get(['e.id', 'e.reason', 'e.created_at', 'c.name'])->map(function ($event) {
-                    if ($event->name === null && preg_match('/^Environment credential ([a-z_]+):/', $event->reason, $match)) {
-                        $event->name = AiRuntimeSettings::SLOTS[$match[1]]['name'] ?? 'Environment credential';
-                    }
-                    return $event;
-                });
-            $data['failures'] = DB::table('ai_requests')->whereIn('status', ['failed', 'provider_status_unknown'])->orderByDesc('id')->limit(25)
-                ->get(['feature_code', 'provider', 'status', 'error_code', 'created_at']);
+            if ($data['healthView'] === 'events') {
+                $data['healthEvents'] = DB::table('ai_audit_events as e')->leftJoin('ai_workspace_credentials as c', 'c.id', '=', 'e.subject_id')
+                    ->where('e.subject_type', 'ai_workspace_credentials')->whereIn('e.action', ['credential.test', 'credential.rotate', 'credential.runtime.failure', 'credential.runtime.recovered'])
+                    ->orderByDesc('e.id')->paginate(15, ['e.id', 'e.reason', 'e.created_at', 'c.name'], 'page')->appends(['view' => 'events'])
+                    ->through(function ($event) {
+                        if ($event->name === null && preg_match('/^Environment credential ([a-z_]+):/', $event->reason, $match)) {
+                            $event->name = AiRuntimeSettings::SLOTS[$match[1]]['name'] ?? 'Environment credential';
+                        }
+                        return $event;
+                    });
+            }
+            if ($data['healthView'] === 'failures') {
+                $data['failures'] = DB::table('ai_requests')->whereIn('status', ['failed', 'provider_status_unknown'])->orderByDesc('id')
+                    ->paginate(15, ['feature_code', 'provider', 'status', 'error_code', 'created_at'], 'page')->appends(['view' => 'failures']);
+            }
         }
         return Inertia::render('admin/AiWorkspace', $data);
+    }
+
+    /** Extraction uses a separate direct credential diagnostic, not the queued text test. */
+    private function extractionConnectionStatus(array $feature, AiWorkspaceCredentials $credentials): array
+    {
+        $routing = app(AiFeatureRouting::class);
+        $slot = AiFeatureRouting::slot('resume_extract');
+        $account = $routing->primaryAccounting('resume_extract', $slot);
+        $health = $credentials->healthFor($account, $slot);
+        $configured = $account !== null && filled($feature['model']);
+        $code = ! $feature['enabled'] ? 'FEATURE_DISABLED' : (! $configured ? 'PROVIDER_NOT_CONFIGURED' : 'NOT_TESTED');
+
+        $block = $configured && $feature['enabled'] ? \App\Domain\AI\Support\AiHttp::status(\App\Domain\AI\Support\AiHttp::endpoint('openai', $feature['model']), $routing->primarySecret('resume_extract', $slot), $feature['model']) : null;
+        return [...$health, 'operation' => 'resume_extract', 'model' => $feature['model'],
+            'credential_name' => $routing->primaryName('resume_extract', $slot), 'configured' => $configured,
+            'connected' => false, 'checked_at' => null, 'code' => $code,
+            'message' => 'Extraction credential health is shown here. Test the saved extraction operation to verify this model and credential together.',
+            ...($block ? [...$block, 'message' => AiCredentialDiagnostic::message($block['code'])] : [])];
     }
 
     private function features(?array $only = null): array
@@ -167,6 +214,7 @@ final class AiWorkspaceController extends Controller
                 'provider' => str_starts_with($model, 'gemini-') ? 'gemini' : (str_starts_with($model, 'claude-') ? 'anthropic' : 'openai'),
                 'capability' => $row->capability,
                 'enabled' => $enabled, 'fixed' => $fixed, 'price' => $priced->get($model),
+                'course_compatible' => $text && $enabled && \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model),
                 'daily_challenge_compatible' => $text && $enabled && (($fixed && AiFeatureRouting::dailyModelIdentifier($model)) || ((bool) $row->enabled && AiFeatureRouting::registeredDailyModelIdentifier($model))),
                 'status' => $fixed ? 'Active' : $row->availability];
         })->all();
@@ -460,8 +508,32 @@ final class AiWorkspaceController extends Controller
         $ratioCategory = HomepageMasterData::EDITORIAL_IMAGE_RATIO;
         $ratioPresets = array_map(fn ($option) => ['value' => $option['value'], 'label' => $option['label']],
             HomepageMasterData::options(categories: [$ratioCategory])[$ratioCategory] ?? []);
+        $state = $image->status();
         return response()->json(['ratio_presets' => $ratioPresets, 'standard_sizes' => EditorialImageConnection::SIZES, 'model'=>$image->model(),'credential_id'=>$slot?->credential_id === null ? '' : (string) $slot->credential_id,
-            'size'=>$image->size(),'status'=>$image->status(),'models'=>EditorialImageConnection::options(),'credentials'=>$keys])->header('Cache-Control','no-store');
+            'size'=>$image->size(),'status'=>$state,'connection'=>$this->imageConnectionStatus($image, $slot, $state),'models'=>EditorialImageConnection::options(),'credentials'=>$keys])->header('Cache-Control','no-store');
+    }
+
+    /** A shared legacy text key's diagnostic is not evidence of image verification. */
+    private function imageConnectionStatus(EditorialImageConnection $image, ?object $slot, string $state): array
+    {
+        $key = $slot?->credential_id ? DB::table('ai_workspace_credentials')->where('id', $slot->credential_id)->first(['name', 'slot', 'health_code', 'checked_at']) : null;
+        $dedicated = $key?->slot === EditorialImageConnection::SLOT;
+        $health = $dedicated && $key->checked_at ? $key->health_code : null;
+        $code = match ($state) {
+            'Configured' => $health && $health !== 'RUNTIME_RECOVERED' && $health !== 'ACCESS_VERIFIED' ? $health : 'IMAGE_CONFIGURED',
+            'AI disabled' => 'FEATURE_DISABLED',
+            'Pricing required' => 'MODEL_PRICE_MISSING',
+            'Invalid image dimensions' => 'IMAGE_DIMENSIONS_INVALID',
+            default => 'PROVIDER_NOT_CONFIGURED',
+        };
+        $checkedAt = $dedicated && $key->checked_at ? \Illuminate\Support\Carbon::parse($key->checked_at)->toIso8601String() : null;
+        $model = $image->model();
+        $endpoint = \App\Domain\AI\Support\AiHttp::endpoint('openai', $model, EditorialImageConnection::directIdentifier($model) ? '/images/generations' : '/responses');
+        $block = $state === 'Configured' ? \App\Domain\AI\Support\AiHttp::status($endpoint, app(AiRuntimeSettings::class)->credential(EditorialImageConnection::SLOT), $model) : null;
+        return ['model' => $model, 'credential_name' => $key?->name, 'configured' => $state === 'Configured',
+            'connected' => $code === 'OPERATION_VERIFIED', 'code' => $code, 'checked_at' => $checkedAt,
+            'message' => $code === 'OPERATION_VERIFIED' ? 'Saved image credential was verified.' : ($state === 'Configured' && $health ? AiCredentialDiagnostic::message($health) : $state),
+            ...($block ? [...$block, 'connected' => false, 'message' => AiCredentialDiagnostic::message($block['code'])] : [])];
     }
 
     /** Test the exact proposed model and key before changing the shared image route. */
@@ -571,7 +643,9 @@ final class AiWorkspaceController extends Controller
         ]);
         $target = null;
         if (isset($data['feature'], $data['model'])) {
-            $operation = $this->connectionOperation($data['feature']);
+            $operation = in_array($data['feature'], ['course_starting_point', 'interview_answer_review', 'resume_analyze', 'resume_rewrite', 'resume_extract'], true)
+                ? ['slot' => AiFeatureRouting::slot($data['feature']), 'model' => null]
+                : $this->connectionOperation($data['feature']);
             $routing = app(AiFeatureRouting::class);
             $key = DB::table('ai_workspace_credentials')->where('id', $id)->first(['slot']);
             abort_unless($key && in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots($operation['slot']), true)

@@ -48,10 +48,11 @@
 .pm-ai-workspace-legend i{display:inline-block;width:.625rem;height:.625rem;background:var(--pm-action-blue);border-radius:2px}
 .pm-ai-workspace-legend span:nth-child(2) i{opacity:.4}
 .pm-ai-workspace-dialog{width:min(34rem,calc(100% - var(--s6)));padding:0;max-width:calc(100% - var(--s6));border-radius:var(--radius-card)}
-.pm-admin:has(.pm-ai-workspace) .pm-admin-page-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);flex-wrap:wrap}
-.pm-admin:has(.pm-ai-workspace) .pm-admin-page-heading>div{min-width:0}
-.pm-admin:has(.pm-ai-workspace) .pm-admin-page-heading h1{font-size:var(--pm-ai-admin-title);line-height:var(--line-h3);letter-spacing:var(--pm-guide-tracking-h1)}
-.pm-admin:has(.pm-ai-workspace) .pm-admin-page-heading p{margin-top:var(--s1);font-size:var(--pm-ai-admin-body)}
+/* Compact headings belong to standalone AI workspaces, not embedded module tabs. */
+.pm-admin:has(.pm-ai-workspace:not(.pm-ai-workspace--embedded)) .pm-admin-page-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);flex-wrap:wrap}
+.pm-admin:has(.pm-ai-workspace:not(.pm-ai-workspace--embedded)) .pm-admin-page-heading>div{min-width:0}
+.pm-admin:has(.pm-ai-workspace:not(.pm-ai-workspace--embedded)) .pm-admin-page-heading h1{font-size:var(--pm-ai-admin-title);line-height:var(--line-h3);letter-spacing:var(--pm-guide-tracking-h1)}
+.pm-admin:has(.pm-ai-workspace:not(.pm-ai-workspace--embedded)) .pm-admin-page-heading p{margin-top:var(--s1);font-size:var(--pm-ai-admin-body)}
 .pm-ai-workspace-provider-card h2{font-size:var(--pm-ai-admin-provider-title);line-height:var(--line-h3);color:var(--ink);font-weight:var(--bold);margin-bottom:var(--s3)}
 .pm-ai-workspace-provider-card .pm-ai-workspace-provider-icon{width:var(--s10);height:var(--s10)}
 .pm-ai-workspace-provider-icon.openai{background:var(--pm-guide-green-bg);color:var(--green)}
@@ -84,7 +85,7 @@
 @media(max-width:45rem){.pm-ai-workspace-provider-grid{grid-template-columns:1fr}.pm-ai-workspace-toolbar>.pm-admin-field{max-width:none}.pm-ai-workspace-panel>header,.pm-ai-workspace-body{padding:var(--s3)}}
 @media(max-width:45rem){.pm-ai-workspace-dialog-body{padding:var(--s4)}.pm-ai-workspace-dialog .pm-admin-field-grid{grid-template-columns:1fr}}
 
-.pm-admin:has(.pm-ai-workspace) .pm-admin-page-heading>.pm-admin-button{font-size:var(--pm-ai-admin-control-text);min-height:var(--pm-ai-admin-control-height)}
+.pm-admin:has(.pm-ai-workspace:not(.pm-ai-workspace--embedded)) .pm-admin-page-heading>.pm-admin-button{font-size:var(--pm-ai-admin-control-text);min-height:var(--pm-ai-admin-control-height)}
 .pm-ai-workspace-dialog .pm-admin-field input,.pm-ai-workspace-dialog .pm-admin-choice-trigger,.pm-ai-workspace-toolbar .pm-admin-field input,.pm-ai-workspace-toolbar .pm-admin-choice-trigger{min-height:var(--pm-ai-admin-control-height)}
 .pm-ai-workspace-dialog .pm-career-settings-dialog-actions>.pm-admin-button,.pm-ai-workspace-provider-card .pm-admin-button{min-height:var(--pm-ai-admin-control-height)}
 
@@ -194,3 +195,66 @@
 .pm-ai-test-feedback.is-error > svg { color:var(--red); }
 .pm-ai-resume-settings .pm-ai-assistant-actions > .pm-ai-compact-test { flex:1 1 18rem; }
 @media(max-width:45rem) { .pm-ai-resume-test-row { grid-template-columns:minmax(0,1fr); } .pm-ai-resume-test-row .pm-ai-compact-test > .pm-admin-button { justify-self:stretch; width:100%; } .pm-ai-resume-settings .pm-ai-assistant-actions > .pm-ai-compact-test { flex-basis:100%; } }
+
+/* Interview AI: use the same compact diagnostic and action controls as Resume AI. */
+.pm-ai-interview-settings { display:grid; gap:var(--s3); min-width:0; }
+.pm-ai-interview-settings .pm-ai-interview-enable { justify-content:flex-start; align-items:flex-start; border-bottom:0; border-top:1px solid var(--border); }
+.pm-ai-interview-enable > input { margin-top:var(--s1); }
+.pm-ai-interview-test { display:grid; gap:var(--s2); min-width:0; }
+.pm-ai-interview-test .pm-admin-hint { margin:0; }
+@media(max-width:45rem) {
+    .pm-ai-interview-settings .pm-ai-assistant-actions > .pm-admin-editor-actions { width:100%; margin-left:0; }
+    .pm-ai-interview-settings .pm-admin-editor-actions > .pm-admin-button { flex:1; }
+    .pm-ai-interview-settings .pm-ai-compact-test > .pm-admin-button { width:100%; }
+}
+
+/* Management screens use the same page hierarchy as other administration pages. */
+.pm-admin:has(.pm-ai-workspace--standard) .pm-admin-page-heading h1{font-size:var(--text-h1);line-height:var(--line-h1);letter-spacing:var(--pm-guide-tracking-h1)}
+.pm-admin:has(.pm-ai-workspace--standard) .pm-admin-page-heading p{font-size:var(--text-body);margin-top:var(--s2)}
+.pm-ai-workspace--standard .pm-ai-workspace-panel h2{font-size:var(--text-h3);line-height:var(--line-h3)}
+.pm-ai-workspace--standard .pm-ai-workspace-panel header p,.pm-ai-workspace--standard .pm-ai-workspace-table td{font-size:var(--text-sm)}
+.pm-ai-workspace--standard .pm-ai-workspace-panel>header>div{min-width:0;flex:1 1 16rem}
+.pm-ai-workspace-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:var(--line-sm)}
+.pm-ai-workspace-tabs{min-width:0;align-items:stretch}
+.pm-ai-workspace-tabs a,.pm-ai-workspace-tabs button{display:inline-flex;align-items:center;min-height:var(--control-height);border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);padding:var(--s3) var(--s4);font:var(--semibold) var(--text-sm)/var(--line-sm) var(--font-ui);text-decoration:none;cursor:pointer}
+.pm-ai-workspace-tabs a:hover,.pm-ai-workspace-tabs a.is-active,.pm-ai-workspace-tabs button.is-active{color:var(--blue)}
+.pm-ai-workspace-tabs a.is-active,.pm-ai-workspace-tabs button.is-active{border-bottom-color:var(--blue)}
+.pm-ai-workspace-tabs a:focus-visible,.pm-ai-workspace-tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.pm-ai-health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:var(--s4);min-width:0}
+.pm-ai-health-card{border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3);background:var(--surface);min-width:0}
+.pm-ai-health-card-heading{display:flex;gap:var(--s3);align-items:center;min-width:0}
+.pm-ai-health-card-heading>div{min-width:0;overflow-wrap:anywhere}
+.pm-ai-health-card-heading h3{font:var(--bold) var(--text-ui)/var(--line-ui) var(--font-ui);color:var(--ink)}
+.pm-ai-health-card small{font-size:var(--text-xs);color:var(--muted);overflow-wrap:anywhere}
+.pm-ai-health-notice{padding:var(--s3);border-radius:var(--radius-control);background:var(--canvas);color:var(--muted);display:grid;gap:var(--s1);overflow-wrap:anywhere;font-size:var(--text-sm)}
+.pm-ai-health-notice.success{background:var(--pm-guide-green-bg);color:var(--green)}
+.pm-ai-health-notice.warning{background:var(--pm-guide-amber-bg);color:var(--pm-guide-amber)}
+.pm-ai-health-notice.error{background:var(--canvas);color:var(--red)}
+.pm-ai-health-notice strong{display:flex;gap:var(--s2);align-items:center;font-weight:var(--semibold)}
+.pm-ai-health-notice i{width:.5rem;height:.5rem;border-radius:50%;background:currentColor;flex:none}
+.pm-ai-health-notice summary{cursor:pointer;text-decoration:underline}
+.pm-ai-health-assignment{display:grid;gap:var(--s1);font-size:var(--text-sm);overflow-wrap:anywhere}
+.pm-ai-health-footer{margin-top:auto;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--s2);border-top:1px solid var(--border);padding-top:var(--s3)}
+.pm-ai-workspace-pagination{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;padding:var(--s3) var(--s4);border-top:1px solid var(--border);min-width:0}
+.pm-ai-workspace-pagination-actions{display:flex;align-items:center;gap:var(--s1);flex-wrap:wrap}
+.pm-ai-workspace-pagination-actions .pm-admin-button{display:inline-flex;align-items:center;gap:var(--s1)}
+.pm-ai-page-number{display:inline-flex;align-items:center;justify-content:center;min-width:var(--control-compact);min-height:var(--control-compact);border-radius:var(--radius-control);font-size:var(--text-sm)}
+.pm-ai-page-number.is-current{background:var(--blue-soft);color:var(--blue);font-weight:var(--semibold)}
+.pm-ai-page-compact{display:none}
+.pm-ai-log-table table{table-layout:fixed;min-width:44rem}
+.pm-ai-log-table th{white-space:normal}
+.pm-ai-log-table td{vertical-align:top;overflow-wrap:anywhere;white-space:normal;max-width:none}
+.pm-ai-log-table td time{white-space:normal;font-variant-numeric:tabular-nums}
+.pm-ai-log-table th:last-child{width:17%}
+.pm-ai-log-table th:nth-last-child(2){width:28%}
+.pm-ai-log-table .pm-ai-workspace-pill{max-width:100%}
+.pm-ai-workspace--standard .pm-ai-workspace-feature-table td{padding-block:var(--s3)}
+@media(max-width:45rem){.pm-ai-workspace-tabs{gap:0;flex-wrap:nowrap;overflow-x:auto}.pm-ai-workspace-tabs a,.pm-ai-workspace-tabs button{flex:none;padding-inline:var(--s3)}.pm-ai-workspace-pagination-actions .pm-ai-page-number{display:none}.pm-ai-page-compact{display:inline-block;padding-inline:var(--s2)}.pm-ai-workspace-pagination{padding:var(--s3)}.pm-ai-health-grid{grid-template-columns:1fr}}
+.pm-ai-log-table--audit th:nth-child(1){width:19%}
+.pm-ai-log-table--audit th:nth-child(2){width:18%}
+.pm-ai-log-table--audit th:nth-child(3){width:32%}
+.pm-ai-log-table--audit th:nth-child(4){width:14%}
+.pm-ai-log-table--usage-audit th:nth-child(1){width:19%}
+.pm-ai-log-table--usage-audit th:nth-child(2){width:18%}
+.pm-ai-log-table--usage-audit th:nth-child(3){width:23%}
+.pm-ai-log-table--usage-audit th:nth-child(4){width:40%}

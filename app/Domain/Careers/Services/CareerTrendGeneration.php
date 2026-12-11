@@ -10,7 +10,7 @@ final class CareerTrendGeneration
     public static function canCorrect(array $settings, int $attempt, string $code, bool $fallback = false): bool
     {
         // Rate and quota errors are not content defects. Require an explicit retry after recovery.
-        if (in_array($code, ['PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED'], true)) return false;
+        if (in_array($code, ['PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_UNAVAILABLE'], true)) return false;
         if (empty($settings['research_retry']) || ! in_array($code, self::RETRYABLE, true)) return false;
         $limit = min(3, max(1, (int) ($settings['research_attempts'] ?? 1)));
         return $attempt < $limit || ($attempt === 3 && $limit === 3 && $fallback);
@@ -28,18 +28,30 @@ final class CareerTrendGeneration
         return is_array($quality) && isset($quality['score'], $quality['minimum']) && $quality['score'] < $quality['minimum'];
     }
 
-    public static function outputAllowance(int $configured, int $attempt, int $minimum, int $retryMaximum): int
+    /** Increase a previously admitted allowance only when that stage actually ran out of tokens. */
+    public static function outputAllowance(int $configured, int $minimum, int $retryMaximum, ?int $previous = null, bool $truncated = false): int
     {
         $base = max(1, $configured, $minimum);
         $ceiling = max($base, $retryMaximum);
-        return $attempt > 1 ? min($ceiling, $base * 2) : $base;
+        $current = max($base, min($ceiling, $previous ?? $base));
+        return $truncated ? min($ceiling, $current * 2) : $current;
     }
 
-    public static function safetyAllowance(int $attempt = 1, ?int $pinned = null): int
+    public static function safetyAllowance(?int $pinned = null): int
     {
-        if ($pinned !== null) return max(512, min(4096, $pinned));
-        $base = max(512, min(4096, (int) config('pm-ai.trend_generation_safety_tokens', 1024)));
-        return $attempt > 1 ? min(4096, $base * 2) : $base;
+        return max(512, min(4096, $pinned ?? (int) config('pm-ai.trend_generation_safety_tokens', 1024)));
+    }
+
+    /** Low writing quality alone is not evidence of missing sources. */
+    public static function needsMoreEvidence(?string $qualityJson): bool
+    {
+        $quality = json_decode($qualityJson ?? 'null', true);
+        if (! is_array($quality) || ! self::qualityHeld($qualityJson)) return false;
+        $target = (int) ceil((int) $quality['minimum'] / 5);
+        foreach (['accuracy', 'credibility'] as $dimension) {
+            if (is_int($quality[$dimension] ?? null) && $quality[$dimension] < $target) return true;
+        }
+        return false;
     }
 
     /** Fixed validation messages; never store or replay raw rejected content. */

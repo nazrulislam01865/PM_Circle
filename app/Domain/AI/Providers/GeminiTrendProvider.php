@@ -18,7 +18,7 @@ final class GeminiTrendProvider implements AiProvider
         return app(ProviderSafety::class)->run($context,
             fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
             fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' '.ProviderSafety::TREND_INSTRUCTIONS.' Stage: '.$stage,
-                ProviderSafety::trendScreeningInput($text, $stage), ProviderSafety::SCHEMA, \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null), true));
+                ProviderSafety::trendScreeningInput($text, $stage), ProviderSafety::SCHEMA, \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null), true), schema: $schema);
     }
 
     private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
@@ -36,7 +36,7 @@ final class GeminiTrendProvider implements AiProvider
         }
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         try {
-            $response = AiHttp::client()->withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
+            $response = AiHttp::client(feature: 'trend_draft', operation: $safetyCall ? 'safety' : 'generation')->withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
                 ->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds')))
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
                     'systemInstruction' => ['parts' => [['text' => $instructions]]],
@@ -50,9 +50,9 @@ final class GeminiTrendProvider implements AiProvider
             throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
         }
         if (! $response->successful()) {
-            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            $reason = collect($response->json('error.details', []))->pluck('reason')->first(fn ($item) => is_string($item));
-            throw new AiFailure(ProviderHttpFailure::code($response->status(), (is_string($reason) ? $reason : (is_string($response->json('error.code')) ? $response->json('error.code') : null))), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
+            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ProviderHttpFailure::details($response));
+            $reason = ProviderHttpFailure::errorCode((array) $response->json());
+            throw new AiFailure(ProviderHttpFailure::code($response->status(), $reason), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true), details: ProviderHttpFailure::details($response));
         }
         $data = $response->json();
         $answer = collect(data_get($data, 'candidates.0.content.parts', []))

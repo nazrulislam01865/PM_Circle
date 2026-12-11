@@ -28,3 +28,44 @@
 .pm-feature-disclosure-body{display:grid;gap:var(--s3);min-width:0;padding-top:var(--s3)}
 .pm-feature-disclosure-body>.pm-career-settings-panel{border:0;box-shadow:none;padding:0}
 .pm-feature-disclosure-body>.pm-career-settings-panel+.pm-career-settings-panel{border-top:1px solid var(--border);padding-top:var(--s3);border-radius:0}
+
+/* Course AI uses a full-width inline connection and the existing settings controls. */
+.pm-course-ai-settings :is(.pm-career-settings-panel,.pm-feature-disclosure-body) .pm-admin-field { grid-template-columns:minmax(0,1fr); align-items:start; gap:var(--s1); min-width:0; }
+.pm-course-ai-settings .pm-career-settings-panel .pm-admin-field > :is(small,.pm-error) { grid-column:1; }
+.pm-course-ai-settings .pm-ai-connection-picker .pm-admin-field-grid { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; gap:var(--s3); }
+.pm-course-ai-settings .pm-ai-connection-picker .pm-career-settings-dialog-actions { justify-content:flex-end; }
+.pm-course-ai-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:var(--s3); padding-top:var(--s3); border-top:1px solid var(--border); }
+.pm-course-ai-actions > a { color:var(--blue); font-size:var(--text-ui); }
+@media(max-width:64rem) { .pm-course-ai-settings .pm-ai-connection-picker .pm-admin-field-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:45rem) {
+    .pm-course-ai-settings .pm-ai-connection-picker .pm-admin-field-grid { grid-template-columns:minmax(0,1fr); }
+    .pm-course-ai-settings .pm-ai-connection-picker .pm-career-settings-dialog-actions > .pm-admin-button { flex:1 1 auto; }
+    .pm-course-ai-actions .pm-career-settings-actions { width:100%; }
+    .pm-course-ai-actions .pm-career-settings-actions > .pm-admin-button { flex:1; }
+}
+
+/* Course AI: independently saved sections, compact status and central navigation. */
+.pm-course-ai-settings .pm-career-settings-panel { gap:var(--s3); }
+.pm-course-ai-settings .pm-feature-panel-heading h2 { margin-bottom:0; }
+.pm-course-ai-settings .pm-course-ai-connection-footer { border-top:1px solid var(--border); padding-top:var(--s3); }
+.pm-course-ai-settings .pm-course-ai-connection-footer a { display:inline-flex; align-items:center; gap:var(--s1); text-decoration:none; }
+.pm-course-ai-settings .pm-course-ai-connection-footer a:hover { text-decoration:underline; }
+.pm-course-ai-settings .pm-course-ai-connection-footer svg { width:var(--icon); height:var(--icon); flex:none; }
+.pm-course-ai-settings .pm-course-ai-access-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s4); align-items:center; }
+.pm-course-ai-settings .pm-course-ai-enable { display:grid; gap:var(--s1); min-width:0; }
+.pm-course-ai-settings .pm-course-ai-enable .pm-career-settings-check { padding:0; }
+.pm-course-ai-settings .pm-course-ai-actions { justify-content:space-between; }
+.pm-course-ai-settings :is(.pm-career-settings-dialog-actions,.pm-career-settings-actions) { gap:var(--s2); }
+.pm-course-ai-settings :is(.pm-career-settings-dialog-actions,.pm-career-settings-actions) > .pm-admin-button { min-height:var(--pm-admin-settings-control-height); padding-inline:var(--s3); font-size:var(--pm-admin-settings-control-text); }
+.pm-course-ai-settings .pm-course-ai-central-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--s2); }
+.pm-course-ai-settings .pm-course-ai-central-grid > a { display:flex; align-items:center; gap:var(--s2); min-width:0; border:1px solid var(--border); border-radius:var(--radius-control); padding:var(--s3); color:var(--blue); text-decoration:none; }
+.pm-course-ai-settings .pm-course-ai-central-grid > a:is(:hover,:focus-visible) { background:var(--pm-guide-pale); border-color:var(--blue); }
+.pm-course-ai-settings .pm-course-ai-central-grid > a > svg { width:var(--icon); height:var(--icon); flex:none; }
+.pm-course-ai-settings .pm-course-ai-central-grid > a > span { display:grid; gap:var(--s1); flex:1; min-width:0; overflow-wrap:anywhere; }
+.pm-course-ai-settings .pm-course-ai-central-grid strong { font-size:var(--pm-admin-settings-control-text); }
+.pm-course-ai-settings .pm-course-ai-central-grid small { color:var(--pm-guide-muted); font-size:var(--text-ui); }
+@media(max-width:64rem) { .pm-course-ai-settings .pm-course-ai-central-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:45rem) {
+    .pm-course-ai-settings .pm-course-ai-access-grid { grid-template-columns:minmax(0,1fr); }
+    .pm-course-ai-settings .pm-course-ai-actions > .pm-admin-hint { width:100%; }
+}

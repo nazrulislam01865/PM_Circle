@@ -10,10 +10,17 @@ use Illuminate\Http\Client\PendingRequest;
 /** Course safety classification; also used by the budgeted Daily Challenge recovery probe. */
 final class NanoCourseSafety
 {
-    public const MODEL = 'gpt-5-nano';
     public const MAX_OUTPUT_TOKENS = 512;
 
-    public function check(PendingRequest $client, string $text, string $stage, string $model = self::MODEL): array
+    /** Supported Responses models for the existing strict course safety schema.
+     * The administrator must still approve the model and its price in AI Management.
+     */
+    public static function supportsModel(string $model): bool
+    {
+        return preg_match('/^gpt-(?:5-nano|6-luna)(?:-\d{4}-\d{2}-\d{2})?$/D', $model) === 1;
+    }
+
+    public function check(PendingRequest $client, string $text, string $stage, string $model): array
     {
         try {
             $response = $client->post(config('pm-ai.endpoint').'/responses', [
@@ -33,9 +40,9 @@ final class NanoCourseSafety
         }
         if (! $response->successful()) {
             $status = $response->status();
-            if ($status >= 500 || $status === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            $code = $response->json('error.code') ?? $response->json('error.type');
-            throw new AiFailure(ProviderHttpFailure::code($status, is_string($code) ? $code : null), 503, retrySafe: in_array($status, [401, 402, 403, 404, 429], true));
+            if ($status >= 500 || $status === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ProviderHttpFailure::details($response));
+            $code = ProviderHttpFailure::errorCode((array) $response->json());
+            throw new AiFailure(ProviderHttpFailure::code($status, is_string($code) ? $code : null), 503, retrySafe: in_array($status, [401, 402, 403, 404, 429], true), details: ProviderHttpFailure::details($response));
         }
         $data = $response->json();
         $in = data_get($data, 'usage.input_tokens');

@@ -31,7 +31,7 @@ test('admin diagnostic and versioned prompt use existing shared endpoints',()=>{
     const routes=read('routes/web.php');const diagnostic=read('app/Domain/AI/Services/FeatureConnectionStatus.php');
     assert.match(routes,/prompts\/lesson_ai_assistant/); assert.match(routes,/lesson_ai_assistant'\]\)->whereUuid/);
     assert.match(diagnostic,/Synthetic planning lesson/); assert.match(diagnostic,/AiBudgetService::class/);
-    assert.match(read('resources/js/pages/admin/CourseAssistantSettings.tsx'),/<VersionedAiPrompt feature="lesson_ai_assistant"/);
+    assert.match(read('resources/js/pages/admin/AiWorkspace.tsx'),/<VersionedAiPrompt feature="lesson_ai_assistant"/);
     assert.match(read('app/Http/Controllers/Admin/AI/AiManagementController.php'),/AiFeatureCatalog::LESSON_ASSISTANT\], true\)/);
 });
 
@@ -40,7 +40,7 @@ test('course settings is a dedicated shared-layout page with an old-link redirec
     const workspace=read('resources/js/pages/admin/AiWorkspace.tsx');
     const controller=read('app/Http/Controllers/Admin/AI/FeatureSettingsController.php');
     const routes=read('routes/web.php');
-    for (const component of ['AdminLayout','ConnectionPanel','Actions','Panel','Notices','CheckField','VersionedAiPrompt']) assert.ok(ui.includes(`<${component}`));
+    for (const component of ['AdminLayout','ConnectionPanel','Actions','Panel','Notices','CheckField']) assert.ok(ui.includes(`<${component}`));
     assert.match(ui, /feature="lesson_ai_assistant" connection=\{connection\}/);
     assert.match(ui, /form\.put\(path/);
     assert.match(ui, /form\.reset\(\)/);
@@ -49,7 +49,7 @@ test('course settings is a dedicated shared-layout page with an old-link redirec
     assert.match(routes, /Route::put\('\/course-assistant-settings'.*'updateCourseAssistant'/);
     assert.match(controller, /Inertia::render\('admin\/CourseAssistantSettings'/);
     assert.match(controller, /\$routing->saveLessonSettings\(\$data/);
-    assert.doesNotMatch(workspace, /courseAssistant|<VersionedAiPrompt/);
+    assert.match(workspace, /<VersionedAiPrompt feature="lesson_ai_assistant"/);
     assert.match(read('app/Http/Controllers/Admin/AI/AiWorkspaceController.php'), /redirect\(\)->route\('admin\.ai\.course-assistant-settings\.index'\)/);
 });
 test('shared connection selector includes the course operation and preserves the original route writer', () => {
@@ -62,9 +62,9 @@ test('shared connection selector includes the course operation and preserves the
 });
 test('course settings save does not rewrite routes and shares tariff and prompt guards', () => {
     const routing=read('app/Domain/AI/Services/AiFeatureRouting.php');
-    const settings=routing.slice(routing.indexOf('public function saveLessonSettings'),routing.indexOf('private function catalogSettings'));
+    const settings=routing.slice(routing.indexOf('public function saveLessonSettings'),routing.indexOf('public function saveUsageLimits'));
     assert.match(settings,/lockForUpdate\(\)/);
-    assert.match(settings,/catalogSettings\(\$row, \$data\)/);
+    assert.match(settings,/catalogSettings\(\$row, array_intersect_key/);
     assert.match(settings,/assertPublishedPrompt\(/);
     assert.match(settings,/feature.settings.update/);
     assert.doesNotMatch(settings,/ai_workspace_feature_routes|primary_credential_id|backup_credential_id/);

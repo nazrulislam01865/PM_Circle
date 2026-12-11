@@ -3,6 +3,9 @@
 namespace App\Domain\AI\Providers;
 
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\LessonAiLanguage;
+use App\Domain\Careers\Services\CareerTrendArticleTemplate;
 
 /** Use the same routed provider/model for independent, metered input and output screening. */
 final class ProviderSafety
@@ -54,7 +57,7 @@ final class ProviderSafety
         return [...$sections, 'generation_request' => $input, 'request_metadata' => $context];
     }
 
-    public function run(array $context, callable $generate, callable $classify, bool $auditTemplate = false): array
+    public function run(array $context, callable $generate, callable $classify, bool $auditTemplate = false, ?array $schema = null): array
     {
         $usage = null;
         $stage = 'input';
@@ -67,6 +70,8 @@ final class ProviderSafety
             $stage = 'generation';
             $result = $generate();
             $usage = self::add($usage, $result);
+            $stage = 'validation';
+            if ($schema !== null) self::validateBeforeScreening($context, $schema, $result['result']);
             $stage = 'output';
             $decision = $classify(json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'output');
             $usage = self::add($usage, $decision);
@@ -91,6 +96,35 @@ final class ProviderSafety
         } catch (AiFailure $failure) {
             $known = self::add($usage, $failure->usage);
             throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known, details: [...$failure->details, 'stage' => $stage]);
+        }
+    }
+
+    /** Reject unusable results locally before paying for output screening. Never publish unscreened content. */
+    public static function validateBeforeScreening(array $context, array $schema, array $result): void
+    {
+        $feature = $context['_ai_feature_code'] ?? null;
+        $fields = $schema['properties'] ?? [];
+        $version = match ($feature) {
+            AiFeatureCatalog::LESSON_ASSISTANT => isset($fields['references']) ? 2 : 1,
+            'resume_analyze', 'resume_rewrite' => 1,
+            'interview_answer_review' => isset($fields['has_substantive_answer']) ? 3 : (isset($fields['criteria']) ? 2 : 1),
+            'scenario_generate' => isset($fields['template_issues']) ? 3 : 1,
+            'daily_challenge_review', 'scenario_review', 'scenario_comment_review' => isset($context['rubric']) ? 1 : null,
+            'trend_draft' => isset($fields['article']) ? (isset($fields['quality']) ? 5 : 4) : null,
+            default => null,
+        };
+        if ($version === null) return;
+        // Diagnostics and direct adapter callers may use a smaller test schema.
+        if (! empty($context['_connection_diagnostic'])) return;
+        $catalog = new AiFeatureCatalog;
+        if (array_diff_key($catalog->schema($feature, $version)['properties'], $fields)) return;
+        $validated = $catalog->validate($feature, $result, $context['rubric'] ?? null, $version);
+        if ($feature === AiFeatureCatalog::LESSON_ASSISTANT && isset($context['context']['requested_language'])) {
+            LessonAiLanguage::validateAnswer($validated['answer'], $context['context']['requested_language']);
+        }
+        if ($feature === 'trend_draft' && isset($context['context']['report_settings'], $context['context']['verified_sources'])) {
+            // Reuse the existing deterministic contract. The gateway still owns final validation/settlement.
+            CareerTrendArticleTemplate::prepare($validated, $context['context']);
         }
     }
 

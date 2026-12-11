@@ -111,6 +111,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/footer', [SiteFooterController::class, 'edit'])->name('footer.edit');
     Route::put('/footer', [SiteFooterController::class, 'update'])->middleware('throttle:20,1')->name('footer.update');
     Route::get('/interview-preparation', [InterviewCatalogController::class, 'index'])->name('interview-catalog.index');
+    Route::get('/interview-preparation/ai', [\App\Http\Controllers\Admin\AI\AiWorkspaceController::class, 'interviewSettings'])->middleware('throttle:60,1')->name('interview-catalog.ai');
     Route::post('/interview-preparation/options', [InterviewCatalogController::class, 'createOption'])->middleware('throttle:20,1')->name('interview-catalog.options.store');
     Route::patch('/interview-preparation/options/{option}', [InterviewCatalogController::class, 'updateOption'])->middleware('throttle:30,1')->whereNumber('option')->name('interview-catalog.options.update');
     Route::post('/interview-preparation/sets', [InterviewCatalogController::class, 'createSet'])->middleware('throttle:20,1')->name('interview-catalog.sets.store');

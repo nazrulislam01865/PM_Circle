@@ -204,6 +204,26 @@ final class CareerTrendResearchTest extends TestCase
         Http::assertSent(fn($request)=>$request['model']==='gpt-4.1-mini' && $request['text']['format']['type']==='json_object');
     }
 
+    public function test_research_rate_limit_defers_without_replaying_before_provider_delay(): void
+    {
+        $this->configure(['research_retry'=>true,'research_attempts'=>'3']);
+        Queue::fake();
+        $id = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit('trend:research-cooldown',null)['draft_id'];
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>Http::response([
+            'error'=>['code'=>'rate_limit_exceeded'],
+        ],429,['Retry-After'=>'120'])]);
+        $job = new ResearchCareerTrend($id);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $draft = DB::table('ai_editorial_drafts')->find($id);
+        $this->assertSame('research_queued', $draft->status);
+        $this->assertSame('TREND_SEARCH_RATE_LIMITED', $draft->trend_research_error);
+        $this->assertGreaterThanOrEqual(now()->addSeconds(119)->timestamp, \Illuminate\Support\Carbon::parse($draft->trend_research_due_at)->timestamp);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'trend_research_attempts'=>1,'request_id'=>null]);
+    }
+
     public function test_research_refusal_does_not_auto_retry_or_create_report(): void
     {
         $this->configure(['research_retry'=>true,'research_attempts'=>'3']);
@@ -222,7 +242,13 @@ final class CareerTrendResearchTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_report_truncation_retries_without_research_then_allows_approval_and_release(): void
+    public static function reportCorrectionCases(): array
+    {
+        return ['truncation' => [true], 'invalid template' => [false]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('reportCorrectionCases')]
+    public function test_report_correction_reuses_evidence_and_only_expands_on_truncation(bool $truncated): void
     {
         $existingArticles = DB::table('trend_articles')->orderBy('id')->pluck('id')->all();
         $this->configure(['minimum_sources'=>'2','quality_enabled'=>false,'research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
@@ -236,7 +262,7 @@ final class CareerTrendResearchTest extends TestCase
         $generationCalls = 0;
         $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
         Http::preventStrayRequests();
-        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$searchCalls,&$generationCalls,$sources,$urls,$report,$response) {
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$searchCalls,&$generationCalls,$sources,$urls,$report,$response,$truncated) {
             if (isset($request['tools'])) {
                 ++$searchCalls;
                 return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
@@ -246,7 +272,9 @@ final class CareerTrendResearchTest extends TestCase
             }
             if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
             ++$generationCalls;
-            if ($generationCalls === 1) return Http::response(['status'=>'incomplete','incomplete_details'=>['reason'=>'max_output_tokens'],'usage'=>['input_tokens'=>100,'output_tokens'=>4096],'output'=>[]]);
+            if ($generationCalls === 1) return $truncated
+                ? Http::response(['status'=>'incomplete','incomplete_details'=>['reason'=>'max_output_tokens'],'usage'=>['input_tokens'=>100,'output_tokens'=>4096],'output'=>[]])
+                : $response(['status'=>'ready','reason'=>null,'article'=>null]);
             return $response($this->structuredArticle($report, $urls));
         }]);
         $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
@@ -256,8 +284,8 @@ final class CareerTrendResearchTest extends TestCase
         $first = DB::table('ai_requests')->find($draft->request_id);
         $this->assertEquals(4096,$first->max_output_tokens);
         app(\App\Domain\AI\Services\AiExecutionService::class)->execute($first->id);
-        $this->assertDatabaseHas('ai_requests',['id'=>$first->id,'status'=>'failed','error_code'=>'OUTPUT_TRUNCATED']);
-        $this->assertSame('generation',json_decode(DB::table('ai_requests')->where('id',$first->id)->value('generation_diagnostics'),true)['stage']);
+        $this->assertDatabaseHas('ai_requests',['id'=>$first->id,'status'=>'failed','error_code'=>$truncated ? 'OUTPUT_TRUNCATED' : 'TREND_TEMPLATE_MISMATCH']);
+        $this->assertSame($truncated ? 'generation' : 'validation',json_decode(DB::table('ai_requests')->where('id',$first->id)->value('generation_diagnostics'),true)['stage']);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'queued']);
         $this->travel(11)->seconds();
         $queue->retryRejectedOutput();
@@ -265,11 +293,12 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertNotEquals($first->id,$retry->request_id);
         $this->assertEquals($draft->source_refs_json,$retry->source_refs_json);
         $this->assertEquals(2,$retry->generation_attempts);
-        $this->assertEquals(8192,DB::table('ai_requests')->find($retry->request_id)->max_output_tokens);
+        $this->assertEquals($truncated ? 8192 : 4096,DB::table('ai_requests')->find($retry->request_id)->max_output_tokens);
         $queue->retryRejectedOutput(); // cannot duplicate a queued request
         app(\App\Domain\AI\Services\AiExecutionService::class)->execute($retry->request_id);
         $this->assertSame(1,$searchCalls);
         $this->assertSame(2,$generationCalls);
+        Http::assertSentCount(6); // research, input+invalid generation, input+valid generation+output
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
         $this->assertSame($existingArticles, DB::table('trend_articles')->orderBy('id')->pluck('id')->all());
         $admin = User::factory()->create(['is_admin'=>true]);

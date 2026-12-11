@@ -9,7 +9,7 @@ const dashboard = read('app/Http/Controllers/Admin/AI/AiUsageDashboardController
 const credits = read('app/Http/Controllers/Admin/AI/AiCreditAdminController.php');
 
 test('plan credit allocation is first and uses independent Plus and Pro cards', () => {
-    assert.match(page, /useState<Tab>\(capabilities\.credits \|\| capabilities\.quotas \? 'plans'/);
+    assert.match(page, /useState<Tab>\(initialFeature \? 'plans' : initialTab \?\? \(capabilities\.credits \|\| capabilities\.quotas \? 'plans'/);
     assert.match(page, /\['plus', 'pro'\] as const/);
     assert.match(page, /Edit reply and token limits/);
     assert.match(page, /<AiMonthlyCreditEditor plan=\{plan\}/);

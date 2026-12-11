@@ -17,7 +17,7 @@ final class SaveInterviewOptionRequest extends FormRequest
     {
         $creating = $this->isMethod('post');
         return [
-            'group' => [$creating ? 'required' : 'sometimes', Rule::in(['industry', 'role', 'experience', 'type', 'count', 'mode'])],
+            'group' => [$creating ? 'required' : 'sometimes', Rule::in(['industry', 'role', 'experience', 'type', 'count', 'mode', 'difficulty'])],
             'key' => [$creating ? 'required' : 'sometimes', 'string', 'max:100', function (string $attribute, mixed $value, \Closure $fail) {
                 $group = $this->input('group');
                 if ($group === 'count' && ! InterviewMasterData::isAllowedValue('interview_count', (string) $value)) {

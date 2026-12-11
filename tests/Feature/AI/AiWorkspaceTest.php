@@ -288,6 +288,29 @@ final class AiWorkspaceTest extends TestCase
         $this->assertDatabaseCount('ai_editorial_drafts', 0);
     }
 
+    public function test_generic_daily_credential_uses_assigned_model_and_explicit_replacement_can_be_verified(): void
+    {
+        $this->configureCredentialDiagnostic();
+        config()->set('pm-ai.allowed_models', ['gpt-5-nano', 'gpt-6-luna']);
+        app(AiRuntimeSettings::class)->forget();
+        DB::table('ai_model_prices')->insert(['model' => 'gpt-6-luna', 'effective_from' => now()->subDay(), 'input_usd_per_m' => .1, 'cached_input_usd_per_m' => .01, 'output_usd_per_m' => .5, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_features')->where('code', 'scenario_generate')->update(['model' => 'gpt-6-luna']);
+        $this->actingAs($this->administrator())->postJson(self::BASE.'/credentials', [
+            'slot' => 'api_key', 'name' => 'Assigned daily connection', 'enabled' => true, 'secret' => 'synthetic-assigned-key',
+        ])->assertOk();
+        $id = DB::table('ai_workspace_credentials')->where('name', 'Assigned daily connection')->value('id');
+        DB::table('ai_workspace_feature_routes')->updateOrInsert(['feature_code' => 'scenario_generate'], ['primary_credential_id' => $id, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->diagnosticResponse())]);
+        $this->postJson(self::BASE.'/credentials/'.$id.'/test')->assertOk()->assertJsonPath('code', 'OPERATION_VERIFIED');
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['model'] === 'gpt-6-luna' && $request->hasHeader('Authorization', 'Bearer synthetic-assigned-key'));
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'scenario_generate', 'model' => 'gpt-6-luna', 'credential_ref' => 'credential:'.$id]);
+        $this->postJson(self::BASE.'/credentials/'.$id.'/test', ['feature' => 'interview_answer_review', 'model' => 'gpt-6-luna'])->assertOk()->assertJsonPath('code', 'OPERATION_VERIFIED');
+        Http::assertSentCount(2);
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => 'interview_answer_review', 'model' => 'gpt-6-luna', 'credential_ref' => 'credential:'.$id]);
+        $this->assertDatabaseHas('ai_features', ['code' => 'scenario_generate', 'model' => 'gpt-6-luna']);
+    }
+
     public function test_scope_denied_is_distinguished_and_budget_denial_never_dispatches(): void
     {
         $this->configureCredentialDiagnostic();

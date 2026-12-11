@@ -26,8 +26,9 @@ test('stored credentials are encrypted, write-only, pool bound and tested before
 });
 test('budget, model and usage pages reuse real registries and bounded aggregate queries', () => {
     const controller = read('app/Http/Controllers/Admin/AI/AiWorkspaceController.php');
-    assert.match(controller, /->paginate\(25\)/);
-    assert.match(controller, /->limit\(25\)/);
+    assert.match(controller, /->paginate\(15\)/);
+    assert.match(controller, /->paginate\(15, \['e.id'/);
+    assert.match(controller, /->paginate\(15, \['feature_code'/);
     assert.match(controller, /groupByRaw\('DATE\(created_at\), feature_code, provider'\)/);
     assert.match(controller, /'ai.manage_quotas'/);
     assert.match(controller, /'ai_workspace_models'/);

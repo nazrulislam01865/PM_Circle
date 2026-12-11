@@ -94,15 +94,15 @@ final class OpenAiResponsesProvider implements AiProvider
                 }
                 return $this->generateResponse($model, $safetyInstructions, $input, $safetySchema,
                     ($context['_ai_feature_code'] ?? '') === 'trend_draft' ? \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null) : ProviderSafety::MAX_OUTPUT_TOKENS, true);
-            }, $workspaceGeneration);
+            }, $workspaceGeneration, $schema);
     }
 
     private function generateCourse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens): array
     {
-        if ($model !== NanoCourseSafety::MODEL) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
+        if (! NanoCourseSafety::supportsModel($model)) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         $key = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->credential('api_key');
         if (! is_string($key) || $key === '') throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
-        $client = AiHttp::client()->withToken($key)->acceptJson()->connectTimeout(4)->timeout(15);
+        $client = AiHttp::client(feature: \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT, operation: 'safety')->withToken($key)->acceptJson()->connectTimeout(4)->timeout(15);
         $safety = app(NanoCourseSafety::class);
         $usage = null;
         $addUsage = static function (?array $total, ?array $next): ?array {
@@ -120,10 +120,11 @@ final class OpenAiResponsesProvider implements AiProvider
             if (mb_strlen($text) > 60000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
             // Lesson reference and successful history are already bounded and server-owned.
             // Screen the new learner turn, not the entire prompt/lesson as if it were a request.
-            $usage = $safety->check($client, (string) ($context['message'] ?? ''), 'course input');
+            $usage = $safety->check($client, (string) ($context['message'] ?? ''), 'course input', $model);
             $result = $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens, false);
             $usage = $addUsage($usage, $result);
-            $usage = $addUsage($usage, $safety->check($client, json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'course output'));
+            ProviderSafety::validateBeforeScreening($context, $schema, $result['result']);
+            $usage = $addUsage($usage, $safety->check($client, json_encode($result['result'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'course output', $model));
             return [...$result, ...$usage];
         } catch (AiFailure $failure) {
             $known = $addUsage($usage, $failure->usage);
@@ -157,7 +158,7 @@ final class OpenAiResponsesProvider implements AiProvider
         }
         if ($feature === 'trend_draft' && ! $diagnostic) $timeout = (int) config('pm-ai.trend_generation_timeout_seconds', 40);
         if ($feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) $timeout = min(30, $timeout);
-        $client = AiHttp::client()->withToken($key)->acceptJson()->timeout($timeout);
+        $client = AiHttp::client(feature: $feature ?: 'unclassified', operation: $diagnostic ? 'diagnostic' : ($safetyCall ? 'safety' : 'generation'))->withToken($key)->acceptJson()->timeout($timeout);
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
         }
@@ -189,6 +190,8 @@ final class OpenAiResponsesProvider implements AiProvider
             $body['reasoning'] = ['effort' => $safetyCall ? 'minimal' : ($daily ? config('pm-ai.daily_challenge_reasoning_effort', 'minimal')
                 : (($careerReview || $lessonAssistant) ? 'minimal' : config('pm-ai.pmp_reasoning_effort', 'minimal')))];
             $body['text']['verbosity'] = $workspaceGeneration ? 'medium' : 'low';
+        } elseif (str_starts_with($model, 'gpt-6-luna') && ($safetyCall || $isPmp || $careerReview || $lessonAssistant)) {
+            $body['reasoning'] = ['effort' => 'low'];
         } elseif ($feature === 'trend_draft' && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
             $body['reasoning'] = ['effort' => 'low'];
         } elseif ($daily && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
@@ -203,10 +206,10 @@ final class OpenAiResponsesProvider implements AiProvider
             throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'CONNECTION_TIMEOUT_OR_TRANSPORT', 'timeout_seconds' => $callTimeout]);
         }
         if (! $response->successful()) {
-            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'UPSTREAM_HTTP_ERROR', 'http_status' => $response->status()]);
-            $code = $response->json('error.code') ?? $response->json('error.type');
+            if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'UPSTREAM_HTTP_ERROR', ...ProviderHttpFailure::details($response)]);
+            $code = ProviderHttpFailure::errorCode((array) $response->json());
             throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503,
-                retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
+                retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true), details: ProviderHttpFailure::details($response));
         }
         $data = $response->json();
         $usage = is_array($data) ? ($data['usage'] ?? null) : null;

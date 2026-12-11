@@ -25,6 +25,7 @@ final class DailyChallengeRecoveryTest extends TestCase
     {
         parent::setUp();
         Queue::fake();
+        Http::preventStrayRequests();
         config()->set('pm-ai.enabled', true);
         config()->set('pm-ai.editorial_enabled', true);
         config()->set('pm-ai.daily_challenge_api_key', 'synthetic-test-key');
@@ -32,7 +33,14 @@ final class DailyChallengeRecoveryTest extends TestCase
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
         config()->set('pm-ai.global_daily_budget_usd', 5);
         config()->set('pm-ai.editorial_budget_usd', 1);
+        config()->set('pm-ai.global_monthly_budget_usd', 100);
+        config()->set('pm-ai.daily_cover_enabled', false);
         $this->seed(DailyChallengeAiSeeder::class);
+        // The suite travels back to November; keep the synthetic price effective then.
+        $price = DB::table('ai_model_prices')->where('model', 'gpt-5-nano')->orderBy('effective_from')->first();
+        if ($price && $price->effective_from > '2026-11-01 00:00:00') {
+            DB::table('ai_model_prices')->where('id', $price->id)->update(['effective_from' => '2026-11-01 00:00:00']);
+        }
         DB::table('daily_challenge_settings')->where('id', 1)->update([
             'enabled' => true, 'auto_review' => true, 'auto_publish' => true,
             'publish_time' => '08:00', 'updated_at' => now(),
@@ -55,7 +63,7 @@ final class DailyChallengeRecoveryTest extends TestCase
             'feature_code' => $feature, 'subject_type' => $subjectType,
             'subject_id' => $subjectId, 'status' => 'failed', 'error_code' => $error,
             'model' => 'gpt-5-nano', 'payload_encrypted' => Crypt::encryptString('{}'),
-            'created_at' => now()->subHour(), 'updated_at' => now()->subHour(),
+            'created_at' => now()->subHours(4), 'updated_at' => now()->subHours(4),
         ]);
     }
 
@@ -75,27 +83,44 @@ final class DailyChallengeRecoveryTest extends TestCase
 
     private function allowedModeration(): void
     {
-        Http::fake(['*/moderations' => Http::response([
-            'results' => [['flagged' => false]],
-        ], 200, ['x-request-id' => 'req_synthetic12345'])]);
+        Http::fake(['*/responses' => Http::response(\Tests\Support\AiResponsesFixture::completed(['allowed' => true]), 200, ['x-request-id' => 'req_synthetic12345'])]);
     }
 
     public function test_production_probe_denial_blocks_recovery_without_changing_anything(): void
     {
         [$date, $draftId] = $this->failedDraft();
-        Http::fake(['*/moderations' => Http::response(['error' => ['message' => 'Forbidden']],
+        Http::fake(['*/responses' => Http::response(['error' => ['code' => 'missing_scope']],
             403, ['x-request-id' => 'req_synthetic12345'])]);
 
         $this->artisan('daily-challenge:recover-draft', [
             'date' => $date, '--execute' => true, '--actor' => $this->admin->id,
             '--reason' => 'Investigate failed moderation access',
         ])->assertExitCode(1);
+        Http::assertSentCount(1);
 
         $this->assertDatabaseHas('ai_editorial_drafts', [
             'id' => $draftId, 'status' => 'failed', 'generation_attempts' => 3,
         ]);
         $this->assertSame(1, DB::table('ai_requests')->where('subject_type', 'editorial_draft')
             ->where('subject_id', $draftId)->count());
+        $this->assertSame(0, DB::table('ai_audit_events')
+            ->where('action', 'daily_challenge.draft.recover')->count());
+    }
+
+    public function test_invalid_recovery_actor_cannot_trigger_a_provider_call(): void
+    {
+        [$date, $draftId] = $this->failedDraft();
+        $this->allowedModeration();
+
+        $this->artisan('daily-challenge:recover-draft', [
+            'date' => $date, '--execute' => true, '--actor' => '1.5',
+            '--reason' => 'Reject a non-integer actor identifier',
+        ])->assertExitCode(1);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('ai_editorial_drafts', [
+            'id' => $draftId, 'status' => 'failed', 'generation_attempts' => 3,
+        ]);
         $this->assertSame(0, DB::table('ai_audit_events')
             ->where('action', 'daily_challenge.draft.recover')->count());
     }
@@ -150,6 +175,7 @@ final class DailyChallengeRecoveryTest extends TestCase
         $args = ['date' => $date, '--execute' => true, '--actor' => $this->admin->id,
             '--reason' => 'Restore Daily Challenge future slot after provider recovery'];
         $this->artisan('daily-challenge:recover-draft', $args)->assertExitCode(0);
+        Http::assertSentCount(1);
 
         $draft = DB::table('ai_editorial_drafts')->find($draftId);
         $this->assertSame('queued', $draft->status);
@@ -169,14 +195,18 @@ final class DailyChallengeRecoveryTest extends TestCase
     {
         [$date, $draftId, $historical] = $this->failedDraft();
         $this->allowedModeration();
-        // A positive but insufficient approved budget passes the preflight and
-        // fails inside editorial admission, exercising the atomic rollback.
-        config()->set('pm-ai.editorial_budget_usd', 0.000001);
+        // Allow the metered safety probe, but not a full generation reservation.
+        // This exercises the actual recovery transaction rollback, not a probe failure.
+        $price = \App\Domain\AI\Services\AiFeatureRouting::price('gpt-5-nano');
+        $probeEstimate = max(0.000001, (1600 * (float) $price['input'] + 512 * (float) $price['output']) / 1000000 * 1.2);
+        config()->set('pm-ai.editorial_budget_usd', $probeEstimate * 1.1);
 
         $this->artisan('daily-challenge:recover-draft', [
             'date' => $date, '--execute' => true, '--actor' => $this->admin->id,
             '--reason' => 'Verify recovery is atomic when budget is exhausted',
-        ])->assertExitCode(1);
+        ])->expectsOutput('Recovery admission failed: DAILY_AI_BUDGET_REACHED. Inspect the draft before trying again.')
+            ->assertExitCode(1);
+        Http::assertSentCount(1);
 
         $this->assertDatabaseHas('ai_editorial_drafts', [
             'id' => $draftId, 'status' => 'failed',
@@ -193,10 +223,11 @@ final class DailyChallengeRecoveryTest extends TestCase
         [$date, $draftId] = $this->failedDraft();
         $this->allowedModeration();
         $args = [
-            'date' => $date, '--execute' => true, '--actor' => $this->admin->id,
+            'date' => $date, '--execute' => true, '--actor' => (string) $this->admin->id,
             '--reason' => 'One controlled recovery after provider access restoration',
         ];
         $this->artisan('daily-challenge:recover-draft', $args)->assertExitCode(0);
+        Http::assertSentCount(1);
 
         $newRequestId = (int) DB::table('ai_editorial_drafts')
             ->where('id', $draftId)->value('request_id');
@@ -318,6 +349,7 @@ final class DailyChallengeRecoveryTest extends TestCase
             '--execute' => true, '--actor' => $this->admin->id,
             '--reason' => 'Recover failed educational member feedback',
         ])->assertExitCode(0);
+        Http::assertSentCount(1);
         $this->assertSame('queued', DB::table('scenario_responses')
             ->where('id', $responseId)->value('ai_review_status'));
         Queue::assertPushed(QueueDailyChallengeReview::class);
@@ -339,6 +371,7 @@ final class DailyChallengeRecoveryTest extends TestCase
     }
     public function test_scheduler_recovers_a_previously_exhausted_safe_failure_once_due(): void
     {
+        DB::table('daily_challenge_settings')->where('id', 1)->update(['generate_time' => null, 'workspace_rules' => null]);
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-26 10:00:00', 'Asia/Dhaka'));
         [$date, $draftId, $historical] = $this->failedDraft();
         $date = now('Asia/Dhaka')->addDay()->toDateString();
@@ -377,6 +410,7 @@ final class DailyChallengeRecoveryTest extends TestCase
 
     public function test_expired_today_does_not_prevent_preparing_tomorrow(): void
     {
+        DB::table('daily_challenge_settings')->where('id', 1)->update(['generate_time' => null, 'workspace_rules' => null]);
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-26 12:00:00', 'Asia/Dhaka'));
         DB::table('daily_challenge_settings')->where('id', 1)->update(['expiry_hours' => 1]);
         $this->artisan('ai:prepare-scenarios')->assertExitCode(0);

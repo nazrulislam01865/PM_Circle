@@ -6,6 +6,10 @@ use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiChatQuotaService;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
+use App\Domain\AI\Services\AiExecutionRetry;
+use App\Domain\AI\Services\AiReferenceCache;
+use App\Domain\AI\Services\AiProviderUsageReport;
+use App\Domain\AI\Services\LessonAiContext;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Http\Controllers\Controller;
@@ -13,6 +17,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,6 +33,8 @@ final class AiUsageDashboardController extends Controller
         $since = now()->subDays(30);
         $totals = DB::table('ai_requests')->where('created_at', '>=', $since)
             ->selectRaw('COUNT(*) as total_requests')
+            ->selectRaw('COALESCE(SUM(CASE WHEN execution_attempts > 1 THEN execution_attempts - 1 ELSE 0 END), 0) as execution_retries')
+            ->selectRaw("SUM(CASE WHEN status = 'provider_status_unknown' THEN 1 ELSE 0 END) as unknown_requests")
             ->selectRaw('COALESCE(SUM(input_tokens), 0) as input_tokens')
             ->selectRaw('COALESCE(SUM(output_tokens), 0) as output_tokens')
             ->selectRaw('COALESCE(SUM(final_charge), 0) as member_credits')
@@ -68,11 +75,13 @@ final class AiUsageDashboardController extends Controller
                 ->where('position', 1)->get()
                 ->concat(DB::query()->fromSub($futureAllowances, 'a')->where('position', 1)->get());
         }
-        $audit = DB::table('ai_audit_events as e')
+        $report = $request->query('report');
+        $report = $request->query('tab') === 'reports' && in_array($report, ['audit', 'consistency'], true) ? $report : 'usage';
+        $audit = $report === 'audit' && $request->query('tab') === 'reports' ? DB::table('ai_audit_events as e')
             ->leftJoin('users as u', 'u.id', '=', 'e.actor_id')
             ->select('e.id', 'e.action', 'e.subject_type', 'e.subject_id', 'e.reason',
                 'e.created_at', 'u.name as actor_name')
-            ->orderByDesc('e.id')->limit(35)->get();
+            ->orderByDesc('e.id')->paginate(15, ['*'], 'audit_page')->appends(['tab' => 'reports', 'report' => 'audit']) : null;
 
         return Inertia::render('admin/AiUsageManagement', [
             'capabilities' => ['quotas' => $canQuotas, 'credits' => $canCredits],
@@ -83,6 +92,12 @@ final class AiUsageDashboardController extends Controller
                     && \App\Domain\Billing\Actions\SetTemporaryMembership::enabled(),
                 'purchases_enabled' => (bool) config('pm-ai.purchases_enabled'),
                 'shared_assistant_allowance' => (bool) config('pm-ai.shared_assistant_allowance', true),
+                'execution' => [
+                    'reference_cache' => AiReferenceCache::enabled(),
+                    'max_additional_attempts' => AiExecutionRetry::MAX_ATTEMPTS - 1,
+                    'initial_retry_seconds' => AiExecutionRetry::delay(1, 0, 0),
+                    'provider_concurrency' => (int) config('pm-ai.provider_max_concurrent'),
+                ],
                 'hard_limits' => [
                     'daily' => config('pm-ai.hard_chat_daily'),
                     'cycle' => config('pm-ai.hard_chat_cycle'),
@@ -92,28 +107,41 @@ final class AiUsageDashboardController extends Controller
                 ],
             ],
             'totals' => $totals,
+            'providerUsage' => fn () => app(AiProviderUsageReport::class)->since($since),
             'byFeature' => $byFeature,
             'policies' => $policies,
             'overrides' => $overrides,
             'allowances' => $allowances,
             'audit' => $audit,
+            'initialTab' => $request->query('tab') === 'reports' ? 'reports' : null,
+            'initialReport' => $report,
             'featureLimits' => $canQuotas ? $this->featureLimits() : [],
+            'initialFeature' => $canQuotas && $request->query('feature') === AiFeatureCatalog::LESSON_ASSISTANT ? AiFeatureCatalog::LESSON_ASSISTANT : null,
         ]);
     }
 
     private function featureLimits(): array
     {
         $routes = DB::table('ai_workspace_feature_routes')->whereIn('feature_code', AiFeatureRouting::codes())->get()->keyBy('feature_code');
-        $rows = DB::table('ai_features')->whereIn('code', array_keys(AiFeatureCatalog::FEATURES))->orderBy('code')->get(['code', 'credit_tariff', 'daily_limit']);
-        $limits = $rows->map(fn ($row) => [
-            'code' => $row->code,
-            'credits' => (int) $row->credit_tariff,
-            'daily_limit' => AiFeatureCatalog::usesSharedCredits($row->code) || $row->daily_limit === null ? null : (int) $row->daily_limit,
-            'daily_usd' => AiFeatureCatalog::usesSharedCredits($row->code) ? null : $routes->get($row->code)?->daily_usd,
-            'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($row->code),
-            'requires_positive_credits' => AiFeatureCatalog::usesSharedAssistantAllowance($row->code),
-            'editable_member_limits' => ! in_array($row->code, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true),
-        ])->all();
+        $rows = DB::table('ai_features')->whereIn('code', array_keys(AiFeatureCatalog::FEATURES))->orderBy('code')->get(['code', 'credit_tariff', 'daily_limit', 'max_output_tokens', 'lesson_context_bytes', 'lesson_history_messages']);
+        $limits = $rows->map(function ($row) use ($routes) {
+            $lessonLimits = $row->code === AiFeatureCatalog::LESSON_ASSISTANT ? LessonAiContext::limits($row) : null;
+
+            return [
+                'code' => $row->code,
+                ...($lessonLimits === null ? [] : [
+                    'output_token_limit' => (int) $row->max_output_tokens,
+                    'lesson_context_bytes' => $lessonLimits['bytes'],
+                    'lesson_history_messages' => $lessonLimits['history'],
+                ]),
+                'credits' => (int) $row->credit_tariff,
+                'daily_limit' => AiFeatureCatalog::usesSharedCredits($row->code) || $row->daily_limit === null ? null : (int) $row->daily_limit,
+                'daily_usd' => AiFeatureCatalog::usesSharedCredits($row->code) ? null : $routes->get($row->code)?->daily_usd,
+                'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($row->code),
+                'requires_positive_credits' => AiFeatureCatalog::usesSharedAssistantAllowance($row->code),
+                'editable_member_limits' => ! in_array($row->code, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true),
+            ];
+        })->all();
         $limits[] = ['code' => 'resume_extract', 'credits' => app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate(), 'daily_limit' => (int) ($routes->get('resume_extract')?->request_daily_limit ?? config('pm-ai.resume_extract_daily_limit', 3)),
             'daily_usd' => $routes->get('resume_extract')?->daily_usd, 'editable_member_limits' => true, 'shared_credit_wallet' => true];
         return $limits;
@@ -126,7 +154,11 @@ final class AiUsageDashboardController extends Controller
         $extract = $feature === 'resume_extract';
         $fixed = in_array($feature, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true);
         $shared = AiFeatureCatalog::usesSharedCredits($feature);
+        $lesson = $feature === AiFeatureCatalog::LESSON_ASSISTANT;
         $data = $request->validate([
+            'output_token_limit' => $lesson ? ['sometimes', 'required', 'integer', 'between:50,5000'] : ['missing'],
+            'lesson_context_bytes' => $lesson ? ['sometimes', 'required', 'integer', 'between:6000,18000'] : ['missing'],
+            'lesson_history_messages' => $lesson ? ['sometimes', 'required', 'integer', Rule::in([0, 2, 4, 6, 8, 10, 12])] : ['missing'],
             'request_daily_limit' => $fixed || $shared ? ['prohibited'] : ['sometimes', 'required', 'integer', 'between:1,20'],
             'credit_tariff' => $fixed || $extract ? ['prohibited'] : ['sometimes', 'required', 'integer', AiFeatureCatalog::usesSharedAssistantAllowance($feature) ? 'between:1,100000' : 'between:0,100000'],
             'daily_usd' => $shared ? ['prohibited'] : ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],

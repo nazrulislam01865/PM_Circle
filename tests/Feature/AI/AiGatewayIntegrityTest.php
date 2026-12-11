@@ -193,6 +193,76 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertDatabaseCount('ai_pmp_token_events', 2);
     }
 
+    public function test_active_provider_cooldown_rejects_before_creating_a_member_hold(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 'rate_limit_exceeded']], 429, ['Retry-After' => '120'])]);
+        \App\Domain\AI\Support\AiHttp::client()->withToken('testing-never-used')->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', ['model' => self::TEST_MODEL]);
+        try {
+            app(AiGateway::class)->submit($this->member, $this->input());
+            $this->fail('An active cooldown must reject a new submission.');
+        } catch (AiFailure $failure) {
+            $this->assertSame('PROVIDER_RATE_LIMITED', $failure->safeCode);
+            $this->assertNotNull($failure->details['retry_at']);
+        }
+        $this->assertDatabaseCount('ai_requests', 0);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 5, 'reserved' => 0]);
+    }
+
+    public function test_confirmed_rate_limit_defers_same_request_and_settles_wallet_once(): void
+    {
+        $receipt = app(AiGateway::class)->submit($this->member, $this->input());
+        $provider = new class implements AiProvider {
+            public int $calls = 0;
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                if (++$this->calls === 1) throw new AiFailure('PROVIDER_RATE_LIMITED', 503, retrySafe: true, details: ['retry_after_seconds' => 60]);
+                return ['id' => 'resp_retry_test', 'model' => $model, 'result' => ['explanation' => 'Use the change-control process.', 'nextStep' => 'Review impact and approvals.'], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+            }
+        };
+        $this->app->instance(AiProvider::class, $provider);
+        $id = (int) DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+        $service = app(AiExecutionService::class);
+        $service->execute($id);
+        $row = DB::table('ai_requests')->find($id);
+        $this->assertSame('queued', $row->status);
+        $this->assertNotNull($row->retry_at);
+        $service->execute($id);
+        $service->fail($id, 'QUEUE_JOB_FAILED');
+        $this->assertSame(1, $provider->calls);
+        $this->assertSame(2, (int) DB::table('ai_credit_wallets')->where('user_id', $this->member->id)->value('reserved'));
+        $this->travel(61)->seconds();
+        $service->execute($id);
+        $service->execute($id);
+        $this->assertSame(2, $provider->calls);
+        $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'completed', 'execution_attempts' => 2, 'final_charge' => 2]);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 3, 'reserved' => 0, 'spent_lifetime' => 2]);
+    }
+
+    public function test_unknown_provider_outcome_keeps_wallet_hold_until_reconciled(): void
+    {
+        $receipt = app(AiGateway::class)->submit($this->member, $this->input());
+        $provider = new class implements AiProvider {
+            public int $calls = 0;
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                $this->calls++;
+                throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+            }
+        };
+        $this->app->instance(AiProvider::class, $provider);
+        $id = (int) DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+        $service = app(AiExecutionService::class);
+        $service->execute($id);
+        $service->execute($id);
+        $service->fail($id, 'QUEUE_JOB_FAILED');
+        $this->assertSame(1, $provider->calls);
+        $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'provider_status_unknown']);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 3, 'reserved' => 2]);
+        $service->fail($id, 'RECONCILED_NO_DELIVERABLE');
+        $service->fail($id, 'RECONCILED_NO_DELIVERABLE');
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 5, 'reserved' => 0, 'spent_lifetime' => 0]);
+    }
+
     public function test_pmp_dashboard_and_usage_endpoint_share_credit_balances(): void
     {
         $this->member->update(['onboarding_step' => 3]);
@@ -473,6 +543,70 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertDatabaseCount('ai_requests', 4);
     }
 
+    public function test_ten_mixed_paid_replies_share_wallet_and_record_physical_calls(): void
+    {
+        config(['pm-ai.shared_assistant_allowance' => true, 'pm-ai.pmp_external_moderation' => false,
+            'cache.default' => 'array']);
+        $this->enableFollowups();
+        $this->member->forceFill(['onboarding_step' => 3, 'email_verified_at' => now(), 'status' => 'active', 'is_admin' => false])->save();
+        $course = \App\Models\LearningCourse::query()->create([
+            'slug' => 'phase56-shared-wallet', 'title' => 'Planning', 'summary' => 'Summary', 'overview' => 'Overview',
+            'category' => 'Project Management', 'level' => 'Beginner', 'minutes' => 30, 'thumbnail' => 1,
+            'access_tier' => 'free', 'is_published' => true, 'objectives' => ['Learn planning'],
+            'outline' => [['title' => 'Introduction', 'topics' => ['Planning']]],
+            'lessons' => [['uid' => (string) Str::uuid(), 'title' => 'Planning', 'body' => 'Review feedback before changing the plan.',
+                'reading_sections' => [['heading' => 'Planning', 'body' => 'Review feedback before changing the plan.']]]],
+        ]);
+        DB::table('learning_demo_course_enrollments')->insert(['user_id' => $this->member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
+        $lessonKey = app(\App\Services\Learning\CourseLessonProgress::class)->lessons($course)[0]['key'];
+        DB::table('ai_features')->where('code', 'lesson_ai_assistant')->update(['enabled' => true, 'credit_tariff' => 2, 'max_output_tokens' => 500]);
+        DB::table('ai_chat_limit_policies')->update(['max_daily' => 1, 'max_cycle' => 1, 'max_per_conversation' => 1]);
+        DB::table('ai_chat_limit_policies')->insert(['version' => 1, 'plan_code' => 'plus', 'feature_scope' => 'feature:ask_ai',
+            'max_daily' => 1, 'max_cycle' => 1, 'max_per_conversation' => 1, 'max_concurrent' => 3, 'enabled' => true,
+            'active_from_utc' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
+        $wallet = app(AiCreditService::class);
+        $wallet->grant($this->member->id, 'test', 'mixed-replies-grant', 11, now()->addWeek());
+        Http::preventStrayRequests();
+        Http::fake(['https://api.openai.com/v1/responses' => function ($request) {
+            $properties = $request['text']['format']['schema']['properties'];
+            $result = match (true) {
+                isset($properties['allowed']) => ['allowed' => true],
+                isset($properties['explanation']) => ['explanation' => 'Review the impact before approving the change.', 'nextStep' => null],
+                isset($properties['references']) => ['answer' => 'Review feedback before changing the plan.', 'nextStep' => 'Planning', 'references' => [1], 'suggested_followups' => []],
+                default => ['answer' => 'Review the impact before approving the change.', 'nextStep' => null],
+            };
+            return Http::response(['id' => 'resp_'.Str::uuid(), 'model' => 'gpt-5-nano', 'status' => 'completed',
+                'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($result, JSON_THROW_ON_ERROR)]]]],
+                'usage' => ['input_tokens' => 100, 'output_tokens' => 20, 'input_tokens_details' => ['cached_tokens' => 0]]]);
+        }]);
+        $gateway = app(AiGateway::class);
+        $remaining = 16;
+        for ($i = 0; $i < 10; $i++) {
+            $pmp = $i % 2 === 0;
+            $charge = $pmp && $i > 0 ? 1 : 2;
+            $input = $pmp ? ($i === 0 ? $this->input() : [...$this->input(), 'feature' => 'pmp_followup', 'message' => 'What should the PM do first?', 'accepted_max_credits' => 1])
+                : ['client_request_key' => (string) Str::uuid(), 'feature' => 'lesson_ai_assistant',
+                    'subject' => ['course_slug' => $course->slug, 'lesson_key' => $lessonKey, 'language' => 'en'],
+                    'message' => 'Explain planning in English', 'accepted_max_credits' => 2];
+            $receipt = $gateway->submit($this->member, $input);
+            $this->assertSame($receipt['request_id'], $gateway->submit($this->member, $input)['request_id']);
+            $id = (int) DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+            app(AiExecutionService::class)->execute($id);
+            app(AiExecutionService::class)->execute($id);
+            $remaining -= $charge;
+            $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'completed', 'final_charge' => $charge]);
+            $this->assertSame($remaining, $wallet->balance($this->member->id)['available']);
+            $this->assertSame($pmp ? 1 : 3, DB::table('ai_provider_calls')->where('ai_request_id', $id)->count());
+        }
+        $this->assertDatabaseCount('ai_requests', 10);
+        $this->assertDatabaseCount('ai_provider_calls', 20);
+        $this->assertSame(10, DB::table('ai_provider_calls')->where('operation', 'generation')->count());
+        $this->assertSame(10, DB::table('ai_provider_calls')->where('operation', 'safety')->count());
+        $this->assertSame(16, $wallet->balance($this->member->id)['spent_lifetime']);
+        $this->assertSame(0, $wallet->balance($this->member->id)['reserved']);
+        Http::assertSentCount(20);
+    }
+
     public function test_zero_tariff_does_not_silently_bypass_wallet_in_shared_mode(): void
     {
         config()->set('pm-ai.shared_assistant_allowance', true);
@@ -535,8 +669,11 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertNull($answer['nextStep']);
     }
 
-    public function test_restricted_responses_key_can_run_pmp_without_moderation_endpoint(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('pmpReasoningEfforts')]
+    public function test_restricted_responses_key_can_run_pmp_without_moderation_endpoint(string $effort): void
     {
+        // Exercise supported configurations independently of the developer's .env.
+        config()->set('pm-ai.pmp_reasoning_effort', $effort);
         Http::fake([
             'https://api.openai.com/v1/responses' => Http::response([
                 'id' => 'resp_local_test', 'model' => 'gpt-5-nano-2025-08-07', 'status' => 'completed',
@@ -559,11 +696,21 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame('Use the question rationale.', $result['result']['explanation']);
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request->url() === 'https://api.openai.com/v1/responses'
-            && $request['reasoning']['effort'] === 'minimal'
+            && $request['reasoning']['effort'] === $effort
             && $request['text']['verbosity'] === 'low'
             && $request['input'][1]['role'] === 'assistant'
             && $request['input'][2]['role'] === 'user'
             && $request['input'][2]['content'] === 'What is the purpose of this?');
+    }
+
+    public static function pmpReasoningEfforts(): array
+    {
+        return [
+            'minimal' => ['minimal'],
+            'low' => ['low'],
+            'medium' => ['medium'],
+            'high' => ['high'],
+        ];
     }
 
     public function test_pmp_prompt_context_contains_only_selected_question(): void

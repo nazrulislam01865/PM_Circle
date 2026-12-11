@@ -28,9 +28,8 @@ final class PrepareCareerTrends extends Command
             DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('cover_status', 'running')
                 ->where('updated_at', '<', now()->subMinutes(5))->update(['cover_status' => 'unknown', 'cover_error_code' => 'IMAGE_JOB_INTERRUPTED', 'updated_at' => now()]);
             $covers = app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class);
-            $ids = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->whereIn('status', ['pending_review', 'approved'])
-                ->whereNotNull('payload_encrypted')->where(fn ($q) => $q->whereNull('trend_quality')->orWhereRaw("CAST(trend_quality->>'score' AS INTEGER) >= CAST(trend_quality->>'minimum' AS INTEGER)"))
-                ->whereNull('cover_status')->orderBy('id')->limit(5)->pluck('id');
+            $ids = $covers::eligibleDrafts()->where(fn ($q) => $q->whereNull('trend_quality')->orWhereRaw("CAST(trend_quality->>'score' AS INTEGER) >= CAST(trend_quality->>'minimum' AS INTEGER)"))
+                ->orderBy('id')->limit(5)->pluck('id');
             foreach ($ids as $id) $covers->queue((int) $id);
             $queued = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('cover_status', 'queued')
                 ->whereIn('status', ['pending_review', 'approved', 'published'])->where('updated_at', '<', now()->subMinute())->orderBy('id')->limit(5)->get(['id', 'status']);

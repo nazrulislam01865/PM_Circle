@@ -32,7 +32,9 @@ test('review timeouts cover both safety checks and scoring within the queued job
     const job = read('app/Domain/AI/Jobs/ExecuteAiRequest.php');
     const timeout = Number(job.match(/DAILY_REVIEW_TIMEOUT = (\d+)/)[1]);
     assert.ok(timeout > 15 + 35 + 15);
-    for (const file of ['app/Domain/AI/Services/FeatureConnectionStatus.php','app/Domain/AI/Services/AiGateway.php','routes/console.php']) assert.match(read(file), /DAILY_REVIEW_TIMEOUT/);
+    for (const file of ['app/Domain/AI/Services/FeatureConnectionStatus.php','app/Domain/AI/Services/AiGateway.php']) assert.match(read(file), /DAILY_REVIEW_TIMEOUT/);
+    assert.match(read('routes/console.php'), /ExecuteAiRequest::timeoutFor/);
+    assert.match(job, /'daily_challenge_review' => self::DAILY_REVIEW_TIMEOUT/);
     const execution = read('app/Domain/AI/Services/AiExecutionService.php');
     assert.match(execution, /'stage' => \$e->details\['stage'\]/);
     assert.match(execution, /\$this->budget->finish\(\$id, \$knownCost\)/);

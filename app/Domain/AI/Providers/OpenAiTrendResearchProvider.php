@@ -9,6 +9,7 @@ use App\Domain\AI\Services\TrendAiConnection;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\CareerTrendResearch;
 use App\Domain\AI\Support\AiHttp;
+use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -51,11 +52,13 @@ final class OpenAiTrendResearchProvider
         return compact('key', 'account', 'model', 'price', 'feature', 'toolPrice');
     }
 
-    /** Independent research allowance; retries grow within the central configured ceiling. */
-    public static function outputAllowance(int $reportLimit, int $attempt, int $floor, int $ceiling): int
+    /** Increase the research budget only after observed truncation. */
+    public static function outputAllowance(int $reportLimit, int $floor, int $ceiling, ?int $previous = null, bool $truncated = false): int
     {
         $base = max(1, $reportLimit, $floor);
-        return min(max($base, $ceiling), $base * (1 + min(3, max(0, $attempt - 1))));
+        $ceiling = max($base, $ceiling);
+        $current = max($base, min($ceiling, $previous ?? $base));
+        return $truncated ? min($ceiling, $current * 2) : $current;
     }
 
     public static function reservation(array $price, float $toolPrice, int $calls, int $input, int $output): float
@@ -67,6 +70,13 @@ final class OpenAiTrendResearchProvider
     public function search(array $settings, ?string $brief, int $draft, array $previousUrls = []): array
     {
         $connection = $this->connection($settings);
+        // Avoid consuming the daily search allowance or opening a ledger reservation during a known block.
+        $block = AiHttp::status(AiHttp::endpoint('openai', $connection['model']), $connection['key'], $connection['model']);
+        if ($block !== null) {
+            $code = self::researchFailureCode($block['code']);
+            $retryAfter = $block['retry_at'] ? max(0, strtotime($block['retry_at']) - now()->timestamp) : 0;
+            throw new AiFailure($code, 503, details: ['retry_after_seconds' => $retryAfter, 'locally_blocked' => true]);
+        }
         $carried = count($previousUrls);
         $maxCalls = (int) $settings['research_max_tool_calls'];
         if (DB::table('ai_requests')->where('subject_type','trend_web_research')->where('subject_id',$draft)->whereIn('status',['running','provider_status_unknown'])->exists()) throw new AiFailure('TREND_RESEARCH_OUTCOME_UNKNOWN',503);
@@ -75,12 +85,14 @@ final class OpenAiTrendResearchProvider
         $tool = ['type'=>'web_search', 'external_web_access'=>true];
         if ($domains = CareerTrendResearch::domains($settings['preferred_domains'])) $tool['filters']['allowed_domains'] = $domains;
         if ($excluded = CareerTrendResearch::domains($settings['excluded_domains'])) $tool['filters']['blocked_domains'] = $excluded;
-        $attempt = 1 + (int) DB::table('ai_editorial_drafts')->where('id',$draft)->value('trend_search_calls');
+        $draftState = DB::table('ai_editorial_drafts')->where('id', $draft)->first(['trend_research_attempts', 'trend_research_diagnostics']);
+        $attempt = max(1, (int) ($draftState?->trend_research_attempts ?? 1));
+        $previous = json_decode($draftState?->trend_research_diagnostics ?? 'null', true) ?: [];
         // Only a definitive format-capability rejection permits JSON-mode fallback.
         // All calls still use the assigned model, accounting and the same source checks.
         $jsonMode = DB::table('ai_requests')->where('subject_type','trend_web_research')->where('subject_id',$draft)
             ->where('model',$connection['model'])->where('error_code','TREND_SEARCH_SCHEMA_UNSUPPORTED')->exists();
-        $outputLimit = self::outputAllowance((int) $connection['feature']->max_output_tokens, $attempt, (int) config('pm-ai.trend_research_output_tokens'), (int) config('pm-ai.trend_research_max_output_tokens'));
+        $outputLimit = self::outputAllowance((int) $connection['feature']->max_output_tokens, (int) config('pm-ai.trend_research_output_tokens'), (int) config('pm-ai.trend_research_max_output_tokens'), isset($previous['output_limit']) ? (int) $previous['output_limit'] : null, ($previous['truncated'] ?? false) === true);
         $history = app(\App\Domain\AI\Services\EditorialHistory::class)->trends((int) ($settings['history_days'] ?? 30));
         $context = [
             'recent_report_titles'=>array_slice($history['recent_titles_to_avoid'], 0, 12),
@@ -97,7 +109,7 @@ final class OpenAiTrendResearchProvider
         $reserve = self::reservation($price, (float) $connection['toolPrice'], $maxCalls, $inputEstimate, $outputLimit);
         $id = $usage->begin('trend_draft', $connection['model'], $price, $reserve, $connection['account'], provider:$settings['ai_provider'], subjectType:'trend_web_research', subjectId:$draft);
         try {
-            $response = AiHttp::client()->withToken($connection['key'])->acceptJson()->withoutRedirecting()->connectTimeout(5)
+            $response = AiHttp::client(feature: 'trend_draft', operation: 'research', requestId: $id)->withToken($connection['key'])->acceptJson()->withoutRedirecting()->connectTimeout(5)
                 ->timeout((int) config('pm-ai.trend_research_timeout_seconds'))->post(rtrim(config('pm-ai.endpoint'), '/').'/responses', [
                     'model'=>$connection['model'], 'store'=>false, 'tools'=>[$tool], 'tool_choice'=>['type'=>'web_search'],
                     'max_tool_calls'=>$maxCalls, 'include'=>['web_search_call.action.sources'],
@@ -115,18 +127,17 @@ final class OpenAiTrendResearchProvider
         }
         if ($response->header('X-PM-AI-Cooldown') !== '1') DB::table('ai_editorial_drafts')->where('id',$draft)->increment('trend_search_calls');
         if (! $response->successful()) {
-            if ($response->status() >= 500 || $response->status() === 408) {
+            if (($response->status() >= 500 || $response->status() === 408) && $response->header('X-PM-AI-Cooldown') !== '1') {
                 $usage->unknown($id);
                 throw new AiFailure('TREND_RESEARCH_OUTCOME_UNKNOWN', 503);
             }
-            $code = match($response->status()) {401,403=>'TREND_SEARCH_AUTH_FAILED',429=>'TREND_SEARCH_RATE_LIMITED',400,404,422=>'TREND_RESEARCH_MODEL_UNSUPPORTED',default=>'TREND_SEARCH_UNAVAILABLE'};
-            $error = $response->json('error.code') ?? $response->json('error.type');
-            if (\App\Domain\AI\Support\ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null) === 'PROVIDER_QUOTA_EXHAUSTED') $code = 'PROVIDER_QUOTA_EXHAUSTED';
+            $error = ProviderHttpFailure::errorCode((array) $response->json());
+            $code = self::researchFailureCode(ProviderHttpFailure::code($response->status(), $error));
             if (! $jsonMode && $response->status() === 400 && self::formatUnsupported($response->json('error', []))) {
                 $code = 'TREND_SEARCH_SCHEMA_UNSUPPORTED';
             }
             $usage->reject($id,$code);
-            throw new AiFailure($code, 503);
+            throw new AiFailure($code, 503, details: ProviderHttpFailure::details($response));
         }
         $data = $response->json();
         if (! is_array($data)) {
@@ -208,6 +219,17 @@ final class OpenAiTrendResearchProvider
         $stats['unmatched_urls'] = $stats['reported_candidates'] - count($matched);
         if ($failure === null && $truncated && ! $matched) $failure = 'TREND_SEARCH_INCOMPLETE';
         return ['rows'=>$matched, 'diagnostics'=>$stats, 'failure'=>$failure];
+    }
+
+    private static function researchFailureCode(string $code): string
+    {
+        return match ($code) {
+            'PROVIDER_RATE_LIMITED' => 'TREND_SEARCH_RATE_LIMITED',
+            'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED' => 'TREND_SEARCH_AUTH_FAILED',
+            'PROVIDER_INVALID_REQUEST', 'PROVIDER_MODEL_NOT_FOUND' => 'TREND_RESEARCH_MODEL_UNSUPPORTED',
+            'PROVIDER_UNAVAILABLE' => 'TREND_SEARCH_UNAVAILABLE',
+            default => $code,
+        };
     }
 
     /** Decode each final message independently; never merge unrelated JSON documents.

@@ -21,6 +21,20 @@ final class ExecuteAiRequest implements ShouldQueue
         $this->timeout = $timeout;
     }
 
+    public static function timeoutFor(string $feature): int
+    {
+        return match ($feature) {
+            'scenario_generate', 'trend_draft' => 80,
+            'daily_challenge_review' => self::DAILY_REVIEW_TIMEOUT,
+            default => 65,
+        };
+    }
+
+    public static function queueFor(string $feature): string
+    {
+        return (string) config(in_array($feature, ['scenario_generate', 'trend_draft'], true) ? 'pm-ai.editorial_queue' : 'pm-ai.queue');
+    }
+
     public function handle(AiExecutionService $service): void
     {
         $service->execute($this->requestId);

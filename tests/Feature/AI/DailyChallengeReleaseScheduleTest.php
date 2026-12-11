@@ -37,7 +37,7 @@ final class DailyChallengeReleaseScheduleTest extends TestCase
         $content = ['title'=>'Supplier delays','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
             'learner_prompt'=>'What would you do?','known_facts'=>['A deadline exists','Negotiation is possible'],
             'topics'=>['Planning','Risk'],'difficulty'=>'Intermediate','focus'=>$topic,
-            'rubric_criteria'=>[['key'=>'risk','description'=>'Assess the risk','max_points'=>5],['key'=>'action','description'=>'Choose an action','max_points'=>5]]];
+            'rubric_criteria'=>\Tests\Support\AiResponsesFixture::rubric()];
         return DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'scenario_generate','slot_key'=>'daily-test:'.Str::uuid(),
             'status'=>$status,'reviewed_by'=>$status==='approved'?auth()->id():null,'payload_encrypted'=>Crypt::encryptString(json_encode($content)),
             'publication_at'=>null,'created_at'=>now(),'updated_at'=>now()]);

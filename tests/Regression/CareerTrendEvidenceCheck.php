@@ -33,10 +33,11 @@ check(Provider::completeEvidenceRows('{"sources":[{"url":"unfinished') === [], '
 $quoted = array_replace($a,['description'=>'A string containing \"quotes\" and {braces}']);
 check(Provider::completeEvidenceRows("```json\n[".json_encode($quoted).', {') === [$quoted], 'Handle escaped quotes and braces');
 check(Provider::completeEvidenceRows('untrusted prose '.json_encode([$a])) === [], 'Reject unstructured prefix');
-check(Provider::outputAllowance(1700,1,4096,8192) === 4096, 'Research has independent output allowance');
-check(Provider::outputAllowance(1700,2,4096,8192) === 8192, 'Retry grows output allowance');
-check(Provider::outputAllowance(1700,6,4096,8192) === 8192, 'Research retry cap');
-check(Provider::outputAllowance(10000,1,4096,8192) === 10000, 'Preserve higher configured model allowance');
+check(Provider::outputAllowance(1700,4096,8192) === 4096, 'Research has independent output allowance');
+check(Provider::outputAllowance(1700,4096,8192,4096) === 4096, 'Ordinary research retry does not inflate allowance');
+check(Provider::outputAllowance(1700,4096,8192,4096,true) === 8192, 'Confirmed truncation increases allowance');
+check(Provider::outputAllowance(1700,4096,8192,8192,true) === 8192, 'Research retry cap');
+check(Provider::outputAllowance(10000,4096,8192) === 10000, 'Preserve higher configured model allowance');
 check(Provider::reservation(['input'=>1,'output'=>2],0.01,2,10000,4000) >= 0.038, 'Automatic reservation includes search and token costs');
 $format = Provider::EVIDENCE_FORMAT;
 check($format['strict'] && $format['type'] === 'json_schema', 'Native strict structured output requested');

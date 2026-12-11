@@ -28,6 +28,11 @@ final class AiCredentialDiagnostic
             $provider = AiRuntimeSettings::SLOTS[$slot]['provider'];
             $image = $slot === EditorialImageConnection::SLOT;
             if ($image ? ! is_string($model) || ! in_array($model, EditorialImageConnection::models(), true) : (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! $this->compatible($provider, $model))) return 'MODEL_NOT_CONFIGURED';
+            if ($image && EditorialImageConnection::sizeError((string) $size, $model)) return 'IMAGE_DIMENSIONS_INVALID';
+            $endpoint = $image ? (EditorialImageConnection::directIdentifier($model) ? '/images/generations' : '/responses') : '/responses';
+            $url = AiHttp::endpoint($provider, $model, $endpoint);
+            $block = AiHttp::status($url, $secret, $model);
+            if (($block['retry_at'] ?? null) !== null) return $block['code'];
             $price = $image ? EditorialImageConnection::price($model) : AiFeatureRouting::price($model);
             if (! $price || ($image && ((float) $price['input'] < 0 || (float) $price['output'] <= 0))) return 'MODEL_PRICE_MISSING';
             // No retry of a test whose financial outcome is unresolved.
@@ -52,12 +57,12 @@ final class AiCredentialDiagnostic
             try {
                 if ($image) {
                     [$endpoint, $payload] = EditorialImageConnection::request($model, 'A simple blue notebook on a white desk, no text.', $size);
-                    $response = $this->client()->timeout(90)->withToken($secret)->post(config('pm-ai.endpoint').$endpoint, $payload);
+                    $response = $this->client($feature, $id)->timeout(90)->withToken($secret)->post(config('pm-ai.endpoint').$endpoint, $payload);
                 } elseif ($resumeBody) {
                     if (PHP_SAPI !== 'cli' && function_exists('set_time_limit')) @set_time_limit(55);
-                    $response = $this->client()->timeout(min(45, (int) config('pm-ai.resume_extract_timeout_seconds')))->withToken($secret)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $resumeBody);
+                    $response = $this->client($feature, $id)->timeout(min(45, (int) config('pm-ai.resume_extract_timeout_seconds')))->withToken($secret)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $resumeBody);
                 } else {
-                    $response = $this->generate($provider, $model, $secret);
+                    $response = $this->generate($provider, $model, $secret, $feature, $id);
                 }
                 if (! $response->successful()) {
                     if ($response->status() >= 500 || $response->status() === 408 || $response->status() < 400) {
@@ -112,16 +117,27 @@ final class AiCredentialDiagnostic
 
     private function openAiTarget(string $ref): array
     {
+        if (preg_match('/^credential:([0-9]+)$/D', $ref, $match)) {
+            $assigned = DB::table('ai_workspace_feature_routes as r')
+                ->leftJoin('ai_features as f', 'f.code', '=', 'r.feature_code')
+                ->where('r.primary_credential_id', (int) $match[1])
+                ->orderByDesc('f.enabled')->orderBy('r.feature_code')
+                ->get(['r.feature_code', 'r.primary_model', 'f.model']);
+            if ($assigned->isNotEmpty()) {
+                foreach ($assigned as $route) {
+                    $model = $route->feature_code === 'resume_extract'
+                        ? ($route->primary_model ?? config('pm-ai.resume_extract_model'))
+                        : $route->model;
+                    if ($this->compatible('openai', $model)) return [$route->feature_code, $model];
+                }
+                return [$assigned->first()->feature_code, null];
+            }
+        }
+        // Unassigned/new general credentials retain the existing lightweight capability test.
         $codes = array_values(array_diff(array_keys(AiFeatureCatalog::FEATURES), ['scenario_generate', 'daily_challenge_review']));
         $rows = DB::table('ai_features')->whereIn('code', $codes)->orderByDesc('enabled')->orderBy('code')->get(['code', 'model', 'enabled']);
-        // Prefer the existing PMP explanation model, when enabled. Otherwise choose a configured operation.
         $eligible = $rows->filter(fn ($row) => $this->compatible('openai', $row->model));
-        $assigned = [];
-        if (preg_match('/^credential:([0-9]+)$/D', $ref, $match)) {
-            $assigned = DB::table('ai_workspace_feature_routes')->where('primary_credential_id', (int) $match[1])->pluck('feature_code')->all();
-        }
-        $row = $eligible->first(fn ($row) => $row->enabled && in_array($row->code, $assigned, true))
-            ?? $eligible->first(fn ($row) => $row->enabled && $row->code === 'pmp_explain') ?? $eligible->first();
+        $row = $eligible->first(fn ($row) => $row->enabled && $row->code === 'pmp_explain') ?? $eligible->first();
         return [$row?->code ?? 'pmp_explain', $row?->model];
     }
 
@@ -135,16 +151,14 @@ final class AiCredentialDiagnostic
         };
     }
 
-    private function client(): \Illuminate\Http\Client\PendingRequest
+    private function client(string $feature, int $id): \Illuminate\Http\Client\PendingRequest
     {
-        return AiHttp::client()->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(25);
+        return AiHttp::client(verification: true, feature: $feature, requestId: $id)->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(25);
     }
 
     private function httpCode(\Illuminate\Http\Client\Response $response): string
     {
-        $error = $response->json('error.code') ?? $response->json('error.type');
-        if (! is_string($error)) $error = collect($response->json('error.details', []))->pluck('reason')->first(fn ($item) => is_string($item));
-        return ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null);
+        return ProviderHttpFailure::code($response->status(), ProviderHttpFailure::errorCode((array) $response->json()));
     }
 
     /** Synthetic extraction uses the saved model, endpoint, schema and token limit. */
@@ -155,11 +169,11 @@ final class AiCredentialDiagnostic
             app(ResumeExtractionSettings::class));
     }
 
-    private function generate(string $provider, string $model, #[\SensitiveParameter] string $secret): \Illuminate\Http\Client\Response
+    private function generate(string $provider, string $model, #[\SensitiveParameter] string $secret, string $feature, int $id): \Illuminate\Http\Client\Response
     {
         // Fixed synthetic input; no documents, prompts, tools with side effects or member credits.
         $text = 'Return the word OK.';
-        $client = $this->client();
+        $client = $this->client($feature, $id);
         if ($provider === 'gemini') {
             return $client->withHeaders(['x-goog-api-key' => $secret])->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
                 'contents' => [['role' => 'user', 'parts' => [['text' => $text]]]],
@@ -204,7 +218,8 @@ final class AiCredentialDiagnostic
             'OPERATION_VERIFIED' => 'Credential operation verified successfully.',
             'PROVIDER_AUTH_FAILED' => 'API authentication failed. Check whether this key is valid and has not been revoked.',
             'PROVIDER_PERMISSION_DENIED' => 'The provider denied access to the intended operation. Check project and endpoint permissions.',
-            'PROVIDER_MODEL_NOT_FOUND' => 'The configured model is not available to this credential.',
+            'PROVIDER_MODEL_NOT_FOUND' => 'The configured model is not available to this credential. Check model availability and provider project access.',
+            'PROVIDER_RESOURCE_NOT_FOUND' => 'The provider returned HTTP 404 without confirming a missing model. Check the API endpoint and model assignment.',
             'MODEL_NOT_CONFIGURED' => 'Configure an approved generation model for this routing target first.',
             'MODEL_PRICE_MISSING' => 'Approve the model price in AI Models before running a paid diagnostic.',
             'BUDGET_NOT_CONFIGURED', 'DAILY_AI_BUDGET_REACHED', 'MONTHLY_AI_BUDGET_REACHED', 'FEATURE_AI_BUDGET_REACHED' => 'The required AI spending limit is unavailable or exhausted. No paid request was sent.',

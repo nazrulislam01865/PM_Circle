@@ -44,6 +44,6 @@ test('setup guidance preserves diagnostics, activation, and advanced key control
     assert.match(workspace, /Daily budget \(USD\)/);
     assert.match(workspace, /mutate\('\/credentials\/activate', 'POST'/);
     assert.match(workspace, /testPath\(row\)/);
-    assert.match(workspace, /Detailed activity, budgets and feature routing/);
+    assert.match(workspace, /Activity & budgets/);
     assert.match(workspace, /\{featureTable\}/);
 });

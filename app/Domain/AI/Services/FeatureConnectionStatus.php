@@ -4,6 +4,8 @@ namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Jobs\ExecuteAiRequest;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\AiHttp;
+use App\Domain\AI\Support\AiFailureMessage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +60,7 @@ final class FeatureConnectionStatus
             $available = $routing->selectPrimary($operation, $slot);
             $name = $available ? $runtime->credentialName($slot) : null;
             $account = $available ? $runtime->credentialAccounting($slot) : null;
+            $block = $available ? AiHttp::status(AiHttp::endpoint('openai', $model), $runtime->credential($slot), $model) : null;
         } finally { $runtime->clearCredentialSelection($slot); }
         $configured = $available && filled($model);
         $health = app(AiWorkspaceCredentials::class)->healthFor($account, $slot);
@@ -66,7 +69,8 @@ final class FeatureConnectionStatus
             'credential_name' => $name,
             'connected' => false, 'checked_at' => null, 'pending' => false, 'verification' => $this->verification($feature),
             'code' => $configured ? 'NOT_TESTED' : 'PROVIDER_NOT_CONFIGURED',
-            'message' => $configured ? 'Credential assigned. Test this operation to verify the model and moderation.' : 'Select and save a compatible API credential, then test the operation.'];
+            'message' => $configured ? 'Credential assigned. Test this operation to verify the model and moderation.' : 'Select and save a compatible API credential, then test the operation.',
+            ...($configured && $block ? [...$block, 'message' => AiFailureMessage::describe($block['code'])] : [])];
     }
 
     public function status(string $feature, ?string $model, bool $featureEnabled = true): array
@@ -76,7 +80,9 @@ final class FeatureConnectionStatus
         if (! $featureEnabled || ! config('pm-ai.enabled') || ($feature === 'daily-challenge' && ! config('pm-ai.editorial_enabled'))) {
             return [...$this->result($feature, $model, 'FEATURE_DISABLED'), 'checked_at' => null];
         }
+        if (array_key_exists('remediation_required', $base)) return $base;
         $cached = Cache::get($this->cacheKey($feature, $model)) ?? [];
+        unset($cached['retry_at'], $cached['remediation_required']);
         $health = $base['credential_health_code'];
         if ($health && ! in_array($health, ['OPERATION_VERIFIED', 'RUNTIME_RECOVERED'], true)
             && $base['credential_checked_at'] && (! isset($cached['checked_at']) || (($cached['connected'] ?? false) && \Illuminate\Support\Carbon::parse($base['credential_checked_at'])->gt(\Illuminate\Support\Carbon::parse($cached['checked_at']))))) {
@@ -94,7 +100,7 @@ final class FeatureConnectionStatus
         $verification = $this->verification($feature);
         $message = match ($code) {
             null => match ($verification) {
-                'generation' => $feature === AiFeatureCatalog::LESSON_ASSISTANT ? 'Nano generation and both Nano safety checks verified successfully.' : 'Primary model generation and configured moderation policy verified successfully.',
+                'generation' => $feature === AiFeatureCatalog::LESSON_ASSISTANT ? 'Generation and both independent safety checks verified successfully.' : 'Primary model generation and configured moderation policy verified successfully.',
                 'moderation' => 'Safety classification verified with the selected provider.',
                 default => 'Responses endpoint and configured moderation preflight verified with a budgeted synthetic sample.',
             },
@@ -107,6 +113,7 @@ final class FeatureConnectionStatus
             'PROVIDER_AUTH_FAILED', 'POST_CHECK_KEY_DENIED' => 'API authentication or permission denied. Check the dedicated key.',
             'PROVIDER_PERMISSION_DENIED' => 'API permission denied. Check key access to the selected model.',
             'PROVIDER_MODEL_NOT_FOUND' => 'Model unavailable for this key.',
+            'PROVIDER_RESOURCE_NOT_FOUND' => 'HTTP 404: Check the provider endpoint and model assignment.',
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
             'PROVIDER_RATE_LIMITED', 'POST_CHECK_RATE_LIMITED', 'MODERATION_RATE_LIMITED' => 'Provider rate limit reached. Try again later.',
             'MODERATION_UNAVAILABLE', 'MODERATION_PERMISSION_DENIED', 'MODERATION_AUTH_FAILED' => 'Required moderation is unavailable. Check the selected operation credential and Responses or generation permissions.',
@@ -127,7 +134,7 @@ final class FeatureConnectionStatus
     private function record(string $feature, ?string $model, ?string $code): array
     {
         $result = $this->result($feature, $model, $code);
-        Cache::put($this->cacheKey($feature, $model), $result, now()->addMinutes(10));
+        Cache::put($this->cacheKey($feature, $model), $result, now()->addMinutes(5));
         return $result;
     }
 
@@ -148,8 +155,9 @@ final class FeatureConnectionStatus
         if (! config('pm-ai.enabled') || ($feature === 'daily-challenge' && ! config('pm-ai.editorial_enabled'))) {
             return $this->record($feature, $model, 'FEATURE_DISABLED');
         }
+        if (array_key_exists('remediation_required', $base)) return $base;
         if (! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true) || str_starts_with($model, 'gemini-')
-            || ($feature === AiFeatureCatalog::LESSON_ASSISTANT && $model !== \App\Domain\AI\Providers\NanoCourseSafety::MODEL)
+            || ($feature === AiFeatureCatalog::LESSON_ASSISTANT && ! \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model))
             || (in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) && ! app(AiFeatureRouting::class)->compatible($this->featureCode($feature), 'openai', $model))) {
             return $this->record($feature, $model, 'MODEL_NOT_ALLOWLISTED');
         }
@@ -162,20 +170,23 @@ final class FeatureConnectionStatus
                 }
                 $fingerprint = $this->fingerprint($feature, $model);
                 $existing = DB::table('ai_requests')->where('subject_type', 'feature_connection_test')
-                    ->where('subject_id', $actorId)->where('feature_code', $code)->where('client_key', $fingerprint)
-                    ->where(function ($query) use ($feature) {
-                        if ($feature === 'daily-challenge-review') {
-                            // A fresh synthetic diagnostic has its own budget reservation. Do not
-                            // replay an uncertain paid request or release its financial hold.
-                            // Even an expired active job must be recovered by the existing outbox.
-                            $query->whereIn('status', ['queued', 'running']);
-                        } else {
-                            $query->where(fn ($pending) => $pending->whereIn('status', ['queued', 'running'])->where('lease_until', '>', now()))
-                                ->orWhere('status', 'provider_status_unknown');
+                    ->where('feature_code', $code)->where('client_key', $fingerprint)
+                    ->where(function ($query) use ($feature, $actorId) {
+                        // Even expired active work is owned by the outbox/reconciler, not a new test.
+                        $query->whereIn('status', ['queued', 'running']);
+                        if ($feature !== 'daily-challenge-review') {
+                            $query->orWhere(fn ($unknown) => $unknown->where('subject_id', $actorId)->where('status', 'provider_status_unknown'));
                         }
                     })->latest('id')->first();
-                if ($existing) return $existing->status === 'provider_status_unknown'
-                    ? [...$this->result($feature, $model, 'PROVIDER_STATUS_UNKNOWN', \Illuminate\Support\Carbon::parse($existing->updated_at)->toIso8601String()), 'request_id' => $existing->request_uuid] : $this->pending($feature, $model, $existing->request_uuid);
+                if ($existing) {
+                    // Do not expose another administrator's actor-scoped polling identifier.
+                    if ((int) $existing->subject_id !== $actorId) {
+                        return [...$this->result($feature, $model, 'TEST_PENDING'), 'pending' => true];
+                    }
+                    return $existing->status === 'provider_status_unknown'
+                        ? [...$this->result($feature, $model, 'PROVIDER_STATUS_UNKNOWN', \Illuminate\Support\Carbon::parse($existing->updated_at)->toIso8601String()), 'request_id' => $existing->request_uuid]
+                        : $this->pending($feature, $model, $existing->request_uuid);
+                }
                 $price = DB::table('ai_model_prices')->where('model', $model)->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
                 if (! $price) throw new AiFailure('MODEL_PRICE_MISSING', 503);
                 $prices = ['input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m];

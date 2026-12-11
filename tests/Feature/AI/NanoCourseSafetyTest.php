@@ -7,6 +7,7 @@ use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Support\AiFailure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class NanoCourseSafetyTest extends TestCase
@@ -34,6 +35,24 @@ final class NanoCourseSafetyTest extends TestCase
             app(AiFeatureCatalog::class)->schema(AiFeatureCatalog::LESSON_ASSISTANT), 500);
     }
 
+    public function test_malformed_answer_is_rejected_before_output_screening(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push($this->response(['answer' => 'Missing required fields']))]);
+        try {
+            $this->generate();
+            $this->fail('Malformed answer should not be returned');
+        } catch (AiFailure $failure) {
+            $this->assertSame('INVALID_AI_RESPONSE', $failure->safeCode);
+            $this->assertSame(200, $failure->usage['input_tokens']);
+            $this->assertSame(40, $failure->usage['output_tokens']);
+        }
+        Http::assertSentCount(2);
+        $this->assertDatabaseCount('ai_provider_calls', 2);
+        $this->assertSame(1, DB::table('ai_provider_calls')->where('operation', 'safety')->count());
+    }
+
     public function test_all_three_stages_use_nano_and_sum_usage(): void
     {
         Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
@@ -45,11 +64,33 @@ final class NanoCourseSafetyTest extends TestCase
         $this->assertSame(30, $result['cached_tokens']);
         $this->assertSame(60, $result['output_tokens']);
         Http::assertSentCount(3);
+        $this->assertSame(2, DB::table('ai_provider_calls')->where('operation', 'safety')->count());
+        $this->assertSame(1, DB::table('ai_provider_calls')->where('operation', 'generation')->count());
+        $this->assertSame(300, (int) DB::table('ai_provider_calls')->sum('input_tokens'));
         foreach (Http::recorded() as [$request]) {
             $this->assertSame('https://api.openai.com/v1/responses', $request->url());
             $this->assertSame('gpt-5-nano', $request['model']);
             $this->assertTrue($request->hasHeader('Authorization', 'Bearer synthetic-nano-key'));
             $this->assertFalse($request['store']);
+        }
+    }
+
+    public function test_luna_uses_selected_model_in_generation_and_both_safety_checks(): void
+    {
+        Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()
+            ->push($this->response(['allowed' => true]))
+            ->push($this->response(['answer' => 'Review feedback to learn.', 'nextStep' => 'None', 'references' => [], 'suggested_followups' => []]))
+            ->push($this->response(['allowed' => true]))]);
+        $result = app(OpenAiResponsesProvider::class)->generate('gpt-6-luna', 'Explain the lesson.',
+            ['_ai_feature_code' => AiFeatureCatalog::LESSON_ASSISTANT, 'message' => 'Why review feedback?'],
+            app(AiFeatureCatalog::class)->schema(AiFeatureCatalog::LESSON_ASSISTANT), 500);
+        $this->assertSame(300, $result['input_tokens']);
+        Http::assertSentCount(3);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertSame('gpt-6-luna', $request['model']);
+            $this->assertSame('low', $request['reasoning']['effort']);
+            $this->assertFalse($request['store']);
+            $this->assertTrue($request->hasHeader('Authorization', 'Bearer synthetic-nano-key'));
         }
     }
 

@@ -46,6 +46,8 @@ return [
     'allowed_models' => array_values(array_filter(array_map('trim', explode(',', (string) env('PM_AI_ALLOWED_MODELS', 'gpt-4.1-mini,gpt-4.1,gpt-5-nano'))))),
     'timeout_seconds' => min(45, max(8, (int) env('PM_AI_TIMEOUT_SECONDS', 25))),
     'lease_seconds' => max(120, (int) env('PM_AI_LEASE_SECONDS', 300)),
+    // Shared physical-call capacity per distinct provider credential; no per-page settings.
+    'provider_max_concurrent' => min(20, max(1, (int) env('PM_AI_PROVIDER_MAX_CONCURRENT', 3))),
     'max_requests_per_minute' => max(1, (int) env('PM_AI_MAX_REQUESTS_PER_MINUTE', 6)),
     // Shared paid-assistant wallet is the primary allowance; explicit overrides and hard safety ceilings remain.
     'shared_assistant_allowance' => (bool) env('PM_AI_SHARED_ASSISTANT_ALLOWANCE', true),

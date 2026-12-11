@@ -88,6 +88,21 @@ final class LessonAiAssistantTest extends TestCase
         $this->assertDatabaseCount('ai_conversations', 0);
     }
 
+    public function test_reference_cache_uses_nested_content_version_and_rechecks_access(): void
+    {
+        config(['cache.default' => 'array']);
+        $context = app(LessonAiContext::class);
+        [, $first] = $context->authorized($this->member, $this->subject);
+        $this->assertSame('Inspect feedback before ordering reports.', $first['reading_sections'][0]['body']);
+        $lessons = $this->course->lessons;
+        $lessons[0]['reading_sections'][0]['body'] = 'Updated authorized reference.';
+        $this->course->update(['lessons' => $lessons]);
+        [, $updated] = $context->authorized($this->member, $this->subject);
+        $this->assertSame('Updated authorized reference.', $updated['reading_sections'][0]['body']);
+        $other = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $this->actingAs($other)->getJson($this->sessionUrl())->assertNotFound();
+    }
+
     public function test_idempotent_request_saved_history_and_cross_lesson_isolation(): void
     {
         $this->actingAs($this->member);

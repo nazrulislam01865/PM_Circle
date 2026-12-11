@@ -33,7 +33,7 @@ final class LessonAiContext
         if (! $course || ! $this->access->canReadMember($user, $course, $this->plans)) {
             throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
         }
-        $lesson = collect($this->progress->lessons($course))->firstWhere('key', $key);
+        $lesson = collect(AiReferenceCache::lessons($course, $this->progress))->firstWhere('key', $key);
         if (! $lesson) {
             throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
         }

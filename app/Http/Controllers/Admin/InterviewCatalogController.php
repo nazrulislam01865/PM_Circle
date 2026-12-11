@@ -118,8 +118,10 @@ final class InterviewCatalogController extends Controller
                 && DB::table('interview_question_sets')->where($group, $row->value)->exists()) {
                 throw ValidationException::withMessages(['delete' => 'This option is used by question sets. Change those sets before deleting it.']);
             }
-            if ($group === 'type' && DB::table('interview_questions')->where('type', $row->value)->exists()) {
-                throw ValidationException::withMessages(['delete' => 'This question type is used by questions. Reassign them before deleting it.']);
+            if (in_array($group, ['type', 'difficulty'], true) && DB::table('interview_questions')->where($group, $row->value)->exists()) {
+                throw ValidationException::withMessages(['delete' => $group === 'type'
+                    ? 'This question type is used by questions. Reassign them before deleting it.'
+                    : 'This difficulty is used by questions. Reassign them before deleting it.']);
             }
             DB::table('master_data_options')->where('id', $option)->delete();
         });
@@ -154,10 +156,13 @@ final class InterviewCatalogController extends Controller
 
     public function template(): StreamedResponse
     {
-        return response()->streamDownload(static function (): void {
+        // Use a currently enabled question type in the template example.
+        $exampleType = DB::table('master_data_options')->where('category', 'interview_type')->where('is_active', true)
+            ->orderBy('sort_order')->orderBy('id')->value('value') ?? '';
+        return response()->streamDownload(static function () use ($exampleType): void {
             $handle = fopen('php://output', 'wb');
             fputcsv($handle, InterviewQuestionImporter::HEADERS, ',', '"', '');
-            fputcsv($handle, ['General', 'How do you manage competing project priorities?', 'Yes', '10'], ',', '"', '');
+            fputcsv($handle, [$exampleType, 'How do you manage competing project priorities?', 'Yes', '10'], ',', '"', '');
             fclose($handle);
         }, 'PMwaypoint_Interview_Questions_Template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }

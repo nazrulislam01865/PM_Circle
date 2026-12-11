@@ -47,8 +47,8 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $content = [
             'title' => 'Supplier delays', 'summary' => 'Review the options.', 'situation' => 'A supplier faces a delay.',
             'learner_prompt' => 'What would you do?', 'known_facts' => ['A deadline exists', 'Negotiation is possible'],
-            'topics' => ['Procurement'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
-            'rubric_criteria' => [['key' => 'risk', 'description' => 'Assess the risk', 'max_points' => 5], ['key' => 'action', 'description' => 'Choose an action', 'max_points' => 5]],
+            'topics' => ['Planning', 'Risk'], 'difficulty' => 'Intermediate', 'focus' => 'Procurement',
+            'rubric_criteria' => \Tests\Support\AiResponsesFixture::rubric(),
         ];
         $id = DB::table('ai_editorial_drafts')->insertGetId([
             'feature' => 'scenario_generate', 'slot_key' => 'daily-scenario:'.now('Asia/Dhaka')->toDateString(),
@@ -58,7 +58,7 @@ final class DailyChallengeWorkspacePolishTest extends TestCase
         $this->get(self::BASE.'?section=challenges&status=pending_approval')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('drafts.data.0.id', $id)->where('drafts.data.0.status', 'pending_review'));
         $invalid = $content;
-        $invalid['rubric_criteria'][0]['max_points'] = 4;
+        $invalid['rubric_criteria'][0]['max_points'] = 3;
         $this->putJson(self::BASE.'/drafts/'.$id, ['content' => $invalid, 'approve' => true])->assertUnprocessable();
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $id, 'status' => 'pending_review']);
         $content['title'] = 'Reviewed supplier delays';

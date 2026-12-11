@@ -71,7 +71,7 @@ final class ResearchCareerTrend implements ShouldQueue
         $due = now()->addSeconds($code === 'TREND_SEARCH_RATE_LIMITED' ? 60 : 10 * $attempt);
         $updated = DB::table('ai_editorial_drafts')->where('id',$this->draftId)->where('status','researching')->whereNull('request_id')->update([
             ...($diagnostics ? ['trend_research_diagnostics'=>json_encode($diagnostics, JSON_THROW_ON_ERROR)] : []),
-            'status'=>$retry?'research_queued':(DB::table('ai_editorial_drafts')->where('id',$this->draftId)->whereNotNull('payload_encrypted')->exists()?'pending_review':'failed'),'trend_research_error'=>$code,'trend_research_due_at'=>$retry?$due:null,'updated_at'=>now(),
+            'status'=>$retry?'research_queued':(DB::table('ai_editorial_drafts')->where('id',$this->draftId)->whereNotNull('payload_encrypted')->exists()?'pending_review':($code === 'INSUFFICIENT_SOURCES' ? 'cancelled' : 'failed')),'trend_research_error'=>!$retry && $code === 'INSUFFICIENT_SOURCES' ? 'TREND_NO_PUBLISH' : $code,'trend_research_due_at'=>$retry?$due:null,'updated_at'=>now(),
         ]);
         // The same draft continues automatically. Scheduler remains a recovery path.
         if ($retry && $updated) self::dispatch($this->draftId)->onQueue(config('pm-ai.editorial_queue'))->delay($due);

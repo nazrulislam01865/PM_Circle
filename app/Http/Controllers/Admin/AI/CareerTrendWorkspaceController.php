@@ -46,6 +46,7 @@ final class CareerTrendWorkspaceController extends Controller
             }
             $row->title = $content['title'] ?? null;
             $row->has_payload = (bool) $content;
+            $row->optional_cover = isset($content['article_meta']);
             $row->can_retry = in_array($row->status, ['failed','pending_review'], true) && ($row->request_status === 'failed' || ($row->request_status === 'completed' && in_array($row->error_code,['TREND_QUALITY_BELOW_MINIMUM','TREND_REPEATED_CONTENT'],true))) && (int) $row->generation_attempts < 6
                 && (AiEditorialService::manualRetryable($row->error_code) || in_array($row->error_code, \App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, true));
             $row->retry_at = $row->can_retry && ! in_array($row->error_code, [...\App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, 'INCOMPLETE_AI_RESPONSE'], true) ? AiEditorialService::retryAt((object) ['completed_at' => $row->completed_at, 'updated_at' => $row->request_updated_at], max(1, (int) $row->generation_attempts))->toIso8601String() : null;

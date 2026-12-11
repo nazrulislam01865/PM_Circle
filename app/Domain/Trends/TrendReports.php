@@ -41,19 +41,25 @@ final class TrendReports
     public static function readingMinutes(string $body): int
     {
         $words = preg_split('/\s+/u', trim($body), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        return min(120, max(1, (int) ceil(count($words) / 200)));
+        return min(120, max(1, (int) ceil(count($words) / 130)));
     }
 
     public static function serialize(object $row, Collection $sources, bool $detail = false): array
     {
         $meta = self::presentation($row);
-        $verified = $sources->get($row->id, collect())->map(fn ($source) => ['title' => $source->title, 'url' => $source->url])->all();
+        $articleSources = array_column($meta['articleSources'] ?? [], null, 'url');
+        $verified = $sources->get($row->id, collect())->map(function ($source) use ($articleSources) {
+            $detail = $articleSources[$source->url] ?? null;
+            return ['title' => $detail['publisher'] ?? $source->title, 'url' => $source->url,
+                ...($detail ? ['sourceId' => $detail['id'], 'reportTitle' => $detail['title'], 'description' => $detail['published_date']] : [])];
+        })->all();
         $result = [
             'slug' => $row->slug, 'title' => $row->title, 'summary' => $row->summary, 'category' => $row->category,
             'classification' => $row->ai_generated ? 'AI Analysis' : (($verified || ! empty($meta['sources'])) ? 'Industry Source' : 'Editorial report'),
             'date' => Carbon::parse($row->published_at)->format('j M Y'), 'readMinutes' => $meta['readMinutes'] ?? 1,
             'thumbnail' => $row->ai_generated && empty($meta['sample']) ? TrendCover::url($row->slug, $meta['thumbnail'] ?? $meta['hero'] ?? null) : ($meta['thumbnail'] ?? TrendCover::LEGACY_PLACEHOLDER), 'attribution' => $meta['attribution'] ?? '',
-            'sources' => $verified ?: ($meta['sources'] ?? []), 'sample' => (bool) ($meta['sample'] ?? false),
+            'sources' => $verified ?: ($meta['sources'] ?? []),
+            ...array_intersect_key($meta, array_flip(['articleType', 'geography', 'tags', 'eventDate', 'imageAlt'])), 'sample' => (bool) ($meta['sample'] ?? false),
         ];
         if ($detail) {
             $result += array_intersect_key($meta, array_flip(['articleTitle', 'articleLead', 'articleCategoryLabel', 'hero', 'intro', 'listingDate']));

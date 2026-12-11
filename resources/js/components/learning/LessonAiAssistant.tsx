@@ -6,7 +6,7 @@ import { CourseWorkspacePanel } from './CourseWorkspace';
 
 type Message = { role: 'user' | 'assistant'; text: string; reference?: string | null; references?: number[]; followups?: string[] };
 type Pending = { request_id: string; text: string };
-type Session = { conversation_id: number | null; messages: Message[]; pending: Pending | null; credits: number; credits_available: number; max_chars: number };
+type Session = { conversation_id: number | null; messages: Message[]; pending: Pending | null; credits: number; credits_available: number; billing_error?: string | null; max_chars: number };
 type Receipt = { request_id: string; conversation_id: number; status: string; code?: string };
 type RequestState = { status: string; code?: string; result?: { answer: string; nextStep: string; references?: number[]; suggested_followups?: string[] } };
 export type LessonAiFocus = { focus?: 'reading' | 'practice' | 'overview' | 'revision' | 'example' | 'practice_review'; reading_section?: number; selection_start?: number; selection_length?: number };
@@ -26,7 +26,8 @@ function errorText(code?: string, status?: number) {
     if (code === 'CHAT_LIMIT_REACHED') return 'Your shared AI reply allowance has been reached. Check Plan & usage.';
     if (code === 'PROVIDER_QUOTA_EXHAUSTED') return 'The AI provider billing quota has been reached. Please contact support.';
     if (code === 'PROVIDER_RATE_LIMITED' || code === 'PROVIDER_UNAVAILABLE') return 'The AI provider is temporarily busy. Please try again later.';
-    if (code === 'RATE_LIMITED' || status === 429) return 'Too many requests in a short time. Try again in one minute.';
+    if (code === 'RATE_LIMITED') return 'Too many requests in a short time. Try again in one minute.';
+    if (code === 'AI_CREDIT_RATE_NOT_CONFIGURED') return 'The AI Assistant credit charge is not configured. Please contact an administrator.';
     if (['DAILY_AI_BUDGET_REACHED','MONTHLY_AI_BUDGET_REACHED','FEATURE_AI_BUDGET_REACHED'].includes(code ?? '')) return 'The configured AI spending limit has been reached. Please contact support.';
     if (code?.startsWith('MODERATION_')) return 'The Course AI safety check could not be completed. Your answer was not published. Try again later.';
     if (code === 'PROVIDER_AUTH_FAILED' || code === 'PROVIDER_PERMISSION_DENIED' || code === 'PROVIDER_MODEL_NOT_FOUND') return 'The Course AI connection needs attention. Please contact support.';
@@ -87,13 +88,15 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
     const url = `/ai/lesson-session?${new URLSearchParams({ course_slug: courseSlug, lesson_key: lessonKey, ...(practice ? {focus:'practice_review'} : {}) })}`;
 
     useEffect(() => () => controller.current?.abort(), []);
+    useEffect(() => { setError(''); }, [url]);
     useEffect(() => {
         if (!activated) return;
         const abort = new AbortController();
-        setLoading(true); setError('');
+        setLoading(true);
         void request<Session>(url, abort.signal).then(data => {
             if (abort.signal.aborted) return;
             setSession(data); setPending(data.pending); setPollPaused(false);
+            if (data.billing_error) setError(errorText(data.billing_error));
         }).catch(e => { if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'Could not load AI Assistant.'); })
             .finally(() => { if (!abort.signal.aborted) setLoading(false); });
         return () => abort.abort();
@@ -114,7 +117,7 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
                     setPending(null); setError(''); setRefresh(value=>value+1); return;
                 }
                 if (!pendingStates.includes(state.status)) {
-                    setError(errorText(state.code)); setDraft(pending.text); setPending(null); return;
+                    setError(errorText(state.code)); setDraft(pending.text); setPending(null); setRefresh(value => value + 1); return;
                 }
                 if (state.status === 'provider_status_unknown') setError('The provider response is being reconciled. Your pending credits remain protected.');
                 if (++attempts < 60) timer = setTimeout(() => void poll(), Math.min(5000, 2000 + attempts * 200));
@@ -129,6 +132,8 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
 
     const send = async (text: string, language?: 'en' | 'bn', context?: LessonAiFocus) => {
         if (!session || loading || pending || submitLock.current) return;
+        if (!retry && session.billing_error) { setError(errorText(session.billing_error)); return; }
+        if (!retry && session.credits_available < session.credits) { setError(errorText('INSUFFICIENT_CREDITS')); setRefresh(value => value + 1); return; }
         const message = text.trim();
         if (message.length < 2 || Array.from(message).length > session.max_chars) { setError(`Enter a question between 2 and ${session.max_chars} characters.`); return; }
         const operation = retry ?? { key: requestKey(), text: message, language, context: practice ? {focus:'practice_review'} : context ?? (focus && (!prompts.some(prompt => prompt.text === focus.text) || focus.text === message) ? focus.context : undefined) ?? (activeReading ? {reading_section: activeReading} : undefined) };
@@ -146,15 +151,17 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
         } catch (e) {
             if (abort.signal.aborted) return;
             // An ambiguous network/5xx response must retry the exact same key and message.
-            const ambiguous = !(e instanceof AiRequestError) || e.status >= 500 || e.status === 200;
+            const ambiguous = !(e instanceof AiRequestError) || (e.code !== 'AI_CREDIT_RATE_NOT_CONFIGURED' && (e.status >= 500 || e.status === 200));
             setRetry(ambiguous ? operation : null); setDraft(operation.text);
             setError(e instanceof AiRequestError ? e.message : 'Connection interrupted. Retry the same question to avoid a duplicate charge.');
+            if (e instanceof AiRequestError && ['INSUFFICIENT_CREDITS', 'PRICE_CHANGED'].includes(e.code ?? '')) setRefresh(value => value + 1);
         } finally {
             submitLock.current = false;
             if (!abort.signal.aborted) { setSending(false); setSendingText(''); }
         }
     };
     const disabled = loading || !session || sending || !!pending || !!retry;
+    const billingBlocked = !!session?.billing_error;
     const submit = (event: FormEvent) => { event.preventDefault(); const language=prompts.find(prompt=>prompt.text===draft.trim() && prompt.text===focus?.text)?.language; void send(draft, language); };
     const renderMessage = (message: Message, index: number) => {
         const legacy = message.reference ? headings.indexOf(message.reference) + 1 : 0;
@@ -178,14 +185,14 @@ export function LessonAiAssistant({ courseSlug, lessonKey, headings, visible, on
         {error && <p className="pm-course-lesson-error" role="alert">{error}</p>}
         {pending && pollPaused && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={() => { setError(''); setPollPaused(false); setPollVersion(v => v + 1); }}>Check status</button>}
         {!pending && retry && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={sending} onClick={() => void send(retry.text, retry.language)}>Retry question</button>}
-        {!pending && !retry && error && !loading && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={sending} onClick={() => setRefresh(v => v + 1)}>Refresh assistant</button>}
+        {!pending && !retry && error && !loading && <button type="button" className="pm-guide-button is-outline pm-lesson-fit" disabled={sending} onClick={() => { setError(''); setRefresh(v => v + 1); }}>Refresh assistant</button>}
         {focus && <div className="pm-lesson-ai-focus"><span>Context · {focus.label}</span><button type="button" className="pm-lesson-ai-reference" disabled={!!retry||sending} onClick={()=>setFocus(null)}>Clear context</button></div>}
         <form className={practice?'pm-lesson-form':'pm-lesson-ai-form'} onSubmit={submit}>
             {practice?<><label className="pm-guide-field-label" htmlFor="practice-answer">Your answer</label><textarea id="practice-answer" className="pm-guide-control" rows={5} placeholder="Write your answer here…" value={draft} maxLength={session?.max_chars ?? 2000} disabled={sending||!!pending||!!retry} onFocus={()=>setActivated(true)} onChange={event=>{setActivated(true);setDraft(event.target.value);}}/></>:<input ref={draftInput} className="pm-guide-control" aria-label="Ask a question about this lesson" placeholder="Ask a question about this lesson..." value={draft} maxLength={session?.max_chars ?? 2000} disabled={disabled} onChange={event => setDraft(event.target.value)} />}
-            <button type="submit" className="pm-guide-button" disabled={disabled || draft.trim().length < 2}>{practice ? (sending ? 'Sending…' : 'Submit answer for AI feedback') : 'Send'}</button>
+            <button type="submit" className="pm-guide-button" disabled={disabled || billingBlocked || draft.trim().length < 2}>{practice ? (sending ? 'Sending…' : 'Submit answer for AI feedback') : 'Send'}</button>
         </form>
         {!practice&&<div className="pm-lesson-ai-prompts">{prompts.map(prompt => <button key={prompt.text} type="button" className="pm-guide-button is-outline" disabled={disabled} onClick={() => { setDraft(prompt.text); setFocus({text:prompt.text,context:{focus:prompt.focus},label:'Lesson'}); draftInput.current?.focus(); }}>{prompt.text}</button>)}</div>}
-        {session && <p className="pm-learn-v3-meta">{session.credits_available.toLocaleString()} available AI credits · {session.credits ? `${session.credits} AI ${session.credits === 1 ? 'credit' : 'credits'} per ${practice?'assessment':'reply'}.` : `No AI credits charged per ${practice?'assessment':'reply'}.`} {practice?' AI feedback is educational guidance.':' AI explanations are educational guidance.'}</p>}
+        {session && <p className="pm-learn-v3-meta">{session.credits_available.toLocaleString()} available AI credits · {session.billing_error ? errorText(session.billing_error) : session.credits ? `${session.credits} AI ${session.credits === 1 ? 'credit' : 'credits'} per ${practice?'assessment':'reply'}.` : `No AI credits charged per ${practice?'assessment':'reply'}.`} {practice?' AI feedback is educational guidance.':' AI explanations are educational guidance.'}</p>}
         {practice&&(!!session?.messages.length||pending)&&messages}
         </div>
     </Panel></div>;

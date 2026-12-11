@@ -56,15 +56,15 @@ final class CareerTrendResearch
         $age = $row['page_age'] ?? '';
         if (! is_string($age) || ! preg_match('/^\d{4}-\d{2}-\d{2}(?:T.*)?$/D', $age)
             || ! checkdate((int)substr($age,5,2),(int)substr($age,8,2),(int)substr($age,0,4))) { $rejection = 'missing_date'; return null; }
-        // Publication/update dates are AI-reported calendar dates, not verified timestamps.
+        // Publication dates are source-reported calendar dates, not human-verified timestamps.
         $date = Carbon::createFromFormat('!Y-m-d', substr($age, 0, 10), 'UTC');
         $today = self::today($settings);
-        if ($date->lt($today->copy()->subDays((int) $settings['lookback_days'])) || $date->gt($today)) { $rejection = 'outside_date_window'; return null; }
+        if ($date->format('Y-m-d') < self::earliestDate($settings) || $date->gt($today)) { $rejection = 'outside_date_window'; return null; }
         $clean = static fn ($value) => is_string($value) ? trim(preg_replace('/\s+/u', ' ', strip_tags(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) ?? '') : '';
         $description = $clean($row['description'] ?? '');
         $title = $clean($row['title'] ?? '');
-        if ($description === '' || $title === '') { $rejection = 'missing_summary'; return null; }
-        return ['url'=>$canonical, 'publisher'=>$host, 'date'=>$date, 'excerpt'=>mb_substr($title.' — '.$description, 0, 700)];
+        if ($description === '' || $title === '' || mb_strlen($title) > 300) { $rejection = 'missing_summary'; return null; }
+        return ['url'=>$canonical, 'publisher'=>$host, 'date'=>$date, 'excerpt'=>mb_substr($title."\n".$description, 0, 700)];
     }
 
     /** Prefer publisher diversity without making a hidden publisher quota an admission rule. */
@@ -135,12 +135,20 @@ final class CareerTrendResearch
             if (count($ids) >= $max) break;
             if (isset($known[$item['url']])) { $stats['duplicates'] = ($stats['duplicates'] ?? 0) + 1; continue; }
             DB::table('trend_sources')->insertOrIgnore([
-                'canonical_url'=>$item['url'], 'publisher'=>$item['publisher'], 'published_at'=>null,
+                'canonical_url'=>$item['url'], 'publisher'=>$item['publisher'], 'published_at'=>$item['date'],
                 'research_page_date'=>$item['date'], 'content_hash'=>hash('sha256',$item['excerpt']),
                 'rights_status'=>'research', 'verified_by'=>null, 'excerpt_encrypted'=>Crypt::encryptString($item['excerpt']), 'created_at'=>now(), 'updated_at'=>now(),
             ]);
             $existing = DB::table('trend_sources')->where('canonical_url',$item['url'])->first(['id','rights_status','published_at','research_page_date']);
-            // Do not silently overwrite manually verified or previously cited evidence.
+            // Backfill a previously index-only research date only after fresh retrieval under the publication-date prompt.
+            // Keep human-verified evidence and already-dated research immutable.
+            if ($existing && $existing->rights_status === 'research' && ! $existing->published_at) {
+                DB::table('trend_sources')->where('id', $existing->id)->where('rights_status', 'research')->whereNull('published_at')->update([
+                    'published_at' => $item['date'], 'research_page_date' => $item['date'], 'content_hash' => hash('sha256', $item['excerpt']),
+                    'excerpt_encrypted' => Crypt::encryptString($item['excerpt']), 'updated_at' => now(),
+                ]);
+                $existing->published_at = $existing->research_page_date = $item['date'];
+            }
             if ($existing && in_array($existing->rights_status,['verified','research'],true) && self::freshStoredSource($existing, $settings)) {
                 $ids[] = (int)$existing->id;
                 $known[$item['url']] = true;
@@ -152,14 +160,30 @@ final class CareerTrendResearch
         return $ids;
     }
 
+    public static function eligibleStoredSource(object $source, array $settings): bool
+    {
+        $url = self::canonicalUrl($source->canonical_url ?? null);
+        if ($url === null) return false;
+        $host = parse_url($url, PHP_URL_HOST);
+        $allowed = self::domains($settings['preferred_domains'] ?? '');
+        return (! $allowed || self::matches($host, $allowed))
+            && ! self::matches($host, self::domains($settings['excluded_domains'] ?? ''))
+            && self::freshStoredSource($source, $settings);
+    }
+
     private static function freshStoredSource(object $source, array $settings): bool
     {
-        $stamp = $source->rights_status === 'verified' ? $source->published_at : $source->research_page_date;
+        $stamp = $source->published_at; // A newly retrieved, source-reported publication date or an editor-verified date.
         if (! $stamp) return false;
         $date = Carbon::parse($stamp, 'UTC');
         $today = self::today($settings);
-        return $date->gte($today->copy()->subDays((int)$settings['lookback_days']))
+        return $date->format('Y-m-d') >= self::earliestDate($settings)
             && $date->lte($source->rights_status === 'research' ? $today : now('UTC'));
+    }
+
+    public static function earliestDate(array $settings): string
+    {
+        return CareerTrendArticleTemplate::earliestDate($settings, \DateTimeImmutable::createFromInterface(now($settings['timezone'] ?? 'UTC')));
     }
 
     private static function today(array $settings): Carbon

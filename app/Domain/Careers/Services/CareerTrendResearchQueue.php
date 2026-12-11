@@ -64,10 +64,10 @@ final class CareerTrendResearchQueue
                 $input = json_decode(Crypt::decryptString($last->payload_encrypted),true,512,JSON_THROW_ON_ERROR)['context']['context'];
                 $settings = CareerTrendSettings::normalize(array_replace($current, $input['report_settings'] ?? []));
                 if ($manual) {
-                    $settings = array_replace($settings, array_intersect_key($current, array_flip(['template_title','unique_titles','title_pattern','history_days'])));
+                    $settings = array_replace($settings, array_intersect_key($current, array_flip(['template_title','template_summary','template_tone','template_body',...array_keys(CareerTrendSettings::SECTION_GUIDANCE),'unique_titles','title_pattern','history_days'])));
                 }
                 $attempts = DB::table('ai_requests')->where('feature_code','trend_draft')->where('subject_type','editorial_draft')->where('subject_id',$id)->count();
-                if ($manual ? ($attempts >= 6 || ! in_array($last->error_code, CareerTrendGeneration::RETRYABLE, true)) : ! CareerTrendGeneration::canCorrect($current, $attempts, (string)$last->error_code)) {
+                if ($manual ? ($attempts >= 6 || ! in_array($last->error_code, CareerTrendGeneration::RETRYABLE, true)) : ! CareerTrendGeneration::canCorrect($current, $attempts, (string)$last->error_code, $attempts === 3 && CareerTrendGeneration::fallbackConfigured())) {
                     if (! $manual) $this->finishCorrection($id, $row);
                     return false;
                 }
@@ -127,7 +127,7 @@ final class CareerTrendResearchQueue
             $settings = app(CareerTrendSettings::class)->get();
             app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
             // A changed research target must not inherit evidence from the previous target.
-            $policyKeys = array_flip(['keywords','topics','target_levels','market','language','lookback_days','preferred_domains','excluded_domains']);
+            $policyKeys = array_flip(['keywords','excluded_topics','primary_category','article_type','topics','target_levels','market','language','lookback_days','evergreen_override','preferred_domains','excluded_domains']);
             $policyChanged = array_intersect_key($input['settings'], $policyKeys) !== array_intersect_key($settings, $policyKeys);
             $input['settings'] = $settings;
             DB::table('ai_editorial_drafts')->where('id',$id)->update(['status'=>'research_queued','trend_research_error'=>null,'trend_research_diagnostics'=>null,'trend_research_context'=>Crypt::encryptString(json_encode($input, JSON_THROW_ON_ERROR)), ...($policyChanged ? ['source_refs_json'=>null] : []),'trend_research_due_at'=>now(),'updated_at'=>now()]);

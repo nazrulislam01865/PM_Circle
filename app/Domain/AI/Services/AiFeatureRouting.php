@@ -111,10 +111,13 @@ final class AiFeatureRouting
     }
 
     /** Snapshot routing and prices before dispatch. No secrets are stored in the snapshot. */
-    public function snapshot(int $requestId, string $feature, array $prices): array
+    public function snapshot(int $requestId, string $feature, array $prices, ?int $trendAttempt = null): array
     {
         $route = $this->route($feature);
-        if (! $route || (! $route->primary_credential_id && ! $route->backup_credential_id)) return $prices;
+        if (! $route || (! $route->primary_credential_id && ! $route->backup_credential_id)) {
+            if ($feature === 'trend_draft' && $trendAttempt === 4) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
+            return $prices;
+        }
         $request = DB::table('ai_requests')->where('id', $requestId)->first(['model', 'provider', 'subject_type']);
         $primary = ['id' => $route->primary_credential_id ? (int) $route->primary_credential_id : null, 'slot' => self::slot($feature, $request->provider), 'model' => $request->model, 'provider' => $request->provider, 'price' => $prices];
         $candidates = [$primary];
@@ -129,6 +132,11 @@ final class AiFeatureRouting
                     foreach (['input', 'output', 'cached'] as $key) $prices[$key] = max((float) $prices[$key], (float) $price[$key]);
                 }
             }
+        }
+        if ($feature === 'trend_draft' && $request->subject_type === 'editorial_draft' && $trendAttempt !== null) {
+            if ($trendAttempt === 4 && (count($candidates) < 2 || ! $route->backup_model || ($candidates[0]['id'] === $candidates[1]['id'] && $candidates[0]['model'] === $candidates[1]['model']))) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
+            // First three attempts use the primary; fourth uses only the approved backup.
+            $candidates = [$candidates[$trendAttempt === 4 ? 1 : 0]];
         }
         DB::table('ai_requests')->where('id', $requestId)->update(['routing_snapshot' => json_encode($candidates, JSON_THROW_ON_ERROR)]);
         return $prices;
@@ -228,6 +236,9 @@ final class AiFeatureRouting
 
     private function catalogSettings(object $row, array $data): array
     {
+        if (isset($data['credit_tariff']) && ($data['enabled'] ?? $row->enabled) && AiFeatureCatalog::usesSharedAssistantAllowance($row->code) && (int) $data['credit_tariff'] < 1) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this assistant.']);
+        }
         $settings = [];
         foreach (['enabled' => 'enabled', 'request_daily_limit' => 'daily_limit', 'output_token_limit' => 'max_output_tokens', 'credit_tariff' => 'credit_tariff', 'min_plan' => 'min_plan'] as $input => $column) {
             if (array_key_exists($input, $data)) $settings[$column] = $data[$input];

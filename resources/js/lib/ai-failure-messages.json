@@ -1,5 +1,6 @@
 {
   "messages": {
+    "AI_CREDIT_RATE_NOT_CONFIGURED": "The assistant credit charge has not been configured. Please contact an administrator. Your balance has not been charged.",
     "INVALID_TAGS": "The generated challenge used tags that are not on your approved list. Review the tags or generate a corrected draft.",
     "TEMPLATE_MISMATCH": "The generated challenge did not meet the saved content template. Review the template requirements before retrying.",
     "TEMPLATE_REVIEW_REQUIRED": "The generated challenge needs an administrator to check it against the saved template.",
@@ -94,7 +95,7 @@
     "TOKEN_RECONCILIATION_REQUIRED": "Token usage needs reconciliation before another request can be submitted.",
     "INVALID_USAGE": "The provider returned invalid usage information. Review the recorded request before retrying.",
     "INSUFFICIENT_CREDITS": "There are not enough AI credits for this request.",
-    "AI_TOKEN_LIMIT_REACHED": "The available AI token allowance has been reached.",
+    "AI_TOKEN_LIMIT_REACHED": "The provider-token safety allowance has been reached. This is separate from the shared AI credit balance.",
     "ALREADY_RUNNING": "This request is already being processed.",
     "ALREADY_SETTLED": "This request has already been completed or settled.",
     "NOT_TESTED": "Connection test required",

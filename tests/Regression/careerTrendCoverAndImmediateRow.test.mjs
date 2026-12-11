@@ -11,12 +11,12 @@ test('test draft is visible before the admission request and reconciled by its s
     assert.match(ui, /setPending\(null\);reload\(\);throw failure/);
     assert.doesNotMatch(ui, /window\.confirm/);
 });
-test('image job is admitted after final content and approval is still required for release', () => {
+test('image job is admitted only for a valid final article with cover enabled', () => {
     const workflow = read('app/Domain/Careers/Services/CareerTrendCoverWorkflow.php');
     assert.match(workflow, /whereNull\('cover_status'\)/);
     assert.match(workflow, /'cover_status' => 'queued'/);
     assert.match(workflow, /DB::afterCommit/);
-    assert.match(read('app/Domain/AI/Services/AiExecutionService.php'), /! \$trendCorrection && \$trendReviewCode !== 'TREND_QUALITY_BELOW_MINIMUM'/);
+    assert.match(read('app/Domain/AI/Services/AiExecutionService.php'), /\$trendDecision === null && ! \$trendCorrection && \(\$validated\['article_meta'\]\['coverEnabled'\] \?\? true\) && \$trendReviewCode !== 'TREND_QUALITY_BELOW_MINIMUM'/);
     assert.match(read('app/Domain/AI/Services/AiEditorialService.php'), /COVER_IMAGE_NOT_READY/);
 });
 test('generated covers use report-bound routes and not prototype photo fallback', () => {

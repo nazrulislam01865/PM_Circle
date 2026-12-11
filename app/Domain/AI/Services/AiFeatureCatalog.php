@@ -33,6 +33,20 @@ final class AiFeatureCatalog
         return in_array(self::FEATURES[$code]['min_plan'] ?? null, ['plus', 'pro'], true);
     }
 
+    /** One paid allowance for PMP and course chat (including the legacy Ask AI alias). */
+    public static function usesSharedAssistantAllowance(string $code): bool
+    {
+        return (bool) config('pm-ai.shared_assistant_allowance', true)
+            && in_array($code, ['pmp_explain', 'pmp_followup', 'ask_ai', self::LESSON_ASSISTANT], true);
+    }
+
+    public static function assertAssistantTariff(string $code, int $tariff): void
+    {
+        if (self::usesSharedAssistantAllowance($code) && $tariff <= 0) {
+            throw new AiFailure('AI_CREDIT_RATE_NOT_CONFIGURED', 503);
+        }
+    }
+
     public function get(string $code): object
     {
         if (! array_key_exists($code, self::FEATURES)) {
@@ -92,7 +106,7 @@ final class AiFeatureCatalog
                 'rubric_criteria' => ['type' => 'array', 'items' => $object([
                     'key' => $str(), 'description' => $str(), 'max_points' => ['type' => 'integer'],
                 ])], ...($version >= 3 ? ['template_issues' => $strings()] : [])]),
-            'trend_draft' => $object(['title' => $str(), 'summary' => $str(),
+            'trend_draft' => $version >= 4 ? \App\Domain\Careers\Services\CareerTrendArticleTemplate::schema($version === 5) : $object(['title' => $str(), 'summary' => $str(),
                 'body_markdown' => $str(), 'source_urls' => $strings(), ...($version >= 3 ? ['quality' => $object(['accuracy'=>['type'=>'integer'], 'credibility'=>['type'=>'integer'], 'relevance'=>['type'=>'integer'], 'originality'=>['type'=>'integer'], 'usefulness'=>['type'=>'integer'], 'notes'=>$str()])] : [])]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),
         };
@@ -193,7 +207,7 @@ final class AiFeatureCatalog
             if ($value === null && in_array('null', $type, true)) {
                 return;
             }
-            $type = 'string';
+            $type = array_values(array_diff($type, ['null']))[0];
         }
         if ($type === 'object') {
             if (! is_array($value) || array_is_list($value) || array_keys($value) !== array_keys($schema['properties'])) {

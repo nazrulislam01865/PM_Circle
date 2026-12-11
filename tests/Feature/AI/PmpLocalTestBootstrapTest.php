@@ -17,6 +17,7 @@ final class PmpLocalTestBootstrapTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        config()->set('pm-ai.shared_assistant_allowance', false);
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
     }
 

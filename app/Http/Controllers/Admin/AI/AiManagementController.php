@@ -48,6 +48,9 @@ final class AiManagementController extends Controller
             'reason' => ['required', 'string', 'min:8', 'max:500'],
         ]);
         $code = $data['code'];
+        if ($data['enabled'] && AiFeatureCatalog::usesSharedAssistantAllowance($code) && (int) $data['credit_tariff'] < 1) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this assistant.']);
+        }
         if ($data['min_plan'] === 'free' && $code !== 'daily_challenge_review') {
             abort(422, 'Only the free Daily Challenge evaluation feature permits this plan.');
         }

@@ -139,3 +139,20 @@ test('compact content setup preserves advanced fields and saved sticky actions',
     assert.match(page, /<SettingsPanel title="Quality checks">/);
     assert.doesNotMatch(page, /<SettingsPanel title="Content diversity">/);
 });
+
+
+test('generation and section guidance share one panel, followed by research and quality checks', () => {
+    const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
+    const content = page.slice(page.indexOf("{tab === 'content' &&"), page.indexOf("{tab === 'ai' &&"));
+    assert.deepEqual([...content.matchAll(/<SettingsPanel title="([^"]+)"/g)].map(match => match[1]), [
+        'Topics & audience', 'Generation template', 'Research & source policy', 'Quality checks',
+    ]);
+    const generation = content.slice(content.indexOf('<SettingsPanel title="Generation template">'), content.indexOf('<SettingsPanel title="Research & source policy">'));
+    assert.match(generation, /<h3>Section generation instructions<\/h3>/);
+    assert.match(generation, /sectionGuidance\.map\(\(\[key, label\]\)/);
+    assert.equal((generation.match(/<\/SettingsPanel>/g) ?? []).length, 1);
+    const research = content.slice(content.indexOf('<SettingsPanel title="Research & source policy">'), content.indexOf('<SettingsPanel title="Quality checks">'));
+    assert.match(research, /choice\('lookback_days','Source freshness'\)/);
+    assert.match(research, /choice\('minimum_sources','Minimum sources'\)/);
+    assert.match(research, /<SettingsDisclosure title="Advanced options"/);
+});

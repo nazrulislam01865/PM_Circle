@@ -218,34 +218,44 @@ final class AiExecutionService
             $trendReviewCode = null;
             $trendCorrection = false;
             $trendQuality = null;
+            $trendDecision = null;
             if ($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft') {
                 $input = $context['context'];
-                $allowed = array_column($input['verified_sources'] ?? [], 'url');
-                $urls = array_values(array_unique($validated['source_urls']));
-                if (count($urls) < (int) ($input['report_settings']['minimum_sources'] ?? 1) || array_diff($urls, $allowed)) {
-                    throw new AiFailure('UNVERIFIED_SOURCES', 422);
+                if ((int) $request->schema_version >= 4) {
+                    $validated = \App\Domain\Careers\Services\CareerTrendArticleTemplate::prepare($validated, $input);
+                    $trendDecision = $validated['editorial_decision'] ?? null;
                 }
-                $validated['source_urls'] = $urls;
-                $settings = $input['report_settings'];
-                if (($settings['unique_titles'] ?? false) && app(EditorialHistory::class)->trendDuplicates($validated, (int) ($settings['history_days'] ?? 30), (int) $request->subject_id)) {
-                    // A duplicate is an editorial issue, not a failed provider response. Keep the draft private.
-                    $trendReviewCode = 'TREND_REPEATED_CONTENT';
-                }
-                if ((int)$request->schema_version >= 3) {
-                    $quality = $validated['quality'];
-                    unset($validated['quality']);
-                    $scores = array_intersect_key($quality, array_flip(['accuracy','credibility','relevance','originality','usefulness']));
-                    if (count($scores) !== 5 || array_filter($scores, fn ($v) => ! is_int($v) || $v < 0 || $v > 20)) throw new AiFailure('INVALID_AI_RESPONSE',503);
-                    $quality['score'] = array_sum($scores);
-                    $quality['minimum'] = (int)($settings['quality_minimum'] ?? 85);
-                    $trendQuality = json_encode($quality, JSON_THROW_ON_ERROR);
-                    if ($quality['score'] < $quality['minimum']) {
-                        $trendReviewCode = 'TREND_QUALITY_BELOW_MINIMUM';
+                if ($trendDecision !== null) {
+                    $trendReviewCode = $trendDecision === 'no_publish' ? 'TREND_NO_PUBLISH' : 'TREND_NEEDS_REVIEW';
+                } else {
+                    $allowed = array_column($input['verified_sources'] ?? [], 'url');
+                    $urls = array_values(array_unique($validated['source_urls']));
+                    if (count($urls) < (int) ($input['report_settings']['minimum_sources'] ?? 1) || array_diff($urls, $allowed)) {
+                        throw new AiFailure('UNVERIFIED_SOURCES', 422);
                     }
+                    $validated['source_urls'] = $urls;
+                    $settings = $input['report_settings'];
+                    if (($settings['unique_titles'] ?? false) && app(EditorialHistory::class)->trendDuplicates($validated, (int) ($settings['history_days'] ?? 30), (int) $request->subject_id)) {
+                        // A duplicate is an editorial issue, not a failed provider response. Keep the draft private.
+                        $trendReviewCode = 'TREND_REPEATED_CONTENT';
+                    }
+                    if (in_array((int)$request->schema_version, [3, 5], true)) {
+                        $quality = $validated['quality'];
+                        unset($validated['quality']);
+                        $scores = array_intersect_key($quality, array_flip(['accuracy','credibility','relevance','originality','usefulness']));
+                        if (count($scores) !== 5 || array_filter($scores, fn ($v) => ! is_int($v) || $v < 0 || $v > 20)) throw new AiFailure('INVALID_AI_RESPONSE',503);
+                        $quality['score'] = array_sum($scores);
+                        $quality['minimum'] = (int)($settings['quality_minimum'] ?? 85);
+                        $trendQuality = json_encode($quality, JSON_THROW_ON_ERROR);
+                        if ($quality['score'] < $quality['minimum']) {
+                            $trendReviewCode = 'TREND_QUALITY_BELOW_MINIMUM';
+                        }
+                    }
+                    if ($trendReviewCode !== null) $trendCorrection = \App\Domain\Careers\Services\CareerTrendGeneration::canCorrect(
+                        app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get(),
+                        (int) ($input['trend_generation_attempt'] ?? DB::table('ai_editorial_drafts')->where('id',$request->subject_id)->value('generation_attempts')), $trendReviewCode,
+                        (int) ($input['trend_generation_attempt'] ?? 0) === 3 && \App\Domain\Careers\Services\CareerTrendGeneration::fallbackConfigured());
                 }
-                if ($trendReviewCode !== null) $trendCorrection = \App\Domain\Careers\Services\CareerTrendGeneration::canCorrect(
-                    app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get(),
-                    (int) DB::table('ai_editorial_drafts')->where('id',$request->subject_id)->value('generation_attempts'), $trendReviewCode);
             }
             $templateReview = false;
             if ($request->feature_code === 'scenario_generate') {
@@ -301,7 +311,7 @@ final class AiExecutionService
                 }
             }
             $cost = $this->cost($result, json_decode($request->model_price_snapshot, true));
-            DB::transaction(function () use ($id, $request, $payload, $validated, $result, $cost, $context, $templateReview, $trendReviewCode, $trendCorrection, $trendQuality): void {
+            DB::transaction(function () use ($id, $request, $payload, $validated, $result, $cost, $context, $templateReview, $trendReviewCode, $trendCorrection, $trendQuality, $trendDecision): void {
                 $row = DB::table('ai_requests')->where('id', $id)->lockForUpdate()->first();
                 if (! $row || $row->status !== 'running') {
                     return;
@@ -354,7 +364,7 @@ final class AiExecutionService
                     $this->tokens->finish($id, (int) $result['input_tokens'] + (int) $result['output_tokens']);
                     $this->credits->finish($row->user_id, $id, $charge);
                 } elseif ($row->subject_type === 'editorial_draft') {
-                    $status = $trendCorrection ? 'queued' : 'pending_review';
+                    $status = $trendDecision === 'no_publish' ? 'cancelled' : ($trendCorrection ? 'queued' : 'pending_review');
                     if ($row->feature_code === 'scenario_generate') {
                         $slot = DB::table('ai_editorial_drafts')->where('id', $row->subject_id)->value('slot_key');
                         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
@@ -379,8 +389,8 @@ final class AiExecutionService
                     }
                     DB::table('ai_editorial_drafts')->where('id', $row->subject_id)
                         ->where('status', 'queued')->when($row->feature_code === 'trend_draft', fn ($query) => $query->where('request_id', $id))->update([
-                            'payload_encrypted' => Crypt::encryptString(json_encode($validated, JSON_THROW_ON_ERROR)),
-                            'status' => $status, ...($row->feature_code === 'trend_draft' ? ['trend_research_error'=>null, 'trend_quality'=>$trendQuality] : []), 'updated_at' => now(),
+                            'payload_encrypted' => $trendDecision !== null ? null : Crypt::encryptString(json_encode($validated, JSON_THROW_ON_ERROR)),
+                            'status' => $status, ...($row->feature_code === 'trend_draft' ? ['trend_research_error'=>null, 'trend_quality'=>$trendQuality, ...(($validated['article_meta']['coverEnabled'] ?? true) === false ? ['cover_status'=>'skipped'] : [])] : []), 'updated_at' => now(),
                         ]);
                 }
                 DB::table('ai_requests')->where('id', $id)->update([
@@ -399,7 +409,7 @@ final class AiExecutionService
             if ($trendCorrection) {
                 \App\Domain\Careers\Jobs\CorrectCareerTrend::dispatch((int)$request->subject_id, (int)$request->id)->onQueue(config('pm-ai.editorial_queue'))->delay(now()->addSeconds(10));
             }
-            if ($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft' && ! $trendCorrection && $trendReviewCode !== 'TREND_QUALITY_BELOW_MINIMUM') {
+            if ($request->feature_code === 'trend_draft' && $request->subject_type === 'editorial_draft' && $trendDecision === null && ! $trendCorrection && ($validated['article_meta']['coverEnabled'] ?? true) && $trendReviewCode !== 'TREND_QUALITY_BELOW_MINIMUM') {
                 try { app(\App\Domain\Careers\Services\CareerTrendCoverWorkflow::class)->queue((int) $request->subject_id); }
                 catch (Throwable $failure) { report(new \RuntimeException('Career Trends cover admission failed for draft '.$request->subject_id.' ('.$failure::class.').')); }
             }
@@ -527,6 +537,9 @@ final class AiExecutionService
                     if ($request->feature_code === 'scenario_generate' && (int) $request->schema_version >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION && $route['provider'] === 'openai') {
                         $schema = \App\Domain\DailyChallenge\Services\GenerationTemplate::constrainSchema($schema, $context['context']['editorial_brief'] ?? []);
                     }
+                    if ($request->feature_code === 'trend_draft' && (int) $request->schema_version >= 4 && $route['provider'] === 'openai') {
+                        $schema = \App\Domain\Careers\Services\CareerTrendArticleTemplate::constrainSchema($schema, $context['context'] ?? []);
+                    }
                     $result = $provider->generate($request->model, $instructions, $context, $schema, (int) $request->max_output_tokens, $moderate);
                     if ($credential !== null) app(AiCredentialHealth::class)->success($credential['ref']);
                     return $result;
@@ -592,7 +605,7 @@ final class AiExecutionService
                 $candidate = $row->feature_code === 'scenario_generate' && $draft && $draft->status === 'queued' && (int) $draft->request_id === $id
                     ? CorrectiveGeneration::previousCandidate($draft, $row) : null;
                 $trendRetry = $row->feature_code === 'trend_draft' && $draft && $draft->status === 'queued' && (int)$draft->request_id === $id
-                    && \App\Domain\Careers\Services\CareerTrendGeneration::canCorrect(app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get(), (int)$draft->generation_attempts, $code);
+                    && \App\Domain\Careers\Services\CareerTrendGeneration::canCorrect(app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get(), (int)$draft->generation_attempts, $code, (int)$draft->generation_attempts === 3 && \App\Domain\Careers\Services\CareerTrendGeneration::fallbackConfigured());
                 $trendStatus = $trendRetry ? 'queued' : ($row->feature_code === 'trend_draft' && $draft?->payload_encrypted ? 'pending_review' : 'failed');
                 DB::table('ai_editorial_drafts')->where('id', $row->subject_id)
                     ->when(in_array($row->feature_code, ['scenario_generate','trend_draft'], true), fn ($query) => $query->where('request_id', $id))

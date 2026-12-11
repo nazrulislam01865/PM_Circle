@@ -14,16 +14,19 @@ final class CareerTrendSourceSelector
         $keywords = CareerTrendSettings::keywords($settings);
         $limit = max((int)$settings['minimum_sources'], min(8, (int)($settings['max_sources'] ?? 8)));
         $query = DB::table('trend_sources')->where('rights_status', 'verified')
-            ->whereBetween('published_at', [now()->subDays((int) $settings['lookback_days']), now()])
+            ->whereNotNull('published_at')->where('published_at', '<=', now())
+            ->when(! CareerTrendArticleTemplate::evergreen($settings), fn ($q) => $q->where('published_at', '>=', now()->subDays((int) $settings['lookback_days'])))
             ->orderByDesc('published_at')->orderByDesc('id');
 
-        if (! $keywords) {
+        if (! $keywords && empty($settings['preferred_domains']) && empty($settings['excluded_domains']) && $settings['article_type'] !== 'News Update') {
             return $query->limit($limit)->pluck('id')->all();
         }
 
         // One bounded query; no AI request, new provider, or unverified sources.
         $ranked = [];
-        foreach ($query->limit(24)->get(['id', 'excerpt_encrypted']) as $index => $source) {
+        foreach ($query->limit(24)->get(['id', 'excerpt_encrypted', 'canonical_url', 'published_at', 'rights_status']) as $index => $source) {
+            if (! CareerTrendResearch::eligibleStoredSource($source, $settings)) continue;
+            if (! $keywords) { $ranked[] = ['id' => $source->id, 'score' => 0, 'order' => $index]; continue; }
             try {
                 // Score the same excerpt window sent to the model.
                 $excerpt = mb_substr(Crypt::decryptString($source->excerpt_encrypted), 0, 2200);

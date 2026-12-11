@@ -118,6 +118,38 @@ final class LessonAiAssistantTest extends TestCase
         $this->getJson($this->sessionUrl($otherSubject))->assertOk()->assertJsonPath('messages', []);
     }
 
+    public function test_shared_course_wallet_charges_each_reply_until_balance_is_exhausted(): void
+    {
+        config()->set('pm-ai.shared_assistant_allowance', true);
+        DB::table('ai_chat_limit_policies')->where('feature_scope', 'feature:ask_ai')->update(['max_daily' => 1, 'max_cycle' => 1, 'max_per_conversation' => 1]);
+        $this->app->instance(AiProvider::class, new class implements AiProvider {
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                return ['id' => 'lesson-'.Str::uuid(), 'model' => $model, 'result' => ['answer' => 'মতামত কাজের অগ্রাধিকার ঠিক করতে সাহায্য করে।', 'nextStep' => 'Worked example', 'references' => [1], 'suggested_followups' => ['কীভাবে এটি প্রয়োগ করব?']], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+            }
+        });
+        $gateway = app(\App\Domain\AI\Services\AiGateway::class);
+        $wallet = app(AiCreditService::class);
+        $conversation = null;
+        $this->actingAs($this->member);
+        foreach ([8, 6, 4, 2, 0] as $remaining) {
+            $receipt = $gateway->submit($this->member, [...$this->input(), ...($conversation ? ['conversation_id' => $conversation] : [])]);
+            $conversation = $receipt['conversation_id'];
+            $id = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+            app(AiExecutionService::class)->execute($id);
+            $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'completed', 'final_charge' => 2]);
+            $this->assertSame($remaining, $wallet->balance($this->member->id)['available']);
+            $this->getJson($this->sessionUrl())->assertOk()->assertJsonPath('credits_available', $remaining);
+        }
+        try {
+            $gateway->submit($this->member, [...$this->input(), 'conversation_id' => $conversation]);
+            $this->fail('A sixth reply must not be free.');
+        } catch (\App\Domain\AI\Support\AiFailure $e) { $this->assertSame('INSUFFICIENT_CREDITS', $e->safeCode); }
+        $this->assertSame(10, $wallet->balance($this->member->id)['spent_lifetime']);
+        $this->assertSame(0, $wallet->balance($this->member->id)['reserved']);
+        $this->assertDatabaseCount('ai_requests', 5);
+    }
+
     public function test_typed_bangla_request_cannot_publish_or_charge_for_english_reply(): void
     {
         $this->actingAs($this->member);

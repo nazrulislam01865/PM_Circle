@@ -47,6 +47,8 @@ return [
     'timeout_seconds' => min(45, max(8, (int) env('PM_AI_TIMEOUT_SECONDS', 25))),
     'lease_seconds' => max(120, (int) env('PM_AI_LEASE_SECONDS', 300)),
     'max_requests_per_minute' => max(1, (int) env('PM_AI_MAX_REQUESTS_PER_MINUTE', 6)),
+    // Shared paid-assistant wallet is the primary allowance; explicit overrides and hard safety ceilings remain.
+    'shared_assistant_allowance' => (bool) env('PM_AI_SHARED_ASSISTANT_ALLOWANCE', true),
     'hard_chat_daily' => max(1, (int) env('PM_AI_HARD_CHAT_DAILY', 100)),
     'hard_chat_cycle' => max(1, (int) env('PM_AI_HARD_CHAT_CYCLE', 1000)),
     'hard_chat_conversation' => max(1, (int) env('PM_AI_HARD_CHAT_CONVERSATION', 100)),

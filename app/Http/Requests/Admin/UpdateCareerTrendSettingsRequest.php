@@ -34,8 +34,13 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'excluded_domains' => ['sometimes', 'nullable', 'string', 'max:1500'],
             'quality_instructions' => ['sometimes', 'required', 'string', 'max:1000'],
             'cover_enabled' => ['sometimes', 'boolean'],
+            'evergreen_override' => ['sometimes', 'boolean'],
+            'cover_size' => ['sometimes', 'required', 'string', 'max:9', function ($attribute, $value, $fail) {
+                if (! is_string($value) || \App\Domain\AI\Services\EditorialImageConnection::sizeError($value) !== null || ! \App\Domain\AI\Services\EditorialImageConnection::ratioMatches($value, '16:10')) $fail('Use a supported 16:10 resolution, such as 1280x800 or 1536x960.');
+            }],
             'cover_prompt' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'keywords' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'excluded_topics' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'template_title' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_tone' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_summary' => ['sometimes', 'required', 'string', 'max:1000'],
@@ -46,6 +51,9 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'include_source_links' => ['required', 'boolean'],
             'include_source_dates' => ['required', 'boolean'],
         ];
+        foreach (CareerTrendSettings::SECTION_GUIDANCE as $key => $default) {
+            $rules[$key] = ['sometimes', 'required', 'string', 'max:1000'];
+        }
         foreach (CareerTrendSettings::OPTIONS as $key => $choices) {
             if (in_array($key, ['topics', 'target_levels'], true)) {
                 $keywordMode = $key === 'topics' && CareerTrendSettings::keywords(['keywords' => is_string($this->input('keywords')) ? $this->input('keywords') : '']) !== [];
@@ -56,9 +64,9 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             $allowed = Rule::in(array_map('strval', array_keys($choices)));
             if ($key === 'sections') {
                 $rules[$key] = ['required', 'array', 'min:1', 'max:'.count($choices)];
-                $rules[$key.'.*'] = ['required', 'string', 'distinct', $allowed];
+                $rules[$key.'.*'] = ['required', 'string', 'distinct', Rule::in([...array_keys($choices), 'executive_summary', 'hiring_signals', 'skills', 'actions'])];
             } else {
-                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts'], true) ? 'sometimes' : 'required', 'string', $allowed];
+                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts','article_type','article_length','primary_category','articles_per_day'], true) ? 'sometimes' : 'required', 'string', $allowed];
             }
         }
 

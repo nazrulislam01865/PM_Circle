@@ -88,6 +88,8 @@ final class AiRequestController extends Controller
             'RATE_LIMITED' => 'Too many AI submissions in a short time. Try again in one minute.',
 
             'INSUFFICIENT_CREDITS' => 'Your available AI credit balance is insufficient.',
+            'AI_CREDIT_RATE_NOT_CONFIGURED' => 'An administrator must configure a positive credit charge for this assistant. No credits were charged.',
+            'AI_TOKEN_LIMIT_REACHED' => 'The PMP provider-token safety ceiling cannot cover another reply. This is separate from your credit balance.',
             'LEDGER_RECONCILIATION_REQUIRED' => 'Your credit balance requires an administrator consistency check. No credits were charged.',
             'PRICE_CHANGED' => 'The credit price changed. Please review and confirm it again.',
             'CONVERSATION_BUSY' => 'A reply is already being prepared. Please check its status.',

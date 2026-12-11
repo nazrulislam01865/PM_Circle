@@ -27,8 +27,13 @@ final class AiEditorialController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         $row = DB::table('ai_editorial_drafts')->find($draft);
         abort_unless($row, 404);
-        $generation = $row->feature === 'trend_draft' && $row->request_id ? DB::table('ai_requests')->where('id', $row->request_id)->first(['error_code','generation_diagnostics']) : null;
+        $generation = $row->feature === 'trend_draft' && $row->request_id ? DB::table('ai_requests')->where('id', $row->request_id)->first(['status','error_code','generation_diagnostics','result_encrypted']) : null;
         $content = $row->payload_encrypted ? json_decode(Crypt::decryptString($row->payload_encrypted), true) : null;
+        $decisionReason = null;
+        if ($generation && in_array($generation->error_code, ['TREND_NO_PUBLISH', 'TREND_NEEDS_REVIEW'], true) && $generation->result_encrypted) {
+            $decision = json_decode(Crypt::decryptString($generation->result_encrypted), true);
+            $decisionReason = $decision['reason'] ?? null;
+        }
         $duplicateFields = [];
         if ($row->feature === 'trend_draft' && is_array($content) && in_array($row->status, ['pending_review','approved'], true)) {
             $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
@@ -41,13 +46,14 @@ final class AiEditorialController extends Controller
             'cover_status' => $row->cover_status, 'cover_error_code' => $row->cover_error_code,
             'error_code' => ($row->feature === 'trend_draft' && $row->trend_research_error) ? $row->trend_research_error : ($row->request_id && ($row->status === 'failed' || ($row->feature === 'trend_draft' && $generation?->error_code !== null))
                 ? ($row->feature === 'trend_draft' ? $generation?->error_code : DB::table('ai_requests')->where('id', $row->request_id)->value('error_code')) : ($row->trend_research_error ?? null)),
+            'request_status' => $generation?->status,
             'generation_diagnostics' => $generation ? json_decode($generation->generation_diagnostics ?? 'null', true) : null,
             'generation_attempts' => $row->feature === 'trend_draft' ? $row->generation_attempts : null,
             'trend_research_diagnostics' => $row->feature === 'trend_draft' ? json_decode($row->trend_research_diagnostics ?? 'null', true) : null,
             'trend_quality' => $row->feature === 'trend_draft' ? json_decode($row->trend_quality ?? 'null', true) : null,
             'trend_sources' => $row->feature === 'trend_draft' ? DB::table('trend_sources')->whereIn('id', json_decode($row->source_refs_json ?? '[]',true) ?: [])->get(['canonical_url','publisher','published_at','research_page_date','rights_status']) : [],
             ...($row->feature === 'trend_draft' ? ['duplicate_fields' => $duplicateFields] : []),
-            'content' => $content]);
+            'decision_reason' => $decisionReason, 'content' => $content]);
     }
 
     public function generateScenario(Request $request, AiAdminAccess $access,

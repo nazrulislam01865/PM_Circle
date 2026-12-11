@@ -131,3 +131,6 @@
         scroll-padding-block: var(--s2);
     }
 }
+
+/* Generated editorial covers preserve the approved 16:10 reading-page ratio. */
+.pm-public-trends-detail .pm-report-reading > .pm-report-photo.pm-editorial-cover { aspect-ratio: 16 / 10; height: auto; width: 100%; max-height: none; object-fit: contain; }

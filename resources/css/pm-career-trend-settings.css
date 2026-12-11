@@ -160,6 +160,8 @@
 .pm-trend-content-compact .pm-career-settings-sections legend { float:none; }
 .pm-trend-content-compact .pm-feature-disclosure { box-shadow:none; background:var(--pm-guide-soft); padding:var(--s3); margin-block-start:var(--s2); }
 .pm-trend-content-compact .pm-admin-field textarea { min-height:var(--control-height); }
+.pm-trend-content-compact .pm-trend-section-guidance { display:grid; gap:var(--s3); min-width:0; border-block-start:1px solid var(--border); padding-block-start:var(--s4); }
+.pm-trend-content-compact .pm-trend-section-guidance h3 { font:var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui); color:var(--ink); margin:0; }
 @container (max-width: 40rem) {
     .pm-trend-content-compact .pm-trend-content-columns { grid-template-columns:minmax(0,1fr); }
     .pm-trend-content-compact .pm-trend-content-columns > :last-child { border-inline-start:0; padding-inline-start:0; }

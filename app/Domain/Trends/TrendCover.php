@@ -43,6 +43,7 @@ final class TrendCover
     public static function needsCover(object $article): bool
     {
         $meta = TrendReports::presentation($article);
+        if (($meta['coverEnabled'] ?? true) === false) return false;
         foreach (['thumbnail', 'hero'] as $field) {
             $url = $meta[$field] ?? null;
             if (! $url || $url === self::LEGACY_PLACEHOLDER) continue;

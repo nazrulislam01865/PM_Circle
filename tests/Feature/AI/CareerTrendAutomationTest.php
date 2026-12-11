@@ -47,7 +47,11 @@ final class CareerTrendAutomationTest extends TestCase
         // The next draft window opens at 21:00, but one verified source is insufficient.
         $this->travelTo(Carbon::parse('2026-12-03 21:00:00', 'Asia/Dhaka'));
         $this->artisan('ai:prepare-trends')->expectsOutputToContain('INSUFFICIENT_SOURCES')->assertSuccessful();
-        $this->assertDatabaseMissing('ai_editorial_drafts', ['slot_key' => 'trend-scheduled:2026-12-04']);
+        $skipped = ['feature' => 'trend_draft', 'slot_key' => 'trend-scheduled:2026-12-04',
+            'status' => 'cancelled', 'trend_research_error' => 'TREND_NO_PUBLISH', 'request_id' => null];
+        $this->assertDatabaseHas('ai_editorial_drafts', $skipped);
+        $this->artisan('ai:prepare-trends')->assertSuccessful();
+        $this->assertSame(1, DB::table('ai_editorial_drafts')->where($skipped)->count());
         Queue::assertNothingPushed();
     }
 

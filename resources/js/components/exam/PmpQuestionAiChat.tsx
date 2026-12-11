@@ -25,6 +25,7 @@ type AiReceipt = { request_id: string; status: string };
 const errorMessages: Record<string, string> = {
     FEATURE_DISABLED: 'AI tutoring is not enabled for this account yet.',
     NOT_ENTITLED: 'An active Plus or Pro membership is required for exam AI tutoring.',
+    AI_CREDIT_RATE_NOT_CONFIGURED: 'The AI tutor credit charge is not configured. Please contact an administrator.',
     INSUFFICIENT_CREDITS: 'You do not have enough AI credits for this message.',
     CHAT_LIMIT_REACHED: 'You have reached your AI chat limit. Check the reset time below.',
     CONVERSATION_LIMIT_REACHED: 'The AI reply limit for this question has been reached.',
@@ -41,7 +42,7 @@ const errorMessages: Record<string, string> = {
     CHAT_POLICY_NOT_CONFIGURED: 'The administrator has not configured AI chat limits yet.',
     MODERATION_UNAVAILABLE: 'The AI safety service is unavailable.',
     TOKEN_ALLOCATION_NOT_CONFIGURED: 'Your PMP AI token allocation is awaiting administrator setup.',
-    AI_TOKEN_LIMIT_REACHED: 'Your PMP AI token allocation is exhausted or cannot cover another reply. It resets with your membership cycle.',
+    AI_TOKEN_LIMIT_REACHED: 'The PMP provider-token safety limit cannot cover another reply. This is separate from your available AI credits.',
 };
 
 function describeError(code: string, fallback = 'AI chat is temporarily unavailable. Please try again.'): string {
@@ -63,6 +64,7 @@ async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
         if (response.status === 419) throw new Error('Your session expired. Refresh the page and sign in again.');
         if (response.status === 403) throw new Error(describeError(code, 'You cannot access this exam AI conversation.'));
         if (response.status === 404) throw new Error('This completed exam question is no longer available.');
+        if (code === 'INSUFFICIENT_CREDITS' && data && typeof data === 'object' && 'message' in data && typeof data.message === 'string') throw new Error(data.message);
         throw new Error(describeError(code));
     }
     if (!data || typeof data !== 'object') throw new Error('The AI server returned an invalid response. Refresh and try again.');
@@ -244,8 +246,8 @@ export function PmpQuestionAiChat({ attemptId, questionId }: { attemptId: number
                     {error && <p className="pm-review-ai-error" role="alert"><AlertCircle size={16} aria-hidden="true"/> {error}</p>}
                     {session.limit_error && <p className="pm-review-ai-notice" role="status">{describeError(session.limit_error)}</p>}
                     {quotaReached && <p className="pm-review-ai-notice" role="status">Your daily, billing-cycle or question chat limit has been reached.</p>}
-                    {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your AI balance or PMP usage limit is running low.</p>}
-                    {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your PMP AI usage limit has been reached for this membership cycle.</p>}
+                    {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your available credits or provider-token safety allowance is running low.</p>}
+                    {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your PMP provider-token safety ceiling has been reached for this membership cycle.</p>}
                     {settings?.enabled && session.credits_available < settings.cost &&
                         <p className="pm-review-ai-notice" role="status">You need {settings.cost} AI credits for the next reply. Current balance: {session.credits_available}.</p>}
                     {!settings?.enabled && <p className="pm-review-ai-notice" role="status">AI chat for this question is not enabled by the administrator yet. Saved replies remain visible above.</p>}

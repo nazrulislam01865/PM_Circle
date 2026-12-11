@@ -34,7 +34,7 @@ final class CareerTrendSettingsController extends Controller
         }
 
         return Inertia::render('admin/CareerTrendSettings', [
-            'settings' => array_diff_key($values, ['language' => true]),
+            'settings' => array_diff_key($values, ['language' => true, 'auto_publish_by' => true]),
             'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
             'tab' => in_array($request->query('tab'), ['schedule', 'content', 'ai', 'history'], true) ? $request->query('tab') : 'schedule',
             'coverModel' => fn () => app(\App\Domain\AI\Services\EditorialImageConnection::class)->model(),
@@ -101,6 +101,12 @@ final class CareerTrendSettingsController extends Controller
             $old = json_decode($before->settings, true, 512, JSON_THROW_ON_ERROR);
             $values = CareerTrendSettings::normalize(array_replace($old, $values));
             $values['cover_enabled'] = (bool) $values['cover_enabled'];
+            $values['evergreen_override'] = (bool) $values['evergreen_override'];
+            // Explicit opt-in is tied to the authorized administrator; never accept the ID from the client.
+            if ($values['publishing_mode'] === 'automatic') {
+                if (empty($values['quality_enabled'])) throw \Illuminate\Validation\ValidationException::withMessages(['publishing_mode' => 'Enable quality checks before allowing automatic publication.']);
+                $values['auto_publish_by'] = $request->user()->id;
+            } else unset($values['auto_publish_by']);
             foreach (['automatic_research','research_retry','quality_enabled','unique_titles'] as $flag) $values[$flag] = (bool)$values[$flag];
             foreach (['preferred_domains','excluded_domains'] as $field) {
                 $raw = preg_split('/[,\s]+/', trim((string)$values[$field]), -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -112,6 +118,7 @@ final class CareerTrendSettingsController extends Controller
             foreach (['research_max_tool_calls','research_daily_limit'] as $field) $values[$field] = (string) ($values[$field] ?? '');
             if ((int)$values['minimum_sources'] > (int)$values['max_sources']) throw \Illuminate\Validation\ValidationException::withMessages(['max_sources'=>'Maximum sources must be at least the minimum sources.']);
             $values['cover_prompt'] = trim((string) $values['cover_prompt']);
+            $values['excluded_topics'] = implode(', ', \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) ($values['excluded_topics'] ?? ''), '/[,\r\n]+/'));
             $values['keywords'] = implode(', ', \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) ($values['keywords'] ?? ''), '/[,\r\n]+/'));
             if (($old['ai_provider'] ?? 'openai') !== ($values['ai_provider'] ?? 'openai') && DB::table('ai_workspace_feature_routes')->where('feature_code', 'trend_draft')->whereNotNull('primary_credential_id')->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['ai_provider' => 'Reset the explicit primary credential in AI Workspace before switching provider.']);

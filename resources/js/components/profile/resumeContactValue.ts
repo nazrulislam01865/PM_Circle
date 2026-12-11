@@ -11,7 +11,7 @@ export function cleanResumeContactValue(type: ResumeContactType, value: string |
     return source;
 }
 
-export function normalizeResumeContacts<T extends { portfolio?: string; github?: string; linkedin?: string; headline?: string }>(document: T, name?: string): T {
+export function normalizeResumeContacts<T extends { portfolio?: string | null; github?: string | null; linkedin?: string | null; headline?: string | null }>(document: T, name?: string | null): T {
     const cleaned = { ...document };
     for (const key of ['portfolio', 'github', 'linkedin'] as const) {
         if (typeof cleaned[key] === 'string') cleaned[key] = cleanResumeContactValue(key, cleaned[key]);

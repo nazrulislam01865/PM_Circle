@@ -159,6 +159,7 @@ final class AiEditorialService
         $keywords = \App\Domain\Careers\Services\CareerTrendSettings::keywords($settings);
         // Legacy categories remain saved for use when persistent keyword mode is cleared.
         if ($keywords) $settings['topics'] = [];
+        if ($sources->contains(fn ($source) => ! \App\Domain\Careers\Services\CareerTrendResearch::eligibleStoredSource($source, $settings))) throw new AiFailure('UNVERIFIED_SOURCES', 422);
         if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
         return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication, $researchSettings): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
@@ -172,17 +173,23 @@ final class AiEditorialService
             if ($draft->request_id !== null || $draft->status !== 'queued') {
                 return ['draft_id' => $draft->id, 'status' => $draft->status];
             }
-            $context = $sources->map(fn ($s) => [
-                'url' => $s->canonical_url, 'publisher' => $s->publisher, 'published_at' => $s->published_at,
-                'evidence_type' => $s->rights_status, 'search_index_page_date' => $s->research_page_date ?? null,
-                'excerpt' => mb_substr(Crypt::decryptString($s->excerpt_encrypted), 0, 2200),
-            ])->all();
+            $context = $sources->map(function ($s) {
+                $excerpt = mb_substr(Crypt::decryptString($s->excerpt_encrypted), 0, 2200);
+                return [
+                    'id' => 'S'.$s->id, 'url' => $s->canonical_url, 'publisher' => $s->publisher, 'published_at' => $s->published_at,
+                    'published_date' => substr((string) $s->published_at, 0, 10),
+                    'evidence_type' => $s->rights_status, 'search_index_page_date' => $s->research_page_date ?? null,
+                    'title' => $s->rights_status === 'research' && str_contains($excerpt, "\n") ? explode("\n", $excerpt, 2)[0] : null,
+                    'excerpt' => $excerpt,
+                ];
+            })->all();
             return ['draft_id' => $draft->id,
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
                     [
                         'verified_sources' => $context, 'report_settings' => \App\Domain\Careers\Services\CareerTrendSettings::generationSettings($settings),
                         'editorial_keywords' => $keywords, 'editorial_brief' => $brief, 'automatic_research' => $researchSettings !== null,
                         'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(),
+                        'research_date' => now($settings['timezone'])->toDateString(), 'research_at' => now($settings['timezone'])->toIso8601String(),
                         'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(),
                         ...app(EditorialHistory::class)->trends((int) ($settings['history_days'] ?? 30)),
                         'instruction' => 'Use only verified excerpts. Follow persistent editorial keywords when configured; otherwise follow selected topics. Respect language, audience and structure. Do not invent facts or sources.',
@@ -214,7 +221,13 @@ final class AiEditorialService
             if (! $draft || ! in_array($draft->status, ['pending_review', 'scheduled', 'approved'], true)) {
                 throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
             }
-            $validated = app(AiFeatureCatalog::class)->validate($draft->feature, $content, null, $draft->feature === 'trend_draft' ? 1 : 2);
+            $validated = app(AiFeatureCatalog::class)->validate($draft->feature, $draft->feature === 'trend_draft' ? array_diff_key($content, ['article_meta' => true]) : $content, null, $draft->feature === 'trend_draft' ? 1 : 2);
+            $previous = null;
+            if ($draft->feature === 'trend_draft') {
+                if (! $draft->payload_encrypted) throw new AiFailure('DRAFT_NOT_REVIEWABLE', 409);
+                $previous = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+                $validated = \App\Domain\Careers\Services\CareerTrendArticleTemplate::revise($validated, $previous);
+            }
             if ($draft->feature === 'scenario_generate') {
                 $settings = app(DailyChallengeSettings::class)->get();
                 $rules = WorkspaceRules::get($settings);
@@ -236,12 +249,12 @@ final class AiEditorialService
             $resetCover = [];
             if ($draft->feature === 'scenario_generate' && in_array($draft->cover_status, ['queued', 'running', 'unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS', 409);
             if (in_array($draft->feature, ['scenario_generate', 'trend_draft'], true) && $draft->payload_encrypted) {
-                $prior = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+                $prior = $previous ?? json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
                 $changedCoverContext = $draft->feature === 'trend_draft'
                     ? (($prior['title'] ?? null) !== $validated['title'] || ($prior['summary'] ?? null) !== $validated['summary'])
                     : (($prior['title'] ?? null) !== $validated['title'] || ($prior['focus'] ?? null) !== $validated['focus'] || ($prior['situation'] ?? null) !== $validated['situation']);
                 if ($changedCoverContext && in_array($draft->cover_status, ['running', 'unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS', 409);
-                if ($changedCoverContext) $resetCover = ['cover_image_path' => null, 'cover_status' => null, 'cover_error_code' => null, 'cover_request_id' => null];
+                if ($changedCoverContext) $resetCover = ['cover_image_path' => null, 'cover_status' => ($validated['article_meta']['coverEnabled'] ?? true) ? null : 'skipped', 'cover_error_code' => null, 'cover_request_id' => null];
             }
             $encrypted = Crypt::encryptString(json_encode($validated, JSON_THROW_ON_ERROR));
             DB::table('ai_editorial_draft_versions')->insert([
@@ -325,6 +338,32 @@ final class AiEditorialService
         });
     }
 
+    public function publishAutomaticTrend(User $actor, int $id): ?int
+    {
+        $this->access->authorize($actor, 'ai.manage_editorial');
+        return DB::transaction(function () use ($actor, $id): ?int {
+            $settingsRow = DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
+            $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize(json_decode($settingsRow->settings ?? '{}', true) ?: []);
+            if (! $settings['automation_enabled'] || $settings['publishing_mode'] !== 'automatic' || ! $settings['quality_enabled'] || (int) ($settings['auto_publish_by'] ?? 0) !== (int) $actor->id) return null;
+            $draft = DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->lockForUpdate()->first();
+            if (! $draft || $draft->status !== 'pending_review' || ! str_starts_with($draft->slot_key, 'trend-scheduled:') || ! $draft->publication_at || Carbon::parse($draft->publication_at)->isFuture() || ! $draft->payload_encrypted || ! $draft->trend_quality) return null;
+            $quality = json_decode($draft->trend_quality, true);
+            if ((int) ($quality['score'] ?? 0) < max((int) $settings['quality_minimum'], (int) ($quality['minimum'] ?? 100))) return null;
+            $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+            if (($data['article_meta']['publishingMode'] ?? null) !== 'automatic') return null;
+            // A draft edited by a human must be explicitly approved. Never auto-approve a held decision.
+            $request = DB::table('ai_requests')->where('id', $draft->request_id)->where('feature_code', 'trend_draft')->where('subject_type', 'editorial_draft')->where('subject_id', $id)->where('status', 'completed')->whereNull('error_code')->where('schema_version', 5)->first(['result_encrypted']);
+            if (! $request?->result_encrypted || json_decode(Crypt::decryptString($request->result_encrypted), true, 512, JSON_THROW_ON_ERROR) !== $data) return null;
+            if ($settings['cover_enabled'] && ($data['article_meta']['coverEnabled'] ?? true) && ! in_array($draft->cover_status, ['ready','failed','unknown'], true)) return null;
+            // Do not represent AI-only source/claim checks as independent verification. Automatic release
+            // is deliberately limited to evidence previously verified by an editor.
+            $eligible = DB::table('trend_sources')->whereIn('id', json_decode($draft->source_refs_json, true) ?: [])->whereIn('canonical_url', $data['source_urls'])->where('rights_status', 'verified')->pluck('canonical_url')->all();
+            if (array_diff($data['source_urls'], $eligible)) return null;
+            $this->approve($actor, $id, 'Automatically approved under the explicitly enabled validated Trends & News policy');
+            return $this->publish($actor, $id, 'Automatically published under the explicitly enabled validated Trends & News policy');
+        }, 3);
+    }
+
     public function publish(User $actor, int $id, string $reason, bool $releaseTrendNow = false): int
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
@@ -354,6 +393,7 @@ final class AiEditorialService
             } elseif ($draft->feature === 'trend_draft') {
                 if (\App\Domain\Careers\Services\CareerTrendGeneration::qualityHeld($draft->trend_quality)) throw new AiFailure('TREND_QUALITY_BELOW_MINIMUM', 422);
                 $this->assertTrendDistinct($draft, $data);
+                \App\Domain\Careers\Services\CareerTrendArticleTemplate::assertFreshForRelease($data['article_meta'] ?? [], new \DateTimeImmutable());
                 if (! $releaseTrendNow && $draft->publication_at && Carbon::parse($draft->publication_at)->isFuture()) {
                     throw new AiFailure('PUBLICATION_NOT_DUE', 409);
                 }
@@ -363,20 +403,26 @@ final class AiEditorialService
                     throw new AiFailure('UNVERIFIED_SOURCES', 422);
                 }
                 $cover = $draft->cover_image_path ?? null;
-                $coverEnabled = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['cover_enabled'];
-                if ($coverEnabled && ($draft->cover_status !== 'ready' || ! $cover)) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
-                $presentation = [];
-                if ($cover && $draft->cover_status === 'ready') {
+                $coverEnabled = ($data['article_meta']['coverEnabled'] ?? true) && app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['cover_enabled'];
+                if ($coverEnabled && ($draft->cover_status !== 'ready' || ! $cover)
+                    && ! (isset($data['article_meta']) && in_array($draft->cover_status, ['failed', 'unknown'], true))) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
+                $presentation = array_diff_key($data['article_meta'] ?? [], ['category' => true, 'imageBrief' => true]);
+                if ($coverEnabled && $cover && $draft->cover_status === 'ready') {
                     $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);
-                    if (! is_string($bytes) || ! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
-                    $url = \Illuminate\Support\Facades\Storage::disk('public')->url($cover);
-                    $presentation = ['thumbnail' => $url, 'hero' => $url, 'attribution' => 'AI-generated editorial illustration'];
+                    if (! is_string($bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
+                    $dimensions = @getimagesizefromstring($bytes);
+                    if (! isset($data['article_meta']) || ($dimensions && $dimensions[0] * 10 === $dimensions[1] * 16)) {
+                        if (! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
+                        $url = \Illuminate\Support\Facades\Storage::disk('public')->url($cover);
+                        $presentation = [...$presentation, 'thumbnail' => $url, 'hero' => $url, 'attribution' => 'AI-generated editorial illustration'];
+                    }
                 }
                 $articleId = DB::table('trend_articles')->insertGetId([
                     'presentation' => $presentation ? json_encode($presentation, JSON_THROW_ON_ERROR) : null,
                     'slug' => mb_substr(Str::slug($data['title']), 0, 150).'-'.$draft->id,
                     'title' => mb_substr($data['title'], 0, 180),
                     'summary' => $data['summary'], 'body_markdown' => $data['body_markdown'],
+                    ...(isset($data['article_meta']['category']) ? ['category' => $data['article_meta']['category']] : []),
                     'status' => 'published', 'ai_generated' => true, 'approved_by' => $actor->id,
                     'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
                 ]);

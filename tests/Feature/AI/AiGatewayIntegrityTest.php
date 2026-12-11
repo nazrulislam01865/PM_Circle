@@ -31,6 +31,8 @@ final class AiGatewayIntegrityTest extends TestCase
         parent::setUp();
         Queue::fake();
         config()->set('pm-ai.enabled', true);
+        // This fixture also covers the explicitly supported legacy cap mode.
+        config()->set('pm-ai.shared_assistant_allowance', false);
         // Keep the fixture isolated from each developer's .env model allowlist.
         config()->set('pm-ai.allowed_models', [self::TEST_MODEL]);
         config()->set('pm-ai.api_key', 'testing-never-used');
@@ -437,6 +439,50 @@ final class AiGatewayIntegrityTest extends TestCase
             ->assertJsonPath('tokens.pending', 0)
             ->assertJsonPath('tokens.remaining', 79700)
             ->assertJsonMissingPath('messages.3.tokens');
+    }
+
+    public function test_paid_assistant_replies_use_shared_wallet_despite_low_legacy_plan_caps(): void
+    {
+        config()->set('pm-ai.shared_assistant_allowance', true);
+        $this->enableFollowups();
+        DB::table('ai_chat_limit_policies')->update(['max_daily' => 1, 'max_cycle' => 1, 'max_per_conversation' => 1, 'max_cycle_tokens' => 1000]);
+        $this->app->instance(AiProvider::class, new class implements AiProvider {
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                $key = isset($schema['properties']['explanation']) ? 'explanation' : 'answer';
+                return ['id' => 'resp_'.Str::uuid(), 'model' => $model, 'result' => [$key => 'Review the impact before approving changes.', 'nextStep' => null], 'input_tokens' => 100, 'cached_tokens' => 0, 'output_tokens' => 50];
+            }
+        });
+        $wallet = app(AiCreditService::class);
+        $gateway = app(AiGateway::class);
+        foreach ([3, 2, 1, 0] as $index => $remaining) {
+            $input = $index === 0 ? $this->input() : [...$this->input(), 'feature' => 'pmp_followup', 'accepted_max_credits' => 1, 'message' => 'What should the PM do first?'];
+            $receipt = $gateway->submit($this->member, $input);
+            $id = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+            app(AiExecutionService::class)->execute($id);
+            app(AiExecutionService::class)->execute($id); // a repeated worker delivery must not debit twice
+            $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'completed', 'final_charge' => $index === 0 ? 2 : 1]);
+            $this->assertSame($remaining, $wallet->balance($this->member->id)['available']);
+        }
+        $this->assertSame(5, $wallet->balance($this->member->id)['spent_lifetime']);
+        $this->assertSame(0, $wallet->balance($this->member->id)['reserved']);
+        try {
+            $gateway->submit($this->member, [...$this->input(), 'feature' => 'pmp_followup', 'accepted_max_credits' => 1, 'message' => 'Explain another step.']);
+            $this->fail('The shared wallet must reject an unaffordable reply.');
+        } catch (AiFailure $e) { $this->assertSame('INSUFFICIENT_CREDITS', $e->safeCode); }
+        $this->assertDatabaseCount('ai_requests', 4);
+    }
+
+    public function test_zero_tariff_does_not_silently_bypass_wallet_in_shared_mode(): void
+    {
+        config()->set('pm-ai.shared_assistant_allowance', true);
+        DB::table('ai_features')->where('code', 'pmp_explain')->update(['credit_tariff' => 0]);
+        try {
+            app(AiGateway::class)->submit($this->member, [...$this->input(), 'accepted_max_credits' => 0]);
+            $this->fail('Unconfigured paid tariff must not run for free.');
+        } catch (AiFailure $e) { $this->assertSame('AI_CREDIT_RATE_NOT_CONFIGURED', $e->safeCode); }
+        $this->assertDatabaseCount('ai_requests', 0);
+        $this->assertSame(5, app(AiCreditService::class)->balance($this->member->id)['available']);
     }
 
     public function test_concurrent_followup_is_rejected_for_same_question(): void

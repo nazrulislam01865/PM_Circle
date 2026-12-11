@@ -69,6 +69,7 @@ final class CareerTrendCoverPrompt
             'title' => $title,
             'summary' => self::excerpt($report['summary'] ?? '', 1800),
             'report_excerpt' => self::excerpt($report['body_markdown'] ?? '', 4500),
+            'article_image_brief' => self::excerpt($report['article_meta']['imageBrief'] ?? '', 1000),
             'recent_cover_context_to_distinguish_from' => $history,
         ];
 

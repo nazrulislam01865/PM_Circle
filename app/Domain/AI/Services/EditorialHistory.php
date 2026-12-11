@@ -25,7 +25,7 @@ final class EditorialHistory
         $published = DB::table('trend_articles')->where('status', 'published')
             ->where('published_at', '>=', now()->subDays(max(1, min(90, $days))))
             ->orderByDesc('published_at')->orderByDesc('id')->limit(30)
-            ->get(['title', 'summary', 'body_markdown']);
+            ->get(['id', 'title', 'summary', 'body_markdown', 'presentation']);
 
         return $this->context('trend_draft', $published->all(), 12, false, $days);
     }
@@ -36,14 +36,16 @@ final class EditorialHistory
     {
         $since = now()->subDays(max(1, min(90, $days)));
         $published = DB::table('trend_articles')->where('status', 'published')
-            ->where('published_at', '>=', $since)->orderByDesc('id')->select(['title', 'summary'])->cursor();
+            ->where('published_at', '>=', $since)->orderByDesc('id')->select(['title', 'summary', 'presentation'])->cursor();
         $pending = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
             ->where('id', '!=', $draftId)->whereIn('status', $committedOnly ? ['approved', 'scheduled'] : ['pending_review', 'approved', 'scheduled'])
             ->where('created_at', '>=', $since)->whereNotNull('payload_encrypted')->orderByDesc('id')->select('payload_encrypted');
         // Stream the date-bounded history without sending it to the provider or accumulating plaintext.
         $matches = [];
         foreach ($published as $row) {
-            $matches = array_unique([...$matches, ...self::trendMatch($content, (array) $row)]);
+            $prior = (array) $row;
+            $prior['article_meta'] = json_decode($row->presentation ?? '{}', true) ?: [];
+            $matches = array_unique([...$matches, ...self::trendMatch($content, $prior)]);
             if (count($matches) === 2) return array_values($matches);
         }
         foreach ($pending->cursor() as $row) {
@@ -68,7 +70,27 @@ final class EditorialHistory
                 $matches[] = $field;
             }
         }
+        // Strong source overlap plus event date and similar headline/summary catches reworded stories.
+        // A shared reference alone is not a duplicate: genuinely new developments may reuse evidence.
+        $meta = $content['article_meta'] ?? [];
+        $old = $prior['article_meta'] ?? [];
+        if (! empty($meta['eventDate']) && $meta['eventDate'] === ($old['eventDate'] ?? null)) {
+            $urls = array_filter(array_map([\App\Domain\Careers\Services\CareerTrendResearch::class, 'canonicalUrl'], array_column($meta['articleSources'] ?? [], 'url')));
+            $oldUrls = array_filter(array_map([\App\Domain\Careers\Services\CareerTrendResearch::class, 'canonicalUrl'], array_column($old['articleSources'] ?? [], 'url')));
+            if ($urls && $oldUrls && array_intersect($urls, $oldUrls) && self::similarText(($content['title'] ?? '').' '.($content['summary'] ?? ''), ($prior['title'] ?? '').' '.($prior['summary'] ?? '')) >= 0.65 && ! in_array('summary', $matches, true)) $matches[] = 'summary';
+        }
         return $matches;
+    }
+
+    public static function similarText(string $a, string $b): float
+    {
+        $terms = static function (string $text): array {
+            $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            return array_values(array_unique(array_filter($words, static fn ($word) => mb_strlen($word) >= 4)));
+        };
+        $left = $terms($a); $right = $terms($b);
+        $union = count(array_unique([...$left, ...$right]));
+        return $union ? count(array_intersect($left, $right)) / $union : 0.0;
     }
 
     private function context(string $feature, array $published, int $limit, bool $includeTests = false, int $days = 30): array
@@ -102,6 +124,10 @@ final class EditorialHistory
                 }
             } else {
                 $item['body_excerpt'] = mb_substr((string) ($row->body_markdown ?? ''), 0, 450);
+                $meta = $row->article_meta ?? (json_decode($row->presentation ?? '{}', true) ?: []);
+                $item['id'] = $row->id ?? null;
+                $item['event_date'] = $meta['eventDate'] ?? null;
+                $item['source_urls'] = array_slice(array_column($meta['articleSources'] ?? [], 'url'), 0, 8);
             }
             return $item;
         };

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Exam;
 
 use App\Domain\AI\Services\AiChatQuotaService;
+use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Http\Controllers\Controller;
@@ -73,6 +74,10 @@ final class PmpQuestionChatController extends Controller
             }
         }
 
+        $nextFeature = $firstCompleted ? $followup : $explain;
+        if ($nextFeature?->enabled && AiFeatureCatalog::usesSharedAssistantAllowance($nextFeature->code) && (int) $nextFeature->credit_tariff <= 0) {
+            $limitError = 'AI_CREDIT_RATE_NOT_CONFIGURED';
+        }
         app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($user);
         return response()->json([
             'conversation_id' => $conversationId ? (int) $conversationId : null,

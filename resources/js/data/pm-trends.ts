@@ -2,6 +2,11 @@ export type TrendArticle = {
     slug: string;
     title: string;
     articleTitle?: string;
+    articleType?: string;
+    geography?: string[];
+    tags?: string[];
+    eventDate?: string;
+    imageAlt?: string | null;
     articleLead?: string;
     articleCategoryLabel?: string;
     summary: string;
@@ -13,7 +18,7 @@ export type TrendArticle = {
     thumbnail: string | null;
     hero?: string | null;
     attribution: string;
-    sources?: { title: string; url: string; reportTitle?: string; description?: string }[];
+    sources?: { title: string; url: string; sourceId?: string; reportTitle?: string; description?: string }[];
     intro?: string;
     sample?: boolean;
     bodyHtml?: string;

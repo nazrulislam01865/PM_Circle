@@ -41,7 +41,26 @@ final class PrepareCareerTrends extends Command
         }
         if (! $settings['automation_enabled']) return self::SUCCESS;
 
-        // Only human-approved scheduled drafts can be published automatically.
+        // Opt-in automatic release is restricted to unedited, validated scheduled drafts.
+        if ($settings['publishing_mode'] === 'automatic' && ! empty($settings['auto_publish_by'])) {
+            $actor = User::find($settings['auto_publish_by']);
+            if ($actor && $access->allows($actor, 'ai.manage_editorial')) {
+                $ready = DB::table('ai_editorial_drafts as d')->join('ai_requests as r', 'r.id', '=', 'd.request_id')
+                    ->where('d.feature', 'trend_draft')->where('d.slot_key', 'like', 'trend-scheduled:%')
+                    ->where('d.status', 'pending_review')->where('d.publication_at', '<=', now())
+                    ->where('r.status', 'completed')->whereNull('r.error_code')->where('r.schema_version', 5)
+                    ->whereNotNull('d.payload_encrypted')->whereNotNull('d.trend_quality')
+                    ->when($settings['cover_enabled'], fn ($q) => $q->whereIn('d.cover_status', ['ready','failed','unknown','skipped']))
+                    ->orderBy('d.publication_at')->limit(20)->pluck('d.id');
+                foreach ($ready as $id) {
+                    try { $editorial->publishAutomaticTrend($actor, (int) $id); }
+                    catch (AiFailure $failure) { $this->warn($failure->safeCode); }
+                    catch (Throwable $failure) { report(new \RuntimeException('Career Trends automatic release failed for draft '.$id.' ('.$failure::class.').')); }
+                }
+            }
+        }
+
+        // Previously human-approved scheduled drafts retain their established release path.
         $approved = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
             ->where('slot_key', 'like', 'trend-scheduled:%')->where('status', 'approved')
             ->where('publication_at', '<=', now())->orderBy('id')->limit(20)->get(['id', 'reviewed_by']);
@@ -59,8 +78,13 @@ final class PrepareCareerTrends extends Command
 
         $publication = CareerTrendSchedule::due($settings, now());
         if (! $publication) return self::SUCCESS;
-        $slot = CareerTrendSchedule::slot($publication);
-        if (DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('slot_key', $slot)->exists()) return self::SUCCESS;
+        $slots = CareerTrendSchedule::slots($settings, $publication);
+        $existing = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->whereIn('slot_key', $slots)->get(['slot_key','status']);
+        // Generate one article at a time, including research/correction; the next article sees the preceding draft.
+        if ($existing->contains(fn ($draft) => in_array($draft->status, ['research_queued','researching','queued'], true))) return self::SUCCESS;
+        $remaining = array_values(array_diff($slots, $existing->pluck('slot_key')->all()));
+        if (! $remaining) return self::SUCCESS;
+        $slot = $remaining[0];
         if ($settings['automatic_research']) {
             try { app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit($slot, null, $publication); }
             catch (AiFailure $failure) { $this->warn($failure->safeCode); }
@@ -68,6 +92,7 @@ final class PrepareCareerTrends extends Command
         }
         $sources = $selector->select($settings);
         if (count($sources) < (int) $settings['minimum_sources']) {
+            DB::table('ai_editorial_drafts')->insertOrIgnore(['feature'=>'trend_draft','slot_key'=>$slot,'status'=>'cancelled','publication_at'=>\Illuminate\Support\Carbon::instance($publication)->utc(),'trend_research_error'=>'TREND_NO_PUBLISH','created_at'=>now(),'updated_at'=>now()]);
             $this->warn('INSUFFICIENT_SOURCES: no AI request was queued for '.$slot);
             return self::SUCCESS;
         }

@@ -1,4 +1,5 @@
 <?php
+require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendArticleTemplate.php';
 require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendSettings.php';
 require __DIR__.'/../../app/Domain/AI/Services/EditorialHistory.php';
 use App\Domain\Careers\Services\CareerTrendSettings as Settings;
@@ -21,7 +22,7 @@ check($unique['template_title']===$guidance,'Custom title guidance reaches the g
 check(!array_key_exists('title_pattern',$unique),'Unique mode never sends a competing legacy pattern');
 check($unique['language']==='English','Unique generation is English');
 $fixed = Settings::generationSettings(array_replace($legacy,['unique_titles'=>false,'title_pattern'=>'Custom | {week_start}']));
-check($fixed['title_pattern']==='Custom | {week_start}','Explicit fixed title mode retains its pattern');
+check(!isset($fixed['title_pattern']),'Legacy fixed title mode cannot override editorial headline');
 check($fixed['language']==='English','Fixed generation is English');
 check(Settings::normalize($unique)['title_pattern']===Settings::defaults()['title_pattern'],'Saved legacy pattern can be reconstructed without a schema change');
 if (!function_exists('mb_strtolower')) {

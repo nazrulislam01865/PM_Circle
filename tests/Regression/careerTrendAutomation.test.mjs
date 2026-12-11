@@ -17,11 +17,16 @@ test('scheduler is opt-in, uses verified dated sources and idempotent slots', ()
     const selector=read('app/Domain/Careers/Services/CareerTrendSourceSelector.php');
     assert.match(command,/\$selector->select\(\$settings\)/);
     assert.match(selector,/where\('rights_status', 'verified'\)/);
-    assert.match(selector,/whereBetween\('published_at'/);
+    assert.match(selector,/whereNotNull\('published_at'\)/);
+    assert.match(selector,/where\('published_at', '<=', now\(\)\)/);
+    assert.match(selector,/where\('published_at', '>=', now\(\)->subDays/);
+    assert.match(selector,/CareerTrendResearch::eligibleStoredSource/);
     assert.match(selector,/limit\(\$limit\)/);
     assert.match(selector,/limit\(24\)/);
     assert.match(selector,/array_slice\(\$ranked, 0, \$limit\)/);
-    assert.match(command,/slot_key', \$slot\)->exists/);
+    assert.match(command,/whereIn\('slot_key', \$slots\)/);
+    assert.match(command,/array_diff\(\$slots, \$existing->pluck/);
+    assert.match(command,/insertOrIgnore/);
     assert.match(command,/where\('status', 'approved'\)/);
     assert.match(command,/where\('publication_at', '<=', now\(\)\)/);
     assert.match(read('routes/console.php'),/ai:prepare-trends'\)->everyMinute\(\)->withoutOverlapping/);
@@ -35,7 +40,7 @@ test('daily keywords rotate while career trend keywords remain persistent', () =
     assert.match(brief,/'primary_topic' => \$selectedTopic/);
     assert.match(brief,/'keywords' => \$selectedKeywords/);
     assert.match(brief,/'excluded_keywords' => \$excludedKeywords/);
-    assert.match(read('app/Domain/AI/Services/AiGateway.php'),/persistent editorial focus/);
+    assert.match(read('app/Domain/Careers/Services/CareerTrendArticleTemplate.php'),/saved keywords or topics/);
     assert.match(read('app/Domain/AI/Services/AiExecutionService.php'),/array_diff\(\$urls, \$allowed\)/);
     assert.match(read('app/Domain/AI/Services/AiEditorialService.php'),/PUBLICATION_NOT_DUE/);
 });

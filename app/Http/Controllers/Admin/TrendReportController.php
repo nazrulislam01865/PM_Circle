@@ -48,8 +48,27 @@ final class TrendReportController extends Controller
                 $old = $row ? TrendReports::presentation($row) : [];
                 // Preserve the provenance flag and verified AI source relationships.
                 $meta['sample'] = (bool) ($old['sample'] ?? false);
+                // Retain generated editorial metadata when using the existing report editor.
+                $meta += array_intersect_key($old, array_flip(['articleType','geography','tags','eventDate','language','articleSources','imageAlt','articleLength','sectionKinds']));
                 if ($row && DB::table('trend_article_sources')->where('article_id', $row->id)->exists()) $meta['sources'] = [];
                 $markdown = $data['body_markdown'] ?? '';
+                if ($row && isset($old['articleLength'])) {
+                    $urls = array_column($old['articleSources'] ?? [], 'url');
+                    try {
+                        $revised = \App\Domain\Careers\Services\CareerTrendArticleTemplate::revise(
+                            ['title' => $data['title'], 'summary' => $data['summary'], 'body_markdown' => $markdown, 'source_urls' => $urls],
+                            ['body_markdown' => $row->body_markdown, 'source_urls' => $urls, 'article_meta' => $old]
+                        );
+                    } catch (\App\Domain\AI\Support\AiFailure $failure) {
+                        throw ValidationException::withMessages(['body_markdown' => 'Keep the approved article structure, citations, and headline, summary and article word limits.']);
+                    }
+                    if (! in_array($data['category'], \App\Domain\Careers\Services\CareerTrendArticleTemplate::CATEGORIES, true)) throw ValidationException::withMessages(['category' => 'Choose an approved news category.']);
+                    // Structured articles use the validated content, not competing presentation overrides.
+                    unset($meta['articleTitle'], $meta['articleLead'], $meta['articleCategoryLabel'], $meta['intro']);
+                    $data['sections'] = [];
+                    $meta['readMinutes'] = $revised['article_meta']['readMinutes'];
+                    $markdown = $revised['body_markdown'];
+                }
                 $sections = $data['sections'];
                 $hasSectionContent = collect($sections)->contains(fn ($section) => filled($section['text'] ?? null) || filled($section['image'] ?? null) || filled($section['chart'] ?? null) || ! empty($section['bullets']));
                 if ($data['status'] === 'published' && trim($markdown) === '' && ! $hasSectionContent && empty($meta['intro'])) throw ValidationException::withMessages(['body_markdown' => 'Add report content before publishing.']);

@@ -82,6 +82,7 @@ final class AiUsageDashboardController extends Controller
                 'complimentary_grants_enabled' => (bool) config('pm-ai.enabled') && (bool) config('pm-ai.allow_demo_credit_grants')
                     && \App\Domain\Billing\Actions\SetTemporaryMembership::enabled(),
                 'purchases_enabled' => (bool) config('pm-ai.purchases_enabled'),
+                'shared_assistant_allowance' => (bool) config('pm-ai.shared_assistant_allowance', true),
                 'hard_limits' => [
                     'daily' => config('pm-ai.hard_chat_daily'),
                     'cycle' => config('pm-ai.hard_chat_cycle'),
@@ -110,6 +111,7 @@ final class AiUsageDashboardController extends Controller
             'daily_limit' => AiFeatureCatalog::usesSharedCredits($row->code) || $row->daily_limit === null ? null : (int) $row->daily_limit,
             'daily_usd' => AiFeatureCatalog::usesSharedCredits($row->code) ? null : $routes->get($row->code)?->daily_usd,
             'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($row->code),
+            'requires_positive_credits' => AiFeatureCatalog::usesSharedAssistantAllowance($row->code),
             'editable_member_limits' => ! in_array($row->code, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true),
         ])->all();
         $limits[] = ['code' => 'resume_extract', 'credits' => app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate(), 'daily_limit' => (int) ($routes->get('resume_extract')?->request_daily_limit ?? config('pm-ai.resume_extract_daily_limit', 3)),
@@ -126,7 +128,7 @@ final class AiUsageDashboardController extends Controller
         $shared = AiFeatureCatalog::usesSharedCredits($feature);
         $data = $request->validate([
             'request_daily_limit' => $fixed || $shared ? ['prohibited'] : ['sometimes', 'required', 'integer', 'between:1,20'],
-            'credit_tariff' => $fixed || $extract ? ['prohibited'] : ['sometimes', 'required', 'integer', 'between:0,100000'],
+            'credit_tariff' => $fixed || $extract ? ['prohibited'] : ['sometimes', 'required', 'integer', AiFeatureCatalog::usesSharedAssistantAllowance($feature) ? 'between:1,100000' : 'between:0,100000'],
             'daily_usd' => $shared ? ['prohibited'] : ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
         ]);
         $routing->saveUsageLimits($feature, $data, $request->user()->id, $access);

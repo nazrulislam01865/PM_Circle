@@ -104,7 +104,9 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
             // Use the latest successfully saved dimensions at job execution, not a preset or a display size.
             $configuration = $connection->configuration();
             $model = $configuration['model'];
-            $size = $configuration['size'];
+            $size = $trend && isset($data['article_meta']) ? $rules['cover_size'] : $configuration['size'];
+            if ($trend && ($data['article_meta']['coverEnabled'] ?? true) === false) throw new AiFailure('FEATURE_DISABLED', 422);
+            if ($trend && isset($data['article_meta']) && ! EditorialImageConnection::ratioMatches($size, '16:10')) throw new AiFailure('INVALID_IMAGE_DIMENSIONS', 422);
             if (EditorialImageConnection::sizeError($size, $model) !== null) throw new AiFailure('INVALID_IMAGE_DIMENSIONS', 422);
             $price = EditorialImageConnection::price($model);
             $hold = (float) config('pm-ai.daily_cover_budget_hold_usd');

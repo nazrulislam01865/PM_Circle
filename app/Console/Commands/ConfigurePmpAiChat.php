@@ -36,6 +36,10 @@ final class ConfigurePmpAiChat extends Command
             $this->error('--local-test is permitted only when APP_ENV=local or testing.');
             return self::FAILURE;
         }
+        if ($localTest && AiFeatureCatalog::usesSharedAssistantAllowance('pmp_explain')) {
+            $this->error('Zero-charge local testing requires PM_AI_SHARED_ASSISTANT_ALLOWANCE=false. For normal shared-wallet testing, configure approved positive tariffs instead.');
+            return self::FAILURE;
+        }
         $model = (string) $this->option('model');
         if ($localTest && $model !== 'gpt-5-nano') {
             $this->error('--local-test is limited to gpt-5-nano.');
@@ -69,6 +73,10 @@ final class ConfigurePmpAiChat extends Command
             if ($localTest && in_array($name, ['explain-credits', 'followup-credits'], true)
                 && (int) $value !== 0) {
                 $this->error('--local-test cannot charge member credits.');
+                return self::FAILURE;
+            }
+            if (! $localTest && in_array($name, ['explain-credits', 'followup-credits'], true) && AiFeatureCatalog::usesSharedAssistantAllowance('pmp_explain') && (int) $value < 1) {
+                $this->error('Shared-wallet mode requires a positive approved tariff for --'.$name.'.');
                 return self::FAILURE;
             }
             $numbers[$name] = $value;

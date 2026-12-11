@@ -24,8 +24,14 @@ final class CareerTrendSchedule
         return $publish > $clock ? $publish : null;
     }
 
-    public static function slot(DateTimeInterface $publication): string
+    public static function slots(array $settings, DateTimeInterface $publication): array
     {
-        return 'trend-scheduled:'.$publication->format('Y-m-d');
+        $count = $settings['frequency'] === 'daily' ? max(1, min(3, (int) ($settings['articles_per_day'] ?? 1))) : 1;
+        return array_map(fn (int $index) => self::slot($publication, $index), range(1, $count));
+    }
+
+    public static function slot(DateTimeInterface $publication, int $index = 1): string
+    {
+        return 'trend-scheduled:'.$publication->format('Y-m-d').($index > 1 ? ':'.$index : '');
     }
 }

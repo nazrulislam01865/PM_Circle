@@ -17,6 +17,26 @@ final class CareerTrendResearchTest extends TestCase
 {
     use RefreshDatabase;
 
+    private function structuredArticle(array $report, array $urls, ?array $quality = null): array
+    {
+        $sources = DB::table('trend_sources')->whereIn('canonical_url', $urls)->orderBy('id')->get()->map(fn ($row) => [
+            'id' => 'S'.$row->id, 'publisher' => $row->publisher, 'title' => 'Career evidence',
+            'published_date' => substr((string) $row->published_at, 0, 10), 'url' => $row->canonical_url,
+        ])->all();
+        $ids = array_column($sources, 'id');
+        $paragraph = str_repeat('Project delivery teams can use evidence to improve planning and communication across responsibilities. ', 5);
+        $sections = [
+            ['kind'=>'opening','heading'=>null,'paragraphs'=>[trim($paragraph)],'source_ids'=>$ids],
+            ['kind'=>'key_findings','heading'=>'Key findings','paragraphs'=>[trim($paragraph),trim($paragraph)],'source_ids'=>$ids],
+            ['kind'=>'why_it_matters','heading'=>'Why it matters','paragraphs'=>[trim($paragraph)],'source_ids'=>$ids],
+        ];
+        return ['status'=>'ready','reason'=>null,'article'=>[
+            'title'=>$report['title'],'summary'=>$report['summary'],'category'=>'Career Trends','article_type'=>'Trend Analysis',
+            'geography'=>['Global'],'language'=>'en','event_date'=>now('UTC')->toDateString(),'tags'=>['Planning','Communication','Delivery'],
+            'sections'=>$sections,'sources'=>$sources,'image_brief'=>null,'image_alt'=>null,
+        ], ...($quality === null ? [] : ['quality'=>$quality])];
+    }
+
     private function configure(array $overrides = []): array
     {
         config(['pm-ai.enabled'=>true,'pm-ai.editorial_enabled'=>true,'pm-ai.api_key'=>'test-configured-ai-key',
@@ -79,7 +99,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertDatabaseCount('trend_sources',2);
         Http::assertSent(fn($request)=>$request->hasHeader('Authorization','Bearer test-configured-ai-key') && $request['model']==='gpt-4.1-mini' && $request['tools'][0]['type']==='web_search' && $request['text']['format']['strict']===true && $request['text']['format']['type']==='json_schema');
         $this->assertDatabaseHas('ai_requests',['feature_code'=>'trend_draft','subject_type'=>'trend_web_research','subject_id'=>$draft,'status'=>'completed','cost_usd'=>'0.010300000']);
-        $this->assertDatabaseHas('trend_sources',['canonical_url'=>'https://pmi.org/a','rights_status'=>'research','verified_by'=>null,'published_at'=>null]);
+        $this->assertDatabaseHas('trend_sources',['canonical_url'=>'https://pmi.org/a','rights_status'=>'research','verified_by'=>null]);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$draft,'trend_search_calls'=>1]);
     }
 
@@ -89,7 +109,8 @@ final class CareerTrendResearchTest extends TestCase
         Queue::fake(); $this->fakeResearch([], []);
         $id = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit('trend:empty-search',null)['draft_id'];
         (new ResearchCareerTrend($id))->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
-        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'failed','trend_research_error'=>'INSUFFICIENT_SOURCES','request_id'=>null]);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'cancelled','trend_research_error'=>'TREND_NO_PUBLISH','request_id'=>null]);
+        Queue::assertNotPushed(\App\Domain\AI\Jobs\ExecuteAiRequest::class);
     }
     public function test_valid_evidence_from_one_publisher_is_not_rejected_and_tracking_urls_match(): void
     {
@@ -203,13 +224,14 @@ final class CareerTrendResearchTest extends TestCase
 
     public function test_report_truncation_retries_without_research_then_allows_approval_and_release(): void
     {
+        $existingArticles = DB::table('trend_articles')->orderBy('id')->pluck('id')->all();
         $this->configure(['minimum_sources'=>'2','quality_enabled'=>false,'research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
         config(['pm-ai.trend_generation_output_tokens'=>4096,'pm-ai.trend_generation_retry_output_tokens'=>8192]);
         Queue::fake();
         DB::table('ai_features')->where('code','trend_draft')->update(['max_output_tokens'=>1200]);
         $urls = ['https://pmi.org/a','https://ilo.org/b'];
         $sources = array_map(fn ($url) => ['url'=>$url,'page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>'Project teams benefit from communication and planning skills.'], $urls);
-        $report = ['title'=>'Communication and planning skills for project managers','summary'=>'Two sources discuss communication and planning skills.','body_markdown'=>'## Skills to watch\nFocus on communication and planning.','source_urls'=>$urls];
+        $report = ['title'=>'Communication and planning skills matter for modern project managers','summary'=>'Two recent sources discuss communication and planning skills for project managers, outlining practical ways that teams can improve coordination and make more informed decisions about delivery.','body_markdown'=>'## Skills to watch\nFocus on communication and planning.','source_urls'=>$urls];
         $searchCalls = 0;
         $generationCalls = 0;
         $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
@@ -225,7 +247,7 @@ final class CareerTrendResearchTest extends TestCase
             if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
             ++$generationCalls;
             if ($generationCalls === 1) return Http::response(['status'=>'incomplete','incomplete_details'=>['reason'=>'max_output_tokens'],'usage'=>['input_tokens'=>100,'output_tokens'=>4096],'output'=>[]]);
-            return $response($report);
+            return $response($this->structuredArticle($report, $urls));
         }]);
         $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
         $id = $queue->admit('trend:report-retry',null)['draft_id'];
@@ -249,11 +271,13 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertSame(1,$searchCalls);
         $this->assertSame(2,$generationCalls);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
-        $this->assertDatabaseCount('trend_articles',0);
+        $this->assertSame($existingArticles, DB::table('trend_articles')->orderBy('id')->pluck('id')->all());
         $admin = User::factory()->create(['is_admin'=>true]);
         $this->actingAs($admin)->postJson('/admin/ai/editorial/'.$id.'/approve',['reason'=>'Reviewed report evidence'])->assertSuccessful();
         $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
+        $this->assertDatabaseCount('trend_articles', count($existingArticles) + 1);
+        $this->assertDatabaseHas('trend_articles', ['title' => $report['title'], 'status' => 'published']);
     }
 
     public function test_duplicate_output_is_retained_and_cannot_release_until_corrected(): void
@@ -264,7 +288,7 @@ final class CareerTrendResearchTest extends TestCase
         DB::table('ai_features')->where('code','trend_draft')->update(['max_output_tokens'=>1200]);
         $urls = ['https://pmi.org/a','https://ilo.org/b'];
         $sources = array_map(fn ($url) => ['url'=>$url,'page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>'Project teams benefit from communication and planning skills.'], $urls);
-        $report = ['title'=>'Communication and planning skills for project managers','summary'=>'Two sources discuss communication and planning skills.','body_markdown'=>'## Skills to watch\nFocus on communication and planning.','source_urls'=>$urls];
+        $report = ['title'=>'Communication and planning skills matter for modern project managers','summary'=>'Two recent sources discuss communication and planning skills for project managers, outlining practical ways that teams can improve coordination and make more informed decisions about delivery.','body_markdown'=>'## Skills to watch\nFocus on communication and planning.','source_urls'=>$urls];
         $searchCalls = 0;
         $generationCalls = 0;
         $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
@@ -279,7 +303,7 @@ final class CareerTrendResearchTest extends TestCase
             }
             if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
             ++$generationCalls;
-            return $response($report);
+            return $response($this->structuredArticle($report, $urls));
         }]);
         $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
         $id = $queue->admit('trend:duplicate-review',null)['draft_id'];
@@ -315,7 +339,8 @@ final class CareerTrendResearchTest extends TestCase
         app(\App\Domain\AI\Services\AiExecutionService::class)->execute($retry->request_id);
         $this->assertSame(1,$searchCalls);
         $this->assertSame(2,$generationCalls);
-        $report['title'] = 'Practical planning habits for delivery teams';
+        $report = $this->getJson($url)->json('content');
+        $report['title'] = 'Practical planning habits improve coordination for project delivery teams';
         $this->patchJson($url,['content'=>$report,'reason'=>'Revised repeated headline'])->assertSuccessful();
         $this->getJson($url)->assertOk()->assertJsonPath('duplicate_fields', [])->assertJsonPath('error_code', null);
         $this->postJson($url.'/approve',['reason'=>'Reviewed revised report'])->assertSuccessful();
@@ -325,11 +350,12 @@ final class CareerTrendResearchTest extends TestCase
 
     public function test_low_quality_candidate_automatically_enriches_evidence_and_passes_on_same_draft(): void
     {
+        $existingArticles = DB::table('trend_articles')->orderBy('id')->pluck('id')->all();
         $this->configure(['minimum_sources'=>'2','max_sources'=>'4','quality_enabled'=>true,'quality_minimum'=>'80','research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
         Queue::fake();
         $urls = ['https://pmi.org/a','https://ilo.org/b','https://pmi.org/c','https://ilo.org/d'];
         $row = ['page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>'Recent evidence on project management career skills.'];
-        $report = ['title'=>'Planning skills for project delivery teams','summary'=>'Recent evidence discusses practical planning and communication skills.','body_markdown'=>'## Recommended actions\nBuild practical planning skills.','source_urls'=>array_slice($urls,0,2)];
+        $report = ['title'=>'Planning skills support better coordination across project delivery teams','summary'=>'Recent evidence discusses practical planning and communication skills for delivery teams, highlighting how effective coordination and clearer decisions can help professionals manage responsibilities and changing expectations.','body_markdown'=>'## Recommended actions\nBuild practical planning skills.','source_urls'=>array_slice($urls,0,2)];
         $searches = 0; $writes = 0;
         $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
         Http::preventStrayRequests();
@@ -344,7 +370,7 @@ final class CareerTrendResearchTest extends TestCase
             if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
             ++$writes;
             $points = $writes === 1 ? 15 : 17;
-            return $response(array_replace($report,['source_urls'=>$writes===1?array_slice($urls,0,2):$urls,'quality'=>['accuracy'=>$points,'credibility'=>$points,'relevance'=>$points,'originality'=>$points,'usefulness'=>$points,'notes'=>'Scope and evidence checked.']]));
+            return $response($this->structuredArticle($report, $writes === 1 ? array_slice($urls, 0, 2) : $urls, ['accuracy'=>$points,'credibility'=>$points,'relevance'=>$points,'originality'=>$points,'usefulness'=>$points,'notes'=>'Scope and evidence checked.']));
         }]);
         $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
         $id = $queue->admit('trend:quality-correction',null)['draft_id'];
@@ -372,11 +398,12 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertSame(2,$searches);
         $this->assertSame(2,$writes);
         $this->assertDatabaseCount('ai_editorial_drafts',1);
-        $this->assertDatabaseCount('trend_articles',0);
+        $this->assertSame($existingArticles, DB::table('trend_articles')->orderBy('id')->pluck('id')->all());
     }
 
     public function test_private_low_quality_report_cannot_be_approved_or_clear_hold_by_editing(): void
     {
+        $existingArticles = DB::table('trend_articles')->orderBy('id')->pluck('id')->all();
         $this->configure(['quality_enabled'=>true,'quality_minimum'=>'80','cover_enabled'=>false]);
         $admin = User::factory()->create(['is_admin'=>true]);
         $urls = ['https://pmi.org/a','https://ilo.org/b'];
@@ -390,7 +417,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->patchJson($url,['content'=>$content,'reason'=>'Revised report summary'])->assertSuccessful();
         $this->assertEquals(75,json_decode(DB::table('ai_editorial_drafts')->where('id',$id)->value('trend_quality'),true)['score']);
         $this->postJson($url.'/approve',['reason'=>'Reviewed revised report'])->assertStatus(422)->assertJsonPath('code','TREND_QUALITY_BELOW_MINIMUM');
-        $this->assertDatabaseCount('trend_articles',0);
+        $this->assertSame($existingArticles, DB::table('trend_articles')->orderBy('id')->pluck('id')->all());
     }
 
 }

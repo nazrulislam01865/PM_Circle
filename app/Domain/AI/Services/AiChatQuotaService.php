@@ -30,21 +30,36 @@ final class AiChatQuotaService
             ->where('starts_at_utc', '<=', $now)
             ->where(fn ($q) => $q->whereNull('ends_at_utc')->orWhere('ends_at_utc', '>', $now))
             ->orderByDesc('starts_at_utc')->orderByDesc('version')->first();
+        $central = AiFeatureCatalog::usesSharedAssistantAllowance($feature) && in_array($code, ['plus', 'pro'], true);
+        $hard = [
+            'max_daily' => (int) config('pm-ai.hard_chat_daily'),
+            'max_cycle' => (int) config('pm-ai.hard_chat_cycle'),
+            'max_per_conversation' => (int) config('pm-ai.hard_chat_conversation'),
+            'max_concurrent' => (int) config('pm-ai.hard_chat_concurrent'),
+            'max_cycle_tokens' => (int) config('pm-ai.hard_pmp_cycle_tokens'),
+        ];
+        $limits = self::effectiveLimits($policy, $override, $hard, $central, $scope === 'feature:pmp');
+        return ['version' => (int) $policy->version, 'family' => $scope, 'limits' => $limits,
+            'shared_assistant_allowance' => $central];
+    }
+
+    /** Positive legacy plan caps no longer compete with paid credits. Zero, individual overrides,
+     * concurrency and hard safety ceilings are still respected. No quota counters are discarded. */
+    public static function effectiveLimits(object $policy, ?object $override, array $hard, bool $central, bool $pmp): array
+    {
         $limits = [];
-        foreach (['max_daily', 'max_cycle', 'max_per_conversation', 'max_concurrent'] as $key) {
-            $limits[$key] = min((int) ($override?->{$key} ?? $policy->{$key}),
-                (int) config('pm-ai.hard_chat_'.match ($key) {
-                    'max_daily' => 'daily', 'max_cycle' => 'cycle',
-                    'max_per_conversation' => 'conversation', default => 'concurrent',
-                }));
+        $keys = ['max_daily', 'max_cycle', 'max_per_conversation', 'max_concurrent'];
+        if ($pmp) $keys[] = 'max_cycle_tokens';
+        foreach ($keys as $key) {
+            $configured = $policy->{$key} ?? null;
+            $value = $override?->{$key} ?? null;
+            if ($value === null) {
+                $value = $central && $key !== 'max_concurrent' && ($configured === null || (int) $configured > 0)
+                    ? $hard[$key] : ($configured ?? 0);
+            }
+            $limits[$key] = max(0, min((int) $value, (int) $hard[$key]));
         }
-        if ($scope === 'feature:pmp') {
-            $limits['max_cycle_tokens'] = min(
-                (int) ($override?->max_cycle_tokens ?? $policy->max_cycle_tokens ?? 0),
-                (int) config('pm-ai.hard_pmp_cycle_tokens')
-            );
-        }
-        return ['version' => (int) $policy->version, 'family' => $scope, 'limits' => $limits];
+        return $limits;
     }
 
     /** Safe for prepaid multi-month plans: derive cycles anchored to the actual subscription start. */
@@ -182,7 +197,7 @@ final class AiChatQuotaService
     {
         $policy = $this->policy($user, $feature);
         $windows = $this->windows($user);
-        $result = ['enabled' => true, 'policy_version' => $policy['version']];
+        $result = ['enabled' => true, 'policy_version' => $policy['version'], 'shared_assistant_allowance' => $policy['shared_assistant_allowance']];
         foreach ($windows as $kind => [$start, $end]) {
             $bucket = DB::table('ai_chat_usage_buckets')->where('user_id', $user->id)
                 ->where('scope_key', $policy['family'])->where('window_kind', $kind)

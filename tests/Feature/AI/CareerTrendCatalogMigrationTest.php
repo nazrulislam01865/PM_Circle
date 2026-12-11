@@ -58,13 +58,14 @@ final class CareerTrendCatalogMigrationTest extends TestCase
     public function test_unpublished_prompt_is_not_overwritten_and_missing_active_prompt_is_repaired(): void
     {
         DB::table('ai_prompt_versions')->where('feature_code', self::CODE)->update(['published_at' => null]);
-        $old = DB::table('ai_prompt_versions')->where('feature_code', self::CODE)->first();
+        $old = DB::table('ai_prompt_versions')->where('feature_code', self::CODE)->orderBy('version')->get();
+        $nextVersion = $old->max('version') + 1;
         DB::table('ai_features')->where('code', self::CODE)->update(['enabled' => true, 'model' => 'gpt-4.1-mini']);
         $this->repair();
         $this->repair();
-        $this->assertDatabaseHas('ai_features', ['code' => self::CODE, 'enabled' => true, 'model' => 'gpt-4.1-mini', 'prompt_version' => $old->version + 1]);
-        $this->assertEquals($old, DB::table('ai_prompt_versions')->where('id', $old->id)->first());
-        $this->assertSame(2, DB::table('ai_prompt_versions')->where('feature_code', self::CODE)->count());
+        $this->assertDatabaseHas('ai_features', ['code' => self::CODE, 'enabled' => true, 'model' => 'gpt-4.1-mini', 'prompt_version' => $nextVersion]);
+        $this->assertEquals($old->all(), DB::table('ai_prompt_versions')->whereIn('id', $old->pluck('id'))->orderBy('version')->get()->all());
+        $this->assertSame($old->count() + 1, DB::table('ai_prompt_versions')->where('feature_code', self::CODE)->count());
         $this->assertSame(1, DB::table('ai_prompt_versions')->where('feature_code', self::CODE)->whereNotNull('published_at')->count());
     }
 }

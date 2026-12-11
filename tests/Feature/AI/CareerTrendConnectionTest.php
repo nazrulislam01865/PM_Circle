@@ -57,12 +57,15 @@ final class CareerTrendConnectionTest extends TestCase
         $editor = $this->editor();
         $this->actingAs($editor);
         Http::fake([
-            'https://api.openai.com/v1/moderations' => Http::response(['results' => [['flagged' => false]]]),
-            'https://generativelanguage.googleapis.com/v1beta/models/*' => Http::response([
-                'responseId' => 'test-response', 'modelVersion' => self::MODEL,
-                'candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => '{"title":"Test","summary":"Test","body_markdown":"Test","source_urls":[]}']]]]],
-                'usageMetadata' => ['promptTokenCount' => 45, 'candidatesTokenCount' => 12, 'thoughtsTokenCount' => 5],
-            ]),
+            'https://generativelanguage.googleapis.com/v1beta/models/*' => function ($request) {
+                $safety = isset($request['generationConfig']['responseJsonSchema']['properties']['allowed']);
+                $content = $safety ? ['allowed' => true] : ['title' => 'Test', 'summary' => 'Test', 'body_markdown' => 'Test', 'source_urls' => []];
+                return Http::response([
+                    'responseId' => 'test-response', 'modelVersion' => self::MODEL,
+                    'candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => json_encode($content)]]]]],
+                    'usageMetadata' => ['promptTokenCount' => $safety ? 10 : 45, 'candidatesTokenCount' => $safety ? 2 : 12, 'thoughtsTokenCount' => $safety ? 0 : 5],
+                ]);
+            },
         ]);
         $receipt = $this->postJson(self::URL.'/connection-test', ['provider' => 'gemini'])->assertOk()->assertJsonPath('pending', true)->json();
         $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
@@ -71,7 +74,7 @@ final class CareerTrendConnectionTest extends TestCase
         $this->postJson(self::URL.'/connection-test', ['provider' => 'gemini'])->assertJsonPath('request_id', $receipt['request_id']);
         app(AiExecutionService::class)->execute($row->id);
         $this->getJson(self::URL.'/connection-test/'.$receipt['request_id'])->assertOk()->assertJsonPath('connected', true)->assertJsonPath('pending', false);
-        $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'completed', 'output_tokens' => 17]);
+        $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'completed', 'input_tokens' => 65, 'output_tokens' => 21]);
         $this->assertDatabaseCount('ai_editorial_drafts', 0);
         $this->assertDatabaseHas('ai_request_budget_allocations', ['request_id' => $row->id, 'finalized' => true]);
         Http::assertSentCount(3);

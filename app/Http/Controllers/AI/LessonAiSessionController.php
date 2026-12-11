@@ -61,6 +61,7 @@ final class LessonAiSessionController extends Controller
         return response()->json([
             'credits_available' => app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $request->user()->id)['available'],
             'conversation_id' => $conversation, 'messages' => $messages, 'pending' => $pending,
+            'billing_error' => AiFeatureCatalog::usesSharedAssistantAllowance(AiFeatureCatalog::LESSON_ASSISTANT) && (int) $feature->credit_tariff <= 0 ? 'AI_CREDIT_RATE_NOT_CONFIGURED' : null,
             'credits' => (int) $feature->credit_tariff, 'max_chars' => min(2000, (int) $feature->max_input_chars),
         ])->header('Cache-Control', 'private, no-store');
     }

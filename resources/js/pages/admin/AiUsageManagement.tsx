@@ -31,7 +31,7 @@ type MemberDetail = {
 };
 type Props = {
     capabilities: Permission;
-    configuration: { enabled: boolean; hard_limits: AiHardLimits; subscription_grants_enabled: boolean; complimentary_grants_enabled: boolean; purchases_enabled: boolean };
+    configuration: { enabled: boolean; shared_assistant_allowance?: boolean; hard_limits: AiHardLimits; subscription_grants_enabled: boolean; complimentary_grants_enabled: boolean; purchases_enabled: boolean };
     totals: { total_requests: number; input_tokens: number; output_tokens: number; member_credits: number; cost_usd: number | string };
     featureLimits: FeatureLimit[];
     byFeature: FeatureUsage[]; policies: Policy[]; overrides: Override[]; allowances: Allowance[]; audit: Audit[];
@@ -183,7 +183,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
         </>}
         {tab === 'plans' && <>
             <section className="pm-admin-panel pm-ai-admin-section">
-                <div className="pm-ai-admin-section-heading"><h2>Membership AI allocations</h2><p>Set monthly credits for each plan. Reply limits and PMP tokens are separate safeguards, not extra credits.</p></div>
+                <div className="pm-ai-admin-section-heading"><h2>Membership AI allocations</h2><p>Set monthly credits for each plan. In shared assistant mode, paid PMP and Course AI use this wallet; hard safety ceilings, concurrency and explicit member overrides still apply.</p></div>
                 <div className="pm-ai-admin-ceilings">
                     <div><span>Paid monthly grants</span><strong>{'Configured per plan'}</strong></div>
                     <div><span>Complimentary monthly grants</span><strong>{'Configured per plan'}</strong></div>
@@ -198,7 +198,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                     {capabilities.credits ? <AiMonthlyCreditEditor plan={plan} complimentaryDefault={configuration.complimentary_grants_enabled} record={record} upcoming={upcoming} busy={busy !== null}
                         onSave={(code, data) => act(`credits-${code}`, () => api('/admin/ai/allowances', { method: 'POST', data }), `${code.toUpperCase()} monthly allowance saved.`)}/>
                         : <p className="pm-admin-hint">Monthly credit allocation is read-only or not visible with your permissions.</p>}
-                    <div className="pm-ai-admin-section-heading"><h2>Current reply limits</h2><p>Zero disables the corresponding AI feature. Actual usage is also capped by server safeguards.</p></div>
+                    <div className="pm-ai-admin-section-heading"><h2>Current reply limits</h2><p>{configuration.shared_assistant_allowance ? 'Stored policies: positive paid-plan reply and PMP token limits use server safety ceilings instead. Zero disables the corresponding limit; concurrency and explicit member overrides still apply.' : 'Legacy mode: stored reply and PMP token policies apply, subject to server safety ceilings.'}</p></div>
                     <div className="pm-ai-admin-table-wrap pm-ai-admin-plan-summary"><table><thead><tr><th>Feature</th><th>Daily</th><th>Cycle</th><th>At once</th></tr></thead>
                         <tbody>{latestPolicies.filter(item => item.plan === plan).map(({ scope, active }) => <tr key={scope}><td>{scope === 'feature:pmp' ? 'PMP tutor' : 'Course / Ask AI'}</td>
                             <td>{active ? fmt(Math.min(active.max_daily, configuration.hard_limits.daily)) : '—'}</td><td>{active ? fmt(Math.min(active.max_cycle, configuration.hard_limits.cycle)) : '—'}</td><td>{active ? fmt(Math.min(active.max_concurrent, configuration.hard_limits.concurrent)) : '—'}</td></tr>)}</tbody></table></div>

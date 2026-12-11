@@ -9,7 +9,7 @@ final class RoleAwareLogoutResponse implements LogoutResponse
 {
     public function toResponse($request): RedirectResponse
     {
-        return $request->is('admin/logout')
+        return \App\Support\ApplicationPath::matches($request, 'admin/logout')
             ? redirect()->route('admin.login')
             : redirect()->route('home');
     }

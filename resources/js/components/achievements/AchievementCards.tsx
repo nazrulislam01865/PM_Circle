@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Check, LockKeyhole, Sparkle } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -21,7 +22,7 @@ export function badgeProgressText(badge: AchievementBadge) {
 }
 export function BadgeMedal({ badge }: { badge: AchievementBadge }) {
     const art = badge.art ?? badge.metric;
-    if (badge.artworkUrl) return <span className={`pm-ach-medal is-${badge.status}`} aria-hidden="true"><img className="pm-ach-custom-art" src={badge.artworkUrl} alt=""/></span>;
+    if (badge.artworkUrl) return <span className={`pm-ach-medal is-${badge.status}`} aria-hidden="true"><img className="pm-ach-custom-art" src={applicationUrl(badge.artworkUrl)} alt=""/></span>;
     const palette = ['light', 'dark', 'edge'].reduce((style, key) => ({ ...style, [`--medal-${key}`]: `var(--achievement-${art}-${key})` }), {}) as CSSProperties;
     return <span className={`pm-ach-medal tier-${badge.tier} is-${badge.status}`} style={palette} aria-hidden="true">
         <span className="pm-ach-medal-face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"><path d={medalPaths[art] ?? medalPaths.courses}/></svg></span>
@@ -60,11 +61,11 @@ export function LatestBadgeCards({ badges, action, variant = 'panel' }: { badges
                     <strong>{badge.name}</strong>
                     {badge.earnedAt && <time dateTime={badge.earnedAt}>{achievementDate(badge.earnedAt)}</time>}
                 </li>)}</ul> : <p className="pm-ach-empty">No activity badges earned yet.</p>}
-                <Link href={achievementHref} className="pm-button pm-button-outline pm-profile-latest-badges-action">View all achievements <ArrowRight aria-hidden="true"/></Link>
+                <Link href={applicationUrl(achievementHref)} className="pm-button pm-button-outline pm-profile-latest-badges-action">View all achievements <ArrowRight aria-hidden="true"/></Link>
             </div>
         </section>;
     }
-    return <AchievementPanel title="Latest badges" description="The three most recent earned badges on the member profile." action={action ?? <Link href={achievementHref} className="pm-button pm-button-sm pm-button-outline">View achievements</Link>}>
+    return <AchievementPanel title="Latest badges" description="The three most recent earned badges on the member profile." action={action ?? <Link href={applicationUrl(achievementHref)} className="pm-button pm-button-sm pm-button-outline">View achievements</Link>}>
         {badges.length ? <div className="pm-ach-badge-grid">{badges.map(badge => <article className="pm-ach-card pm-ach-profile-card" key={badge.id}><BadgeMedal badge={badge}/><h3>{badge.name}</h3><p className="pm-ach-meta">{badgeProgressText(badge)}</p></article>)}</div> : <p className="pm-ach-empty">No activity badges earned yet.</p>}
     </AchievementPanel>;
 }
@@ -72,7 +73,7 @@ export function LearningPathways({ paths, onRecord }: { paths: AchievementPath[]
     const completed = paths.reduce((sum, path) => sum + path.completedActivities, 0);
     return <AchievementPanel title="Learning pathways" description={`${completed} pathway activities completed.`} action={<button className="pm-button pm-button-sm pm-button-outline" type="button" onClick={onRecord}>View record</button>}>
         {paths.length ? <div className="pm-ach-path-grid">{paths.map((path, index) => <article className="pm-ach-path" key={path.id}>
-            <span className="pm-ach-meta">Pathway {index + 1}</span><h3>{path.slug ? <Link href={`/learning/${encodeURIComponent(path.slug)}`}>{path.title}</Link> : path.title}</h3>
+            <span className="pm-ach-meta">Pathway {index + 1}</span><h3>{path.slug ? <Link href={applicationUrl(`/learning/${encodeURIComponent(path.slug)}`)}>{path.title}</Link> : path.title}</h3>
             <p className="pm-ach-progress-copy">{path.completedActivities} / {path.totalActivities} activities</p>
             <AchievementProgress value={path.completedActivities} max={path.totalActivities} label={path.title}/>
         </article>)}</div> : <p className="pm-ach-empty">No published learning pathways yet.</p>}

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import aiPublicImageRatios from '@/data/ai-public-image-ratios.json';
 import { imageUploadGuidance, type ImageUploadKind } from '@/components/pm/imageUploadGuidance';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2, UploadCloud } from 'lucide-react';
@@ -126,7 +127,7 @@ export function HomepageImageUploader({ value, onChange, imageKind, imageSlot, v
             const body = new FormData(); body.append('image', file);
             if (imageSlot) body.append('image_slot', imageSlot);
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch('/admin/homepage/images', {
+            const response = await fetch(applicationUrl('/admin/homepage/images'), {
                 method: 'POST', body, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
             });
             if (!response.ok) {
@@ -147,7 +148,7 @@ export function HomepageImageUploader({ value, onChange, imageKind, imageSlot, v
         finally { setBusy(false); onBusyChange?.(false); event.target.value = ''; }
     }
     return <div className={`pm-admin-upload ${variant === 'icon' ? 'pm-admin-upload-icon' : ''}${format ? ' pm-admin-upload-fixed-ratio' : ''}`}>
-        {(value || fallbackImage) ? <img src={source} alt={value ? 'Uploaded image preview' : 'Default image preview'} style={format ? { aspectRatio: `${format.ratioWidth} / ${format.ratioHeight}` } : undefined} onLoad={format ? event => setLoaded({ source, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight }) : undefined}/>
+        {(value || fallbackImage) ? <img src={applicationUrl(source)} alt={value ? 'Uploaded image preview' : 'Default image preview'} style={format ? { aspectRatio: `${format.ratioWidth} / ${format.ratioHeight}` } : undefined} onLoad={format ? event => setLoaded({ source, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight }) : undefined}/>
             : fallbackPreview && <span className="pm-admin-default-icon-preview" aria-label="Current default icon">{fallbackPreview}</span>}
         <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy}
             onClick={() => inputRef.current?.click()}>

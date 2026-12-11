@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useState } from 'react';
 import { interviewApi, type InterviewAnswer } from './types';
 
@@ -23,7 +24,7 @@ export function useInterviewEvaluation(url: string, answer: InterviewAnswer | un
         const abort = new AbortController();
         const poll = async () => {
             try {
-                const response = await fetch(url, {headers: {Accept: 'application/json'}, credentials: 'same-origin', cache: 'no-store', signal: abort.signal});
+                const response = await fetch(applicationUrl(url), {headers: {Accept: 'application/json'}, credentials: 'same-origin', cache: 'no-store', signal: abort.signal});
                 if (!response.ok) throw new Error('Status unavailable');
                 const data: {answer: InterviewAnswer | null} = await response.json();
                 if (!active) return;

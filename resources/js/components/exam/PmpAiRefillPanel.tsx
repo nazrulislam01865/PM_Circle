@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { ArrowRight, Info, ShoppingCart } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
@@ -30,7 +31,7 @@ export function PmpAiRefillPanel({ eligible }: { eligible: boolean }) {
 
     useEffect(() => {
         const controller = new AbortController();
-        fetch('/billing/ai-packages', {
+        fetch(applicationUrl('/billing/ai-packages'), {
             credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         }).then(async response => {
@@ -60,7 +61,7 @@ export function PmpAiRefillPanel({ eligible }: { eligible: boolean }) {
             const key = checkoutKeys.current.get(intent) ?? crypto.randomUUID();
             checkoutKeys.current.set(intent, key);
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch('/billing/ai-checkout', {
+            const response = await fetch(applicationUrl('/billing/ai-checkout'), {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
                 body: JSON.stringify({ package_id: pack.id, client_request_key: key, provider }),

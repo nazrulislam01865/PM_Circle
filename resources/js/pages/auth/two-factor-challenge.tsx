@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { useMemo, useState } from 'react';
@@ -55,7 +56,7 @@ export default function TwoFactorChallenge() {
 
             <div className="space-y-6">
                 <Form
-                    {...store.form()}
+                    {...applicationUrl(store.form())}
                     className="space-y-4"
                     resetOnError
                     resetOnSuccess={!showRecoveryInput}

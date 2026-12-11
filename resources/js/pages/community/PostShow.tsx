@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CommentSortMenu } from '@/components/community/CommentSortMenu';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -34,24 +35,24 @@ export default function PostShow({ post, comments, viewerReaction, viewerSaved, 
     const [joinAction, setJoinAction] = useState<string | null>(null);
     const commentsShown = [...newComments, ...comments.data.filter(item => !newComments.some(local => local.id === item.id))];
     return <PublicLayout active="/community" joinLabel="Join the Circle" banner={{title: post.title || 'Community discussion', parents: [{label: 'Community', href: '/community'}], currentLabel: 'Member post'}}><Head title={post.title || 'Community discussion'}/>
-        <div className="pm-container pm-page pm-member-post-page"><LegacyPageHeading><div className="pm-crumbs">Community &nbsp;/&nbsp; Member post</div></LegacyPageHeading><Link className="pm-back" href="/community">← &nbsp;Back to community</Link>
+        <div className="pm-container pm-page pm-member-post-page"><LegacyPageHeading><div className="pm-crumbs">Community &nbsp;/&nbsp; Member post</div></LegacyPageHeading><Link className="pm-back" href={applicationUrl("/community")}>← &nbsp;Back to community</Link>
             <div className="pm-two-column"><div className="pm-post-discussion">
                 <PostCard post={{ ...post, comments_count: commentCount, viewer_reaction: viewerReaction as PostPreview['viewer_reaction'], viewer_saved: viewerSaved }}
                     mode="detail" isGuest={!canInteract} onJoin={setJoinAction}
-                    onRemoved={() => router.visit('/community')}
-                    onUpdated={updated => updated.status && updated.status !== 'published' ? router.visit('/community?tab=private') : router.reload({ only: ['post'] })}/>
+                    onRemoved={() => router.visit(applicationUrl('/community'))}
+                    onUpdated={updated => updated.status && updated.status !== 'published' ? router.visit(applicationUrl('/community?tab=private')) : router.reload({ only: ['post'] })}/>
                 <section className="pm-post-comments-panel" id="post-comments"><CommentThreadHeading count={commentCount}/>
                     <CommentComposer postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
                         canInteract={canInteract} onJoin={setJoinAction} onCreated={addComment}/>
-                    {!canInteract && <div className="pm-post-composer-footer"><span><LockKeyhole size={14}/>Log in or join to comment and reply.</span><div><Link href="/login" className="pm-button pm-button-outline pm-button-sm">Log in</Link><Link href="/register" className="pm-button pm-button-sm">Join free</Link></div></div>}
-                    <CommentSortMenu value={commentSort} onChange={sort => router.get(`/posts/${post.id}`, { sort }, { preserveScroll: true })}/>
+                    {!canInteract && <div className="pm-post-composer-footer"><span><LockKeyhole size={14}/>Log in or join to comment and reply.</span><div><Link href={applicationUrl("/login")} className="pm-button pm-button-outline pm-button-sm">Log in</Link><Link href={applicationUrl("/register")} className="pm-button pm-button-sm">Join free</Link></div></div>}
+                    <CommentSortMenu value={commentSort} onChange={sort => router.get(applicationUrl(`/posts/${post.id}`), { sort }, { preserveScroll: true })}/>
                     {commentsShown.map(comment => <CommunityComment key={comment.id} comment={comment} postId={post.id} postAuthor={post.author.name} canInteract={canInteract} likedIds={viewerLikedCommentIds} viewerReactions={viewerCommentReactions} demo={showDemoContent} viewer={viewer} onCommentAdded={count => setCommentCount(previous => count ?? previous + 1)}/>) }
                     {!commentsShown.length && <p className="pm-empty">No comments yet. Start the conversation.</p>}
-                    {comments.refresh_relevant && <div className="pm-pager"><Link href={`/posts/${post.id}?sort=relevant`}>Refresh relevant comments</Link></div>}
-                    {comments.next_page_url && <div className="pm-pager"><Link href={comments.next_page_url}>Load more comments⌄</Link></div>}
+                    {comments.refresh_relevant && <div className="pm-pager"><Link href={applicationUrl(`/posts/${post.id}?sort=relevant`)}>Refresh relevant comments</Link></div>}
+                    {comments.next_page_url && <div className="pm-pager"><Link href={applicationUrl(comments.next_page_url)}>Load more comments⌄</Link></div>}
                 </section>
             </div><PostSidebar unavailable={postAuthorUnavailable(post)} name={post.author.name} authorHref={postAuthorHref(post)} avatar={post.author.profile?.avatar_path} role={post.author.profile?.role} demo={showDemoContent} loggedIn={canInteract} relatedPosts={relatedPosts}/></div>
-            <div className="pm-post-bottom-banner"><Users size={42}/><div><strong>Your experience could help another project manager.</strong><p>Join PMwaypoint to share your ideas, ask questions and learn from a global community.</p></div><Link className="pm-button" href={canInteract ? '/community' : '/register'}>{canInteract ? 'Back to community' : 'Join the Circle — it’s free'} →</Link></div>
+            <div className="pm-post-bottom-banner"><Users size={42}/><div><strong>Your experience could help another project manager.</strong><p>Join PMwaypoint to share your ideas, ask questions and learn from a global community.</p></div><Link className="pm-button" href={applicationUrl(canInteract ? '/community' : '/register')}>{canInteract ? 'Back to community' : 'Join the Circle — it’s free'} →</Link></div>
         </div>
         <JoinCommunityDialog action={joinAction} onClose={() => setJoinAction(null)} hasAccount={Boolean(auth?.user)} />
     </PublicLayout>;

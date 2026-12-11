@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router } from '@inertiajs/react';
 import { CalendarDays, CheckCircle2, ListFilter, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -62,7 +63,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
         setBusy('filter');
         setError(null);
         setNotice(null);
-        router.get('/activity-log', next, {
+        router.get(applicationUrl('/activity-log'), next, {
             only: ['activity', 'filters'], replace: true, preserveScroll: true, preserveState: true,
             onSuccess: (page) => {
                 if (requestId.current !== token) return;
@@ -82,7 +83,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
         setError(null);
         const query = new URLSearchParams({ ...currentFilters, cursor });
         try {
-            const response = await fetch(`/activity-log/entries?${query}`, {
+            const response = await fetch(applicationUrl(`/activity-log/entries?${query}`), {
                 credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!response.ok) throw new Error('Unable to load additional activity.');
@@ -114,7 +115,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
         setNotice(null);
         try {
             clearRequest.current ??= requestKey();
-            const response = await fetch('/activity-log/history', {
+            const response = await fetch(applicationUrl('/activity-log/history'), {
                 method: 'DELETE', credentials: 'same-origin', headers: {
                     Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest',
                     'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
@@ -137,7 +138,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
             setNotice(result.message);
             const defaults: ActivityFilters = { type: 'all', range: 'all', sort: 'newest' };
             // Replace cached Inertia props as well as local state, so Back cannot restore cleared rows.
-            router.replace({ url: '/activity-log', props: previous => ({ ...previous, activity: result.activity, filters: defaults }), preserveScroll: true, preserveState: true });
+            router.replace({ url: applicationUrl('/activity-log'), props: previous => ({ ...previous, activity: result.activity, filters: defaults }), preserveScroll: true, preserveState: true });
             setCurrentFilters(defaults);
         } catch (cause) {
             setClearError(cause instanceof Error ? cause.message : 'Could not clear history. Please try again.');
@@ -151,7 +152,7 @@ export default function ActivityLog({ activity, filters }: { activity: ActivityP
         <div className="pm-container pm-page pm-activity-page">
             <div className="pm-activity-heading">
                 <div>
-                    <nav aria-label="Breadcrumb" className="pm-activity-breadcrumb"><Link href="/settings/profile">Profile</Link><span aria-hidden="true">/</span><span aria-current="page">Activity Log</span></nav>
+                    <nav aria-label="Breadcrumb" className="pm-activity-breadcrumb"><Link href={applicationUrl("/settings/profile")}>Profile</Link><span aria-hidden="true">/</span><span aria-current="page">Activity Log</span></nav>
                     <h1>Activity Log</h1>
                     <p>Review your activity across PMwaypoint.</p>
                 </div>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { SignupButton, SignupField, SignupInput } from '@/components/onboarding/SignupControls';
@@ -27,14 +28,14 @@ export default function RegisterStep1({ signupVerificationMode = 'email', mobile
     }
     async function submit(event: FormEvent) {
         event.preventDefault(); if (busy || form.processing) return;
-        if (!codeRequired || verified) { form.post('/join/email'); return; }
+        if (!codeRequired || verified) { form.post(applicationUrl('/join/email')); return; }
         if (!codeSent) { await sendCode(); return; }
         if (!/^\d{6}$/.test(code)) { setError('Enter the six-digit verification code.'); return; }
         setBusy(true); setError('');
         try {
             const result = await verificationRequest('/api/auth/verify-code', { email: form.data.email.trim(), code });
             if (!result.verified) throw new Error('Unable to verify your email.');
-            setVerified(true); form.post('/join/email');
+            setVerified(true); form.post(applicationUrl('/join/email'));
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'Invalid verification code.'); }
         finally { setBusy(false); }
     }
@@ -46,7 +47,7 @@ export default function RegisterStep1({ signupVerificationMode = 'email', mobile
             </SignupField>}
             {codeSent && form.errors.email && <p role="alert" className="signup-error">{form.errors.email}</p>}
             <SignupButton type="submit" forward disabled={busy || form.processing || (codeSent && !verified && (code.length !== 6 || !clock.minutes))} className="signup-button--full">{busy || form.processing ? 'Continuing...' : !codeRequired || verified ? 'Continue' : codeSent ? 'Verify and continue' : 'Send verification code'}</SignupButton>
-            <p className="signup-footline">Already have an account? <Link className="signup-link" href="/login">Log in</Link></p>
+            <p className="signup-footline">Already have an account? <Link className="signup-link" href={applicationUrl("/login")}>Log in</Link></p>
         </form>
     </OnboardingLayout>;
 }

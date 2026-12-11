@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { aiFailureMessage, aiStatusMessage } from '@/lib/ai-failure-message';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Head, Link, router } from '@inertiajs/react';
@@ -51,7 +52,7 @@ const localDateTime = (offsetMinutes = 5) => {
 
 async function api<T>(path: string, options: { method?: string; data?: unknown } = {}): Promise<T> {
     const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(path, {
+    const response = await fetch(applicationUrl(path), {
         method: options.method ?? 'GET', credentials: 'same-origin',
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest',
             'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
@@ -215,7 +216,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             </details>}
             {capabilities.quotas && <AiFeatureLimitEditor rows={featureLimits} busy={busy !== null} onSave={(code, data) => act(`feature-limits-${code}`, () => api(`/admin/ai/usage-management/feature-limits/${code}`, { method: 'PUT', data }), 'AI usage limits saved.')}/>}
             <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Related AI controls</h2><p>Manage refill packages and global provider spending limits.</p></div>
-                <div className="pm-ai-admin-related"><Link className="pm-admin-button" href="/admin/ai/refill-packages">Refill packages</Link><Link className="pm-admin-button" href="/admin/ai/workspace/budget">Provider budgets</Link></div>
+                <div className="pm-ai-admin-related"><Link className="pm-admin-button" href={applicationUrl("/admin/ai/refill-packages")}>Refill packages</Link><Link className="pm-admin-button" href={applicationUrl("/admin/ai/workspace/budget")}>Provider budgets</Link></div>
             </section>
         </>}
         {tab === 'members' && <>

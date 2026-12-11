@@ -7,7 +7,7 @@ use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 use Throwable;
 
 /** Tests the supplied secret, never an active or fallback key substituted by the runtime. */
@@ -137,12 +137,12 @@ final class AiCredentialDiagnostic
 
     private function client(): \Illuminate\Http\Client\PendingRequest
     {
-        return Http::acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(25);
+        return AiHttp::client()->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(25);
     }
 
     private function httpCode(\Illuminate\Http\Client\Response $response): string
     {
-        $error = $response->json('error.code');
+        $error = $response->json('error.code') ?? $response->json('error.type');
         if (! is_string($error)) $error = collect($response->json('error.details', []))->pluck('reason')->first(fn ($item) => is_string($item));
         return ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null);
     }
@@ -174,7 +174,7 @@ final class AiCredentialDiagnostic
         $body = ['model' => $model, 'input' => $text, 'max_output_tokens' => self::OUTPUT_LIMIT, 'store' => false];
         if (str_starts_with($model, 'gpt-5-nano')) $body['reasoning'] = ['effort' => 'minimal'];
         elseif (preg_match('/^gpt-[56](?:\.|-|$)/', $model)) $body['reasoning'] = ['effort' => 'low'];
-        return $client->withToken($secret)->post('https://api.openai.com/v1/responses', $body);
+        return $client->withToken($secret)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $body);
     }
 
     private function result(string $provider, array $data): array

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { MemberSettingsHeading, MemberSettingsPage } from '@/components/dashboard/MemberSettingsPage';
 import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
@@ -33,7 +34,7 @@ export default function Security(props: Props) {
                 />
 
                 <Form
-                    {...SecurityController.update.form()}
+                    {...applicationUrl(SecurityController.update.form())}
                     options={{
                         preserveScroll: true,
                     }}

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -73,8 +74,8 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
                 ]} onChange={value => {if(value !== mixed && (value === defaultKey || credentials.some(option => option.value === value))) setGroup(group,{credential:value === defaultKey ? null : Number(value)});}}/>
             </div>
             {(!sameModel || !sameCredential) && <p className="pm-admin-hint">Different settings are already saved for these features. Selecting a model or connection here applies that selection to both. Otherwise, existing assignments are kept.</p>}
-            {noActiveKey && <p className="pm-admin-hint">No active service key is configured. <Link href="/admin/ai/workspace/keys">Add and test a key</Link> before using this feature.</p>}
-            {(modelUnavailable || credentialUnavailable || !modelOptions.length) && <p className="pm-admin-hint">An existing selection is unavailable or has no approved price. Choose an approved model and tested key before enabling or changing this connection. <Link href="/admin/ai/workspace/models">Models &amp; prices</Link></p>}
+            {noActiveKey && <p className="pm-admin-hint">No active service key is configured. <Link href={applicationUrl("/admin/ai/workspace/keys")}>Add and test a key</Link> before using this feature.</p>}
+            {(modelUnavailable || credentialUnavailable || !modelOptions.length) && <p className="pm-admin-hint">An existing selection is unavailable or has no approved price. Choose an approved model and tested key before enabling or changing this connection. <Link href={applicationUrl("/admin/ai/workspace/models")}>Models &amp; prices</Link></p>}
         </>;
     }
     function submit(event: FormEvent) { event.preventDefault(); if (!busy && dirty && !invalidChanged) onSave(changes); }
@@ -91,12 +92,12 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
             <Panel title="Resume extraction" description="Configure the connection used for AI-powered résumé imports.">
                 <label className="pm-admin-check-row pm-ai-assistant-operation"><span>Enable AI extraction</span><input type="checkbox" checked={draft[extraction.code].enabled} disabled={busy} onChange={event=>setGroup([extraction],{enabled:event.target.checked})}/></label>
                 {connection([extraction],'assistant-extraction')}
-                <div className="pm-admin-field-grid"><label className="pm-admin-field"><span>Maximum output tokens</span><input type="number" min={2000} max={10000} required disabled={busy} value={draft[extraction.code].outputLimit} onChange={event=>setGroup([extraction],{outputLimit:event.target.value})}/></label><div className="pm-admin-field"><span>Shared AI credits</span><strong>{extraction.credit_tariff ?? 'Not configured'} credits / 1,000 tokens</strong><Link href="/admin/ai/usage-management#feature-limits">Manage AI credits</Link></div></div>
-                <div className="pm-ai-assistant-actions"><ReviewConnectionTest key={`${extraction.code}-${extraction.model}-${extraction.primary_credential_id}-${extraction.output_token_limit}`} code={extraction.code} enabled={gatewayEnabled !== false && extraction.enabled && !busy && !dirty} label="Test saved connection" compact/><div className="pm-admin-editor-actions">{!dirty&&extractionKeyAction}<Link className="pm-admin-button" href="/admin/ai/workspace/keys?slot=resume_extract_api_key">Manage API keys</Link><Link className="pm-admin-button" href="/admin/ai/workspace/models">Models &amp; prices</Link></div></div>
+                <div className="pm-admin-field-grid"><label className="pm-admin-field"><span>Maximum output tokens</span><input type="number" min={2000} max={10000} required disabled={busy} value={draft[extraction.code].outputLimit} onChange={event=>setGroup([extraction],{outputLimit:event.target.value})}/></label><div className="pm-admin-field"><span>Shared AI credits</span><strong>{extraction.credit_tariff ?? 'Not configured'} credits / 1,000 tokens</strong><Link href={applicationUrl("/admin/ai/usage-management#feature-limits")}>Manage AI credits</Link></div></div>
+                <div className="pm-ai-assistant-actions"><ReviewConnectionTest key={`${extraction.code}-${extraction.model}-${extraction.primary_credential_id}-${extraction.output_token_limit}`} code={extraction.code} enabled={gatewayEnabled !== false && extraction.enabled && !busy && !dirty} label="Test saved connection" compact/><div className="pm-admin-editor-actions">{!dirty&&extractionKeyAction}<Link className="pm-admin-button" href={applicationUrl("/admin/ai/workspace/keys?slot=resume_extract_api_key")}>Manage API keys</Link><Link className="pm-admin-button" href={applicationUrl("/admin/ai/workspace/models")}>Models &amp; prices</Link></div></div>
                 {dirty && <p className="pm-admin-hint">Save changes before testing the connection.</p>}
             </Panel>
             {invalidChanged && <p role="alert" className="pm-admin-error">Choose an approved model and tested API key before saving.</p>}
-            <div className="pm-ai-assistant-actions"><Link href="/admin/ai/workspace/features">Feature instructions &amp; routing</Link><div className="pm-admin-editor-actions"><Button disabled={busy || !dirty} onClick={()=>setDraft(initialDraft(operations))}>Cancel</Button><Button primary type="submit" disabled={busy || !dirty || invalidChanged}>{busy?'Saving…':'Save settings'}</Button></div></div>
+            <div className="pm-ai-assistant-actions"><Link href={applicationUrl("/admin/ai/workspace/features")}>Feature instructions &amp; routing</Link><div className="pm-admin-editor-actions"><Button disabled={busy || !dirty} onClick={()=>setDraft(initialDraft(operations))}>Cancel</Button><Button primary type="submit" disabled={busy || !dirty || invalidChanged}>{busy?'Saving…':'Save settings'}</Button></div></div>
         </form>
     </>;
     return <>
@@ -108,7 +109,7 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
                 {operations.map(op => <label className="pm-admin-check-row pm-ai-assistant-operation" key={op.code}><span><strong>{labels[op.code]?.title ?? op.code}</strong><small className="pm-ai-admin-muted">{labels[op.code]?.description}</small></span><input type="checkbox" checked={draft[op.code]?.enabled ?? false} disabled={busy} onChange={event => setGroup([op],{enabled:event.target.checked})}/></label>)}
 
                 {invalidChanged && <p role="alert" className="pm-admin-error">Choose an approved model and compatible tested connection for the changed features before saving. To turn a feature off, leave its connection unchanged.</p>}
-                <div className="pm-ai-assistant-actions"><Link href="/admin/ai/workspace/keys">Manage API keys</Link><div className="pm-admin-editor-actions"><Button disabled={busy || !dirty} onClick={() => setDraft(initialDraft(operations))}>Cancel</Button><Button primary type="submit" disabled={busy || !dirty || invalidChanged}>{busy ? 'Saving…' : 'Save changes'}</Button></div></div>
+                <div className="pm-ai-assistant-actions"><Link href={applicationUrl("/admin/ai/workspace/keys")}>Manage API keys</Link><div className="pm-admin-editor-actions"><Button disabled={busy || !dirty} onClick={() => setDraft(initialDraft(operations))}>Cancel</Button><Button primary type="submit" disabled={busy || !dirty || invalidChanged}>{busy ? 'Saving…' : 'Save changes'}</Button></div></div>
             </Panel>
         </form>
         <details className="pm-admin-panel pm-ai-management-details"><summary>Test saved connection</summary><div className="pm-ai-management-detail-body">
@@ -119,7 +120,7 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
         <details className="pm-admin-panel pm-ai-management-details"><summary>Advanced settings</summary><div className="pm-ai-management-detail-body">
             <p className="pm-admin-hint">Optional individual model and connection overrides, backup routing, usage limits and instructions. Save or cancel basic changes before editing advanced settings.</p>
             {operations.filter(op => op.code !== 'resume_extract').map(op => <div className="pm-ai-workspace-between pm-ai-assistant-advanced-row" key={op.code}><span><strong>{labels[op.code]?.title ?? op.code}</strong><small className="pm-ai-admin-muted">{op.model ?? 'No model configured'} · {keyName(op) ?? 'No connection configured'}</small></span><Button disabled={busy || dirty} onClick={() => onAdvanced(op.code)}>Configure</Button></div>)}
-            <Link href="/admin/ai/usage-management">Manage membership AI usage and credits</Link>
+            <Link href={applicationUrl("/admin/ai/usage-management")}>Manage membership AI usage and credits</Link>
             <fieldset disabled={busy || dirty} className="pm-ai-assistant-prompts">{advancedChildren}</fieldset>
         </div></details>
     </>;

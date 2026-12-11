@@ -1,4 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
+import { Head, Link } from '@inertiajs/react';
 import { LayoutGrid, Award, BookOpen, UserRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -38,7 +40,7 @@ function RecordPanel({ records, limit }: { records: AchievementRecord[]; limit: 
     const rows = records.filter(record => filter === 'all' || record.type === filter).slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     return <AchievementPanel title="Recorded activity" action={<label className="pm-ach-field pm-ach-record-filter">Activity type<select className="pm-select" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All activity</option>{types.map(type => <option key={type}>{type}</option>)}</select></label>}>
         {rows.length ? rows.map(record => <article className="pm-ach-record pm-ach-between" key={record.id}><div><h3>{record.name}</h3><p className="pm-ach-meta">{record.type} · {record.detail}</p></div><time className="pm-ach-meta" dateTime={record.date}>{achievementDate(record.date)}</time></article>) : <p className="pm-ach-empty">No recorded activity yet.</p>}
-        {records.length >= limit && <p className="pm-ach-meta pm-ach-record-note">Showing up to {limit} recent records per activity source. <Link href="/activity-log">View activity log</Link></p>}
+        {records.length >= limit && <p className="pm-ach-meta pm-ach-record-note">Showing up to {limit} recent records per activity source. <Link href={applicationUrl("/activity-log")}>View activity log</Link></p>}
     </AchievementPanel>;
 }
 export default function Achievements({ snapshot, member }: { snapshot: AchievementSnapshot; member: AchievementMember }) {
@@ -60,10 +62,10 @@ export default function Achievements({ snapshot, member }: { snapshot: Achieveme
     const metrics = [[earned, 'Badges earned'], [data.badges.length - earned, 'Badges to unlock'], [Number((data.metrics.minutes / 60).toFixed(1)), 'Learning hours'], [data.metrics.certificates, 'Course certificates']] as const;
     const showDetails = (badge: AchievementBadge) => setModal(badge);
     return <PublicLayout guideLayout><Head title={title}/><div className="pm-achievements-page pm-ach-workspace">
-        <header className="pm-ach-heading"><nav className="pm-ach-crumb" aria-label="Breadcrumb"><Link href="/dashboard">Home</Link><span>/</span><span>Profile &amp; career</span><span>/</span><span aria-current="page">{profile ? 'My profile' : 'Achievements'}</span></nav><h1>{title}</h1><p>{profile ? 'Member profile preview' : 'Track learning progress and see what unlocks your next badge.'}</p></header>
+        <header className="pm-ach-heading"><nav className="pm-ach-crumb" aria-label="Breadcrumb"><Link href={applicationUrl("/dashboard")}>Home</Link><span>/</span><span>Profile &amp; career</span><span>/</span><span aria-current="page">{profile ? 'My profile' : 'Achievements'}</span></nav><h1>{title}</h1><p>{profile ? 'Member profile preview' : 'Track learning progress and see what unlocks your next badge.'}</p></header>
         <nav ref={tabsRef} className="pm-ach-tabs pm-workspace-tabs" aria-label="Achievement views">{views.map(([key, label]) => { const Icon = viewIcons[key]; return <button type="button" key={key} aria-current={view === key ? 'page' : undefined} className={`pm-workspace-tab${view === key ? ' is-active' : ''}`} onClick={() => navigate(key)}><Icon aria-hidden="true"/><span>{label}</span></button>; })}</nav>
         {view === 'overview' && <><div className="pm-ach-metrics">{metrics.map(([value, label]) => <div className="pm-ach-metric" key={label}><strong>{value}</strong><span className="pm-ach-meta">{label}</span></div>)}</div>
-            <AchievementPanel title="Course certificates" action={<Link className={outline} href="/dashboard/learning/certificates">View all certificates</Link>}>{data.certificates.length ? <div className="pm-ach-badge-grid">{data.certificates.map(certificate => <CertificateCard key={certificate.reference} certificate={certificate} root="/dashboard/learning"/>)}</div> : <p className="pm-ach-empty">No course certificates earned yet.</p>}</AchievementPanel>
+            <AchievementPanel title="Course certificates" action={<Link className={outline} href={applicationUrl("/dashboard/learning/certificates")}>View all certificates</Link>}>{data.certificates.length ? <div className="pm-ach-badge-grid">{data.certificates.map(certificate => <CertificateCard key={certificate.reference} certificate={certificate} root="/dashboard/learning"/>)}</div> : <p className="pm-ach-empty">No course certificates earned yet.</p>}</AchievementPanel>
             <LearningPathways paths={data.paths} onRecord={() => navigate('record')}/>
             <AchievementPanel title="Latest badges" action={<button className={outline} type="button" onClick={() => navigate('profile')}>Profile preview</button>}><BadgeGrid badges={data.latest} onDetails={showDetails} empty="No activity badges earned yet."/></AchievementPanel>
             <AchievementPanel title="Closest to unlocking" action={<button className={outline} type="button" onClick={() => navigate('collection')}>All badges</button>}><BadgeGrid badges={nearest} onDetails={showDetails} empty="No partially completed badges."/></AchievementPanel></>}

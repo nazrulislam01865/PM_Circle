@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import {
     ArrowRight, Bookmark, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronRight,
@@ -76,7 +77,7 @@ function PrimaryAction({ children, onClick, disabled = false }: {
     return <button className="pm-pmp-primary" type="button" onClick={onClick} disabled={disabled}>{children}</button>;
 }
 function SecondaryLink({ href, children }: { href: string; children: ReactNode }) {
-    return <Link className="pm-pmp-secondary" href={href}>{children}</Link>;
+    return <Link className="pm-pmp-secondary" href={applicationUrl(href)}>{children}</Link>;
 }
 function PercentBar({ percent }: { percent: number }) {
     return <div className="pm-pmp-progress" role="progressbar" aria-label="Progress"
@@ -160,7 +161,7 @@ export function PmpOverview({ attempts, planCode, planDetails, targetExamDate, a
         setDateSaving(true);
         try {
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch('/exams/pmp/target-date', {
+            const response = await fetch(applicationUrl('/exams/pmp/target-date'), {
                 method: 'PUT', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
@@ -235,7 +236,7 @@ export function PmpOverview({ attempts, planCode, planDetails, targetExamDate, a
             </form>}
             {dateError && <p className="pm-pmp-action-error" role="alert">{dateError}</p>}
             <div className="pm-pmp-study-actions">
-                {latest ? <Link href={`${examReview(latest.id)}?filter=missed`}><Target size={19}/>Review missed questions<ChevronRight size={18}/></Link>
+                {latest ? <Link href={applicationUrl(`${examReview(latest.id)}?filter=missed`)}><Target size={19}/>Review missed questions<ChevronRight size={18}/></Link>
                     : <span><Target size={19}/>Complete your first mock to review missed questions<ChevronRight size={18}/></span>}
                 {weakest ? <button type="button" onClick={() => onFocus(weakest.topic)} disabled={starting}>
                     <Layers3 size={19}/>Practice {focusedQuestionCount} questions in {weakest.topic}<ChevronRight size={18}/></button>
@@ -365,7 +366,7 @@ export function PmpHistory({ attempts, initialNextCursor, onStart, starting, can
         setLoadingOlder(true);
         setHistoryError('');
         try {
-            const response = await fetch(`/exams/pmp/history?before=${nextCursor}`, {
+            const response = await fetch(applicationUrl(`/exams/pmp/history?before=${nextCursor}`), {
                 method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' },
             });
             if (!response.ok) throw new Error('Could not load older exams. Please try again.');
@@ -409,7 +410,7 @@ export function PmpHistory({ attempts, initialNextCursor, onStart, starting, can
                 <td role="cell" data-label="Time allowed">{readableDuration(duration)}</td><td role="cell" data-label="Time used">{readableDuration(elapsed)}</td><td role="cell" data-label="Time left">{readableDuration(Math.max(0, duration - elapsed))}</td>
                 <td role="cell" data-label="Score"><strong>{attempt.status === 'completed' ? `${valuePercent(attempt)}%` : '—'}</strong></td>
                 <td role="cell" data-label="Status"><span className={`pm-pmp-status ${expired ? 'is-expired' : active ? 'is-progress' : 'is-completed'}`}>{expired ? 'Expired' : active ? 'In progress' : 'Completed'}</span></td>
-                <td role="cell" data-label="Action"><Link className="pm-pmp-primary pm-pmp-history-action" href={active ? `/exams/pmp/attempts/${attempt.id}` : expired ? examResult(attempt.id) : examReview(attempt.id)}>
+                <td role="cell" data-label="Action"><Link className="pm-pmp-primary pm-pmp-history-action" href={applicationUrl(active ? `/exams/pmp/attempts/${attempt.id}` : expired ? examResult(attempt.id) : examReview(attempt.id))}>
                     {active ? 'Resume' : expired ? 'View result' : 'Review'}</Link></td>
             </tr>{expanded === attempt.id && <tr role="row" className="pm-pmp-details-row"><td role="cell" colSpan={10}>
                 <div className="pm-pmp-history-details" aria-label="Expanded attempt summary">

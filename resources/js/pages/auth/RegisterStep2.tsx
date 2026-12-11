@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { SignupPassword } from '@/components/onboarding/SignupControls';
 import { SignupPasswordRequirements, meetsPasswordRequirements } from '@/components/onboarding/SignupPasswordRequirements';
@@ -51,7 +52,7 @@ export default function RegisterStep2({ name = '', isGuest = false, emailVerifie
         if (isGuest && !form.data.legal_acceptance) errors.legal_acceptance = 'Accept the Terms and Privacy Policy to continue.';
         if (Object.keys(errors).length) { form.setError(errors); return; }
         form.transform((data) => ({ ...data, name: `${data.first_name.trim()} ${data.last_name.trim()}` }));
-        form.post('/join/step/2');
+        form.post(applicationUrl('/join/step/2'));
     };
     return (
         <OnboardingLayout title="Create your account" subtitle="Complete your profile and set a secure password. You can add optional details later." step={3} mobileRequired={mobileRequired} verified={emailVerified ? (mobileRequired ? "Email and mobile number verified" : "Email verified") : undefined}>
@@ -87,13 +88,13 @@ export default function RegisterStep2({ name = '', isGuest = false, emailVerifie
                 {isGuest && <div className="signup-legal">
                     <label className="signup-legal-label">
                         <input type="checkbox" checked={form.data.legal_acceptance} onChange={event => { form.setData('legal_acceptance', event.target.checked); form.clearErrors('legal_acceptance'); }} required aria-invalid={!!form.errors.legal_acceptance} aria-describedby={form.errors.legal_acceptance ? 'signup-legal-error' : undefined}/>
-                        <span>I agree to the <a href={termsHref} target="_blank" rel="noopener noreferrer">Terms</a> and <a href={privacyHref} target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>
+                        <span>I agree to the <a href={applicationUrl(termsHref)} target="_blank" rel="noopener noreferrer">Terms</a> and <a href={applicationUrl(privacyHref)} target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>
                     </label>
                     {form.errors.legal_acceptance && <p id="signup-legal-error" role="alert" className="signup-error">{form.errors.legal_acceptance}</p>}
                 </div>}
                 {Object.entries(form.errors).filter(([key]) => !['first_name', 'last_name', 'name', 'gender', 'date_of_birth', 'password', 'password_confirmation', 'legal_acceptance'].includes(key)).map(([key, message]) => <p key={key} className="signup-error" role="alert">{message}</p>)}
                 <div className="signup-step-actions">
-                    {isGuest && <Link href={mobileRequired ? "/join/mobile?change=1" : "/register"} className="signup-button signup-button--outline">← Back</Link>}
+                    {isGuest && <Link href={applicationUrl(mobileRequired ? "/join/mobile?change=1" : "/register")} className="signup-button signup-button--outline">← Back</Link>}
                     <SignupButton type="submit" forward className="signup-button--full" disabled={form.processing}>{form.processing ? 'Saving...' : isGuest ? 'Create account & continue' : 'Save profile & continue'}</SignupButton>
 
                 </div>

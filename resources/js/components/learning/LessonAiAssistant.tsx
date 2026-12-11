@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AiChatMessage, AiChatTranscript } from '@/components/ai/AiChatTranscript';
 import { plainFormattedText } from '@/components/learning/readingFormattingRanges';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -54,7 +55,7 @@ class AiRequestError extends Error {
 }
 
 async function request<T>(url: string, signal: AbortSignal, body?: Record<string, unknown>): Promise<T> {
-    const response = await fetch(url, {
+    const response = await fetch(applicationUrl(url), {
         signal, credentials: 'same-origin', cache: 'no-store',
         headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' } : {}) },
         ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
@@ -72,13 +73,13 @@ const emptyFilters: Filters = { query: '', area: '', availability: '', access: '
 
 /** The same blue/outline action family is reused across catalog cards and controls. */
 function CatalogAction({ href, children, primary = false }: { href: string; children: ReactNode; primary?: boolean }) {
-    return <Link href={href} className={`pm-sim-action${primary ? ' is-primary' : ''}`}>{children}</Link>;
+    return <Link href={applicationUrl(href)} className={`pm-sim-action${primary ? ' is-primary' : ''}`}>{children}</Link>;
 }
 
 function SimulatorCard({ simulator }: { simulator: Simulator }) {
     return <article className="pm-sim-card">
         <div className="pm-sim-card-photo">
-            <img src={simulator.image} alt="" width={480} height={190} loading="lazy" decoding="async" />
+            <img src={applicationUrl(simulator.image)} alt="" width={480} height={190} loading="lazy" decoding="async" />
             <span className="pm-sim-photo-label">{simulator.code}</span>
         </div>
         <div className="pm-sim-card-copy">
@@ -178,7 +179,7 @@ export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData
 
     return <div className="pm-simulators-page">
         <LegacyPageHeading><section className="pm-sim-banner" aria-labelledby="pm-sim-page-title"><div className="pm-v2-container">
-            <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">Browse Exam Simulators</span></nav>
+            <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb"><Link href={applicationUrl("/")}>Home</Link><span aria-hidden="true">/</span><span aria-current="page">Browse Exam Simulators</span></nav>
             <h1 id="pm-sim-page-title">Browse Exam Simulators</h1>
             <p>Find practice for your certification, see what each simulator covers, and choose how to get started.</p>
         </div></section></LegacyPageHeading>
@@ -187,7 +188,7 @@ export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData
                 <div><strong>Complete your profile. Get {promotion.discountLabel} off.</strong><p>Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.</p></div>
                 <button type="button" className="pm-sim-action" onClick={() => openOffer?.()}>See how it works</button>
             </aside>}
-            <div className="pm-sim-section-row pm-sim-catalog-heading"><h2>Exam simulators</h2><Link href="/pricing">Compare plans</Link></div>
+            <div className="pm-sim-section-row pm-sim-catalog-heading"><h2>Exam simulators</h2><Link href={applicationUrl("/pricing")}>Compare plans</Link></div>
             <SimulatorFilters filters={filters} onChange={setFilters}/>
             {Object.values(filters).some(Boolean) && <div className="pm-sim-clear-row"><button type="button" className="pm-sim-action" onClick={() => setFilters(emptyFilters)}>Clear filters</button></div>}
             {filtered.length ? <>

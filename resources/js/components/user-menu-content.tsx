@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { LogOut, Settings } from 'lucide-react';
 import {
@@ -36,7 +37,7 @@ export function UserMenuContent({ user }: Props) {
                 <DropdownMenuItem asChild>
                     <Link
                         className="block w-full cursor-pointer"
-                        href={edit()}
+                        href={applicationUrl(edit())}
                         prefetch
                         onClick={cleanup}
                     >
@@ -49,7 +50,7 @@ export function UserMenuContent({ user }: Props) {
             <DropdownMenuItem asChild>
                 <Link
                     className="block w-full cursor-pointer"
-                    href={logout()}
+                    href={applicationUrl(logout())}
                     as="button"
                     onClick={handleLogout}
                     data-test="logout-button"

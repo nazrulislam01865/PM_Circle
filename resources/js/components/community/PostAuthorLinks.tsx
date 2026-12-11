@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -21,7 +22,7 @@ export function postAuthorUnavailable(post: Pick<PostPreview, 'author' | 'is_ano
 
 export function PostAuthorLink({ href, name, avatar = false, unavailable, children }: { href?: string | null; name: string; avatar?: boolean; unavailable?: ProfileUnavailable; children: ReactNode }) {
     const className = avatar ? 'pm-post-author-link pm-post-avatar-link' : 'pm-post-author-link';
-    if (href && !unavailable) return <Link href={href} className={className} aria-label={`View ${name}'s profile`}>{children}</Link>;
+    if (href && !unavailable) return <Link href={applicationUrl(href)} className={className} aria-label={`View ${name}'s profile`}>{children}</Link>;
     if (!unavailable) return <>{children}</>;
     return <Dialog>
         <DialogTrigger asChild><button type="button" className={className} aria-label={unavailable === 'anonymous' ? 'About this anonymous member' : `About ${name}'s profile`}>{children}</button></DialogTrigger>

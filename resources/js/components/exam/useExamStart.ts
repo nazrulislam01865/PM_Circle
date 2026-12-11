@@ -1,3 +1,4 @@
+import { applicationUrl, canonicalPath } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { examBase } from '@/components/exam/ExamShared';
@@ -15,7 +16,7 @@ export function useExamStart() {
         setStartError('');
         try {
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch(`${examBase}/start`, {
+            const response = await fetch(applicationUrl(`${examBase}/start`), {
                 method: 'POST',
                 ...(options ? { body: JSON.stringify(options) } : {}),
                 credentials: 'same-origin',
@@ -39,10 +40,10 @@ export function useExamStart() {
             const result: { takeUrl?: string } = await response.json();
             const next = new URL(result.takeUrl ?? '', window.location.origin);
             if (!result.takeUrl || next.origin !== window.location.origin ||
-                !/^\/exams\/pmp\/attempts\/\d+$/.test(next.pathname)) {
+                !/^\/exams\/pmp\/attempts\/\d+$/.test(canonicalPath(next.pathname))) {
                 throw new Error('Unable to open the exam. Please try again.');
             }
-            router.visit(`${next.pathname}${next.search}`);
+            router.visit(applicationUrl(`${next.pathname}${next.search}`));
             return true;
         } catch (error) {
             setStartError(error instanceof Error ? error.message : 'Unable to start the exam. Please try again.');

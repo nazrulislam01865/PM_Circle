@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { useId, useRef, useState } from 'react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -54,13 +55,13 @@ export default function Index({ shell, practiceDefaults = {}, industries, roles,
     const payload = { industry, role, experience: level, types, count, mode, profession, requested_experience: requestedExperience || null, jd: jd || null, mix, focus: mix === 'focus' ? focus : [], question_set: eligibleSets.some(item => item.id === setId) ? setId : null };
     const unavailable = !practiceSettings.allow_new_sessions || !industry || !role || !level || !types.length || !count || !mode || !eligibleSets.length;
     const generate = async () => { if (busy || unavailable) return; setBusy(true); setError(''); setDraft(null); try { setDraft(await interviewApi<{draft:string;questions:InterviewQuestion[]}>(`${interviewBase}/preview`, 'POST', payload)); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to build the question set.'); } finally { setBusy(false); } };
-    const start = () => { if (!draft || busy) return; setBusy(true); setError(''); router.post(`${interviewBase}/start`, { ...payload, draft: draft.draft }, { onError: errors => { setError(Object.values(errors)[0] ?? 'Unable to start.'); setDraft(null); }, onFinish: () => setBusy(false) }); };
+    const start = () => { if (!draft || busy) return; setBusy(true); setError(''); router.post(applicationUrl(`${interviewBase}/start`), { ...payload, draft: draft.draft }, { onError: errors => { setError(Object.values(errors)[0] ?? 'Unable to start.'); setDraft(null); }, onFinish: () => setBusy(false) }); };
     const attach = async (chosen: File) => {
         if (busy || uploadLock.current) return;
         uploadLock.current = true; setUploading(true); setBusy(true); setUploadError(''); invalidate();
         try {
             const data = new FormData(); data.append('file', chosen);
-            const response = await fetch(`${interviewBase}/jd-text`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' }, body: data });
+            const response = await fetch(applicationUrl(`${interviewBase}/jd-text`), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' }, body: data });
             const result = await response.json().catch(() => ({}));
             if (!response.ok || typeof result.text !== 'string') throw new Error(result.errors?.file?.[0] ?? result.message ?? 'Unable to read attachment. Paste the job description instead.');
             setJd(result.text); setFile(chosen.name);
@@ -83,7 +84,7 @@ export default function Index({ shell, practiceDefaults = {}, industries, roles,
     const rows: [string, string | number][] = [['Profession', profession], ['Role', roles[role] ?? role], ['Industry', industries[industry] ?? industry], ['Level', experience[level] ?? level], ['JD experience', requestedExperience || 'Unspecified']];
     if (step === 1) rows.push(['Questions', count], ['Estimated time', `≈ ${count * minutesPerQuestion} min`]);
     const unfinished = recent.find(item => item.status === 'in_progress');
-    return <FlowPage shell={shell} hero heroCopy={{ title: practiceSettings.hero_title, description: practiceSettings.hero_description }} rail={<Brief rows={rows} previous={recent.find(item => item.status === 'completed')} resume={unfinished && <InterviewCard title="Continue practice"><Link className="pm-button pm-button-outline" href={practiceUrl(unfinished.id)}>Resume unfinished interview</Link></InterviewCard>}/> }>
+    return <FlowPage shell={shell} hero heroCopy={{ title: practiceSettings.hero_title, description: practiceSettings.hero_description }} rail={<Brief rows={rows} previous={recent.find(item => item.status === 'completed')} resume={unfinished && <InterviewCard title="Continue practice"><Link className="pm-button pm-button-outline" href={applicationUrl(practiceUrl(unfinished.id))}>Resume unfinished interview</Link></InterviewCard>}/> }>
         <Wizard step={step} left={step === 1 && <button className="pm-button pm-button-outline" type="button" disabled={busy} onClick={() => { setStep(0); invalidate(); }}>Back</button>} right={step === 0 ? <button className="pm-button" disabled={busy || !practiceSettings.allow_new_sessions || !industry || !role || !level} type="button" onClick={reviewTarget}>Continue to question setup</button> : <><button className={`pm-button ${draft ? 'pm-button-outline' : ''}`} disabled={busy || unavailable || (mix === 'focus' && !focus.length)} type="button" onClick={() => void generate()}>{busy ? 'Please wait…' : draft ? 'Rebuild set' : 'Generate question set'}</button>{draft && <button className="pm-button" disabled={busy || !practiceSettings.allow_new_sessions} onClick={start}>Start practice</button>}</>}>
             <fieldset className="pm-if-fieldset" disabled={busy}>
             {step === 0 ? <><Intro title="Set your interview target" description={practiceSettings.allow_job_description ? "Choose the role you are preparing for. Add a job description if you have one." : "Choose the role you are preparing for."}/><div className="pm-if-fields">

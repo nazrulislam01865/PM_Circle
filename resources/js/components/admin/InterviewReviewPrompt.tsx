@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { Settings2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -21,7 +22,7 @@ export function VersionedAiPrompt({ feature }: { feature: 'interview_answer_revi
         if (busy) return;
         setBusy(true); setErrors({}); setNotice('');
         try {
-            const response = await fetch(`/admin/ai/prompts/${career ? `career/${feature}` : feature}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            const response = await fetch(applicationUrl(`/admin/ai/prompts/${career ? `career/${feature}` : feature}`), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
             if (!response.ok) throw new Error(response.status === 403 ? 'Prompt editing requires the existing AI prompt-management permission.' : 'Unable to load the active prompt.');
             setPrompt(await response.json()); setReason('');
         } catch (e) { setErrors({ request: e instanceof Error ? e.message : 'Unable to load the prompt.' }); }
@@ -32,7 +33,7 @@ export function VersionedAiPrompt({ feature }: { feature: 'interview_answer_revi
         if (!prompt || busy) return;
         setBusy(true); setErrors({}); setNotice('');
         try {
-            const response = await fetch('/admin/ai/prompts', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' }, body: JSON.stringify({ feature, template: prompt.template, evaluation_reference: prompt.evaluation_reference, reason, activate: true, expected_version: prompt.version }) });
+            const response = await fetch(applicationUrl('/admin/ai/prompts'), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' }, body: JSON.stringify({ feature, template: prompt.template, evaluation_reference: prompt.evaluation_reference, reason, activate: true, expected_version: prompt.version }) });
             const result = await response.json().catch(() => ({}));
             if (!response.ok) {
                 if (result.errors) { setErrors(Object.fromEntries(Object.entries(result.errors).map(([key, value]) => [key, Array.isArray(value) ? String(value[0]) : String(value)]))); return; }
@@ -44,7 +45,7 @@ export function VersionedAiPrompt({ feature }: { feature: 'interview_answer_revi
     };
     const error = (key: string) => errors[key] && <small role="alert" className="pm-admin-error">{errors[key]}</small>;
     return <section className="pm-admin-panel">
-        {!lesson && !career && <div className="pm-interview-admin-title"><div><h2>AI answer review</h2><p>Configure the provider, model, credential assignment, availability and credit tariff in the existing AI Workspace. Scores and personalized feedback come from the configured AI provider.</p></div><Link className="pm-admin-button" href="/admin/ai/workspace/features"><Settings2 size={17}/> AI Workspace</Link></div>}
+        {!lesson && !career && <div className="pm-interview-admin-title"><div><h2>AI answer review</h2><p>Configure the provider, model, credential assignment, availability and credit tariff in the existing AI Workspace. Scores and personalized feedback come from the configured AI provider.</p></div><Link className="pm-admin-button" href={applicationUrl("/admin/ai/workspace/features")}><Settings2 size={17}/> AI Workspace</Link></div>}
         <div className="pm-interview-admin-title"><div><h3>{lesson ? 'Lesson assistant instructions' : career ? 'Response instructions' : 'Review instructions'}</h3><p>Publish a new prompt version without changing the AI route, credit tariff or safety rules.</p></div><button type="button" className="pm-admin-button" disabled={busy} onClick={() => void load()}>{prompt ? 'Reload active prompt' : lesson ? 'Edit lesson prompt' : career ? 'Edit instructions' : 'Edit review prompt'}</button></div>
         {prompt && <form noValidate onSubmit={save} className="pm-interview-config">
             <p className="pm-interview-admin-muted">Active version: {prompt.version}</p>

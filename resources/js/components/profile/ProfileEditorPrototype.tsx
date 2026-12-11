@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { resumeBasicFields } from './resumeFieldSchema';
@@ -134,7 +135,7 @@ export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profil
         const url = ProfileController.update.url();
         setSaving(true);
         setErrors({});
-        router.patch(url, {
+        router.patch(applicationUrl(url), {
             tab: 'edit', name: basic.name, email: basic.email, headline: basic.headline, role: basic.role,
             ...(changedLocation ? {city,country} : {}), phone: basic.phone, about: basic.about,
             linkedin_url: linkedinUrl,

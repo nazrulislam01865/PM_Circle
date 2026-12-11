@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/dashboard',
+    'home' => (filter_var(env('COMING_SOON_ENABLED', env('APP_ENV') !== 'testing'), FILTER_VALIDATE_BOOL) ? '/home' : '').'/dashboard',
 
     /*
     |--------------------------------------------------------------------------
@@ -86,7 +86,7 @@ return [
     |
     */
 
-    'prefix' => '',
+    'prefix' => filter_var(env('COMING_SOON_ENABLED', env('APP_ENV') !== 'testing'), FILTER_VALIDATE_BOOL) ? 'home' : '',
 
     'domain' => null,
 

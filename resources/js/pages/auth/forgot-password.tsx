@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import type { FormEvent } from 'react';
@@ -10,7 +11,7 @@ export default function ForgotPassword({ status, resetLinkMinutes }: { status?: 
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!form.processing) form.post('/forgot-password');
+        if (!form.processing) form.post(applicationUrl('/forgot-password'));
     }
 
     return (
@@ -38,7 +39,7 @@ export default function ForgotPassword({ status, resetLinkMinutes }: { status?: 
                     </ActionButton>
                 </form>
                 <p className="pm-password-reset-hint"><ShieldCheck size={16} aria-hidden="true" /> Only someone with access to your email can reset the password.</p>
-                <p className="pm-auth-footnote"><Link className="pm-text-link" href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to log in</Link></p>
+                <p className="pm-auth-footnote"><Link className="pm-text-link" href={applicationUrl("/login")}><ArrowLeft size={15} aria-hidden="true" /> Back to log in</Link></p>
             </section>
         </AuthPageFrame>
     );

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { CheckField, Field } from './SettingsShared';
 
@@ -7,7 +8,7 @@ export function EditorialCoverSettings({ compact = false, id, enabled, prompt, m
     return <>
         <CheckField checked={enabled} onChange={onEnabled}>Generate AI cover images</CheckField>
         {enabledError && <p role="alert" className="pm-admin-error">{enabledError}</p>}
-        <div className="pm-admin-editor-actions"><span>Image connection: {connection ?? 'Not configured'}</span><Link className="pm-admin-button" href="/admin/ai/workspace/keys?provider=openai&slot=editorial_image_api_key">Manage connection</Link></div>
+        <div className="pm-admin-editor-actions"><span>Image connection: {connection ?? 'Not configured'}</span><Link className="pm-admin-button" href={applicationUrl("/admin/ai/workspace/keys?provider=openai&slot=editorial_image_api_key")}>Manage connection</Link></div>
         {!compact && connection !== 'Configured' && <p className="pm-admin-hint">Leave cover generation off until the image connection and pricing are configured.</p>}
         {!compact && <p className="pm-admin-hint">Image model: {model}. Uses a separate paid image request with approved AI Workspace pricing and budgets. Publication waits for a ready cover when enabled.</p>}
         {(!compact || enabled || !!error) && <Field id={`${id}-cover-prompt`} label="Image instructions (optional)" error={error}>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { dashboard, login } from '@/routes';
 import { register } from '@/routes';
@@ -13,7 +14,7 @@ export default function Welcome() {
                     <nav className="flex items-center justify-end gap-4">
                         {auth.user ? (
                             <Link
-                                href={dashboard()}
+                                href={applicationUrl(dashboard())}
                                 className="inline-block rounded-sm border border-(color:--pm-tone-19140035) px-5 py-1.5 text-sm leading-normal text-(color:--pm-tone-1b1b18) hover:border-(color:--pm-tone-1915014a) dark:border-(color:--pm-tone-3e3e3a) dark:text-(color:--pm-tone-ededec) dark:hover:border-(color:--pm-tone-62605b)"
                             >
                                 Dashboard
@@ -21,13 +22,13 @@ export default function Welcome() {
                         ) : (
                             <>
                                 <Link
-                                    href={login()}
+                                    href={applicationUrl(login())}
                                     className="inline-block rounded-sm border border-transparent px-5 py-1.5 text-sm leading-normal text-(color:--pm-tone-1b1b18) hover:border-(color:--pm-tone-19140035) dark:text-(color:--pm-tone-ededec) dark:hover:border-(color:--pm-tone-3e3e3a)"
                                 >
                                     Log in
                                 </Link>
                                 <Link
-                                    href={register()}
+                                    href={applicationUrl(register())}
                                     className="inline-block rounded-sm border border-(color:--pm-tone-19140035) px-5 py-1.5 text-sm leading-normal text-(color:--pm-tone-1b1b18) hover:border-(color:--pm-tone-1915014a) dark:border-(color:--pm-tone-3e3e3a) dark:text-(color:--pm-tone-ededec) dark:hover:border-(color:--pm-tone-62605b)"
                                 >
                                     Register

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, BriefcaseBusiness, CalendarDays, ExternalLink, Home, Info, MapPin, Wallet, Users } from 'lucide-react';
 import { formatCareerJobDate, formatCareerJobSalary, type CareerJob } from '@/data/career-jobs';
@@ -7,8 +8,8 @@ export default function Show({ job }: { job: CareerJob }) {
     return <PublicLayout siteLayout active="/careers"><Head title={`${job.title} | ${job.company}`}/>
         <div className="pm-trends pm-careers pm-container pm-page pm-career-details-page">
             <nav className="pm-crumbs pm-trend-breadcrumb" aria-label="Breadcrumb">
-                <Link href="/"><Home size={17} aria-hidden="true"/><span className="sr-only">Home</span></Link>
-                <span aria-hidden="true">/</span><Link href="/careers">Careers</Link><span aria-hidden="true">/</span><span aria-current="page">Job details</span>
+                <Link href={applicationUrl("/")}><Home size={17} aria-hidden="true"/><span className="sr-only">Home</span></Link>
+                <span aria-hidden="true">/</span><Link href={applicationUrl("/careers")}>Careers</Link><span aria-hidden="true">/</span><span aria-current="page">Job details</span>
             </nav>
             <article className="pm-panel pm-career-detail">
                 <div className="pm-trend-badges"><span className="pm-trend-badge is-muted">External listing · {job.source}</span>{job.type !== 'Not specified' && <span className="pm-trend-badge is-blue">{job.type}</span>}</div>
@@ -29,8 +30,8 @@ export default function Show({ job }: { job: CareerJob }) {
                 </section>
                 <aside className="pm-career-detail-notice"><Info size={20} aria-hidden="true"/><p>This listing is sourced automatically from {job.source}. PMwaypoint does not independently verify openings or accept applications. Confirm details with the employer.</p></aside>
                 <div className="pm-career-detail-actions">
-                    <Link href="/careers" className="btn secondary"><ArrowLeft size={17} aria-hidden="true"/> Back to all jobs</Link>
-                    <a href={job.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn small">View original listing <ExternalLink size={17} aria-hidden="true"/></a>
+                    <Link href={applicationUrl("/careers")} className="btn secondary"><ArrowLeft size={17} aria-hidden="true"/> Back to all jobs</Link>
+                    <a href={applicationUrl(job.sourceUrl)} target="_blank" rel="noopener noreferrer" className="btn small">View original listing <ExternalLink size={17} aria-hidden="true"/></a>
                 </div>
             </article>
         </div>

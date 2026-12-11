@@ -20,7 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Payment callbacks use cryptographic gateway verification, not a browser CSRF session.
         $middleware->validateCsrfTokens(except: ['webhooks/payments/*']);
         // The destructive confirmation must match exactly, including whitespace.
-        $middleware->trimStrings(except: [fn (Request $request) => $request->is('activity-log/history') || ($request->isMethod('DELETE') && preg_match('~^(posts/[^/]+|scenarios/[^/]+/responses/[^/]+)$~D', $request->path()) === 1)]);
+        $middleware->trimStrings(except: [fn (Request $request) => \App\Support\ApplicationPath::matches($request, 'activity-log/history') || ($request->isMethod('DELETE') && preg_match('~^(posts/[^/]+|scenarios/[^/]+/responses/[^/]+)$~D', \App\Support\ApplicationPath::requestPath($request)) === 1)]);
+        $middleware->append(\App\Http\Middleware\PrelaunchRobots::class);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
         $middleware->alias([
             'pm.onboarded' => \App\Http\Middleware\EnsureOnboarded::class,
@@ -30,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // One session/guard per browser, but different entry points and destinations.
         $middleware->redirectTo(
-            guests: fn (Request $request) => $request->is('admin', 'admin/*')
+            guests: fn (Request $request) => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*')
                 ? route('admin.login') : route('login'),
             users: fn (Request $request) => $request->user()?->is_admin === true
                 ? route('admin.dashboard') : route('dashboard'),
@@ -47,7 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['secret', 'code', 'recovery_code']);
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => \App\Support\ApplicationPath::matches($request, 'api/*') || $request->expectsJson(),
         );
 
         // Preserve throttling; Inertia forms need inline errors rather than HTML 429 modals.
@@ -61,7 +62,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $retryAfter = max(1, (int) $response->headers->get('Retry-After', '60'));
 
-            if ($request->is('events', 'events/*', 'admin/events', 'admin/events/*')) {
+            if (\App\Support\ApplicationPath::matches($request, 'events', 'events/*', 'admin/events', 'admin/events/*')) {
                 $route = match ($request->route()?->getName()) {
                     'events.store' => route('events.create'),
                     'events.register', 'events.comments.store' => route('events.show', $request->route('slug')),
@@ -74,11 +75,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 return redirect()->to($route, 303)->withErrors(['event' => "Too many event requests. Try again in {$retryAfter} seconds."]);
             }
 
-            if ($request->is('settings/account/revoke-sessions')) {
+            if (\App\Support\ApplicationPath::matches($request, 'settings/account/revoke-sessions')) {
                 return redirect()->route('account-settings.edit', [], 303)->withErrors(['password' => "Too many attempts. Try again in {$retryAfter} seconds."]);
             }
 
-            if ($request->is('settings/account') && $request->isMethod('PATCH')) {
+            if (\App\Support\ApplicationPath::matches($request, 'settings/account') && $request->isMethod('PATCH')) {
                 return redirect()->route('account-settings.edit', [], 303)->withErrors(['settings' => "Too many settings updates. Try again in {$retryAfter} seconds."]);
             }
 
@@ -94,22 +95,22 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->header('Retry-After', (string) $retryAfter);
             }
 
-            if ($request->is('membership/temporary')) {
+            if (\App\Support\ApplicationPath::matches($request, 'membership/temporary')) {
                 return redirect()->route('membership.index', [], 303)
                     ->withErrors(['plan' => "Too many membership switch requests. Try again in {$retryAfter} seconds."]);
             }
 
-            if ($request->is('help-center/requests')) {
+            if (\App\Support\ApplicationPath::matches($request, 'help-center/requests')) {
                 return redirect()->route('support.create', [], 303)
                     ->withErrors(['subject' => "Too many support requests. Try again in {$retryAfter} seconds."]);
             }
 
-            if ($request->is('admin/support-requests/*') && $request->route('ticket')) {
+            if (\App\Support\ApplicationPath::matches($request, 'admin/support-requests/*') && $request->route('ticket')) {
                 return redirect()->route('admin.support.show', $request->route('ticket'), 303)
                     ->withErrors(['body' => "Too many updates. Try again in {$retryAfter} seconds."]);
             }
 
-            if ($request->is('admin/ai/daily-challenge/generate')) {
+            if (\App\Support\ApplicationPath::matches($request, 'admin/ai/daily-challenge/generate')) {
                 return redirect()->route('admin.ai.daily-challenge.index')
                     ->withErrors(['date' => "Too many generation requests. Try again in {$retryAfter} seconds."]);
             }

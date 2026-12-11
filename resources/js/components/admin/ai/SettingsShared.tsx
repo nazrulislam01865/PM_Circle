@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { WorkspaceConnectionPicker } from './WorkspaceConnectionPicker';
 import { X, CheckCircle2, Circle } from 'lucide-react';
@@ -80,7 +81,7 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
         setError('');
         const controller = new AbortController(); abortTest.current = controller;
         try {
-            const response = await fetch(diagnosticUrl, { method: 'POST', credentials: 'same-origin', signal: controller.signal, ...(isTrend ? { body: JSON.stringify({ provider: trendProvider }) } : {}), headers: { Accept: 'application/json', ...(isTrend ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' } });
+            const response = await fetch(applicationUrl(diagnosticUrl), { method: 'POST', credentials: 'same-origin', signal: controller.signal, ...(isTrend ? { body: JSON.stringify({ provider: trendProvider }) } : {}), headers: { Accept: 'application/json', ...(isTrend ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' } });
             if (rateLimited(response)) return;
             if (!response.ok) throw new Error(`Unable to check connection (${response.status}).`);
             let result: Connection = await response.json();
@@ -90,7 +91,7 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
             while (result.pending && result.request_id && !controller.signal.aborted) {
                 if (Date.now() - started > 180_000) throw new Error('Test still pending. Check the AI queue and test again to resume the pending request.');
                 await new Promise(resolve => setTimeout(resolve, 3000));
-                const poll = await fetch(`${diagnosticUrl}/${encodeURIComponent(result.request_id)}`, { credentials: 'same-origin', signal: controller.signal, headers: { Accept: 'application/json' } });
+                const poll = await fetch(applicationUrl(`${diagnosticUrl}/${encodeURIComponent(result.request_id)}`), { credentials: 'same-origin', signal: controller.signal, headers: { Accept: 'application/json' } });
                 if (rateLimited(poll)) return;
                 if (!poll.ok) throw new Error(`Unable to read test status (${poll.status}).`);
                 result = await poll.json();

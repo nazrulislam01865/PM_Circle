@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, useForm } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { ProgressBar } from '@/components/pm/ProgressBar';
@@ -38,7 +39,7 @@ export function EventEditor({ event, admin = false }: { event?: EditableEvent | 
         return <ImageUploadField imageKind={name==='map_image'?'eventMap':'eventCover'} id={`event-${name}`} label={label} file={form.data[name]} existingUrl={existingUrl} removeExisting={form.data[removal]} buttonClass={button} disabled={form.processing} error={form.errors[name]} onChange={(file, removeExisting) => { form.setData({ ...form.data, [name]: file, [removal]: removeExisting }); form.clearErrors(name); }}/>;
     };
     const check = (name: 'open_to_everyone' | 'sponsored' | 'registration_open' | 'discussion_open', title: string) => <label className="pm-event-editor-check"><input type="checkbox" checked={form.data[name]} onChange={e => form.setData(name, e.target.checked)}/>{title}</label>;
-    return <form className="pm-event-editor" onSubmit={e => { e.preventDefault(); if (form.processing) return; const element = e.currentTarget; form.transform(data => data.format === 'online' ? { ...data, map_image: null, map_link: '', remove_map_image: false } : data); form.post(event ? `${base}/${event.id}` : base, { preserveScroll: true, onSuccess: () => { if (!admin) { element.reset(); form.reset(); } } }); }}>
+    return <form className="pm-event-editor" onSubmit={e => { e.preventDefault(); if (form.processing) return; const element = e.currentTarget; form.transform(data => data.format === 'online' ? { ...data, map_image: null, map_link: '', remove_map_image: false } : data); form.post(applicationUrl(event ? `${base}/${event.id}` : base), { preserveScroll: true, onSuccess: () => { if (!admin) { element.reset(); form.reset(); } } }); }}>
         <section className={panel}><h2>Event information</h2>
             {text('title', 'Event title', 120, true, 'text', 'e.g. Scrum case study night')}
             {textarea('description', 'Short description', 500, true)}{textarea('about', 'About the event (optional)', 10000)}
@@ -65,7 +66,7 @@ export function EventEditor({ event, admin = false }: { event?: EditableEvent | 
             <button className={button} type="button" disabled={form.data.speakers.length >= 20} onClick={() => form.setData('speakers', [...form.data.speakers, {name: '', title: ''}])}><Plus aria-hidden="true"/> Add speaker</button>
         </section>
         <section className={panel}><h2>Access and participation</h2>{check('open_to_everyone', 'Open to everyone (allow guest registration)')}{check('registration_open', 'Enable free registration')}{check('discussion_open', 'Enable public discussion')}{admin && check('sponsored', 'Sponsored event')}
-            <EventFormErrors errors={form.errors}/>{form.progress && <ProgressBar label="Image upload progress" value={form.progress.percentage ?? 0}/>}<div className="pm-event-editor-actions"><button className={primary} type="submit" disabled={form.processing}>{form.processing ? 'Saving…' : event ? 'Save changes' : admin ? 'Save event' : 'Submit for review'}</button><Link className={button} href={base}>Cancel</Link></div>
+            <EventFormErrors errors={form.errors}/>{form.progress && <ProgressBar label="Image upload progress" value={form.progress.percentage ?? 0}/>}<div className="pm-event-editor-actions"><button className={primary} type="submit" disabled={form.processing}>{form.processing ? 'Saving…' : event ? 'Save changes' : admin ? 'Save event' : 'Submit for review'}</button><Link className={button} href={applicationUrl(base)}>Cancel</Link></div>
         </section>
     </form>;
 }

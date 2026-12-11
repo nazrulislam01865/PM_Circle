@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CheckCircle2, CircleAlert, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './WorkspaceShared';
@@ -18,14 +19,14 @@ export function ReviewConnectionTest({ code, enabled, label = 'Test operation', 
         setError(''); setResult(null);
         const path = `/admin/ai/feature-connection/${code}`;
         try {
-            const response = await fetch(path, { method: 'POST', credentials: 'same-origin', signal: abort.signal, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' } });
+            const response = await fetch(applicationUrl(path), { method: 'POST', credentials: 'same-origin', signal: abort.signal, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' } });
             if (rateLimited(response)) return;
             if (!response.ok) throw new Error(`Unable to check connection (${response.status}).`);
             let next: Diagnostic = await response.json(); setResult(next);
             for (let i = 0; next.pending && next.request_id && i < 60 && !abort.signal.aborted; i++) {
                 await new Promise(resolve => setTimeout(resolve, 3000));
                 if (abort.signal.aborted) return;
-                const poll = await fetch(`${path}/${encodeURIComponent(next.request_id)}`, { credentials: 'same-origin', cache: 'no-store', signal: abort.signal, headers: { Accept: 'application/json' } });
+                const poll = await fetch(applicationUrl(`${path}/${encodeURIComponent(next.request_id)}`), { credentials: 'same-origin', cache: 'no-store', signal: abort.signal, headers: { Accept: 'application/json' } });
                 if (rateLimited(poll)) return;
                 if (!poll.ok) throw new Error(`Unable to check status (${poll.status}).`);
                 next = await poll.json(); setResult(next);

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Check, Clock3, Copy, Gift } from 'lucide-react';
 import { useState } from 'react';
@@ -40,7 +41,7 @@ export function ProfileCompletionReward({ reward }: { reward: ProfileRewardData 
                 : reward.status === 'redeemed' ? 'Your reward has already been redeemed. Profile rewards are generated only once.'
                 : reward.status === 'expired' ? 'Your reward has expired. Profile rewards are generated only once.'
                 : 'Profile rewards are generated only once. Completing your profile again will not generate or restore a coupon code.'}</p>
-            {reward.status === 'pending' && <Link className="pm-profile-reward-complete" href="/settings/profile?tab=edit">Complete profile <ArrowRight size={16} aria-hidden="true" /></Link>}
+            {reward.status === 'pending' && <Link className="pm-profile-reward-complete" href={applicationUrl("/settings/profile?tab=edit")}>Complete profile <ArrowRight size={16} aria-hidden="true" /></Link>}
             {ready && <>
                 <div className="pm-profile-reward-code-row"><span className="pm-profile-reward-code" aria-label="Coupon code">{reward.code}</span><button type="button" className="pm-profile-reward-copy" onClick={copyCode} aria-label={copied ? 'Coupon code copied' : 'Copy coupon code'}>{copied ? <Check size={16} aria-hidden="true"/> : <Copy size={16} aria-hidden="true"/>}{copied ? 'Copied' : 'Copy code'}</button></div>
                 {copyError && <p className="pm-profile-reward-error" role="alert">{copyError}</p>}
@@ -57,6 +58,6 @@ export function ProfileRewardPromotion({ promotion, isMember }: { promotion: Rew
     return <div className="pm-profile-reward-promotion">
         <Gift size={20} strokeWidth={1.8} aria-hidden="true" />
         <span>{isMember ? 'Complete the required profile fields' : 'Sign up and complete the required profile fields'} to get a code for {promotion.discountLabel} eligible simulator plans.</span>
-        <Link href={isMember ? '/settings/profile' : '/register'}>{isMember ? 'View profile' : 'Join for free'}<ArrowRight size={17} aria-hidden="true"/></Link>
+        <Link href={applicationUrl(isMember ? '/settings/profile' : '/register')}>{isMember ? 'View profile' : 'Join for free'}<ArrowRight size={17} aria-hidden="true"/></Link>
     </div>;
 }

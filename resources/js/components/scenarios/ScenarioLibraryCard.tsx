@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, Clock, MessageCircle, Share2 } from 'lucide-react';
 import { useState } from 'react';
@@ -43,8 +44,8 @@ export function ScenarioLibraryCard({ scenario, featured, canInteract, onJoin, h
         setError('');
         const options = { preserveScroll: true, preserveState: true, onError: () => setError('Unable to update your like. Please try again.'), onFinish: () => setBusy(false) };
         const url = `/scenarios/${scenario.id}/reactions`;
-        if (scenario.viewer_liked) router.delete(url, options);
-        else router.post(url, { type: 'like' }, options);
+        if (scenario.viewer_liked) router.delete(applicationUrl(url), options);
+        else router.post(applicationUrl(url), { type: 'like' }, options);
     };
     return <article className={`pm-challenge-item${featured ? ' is-featured' : ''}`}>
         <div className="pm-challenge-image" aria-hidden="true">
@@ -56,16 +57,16 @@ export function ScenarioLibraryCard({ scenario, featured, canInteract, onJoin, h
                 {scenario.topics?.map(topic => <span className="pm-challenge-topic" key={topic}>{topic}</span>)}
                 <span>{open ? 'Open discussion' : 'Closed discussion'}</span>
             </div>
-            <h2 className="pm-challenge-item-title"><Link href={link}>{scenario.title}</Link></h2>
+            <h2 className="pm-challenge-item-title"><Link href={applicationUrl(link)}>{scenario.title}</Link></h2>
             <time className="pm-challenge-item-meta" dateTime={validDate ? published.toISOString() : undefined}><Clock size={15} aria-hidden="true"/>{validDate ? publicationDate.format(published) : 'Publication date unavailable'}</time>
             <p className="pm-challenge-item-summary">{scenario.summary}</p>
             <div className="pm-challenge-item-bottom">
                 <div className="pm-challenge-metrics">
                     <button type="button" disabled={busy} className={scenario.viewer_liked ? 'is-selected' : ''} aria-pressed={!!scenario.viewer_liked} aria-label={scenario.viewer_liked ? 'Unlike scenario' : 'Like scenario'} onClick={like}><ReactionGlyph type="like" size={15}/><span>{scenario.likes_count} {scenario.likes_count === 1 ? 'like' : 'likes'}</span></button>
-                    <Link href={link}><MessageCircle size={15} aria-hidden="true"/><span>{scenario.responses_count} {scenario.responses_count === 1 ? 'comment' : 'comments'}</span></Link>
+                    <Link href={applicationUrl(link)}><MessageCircle size={15} aria-hidden="true"/><span>{scenario.responses_count} {scenario.responses_count === 1 ? 'comment' : 'comments'}</span></Link>
                     <button type="button" onClick={() => { void share.share(); }}><Share2 size={15} aria-hidden="true"/><span>{share.copied ? 'Copied' : 'Share'}</span></button>
                 </div>
-                <Link className="pm-challenge-read" href={link}>Read full scenario <ArrowRight size={15} aria-hidden="true"/></Link>
+                <Link className="pm-challenge-read" href={applicationUrl(link)}>Read full scenario <ArrowRight size={15} aria-hidden="true"/></Link>
             </div>
             {(error || share.error) && <p className="pm-error" role="alert">{error || share.error}</p>}
         </div>

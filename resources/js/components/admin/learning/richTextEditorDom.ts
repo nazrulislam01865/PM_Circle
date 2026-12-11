@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { imageToken, parseRichImage, paragraphFormat, paragraphStyle, type RichImage } from '../../learning/readingFormattingRanges';
 import { contentBoxLines, contentBoxStyle, inlinePieces, richFontSizes, decorationFromClasses, decorationStyle, validDecoration, emptyDecoration, type RichFontSize } from '../../learning/readingFormattingRanges';
 
@@ -166,7 +167,7 @@ export function decorateContentBlocks(root:HTMLElement,range:Range,value:string)
 
 export function createEditorImage(doc:Document,image:RichImage):HTMLSpanElement {
     const wrapper=doc.createElement('span');wrapper.className='pm-rich-editor-image';wrapper.contentEditable='false';wrapper.dataset.richImage='true';wrapper.dataset.url=image.url;wrapper.dataset.width=String(image.width);wrapper.dataset.alt=image.alt;wrapper.style.width=`${image.width}%`;
-    const img=doc.createElement('img');img.src=image.url;img.alt=image.alt;img.draggable=false;wrapper.append(img);
+    const img=doc.createElement('img');img.src=applicationUrl(image.url);img.alt=image.alt;img.draggable=false;wrapper.append(img);
     const handle=doc.createElement('span');handle.className='pm-rich-image-handle';handle.setAttribute('aria-hidden','true');wrapper.append(handle);return wrapper;
 }
 export function readEditorImage(el:HTMLElement):RichImage|null {return parseRichImage(imageToken({url:el.dataset.url??'',width:Number(el.dataset.width)||100,alt:el.dataset.alt??''}));}

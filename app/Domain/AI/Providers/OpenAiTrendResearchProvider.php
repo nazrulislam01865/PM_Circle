@@ -8,7 +8,7 @@ use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\TrendAiConnection;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\CareerTrendResearch;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -97,8 +97,7 @@ final class OpenAiTrendResearchProvider
         $reserve = self::reservation($price, (float) $connection['toolPrice'], $maxCalls, $inputEstimate, $outputLimit);
         $id = $usage->begin('trend_draft', $connection['model'], $price, $reserve, $connection['account'], provider:$settings['ai_provider'], subjectType:'trend_web_research', subjectId:$draft);
         try {
-            DB::table('ai_editorial_drafts')->where('id',$draft)->increment('trend_search_calls');
-            $response = Http::withToken($connection['key'])->acceptJson()->withoutRedirecting()->connectTimeout(5)
+            $response = AiHttp::client()->withToken($connection['key'])->acceptJson()->withoutRedirecting()->connectTimeout(5)
                 ->timeout((int) config('pm-ai.trend_research_timeout_seconds'))->post(rtrim(config('pm-ai.endpoint'), '/').'/responses', [
                     'model'=>$connection['model'], 'store'=>false, 'tools'=>[$tool], 'tool_choice'=>['type'=>'web_search'],
                     'max_tool_calls'=>$maxCalls, 'include'=>['web_search_call.action.sources'],
@@ -110,15 +109,19 @@ final class OpenAiTrendResearchProvider
                     'input'=>json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                 ]);
         } catch (\Throwable $e) {
+            DB::table('ai_editorial_drafts')->where('id',$draft)->increment('trend_search_calls');
             $usage->unknown($id);
             throw new AiFailure('TREND_RESEARCH_OUTCOME_UNKNOWN', 503);
         }
+        if ($response->header('X-PM-AI-Cooldown') !== '1') DB::table('ai_editorial_drafts')->where('id',$draft)->increment('trend_search_calls');
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) {
                 $usage->unknown($id);
                 throw new AiFailure('TREND_RESEARCH_OUTCOME_UNKNOWN', 503);
             }
             $code = match($response->status()) {401,403=>'TREND_SEARCH_AUTH_FAILED',429=>'TREND_SEARCH_RATE_LIMITED',400,404,422=>'TREND_RESEARCH_MODEL_UNSUPPORTED',default=>'TREND_SEARCH_UNAVAILABLE'};
+            $error = $response->json('error.code') ?? $response->json('error.type');
+            if (\App\Domain\AI\Support\ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null) === 'PROVIDER_QUOTA_EXHAUSTED') $code = 'PROVIDER_QUOTA_EXHAUSTED';
             if (! $jsonMode && $response->status() === 400 && self::formatUnsupported($response->json('error', []))) {
                 $code = 'TREND_SEARCH_SCHEMA_UNSUPPORTED';
             }

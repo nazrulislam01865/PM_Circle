@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import type { UrlMethodPair } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
@@ -24,14 +25,12 @@ export default function PasskeyVerify({
     separator,
 }: Props = {}) {
     const { verify, isLoading, error, isSupported } = usePasskeyVerify({
-        ...(routes && {
-            routes: {
-                options: routes.options.url,
-                submit: routes.submit.url,
-            },
-        }),
+        routes: {
+            options: applicationUrl(routes?.options.url ?? '/passkeys/login/options'),
+            submit: applicationUrl(routes?.submit.url ?? '/passkeys/login'),
+        },
         onSuccess: (response) => {
-            router.visit(response.redirect ?? '/dashboard');
+            router.visit(applicationUrl(response.redirect ?? '/dashboard'));
         },
     });
 

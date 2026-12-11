@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { LockKeyhole } from 'lucide-react';
 import { SignupButton } from '@/components/onboarding/SignupControls';
@@ -21,7 +22,7 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileReq
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         if (form.processing || !currentPrice) return;
-        form.post('/join/step/3');
+        form.post(applicationUrl('/join/step/3'));
     };
 
     return (
@@ -39,7 +40,7 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileReq
                         )}
                     </SignupPlanCard>
                 )) : <p role="alert" className="signup-error">Membership plans are currently unavailable. Please try again later.</p>}
-                <div style={{ textAlign: 'center' }}><Link href="/pricing" className="signup-link" target="_blank" rel="noreferrer">Compare all features</Link></div>
+                <div style={{ textAlign: 'center' }}><Link href={applicationUrl("/pricing")} className="signup-link" target="_blank" rel="noreferrer">Compare all features</Link></div>
                 {currentPlan && currentPrice && (
                     <div className="signup-plan-summary">
                         <span>{currentPlan.name}{form.data.plan !== 'free' && ` · ${form.data.months} ${form.data.months === 1 ? 'month' : 'months'}`}</span>
@@ -53,9 +54,9 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileReq
                         {form.processing ? 'Processing...' : form.data.plan === 'free' ? 'Start with Free' : temporaryAccessEnabled ? 'Activate membership' : 'Continue to payment'}
                     </SignupButton>
                     {form.data.plan !== 'free' && available.some((plan) => plan.code === 'free') && (
-                        <SignupButton type="button" variant="link" disabled={form.processing} onClick={() => { const free = available.find(plan => plan.code === 'free'); if (!free || form.processing) return; const months = free.prices[0].months; form.setData({plan: 'free', months}); form.transform(() => ({plan: 'free', months})); form.post('/join/step/3', {onFinish: () => form.transform(data => data)}); }}>Start with Free instead</SignupButton>
+                        <SignupButton type="button" variant="link" disabled={form.processing} onClick={() => { const free = available.find(plan => plan.code === 'free'); if (!free || form.processing) return; const months = free.prices[0].months; form.setData({plan: 'free', months}); form.transform(() => ({plan: 'free', months})); form.post(applicationUrl('/join/step/3'), {onFinish: () => form.transform(data => data)}); }}>Start with Free instead</SignupButton>
                     )}
-                    <Link className="signup-link" href="/join/step/2">Back</Link>
+                    <Link className="signup-link" href={applicationUrl("/join/step/2")}>Back</Link>
                     {!temporaryAccessEnabled && form.data.plan !== 'free' && <p className="signup-payment-note"><LockKeyhole aria-hidden="true" />Review payment details before subscribing.</p>}
                 </div>
             </form>

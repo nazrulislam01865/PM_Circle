@@ -17,7 +17,6 @@ final class AiCredentialHealth
     {
         if (! preg_match('/^credential:(?:[0-9]+|env:[a-z_]+)$/D', $ref)) return;
         try {
-            if (in_array($code, ['PROVIDER_AUTH_FAILED','PROVIDER_PERMISSION_DENIED','PROVIDER_QUOTA_EXHAUSTED','PROVIDER_MODEL_NOT_FOUND','PROVIDER_RATE_LIMITED','POST_CHECK_KEY_DENIED','POST_CHECK_RATE_LIMITED'], true)) Cache::put('pm:ai-credential-backoff:'.hash('sha256', $ref), true, now()->addSeconds(60));
             Cache::put('pm:ai-credential-failure:'.hash('sha256', $ref), true, now()->addDay());
             $cacheKey = 'pm:ai-health:'.hash('sha256', $ref.'|'.$code);
             if (! Cache::add($cacheKey, true, now()->addMinutes(30))) return;

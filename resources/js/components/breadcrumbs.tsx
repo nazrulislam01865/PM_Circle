@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
 import {
@@ -32,7 +33,7 @@ export function Breadcrumbs({
                                             </BreadcrumbPage>
                                         ) : (
                                             <BreadcrumbLink asChild>
-                                                <Link href={item.href}>
+                                                <Link href={applicationUrl(item.href)}>
                                                     {item.title}
                                                 </Link>
                                             </BreadcrumbLink>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, Check, Underline, Strikethrough, Superscript, Subscript, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, IndentDecrease, Undo2, Redo2, ImagePlus, ArrowRightToLine, Trash2 } from 'lucide-react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
@@ -105,7 +106,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 try{
                     const body=new FormData();body.append('image',part);body.append('scope',mediaScope);
                     const endpoint=courseId?`/admin/learning/courses/${courseId}/editor-media`:'/admin/learning/editor-media/draft';
-                    const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??'','X-Requested-With':'XMLHttpRequest'},body});
+                    const response=await fetch(applicationUrl(endpoint),{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??'','X-Requested-With':'XMLHttpRequest'},body});
                     const data=await response.json().catch(()=>null);
                     if(!response.ok||typeof data?.url!=='string'||!editorMediaUrl.test(data.url))throw new Error(response.status===419?'Your session expired. Reload before retrying.':response.status===413?'The image exceeds the server upload limit.':response.status===429?'Too many uploads. Please try again shortly.':response.status===422?(data?.errors?.image?.[0]??data?.message??'Choose a supported image within the size limits.'):'Image upload failed. Please retry.');
                     ready.push({url:data.url,width:75,alt:'Course illustration'});

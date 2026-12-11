@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { type ReactNode } from 'react';
 import { Head, Link } from '@inertiajs/react';
@@ -11,5 +12,5 @@ export function ContentPage({ title, subtitle, children, action, className }: { 
     </div></PublicLayout>;
 }
 export function FeatureEmpty({ title, description, href, linkLabel, icon }: { title: string; description: string; href?: string; linkLabel?: string; icon?: ReactNode }) {
-    return <div className="pm-panel pm-feature-empty">{icon && <span className="pm-feature-empty-icon" aria-hidden="true">{icon}</span>}<strong>{title}</strong><p>{description}</p>{href && <Link href={href} className="pm-button pm-button-sm">{linkLabel ?? 'Explore'}</Link>}</div>;
+    return <div className="pm-panel pm-feature-empty">{icon && <span className="pm-feature-empty-icon" aria-hidden="true">{icon}</span>}<strong>{title}</strong><p>{description}</p>{href && <Link href={applicationUrl(href)} className="pm-button pm-button-sm">{linkLabel ?? 'Explore'}</Link>}</div>;
 }

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useHomeShare, type RequestToJoin } from '@/components/home/HomeEngagement';
@@ -17,14 +18,14 @@ export function usePostSecondaryActions({ postId, canInteract, onJoin, saved = f
             setSaveBusy(true);
             setSaveError('');
             const options = { preserveScroll: true, onError: () => setSaveError('Could not update saved post.'), onFinish: () => setSaveBusy(false) };
-            if (saved) router.delete(`${url}/save`, options);
-            else router.post(`${url}/save`, {}, options);
+            if (saved) router.delete(applicationUrl(`${url}/save`), options);
+            else router.post(applicationUrl(`${url}/save`), {}, options);
             return;
         }
         setSaveBusy(true);
         setSaveError('');
         try {
-            const response = await fetch(`${url}/save`, {
+            const response = await fetch(applicationUrl(`${url}/save`), {
                 method: saved ? 'DELETE' : 'POST',
                 credentials: 'same-origin',
                 headers: {

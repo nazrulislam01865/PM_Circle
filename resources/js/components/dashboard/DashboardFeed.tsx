@@ -1,5 +1,7 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { AlertCircle, Heart } from 'lucide-react';
 import { PostCheckCard, PrivatePostPagination } from '@/components/community/PostCheckCard';
 import { PostCard, type PostPreview } from '@/components/community/PostCard';
@@ -87,13 +89,13 @@ export function DashboardFeed({ dashboard, progressive = false }: { dashboard: D
                     updateSaved(post.saved, saved, Boolean(post.hidden));
                     if (dashboard.feedTab === 'saved' && !saved) {
                         feed.removeItem(post.id);
-                        if (counts.saved <= 1) router.visit(urlFor('all'), { preserveScroll: true });
+                        if (counts.saved <= 1) router.visit(applicationUrl(urlFor('all')), { preserveScroll: true });
                     } else feed.updateItem(post.id, { saved });
                 }}
                 onHiddenChange={hidden => {
                     updateHidden(Boolean(post.hidden), hidden, post.saved);
                     feed.removeItem(post.id);
-                    if (dashboard.feedTab === 'hidden' && !hidden && counts.hidden <= 1) router.visit(urlFor('all'), { preserveScroll: true });
+                    if (dashboard.feedTab === 'hidden' && !hidden && counts.hidden <= 1) router.visit(applicationUrl(urlFor('all')), { preserveScroll: true });
                 }}
                 onRemoved={() => {
                     if (post.hidden) updateHidden(true, false, post.saved);

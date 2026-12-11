@@ -6,7 +6,7 @@ use App\Domain\AI\Contracts\AiProvider;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 
 final class OpenAiResponsesProvider implements AiProvider
 {
@@ -102,7 +102,7 @@ final class OpenAiResponsesProvider implements AiProvider
         if ($model !== NanoCourseSafety::MODEL) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         $key = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->credential('api_key');
         if (! is_string($key) || $key === '') throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
-        $client = Http::withToken($key)->acceptJson()->connectTimeout(4)->timeout(15);
+        $client = AiHttp::client()->withToken($key)->acceptJson()->connectTimeout(4)->timeout(15);
         $safety = app(NanoCourseSafety::class);
         $usage = null;
         $addUsage = static function (?array $total, ?array $next): ?array {
@@ -128,7 +128,7 @@ final class OpenAiResponsesProvider implements AiProvider
         } catch (AiFailure $failure) {
             $known = $addUsage($usage, $failure->usage);
             // Never fail over after a paid safety or generation stage has completed.
-            throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known);
+            throw new AiFailure($failure->safeCode, $failure->httpStatus, retrySafe: $known === null && $failure->retrySafe, usage: $known, details: $failure->details);
         }
     }
 
@@ -157,7 +157,7 @@ final class OpenAiResponsesProvider implements AiProvider
         }
         if ($feature === 'trend_draft' && ! $diagnostic) $timeout = (int) config('pm-ai.trend_generation_timeout_seconds', 40);
         if ($feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) $timeout = min(30, $timeout);
-        $client = Http::withToken($key)->acceptJson()->timeout($timeout);
+        $client = AiHttp::client()->withToken($key)->acceptJson()->timeout($timeout);
         if ($careerReview) {
             $client->connectTimeout(4)->timeout(min(35, max(1, (int) config('pm-ai.timeout_seconds'))));
         }
@@ -204,12 +204,9 @@ final class OpenAiResponsesProvider implements AiProvider
         }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'UPSTREAM_HTTP_ERROR', 'http_status' => $response->status()]);
-            if (in_array($feature, ['trend_draft', 'scenario_generate', 'daily_challenge_review'], true) || $diagnostic || $lessonAssistant || in_array($feature, ['resume_analyze', 'resume_rewrite'], true)) {
-                $code = $response->json('error.code');
-                throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
-            }
-            throw new AiFailure(in_array($response->status(), [408, 429, 500, 502, 503, 504])
-                ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_REJECTED', 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
+            $code = $response->json('error.code') ?? $response->json('error.type');
+            throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503,
+                retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
         }
         $data = $response->json();
         $usage = is_array($data) ? ($data['usage'] ?? null) : null;

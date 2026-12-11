@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { forwardRef, type DragEvent, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Check, CheckSquare2, ChevronDown, Eye, FileText, Info, RefreshCw, Trash2, Upload } from 'lucide-react';
@@ -88,7 +89,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
             if (busy || stopped) return;
             busy = true;
             try {
-                const response = await fetch(`/settings/profile/import/${importData.id}/status`, {
+                const response = await fetch(applicationUrl(`/settings/profile/import/${importData.id}/status`), {
                     headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store',
                 });
                 if (stopped) return;
@@ -135,7 +136,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
         if (!editable || !importData.id) return;
         setWorking(true);
         setError(null);
-        router.post('/settings/profile/import/apply', { import_id: importData.id, decisions }, {
+        router.post(applicationUrl('/settings/profile/import/apply'), { import_id: importData.id, decisions }, {
             preserveScroll: true,
             onError: (messages) => setError(Object.values(messages)[0] ?? 'Unable to apply these changes.'),
             onFinish: () => setWorking(false),
@@ -164,7 +165,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
         payload.append('resume', file);
         payload.append('source', source);
         payload.append('ai_consent', aiConsent ? '1' : '0');
-        router.post('/settings/profile/resume', payload, {
+        router.post(applicationUrl('/settings/profile/resume'), payload, {
             forceFormData: true,
             preserveScroll: true,
             onProgress: (progress) => setUploadProgress(progress?.percentage ?? 0),
@@ -177,7 +178,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
         if (working) return;
         setWorking(true);
         setError(null);
-        router.patch('/settings/profile', { linkedin_url: link.trim(), tab: 'imports' }, {
+        router.patch(applicationUrl('/settings/profile'), { linkedin_url: link.trim(), tab: 'imports' }, {
             preserveScroll: true,
             onError: (messages) => setError(Object.values(messages)[0] ?? 'Unable to save LinkedIn URL.'),
             onFinish: () => setWorking(false),
@@ -206,7 +207,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
         setWorking(true);
         setError(null);
         setStatusError(null);
-        router.post(`/settings/profile/import/${importData.id}/retry`, { ai_consent: aiConsent }, {
+        router.post(applicationUrl(`/settings/profile/import/${importData.id}/retry`), { ai_consent: aiConsent }, {
             preserveScroll: true,
             onError: (messages) => setError(Object.values(messages)[0] ?? 'Unable to restart analysis.'),
             onFinish: () => setWorking(false),
@@ -217,7 +218,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
         if (!importData.id || working) return;
         setWorking(true);
         setError(null);
-        router.post('/settings/profile/import/cancel', { import_id: importData.id }, {
+        router.post(applicationUrl('/settings/profile/import/cancel'), { import_id: importData.id }, {
             preserveScroll: true,
             onError: (messages) => setError(Object.values(messages)[0] ?? 'Unable to cancel this import.'),
             onFinish: () => setWorking(false),
@@ -262,11 +263,11 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
                     <span className="pm-resume-file-badge"><FileText size={22} /></span>
                     <span className="pm-resume-file-details"><strong>{resume.original_name}</strong><small>{resume.file_size_formatted}</small></span>
                     <span className="pm-resume-file-actions">
-                        <a href={`/settings/profile/resume/${resume.id}/preview`} target="_blank" rel="noreferrer" title="Preview resume"><Eye size={16} /> Preview</a>
+                        <a href={applicationUrl(`/settings/profile/resume/${resume.id}/preview`)} target="_blank" rel="noreferrer" title="Preview resume"><Eye size={16} /> Preview</a>
                         <button type="button" onClick={() => inputRef.current?.click()} disabled={working}><RefreshCw size={16} /> Replace</button>
                         <button type="button" className="pm-resume-danger" onClick={() => {
                             if (!window.confirm('Remove this uploaded resume?')) return;
-                            router.delete(`/settings/profile/resume/${resume.id}`, { preserveScroll: true });
+                            router.delete(applicationUrl(`/settings/profile/resume/${resume.id}`), { preserveScroll: true });
                         }}><Trash2 size={16} /> Remove</button>
                     </span>
                 </div>}
@@ -360,15 +361,15 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
                     <span className="pm-resume-document-icon" aria-hidden="true"><FileText size={23} /></span>
                     <div className="pm-resume-file-details"><strong>{resume?.original_name ?? 'No resume uploaded'}</strong><small>{resume ? `Updated ${resume.updated_at} · ${resume.file_size_formatted}` : 'Private by default'}</small></div>
                     <div className="pm-resume-file-actions">
-                        <a href="/settings/profile/resume/export?format=pdf" target="_blank" rel="noreferrer" title="Print or save as PDF"><FileText size={16} /> Download PDF</a>
-                        <a href="/settings/profile/resume/export?format=word"><FileText size={16} /> Download Word</a>
-                        <a href="/settings/profile/resume/export?format=word"><RefreshCw size={16} /> Generate from profile</a>
+                        <a href={applicationUrl("/settings/profile/resume/export?format=pdf")} target="_blank" rel="noreferrer" title="Print or save as PDF"><FileText size={16} /> Download PDF</a>
+                        <a href={applicationUrl("/settings/profile/resume/export?format=word")}><FileText size={16} /> Download Word</a>
+                        <a href={applicationUrl("/settings/profile/resume/export?format=word")}><RefreshCw size={16} /> Generate from profile</a>
                     </div>
                 </div>
                 <label className="pm-resume-visibility"><input type="checkbox" role="switch" checked={visibility} onChange={(event) => {
                     const next = event.target.checked;
                     setVisibility(next);
-                    router.patch('/settings/profile', { resume_employer_visibility: next, tab: 'imports' }, {
+                    router.patch(applicationUrl('/settings/profile'), { resume_employer_visibility: next, tab: 'imports' }, {
                         preserveScroll: true, onError: () => setVisibility(!next),
                     });
                 }} /> Allow employers to view my resume</label>

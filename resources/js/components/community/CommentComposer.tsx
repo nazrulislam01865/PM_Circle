@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { usePage } from '@inertiajs/react';
 import { ImageIcon, LoaderCircle, Send, Smile, X } from 'lucide-react';
@@ -99,7 +100,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
         const request = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const response = await fetch(`/members/mention-suggestions?q=${encodeURIComponent(mention.query.trim())}`, {
+                const response = await fetch(applicationUrl(`/members/mention-suggestions?q=${encodeURIComponent(mention.query.trim())}`), {
                     credentials: 'same-origin', signal: request.signal,
                     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 });
@@ -217,7 +218,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
             if (parentId !== null) payload.append('parent_id', String(parentId));
             if (mentions.length && replyToCommentId) payload.append('reply_to_id', String(replyToCommentId));
             mentions.forEach((item, index) => { payload.append(`mentions[${index}][id]`, String(item.id)); payload.append(`mentions[${index}][start]`, String(item.start)); });
-            const response = await fetch(`/posts/${postId}/comments`, {
+            const response = await fetch(applicationUrl(`/posts/${postId}/comments`), {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
                 body: payload,
@@ -288,7 +289,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
             {mentionOpen && <CommentMentionSuggestions id={mentionId} members={members} active={activeMention}
                 loading={!currentSuggestions} error={currentSuggestions?.error ?? ''} onChoose={chooseMention} onActive={setActiveMention}/>}
             {body.length >= maxLength * .9 && <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>}
-            {allowMedia && preview && <div className="pm-comment-media-preview"><img src={preview} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" disabled={busy} onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
+            {allowMedia && preview && <div className="pm-comment-media-preview"><img src={applicationUrl(preview)} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" disabled={busy} onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
             {emojiOpen && <div className="pm-comment-emoji-list" role="group" aria-label="Choose an emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} disabled={busy} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
             {(reviewNotice || error) && <div className="pm-comment-feedback-stack">
                 {reviewNotice && <CommentFeedback tone="info" message={reviewNotice}/>}

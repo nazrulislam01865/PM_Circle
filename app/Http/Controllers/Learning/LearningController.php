@@ -31,7 +31,7 @@ final class LearningController extends Controller
 
         $user = $request->user();
         $joined = $user && ! $user->is_admin && $user->status === 'active' && (int) $user->onboarding_step >= 3 && $user->hasVerifiedEmail();
-        $legacyTab = $request->is('dashboard/learning') && in_array($request->query('tab'), ['paths', 'practice', 'exams'], true);
+        $legacyTab = \App\Support\ApplicationPath::matches($request, 'dashboard/learning') && in_array($request->query('tab'), ['paths', 'practice', 'exams'], true);
         $learning = $legacyTab
             ? ($joined ? $overview->paths($user) : ['paths' => $overview->publicPaths(), 'courses' => $overview->publicPracticeModules()])
             : ['paths' => [], 'courses' => []];

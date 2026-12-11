@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { listenToMediaQuery } from '@/lib/mediaQuery';
@@ -80,7 +81,7 @@ export function MemberHeaderSlider({ completion }: { completion?: number }) {
             <div key={`in-${revision}`} className={`pm-member-header-slider-copy${previous !== null && !reducedMotion ? ' is-entering' : ''}`}>
                 <strong>{slides[active].title}</strong>
                 <span>{slides[active].message}</span>
-                <Link className="pm-member-header-slider-action" href={slides[active].href}>{slides[active].action}</Link>
+                <Link className="pm-member-header-slider-action" href={applicationUrl(slides[active].href)}>{slides[active].action}</Link>
             </div>
         </div>
         <div className="pm-member-header-slider-controls" role="group" aria-label="Choose announcement">

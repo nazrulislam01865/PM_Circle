@@ -22,8 +22,13 @@ final class RoleAwareLoginResponse implements LoginResponse
         // URL send a newly authenticated member to the other account area.
         $intended = $request->session()->get('url.intended');
         $path = is_string($intended) ? parse_url($intended, PHP_URL_PATH) : null;
-        if (is_string($path) && ($path === '/admin' || str_starts_with($path, '/admin/'))) {
-            $request->session()->forget('url.intended');
+        if (is_string($path)) {
+            $logical = \App\Support\ApplicationPath::canonical($path);
+            if ($logical === '/admin' || str_starts_with($logical, '/admin/')
+                || (config('launch.enabled') && ! \App\Support\ApplicationPath::isMounted($path))
+                || (! config('launch.enabled') && \App\Support\ApplicationPath::isMounted($path))) {
+                $request->session()->forget('url.intended');
+            }
         }
 
         return redirect()->intended(route('dashboard'));

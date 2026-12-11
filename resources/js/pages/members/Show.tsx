@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePublicPageBanner } from '@/components/pm/PublicPageBanner';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, Briefcase, MapPin, UserRoundCheck, LayoutGrid, FileText } from 'lucide-react';
@@ -26,20 +27,20 @@ export default function Show({ member, overview, posts, activeTab, following, is
     const postsHref = (cursor?: string | null) => `${href}?tab=posts${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
     const location = profile.editor_details?.compact?.display_location ?? [profile.city, profile.country].filter(Boolean).join(', ');
     const refreshPosts = () => router.reload({ only: ['posts'] });
-    const follow = () => !canInteract ? router.visit('/login') : router.visit(`${href}/follow`, { method: following ? 'delete' : 'post', preserveScroll: true });
+    const follow = () => !canInteract ? router.visit(applicationUrl('/login')) : router.visit(applicationUrl(`${href}/follow`), { method: following ? 'delete' : 'post', preserveScroll: true });
     return <PublicLayout active="/members" banner={{title: 'Member profile', currentLabel: member.name, parents: [{label: 'Members', href: '/members'}]}}>
         <Head title={`${member.name} - PMwaypoint`} />
         <div className="pm-container pm-page"><div className="pm-profile-page">
             <header className="pm-profile-top-bar">
                 <div className="pm-profile-top-actions ml-auto flex-wrap">
-                    <Link href="/members" className="pm-btn pm-btn-secondary"><ArrowLeft size={16}/> All members</Link>
-                    {isOwnProfile ? <Link href="/settings/profile" className="pm-btn pm-btn-primary">Edit profile</Link>
+                    <Link href={applicationUrl("/members")} className="pm-btn pm-btn-secondary"><ArrowLeft size={16}/> All members</Link>
+                    {isOwnProfile ? <Link href={applicationUrl("/settings/profile")} className="pm-btn pm-btn-primary">Edit profile</Link>
                         : (canFollow || following) && <button type="button" className={`pm-btn ${following ? 'pm-btn-secondary' : 'pm-btn-primary'}`} onClick={follow}><UserRoundCheck size={17}/>{following ? 'Following' : canInteract ? 'Follow member' : 'Log in to follow'}</button>}
                 </div>
             </header>
             <nav className="pm-profile-nav-tabs pm-member-tertiary-sticky pm-workspace-tabs" aria-label="Member profile tabs">
-                <Link href={href} className={`pm-profile-tab-item pm-workspace-tab ${activeTab === 'overview' ? 'is-active' : ''}`} aria-current={activeTab === 'overview' ? 'page' : undefined}><LayoutGrid aria-hidden="true"/><span>Overview</span></Link>
-                <Link href={postsHref()} className={`pm-profile-tab-item pm-workspace-tab ${activeTab === 'posts' ? 'is-active' : ''}`} aria-current={activeTab === 'posts' ? 'page' : undefined}><FileText aria-hidden="true"/><span>Posts</span></Link>
+                <Link href={applicationUrl(href)} className={`pm-profile-tab-item pm-workspace-tab ${activeTab === 'overview' ? 'is-active' : ''}`} aria-current={activeTab === 'overview' ? 'page' : undefined}><LayoutGrid aria-hidden="true"/><span>Overview</span></Link>
+                <Link href={applicationUrl(postsHref())} className={`pm-profile-tab-item pm-workspace-tab ${activeTab === 'posts' ? 'is-active' : ''}`} aria-current={activeTab === 'posts' ? 'page' : undefined}><FileText aria-hidden="true"/><span>Posts</span></Link>
             </nav>
             <div className="pm-profile-main-col min-w-0 w-full">
                 <div className="pm-hero-card">
@@ -58,7 +59,7 @@ export default function Show({ member, overview, posts, activeTab, following, is
                     : <section className="pm-profile-main-col" aria-label="Member posts">
                         <h2 className="pm-card-title">Posts</h2>
                         {posts.data.length ? posts.data.map(post => <PostCard key={post.id} post={post} isGuest={!canInteract}
-                            onJoin={() => router.visit('/login')} onHiddenChange={refreshPosts} onRemoved={refreshPosts} onUpdated={refreshPosts}/>)
+                            onJoin={() => router.visit(applicationUrl('/login'))} onHiddenChange={refreshPosts} onRemoved={refreshPosts} onUpdated={refreshPosts}/>)
                             : <FeatureEmpty title="No posts yet" description="There are no published posts available to you on this page."/>}
                         <AdjacentPagination previous={posts.previous_cursor ? postsHref(posts.previous_cursor) : null} next={posts.next_cursor ? postsHref(posts.next_cursor) : null} label="Member post pages" nextLabel="Older posts"/>
                     </section>}

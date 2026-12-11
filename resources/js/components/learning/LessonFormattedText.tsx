@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { paragraphFormat, paragraphStyle } from './readingFormattingRanges';
 import { Fragment, type ReactNode } from 'react';
 import { inlinePieces, richLine, contentBoxLines, contentBoxStyle, decorationFromClasses, decorationStyle } from './readingFormattingRanges';
@@ -5,7 +6,7 @@ import { inlinePieces, richLine, contentBoxLines, contentBoxStyle, decorationFro
 // Render only the restricted formatting vocabulary. React escapes every text node.
 function inline(text:string):ReactNode[] {
     return inlinePieces(text).filter(piece=>!piece.markup).map(piece=>{
-        if(piece.image)return <img key={piece.start} className="pm-rich-image" src={piece.image.url} alt={piece.image.alt} style={{width:`${piece.image.width}%`}} loading="lazy"/>;
+        if(piece.image)return <img key={piece.start} className="pm-rich-image" src={applicationUrl(piece.image.url)} alt={piece.image.alt} style={{width:`${piece.image.width}%`}} loading="lazy"/>;
         let content:ReactNode=piece.text;
         if(piece.classes.includes('pm-reading-bold'))content=<strong>{content}</strong>;
         if(piece.classes.includes('pm-reading-italic'))content=<em>{content}</em>;

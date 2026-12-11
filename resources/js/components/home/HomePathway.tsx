@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
@@ -54,7 +55,7 @@ function ExamCarousel({ content, iconAssets, promotion, isMember }: { content: H
                 <h2 id="pm-pathway-exams-title">{content.heading}</h2>
                 <p>{content.description}</p>
             </div>
-            <Link href={content.compare_url || "/pricing"} className="pm-pathway-compare">{content.compare_label} <ArrowRight aria-hidden="true" size={19}/></Link>
+            <Link href={applicationUrl(content.compare_url || "/pricing")} className="pm-pathway-compare">{content.compare_label} <ArrowRight aria-hidden="true" size={19}/></Link>
         </div>
         <ProfileRewardPromotion promotion={promotion} isMember={isMember} />
         {items.length > 0 && <>
@@ -74,8 +75,8 @@ function ExamCarousel({ content, iconAssets, promotion, isMember }: { content: H
                                 {item.features.map(feature => <span key={feature}>{feature}</span>)}
                             </div>
                             <div className="pm-pathway-exam-actions">
-                                <Link href={item.button_url || "/learning"} className="pm-button pm-button-sm">{item.button_label}<ArrowRight aria-hidden="true" size={18}/></Link>
-                                <Link href={item.plans_url || "/pricing"} className="pm-pathway-plan-link">{item.plans_label}</Link>
+                                <Link href={applicationUrl(item.button_url || "/learning")} className="pm-button pm-button-sm">{item.button_label}<ArrowRight aria-hidden="true" size={18}/></Link>
+                                <Link href={applicationUrl(item.plans_url || "/pricing")} className="pm-pathway-plan-link">{item.plans_label}</Link>
                             </div>
                         </article>;
                     })}
@@ -99,12 +100,12 @@ function ExamCarousel({ content, iconAssets, promotion, isMember }: { content: H
 
 function ProfessionalSkillsBanner({ content }: { content: HomePathwayContent['banner'] }) {
     return <section className="pm-pathway-banner" aria-label="Professional skills">
-        {content.icon_image ? <img src={content.icon_image} className="pm-home-custom-icon pm-pathway-banner-icon" width={36} height={36} alt="" aria-hidden="true"/> : <MessageCircle aria-hidden="true" className="pm-pathway-banner-icon" size={36} strokeWidth={1.8}/>} 
+        {content.icon_image ? <img src={applicationUrl(content.icon_image)} className="pm-home-custom-icon pm-pathway-banner-icon" width={36} height={36} alt="" aria-hidden="true"/> : <MessageCircle aria-hidden="true" className="pm-pathway-banner-icon" size={36} strokeWidth={1.8}/>} 
         <div className="pm-pathway-banner-copy">
             <h2>{content.heading}</h2>
             <p>{content.description}</p>
         </div>
-        <Link href={content.button_url || "/learning"} className="pm-button pm-button-outline pm-pathway-banner-button">
+        <Link href={applicationUrl(content.button_url || "/learning")} className="pm-button pm-button-outline pm-pathway-banner-button">
             {content.button_label}<ArrowRight size={18} aria-hidden="true" />
         </Link>
     </section>;

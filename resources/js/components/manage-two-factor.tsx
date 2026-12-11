@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Form } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -59,7 +60,7 @@ export default function ManageTwoFactor(props: Props) {
                     </p>
 
                     <div className="relative inline">
-                        <Form {...disable.form()}>
+                        <Form {...applicationUrl(disable.form())}>
                             {({ processing }) => (
                                 <Button
                                     variant="destructive"
@@ -95,7 +96,7 @@ export default function ManageTwoFactor(props: Props) {
                             </Button>
                         ) : (
                             <Form
-                                {...enable.form()}
+                                {...applicationUrl(enable.form())}
                                 onSuccess={() => setShowSetupModal(true)}
                             >
                                 {({ processing }) => (

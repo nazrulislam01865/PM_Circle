@@ -7,7 +7,7 @@ use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 
 /** Approved Claude backup: structured tool result, no tool execution or autonomous actions. */
 final class AnthropicMessagesProvider implements AiProvider
@@ -31,7 +31,7 @@ final class AnthropicMessagesProvider implements AiProvider
         if (! $key) throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         try {
-            $response = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds', 25)))->post('https://api.anthropic.com/v1/messages', [
+            $response = AiHttp::client()->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds', 25)))->post('https://api.anthropic.com/v1/messages', [
                 'model' => $model, 'max_tokens' => $maxOutputTokens, 'system' => $instructions,
                 'messages' => [['role' => 'user', 'content' => $message]],
                 'tools' => [['name' => 'pmwaypoint_structured_answer', 'description' => 'Return the requested answer as structured data only.', 'input_schema' => $schema]],
@@ -40,7 +40,8 @@ final class AnthropicMessagesProvider implements AiProvider
         } catch (ConnectionException) { throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503); }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            throw new AiFailure(ProviderHttpFailure::code($response->status()), 503, retrySafe: in_array($response->status(), [401,402,403,404,429], true));
+            $code = $response->json('error.code') ?? $response->json('error.type');
+            throw new AiFailure(ProviderHttpFailure::code($response->status(), is_string($code) ? $code : null), 503, retrySafe: in_array($response->status(), [401,402,403,404,429], true));
         }
         $data = $response->json();
         $tool = collect($data['content'] ?? [])->filter(fn ($part) => ($part['type'] ?? null) === 'tool_use' && ($part['name'] ?? null) === 'pmwaypoint_structured_answer');

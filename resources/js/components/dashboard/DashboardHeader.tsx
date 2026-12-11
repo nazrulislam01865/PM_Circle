@@ -1,5 +1,7 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
-import { Link as InertiaLink, router, usePage } from '@inertiajs/react';
+import { Link as InertiaLink, router } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { ChevronDown, History, LogOut, Menu, Search, Settings2, UserRound, X } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
@@ -29,7 +31,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
         const query = search.trim();
         if (query.length > 0 && searchDestination) {
             setSearchOpen(false);
-            router.get(searchDestination, { search: query });
+            router.get(applicationUrl(searchDestination), { search: query });
         }
     };
     const closeSearch = () => { setSearchOpen(false); searchButton.current?.focus(); };
@@ -58,7 +60,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
         <div className="pm-dash-header-right">
             <NotificationBell/>
             <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar}/><ChevronDown size={17}/></button>
-            {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href="/settings/profile" role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><UserRound size={17}/> My profile</Link>{available('/activity-log') && <Link href="/activity-log" role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><History size={17}/> Activity Log</Link>}<Link href="/settings/account" role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><InertiaLink href="/logout" method="post" as="button" role="menuitem" onClick={() => setMenuOpen(false)}><LogOut size={17}/> Log out</InertiaLink></div>}
+            {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href={applicationUrl("/settings/profile")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><UserRound size={17}/> My profile</Link>{available('/activity-log') && <Link href={applicationUrl("/activity-log")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><History size={17}/> Activity Log</Link>}<Link href={applicationUrl("/settings/account")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><InertiaLink href="/logout" method="post" as="button" role="menuitem" onClick={() => setMenuOpen(false)}><LogOut size={17}/> Log out</InertiaLink></div>}
         </div>
     </div>;
 }

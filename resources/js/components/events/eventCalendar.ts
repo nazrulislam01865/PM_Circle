@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 // Generate a local calendar file from the published event, never from private registration data.
 import type { EventDetail } from './eventTypes';
 
@@ -15,7 +16,7 @@ export function eventCalendar(event: EventDetail, origin: string): string | null
         `UID:${escape(`${event.slug}@${new URL(origin).host}`)}`, `DTSTAMP:${date(new Date().toISOString())}`, `DTSTART:${start}`,
         ...(end && end > start ? [`DTEND:${end}`] : []), `SUMMARY:${escape(event.title)}`,
         `LOCATION:${escape(event.format === 'online' ? 'Online' : [event.venue, event.address, event.location].filter(Boolean).join(', '))}`,
-        `URL:${origin}/events/${encodeURIComponent(event.slug)}`, 'END:VEVENT', 'END:VCALENDAR'];
+        `URL:${origin}${applicationUrl(`/events/${encodeURIComponent(event.slug)}`)}`, 'END:VEVENT', 'END:VCALENDAR'];
     // RFC 5545 folding at 75 UTF-8 octets, not characters.
     const encoder = new TextEncoder();
     return lines.map(line => {

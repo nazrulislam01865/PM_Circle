@@ -5,10 +5,12 @@ namespace App\Domain\Careers\Services;
 /** Bounded, separately metered report generation; never replay an unknown outcome. */
 final class CareerTrendGeneration
 {
-    public const RETRYABLE = ['OUTPUT_TRUNCATED', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE', 'TREND_QUALITY_BELOW_MINIMUM', 'TREND_REPEATED_CONTENT', 'UNVERIFIED_SOURCES', 'TREND_TEMPLATE_MISMATCH', 'INCOMPLETE_AI_RESPONSE', 'PROVIDER_RATE_LIMITED', 'PROVIDER_UNAVAILABLE'];
+    public const RETRYABLE = ['OUTPUT_TRUNCATED', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE', 'TREND_QUALITY_BELOW_MINIMUM', 'TREND_REPEATED_CONTENT', 'UNVERIFIED_SOURCES', 'TREND_TEMPLATE_MISMATCH', 'INCOMPLETE_AI_RESPONSE', 'PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_UNAVAILABLE'];
 
     public static function canCorrect(array $settings, int $attempt, string $code, bool $fallback = false): bool
     {
+        // Rate and quota errors are not content defects. Require an explicit retry after recovery.
+        if (in_array($code, ['PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED'], true)) return false;
         if (empty($settings['research_retry']) || ! in_array($code, self::RETRYABLE, true)) return false;
         $limit = min(3, max(1, (int) ($settings['research_attempts'] ?? 1)));
         return $attempt < $limit || ($attempt === 3 && $limit === 3 && $fallback);

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, router } from '@inertiajs/react';
 import { Archive, Pencil, Plus, Save, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -50,7 +51,7 @@ export default function AiRefillPackages({ packages, providers }: { packages: Pa
         const archive = editor.kind === 'archive';
         try {
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch(archive ? `/admin/ai/packages/${editor.pack?.id}/disable` : '/admin/ai/packages', {
+            const response = await fetch(applicationUrl(archive ? `/admin/ai/packages/${editor.pack?.id}/disable` : '/admin/ai/packages'), {
                 method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
                 body: JSON.stringify(archive ? { reason: editor.reason.trim() } : { code: editor.code, title: editor.title.trim(), credits: Number(editor.credits), price_minor: priceMinor, currency: 'BDT', expires_after_days: editor.expiry === '' ? null : Number(editor.expiry), active: editor.active, reason: editor.reason.trim(), replace_id: editor.pack?.id ?? null }),
             });

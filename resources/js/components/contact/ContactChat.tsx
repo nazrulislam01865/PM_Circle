@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { Mail, MessageCircle, MessageSquare, X } from 'lucide-react';
 import { useState } from 'react';
@@ -18,11 +19,11 @@ export function ContactSupportCards({ email, hours }: { email: string | null; ho
     return <div className="pm-contact-support-stack">
         <section className="pm-contact-card pm-contact-support-card"><h2>Email support</h2>
             <div className="pm-contact-support-detail"><span className="pm-contact-support-icon"><Mail aria-hidden="true" size={22}/></span>
-                <div>{email ? <a href={`mailto:${email}`}>{email}</a> : <strong>Support email not configured</strong>}<small>{email ? 'Email our support team' : 'A verified support address will appear here'}</small></div>
+                <div>{email ? <a href={applicationUrl(`mailto:${email}`)}>{email}</a> : <strong>Support email not configured</strong>}<small>{email ? 'Email our support team' : 'A verified support address will appear here'}</small></div>
             </div>
         </section>
         <section className="pm-contact-card pm-contact-support-card"><div className="pm-contact-chat-card-heading"><h2>Live chat</h2><span className="pm-contact-offline"><i/> Offline</span></div>
-            <div className="pm-contact-chat-card-bottom"><MessageSquare size={24} aria-hidden="true"/><span>{hours}</span><Link href="/contact#pm-contact-form-heading" className="pm-contact-chat-card-link">Contact form</Link></div>
+            <div className="pm-contact-chat-card-bottom"><MessageSquare size={24} aria-hidden="true"/><span>{hours}</span><Link href={applicationUrl("/contact#pm-contact-form-heading")} className="pm-contact-chat-card-link">Contact form</Link></div>
         </section>
     </div>;
 }

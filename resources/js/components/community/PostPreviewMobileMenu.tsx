@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { ArrowRight, Bookmark, Share2 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -13,6 +14,6 @@ export function PostPreviewMobileMenu({ secondary, readHref, authorName }: {
     return <EngagementOverflowMenu mobileItems label={`More options for post by ${authorName}`} actions={[
         { label: secondary.copied ? 'Copied' : 'Share', icon: <Share2 size={17}/>, onSelect: () => { void secondary.share(); } },
         { label: secondary.saved ? 'Saved' : 'Save', icon: <Bookmark size={17}/>, disabled: secondary.saveBusy, onSelect: () => { void secondary.toggleSave(); } },
-        { label: 'Read discussion', icon: <ArrowRight size={17}/>, onSelect: () => router.visit(readHref) },
+        { label: 'Read discussion', icon: <ArrowRight size={17}/>, onSelect: () => router.visit(applicationUrl(readHref)) },
     ]}/>;
 }

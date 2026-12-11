@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePostSecondaryActions } from './usePostSecondaryActions';
 import { PostPreviewMobileMenu } from './PostPreviewMobileMenu';
 import { Link } from '@inertiajs/react';
@@ -25,8 +26,8 @@ export function PostCardV2({ post, canInteract = false, onJoin, sample = false }
             <div><strong><PostAuthorLink href={authorHref} name={post.author.name} unavailable={authorUnavailable}>{post.author.name}</PostAuthorLink></strong><small>{post.author.profile?.role || 'Project professional'} · {sample ? 'Sample discussion' : homeRelativeDate(post.published_at || '')}</small></div>
             {sample ? <SamplePostMobileMenu href={href} onJoin={onJoin}/> : <PostPreviewMobileMenu secondary={secondary} readHref={href} authorName={post.author.name}/>}
         </header>
-        <div className="pm-v2-post-content"><h3><Link href={href}>{post.title || 'Community discussion'}</Link></h3>
-            <Link href={href} className="pm-unified-post-body-link" aria-label={`View discussion by ${post.author.name}`}><PostContent body={post.body} image={post.image_path} className="pm-v2-post-body"/></Link>
+        <div className="pm-v2-post-content"><h3><Link href={applicationUrl(href)}>{post.title || 'Community discussion'}</Link></h3>
+            <Link href={applicationUrl(href)} className="pm-unified-post-body-link" aria-label={`View discussion by ${post.author.name}`}><PostContent body={post.body} image={post.image_path} className="pm-v2-post-body"/></Link>
             {post.ai_generated && <span className="pm-ai-disclosure">AI-generated community content</span>}</div>
         <footer className="pm-v2-post-actions">
             {sample ? <PreviewEngagementActions href={href} reactions={post.reactions_count ?? post.likes_count ?? 0} onJoin={onJoin} showSave/>

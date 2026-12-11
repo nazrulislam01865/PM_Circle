@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CommentMentionText } from './CommentMentionText';
 import { X } from 'lucide-react';
 import { ContentActionMenu } from './ContentActionMenu';
@@ -49,7 +50,7 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
         setLoadingReplies(true); setReplyError('');
         try {
             const after = serverReplies.filter(reply => !removedReplyIds.includes(reply.id)).at(-1)?.id;
-            const response = await fetch(`/posts/${postId}/comments/${rootId}/replies${after ? `?after=${after}` : ''}`, {
+            const response = await fetch(applicationUrl(`/posts/${postId}/comments/${rootId}/replies${after ? `?after=${after}` : ''}`), {
                 headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: request.signal,
             });
             if (!response.ok) throw new Error('Unable to load replies. Please retry.');
@@ -115,7 +116,7 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true); setError(''); setActiveReply(null);
-        fetch(`/posts/${postId}/comments/preview?sort=${sort}`, {
+        fetch(applicationUrl(`/posts/${postId}/comments/preview?sort=${sort}`), {
             headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal,
         }).then(async response => { if (!response.ok) throw new Error('Unable to load comments.'); return response.json() as Promise<PreviewResponse>; })
             .then(result => { setComments(result.data); setHasMore(result.has_more); })
@@ -143,6 +144,6 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
                 onToggleReply={id => setActiveReply(previous => previous === id ? null : id)}
                 onCreatedReply={addReply} onDeleted={(id, count, retained, rootId, remaining) => { setComments(previous => previous.filter(item => item.id !== id || retained).map(item => item.id === rootId ? { ...item, ...(retained ? { deleted_at: new Date().toISOString(), body: 'Comment deleted', viewer_is_author: false, media_url: null } : {}), replies: item.replies.filter(reply => reply.id !== id), replies_count: remaining ?? item.replies_count } : item).filter(item => !item.deleted_at || (item.replies_count ?? item.replies.length) > 0)); onPosted(count); }}/>)}
         </div>}
-        {hasMore && <Link className="pm-inline-comments-more" href={`/posts/${postId}#post-comments`}>View all comments</Link>}
+        {hasMore && <Link className="pm-inline-comments-more" href={applicationUrl(`/posts/${postId}#post-comments`)}>View all comments</Link>}
     </section>;
 }

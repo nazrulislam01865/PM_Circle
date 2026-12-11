@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Gift, X } from 'lucide-react';
@@ -47,10 +48,10 @@ function RewardOfferDialog({ open, onOpenChange, discountLabel, isMember }: {
                     </li>)}
                 </ol>
                 <div className="pm-reward-offer-actions">
-                    <Link className="pm-reward-offer-primary" href={isMember ? '/settings/profile?tab=edit' : '/register'}>
+                    <Link className="pm-reward-offer-primary" href={applicationUrl(isMember ? '/settings/profile?tab=edit' : '/register')}>
                         {isMember ? 'Complete your profile' : 'Register & complete profile'}
                     </Link>
-                    {!isMember && <p>Already a member? <Link href="/login">Log in</Link></p>}
+                    {!isMember && <p>Already a member? <Link href={applicationUrl("/login")}>Log in</Link></p>}
                 </div>
             </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

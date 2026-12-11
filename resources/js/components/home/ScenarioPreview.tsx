@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import { Avatar } from '@/components/pm/Avatar';
@@ -30,7 +31,7 @@ export function ScenarioPreview({ scenario, responses, content, canInteract, onJ
         <div className="pm-home-scenario-highlight">
             <div className="pm-home-scenario-topline">
                 <span className="pm-home-scenario-eyebrow">{content?.heading ?? "Today's scenario"}</span>
-                <Link href={content?.view_all_url || '/daily-challenge'} className="pm-home-scenario-view-all">
+                <Link href={applicationUrl(content?.view_all_url || '/daily-challenge')} className="pm-home-scenario-view-all">
                     {content?.view_all_label ?? 'View all'} <ArrowRight size={16} aria-hidden="true"/>
                 </Link>
             </div>
@@ -39,7 +40,7 @@ export function ScenarioPreview({ scenario, responses, content, canInteract, onJ
                 {content?.status_label && <p className="pm-home-scenario-meta">{content.status_label}</p>}
                 <p className="pm-home-scenario-summary">{scenario.summary}</p>
                 <div className="pm-home-scenario-cta">
-                    <Link href={readUrl} className="pm-button pm-button-sm">{content?.read_button_label ?? content?.button_label ?? 'Read full scenario'} <ArrowRight size={18} aria-hidden="true"/></Link>
+                    <Link href={applicationUrl(readUrl)} className="pm-button pm-button-sm">{content?.read_button_label ?? content?.button_label ?? 'Read full scenario'} <ArrowRight size={18} aria-hidden="true"/></Link>
                 </div>
             </> : <p className="pm-empty">{content?.empty_message ?? 'Practical scenarios are being prepared for the community.'}</p>}
         </div>
@@ -67,7 +68,7 @@ export function ScenarioPreview({ scenario, responses, content, canInteract, onJ
                         </div>
                     </div>
                 </article>)}
-                {responses.length > 0 && <Link href={url} className="pm-home-scenario-read-comments">Read all comments <ArrowRight size={16} aria-hidden="true"/></Link>}
+                {responses.length > 0 && <Link href={applicationUrl(url)} className="pm-home-scenario-read-comments">Read all comments <ArrowRight size={16} aria-hidden="true"/></Link>}
             </div>
         </>}
     </section>;

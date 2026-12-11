@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -7,7 +8,7 @@ import { paginationWindow } from '@/lib/pagination-window';
 type PageControlProps = { label: string; children: ReactNode; active?: boolean; href?: string | null; onClick?: () => void; preserveState?: boolean };
 function PageControl({ label, children, active = false, href, onClick, preserveState }: PageControlProps) {
     const className = 'pm-guide-button is-outline pm-pagination-control';
-    if (href) return <Link href={href} className={className} aria-label={label} aria-current={active ? 'page' : undefined} preserveScroll preserveState={preserveState}>{children}</Link>;
+    if (href) return <Link href={applicationUrl(href)} className={className} aria-label={label} aria-current={active ? 'page' : undefined} preserveScroll preserveState={preserveState}>{children}</Link>;
     return <button type="button" className={className} aria-label={label} aria-current={active ? 'page' : undefined} disabled={!onClick} onClick={onClick}>{children}</button>;
 }
 

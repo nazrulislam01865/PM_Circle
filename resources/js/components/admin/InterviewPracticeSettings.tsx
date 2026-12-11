@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -17,7 +18,7 @@ export function InterviewPracticeSettings({ settings, roles }: { settings: Inter
         event.preventDefault();
         if (busy) return;
         setBusy(true); setErrors({});
-        router.put('/admin/interview-preparation/settings', { ...draft, role_profiles: draft.role_profiles.map(item => ({ ...item, focus: [...new Set((focusText[item.role] ?? '').split('\n').map(line => line.trim()).filter(Boolean))] })) }, {
+        router.put(applicationUrl('/admin/interview-preparation/settings'), { ...draft, role_profiles: draft.role_profiles.map(item => ({ ...item, focus: [...new Set((focusText[item.role] ?? '').split('\n').map(line => line.trim()).filter(Boolean))] })) }, {
             preserveScroll: true, onError: setErrors, onFinish: () => setBusy(false),
         });
     };

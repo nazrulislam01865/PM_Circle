@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
@@ -94,7 +95,7 @@ export default function PmpPublicPage({ content, version, selectedSection = 'her
     function save() {
         if (busy || !dirty) return;
         setBusy(true); setErrors({});
-        router.put(`/admin/exam-simulator/pmp?section=${selected}`, { content: data, version }, {
+        router.put(applicationUrl(`/admin/exam-simulator/pmp?section=${selected}`), { content: data, version }, {
             preserveScroll: true,
             onSuccess: () => { setSaved(true); setDirty(false); },
             onError: validation => { setSaved(false); setErrors(validation); },
@@ -171,7 +172,7 @@ export default function PmpPublicPage({ content, version, selectedSection = 'her
         <div className="pm-admin-panel pm-admin-editor-toolbar">
             <div><span className="pm-admin-kicker">PUBLIC EXAM SIMULATOR</span><strong>Page content</strong><small>{dirty ? 'Unsaved changes' : 'All changes saved'}</small></div>
             <div className="pm-admin-editor-actions">
-                <Link href="/exam-simulator/pmp/details" target="_blank" className="pm-admin-button pm-admin-button-quiet">Preview page <ExternalLink size={16}/></Link>
+                <Link href={applicationUrl("/exam-simulator/pmp/details")} target="_blank" className="pm-admin-button pm-admin-button-quiet">Preview page <ExternalLink size={16}/></Link>
                 <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={!dirty || busy} onClick={save}><Save size={17}/>{busy ? 'Saving…' : 'Save changes'}</button>
             </div>
         </div>

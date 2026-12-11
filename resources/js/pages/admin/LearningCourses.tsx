@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Upload, Ellipsis, Trash2, Star } from 'lucide-react';
@@ -31,12 +32,12 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
     const { flash } = usePage<{ flash?: { status?: string } }>().props;
     const applyFilters = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        router.get('/admin/learning/courses', { search, status }, { preserveScroll: true, preserveState: true });
+        router.get(applicationUrl('/admin/learning/courses'), { search, status }, { preserveScroll: true, preserveState: true });
     };
     const toggle = (course: CourseRow) => {
         if (changing !== null) return;
         setChanging(course.id); setActionError('');
-        router.patch(`/admin/learning/courses/${course.id}/publish`, {}, {
+        router.patch(applicationUrl(`/admin/learning/courses/${course.id}/publish`), {}, {
             preserveScroll: true,
             onError: errors => setActionError(Object.values(errors)[0] ?? 'Could not update the course.'),
             onFinish: () => setChanging(null),
@@ -55,20 +56,20 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
         <section className="pm-admin-panel pm-course-admin-panel" aria-labelledby="course-bank-title">
             <div className="pm-course-admin-heading">
                 <div><h2 id="course-bank-title">All courses</h2><p>Published courses appear in the member library. Drafts remain private.</p></div>
-                <div className="pm-admin-editor-actions pm-course-library-actions"><Link className="pm-admin-button pm-admin-button-quiet" href="/admin/learning/courses/catalog-settings">Browse Courses settings</Link><Link className="pm-admin-button pm-admin-button-quiet" href="/admin/learning/courses/import"><Upload size={17} aria-hidden="true"/> Bulk import</Link><Link className="pm-admin-button pm-admin-button-primary" href="/admin/learning/courses/create"><Plus size={17}/> Add course</Link></div>
+                <div className="pm-admin-editor-actions pm-course-library-actions"><Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/learning/courses/catalog-settings")}>Browse Courses settings</Link><Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/learning/courses/import")}><Upload size={17} aria-hidden="true"/> Bulk import</Link><Link className="pm-admin-button pm-admin-button-primary" href={applicationUrl("/admin/learning/courses/create")}><Plus size={17}/> Add course</Link></div>
             </div>
             <form className="pm-course-admin-filters" onSubmit={applyFilters} role="search">
                 <label className="pm-admin-field"><span>Search courses</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Title, category or course link"/></label>
                 <AdminChoice id="course-library-publication" label="Publication" value={status} options={[{value:'all',label:'All courses'},{value:'published',label:'Published'},{value:'draft',label:'Drafts'}]} onChange={setStatus}/>
                 <button type="submit" className="pm-admin-button pm-admin-button-quiet"><Search size={17}/> Filter</button>
-                <button type="button" className="pm-admin-button" onClick={() => { setSearch(''); setStatus('all'); router.get('/admin/learning/courses'); }}>Clear</button>
+                <button type="button" className="pm-admin-button" onClick={() => { setSearch(''); setStatus('all'); router.get(applicationUrl('/admin/learning/courses')); }}>Clear</button>
             </form>
             <div className="pm-course-admin-table-scroll">
                 <table className="pm-course-admin-table">
                     <thead><tr><th scope="col">Course</th><th scope="col">Category / Level</th><th scope="col">Duration</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>{courses.data.map(course => <tr key={course.id}>
                         <td><div className="pm-course-admin-table-course">
-                            {course.coverUrl && <img src={course.coverUrl} alt="" loading="lazy" decoding="async" onError={event=>event.currentTarget.hidden=true}/>}
+                            {course.coverUrl && <img src={applicationUrl(course.coverUrl)} alt="" loading="lazy" decoding="async" onError={event=>event.currentTarget.hidden=true}/>}
                             <div><strong>{course.title}</strong><small>{course.slug}</small></div>
                         </div></td>
                         <td><span>{course.category ?? 'Not set'}</span><small>{course.level}</small></td>
@@ -78,10 +79,10 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                         <td><DropdownMenu>
                             <DropdownMenuTrigger asChild><button type="button" className="pm-admin-button pm-admin-button-quiet pm-course-actions-trigger" disabled={changing !== null || deleting !== null} aria-label={`Actions for ${course.title}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="pm-course-actions-menu">
-                                <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/edit`}><Pencil/> Edit</Link></DropdownMenuItem>
+                                <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/edit`)}><Pencil/> Edit</Link></DropdownMenuItem>
 
-                                <DropdownMenuItem asChild><Link href={`/admin/learning/courses/${course.id}/reviews`}><Star/> Reviews</Link></DropdownMenuItem>
-                                {course.isPublished && <DropdownMenuItem asChild><Link href={`/learning/courses/${encodeURIComponent(course.slug)}`}><Eye/> View course</Link></DropdownMenuItem>}
+                                <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/reviews`)}><Star/> Reviews</Link></DropdownMenuItem>
+                                {course.isPublished && <DropdownMenuItem asChild><Link href={applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}`)}><Eye/> View course</Link></DropdownMenuItem>}
                                 <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>
                                 <DropdownMenuSeparator/>
                                 <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem>
@@ -98,6 +99,6 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
         </section>
         {deleting && <DeleteContentDialog open kind="course" endpoint={`/admin/learning/courses/${deleting.id}`}
             description={`${deleting.title} will be removed from the course library and unavailable to learners. Existing learner records and certificates will be retained.`}
-            onClose={() => setDeleting(null)} onDeleted={() => router.get('/admin/learning/courses', filters, {preserveScroll: true, preserveState: true})}/>}
+            onClose={() => setDeleting(null)} onDeleted={() => router.get(applicationUrl('/admin/learning/courses'), filters, {preserveScroll: true, preserveState: true})}/>}
     </AdminLayout>;
 }

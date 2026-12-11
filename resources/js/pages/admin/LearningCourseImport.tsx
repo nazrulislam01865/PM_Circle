@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowDown, ArrowLeft, ArrowRight, FileSpreadsheet, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -32,7 +33,7 @@ export default function LearningCourseImport({ dropdowns, drafts = [] }: { dropd
     async function createDraft() {
         if (!validated || lock.current) return;
         lock.current = true; setBusy(true); setErrors({});
-        try { const result = await importRequest<{url:string}>(`${importRoot}/drafts`, {token:validated.token}); router.visit(result.url); }
+        try { const result = await importRequest<{url:string}>(`${importRoot}/drafts`, {token:validated.token}); router.visit(applicationUrl(result.url)); }
         catch (error) { setErrors(error as ImportErrors); lock.current = false; setBusy(false); }
     }
     function reset() { setValidated(null); setFile(null); setErrors({}); if (input.current) input.current.value=''; }
@@ -62,10 +63,10 @@ export default function LearningCourseImport({ dropdowns, drafts = [] }: { dropd
                         <h2>Start with a template</h2>
                         <p>Download the template and fill in your course content. Keep the existing sheet names and column headers.</p>
                         <p>Upload the completed workbook, then review and edit your course before publishing.</p>
-                        <div><a className="pm-admin-button pm-admin-button-quiet" href={`${importRoot}/template`}>Download template <ArrowDown size={16}/></a></div>
+                        <div><a className="pm-admin-button pm-admin-button-quiet" href={applicationUrl(`${importRoot}/template`)}>Download template <ArrowDown size={16}/></a></div>
                     </section>
                 </div>
-                {drafts.length>0&&<section className="pm-admin-panel pm-import-stack"><h2>Resume draft review</h2>{drafts.map(draft=><Link key={draft.id} href={`${importRoot}/${draft.id}/review`} className="pm-admin-button pm-admin-button-quiet">{draft.title}<ArrowRight size={16}/></Link>)}</section>}
+                {drafts.length>0&&<section className="pm-admin-panel pm-import-stack"><h2>Resume draft review</h2>{drafts.map(draft=><Link key={draft.id} href={applicationUrl(`${importRoot}/${draft.id}/review`)} className="pm-admin-button pm-admin-button-quiet">{draft.title}<ArrowRight size={16}/></Link>)}</section>}
             </>}
         </div>
     </AdminLayout>;

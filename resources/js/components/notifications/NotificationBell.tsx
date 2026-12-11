@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -27,7 +28,7 @@ export function NotificationBell({admin=false}:{admin?:boolean}) {
         {open && <div id="pm-notification-dropdown" role="dialog" aria-label="Your notifications" className="pm-notification-dropdown">
             <div className="pm-notification-title"><strong>Notifications</strong>{unread > 0 && <button type="button" onClick={() => void markAllRead()}>Mark all read</button>}</div>
             <NotificationList compact={!admin} onSelect={() => setOpen(false)}/>
-            {!admin&&<Link className="pm-notification-view-all" href="/dashboard/features/notifications" onClick={() => setOpen(false)}>View all notifications</Link>}
+            {!admin&&<Link className="pm-notification-view-all" href={applicationUrl("/dashboard/features/notifications")} onClick={() => setOpen(false)}>View all notifications</Link>}
         </div>}
     </div>;
 }

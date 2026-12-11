@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useState } from 'react';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { SignupButton, SignupField } from './SignupControls';
@@ -10,7 +11,7 @@ export class VerificationError extends Error {
 
 export async function verificationRequest(url: string, values: Record<string, string | boolean> = {}): Promise<VerificationResult> {
     const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(url, {
+    const response = await fetch(applicationUrl(url), {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token },
         body: JSON.stringify(values),

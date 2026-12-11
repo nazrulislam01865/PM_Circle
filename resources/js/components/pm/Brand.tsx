@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePage } from '@inertiajs/react';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
@@ -47,7 +48,7 @@ export function BrandPresentation({ branding, small = false, iconOnly = false, t
         : `pm-brand-image pm-brand-icon${small ? ' pm-brand-icon-small' : ''}`;
 
     return <>
-        <img src={artwork} alt={custom || iconOnly ? branding.name : ''} className={imageClass}
+        <img src={applicationUrl(artwork)} alt={custom || iconOnly ? branding.name : ''} className={imageClass}
             onError={() => setFailedLogo(source)}/>
         {!custom && !iconOnly && <span className="pm-brand-copy"><strong>{branding.name}</strong>{!small && tagline && <small>{tagline}</small>}</span>}
     </>;
@@ -63,5 +64,5 @@ export function Brand({ small = false, iconOnly = false, href = '/' }: { small?:
     const Link = usePrimaryNavigationLink();
     const { available } = usePageVisibility();
     if (!available(href)) return <span className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`}><BrandArtwork small={small} iconOnly={iconOnly}/></span>;
-    return <Link href={href} className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`} aria-label="PMwaypoint home"><BrandArtwork small={small} iconOnly={iconOnly}/></Link>;
+    return <Link href={applicationUrl(href)} className={`pm-brand${iconOnly ? ' pm-brand-compact' : ''}`} aria-label="PMwaypoint home"><BrandArtwork small={small} iconOnly={iconOnly}/></Link>;
 }

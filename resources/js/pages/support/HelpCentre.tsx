@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import type { ReactNode } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -14,8 +15,8 @@ function SupportPanel({ publicView }: { publicView: boolean }) {
     return <section className="pm-account-card pm-account-hero pm-account-row">
         <div><h2 className="pm-account-card-title">Still need help?</h2><p>Send us a message about your issue.</p></div>
         <div className="pm-account-actions">
-            <Link className="pm-button" href={publicView ? '/contact' : '/help-center/contact'}>Contact support</Link>
-            {publicView ? <Link className="pm-button pm-button-outline" href="/login">Log in to view support requests</Link> : <Link className="pm-button pm-button-outline" href="/help-center/requests">My support requests</Link>}
+            <Link className="pm-button" href={applicationUrl(publicView ? '/contact' : '/help-center/contact')}>Contact support</Link>
+            {publicView ? <Link className="pm-button pm-button-outline" href={applicationUrl("/login")}>Log in to view support requests</Link> : <Link className="pm-button pm-button-outline" href={applicationUrl("/help-center/requests")}>My support requests</Link>}
         </div>
     </section>;
 }

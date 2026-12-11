@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Check } from 'lucide-react';
 
 export const importRoot = '/admin/learning/courses/import';
@@ -20,7 +21,7 @@ export function ImportErrorNotice({ errors }: { errors: ImportErrors }) {
 export async function importRequest<T>(url: string, body: FormData | Record<string, unknown>): Promise<T> {
     const multipart = body instanceof FormData;
     try {
-        const response = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest', ...(!multipart ? { 'Content-Type': 'application/json' } : {}) }, body: multipart ? body : JSON.stringify(body) });
+        const response = await fetch(applicationUrl(url), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest', ...(!multipart ? { 'Content-Type': 'application/json' } : {}) }, body: multipart ? body : JSON.stringify(body) });
         const data = await response.json().catch(() => null);
         if (response.ok && data) return data as T;
         if (response.status === 422 && data?.errors) throw Object.fromEntries(Object.entries(data.errors).map(([key, value]) => [key, Array.isArray(value) ? String(value[0]) : String(value)]));

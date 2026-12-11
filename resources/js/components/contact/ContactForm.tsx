@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { GoogleRecaptchaCheckbox } from './GoogleRecaptchaCheckbox';
@@ -26,7 +27,7 @@ export function ContactForm({ topics, available, recaptchaSiteKey }: { topics: s
             setCaptchaError('Please complete Google reCAPTCHA before sending your message.');
             return;
         }
-        form.post('/contact', {
+        form.post(applicationUrl('/contact'), {
             preserveScroll: true,
             onSuccess: () => form.reset('name', 'email', 'topic', 'subject', 'message', 'website'),
             onFinish: () => {

@@ -9,7 +9,7 @@ use App\Http\Middleware\SyncProfileCompletionReward;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'pm.member'])->group(function () {
-    Route::redirect('settings', '/settings/account');
+    Route::redirect('settings', \App\Support\ApplicationPath::url('/settings/account'));
     Route::get('settings/account', [AccountSettingsController::class, 'edit'])->middleware(['verified', 'pm.onboarded'])->name('account-settings.edit');
     Route::get('settings/account/payments', [AccountSettingsController::class, 'payments'])->middleware(['verified', 'pm.onboarded', 'throttle:30,1'])->name('account-settings.payments');
     Route::patch('settings/account', [AccountSettingsController::class, 'update'])->middleware(['verified', 'pm.onboarded', 'throttle:20,1'])->name('account-settings.update');
@@ -56,10 +56,3 @@ Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 });
-
-Route::get('.well-known/passkey-endpoints', function () {
-    return response()->json([
-        'enroll' => route('security.edit'),
-        'manage' => route('security.edit'),
-    ]);
-})->name('well-known.passkeys');

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { Award, BriefcaseBusiness, FileText, Sparkles, UserRound } from 'lucide-react';
@@ -76,7 +77,7 @@ export function CompactProfileEditor({ profile, onImport, onCancel }: Props) {
         const changedDetails = Object.fromEntries(detailKeys.filter(key => draft[key] !== baseline[key]).map(key => [key, draft[key]]));
         setSaving(true);
         setErrors({});
-        router.patch(ProfileController.update.url(), {
+        router.patch(applicationUrl(ProfileController.update.url()), {
             tab: 'edit', name, email, headline, role, industry, country, city, phone, linkedin_url, about,
             skills: [...new Set(skills.split(/[,\r\n]+/).map(value => value.trim()).filter(Boolean))],
             compact_details: { current_organization,

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from '@inertiajs/react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -20,7 +21,7 @@ class RequestError extends Error {
     constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-    const response = await fetch(path, {
+    const response = await fetch(applicationUrl(path), {
         ...options, credentials: 'same-origin', cache: 'no-store',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', ...options.headers },
     });
@@ -143,7 +144,7 @@ export function StartingPoint({ courses, courseHref, settings, isMember, levels,
                     {recommendations.length ? recommendations.map(({ course, reason }) => <article className="pm-starting-point-result" key={course.slug}>
                         <div className="pm-learn-v3-badges"><span className="pm-learn-v3-meta">{course.level}</span><span className={`pm-learn-v3-pill ${course.accessTier === 'free' ? 'is-free' : 'is-paid'}`}>{course.accessTier === 'free' ? 'Free' : 'Paid'}</span></div>
                         <h3>{course.title}</h3><p>{reason}</p>
-                        <Link href={courseHref(course.slug)} className="pm-guide-button is-outline" onClick={() => setOpen(false)}>View details</Link>
+                        <Link href={applicationUrl(courseHref(course.slug))} className="pm-guide-button is-outline" onClick={() => setOpen(false)}>View details</Link>
                     </article>) : <p>These courses are no longer in the current catalog. Refresh the page and try again.</p>}
                 </div> : <form id={formId} className="pm-starting-point-form" onSubmit={submit}>
                     <AdminChoice id="starting-point-level" label="Career level" value={preferences.level} options={[{ value: 'all', label: 'All levels' }, ...choices(levels.filter(level => level !== 'all'))]} onChange={value => update('level', value)} placeholder="Select career level" required disabled={disabled}/>
@@ -154,7 +155,7 @@ export function StartingPoint({ courses, courseHref, settings, isMember, levels,
                     {waiting && <div className="pm-starting-point-status" aria-live="polite"><p>{receipt?.status === 'provider_status_unknown' ? 'The provider outcome is being reconciled.' : 'Finding suitable courses…'}</p><button type="button" className="pm-guide-button is-outline" onClick={() => { setError(''); setPollAttempt(attempt => attempt + 1); }}>Check status</button></div>}
                     {receipt && ['failed', 'cancelled'].includes(receipt.status) && !error && <p className="pm-starting-point-error" role="alert">{failureMessage}</p>}
                     {error && <p className="pm-starting-point-error" role="alert">{error}</p>}
-                    {!isMember && error && <Link href="/login" className="pm-guide-button is-outline" onClick={() => setOpen(false)}>Log in</Link>}
+                    {!isMember && error && <Link href={applicationUrl("/login")} className="pm-guide-button is-outline" onClick={() => setOpen(false)}>Log in</Link>}
                 </form>}
             </div>
             <DialogFooter className="pm-starting-point-actions">

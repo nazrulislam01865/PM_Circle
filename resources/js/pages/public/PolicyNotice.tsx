@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link } from '@inertiajs/react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -10,7 +11,7 @@ type RefundContent = { banner: { title: string; description: string }; navigatio
 function Paragraph({ text, linkLabel, href }: RefundParagraph) {
     const position = linkLabel && href ? text.indexOf(linkLabel) : -1;
     if (position < 0 || !linkLabel || !href) return <>{text}</>;
-    return <>{text.slice(0, position)}{href.startsWith('/') ? <Link href={href}>{linkLabel}</Link> : <a href={href}>{linkLabel}</a>}{text.slice(position + linkLabel.length)}</>;
+    return <>{text.slice(0, position)}{href.startsWith('/') ? <Link href={applicationUrl(href)}>{linkLabel}</Link> : <a href={applicationUrl(href)}>{linkLabel}</a>}{text.slice(position + linkLabel.length)}</>;
 }
 
 export default function PolicyNotice({ content }: { content: RefundContent }) {
@@ -24,7 +25,7 @@ export default function PolicyNotice({ content }: { content: RefundContent }) {
             <LegacyPageHeading><section className="pm-terms-banner" aria-labelledby="pm-refund-title">
                 <div className="pm-terms-wrap">
                     <nav className="pm-terms-breadcrumb" aria-label="Breadcrumb">
-                        <Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">{banner.title}</span>
+                        <Link href={applicationUrl("/")}>Home</Link><span aria-hidden="true">/</span><span aria-current="page">{banner.title}</span>
                     </nav>
                     <h1 id="pm-refund-title">{banner.title}</h1>
                     <p>{banner.description}</p>
@@ -35,7 +36,7 @@ export default function PolicyNotice({ content }: { content: RefundContent }) {
                     {navigation.enabled && <nav className="pm-terms-toc" aria-label={navigation.title}>
                         <h2>{navigation.title}</h2>
                         <ul>{sections.map(section => <li key={section.id}>
-                            <a href={`#${section.id}`}>{section.navigationTitle}</a>
+                            <a href={applicationUrl(`#${section.id}`)}>{section.navigationTitle}</a>
                         </li>)}</ul>
                     </nav>}
                     <article className="pm-terms-article" aria-labelledby="pm-refund-title">

@@ -1,4 +1,6 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
+import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import {
     CourseAccessCard, CourseDetailCurriculum, CourseDetailExtraPanel, CourseDetailHero,
@@ -69,7 +71,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
         if (actionLock.current || !isMember || !eligible || enrolled) return;
         actionLock.current = true;
         setEnrollmentError(''); setSubmitting(true);
-        router.post(`${url}/enroll`, {}, {
+        router.post(applicationUrl(`${url}/enroll`), {}, {
             preserveScroll: true,
             onError: () => setEnrollmentError('Unable to enroll. Please check your membership and try again.'),
             onHttpException: response => { setEnrollmentError(courseActionError(response.status)); return false; },
@@ -81,7 +83,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
         if (actionLock.current || !isMember) return;
         actionLock.current = true;
         setSaveError(''); setSaving(true);
-        router.visit(`${demoCourseHref(course.slug)}/save`, {
+        router.visit(applicationUrl(`${demoCourseHref(course.slug)}/save`), {
             method: saved ? 'delete' : 'post',
             preserveScroll: true,
             onError: () => setSaveError('Unable to update your saved course. Please try again.'),
@@ -94,7 +96,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
         if (actionLock.current || !isMember) return;
         actionLock.current = true;
         setRecommendError(''); setRecommending(true);
-        router.put(`${demoCourseHref(course.slug)}/recommendation`, { recommended: !recommended }, {
+        router.put(applicationUrl(`${demoCourseHref(course.slug)}/recommendation`), { recommended: !recommended }, {
             preserveScroll: true,
             preserveState: true,
             onError: () => setRecommendError('Unable to update your recommendation. Please try again.'),
@@ -109,7 +111,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
         <div className="pm-course-detail pm-guide-public-shell">
             <div className="pm-container pm-course-detail-inner">
                 <nav className="pm-course-detail-breadcrumb" aria-label="Breadcrumb">
-                    <Link href={memberView ? `${root}?tab=courses` : root}>Browse courses</Link><span aria-hidden="true">/</span>
+                    <Link href={applicationUrl(memberView ? `${root}?tab=courses` : root)}>Browse courses</Link><span aria-hidden="true">/</span>
                     <span aria-current="page">{course.title}</span>
                 </nav>
                 <div className="pm-course-detail-grid">

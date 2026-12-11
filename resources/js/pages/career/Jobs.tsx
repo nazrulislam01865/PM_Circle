@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AdjacentPagination } from '@/components/pm/Pagination';
 import { Head, router } from '@inertiajs/react';
 import { BriefcaseBusiness, Search } from 'lucide-react';
@@ -19,7 +20,7 @@ export default function Jobs({ jobs, filters }: Props) {
     const activeType = filters.type || 'All';
 
     const navigate = (query: string, type: string, page = 1) => {
-        router.get('/careers', { ...(query.trim() ? { q: query.trim() } : {}), ...(type !== 'All' ? { type } : {}), ...(page > 1 ? { page } : {}) }, {
+        router.get(applicationUrl('/careers'), { ...(query.trim() ? { q: query.trim() } : {}), ...(type !== 'All' ? { type } : {}), ...(page > 1 ? { page } : {}) }, {
             preserveState: true,
             preserveScroll: true,
             replace: page === 1,

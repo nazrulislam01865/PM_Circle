@@ -107,7 +107,7 @@ final class EditorialImageConnection
 
     public static function rejection(\Illuminate\Http\Client\Response $response, string $model, string $endpoint): string
     {
-        $error = $response->json('error.code');
+        $error = $response->json('error.code') ?? $response->json('error.type');
         $code = \App\Domain\AI\Support\ProviderHttpFailure::code($response->status(), is_string($error) ? $error : null);
         $id = $response->header('x-request-id');
         \Illuminate\Support\Facades\Log::warning('Editorial image provider rejected request', [

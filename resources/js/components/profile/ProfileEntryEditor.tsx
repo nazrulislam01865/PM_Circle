@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
@@ -54,7 +55,7 @@ export function ProfileEntryEditor({ entries, fields, blank, label, summary, sav
             }
         }
         if (payload.is_current) payload.end_date = null;
-        router.post(saveUrl, payload, {
+        router.post(applicationUrl(saveUrl), payload, {
             preserveScroll: true,
             onSuccess: () => { setEditing(null); setErrors({}); },
             onError: setErrors,
@@ -64,7 +65,7 @@ export function ProfileEntryEditor({ entries, fields, blank, label, summary, sav
 
     const remove = (entry: Entry) => {
         if (!entry.id || !window.confirm(`Remove this ${label}?`)) return;
-        router.delete(deleteUrl(entry.id), {
+        router.delete(applicationUrl(deleteUrl(entry.id)), {
             preserveScroll: true,
             onSuccess: () => { if (editing === entry.id) setEditing(null); },
         });

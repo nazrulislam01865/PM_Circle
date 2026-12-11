@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { aiStatusMessage } from '@/lib/ai-failure-message';
 import { Link } from '@inertiajs/react';
 import { Bot, ExternalLink } from 'lucide-react';
@@ -46,7 +47,7 @@ export function ConnectionDialogContent({ id, provider, options, onChange, conne
         </section>
         {!fixed && <AdminChoice id={id} label="AI provider" portalContainer={portalContainer} disabled={testing || routingBusy} value={provider} options={options} onChange={onChange}/>}
         {children}
-        <div className="pm-ai-connection-links"><Link href={`/admin/ai/workspace/keys?${connection.routing_target ? `slot=${encodeURIComponent(connection.routing_target)}` : `provider=${provider}`}`}>Manage API keys</Link><Link href="/admin/ai/workspace/features">Feature routing</Link></div>
+        <div className="pm-ai-connection-links"><Link href={applicationUrl(`/admin/ai/workspace/keys?${connection.routing_target ? `slot=${encodeURIComponent(connection.routing_target)}` : `provider=${provider}`}`)}>Manage API keys</Link><Link href={applicationUrl("/admin/ai/workspace/features")}>Feature routing</Link></div>
         {error && <p className="pm-admin-error" role="alert">{error}</p>}{retrySeconds > 0 && <p className="pm-admin-hint" role="status">Connection test limit reached. Retry in {retrySeconds}s.</p>}
         <details className="pm-admin-hint"><summary>About the connection test</summary><p>{hint}</p></details>
         <div className="pm-career-settings-dialog-actions pm-ai-connection-footer"><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={testing || retrySeconds > 0 || routingBusy || testDisabled || connection.configured === false} onClick={onTest}>{testing ? 'Testing…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : testLabel}</button><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={onClose}>{fixed ? 'Close' : 'Use selection'}</button></div>

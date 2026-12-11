@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance, type ImageUploadKind } from '@/components/pm/imageUploadGuidance';
 import { ImagePlus, UploadCloud, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -56,7 +57,7 @@ export function ImageUploadField({ imageKind = 'flexible', id, label, file, exis
     return <div className="pm-image-upload" role="group" aria-labelledby={`${id}-label`}>
         <div id={`${id}-label`} className="pm-image-upload-label">{label}</div>
         <div className={`pm-image-upload-zone${dragging ? ' is-dragging' : ''}`} onDragOver={e => { e.preventDefault(); if (!disabled) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); select(e.dataTransfer.files); }}>
-            {image ? <img className="pm-image-upload-preview" src={image} alt={`${label} preview`}/> : <div className="pm-image-upload-placeholder"><ImagePlus aria-hidden="true"/><span>{removeExisting ? 'Image will be removed when saved' : 'No image selected'}</span></div>}
+            {image ? <img className="pm-image-upload-preview" src={applicationUrl(image)} alt={`${label} preview`}/> : <div className="pm-image-upload-placeholder"><ImagePlus aria-hidden="true"/><span>{removeExisting ? 'Image will be removed when saved' : 'No image selected'}</span></div>}
             <div className="pm-image-upload-info">
                 <strong>{file ? file.name : removeExisting && fallbackUrl ? 'Default image (pending save)' : image ? 'Current image' : 'Drag and drop an image here'}</strong>
                 <small id={`${id}-hint`}>{hint ?? 'JPG, PNG or WebP · Up to 5 MB · Max 6000 × 6000 pixels'} · {imageUploadGuidance[imageKind]}</small>

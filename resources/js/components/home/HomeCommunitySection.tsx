@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { NotebookPen } from 'lucide-react';
 import { HomePostPreview, type HomePost } from '@/components/home/HomePostPreview';
@@ -19,7 +20,7 @@ export function HomeCommunitySection({ posts, content, joinHref, canInteract, on
         <div className="pm-join-strip pm-home-join-strip">
             <NotebookPen size={34} strokeWidth={1.8} aria-hidden="true"/>
             <div><strong>{content?.prompt_title}</strong><small>{content?.prompt_description}</small></div>
-            <Link href={content?.button_url && content.button_url !== '/register' ? content.button_url : joinHref} className="pm-button pm-button-sm">{content?.button_label}</Link>
+            <Link href={applicationUrl(content?.button_url && content.button_url !== '/register' ? content.button_url : joinHref)} className="pm-button pm-button-sm">{content?.button_label}</Link>
         </div>
     </section>;
 }

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, Award, CheckCircle2, ChevronRight, Compass, FileText, Layers, RefreshCw, Sparkles, Target, User } from 'lucide-react';
 import { LearningLayout } from '@/components/learning/LearningShared';
@@ -71,7 +72,7 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
             <div className="pm-container pm-page pm-starting-point">
                 {/* Breadcrumbs */}
                 <nav className="pm-crumbs" aria-label="Breadcrumb">
-                    <Link href="/learning">Learn &amp; practise</Link> &nbsp;&gt;&nbsp;{' '}
+                    <Link href={applicationUrl("/learning")}>Learn &amp; practise</Link> &nbsp;&gt;&nbsp;{' '}
                     <span>Your starting point</span>
                 </nav>
 
@@ -135,14 +136,14 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
 
                             <div className="pm-sp-buttons">
                                 <Link
-                                    href={`/learning/${recommendedSlug}`}
+                                    href={applicationUrl(`/learning/${recommendedSlug}`)}
                                     className="pm-button"
                                 >
                                     Start this path
                                 </Link>
 
                                 <Link
-                                    href={`/learning/${recommendedSlug}`}
+                                    href={applicationUrl(`/learning/${recommendedSlug}`)}
                                     className="pm-button pm-button-outline"
                                 >
                                     View course outline
@@ -225,7 +226,7 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
                             </div>
 
                             <Link
-                                href={`/learning/${recommendedSlug}`}
+                                href={applicationUrl(`/learning/${recommendedSlug}`)}
                                 className="pm-text-link pm-sp-action-link"
                             >
                                 View all 6 modules →
@@ -269,7 +270,7 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
 
                             <nav className="pm-sp-routes">
                                 <Link
-                                    href="/learning/project-coordinator"
+                                    href={applicationUrl("/learning/project-coordinator")}
                                     className="pm-topic-nav-item pm-sp-route"
                                 >
                                     <span>Project Coordinator path</span>
@@ -277,7 +278,7 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
                                 </Link>
 
                                 <Link
-                                    href="/learning"
+                                    href={applicationUrl("/learning")}
                                     className="pm-topic-nav-item pm-sp-route"
                                 >
                                     <span>Browse all learning paths</span>
@@ -290,7 +291,7 @@ export default function StartingPointResult({ shell, recommendedSlug = 'student-
                             </small>
 
                             <Link
-                                href="/learning/skills-check"
+                                href={applicationUrl("/learning/skills-check")}
                                 className="pm-text-link pm-sp-action-link"
                             >
                                 Retake starting-point check

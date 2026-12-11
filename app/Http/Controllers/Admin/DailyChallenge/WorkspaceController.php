@@ -361,7 +361,7 @@ final class WorkspaceController extends Controller
                 default => AiFailureMessage::describe($e->safeCode),
             }]);
         }
-        return redirect('/admin/ai/daily-challenge/workspace?section=challenges'.($mode === 'test' ? '&status=test' : ''))->with('status',$mode === 'test' ? 'Test generation queued. Review and approve drafts before release.' : 'Manual draft saved. AI generation queued; review the completed draft before release.');
+        return redirect(\App\Support\ApplicationPath::url('/admin/ai/daily-challenge/workspace?section=challenges'.($mode === 'test' ? '&status=test' : '')))->with('status',$mode === 'test' ? 'Test generation queued. Review and approve drafts before release.' : 'Manual draft saved. AI generation queued; review the completed draft before release.');
     }
 
     /** Retry a private test on its original draft; never create a second draft or replay an unknown call. */

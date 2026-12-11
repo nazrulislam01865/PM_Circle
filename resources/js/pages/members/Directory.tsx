@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -38,21 +39,21 @@ export default function Directory({ members, search, filters, filterOptions }: P
     const visit = (next: Partial<Filters> & { search?: string }) => {
         const params = { search: term.trim(), ...filters, ...next };
         const sanitized = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== ''));
-        router.get('/members', sanitized, { preserveScroll: true, preserveState: true, replace: true });
+        router.get(applicationUrl('/members'), sanitized, { preserveScroll: true, preserveState: true, replace: true });
     };
     const submitSearch = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         visit({ search: term.trim() });
     };
     const toggleFollowing = async (member: Member) => {
-        if (!viewer) { router.visit('/login'); return; }
+        if (!viewer) { router.visit(applicationUrl('/login')); return; }
         if (submittingMember !== null || member.id === viewer.id) return;
         const current = followStates[member.id] ?? { following: member.is_following, followers: member.followers_count };
         if (!current.following && member.can_follow === false) return;
         setSubmittingMember(member.id);
         setFollowError('');
         try {
-            const response = await fetch(`/members/${member.id}/follow`, {
+            const response = await fetch(applicationUrl(`/members/${member.id}/follow`), {
                 method: current.following ? 'DELETE' : 'POST', credentials: 'same-origin',
                 headers: {
                     Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest',
@@ -104,10 +105,10 @@ export default function Directory({ members, search, filters, filterOptions }: P
             </div>
 
             <nav className="pm-members-tabs pm-workspace-tabs" aria-label="Member lists">
-                <Link href="/members" preserveState preserveScroll className={`pm-workspace-tab${filters.tab === 'all' ? ' is-active' : ''}`}
+                <Link href={applicationUrl("/members")} preserveState preserveScroll className={`pm-workspace-tab${filters.tab === 'all' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'all' ? 'page' : undefined}
                     onClick={(event) => { event.preventDefault(); visit({ tab: 'all' }); }}><UsersRound aria-hidden="true"/><span>All members</span></Link>
-                <Link href={viewer ? '/members?tab=following' : '/login'} preserveState preserveScroll
+                <Link href={applicationUrl(viewer ? '/members?tab=following' : '/login')} preserveState preserveScroll
                     className={`pm-workspace-tab${filters.tab === 'following' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'following' ? 'page' : undefined}
                     onClick={viewer ? (event) => { event.preventDefault(); visit({ tab: 'following' }); } : undefined}><UserRoundCheck aria-hidden="true"/><span>Following</span></Link>
@@ -127,7 +128,7 @@ export default function Directory({ members, search, filters, filterOptions }: P
                     <div className="pm-members-person">
                         <Avatar name={member.name} src={member.profile.avatar_path} size={56} />
                         <div className="pm-members-person-info">
-                            <div className="pm-members-name-line"><Link href={`/members/${member.id}`} className="pm-members-name">{member.name}</Link>
+                            <div className="pm-members-name-line"><Link href={applicationUrl(`/members/${member.id}`)} className="pm-members-name">{member.name}</Link>
                                 {member.plan !== 'free' && <span className={`pm-members-plan pm-members-plan-${member.plan}`}>
                                     {member.plan === 'pro' ? <Crown size={13} aria-hidden="true"/> : <Zap size={13} aria-hidden="true"/>}
                                     {member.plan === 'pro' ? 'Pro' : 'Plus'}
@@ -148,13 +149,13 @@ export default function Directory({ members, search, filters, filterOptions }: P
                             {(followStates[member.id]?.following ?? member.is_following) ? <Check size={16} aria-hidden="true"/> : <Plus size={16} aria-hidden="true"/>}
                             {(followStates[member.id]?.following ?? member.is_following) ? 'Following' : member.can_follow === false ? 'Not accepting follows' : 'Follow'}
                         </button> : <span className="pm-members-follow-placeholder" aria-hidden="true" />}
-                        <Link className="pm-members-profile-button" href={`/members/${member.id}`}>View profile</Link>
+                        <Link className="pm-members-profile-button" href={applicationUrl(`/members/${member.id}`)}>View profile</Link>
                     </div>
                 </article>)}
             </div> : <section className="pm-members-empty" role="status">
                 <strong>{hasFieldFilters ? 'No matching members' : filters.tab === 'following' ? 'No followed members yet' : 'No members found'}</strong>
                 <p>{hasFieldFilters ? 'Try clearing the search or selecting different filters.' : filters.tab === 'following' ? 'Follow members to see them here.' : 'No members are available in this directory yet.'}</p>
-                {isFiltered && <Link href="/members" className="pm-members-profile-button" onClick={() => setTerm('')}>View all members</Link>}
+                {isFiltered && <Link href={applicationUrl("/members")} className="pm-members-profile-button" onClick={() => setTerm('')}>View all members</Link>}
             </section>}
 
             <LinkedPagination links={members.links} label="Member pages"/>

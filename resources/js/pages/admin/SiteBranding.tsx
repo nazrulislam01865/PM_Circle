@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { Save } from 'lucide-react';
@@ -14,7 +15,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
     function save(event: FormEvent) {
         event.preventDefault();
         if (!dirty || form.processing) return;
-        form.post('/admin/branding', { forceFormData: true, preserveScroll: true, onSuccess: page => {
+        form.post(applicationUrl('/admin/branding'), { forceFormData: true, preserveScroll: true, onSuccess: page => {
             const updated = page.props.identity as Identity;
             const next = { revision: updated.revision, logo: null, footer_logo: null, favicon: null, reset_logo: false, reset_footer_logo: false, reset_favicon: false };
             form.setData(next); form.setDefaults(next);

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, ChevronRight, Compass, HelpCircle, Layers, Settings, Target, User } from 'lucide-react';
 import { useState } from 'react';
@@ -158,7 +159,7 @@ export default function SkillsCheck({ shell }: { shell: LearningShell }) {
             const firstAnswer = selectedAnswers[0] ?? 0;
             const targetSlug =
                 questions[0].recommendedSlug?.[firstAnswer] || 'student-beginner';
-            router.get('/learning/starting-point-result', {
+            router.get(applicationUrl('/learning/starting-point-result'), {
                 recommended: targetSlug,
             });
         }
@@ -171,12 +172,12 @@ export default function SkillsCheck({ shell }: { shell: LearningShell }) {
             <div className="pm-container pm-page pm-starting-point">
                 {/* Breadcrumbs */}
                 <nav className="pm-crumbs" aria-label="Breadcrumb">
-                    <Link href="/learning">Learn &amp; practise</Link> &nbsp;&gt;&nbsp;{' '}
+                    <Link href={applicationUrl("/learning")}>Learn &amp; practise</Link> &nbsp;&gt;&nbsp;{' '}
                     <span>Find my starting point</span>
                 </nav>
 
                 <div className="pm-sp-back-row">
-                    <Link href="/learning" className="pm-back pm-sp-back-link">
+                    <Link href={applicationUrl("/learning")} className="pm-back pm-sp-back-link">
                         ← Back to learning paths
                     </Link>
                 </div>
@@ -263,7 +264,7 @@ export default function SkillsCheck({ shell }: { shell: LearningShell }) {
                                 className="pm-sp-actions"
                             >
                                 <Link
-                                    href="/learning"
+                                    href={applicationUrl("/learning")}
                                     className="pm-sp-action-link"
                                 >
                                     Save &amp; exit

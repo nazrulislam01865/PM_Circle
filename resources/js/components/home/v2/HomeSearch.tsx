@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, BookOpen, Search, X } from 'lucide-react';
@@ -71,7 +72,7 @@ export function HomeSearch({ onClose }: { onClose: () => void }) {
         event.preventDefault();
         if (!searchText || !destination) return;
         onClose();
-        router.get(destination.href, { [destination.parameter]: searchText }, { preserveState: false });
+        router.get(applicationUrl(destination.href), { [destination.parameter]: searchText }, { preserveState: false });
     };
 
     return (
@@ -113,7 +114,7 @@ export function HomeSearch({ onClose }: { onClose: () => void }) {
                     <p className="pm-v2-search-group-heading">Search for “{searchText}” in</p>
                     <div className="pm-v2-search-results">
                         {visibleSearches.map(item => (
-                            <Link key={item.label} href={`${item.href}?${item.parameter}=${encodeURIComponent(searchText)}`} onClick={onClose}>
+                            <Link key={item.label} href={applicationUrl(`${item.href}?${item.parameter}=${encodeURIComponent(searchText)}`)} onClick={onClose}>
                                 <Search size={15} aria-hidden="true" />
                                 <span>{item.label}</span>
                                 <ArrowRight size={14} aria-hidden="true" className="pm-v2-search-result-arrow" />
@@ -128,7 +129,7 @@ export function HomeSearch({ onClose }: { onClose: () => void }) {
                     <p className="pm-v2-search-group-heading">{searchText ? 'Matching pages' : 'Popular pages'}</p>
                     <div className="pm-v2-search-results">
                         {matched.map(item => (
-                            <Link key={item.href} href={item.href} onClick={onClose}>
+                            <Link key={item.href} href={applicationUrl(item.href)} onClick={onClose}>
                                 <BookOpen size={15} aria-hidden="true" />
                                 <span>{item.label}</span>
                                 <ArrowRight size={14} aria-hidden="true" className="pm-v2-search-result-arrow" />

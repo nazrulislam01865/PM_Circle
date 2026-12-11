@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Trash2 } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -29,7 +30,7 @@ export function DeleteContentDialog({ open, kind, endpoint, description, onClose
         pending.current = true; setBusy(true); setError('');
         let result: DeleteResult | null = null;
         try {
-            const response = await fetch(endpoint, {
+            const response = await fetch(applicationUrl(endpoint), {
                 method: 'DELETE', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
                 ...(typed ? { body: JSON.stringify({ confirmation: confirmation.trim() }) } : {}),

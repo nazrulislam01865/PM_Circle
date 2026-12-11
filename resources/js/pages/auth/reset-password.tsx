@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -18,7 +19,7 @@ export default function ResetPassword({ token, email }: Props) {
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!form.processing && validPassword) {
-            form.post('/reset-password', {
+            form.post(applicationUrl('/reset-password'), {
                 onFinish: () => form.reset('password', 'password_confirmation'),
             });
         }
@@ -55,7 +56,7 @@ export default function ResetPassword({ token, email }: Props) {
                         <LockKeyhole size={18} aria-hidden="true" />{form.processing ? 'Updating password...' : 'Reset password'}
                     </ActionButton>
                 </form>
-                <p className="pm-auth-footnote"><Link className="pm-text-link" href="/login"><ArrowLeft size={15} aria-hidden="true" /> Back to log in</Link></p>
+                <p className="pm-auth-footnote"><Link className="pm-text-link" href={applicationUrl("/login")}><ArrowLeft size={15} aria-hidden="true" /> Back to log in</Link></p>
             </section>
         </AuthPageFrame>
     );

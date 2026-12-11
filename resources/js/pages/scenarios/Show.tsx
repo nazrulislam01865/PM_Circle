@@ -1,6 +1,8 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { AiChatMessage } from '@/components/ai/AiChatTranscript';
 import { ContentActionMenu } from '@/components/community/ContentActionMenu';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Bookmark,
     Check,
@@ -183,8 +185,8 @@ export default function Show({ scenario, responses, related }: Props) {
             onSuccess: () => setBookmarked(previous => !previous),
             onFinish: () => setBookmarkBusy(false),
         };
-        if (bookmarked) router.delete(`/scenarios/${scenario.id}/bookmark`, options);
-        else router.post(`/scenarios/${scenario.id}/bookmark`, {}, options);
+        if (bookmarked) router.delete(applicationUrl(`/scenarios/${scenario.id}/bookmark`), options);
+        else router.post(applicationUrl(`/scenarios/${scenario.id}/bookmark`), {}, options);
     };
 
     const toggleFeedback = (id: number) => {
@@ -203,7 +205,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
     const submitScenarioReply = async (rootId: number, body: string, mentions: { id: number; start: number }[], replyToId: number): Promise<void> => {
         const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-        const response = await fetch(`/scenarios/${scenario.id}/responses`, {
+        const response = await fetch(applicationUrl(`/scenarios/${scenario.id}/responses`), {
             method: 'POST', credentials: 'same-origin',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
@@ -225,7 +227,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
     const handleSubmitResponse = (e: React.FormEvent) => {
         e.preventDefault();
-        form.post(`/scenarios/${scenario.id}/responses`, {
+        form.post(applicationUrl(`/scenarios/${scenario.id}/responses`), {
             preserveScroll: true,
             onSuccess: () => {
                 form.reset();
@@ -240,12 +242,12 @@ export default function Show({ scenario, responses, related }: Props) {
             <div className="pm-container pm-page pm-scenario-detail-page">
                 {/* Breadcrumbs & back navigation */}
                 <nav className="pm-crumbs" aria-label="Breadcrumb">
-                    <Link href={memberView ? '/dashboard' : '/'}>Home</Link> &nbsp;/&nbsp; <Link href="/learning">Learn &amp; Practice</Link> &nbsp;/&nbsp; <Link href={libraryRoot}>Daily challenge</Link> &nbsp;/&nbsp;{' '}
+                    <Link href={applicationUrl(memberView ? '/dashboard' : '/')}>Home</Link> &nbsp;/&nbsp; <Link href={applicationUrl("/learning")}>Learn &amp; Practice</Link> &nbsp;/&nbsp; <Link href={applicationUrl(libraryRoot)}>Daily challenge</Link> &nbsp;/&nbsp;{' '}
                     <span aria-current="page">{scenario.title}</span>
                 </nav>
 
                 <div style={{ marginBottom: 'var(--s4)' }}>
-                    <Link href={libraryRoot} className="pm-back" style={{ fontWeight: 'var(--type-weight-semibold)' }}>
+                    <Link href={applicationUrl(libraryRoot)} className="pm-back" style={{ fontWeight: 'var(--type-weight-semibold)' }}>
                         ← All challenges
                     </Link>
                 </div>
@@ -313,10 +315,10 @@ export default function Show({ scenario, responses, related }: Props) {
                                             <Lock size={14} /> Sign in to submit your response and receive AI feedback.
                                         </div>
                                         <div className="pm-scenario-guest-actions">
-                                            <Link href="/login" className="pm-button pm-button-sm">
+                                            <Link href={applicationUrl("/login")} className="pm-button pm-button-sm">
                                                 Log in to respond
                                             </Link>
-                                            <Link href="/register" className="pm-text-link">
+                                            <Link href={applicationUrl("/register")} className="pm-text-link">
                                                 New here? Join free
                                             </Link>
                                         </div>
@@ -545,8 +547,8 @@ export default function Show({ scenario, responses, related }: Props) {
                             {/* Reuse the server paginator; no request until a page link is selected. */}
                             {responseCount > 0 && (responses.prev_page_url || responses.next_page_url) && (
                                 <nav className="pm-pagination" aria-label="Response pages">
-                                    {responses.prev_page_url && <Link href={`${responses.prev_page_url}#scenario-responses`} className="pm-button pm-button-outline">Previous responses</Link>}
-                                    {responses.next_page_url && <Link href={`${responses.next_page_url}#scenario-responses`} className="pm-button pm-button-outline">Load more responses</Link>}
+                                    {responses.prev_page_url && <Link href={applicationUrl(`${responses.prev_page_url}#scenario-responses`)} className="pm-button pm-button-outline">Previous responses</Link>}
+                                    {responses.next_page_url && <Link href={applicationUrl(`${responses.next_page_url}#scenario-responses`)} className="pm-button pm-button-outline">Load more responses</Link>}
                                 </nav>
                             )}
                         </div></section></div>
@@ -564,7 +566,7 @@ export default function Show({ scenario, responses, related }: Props) {
                                     {related.map((item) => (
                                         <Link
                                             key={item.id}
-                                            href={`${memberView ? libraryRoot : '/scenarios'}/${encodeURIComponent(item.slug)}`}
+                                            href={applicationUrl(`${memberView ? libraryRoot : '/scenarios'}/${encodeURIComponent(item.slug)}`)}
                                             className="pm-topic-nav-item"
                                         >
                                             <span>{item.title}</span>

@@ -1,4 +1,5 @@
-import { Head, usePage } from '@inertiajs/react';
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { CourseWorkspace, CourseWorkspaceEmpty, EnrolledCourseCard } from '@/components/learning/CourseWorkspace';
 import { courseLearningRoot, type EnrolledCourse } from '@/types/learning';

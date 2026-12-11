@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { PmpManagementTabs, pmpBankUrl } from '@/components/admin/PmpManagementTabs';
@@ -21,13 +22,13 @@ export default function PmpAiSettings({ features, connection }: Props) {
             {!ready && <p role="alert" className="pm-admin-notice pm-admin-notice-error">PMP AI feature records are missing. Initialize the existing AI feature catalog before editing.</p>}
             <div className="pm-career-settings-column pm-pmp-ai-stack">
                 <ConnectionPanel inline feature="pmp" connection={connection}/>
-                <form id="pmp-ai-settings" className="pm-pmp-bank-form" onSubmit={e=>{e.preventDefault();form.put('/admin/ai/pmp-settings',{preserveScroll:true});}}>
+                <form id="pmp-ai-settings" className="pm-pmp-bank-form" onSubmit={e=>{e.preventDefault();form.put(applicationUrl('/admin/ai/pmp-settings'),{preserveScroll:true});}}>
                     <Panel title="AI tutor settings">
                         <CheckField checked={form.data.features.pmp_explain.enabled} onChange={ready?v=>form.setData(data=>({...data,features:{...data.features,pmp_explain:{...data.features.pmp_explain,enabled:v},pmp_followup:{...data.features.pmp_followup,enabled:v&&data.features.pmp_followup.enabled}}})):undefined}>Enable AI question explanations</CheckField>
                         <CheckField checked={form.data.features.pmp_followup.enabled} onChange={ready&&form.data.features.pmp_explain.enabled?v=>form.setData(data=>({...data,features:{...data.features,pmp_followup:{...data.features.pmp_followup,enabled:v}}})):undefined}>Enable follow-up tutoring</CheckField>
                         <p className="pm-admin-hint">AI tutoring is available for completed questions. Exam scoring remains unchanged.</p>
                     </Panel>
-                    <div className="pm-pmp-settings-footer"><Link href="/admin/ai/usage-management" className="pm-admin-button pm-admin-button-quiet">AI usage policies</Link><Actions form="pmp-ai-settings" processing={form.processing} disabled={!ready}/></div>
+                    <div className="pm-pmp-settings-footer"><Link href={applicationUrl("/admin/ai/usage-management")} className="pm-admin-button pm-admin-button-quiet">AI usage policies</Link><Actions form="pmp-ai-settings" processing={form.processing} disabled={!ready}/></div>
                 </form>
             </div>
         </div>

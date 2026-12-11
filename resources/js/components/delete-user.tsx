@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Form } from '@inertiajs/react';
 import { useRef } from 'react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
@@ -55,7 +56,7 @@ export default function DeleteUser() {
                         </DialogDescription>
 
                         <Form
-                            {...ProfileController.destroy.form()}
+                            {...applicationUrl(ProfileController.destroy.form())}
                             options={{
                                 preserveScroll: true,
                             }}

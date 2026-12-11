@@ -13,10 +13,10 @@ final class EnforcePageVisibility
     public function handle(Request $request, Closure $next): Response
     {
         // Only the administration area is exempt; public pages respect visibility for every role.
-        if ($request->is('admin', 'admin/*')) {
+        if (\App\Support\ApplicationPath::matches($request, 'admin', 'admin/*')) {
             return $next($request);
         }
-        $path = '/'.ltrim($request->decodedPath(), '/');
+        $path = \App\Support\ApplicationPath::canonical('/'.ltrim($request->decodedPath(), '/'));
         // Avoid an availability cache lookup on unrelated authentication, AI and payment requests.
         $candidate = false;
         foreach (PageVisibility::PAGES as [, , $paths]) {

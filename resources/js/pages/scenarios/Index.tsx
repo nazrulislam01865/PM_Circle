@@ -1,7 +1,9 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, List, MessageCircle, TrendingUp, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ScenarioLibraryCard, type LibraryScenario } from '@/components/scenarios/ScenarioLibraryCard';
@@ -42,7 +44,7 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
         searchTimer.current = undefined;
         const next = { ...filters, search: search.trim(), ...changes };
         setError('');
-        router.get(libraryRoot, {
+        router.get(applicationUrl(libraryRoot), {
             ...Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== '' && !(['status', 'time'].includes(key) && value === 'all') && !(key === 'tab' && value === 'library') && !(key === 'sort' && value === 'latest'))),
             ...(page && page > 1 ? { page } : {}),
         }, { preserveState: true, preserveScroll: true, replace: true, onError: () => setError('Unable to apply filters. Please try again.') });
@@ -61,7 +63,7 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
             <div className="pm-container pm-challenge-container">
                 <div className="pm-challenge-heading-row">
                     <LegacyPageHeading><div><h1>Scenario Library</h1><p>Real project scenarios to think, decide, and learn together.</p></div></LegacyPageHeading>
-                    {todaySlug && <Link className="pm-challenge-today-link" href={`${hrefBase}/${encodeURIComponent(todaySlug)}`}>Today's scenario <ArrowRight size={16} aria-hidden="true"/></Link>}
+                    {todaySlug && <Link className="pm-challenge-today-link" href={applicationUrl(`${hrefBase}/${encodeURIComponent(todaySlug)}`)}>Today's scenario <ArrowRight size={16} aria-hidden="true"/></Link>}
                 </div>
                 <div className="pm-challenge-tabs pm-member-tertiary-sticky pm-workspace-tabs" role="group" aria-label="Scenario views">
                     {tabs.filter(({ id }) => available(`${libraryRoot}?tab=${id}`)).map(({ id, label, icon: Icon }) => <button key={id} type="button" className={`pm-challenge-tab pm-workspace-tab ${filters.tab === id ? 'is-active' : ''}`} aria-pressed={filters.tab === id} onClick={() => navigate({ tab: id, status: 'all', sort: id === 'discussed' ? 'discussed' : 'latest' })}><Icon aria-hidden="true"/><span>{label}</span></button>)}

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { legalInlinePattern, legalLinkPattern, safeLink } from './legal-links';
@@ -20,8 +21,8 @@ function inline(text: string): ReactNode[] {
         const link = legalLinkPattern().exec(part);
         if (link) {
             const kind = safeLink(link[2]);
-            if (kind === 'local') return <Link key={index} href={link[2]}>{link[1]}</Link>;
-            if (kind === 'external') return <a key={index} href={link[2]} rel="noopener noreferrer">{link[1]}</a>;
+            if (kind === 'local') return <Link key={index} href={applicationUrl(link[2])}>{link[1]}</Link>;
+            if (kind === 'external') return <a key={index} href={applicationUrl(link[2])} rel="noopener noreferrer">{link[1]}</a>;
             return link[1];
         }
         return part;

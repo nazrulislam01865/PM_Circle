@@ -1,4 +1,6 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
+import { Head, Link } from '@inertiajs/react';
 import { BookOpen, Check, Clock3, FileText, Folder, MessageCircle, NotebookPen, Sparkles, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CourseProgress, CourseWorkspace, CourseWorkspacePanel } from '@/components/learning/CourseWorkspace';
@@ -24,7 +26,7 @@ type Panel = 'content'|'course-review'|'due'|'all-notes';
 type CourseNoteGroup = { key:string; position:number|null; title:string; note:string; annotations:{id:number;kind:string;quote:string|null;body:string|null}[] }; 
 async function lessonRequest<T>(url: string, body: Record<string, unknown>): Promise<T> {
     const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
+    const response = await fetch(applicationUrl(url), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
     const data = await response.json().catch(() => null);
     if (response.ok && data) return data as T;
     const retry = Number(response.headers.get('Retry-After'));
@@ -37,7 +39,7 @@ async function lessonRequest<T>(url: string, body: Record<string, unknown>): Pro
 }
 
 function CourseContentLessonLink({ item, current, href }: { item: CourseLessonSummary; current: boolean; href: string }) {
-    return <Link className={`pm-course-lesson-item${item.completed ? ' is-completed' : ''}${current ? ' is-active' : ''}`} href={href} aria-current={current ? 'step' : undefined}>
+    return <Link className={`pm-course-lesson-item${item.completed ? ' is-completed' : ''}${current ? ' is-active' : ''}`} href={applicationUrl(href)} aria-current={current ? 'step' : undefined}>
         <strong className="pm-course-lesson-item-title">{item.completed && <Check className="pm-course-lesson-completed-icon" aria-hidden="true"/>}<span>{item.title}</span></strong>
         <span>Lesson {item.position} · {item.completed ? 'Completed' : item.hasVideo ? 'Video & reading' : 'Reading'}</span>
     </Link>;
@@ -125,7 +127,7 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
                     {item.quote&&<blockquote className={`pm-course-all-note-copy${item.kind==='highlight'?' is-highlight':''}`}>{item.quote}</blockquote>}
                     {item.body&&<p className="pm-course-all-note-copy">{item.body}</p>}
                 </article>)}
-                {group.position===lesson.position?<button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={openCurrentNotes}>Open My notes</button>:group.position!==null&&<Link className="pm-guide-button is-outline pm-lesson-fit" href={`${courseLessonHref(root,course.slug,group.position)}#notes`}>Open lesson notes</Link>}
+                {group.position===lesson.position?<button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={openCurrentNotes}>Open My notes</button>:group.position!==null&&<Link className="pm-guide-button is-outline pm-lesson-fit" href={applicationUrl(`${courseLessonHref(root,course.slug,group.position)}#notes`)}>Open lesson notes</Link>}
             </section>)}
         </div>,
         'course-review':()=>engagement?<LessonCourseEngagement course={course} engagement={engagement} detailHref={`${root}/courses/${encodeURIComponent(course.slug)}`}/>:null,
@@ -136,7 +138,7 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     const tabs:{id:Tab;label:string;count?:number;icon?:typeof BookOpen}[]=[{id:'lesson',label:'Lesson',icon:BookOpen},{id:'ai-assistant',label:'AI Assistant',icon:Sparkles},{id:'discussion',label:'Discussion',count:discussion.count,icon:MessageCircle},{id:'notes',label:'My notes',count:annotations.length+(savedNote.trim()?1:0),icon:NotebookPen},{id:'references',label:'References',icon:BookOpen},{id:'resources',label:'Resources',count:resources.length,icon:Folder},...(safeVideo?[{id:'transcript' as const,label:'Transcript',icon:FileText}]:[])];
     useEffect(()=>{if(tab==='ai-assistant')setAiOpened(true);},[tab]);
     const activeTab=tabs.some(item=>item.id===tab)?tab:'lesson';
-    const media=safeVideo||lesson.image_url?<>{safeVideo&&<>{!videoFailed?<video className="pm-course-lesson-video pm-lesson-player" src={safeVideo} controls preload="metadata" aria-label={`${title} video`} onLoadedMetadata={event=>{const video=event.currentTarget;if(Number.isFinite(video.duration))setDuration(video.duration);const pref=page.props.auth?.user?.settings;const rate=Number.parseFloat(pref?.playback_speed??'1');if([1,1.25,1.5,2].includes(rate))video.playbackRate=rate;for(const track of Array.from(video.textTracks)){if(track.kind==='captions'||track.kind==='subtitles')track.mode=pref?.show_captions===false?'disabled':'showing';}}} onError={()=>setVideoFailed(true)}/>:<div className="pm-course-lesson-feedback"><p role="status">The video could not be loaded. Please retry.</p><button className="pm-guide-button is-outline pm-lesson-fit" type="button" onClick={()=>setVideoFailed(false)}>Retry video</button></div>}</>}<LessonImage key={lesson.image_url ?? 'none'} src={lesson.image_url} title={title}/></>:undefined;
+    const media=safeVideo||lesson.image_url?<>{safeVideo&&<>{!videoFailed?<video className="pm-course-lesson-video pm-lesson-player" src={applicationUrl(safeVideo)} controls preload="metadata" aria-label={`${title} video`} onLoadedMetadata={event=>{const video=event.currentTarget;if(Number.isFinite(video.duration))setDuration(video.duration);const pref=page.props.auth?.user?.settings;const rate=Number.parseFloat(pref?.playback_speed??'1');if([1,1.25,1.5,2].includes(rate))video.playbackRate=rate;for(const track of Array.from(video.textTracks)){if(track.kind==='captions'||track.kind==='subtitles')track.mode=pref?.show_captions===false?'disabled':'showing';}}} onError={()=>setVideoFailed(true)}/>:<div className="pm-course-lesson-feedback"><p role="status">The video could not be loaded. Please retry.</p><button className="pm-guide-button is-outline pm-lesson-fit" type="button" onClick={()=>setVideoFailed(false)}>Retry video</button></div>}</>}<LessonImage key={lesson.image_url ?? 'none'} src={lesson.image_url} title={title}/></>:undefined;
     return <CourseWorkspace lesson lessonCourse={{title:course.title,href:`${root}/courses/${encodeURIComponent(course.slug)}`}} title={title} description={metadata}><Head title={`${title} | ${course.title}`}/>
         <div className="pm-lesson-workspace">
             {shortcut}
@@ -183,6 +185,6 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
 function LockedLesson({ course, lesson, progress }: Props) {
     const root = courseLearningRoot(usePage().url);
     const detail = `${root}/courses/${encodeURIComponent(course.slug)}`;
-    return <CourseWorkspace lesson title={course.title} description={`Lesson ${lesson.position} of ${progress.total}`}><Head title={`${lesson.title} | ${course.title}`}/><div className="pm-course-lesson-grid"><CourseWorkspacePanel className="pm-course-lesson-main"><div className="pm-course-lesson-tabs" aria-label="Lesson sections"><span className="pm-learn-v3-pill">Lesson outline</span></div><h2>{lesson.title}</h2><p>Enroll with an eligible membership to access this lesson, track progress and use the learning tools.</p><div className="pm-course-workspace-actions"><Link className="pm-guide-button" href={detail}>View course details</Link></div></CourseWorkspacePanel><aside className="pm-course-lesson-sidebar pm-course-workspace-panel" aria-label="Course content"><h2>Course content</h2><ol className="pm-course-lesson-list">{progress.lessons.map(item => <li key={item.position}><CourseContentLessonLink item={item} current={item.position === lesson.position} href={courseLessonHref(root, course.slug, item.position)}/></li>)}</ol></aside></div></CourseWorkspace>;
+    return <CourseWorkspace lesson title={course.title} description={`Lesson ${lesson.position} of ${progress.total}`}><Head title={`${lesson.title} | ${course.title}`}/><div className="pm-course-lesson-grid"><CourseWorkspacePanel className="pm-course-lesson-main"><div className="pm-course-lesson-tabs" aria-label="Lesson sections"><span className="pm-learn-v3-pill">Lesson outline</span></div><h2>{lesson.title}</h2><p>Enroll with an eligible membership to access this lesson, track progress and use the learning tools.</p><div className="pm-course-workspace-actions"><Link className="pm-guide-button" href={applicationUrl(detail)}>View course details</Link></div></CourseWorkspacePanel><aside className="pm-course-lesson-sidebar pm-course-workspace-panel" aria-label="Course content"><h2>Course content</h2><ol className="pm-course-lesson-list">{progress.lessons.map(item => <li key={item.position}><CourseContentLessonLink item={item} current={item.position === lesson.position} href={courseLessonHref(root, course.slug, item.position)}/></li>)}</ol></aside></div></CourseWorkspace>;
 }
 export default function Lesson(props: Props) { return props.canRead ? <LessonContent key={`${props.course.slug}:${props.lesson.key}`} {...props}/> : <LockedLesson {...props}/>; }

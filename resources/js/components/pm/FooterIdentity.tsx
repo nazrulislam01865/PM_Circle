@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { Facebook, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Twitter, Youtube } from 'lucide-react';
@@ -25,9 +26,9 @@ export function FooterAnchor({ href, children, className, label }: { href: strin
     const { available } = usePageVisibility();
     if (!available(href)) return className?.includes('pm-brand') ? <span className={className}>{children}</span> : null;
     if (!safeFooterHref(href)) return <span className={className}>{children}</span>;
-    if (href.startsWith('https://')) return <a href={href} className={className} aria-label={label} target="_blank" rel="noopener noreferrer">{children}</a>;
-    if (href.includes('#')) return <a href={href} className={className} aria-label={label}>{children}</a>;
-    return <Link href={href} className={className} aria-label={label}>{children}</Link>;
+    if (href.startsWith('https://')) return <a href={applicationUrl(href)} className={className} aria-label={label} target="_blank" rel="noopener noreferrer">{children}</a>;
+    if (href.includes('#')) return <a href={applicationUrl(href)} className={className} aria-label={label}>{children}</a>;
+    return <Link href={applicationUrl(href)} className={className} aria-label={label}>{children}</Link>;
 }
 
 export function FooterBrand({ content, compact = false }: { content: SiteFooterContent; compact?: boolean }) {
@@ -42,7 +43,7 @@ export function FooterBrand({ content, compact = false }: { content: SiteFooterC
     }, [footerLogo]);
     return <FooterAnchor href={content.brand_href} className="pm-brand pm-unified-footer-brand" label="PMwaypoint">
         {footerLogo && failedLogo !== footerLogo
-            ? <img ref={imageRef} src={footerLogo} alt={branding.name} className={`pm-brand-image pm-brand-wordmark${compact ? ' pm-brand-wordmark-small' : ''}`} onError={() => setFailedLogo(footerLogo)}/>
+            ? <img ref={imageRef} src={applicationUrl(footerLogo)} alt={branding.name} className={`pm-brand-image pm-brand-wordmark${compact ? ' pm-brand-wordmark-small' : ''}`} onError={() => setFailedLogo(footerLogo)}/>
             : <BrandArtwork small={compact} tagline={content.brand_tagline}/>}
     </FooterAnchor>;
 }
@@ -53,8 +54,8 @@ export function FooterSocial({ content, compact = false }: { content: SiteFooter
     return <nav className="pm-unified-footer-social" aria-label="Social media">
         {active.map((item, index) => {
             const Icon = footerSocialIcons[item.icon as keyof typeof footerSocialIcons] ?? Globe;
-            return <a key={index} href={item.href ?? undefined} target="_blank" rel="noopener noreferrer" aria-label={item.label} title={item.label}>
-                {item.image ? <img src={item.image} width={22} height={22} alt=""/> : <Icon size={compact ? 21 : 22} aria-hidden="true"/>}
+            return <a key={index} href={applicationUrl(item.href ?? undefined)} target="_blank" rel="noopener noreferrer" aria-label={item.label} title={item.label}>
+                {item.image ? <img src={applicationUrl(item.image)} width={22} height={22} alt=""/> : <Icon size={compact ? 21 : 22} aria-hidden="true"/>}
             </a>;
         })}
     </nav>;

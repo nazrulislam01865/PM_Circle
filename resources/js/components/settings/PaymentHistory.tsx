@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useState } from 'react';
 
 type Order = { uuid: string; product_type: string; amount_minor: number; currency: string; provider: string; status: string; created_at: string };
@@ -12,7 +13,7 @@ export function PaymentHistory() {
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true); setError(false);
-        fetch(`/settings/account/payments?page=${page}`, {signal: controller.signal, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}})
+        fetch(applicationUrl(`/settings/account/payments?page=${page}`), {signal: controller.signal, credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}})
             .then(response => { if (!response.ok) throw new Error('Payment history unavailable'); return response.json() as Promise<Result>; })
             .then(data => { if (!controller.signal.aborted) setResult(data); })
             .catch(() => { if (!controller.signal.aborted) setError(true); })

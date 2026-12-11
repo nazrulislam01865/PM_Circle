@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabilityBoundary';
 import { PmpExamTakingView } from '@/components/exam/PmpExamTakingView';
 import { PmpExamCalculator, PmpExamFinishDialog } from '@/components/exam/PmpExamDialogs';
@@ -61,7 +62,7 @@ function ExamSession({ attempt, questions: initialQuestions, questionIds, questi
     useEffect(() => {
         if (seconds === 0 && !timedOut.current) {
             timedOut.current = true;
-            router.visit(examResult(attempt.id)); // The server finalizes expiration and scores the saved answers.
+            router.visit(applicationUrl(examResult(attempt.id))); // The server finalizes expiration and scores the saved answers.
         }
     }, [seconds, attempt.id]);
 
@@ -78,7 +79,7 @@ function ExamSession({ attempt, questions: initialQuestions, questionIds, questi
         const previous = pending.current.get(questionId);
         const next = (previous ?? Promise.resolve()).catch(() => undefined).then(async () => {
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
-            const result = await fetch(`${examBase}/attempts/${attempt.id}/answer`, {
+            const result = await fetch(applicationUrl(`${examBase}/attempts/${attempt.id}/answer`), {
                 method: 'PUT', credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token ?? '' },
                 body: JSON.stringify({ questionId, choice: response.choice, marked: response.marked }),
@@ -208,7 +209,7 @@ function ExamSession({ attempt, questions: initialQuestions, questionIds, questi
                 return;
             }
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
-            const response = await fetch(`${examBase}/attempts/${attempt.id}/submit`, {
+            const response = await fetch(applicationUrl(`${examBase}/attempts/${attempt.id}/submit`), {
                 method: 'POST', credentials: 'same-origin',
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token ?? '' },
             });
@@ -220,7 +221,7 @@ function ExamSession({ attempt, questions: initialQuestions, questionIds, questi
             }
             const data = await response.json() as { resultUrl?: string };
             if (!data.resultUrl) throw new Error('Could not open the exam result. Please retry.');
-            router.visit(data.resultUrl, { replace: true });
+            router.visit(applicationUrl(data.resultUrl), { replace: true });
         } catch (error) {
             setSubmitError(error instanceof Error ? error.message : 'Could not submit the exam. Please retry.');
         } finally {
@@ -247,7 +248,7 @@ function ExamSession({ attempt, questions: initialQuestions, questionIds, questi
             onPageStartChange={setNavStart} onNavigate={(target, marked) => marked ? startMarkedReview(target) : goto(target)} onReviewMarked={() => startMarkedReview()}
             onFinish={() => setFinishOpen(true)} onFinal={() => setFinishOpen(true)} onSummary={() => setFinishOpen(true)}
             saveNotice={savingError && <div className="alert error pm-exam-save-error" role="alert">{savingError} <button type="button" onClick={() => { for (const id of failedSaveIds.current) persist(id, responses[id] ?? initialResponse); }}>Retry unsaved answers</button>
-                {savingError.includes('ended') && <a href={examResult(attempt.id)}>View results</a>}</div>}/>
+                {savingError.includes('ended') && <a href={applicationUrl(examResult(attempt.id))}>View results</a>}</div>}/>
         <PmpExamFinishDialog open={finishOpen} onOpenChange={open => {
             if (!submittingRef.current) { setFinishOpen(open); if (!open) setConfirmSubmit(false); if (open) setSubmitError(''); }
         }} confirming={confirmSubmit} onConfirmStep={() => { setSubmitError(''); setConfirmSubmit(true); }}

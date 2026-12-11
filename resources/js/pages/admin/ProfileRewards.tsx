@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { CheckCircle2, Gift, Save, ShieldCheck } from 'lucide-react';
@@ -16,7 +17,7 @@ export default function ProfileRewards({ settings, stats }: { settings: Settings
         if (busy) return;
         setBusy(true);
         setErrors({});
-        router.put('/admin/profile-rewards', { ...form }, {
+        router.put(applicationUrl('/admin/profile-rewards'), { ...form }, {
             preserveScroll: true,
             onError: next => setErrors(next),
             onFinish: () => setBusy(false),

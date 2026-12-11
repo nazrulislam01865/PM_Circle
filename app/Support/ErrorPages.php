@@ -39,6 +39,18 @@ final class ErrorPages
         $build = require resource_path('views/errors/data.php');
 
         $page = $build($status, $branding, $retry, $back);
+        if (config('launch.enabled')) {
+            $mounted = $request && ApplicationPath::isMounted($request->getPathInfo());
+            $page['homeUrl'] = $mounted ? ApplicationPath::url('/') : '/';
+            foreach ($page['actions'] as &$action) {
+                if (in_array($action['key'], ['home', 'courses', 'signin'], true)) {
+                    $action['href'] = $mounted ? ApplicationPath::url($action['href']) : '/';
+                } elseif (! $mounted && ApplicationPath::isMounted($action['href'])) {
+                    $action['href'] = '/';
+                }
+            }
+            unset($action);
+        }
         $request?->attributes->set($memoKey, $page);
 
         return $page;
@@ -75,7 +87,7 @@ final class ErrorPages
         }
         $response->headers->set('Cache-Control', 'no-store, private');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
-        if (! $request->hasHeader('X-Inertia') || $request->expectsJson() || $request->is('api/*')) {
+        if (! $request->hasHeader('X-Inertia') || $request->expectsJson() || \App\Support\ApplicationPath::matches($request, 'api/*')) {
             return $response;
         }
         $page = self::data($status);

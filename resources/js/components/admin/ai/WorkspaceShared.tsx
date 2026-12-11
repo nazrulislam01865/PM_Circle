@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { aiStatusMessage } from '@/lib/ai-failure-message';
 import { Link } from '@inertiajs/react';
 import { Info, CircleDot, Sparkles, type LucideIcon } from 'lucide-react';
@@ -10,7 +11,7 @@ export function Button({children, onClick, primary, disabled, type = 'button'}: 
     return <button type={type} className={`pm-admin-button${primary ? ' pm-admin-button-primary' : ''}`} onClick={onClick} disabled={disabled}>{children}</button>;
 }
 export function ActionLink({href, children, primary}: {href: string; children: ReactNode; primary?: boolean}) {
-    return <Link href={href} className={`pm-admin-button${primary ? ' pm-admin-button-primary' : ''}`}>{children}</Link>;
+    return <Link href={applicationUrl(href)} className={`pm-admin-button${primary ? ' pm-admin-button-primary' : ''}`}>{children}</Link>;
 }
 export function Notice({children}: {children: ReactNode}) {
     return <div className="pm-ai-workspace-notice"><Info size={18} aria-hidden="true"/><div>{children}</div></div>;

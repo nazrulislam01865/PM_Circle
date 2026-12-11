@@ -1,8 +1,10 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ChevronDown, GraduationCap, Grid2X2, Layers3, List, Search, SlidersHorizontal, Target, Trophy } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { CourseCard, type CatalogCard } from '@/components/learning/CourseCard';
@@ -117,7 +119,7 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
     const shown = filtered.slice((activePage - 1) * perPage, activePage * perPage);
 
     const chooseTab = (next: CatalogTab) => {
-        if (next === 'courses') { router.visit(`${catalogRoot}?tab=courses`); return; }
+        if (next === 'courses') { router.visit(applicationUrl(`${catalogRoot}?tab=courses`)); return; }
         setTab(next); setPage(1); setSelected({ categories: [], levels: [], durations: [] });
     };
     const choose = (key: FilterKey, value: string) => {
@@ -131,7 +133,7 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
         setSaving(key);
         const isSaved = saved.includes(key);
         const endpoint = item.saveType === 'course' ? demoCourseHref(item.slug) : learningPathHref(item.slug);
-        router.visit(`${endpoint}/save`, {
+        router.visit(applicationUrl(`${endpoint}/save`), {
             method: isSaved ? 'delete' : 'post', preserveScroll: true, preserveState: true,
             onSuccess: () => setSaved(previous => isSaved ? previous.filter(value => value !== key) : [...previous, key]),
             onFinish: () => setSaving(null),
@@ -140,7 +142,7 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
     const enrollDemoCourse = (item: CatalogCard) => {
         if (!item.slug || enrolling || !isMember) return;
         setEnrolling(item.slug);
-        router.post(`${memberView ? catalogRoot : '/learning'}/courses/${encodeURIComponent(item.slug)}/enroll`, {}, {
+        router.post(applicationUrl(`${memberView ? catalogRoot : '/learning'}/courses/${encodeURIComponent(item.slug)}/enroll`), {}, {
             onFinish: () => setEnrolling(null),
         });
     };

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { answerLabel, isChoiceQuestion, selectedLetters } from '@/components/learning/questionAnswerTypes';
 import { OptionExplanations, needsGeneralExplanation } from '@/components/learning/OptionExplanations';
 import { QuestionScenario } from '@/components/learning/QuestionScenario';
@@ -14,7 +15,7 @@ export default function CoursePracticeResult({ course, attempt }: Props) {
     return <PublicLayout siteLayout={false} active="/learning">
         <Head title={`Practice result | ${course.title}`}/>
         <div className="pm-container pm-course-quiz pm-course-quiz-results">
-            <Link href={`/learning/courses/${encodeURIComponent(course.slug)}`} className="pm-course-quiz-back"><ArrowLeft size={17}/> Back to course</Link>
+            <Link href={applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}`)} className="pm-course-quiz-back"><ArrowLeft size={17}/> Back to course</Link>
             <section className="pm-system-card pm-course-quiz-result-hero"><div><span>{expired ? 'Time ended' : 'Practice completed'}</span><h1>{course.title}</h1><p>{attempt.total?`${attempt.score} of ${attempt.total} scored answers correct`:'No automatically scored questions'}{expired ? ' from answers saved before time ended' : ''}</p></div><strong>{attempt.total?`${percentage}%`:'Self-review'}</strong></section>
             <section className="pm-course-quiz-review"><h2>Question review</h2>{attempt.questions.map((question, index) => {
                 const selected = attempt.answers[String(question.id)] ?? null;

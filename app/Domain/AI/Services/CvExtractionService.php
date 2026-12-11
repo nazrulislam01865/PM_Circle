@@ -7,7 +7,7 @@ use App\Services\Resume\ResumeImportAnalyzer;
 use App\Services\Resume\ResumeImportShape;
 use App\Services\Resume\ResumeTextExtractor;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\DB;
 use App\Domain\AI\Support\AiFailure;
@@ -247,7 +247,7 @@ final class CvExtractionService
                 $ledger->reject($requestId, $failure->safeCode);
                 throw $failure;
             }
-            try { $response = Http::withToken($candidate['key'])->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout($timeout)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $body); }
+            try { $response = AiHttp::client()->withToken($candidate['key'])->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout($timeout)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $body); }
             catch (ConnectionException) {
                 $ledger->unknown($requestId);
                 app(AiCredentialHealth::class)->failure($credential['ref'], 'PROVIDER_STATUS_UNKNOWN');
@@ -256,7 +256,7 @@ final class CvExtractionService
             if (! $response->successful()) {
                 $status = $response->status();
                 $safe = in_array($status, [400,401,402,403,404,422,429], true);
-                $diagnostic = ResumeProviderRejection::classify($status, $response->json('error.code'), $response->json('error.param'));
+                $diagnostic = ResumeProviderRejection::classify($status, $response->json('error.code') ?? $response->json('error.type'), $response->json('error.param'));
                 if ($safe) $ledger->reject($requestId, $diagnostic['code']); else $ledger->unknown($requestId);
                 app(AiCredentialHealth::class)->failure($credential['ref'], $diagnostic['health_code']);
                 // Never log the raw upstream message, request body, resume, or credentials.

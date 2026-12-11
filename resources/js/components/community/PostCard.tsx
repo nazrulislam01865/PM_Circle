@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Link } from '@inertiajs/react';
 import { PostAuthorLink, postAuthorHref, postAuthorUnavailable } from './PostAuthorLinks';
@@ -89,9 +90,9 @@ export function PostCard({
             </header>
 
             <div className="pm-post-card-main pm-post-aligned-content">
-                {post.title && (mode === 'detail' ? <LegacyPageHeading><h1 className="pm-card-title">{post.title}</h1></LegacyPageHeading> : <h3 className="pm-card-title">{post.viewer_hidden ? post.title : <Link href={`/posts/${post.id}`}>{post.title}</Link>}</h3>)}
+                {post.title && (mode === 'detail' ? <LegacyPageHeading><h1 className="pm-card-title">{post.title}</h1></LegacyPageHeading> : <h3 className="pm-card-title">{post.viewer_hidden ? post.title : <Link href={applicationUrl(`/posts/${post.id}`)}>{post.title}</Link>}</h3>)}
                 {mode === 'detail' || post.viewer_hidden ? <PostContent className="pm-card-body" body={post.body} image={post.image_path}/>
-                    : <Link href={`/posts/${post.id}`} className="pm-unified-post-body-link" aria-label={`View discussion by ${post.author.name}`}><PostContent className="pm-card-body" body={post.body} image={post.image_path}/></Link>}
+                    : <Link href={applicationUrl(`/posts/${post.id}`)} className="pm-unified-post-body-link" aria-label={`View discussion by ${post.author.name}`}><PostContent className="pm-card-body" body={post.body} image={post.image_path}/></Link>}
             </div>
             {!post.viewer_hidden && post.topic === 'Poll' && post.poll_options && <PostPoll postId={post.id} options={post.poll_options} selected={post.viewer_vote} canInteract={!isGuest} onJoin={onJoin} onVoteChanged={onVoteChanged}/>}
 
@@ -110,7 +111,7 @@ export function PostCard({
                 {post.viewer_hidden ? <span className="pm-post-hidden-hint">Hidden post · Use the post menu to unhide before interacting.</span> : <PostEngagementActions postId={post.id} initial={post.viewer_reaction}
                     total={post.reactions_count ?? post.likes_count ?? 0} breakdown={post.reaction_breakdown} version={post.engagement_version} comments={post.comments_count}
                     canInteract={!isGuest} onJoin={onJoin} onReactionChange={onReactionChange} onCommentAdded={onCommentAdded} showSave secondary={secondary} inlineComments={mode === 'feed'} />}
-                {isGuest && mode === 'feed' && <Link href={`/posts/${post.id}`} className="pm-read-discussion-link">Read discussion →</Link>}
+                {isGuest && mode === 'feed' && <Link href={applicationUrl(`/posts/${post.id}`)} className="pm-read-discussion-link">Read discussion →</Link>}
             </footer>
         </article>
     );

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { router, usePage } from '@inertiajs/react';
 import { Bold, ImagePlus, Italic, List, ListOrdered, Smile, Underline, X } from 'lucide-react';
@@ -110,7 +111,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
         if (editPost) {
             payload.append('_method', 'PATCH');
             if (removeImage) payload.append('remove_image', '1');
-            fetch(`/posts/${editPost.id}`, {
+            fetch(applicationUrl(`/posts/${editPost.id}`), {
                 method: 'POST', credentials: 'same-origin', body: payload,
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
             }).then(async response => {
@@ -133,7 +134,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
             payload.append('is_anonymous', identity === 'anonymous' ? '1' : '0');
             payload.append('return_to', returnTo);
             if (topic === 'Poll') pollOptions.forEach((option, index) => payload.append(`poll_options[${index}]`, option.trim()));
-            router.post('/posts', payload, {
+            router.post(applicationUrl('/posts'), payload, {
                 preserveScroll: true, forceFormData: true,
                 onSuccess: () => {
                     setBusy(false);
@@ -184,7 +185,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
             {!editing && identity === 'anonymous' && <p className="pm-compose-anon-note">Viewers will see Anonymous member. PMwaypoint administrators can see your identity. Your post will appear after administrator approval.</p>}
                 <div className="pm-compose-editor-field">
                 <div ref={editor} className="pm-compose-editor" contentEditable={!busy} role="textbox" aria-label="Post content" aria-multiline="true" data-placeholder={topic === 'Ask the community' ? 'Ask the community a question...' : topic === 'Poll' ? 'What would you like to ask?' : 'Share your thoughts...'} suppressContentEditableWarning onInput={() => { if (editor.current) setBody(editorText(editor.current)); }} onPaste={event => { event.preventDefault(); insertText(event.clipboardData.getData('text/plain')); }} />
-                {(preview || (editPost?.image_path && !removeImage)) && <div className="pm-compose-image"><img alt="Post image preview" src={preview ?? editPost?.image_path ?? ''}/><button type="button" onClick={() => { setImage(null); setRemoveImage(true); if (fileInput.current) fileInput.current.value = ''; }} aria-label="Remove image"><X size={18}/></button></div>}
+                {(preview || (editPost?.image_path && !removeImage)) && <div className="pm-compose-image"><img alt="Post image preview" src={applicationUrl(preview ?? editPost?.image_path ?? '')}/><button type="button" onClick={() => { setImage(null); setRemoveImage(true); if (fileInput.current) fileInput.current.value = ''; }} aria-label="Remove image"><X size={18}/></button></div>}
 
                 <input ref={fileInput} type="file" className="pm-compose-file" accept="image/png,image/jpeg,image/webp" aria-label="Attach a post image" onChange={event => chooseFile(event.target.files?.[0])}/>
                 <div className="pm-compose-toolbar" role="toolbar" aria-label="Format your post">

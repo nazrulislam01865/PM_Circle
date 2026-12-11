@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { edge, initialWindow, mergeWindow, removeFromWindow, type Direction, type FeedPage, type Keyed, type Viewport } from './feedWindow';
@@ -44,7 +45,7 @@ export function useSlidingFeed<T extends Keyed>(initial: FeedPage<T>, filter: Fi
         const params = new URLSearchParams({ cursor, tab: filter.tab, topic: filter.topic ?? 'All', context: filter.context ?? 'community' });
         if (filter.search?.trim()) params.set('search', filter.search.trim());
         try {
-            const response = await fetch(`/community/feed-page?${params}`, { credentials: 'same-origin', signal: operation.abort.signal,
+            const response = await fetch(applicationUrl(`/community/feed-page?${params}`), { credentials: 'same-origin', signal: operation.abort.signal,
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
             if (!stillCurrent()) return;
             if (!response.ok) {

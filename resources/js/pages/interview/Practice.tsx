@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useInterviewEvaluation } from '@/components/interview/InterviewAiReview';
 import { router } from '@inertiajs/react';
 import { requestKey } from '@/lib/request-key';
@@ -64,7 +65,7 @@ export default function Practice({ shell, session, questions, answers: initial, 
         if (skip ? !(await save(true)) : !evaluated) { if (!skip) setError('Evaluate your answer before continuing, or choose Skip.'); return; }
         if (!last) { navigate(index + 1, skip); return; }
         setBusy(true); sending.current = true; setError('');
-        try { const response = await interviewApi<{url: string}>(`${interviewBase}/sessions/${session.id}/finish`, 'POST'); router.visit(response.url); }
+        try { const response = await interviewApi<{url: string}>(`${interviewBase}/sessions/${session.id}/finish`, 'POST'); router.visit(applicationUrl(response.url)); }
         catch (e) { setError(e instanceof Error ? e.message : 'Unable to finish your interview.'); }
         finally { sending.current = false; setBusy(false); }
     };

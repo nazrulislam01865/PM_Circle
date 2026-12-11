@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { QuestionScenario } from '@/components/learning/QuestionScenario';
 import { QuestionAnswerInput } from '@/components/learning/QuestionAnswerInput';
 import { isChoiceQuestion, questionTypeLabel } from '@/components/learning/questionAnswerTypes';
@@ -34,7 +35,7 @@ export default function CoursePractice({ course, attempt }: Props) {
         submitted.current = true;
         setSubmitting(true);
         if (pending.current) await pending.current;
-        router.post(`${base}/submit`, {}, { onError: () => { submitted.current = false; setSavingError('Could not submit the practice. Please retry.'); }, onFinish: () => setSubmitting(false) });
+        router.post(applicationUrl(`${base}/submit`), {}, { onError: () => { submitted.current = false; setSavingError('Could not submit the practice. Please retry.'); }, onFinish: () => setSubmitting(false) });
     };
     const submitRef = useRef(sendSubmit);
     submitRef.current = sendSubmit;
@@ -55,7 +56,7 @@ export default function CoursePractice({ course, attempt }: Props) {
         const promise = (async () => {
             try {
                 const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-                const response = await fetch(`${base}/answer`, {
+                const response = await fetch(applicationUrl(`${base}/answer`), {
                     method: 'PUT', credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf },
                     body: JSON.stringify({ question_id: question.id, option: value }),
@@ -75,7 +76,7 @@ export default function CoursePractice({ course, attempt }: Props) {
     return <PublicLayout siteLayout={false} active="/learning">
         <Head title={`Practice | ${course.title}`}/>
         <div className="pm-container pm-course-quiz">
-            <div className="pm-course-quiz-head"><Link href={`/learning/courses/${encodeURIComponent(course.slug)}`}><ArrowLeft size={17}/> Course details</Link><div><h1>{course.title}</h1><p>Curriculum practice exam</p></div><div className="pm-course-quiz-timer" aria-live="off"><Clock3 size={19}/><strong>{timeLabel(seconds)}</strong></div></div>
+            <div className="pm-course-quiz-head"><Link href={applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}`)}><ArrowLeft size={17}/> Course details</Link><div><h1>{course.title}</h1><p>Curriculum practice exam</p></div><div className="pm-course-quiz-timer" aria-live="off"><Clock3 size={19}/><strong>{timeLabel(seconds)}</strong></div></div>
             <div className="pm-course-quiz-progress" role="progressbar" aria-label="Answered questions" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={attempt.questions.length}><span style={{ width: `${answered / attempt.questions.length * 100}%` }}/></div>
             <div className="pm-course-quiz-layout"><section className="pm-system-card pm-course-quiz-question">
                 <div className="pm-course-quiz-question-meta"><strong>Question {index + 1} of {attempt.questions.length}</strong><span>{questionTypeLabel(question.questionType)}</span><span>{question.section} · {question.topic}</span></div>

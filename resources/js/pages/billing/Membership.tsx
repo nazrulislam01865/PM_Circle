@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { Crown, ShieldCheck } from 'lucide-react';
@@ -23,7 +24,7 @@ export default function Membership({ plans, currentPlan, temporaryAccessEnabled,
         setProcessing(plan);
         setError(null);
         // Server-side environment/permissions determine whether demo access is permitted.
-        router.post('/membership/temporary', { plan, months }, {
+        router.post(applicationUrl('/membership/temporary'), { plan, months }, {
             // Reveal the existing inline alert even if the plan buttons are below the fold.
             preserveScroll: page => !page.props.errors?.plan && !page.props.errors?.months,
             onError: errors => setError(errors.plan || errors.months || 'Unable to update membership.'),
@@ -37,7 +38,7 @@ export default function Membership({ plans, currentPlan, temporaryAccessEnabled,
     return <MemberDashboardLayout dashboard={memberShell}>
         <Head title="Membership plans" />
         <div className="pm-membership-comparison">
-            <Link href="/membership" className="pm-account-back">← Plan &amp; usage</Link>
+            <Link href={applicationUrl("/membership")} className="pm-account-back">← Plan &amp; usage</Link>
             <PricingComparisonContent
                 plans={plans} content={content} memberView
                 error={error}

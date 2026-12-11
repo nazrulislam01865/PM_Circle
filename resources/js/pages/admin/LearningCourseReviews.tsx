@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
@@ -13,11 +14,11 @@ export default function LearningCourseReviews({course, reviews}: Props) {
     const moderate = (review: Review) => {
         if (busy !== null) return;
         setBusy(review.id); setError('');
-        router.patch(`${base}/reviews/${review.id}`, {is_published: !review.is_published, revision: review.revision}, {preserveScroll: true, onError: errors => setError(errors.review || 'Could not update review.'), onFinish: () => setBusy(null)});
+        router.patch(applicationUrl(`${base}/reviews/${review.id}`), {is_published: !review.is_published, revision: review.revision}, {preserveScroll: true, onError: errors => setError(errors.review || 'Could not update review.'), onFinish: () => setBusy(null)});
     };
     return <AdminLayout active="/admin/learning/courses" title="Course reviews" subtitle={course.title}>
         <Head title={`Course reviews | ${course.title}`}/>
-        <div className="pm-course-admin-heading"><Link className="pm-admin-button" href="/admin/learning/courses">Course library</Link><Link className="pm-admin-button" href={`${base}/edit`}>Edit course</Link></div>
+        <div className="pm-course-admin-heading"><Link className="pm-admin-button" href={applicationUrl("/admin/learning/courses")}>Course library</Link><Link className="pm-admin-button" href={applicationUrl(`${base}/edit`)}>Edit course</Link></div>
         {flash?.status && <p role="status" className="pm-admin-notice pm-admin-notice-success">{flash.status}</p>}
         {error && <p role="alert" className="pm-admin-notice pm-admin-notice-error">{error}</p>}
         <section className="pm-admin-panel pm-course-admin-section"><div className="pm-course-admin-section-heading"><h2>Learner reviews</h2><p>Ratings and written comments are published immediately. You can hide inappropriate comments after publication.</p></div>

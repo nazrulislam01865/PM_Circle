@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
@@ -56,7 +57,7 @@ function SectionEditor({ page, section, content, version }: Props) {
         form.transform(data => ({ ...data, content: { ...data.content, ...(Array.isArray(data.content.featureCards) ? {
             featureCards: data.content.featureCards.map(row => ({ ...row, help: String(row.help ?? '').split('\n').map(line => line.trim()).filter(Boolean) })),
         } : {}) } }));
-        form.put(`/admin/public-pages/${page}/${section}`, {preserveScroll: true});
+        form.put(applicationUrl(`/admin/public-pages/${page}/${section}`), {preserveScroll: true});
     }
     const entries = Object.entries(form.data.content);
     const order = editorialFieldOrder[page]?.[section];
@@ -84,9 +85,9 @@ function SectionEditor({ page, section, content, version }: Props) {
         {errors.version && <p role="alert" className="pm-admin-error">{errors.version}</p>}
         {errors.content && <p role="alert" className="pm-admin-error">{errors.content}</p>}
         <div className={`pm-event-editor-actions${editorial ? ' pm-public-page-actions' : ''}`}>
-            {editorial && <a href={pageInfo[page].href} className="pm-admin-button" target="_blank" rel="noopener noreferrer">View public page</a>}
+            {editorial && <a href={applicationUrl(pageInfo[page].href)} className="pm-admin-button" target="_blank" rel="noopener noreferrer">View public page</a>}
             <button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={form.processing || uploading || !form.isDirty}>{form.processing ? 'Saving…' : uploading ? 'Uploading…' : 'Save section'}</button>
-            {!editorial && <Link href={pageInfo[page].href} className="pm-admin-button">View public page</Link>}
+            {!editorial && <Link href={applicationUrl(pageInfo[page].href)} className="pm-admin-button">View public page</Link>}
         </div>
         {form.recentlySuccessful && <p role="status">Section saved.</p>}
     </form>;
@@ -96,7 +97,7 @@ export default function PublicPageEditor(props: Props) {
     const base = `/admin/public-pages/${props.page}`;
     const { flash } = usePage<{flash?: {status?: string}}>().props;
     return <AdminLayout title={pageInfo[props.page].title} subtitle="Manage the existing public page section by section." active={base}>
-        <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Page sections">{sections[props.page].map(([key,label]) => <Link key={key} href={`${base}?section=${key}`} aria-current={props.section === key ? 'page' : undefined} className={`pm-public-page-tab${props.section === key ? ' is-active' : ''}`}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}{props.page === 'trends' && <Link href="/admin/trend-reports" className="pm-public-page-tab"><AdminTabLabel icon="reports">Manage reports</AdminTabLabel></Link>}</nav>
+        <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Page sections">{sections[props.page].map(([key,label]) => <Link key={key} href={applicationUrl(`${base}?section=${key}`)} aria-current={props.section === key ? 'page' : undefined} className={`pm-public-page-tab${props.section === key ? ' is-active' : ''}`}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}{props.page === 'trends' && <Link href={applicationUrl("/admin/trend-reports")} className="pm-public-page-tab"><AdminTabLabel icon="reports">Manage reports</AdminTabLabel></Link>}</nav>
         {flash?.status && <p className="pm-admin-hint" role="status">{flash.status}</p>}
         <SectionEditor key={`${props.page}:${props.section}:${props.version}`} {...props}/>
     </AdminLayout>;

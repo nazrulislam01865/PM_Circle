@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { BookOpen, LayoutGrid, MessagesSquare } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -44,7 +45,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href={applicationUrl(dashboard())} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

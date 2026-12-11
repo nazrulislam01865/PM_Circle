@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Form } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { Check, Copy, ScanLine } from 'lucide-react';
@@ -156,7 +157,7 @@ function TwoFactorVerificationStep({
 
     return (
         <Form
-            {...confirm.form()}
+            {...applicationUrl(confirm.form())}
             onSuccess={() => onClose()}
             resetOnError
             resetOnSuccess

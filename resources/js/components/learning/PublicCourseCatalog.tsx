@@ -1,3 +1,5 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { CatalogCourseTile } from './CatalogCourseTile';
 export { CatalogCourseTile } from './CatalogCourseTile';
 import { matchesCourseSearch } from './courseCatalogSearch';
@@ -6,7 +8,7 @@ import { AdminChoice } from '@/components/admin/AdminChoice';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
 import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { StartingPoint } from './StartingPoint';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -61,7 +63,7 @@ export function PublicCourseCatalog({ courses, memberView = false, isMember = me
         <Head title={`${settings.title} | PMwaypoint`}><meta name="description" content={settings.description} /></Head>
         <div className="pm-learn-v3">
             <LegacyPageHeading><section className="pm-learn-v3-banner" aria-labelledby="pm-learn-v3-heading"><div className="pm-learn-v3-wrap">
-                <nav aria-label="Breadcrumb" className="pm-learn-v3-crumb"><Link href={memberView ? '/dashboard' : '/'}>Home</Link><span aria-hidden="true">/</span><span>Learn &amp; Practice</span><span aria-hidden="true">/</span><span aria-current="page">Browse courses</span></nav>
+                <nav aria-label="Breadcrumb" className="pm-learn-v3-crumb"><Link href={applicationUrl(memberView ? '/dashboard' : '/')}>Home</Link><span aria-hidden="true">/</span><span>Learn &amp; Practice</span><span aria-hidden="true">/</span><span aria-current="page">Browse courses</span></nav>
                 <h1 id="pm-learn-v3-heading">{settings.title}</h1>
                 <p>{settings.description}</p>
             </div></section></LegacyPageHeading>

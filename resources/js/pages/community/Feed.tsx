@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -105,7 +106,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         router.get(
-            '/community',
+            applicationUrl('/community'),
             { search: searchTerm, topic: activeTopic !== 'All' ? activeTopic : undefined, tab: feedTab },
             { preserveState: true }
         );
@@ -151,9 +152,9 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
 
                         {isGuest && <div className="pm-community-feed-tabs">
                             <nav className="pm-feed-scope-tabs pm-workspace-tabs" aria-label="Filter community posts">
-                                <Link className="pm-feed-scope-tab pm-workspace-tab active" href="/community" aria-current="page"><LayoutGrid aria-hidden="true"/><span>All</span></Link>
-                                <Link className="pm-feed-scope-tab pm-workspace-tab" href="/login"><UsersRound aria-hidden="true"/><span>Following</span></Link>
-                                <Link className="pm-feed-scope-tab pm-workspace-tab" href="/login"><UserRound aria-hidden="true"/><span>My posts</span></Link>
+                                <Link className="pm-feed-scope-tab pm-workspace-tab active" href={applicationUrl("/community")} aria-current="page"><LayoutGrid aria-hidden="true"/><span>All</span></Link>
+                                <Link className="pm-feed-scope-tab pm-workspace-tab" href={applicationUrl("/login")}><UsersRound aria-hidden="true"/><span>Following</span></Link>
+                                <Link className="pm-feed-scope-tab pm-workspace-tab" href={applicationUrl("/login")}><UserRound aria-hidden="true"/><span>My posts</span></Link>
                             </nav>
                         </div>}
 
@@ -174,7 +175,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                             {visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
                                 owner={memberShell.member} blockedUntil={checks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
                         </div>}
-                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>No private posts yet. Posts waiting for review or retry will appear here.</p><Link href={hrefFor('all')} className="pm-button pm-button-sm">View all discussions</Link></div>}
+                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>No private posts yet. Posts waiting for review or retry will appear here.</p><Link href={applicationUrl(hrefFor('all'))} className="pm-button pm-button-sm">View all discussions</Link></div>}
                         {privateTab && <PrivatePostPagination checks={checks} href={hrefFor('private')}/>}
                         {/* Server-hydrated, measured sliding window. */}
                         {!privateTab && (feed.items.length ? (
@@ -188,13 +189,13 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                             updateSaved(Boolean(post.viewer_saved), saved, Boolean(post.viewer_hidden));
                                             if (feedTab === 'saved' && !saved) {
                                                 feed.removeItem(post.id);
-                                                if (counts.saved <= 1) router.get('/community', { tab: 'all', ...(activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(search ? { search } : {}) }, { preserveScroll: true });
+                                                if (counts.saved <= 1) router.get(applicationUrl('/community'), { tab: 'all', ...(activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(search ? { search } : {}) }, { preserveScroll: true });
                                             } else feed.updateItem(post.id, { viewer_saved: saved });
                                         }}
                                         onHiddenChange={hidden => {
                                             updateHidden(Boolean(post.viewer_hidden), hidden, Boolean(post.viewer_saved));
                                             feed.removeItem(post.id);
-                                            if (feedTab === 'hidden' && !hidden && counts.hidden <= 1) router.get('/community', { tab: 'all', ...(activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(search ? { search } : {}) }, { preserveScroll: true });
+                                            if (feedTab === 'hidden' && !hidden && counts.hidden <= 1) router.get(applicationUrl('/community'), { tab: 'all', ...(activeTopic !== 'All' ? { topic: activeTopic } : {}), ...(search ? { search } : {}) }, { preserveScroll: true });
                                         }}
                                         onUpdated={updated => {
                                             if (updated.status && updated.status !== 'published') { feed.removeItem(post.id); void refreshCheckFeed(); }
@@ -237,9 +238,9 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                             </p>
                             <Link
                                 href={
-                                    todayScenario
+                                    applicationUrl(todayScenario
                                         ? `/scenarios/${todayScenario.slug}`
-                                        : '/scenarios/a-late-change-a-fixed-deadline'
+                                        : '/scenarios/a-late-change-a-fixed-deadline')
                                 }
                                 className="pm-button pm-btn-full"
                             >
@@ -254,7 +255,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
 
                             <nav className="pm-topics-nav-list" aria-label="Popular topics">
                                 <Link
-                                    href="/community?topic=Questions&search=stakeholder"
+                                    href={applicationUrl("/community?topic=Questions&search=stakeholder")}
                                     className="pm-topic-nav-item"
                                 >
                                     <div className="pm-topic-nav-left">
@@ -265,7 +266,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                 </Link>
 
                                 <Link
-                                    href="/community?topic=I+learned&search=agile"
+                                    href={applicationUrl("/community?topic=I+learned&search=agile")}
                                     className="pm-topic-nav-item"
                                 >
                                     <div className="pm-topic-nav-left">
@@ -276,7 +277,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                 </Link>
 
                                 <Link
-                                    href="/community?topic=From+my+project&search=risk"
+                                    href={applicationUrl("/community?topic=From+my+project&search=risk")}
                                     className="pm-topic-nav-item"
                                 >
                                     <div className="pm-topic-nav-left">
@@ -287,7 +288,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                 </Link>
 
                                 <Link
-                                    href="/community?topic=Questions&search=career"
+                                    href={applicationUrl("/community?topic=Questions&search=career")}
                                     className="pm-topic-nav-item"
                                 >
                                     <div className="pm-topic-nav-left">
@@ -307,11 +308,11 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                             <p className="pm-community-cta-copy">
                                 Ask questions. Share lessons. Learn with project professionals.
                             </p>
-                            <Link href="/register" className="pm-button pm-btn-full">
+                            <Link href={applicationUrl("/register")} className="pm-button pm-btn-full">
                                 Join PMwaypoint — free
                             </Link>
                             <span className="pm-cta-guest-login">
-                                Already a member? <Link href="/login">Log in</Link>
+                                Already a member? <Link href={applicationUrl("/login")}>Log in</Link>
                             </span>
                         </section>}
                     </aside>

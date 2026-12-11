@@ -1,5 +1,7 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
-import { usePage } from '@inertiajs/react';
+
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { useEffect, useState, type MouseEvent } from 'react';
 import {
@@ -73,10 +75,10 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
             <DialogTrigger asChild><button type="button" className={className} aria-label={`${item.label} — ${requiredPlan} required`} aria-description={memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={`${requiredPlan} required`}>{content}</button></DialogTrigger>
             <DialogContent className="pm-member-policy-dialog">
                 <DialogHeader><DialogTitle>{item.label}</DialogTitle><DialogDescription>This feature requires {requiredPlan}. View Plan &amp; usage to compare access.</DialogDescription></DialogHeader>
-                <DialogFooter>{item.id === 'interview' && <DialogClose asChild><Link href="/interview-preparation/results" onClick={close} className="pm-button pm-button-outline">Previous results</Link></DialogClose>}<DialogClose asChild><button type="button" className="pm-button pm-button-outline">Close</button></DialogClose><DialogClose asChild><Link href="/membership" onClick={close} className="pm-button">View Plan &amp; usage</Link></DialogClose></DialogFooter>
+                <DialogFooter>{item.id === 'interview' && <DialogClose asChild><Link href={applicationUrl("/interview-preparation/results")} onClick={close} className="pm-button pm-button-outline">Previous results</Link></DialogClose>}<DialogClose asChild><button type="button" className="pm-button pm-button-outline">Close</button></DialogClose><DialogClose asChild><Link href={applicationUrl("/membership")} onClick={close} className="pm-button">View Plan &amp; usage</Link></DialogClose></DialogFooter>
             </DialogContent>
         </Dialog>;
-        return <Link key={item.id} href={item.href} onClick={closeOnVisit} className={className}
+        return <Link key={item.id} href={applicationUrl(item.href)} onClick={closeOnVisit} className={className}
             aria-current={selected ? 'page' : undefined} aria-label={item.label} aria-description={memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={compact ? item.label : undefined}>{content}</Link>;
     };
     const renderEntry = (entry: MemberSidebarEntry) => {

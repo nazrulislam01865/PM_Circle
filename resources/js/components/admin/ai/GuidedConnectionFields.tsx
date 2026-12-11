@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Notice } from './WorkspaceShared';
@@ -36,8 +37,8 @@ export function GuidedConnectionFields({options, profiles, models, providerId, n
             {options && adapter && options.trend_provider !== adapter && <small className="pm-admin-hint">Career Trends uses a different provider. Change it in Career Trends settings if needed.</small>}
         </fieldset>
         <AdminChoice id="guided-ai-model" label="Model for selected features (optional)" value={fallbackModel} clearable options={modelOptions.map(m => ({value: m.code, label: m.price ? m.name : `${m.name} · Price required`, disabled: !m.price}))} disabled={disabled} portalContainer={portalContainer} onChange={onModel}/>
-        <small className="pm-admin-hint">Leave empty to keep current models. Selecting a model updates the selected features, except Course AI Assistant. <Link href="/admin/ai/workspace/models">Manage models &amp; prices</Link>.</small>
-        {!plan && <Notice>Test &amp; connect runs paid model-access checks and updates only selected features. <Link href="/admin/ai/workspace/budget">Spending limits</Link> and feature enablement stay unchanged.</Notice>}
+        <small className="pm-admin-hint">Leave empty to keep current models. Selecting a model updates the selected features, except Course AI Assistant. <Link href={applicationUrl("/admin/ai/workspace/models")}>Manage models &amp; prices</Link>.</small>
+        {!plan && <Notice>Test &amp; connect runs paid model-access checks and updates only selected features. <Link href={applicationUrl("/admin/ai/workspace/budget")}>Spending limits</Link> and feature enablement stay unchanged.</Notice>}
         {plan && <Notice>The key is saved securely. Existing feature connections stay unchanged until every test passes and setup finishes. If you cancel, the new keys remain on standby.</Notice>}
         {progress && <p role="status" className="pm-admin-hint" aria-live="polite">{progress}</p>}
     </>;

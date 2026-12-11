@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useState } from 'react';
 
 /** Demo portraits are extracted from the supplied UI reference. Real members get initials until upload. */
@@ -22,6 +23,6 @@ export function Avatar({ name, size = 42, src, disableDemoFallback = false }: { 
     const mediaUrl = uploaded ? `/profile-media/avatar/${encodeURIComponent(uploaded[1])}` : portrait;
     const displayed = failed === mediaUrl ? null : mediaUrl;
     return <span aria-label={name} title={name} className="pm-avatar" style={{ width: size, height: size, background: swatches[index], fontSize: `max(var(--pm-avatar-initial-min), ${size * 0.28}px)` }}>
-        {displayed ? <img src={displayed} onError={() => setFailed(displayed)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }}/> : initials}
+        {displayed ? <img src={applicationUrl(displayed)} onError={() => setFailed(displayed)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }}/> : initials}
     </span>;
 }

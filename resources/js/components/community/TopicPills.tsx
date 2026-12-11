@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { FeedScope } from '@/components/community/FeedScopeTabs';
 
@@ -13,7 +14,7 @@ export function TopicPills({ active = 'All', topics = defaultTopics, feedTab = '
                 return (
                     <Link
                         key={topic}
-                        href={href}
+                        href={applicationUrl(href)}
                         className={`pm-filter-pill ${isSelected ? 'active' : ''}`}
                     >
                         {topic}

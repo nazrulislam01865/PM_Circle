@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useState } from 'react';
 
 type Option = { id: number; label: string; votes_count: number };
@@ -14,7 +15,7 @@ export function PostPoll({ postId, options, selected = null, canInteract, onJoin
         if (busy) return;
         setBusy(true); setError('');
         try {
-            const response = await fetch(`/posts/${postId}/poll-votes`, {
+            const response = await fetch(applicationUrl(`/posts/${postId}/poll-votes`), {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
                 body: JSON.stringify({ option_id: id }),

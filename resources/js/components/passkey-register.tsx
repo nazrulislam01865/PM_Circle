@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
@@ -34,6 +35,10 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
 
     const [showForm, setShowForm] = useState(false);
     const { register, isLoading, error, isSupported } = usePasskeyRegister({
+        routes: {
+            options: applicationUrl('/user/passkeys/options'),
+            submit: applicationUrl('/user/passkeys'),
+        },
         onSuccess: () => {
             setName('');
             setShowForm(false);

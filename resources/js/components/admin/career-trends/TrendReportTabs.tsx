@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 
 export type TrendReportList = 'drafts' | 'published' | 'failed';
@@ -10,6 +11,6 @@ const tabs: { key: TrendReportList; label: string; href: string }[] = [
 /** Match Daily Challenge tab styling and keep the same navigation on every report list. */
 export function TrendReportTabs({ current }: { current: TrendReportList }) {
     return <nav className="pm-dc-tabs pm-dc-challenge-tabs" aria-label="Report lists">
-        {tabs.map(({ key, label, href }) => <Link key={key} href={href} className={current === key ? 'is-active' : ''} aria-current={current === key ? 'page' : undefined}>{label}</Link>)}
+        {tabs.map(({ key, label, href }) => <Link key={key} href={applicationUrl(href)} className={current === key ? 'is-active' : ''} aria-current={current === key ? 'page' : undefined}>{label}</Link>)}
     </nav>;
 }

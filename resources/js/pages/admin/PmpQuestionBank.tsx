@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { PmpManagementTabs, pmpBankUrl } from '@/components/admin/PmpManagementTabs';
 import { LinkedPagination } from '@/components/pm/Pagination';
@@ -109,14 +110,14 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
     const saveSettings = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault(); if (busy) return;
         setBusy(true); setErrors({});
-        router.put('/admin/exam-simulator/pmp/settings', rules, {
+        router.put(applicationUrl('/admin/exam-simulator/pmp/settings'), rules, {
             preserveScroll: true, onError: setErrors, onFinish: () => setBusy(false),
         });
     };
     const importQuestions = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault(); if (!file || busy) return;
         setBusy(true); setErrors({}); setUploadPercent(0); setImportStage('uploading');
-        router.post('/admin/exam-simulator/pmp/questions/import', { file, activate_all: activateAll }, {
+        router.post(applicationUrl('/admin/exam-simulator/pmp/questions/import'), { file, activate_all: activateAll }, {
             forceFormData: true, preserveScroll: true,
             onProgress: progress => {
                 const percentage = progress?.percentage ?? 0;
@@ -135,9 +136,9 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
     };
     const updateRules = (key: keyof Settings, value: Settings[keyof Settings]) => setRules(current => ({ ...current, [key]: value }));
     const filterQuestions = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault(); router.get('/admin/exam-simulator/pmp/questions', query, { preserveState: true, preserveScroll: true });
+        event.preventDefault(); router.get(applicationUrl('/admin/exam-simulator/pmp/questions'), query, { preserveState: true, preserveScroll: true });
     };
-    const switchActive = (item: BankRow) => router.patch(`/admin/exam-simulator/pmp/questions/${item.id}/status`, {
+    const switchActive = (item: BankRow) => router.patch(applicationUrl(`/admin/exam-simulator/pmp/questions/${item.id}/status`), {
         is_active: !item.is_active,
     }, { preserveScroll: true, onError: setErrors });
 
@@ -153,7 +154,7 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
             <article className="pm-admin-panel pm-pmp-bank-rule-summary">
                 <div><span>Full mock · current settings</span><strong>{settings.full_question_count} questions <span aria-hidden="true">·</span> {settings.full_duration_minutes} min</strong>
                     <small>{!settings.enabled ? 'New exams paused' : stats.active >= settings.full_question_count ? 'Ready for new full mocks' : `${settings.full_question_count - stats.active} more active questions needed`}</small></div>
-                <Link href={`${pmpBankUrl}?tab=settings`} className="pm-admin-button pm-admin-button-quiet">Edit settings</Link>
+                <Link href={applicationUrl(`${pmpBankUrl}?tab=settings`)} className="pm-admin-button pm-admin-button-quiet">Edit settings</Link>
             </article>
         </div>
         {stats.ready > 0 && <div className="pm-admin-notice" role="status">
@@ -163,7 +164,7 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
                 onClick={() => {
                     if (busy || !window.confirm(`Activate ${stats.ready} approved questions for member exams?`)) return;
                     setBusy(true);
-                    router.post('/admin/exam-simulator/pmp/questions/activate-approved', {}, {
+                    router.post(applicationUrl('/admin/exam-simulator/pmp/questions/activate-approved'), {}, {
                         preserveScroll: true, onError: setErrors, onFinish: () => setBusy(false),
                     });
                 }}>Activate approved questions</button>
@@ -223,7 +224,7 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
         </section> : questions && <>
             <section className="pm-admin-panel pm-pmp-bank-panel">
                 <div className="pm-pmp-bank-heading"><div><h2>Import questions</h2><p>Upload a completed template. Question IDs are generated automatically.</p></div>
-                    <a className="pm-admin-button pm-admin-button-quiet" href="/admin/exam-simulator/pmp/questions/template"><Download size={17}/> Download Excel template</a></div>
+                    <a className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/exam-simulator/pmp/questions/template")}><Download size={17}/> Download Excel template</a></div>
                 <form onSubmit={importQuestions} className="pm-pmp-bank-import pm-pmp-import-workflow" noValidate>
                     <div className={`pm-pmp-import-drop${dragging ? ' is-dragging' : ''}${file ? ' has-file' : ''}`}
                         onDragEnter={e => {e.preventDefault(); if (!busy) {dragDepth.current++; setDragging(true);}}}
@@ -267,7 +268,7 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
             </section>
             <section className="pm-admin-panel pm-pmp-bank-panel">
                 <div className="pm-pmp-bank-heading"><div><h2>Question bank</h2><p>Review imported answers and explanations before making a question active.</p></div>
-                    <Link href={`${pmpBankUrl}/create`} className="pm-admin-button pm-admin-button-primary"><Plus size={17}/> Add question</Link></div>
+                    <Link href={applicationUrl(`${pmpBankUrl}/create`)} className="pm-admin-button pm-admin-button-primary"><Plus size={17}/> Add question</Link></div>
                 <form onSubmit={filterQuestions} className="pm-pmp-bank-filters">
                     <label className="pm-admin-field"><span>Search code or question</span><input value={query.search} onChange={e => setQuery(s => ({ ...s, search: e.target.value }))} placeholder="Search the question bank"/></label>
                     <AdminChoice id="pmp-filter-domain" label="Domain" value={query.domain} placeholder="All domains" clearable options={classification.domain} onChange={value => setQuery(s => ({...s, domain: value}))}/>
@@ -279,7 +280,7 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
                     {questions.data.map(item => <tr key={item.id}><td><strong>{item.code}</strong><small>{item.prompt}</small></td><td>{choiceLabel(classification.domain, item.domain)}<small>{choiceLabel(classification.difficulty, item.difficulty)}{item.approach ? ` · ${choiceLabel(classification.approach, item.approach)}` : ''}</small></td><td>{item.correct_option}</td>
                         <td><span className="pm-pmp-bank-status">{choiceLabel(classification.review_status, item.review_status ?? 'Approved')}</span></td>
                         <td><span className={`pm-pmp-bank-status ${item.is_active ? 'is-active' : ''}`}>{choiceLabel(classification.status, item.is_active ? 'active' : 'inactive', item.is_active ? 'Active' : 'Inactive')}</span></td>
-                        <td><div className="pm-pmp-bank-row-actions"><Link href={`${pmpBankUrl}/${item.id}/edit`} className="pm-admin-button pm-admin-button-quiet">Edit</Link>
+                        <td><div className="pm-pmp-bank-row-actions"><Link href={applicationUrl(`${pmpBankUrl}/${item.id}/edit`)} className="pm-admin-button pm-admin-button-quiet">Edit</Link>
                             <button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={() => switchActive(item)} disabled={!item.is_active && item.review_status !== 'Approved'}
                                 title={!item.is_active && item.review_status !== 'Approved' ? 'Approve this question before activating it' : undefined}>
                                 {item.is_active ? 'Deactivate' : 'Activate'}</button></div></td></tr>)}
@@ -304,8 +305,8 @@ function PmpQuestionEditor({question: initial, questionTypes, classification}: E
         const options = { preserveScroll: false, onError: setErrors, onFinish: () => setBusy(false) };
         // Store the exact Correct Answer text alongside the letter, as in column M.
         const payload = { ...question, correct_answer_text: question.options[question.correct_option], explanation: question.explanation?.trim() ? question.explanation : (question.option_rationales?.[question.correct_option] ?? '') };
-        if (question.id) router.put(url, payload, options);
-        else router.post(url, payload, options);
+        if (question.id) router.put(applicationUrl(url), payload, options);
+        else router.post(applicationUrl(url), payload, options);
     };
     const updateQuestion = (key: keyof Question, value: Question[keyof Question]) => setQuestion(current => current
         ? { ...current, [key]: value, ...(key === 'review_status' && value !== 'Approved' ? { is_active: false } : {}) }
@@ -317,7 +318,7 @@ function PmpQuestionEditor({question: initial, questionTypes, classification}: E
         {!questionTypes.length && <p className="pm-admin-notice pm-admin-notice-error" role="alert">No active question type is configured. Check Question types in Master Data.</p>}
         {question && <section id="pmp-question-editor" className="pm-admin-panel pm-pmp-bank-panel" aria-label="Question editor">
             <div className="pm-pmp-bank-heading"><div><h2>{question.id ? `Edit ${question.code}` : 'New PMP question'}</h2><p>Questions already used in exams cannot be edited. Deactivate them and add a new version instead.</p></div>
-                <Link href={pmpBankUrl} className="pm-admin-button pm-admin-button-quiet">Close editor</Link></div>
+                <Link href={applicationUrl(pmpBankUrl)} className="pm-admin-button pm-admin-button-quiet">Close editor</Link></div>
             <form className="pm-pmp-bank-form" onSubmit={saveQuestion}>
                 <div className="pm-pmp-bank-form-section">
                     <h3>Question classification</h3>
@@ -372,7 +373,7 @@ function PmpQuestionEditor({question: initial, questionTypes, classification}: E
                         onChange={e => updateQuestion('is_active', e.target.checked)}/> Active for new attempts</label>
                     {question.review_status !== 'Approved' && <p className="pm-pmp-bank-description">Approve the question after editorial review to make activation available. Drafts cannot appear in new exams.</p>}
                 </div>
-                <div className="pm-pmp-editor-actions" role="group" aria-label="Question editor actions"><Link href={pmpBankUrl} className="pm-admin-button pm-admin-button-quiet" aria-disabled={busy} onClick={e => {if (busy) e.preventDefault();}}>Cancel</Link><button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || !canSaveType || !classificationReady}><Save size={17}/>{busy ? 'Saving…' : question.id ? 'Save changes' : 'Add question'}</button></div>
+                <div className="pm-pmp-editor-actions" role="group" aria-label="Question editor actions"><Link href={applicationUrl(pmpBankUrl)} className="pm-admin-button pm-admin-button-quiet" aria-disabled={busy} onClick={e => {if (busy) e.preventDefault();}}>Cancel</Link><button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || !canSaveType || !classificationReady}><Save size={17}/>{busy ? 'Saving…' : question.id ? 'Save changes' : 'Add question'}</button></div>
             </form>
         </section>}
     </AdminLayout>;

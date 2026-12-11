@@ -53,8 +53,8 @@ class FortifyServiceProvider extends ServiceProvider
         // Password login uses Fortify for both entry points; email OTP is a separate member flow.
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = Str::lower(trim((string) $request->input('email', '')));
-            $isAdminEntry = $request->is('admin/login');
-            if (! $isAdminEntry && ! $request->is('login')) {
+            $isAdminEntry = \App\Support\ApplicationPath::matches($request, 'admin/login');
+            if (! $isAdminEntry && ! \App\Support\ApplicationPath::matches($request, 'login')) {
                 return null;
             }
             if (! $isAdminEntry) {
@@ -125,7 +125,7 @@ class FortifyServiceProvider extends ServiceProvider
             $email = Str::lower(trim((string) $request->input(Fortify::username(), '')));
             $throttleKey = Str::transliterate($email.'|'.$request->ip());
 
-            if ($request->is('login')) {
+            if (\App\Support\ApplicationPath::matches($request, 'login')) {
                 return [
                     Limit::perMinute(5)->by($throttleKey),
                     Limit::perMinutes(10, 10)->by('member-password-account:'.hash('sha256', $email)),

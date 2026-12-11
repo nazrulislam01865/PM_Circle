@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Head, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
@@ -126,7 +127,7 @@ export default function ExploreAi({ content }: { content: ExploreContent }) {
                             <h2 id="explore-ai-title">{banner.title} <span>{banner.accent}</span></h2><p>{banner.description}</p>
                             <div className="pm-explore-actions">{linkAvailable(banner.primaryHref) && <ExploreAction href={banner.primaryHref}>{banner.primaryLabel}</ExploreAction>}{linkAvailable(banner.secondaryHref) && <ExploreAction href={banner.secondaryHref} outline arrow={false}>{banner.secondaryLabel}</ExploreAction>}</div>
                         </div>
-                        <div className="pm-explore-hero-picture"><ExplorePhoto id="exam" image={banner.image} eager/>{linkAvailable(banner.captionHref) && <a href={banner.captionHref} onClick={() => { if (banner.captionHref.startsWith('#ai-')) openFeature(banner.captionHref.slice(4)); }} className="pm-explore-hero-caption"><Sparkles size={16} aria-hidden="true"/><span>{banner.caption}</span><ArrowUpRight size={16} aria-hidden="true"/></a>}</div>
+                        <div className="pm-explore-hero-picture"><ExplorePhoto id="exam" image={banner.image} eager/>{linkAvailable(banner.captionHref) && <a href={applicationUrl(banner.captionHref)} onClick={() => { if (banner.captionHref.startsWith('#ai-')) openFeature(banner.captionHref.slice(4)); }} className="pm-explore-hero-caption"><Sparkles size={16} aria-hidden="true"/><span>{banner.caption}</span><ArrowUpRight size={16} aria-hidden="true"/></a>}</div>
                     </div>
                 </section>
                 {stats.enabled && stats.statistics.length > 0 && <section className="pm-explore-stats" aria-labelledby="explore-ai-stats-title">
@@ -136,7 +137,7 @@ export default function ExploreAi({ content }: { content: ExploreContent }) {
                 {hasFeatures && <section id="explore-ai-features" className="pm-explore-features" aria-labelledby="explore-ai-features-title">
                     <h2 id="explore-ai-features-title">{featureSection.title}</h2>
                     <div className="pm-explore-feature-grid">
-                        <nav className="pm-panel pm-explore-navigation" aria-label={featureSection.title}>{features.map(feature => { const Icon = exploreIcons[feature.icon] ?? exploreIcons.BookOpen; return <a key={feature.id} href={`#ai-${feature.id}`} aria-current={active === feature.id ? 'location' : undefined} onClick={() => openFeature(feature.id)}><Icon size={20} aria-hidden="true"/><span>{feature.label}</span></a>; })}</nav>
+                        <nav className="pm-panel pm-explore-navigation" aria-label={featureSection.title}>{features.map(feature => { const Icon = exploreIcons[feature.icon] ?? exploreIcons.BookOpen; return <a key={feature.id} href={applicationUrl(`#ai-${feature.id}`)} aria-current={active === feature.id ? 'location' : undefined} onClick={() => openFeature(feature.id)}><Icon size={20} aria-hidden="true"/><span>{feature.label}</span></a>; })}</nav>
                         <div className="pm-explore-feature-list">{features.map(feature => <ExploreAiFeature key={feature.id} feature={feature} labels={featureSection} open={expanded.has(feature.id)} onToggle={() => toggleFeature(feature.id)}/>)}</div>
                     </div>
                 </section>}

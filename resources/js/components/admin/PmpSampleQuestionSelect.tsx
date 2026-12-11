@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { ArrowDown, ArrowUp, Check, Plus, Search, X } from 'lucide-react';
@@ -47,7 +48,7 @@ export function PmpSampleQuestionSelect({ value, initialOptions, domainOptions, 
         setError(false);
         const timer = window.setTimeout(async () => {
             try {
-                const response = await fetch(`/admin/exam-simulator/pmp/questions/sample-options?search=${encodeURIComponent(search.trim())}&domain=${encodeURIComponent(domain)}`, {
+                const response = await fetch(applicationUrl(`/admin/exam-simulator/pmp/questions/sample-options?search=${encodeURIComponent(search.trim())}&domain=${encodeURIComponent(domain)}`), {
                     credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: abort.signal,
                 });
                 if (!response.ok) throw new Error('Search unavailable');

@@ -28,7 +28,7 @@
     "TEMPLATE_CHANGED_OR_UNVERIFIED": "The saved template changed or could not be verified. Review the draft before releasing it.",
     "SIMILARITY_VIOLATION": "This challenge is too similar to an earlier challenge.",
     "REPEATED_CONTENT": "The generated content repeats an earlier challenge.",
-    "PROVIDER_RATE_LIMITED": "The AI provider is receiving too many requests. Wait for the retry time before trying again.",
+    "PROVIDER_RATE_LIMITED": "The AI provider has reached its request or token rate limit. Please try again after the provider cooldown.",
     "RATE_LIMITED": "Too many requests were submitted. Wait before trying again.",
     "PROVIDER_QUOTA_EXHAUSTED": "The AI provider has reached its billing or usage quota. Review the provider account before retrying.",
     "PROVIDER_AUTH_FAILED": "The AI provider rejected the API credential. Check or rotate the key in AI Workspace.",

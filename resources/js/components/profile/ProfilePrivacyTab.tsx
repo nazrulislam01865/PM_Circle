@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useState, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
@@ -96,7 +97,7 @@ export function ProfilePrivacyTab({ groups, initialVisibility, globalVisibility 
         event.preventDefault();
         if (saving || !dirty) return;
         setSaving(true); clearStatus();
-        router.patch('/settings/profile', { field_visibility: choices, visibility: audience, tab: 'privacy' }, {
+        router.patch(applicationUrl('/settings/profile'), { field_visibility: choices, visibility: audience, tab: 'privacy' }, {
             preserveScroll: true,
             onSuccess: () => { setSavedChoices({ ...choices }); setSavedAudience(audience); setMessage('Privacy settings saved.'); },
             onError: errors => setError(Object.values(errors)[0] || 'Could not save your privacy settings. Please try again.'),

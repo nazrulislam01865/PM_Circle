@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
@@ -66,10 +67,10 @@ function LegalEditor({ document, draft, revision, publishedVersion, history }: P
         <Head title={`${title} control | PMwaypoint Admin`}/>
         <div className="pm-admin-legal-navigation">
             <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Legal documents">
-                <Link href="/admin/legal/terms" className={`pm-public-page-tab${document === 'terms' ? ' is-active' : ''}`} aria-current={document === 'terms' ? 'page' : undefined}><AdminTabLabel icon="terms">Terms and Conditions</AdminTabLabel></Link>
-                <Link href="/admin/legal/privacy" className={`pm-public-page-tab${document === 'privacy' ? ' is-active' : ''}`} aria-current={document === 'privacy' ? 'page' : undefined}><AdminTabLabel icon="privacy">Privacy Policy</AdminTabLabel></Link>
+                <Link href={applicationUrl("/admin/legal/terms")} className={`pm-public-page-tab${document === 'terms' ? ' is-active' : ''}`} aria-current={document === 'terms' ? 'page' : undefined}><AdminTabLabel icon="terms">Terms and Conditions</AdminTabLabel></Link>
+                <Link href={applicationUrl("/admin/legal/privacy")} className={`pm-public-page-tab${document === 'privacy' ? ' is-active' : ''}`} aria-current={document === 'privacy' ? 'page' : undefined}><AdminTabLabel icon="privacy">Privacy Policy</AdminTabLabel></Link>
             </nav>
-            <a href={`/${document}`} target="_blank" rel="noopener noreferrer" className="pm-admin-button"><AdminTabLabel icon="public">View public page</AdminTabLabel></a>
+            <a href={applicationUrl(`/${document}`)} target="_blank" rel="noopener noreferrer" className="pm-admin-button"><AdminTabLabel icon="public">View public page</AdminTabLabel></a>
         </div>
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status">{flash.status}</p>}
         {(stale || errors?.revision) && <section className="pm-admin-panel pm-course-admin-section" role="alert">
@@ -80,7 +81,7 @@ function LegalEditor({ document, draft, revision, publishedVersion, history }: P
         </section>}
         <form className="pm-course-admin-editor" onSubmit={event => {
             event.preventDefault();
-            form.put(path, {preserveScroll: true, onSuccess: sync});
+            form.put(applicationUrl(path), {preserveScroll: true, onSuccess: sync});
         }}>
             <section className="pm-admin-panel pm-course-admin-section">
                 <h2>Page information</h2>
@@ -129,7 +130,7 @@ function LegalEditor({ document, draft, revision, publishedVersion, history }: P
                 <button type="button" className="pm-admin-button" onClick={()=>setPreview(value=>!value)}>{preview?'Hide preview':'Preview draft'}</button>
                 {preview && <div className="pm-terms-page"><article className="pm-terms-article" aria-label="Draft preview">
                     <h2>{form.data.content.title}</h2><p>{form.data.content.description}</p>
-                    {form.data.content.sections.some(section=>section.show_in_toc!==false) && <nav className="pm-terms-toc" aria-label={form.data.content.toc_title}><h3>{form.data.content.toc_title}</h3><ul>{form.data.content.sections.filter(section=>section.show_in_toc!==false).map(section=><li key={section.id}><a href={`#preview-${section.id}`}>{section.toc_label || section.title}</a></li>)}</ul></nav>}
+                    {form.data.content.sections.some(section=>section.show_in_toc!==false) && <nav className="pm-terms-toc" aria-label={form.data.content.toc_title}><h3>{form.data.content.toc_title}</h3><ul>{form.data.content.sections.filter(section=>section.show_in_toc!==false).map(section=><li key={section.id}><a href={applicationUrl(`#preview-${section.id}`)}>{section.toc_label || section.title}</a></li>)}</ul></nav>}
                     {form.data.content.sections.map(section=><section className="pm-terms-section" key={section.id} id={`preview-${section.id}`}><h2>{section.title}</h2><LegalBody body={section.body}/></section>)}
                 </article></div>}
             </section>
@@ -143,14 +144,14 @@ function LegalEditor({ document, draft, revision, publishedVersion, history }: P
             <label className="pm-course-admin-publish"><input type="checkbox" checked={confirmed} disabled={busy || stale || form.isDirty} onChange={event=>setConfirmed(event.target.checked)}/> I confirm the saved legal content is approved for publication.</label>
             {errors?.confirmed && <p className="pm-admin-error" role="alert">{errors.confirmed}</p>}
             <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={busy || stale || form.isDirty || !confirmed} onClick={()=>{
-                router.post(`${path}/publish`, {revision:form.data.revision,confirmed}, {preserveScroll:true,onStart:()=>setPublishing(true),onFinish:()=>setPublishing(false),onSuccess:sync});
+                router.post(applicationUrl(`${path}/publish`), {revision:form.data.revision,confirmed}, {preserveScroll:true,onStart:()=>setPublishing(true),onFinish:()=>setPublishing(false),onSuccess:sync});
             }}>{publishing?'Publishing…':'Publish new version'}</button>
         </section>
         <section className="pm-admin-panel pm-course-admin-section">
             <h2>Publication history</h2>
             <p>Latest 30 versions. Published content is immutable; older version links remain available.</p>
             {history.length===0?<p>No published versions yet.</p>:history.map(item=><p key={item.version}>
-                <a href={`/${document}?version=${item.version}`} target="_blank" rel="noopener noreferrer">{item.version}</a> · {item.published_at}{item.version===publishedVersion?' · Current':''}
+                <a href={applicationUrl(`/${document}?version=${item.version}`)} target="_blank" rel="noopener noreferrer">{item.version}</a> · {item.published_at}{item.version===publishedVersion?' · Current':''}
             </p>)}
         </section>
     </AdminLayout>;

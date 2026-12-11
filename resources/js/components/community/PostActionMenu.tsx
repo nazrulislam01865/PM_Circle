@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
 import { reportReasons, reportSubmitted } from './ContentActionMenu';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -43,7 +44,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
     const action = async (path: string, method: 'POST' | 'DELETE', payload?: object) => {
         setBusy(true); setError(''); setNotice('');
         try {
-            const response = await fetch(path ? `/posts/${post.id}/${path}` : `/posts/${post.id}`, {
+            const response = await fetch(applicationUrl(path ? `/posts/${post.id}/${path}` : `/posts/${post.id}`), {
                 method, credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
                 ...(payload ? { body: JSON.stringify(payload) } : {}),
@@ -59,7 +60,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
         } finally { setBusy(false); }
     };
     const copyLink = async () => {
-        try { await navigator.clipboard.writeText(`${window.location.origin}/posts/${post.id}`); setNotice('Link copied.'); }
+        try { await navigator.clipboard.writeText(`${window.location.origin}${applicationUrl(`/posts/${post.id}`)}`); setNotice('Link copied.'); }
         catch { setError('Could not copy the link. Please use your browser to copy the post URL.'); }
     };
     const checkAccess = (verb: string, callback: () => void) => {
@@ -74,7 +75,7 @@ export function PostActionMenu({ post, isOwner, muted = false, hidden = false, c
                 {isMobile && secondary && <>
                     <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" onSelect={() => { void secondary.share(); }}><Share2 size={17}/>{secondary.copied ? 'Copied' : 'Share'}</DropdownMenuItem>
                     <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" disabled={secondary.saveBusy} onSelect={() => { void secondary.toggleSave(); }}><Bookmark size={17}/>{secondary.saved ? 'Saved' : 'Save'}</DropdownMenuItem>
-                    {readHref && <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" onSelect={() => router.visit(readHref)}><ArrowRight size={17}/>Read discussion</DropdownMenuItem>}
+                    {readHref && <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" onSelect={() => router.visit(applicationUrl(readHref))}><ArrowRight size={17}/>Read discussion</DropdownMenuItem>}
                     {!mobileOnly && <DropdownMenuSeparator className="pm-post-menu-separator pm-post-mobile-item"/>}
                 </>}
                 {!mobileOnly && <>

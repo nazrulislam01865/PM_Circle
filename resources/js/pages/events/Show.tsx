@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { EventAction, EventBanner, EventFormErrors } from '@/components/events/EventComponents';
@@ -20,7 +21,7 @@ function EventRegistration({ event, viewer, canRegister, registered, calendarEna
             <p>{event.openToEveryone ? 'Free registration. Open to everyone. A PMwaypoint account is optional.' : 'Free registration for PMwaypoint members.'}</p>
             <p className="pm-event-preview-note">Your registration details are private and available to PMwaypoint administrators.</p>
             <p>Your registration contact details will be available to the event organizer and PMwaypoint administrators for event management.</p>
-            <form className="pm-event-registration-form" onSubmit={e => { e.preventDefault(); form.post(`${eventHref(event.slug)}/register`, { preserveScroll: true, onSuccess: () => form.reset('phone', 'role') }); }}>
+            <form className="pm-event-registration-form" onSubmit={e => { e.preventDefault(); form.post(applicationUrl(`${eventHref(event.slug)}/register`), { preserveScroll: true, onSuccess: () => form.reset('phone', 'role') }); }}>
                 <label className="pm-guide-field-label" htmlFor="event-guest-name">Full name</label><input className="pm-guide-control" id="event-guest-name" autoComplete="name" maxLength={120} required readOnly={Boolean(viewer)} value={form.data.name} onChange={e => form.setData('name', e.target.value)}/>
                 <label className="pm-guide-field-label" htmlFor="event-guest-email">Email address</label><input className="pm-guide-control" id="event-guest-email" type="email" autoComplete="email" maxLength={254} required readOnly={Boolean(viewer)} value={form.data.email} onChange={e => form.setData('email', e.target.value)}/>
                 <label className="pm-guide-field-label" htmlFor="event-guest-phone">Phone number</label><input className="pm-guide-control" id="event-guest-phone" type="tel" autoComplete="tel" maxLength={20} required value={form.data.phone} onChange={e => form.setData('phone', e.target.value)}/>
@@ -45,18 +46,18 @@ function EventAbout({ event }: { event: EventDetail }) {
 function EventLocation({ event }: { event: EventDetail }) {
     if (event.format === 'online') return null;
     const mapsLink = event.mapLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([event.venue, event.address, event.location].filter(Boolean).join(', '))}`;
-    return <section className="pm-event-detail-panel pm-event-location" aria-labelledby="pm-event-location-heading"><h2 id="pm-event-location-heading">Event location</h2><strong>{event.venue || event.location}</strong>{event.address && <p>{event.address}</p>}{event.mapUrl && <a className="pm-event-map-preview" href={mapsLink} target="_blank" rel="noopener noreferrer"><img src={event.mapUrl} alt={`Map of ${event.venue || event.location}`} loading="lazy" decoding="async" width="770" height="240"/></a>}<a href={mapsLink} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></section>;
+    return <section className="pm-event-detail-panel pm-event-location" aria-labelledby="pm-event-location-heading"><h2 id="pm-event-location-heading">Event location</h2><strong>{event.venue || event.location}</strong>{event.address && <p>{event.address}</p>}{event.mapUrl && <a className="pm-event-map-preview" href={applicationUrl(mapsLink)} target="_blank" rel="noopener noreferrer"><img src={applicationUrl(event.mapUrl)} alt={`Map of ${event.venue || event.location}`} loading="lazy" decoding="async" width="770" height="240"/></a>}<a href={applicationUrl(mapsLink)} target="_blank" rel="noopener noreferrer">Open in Google Maps</a></section>;
 }
 function RelatedEvents({ events }: { events: EventPreview[] }) {
     if (!events.length) return null;
-    return <section className="pm-event-detail-panel pm-event-related" aria-labelledby="pm-event-related-heading"><h2 id="pm-event-related-heading">Related events</h2><ul>{events.map(item => <li key={item.slug}><Link href={eventHref(item.slug)}>{item.title}</Link><span>{eventDateParts(item.date).full} · {item.format === 'online' ? 'Online' : 'In person'}</span></li>)}</ul><Link href="/events">Browse all events</Link></section>;
+    return <section className="pm-event-detail-panel pm-event-related" aria-labelledby="pm-event-related-heading"><h2 id="pm-event-related-heading">Related events</h2><ul>{events.map(item => <li key={item.slug}><Link href={applicationUrl(eventHref(item.slug))}>{item.title}</Link><span>{eventDateParts(item.date).full} · {item.format === 'online' ? 'Online' : 'In person'}</span></li>)}</ul><Link href={applicationUrl("/events")}>Browse all events</Link></section>;
 }
 function EventDiscussion({ event, comments, viewer, canComment }: { event: EventDetail; comments: EventPage<EventComment>; viewer: Viewer; canComment: boolean }) {
     const form = useForm({ name: viewer?.name ?? '', message: '' });
     return <section className="pm-event-detail-panel pm-event-discussion" aria-labelledby="pm-event-discussion-heading"><h2 id="pm-event-discussion-heading">Public discussion</h2><p>{event.discussionOpen ? 'Comments and display names are public after administrator approval.' : 'Discussion is closed.'}</p>
         <div className="pm-event-comments" aria-live="polite">{comments.data.length ? comments.data.map(comment => <article key={comment.id}><strong>{comment.name}</strong><p>{comment.message}</p></article>) : <p>No comments yet.</p>}</div>
         <LinkedPagination links={comments.links} label="Comment pages"/>
-        {event.discussionOpen && canComment && <form className="pm-event-comment-form" onSubmit={e => { e.preventDefault(); form.post(`${eventHref(event.slug)}/comments`, { preserveScroll: true, onSuccess: () => form.reset('message') }); }}>
+        {event.discussionOpen && canComment && <form className="pm-event-comment-form" onSubmit={e => { e.preventDefault(); form.post(applicationUrl(`${eventHref(event.slug)}/comments`), { preserveScroll: true, onSuccess: () => form.reset('message') }); }}>
             {!viewer && <><label className="pm-guide-field-label" htmlFor="event-comment-author">Display name</label><input className="pm-guide-control" id="event-comment-author" required maxLength={80} value={form.data.name} onChange={e => form.setData('name', e.target.value)}/></>}
             <label className="pm-guide-field-label" htmlFor="event-comment-message">Comment</label><textarea className="pm-guide-control" id="event-comment-message" rows={4} required maxLength={1500} value={form.data.message} onChange={e => form.setData('message', e.target.value)}/>
             <EventFormErrors errors={form.errors}/><button type="submit" className="pm-guide-button is-outline" disabled={form.processing}>{form.processing ? 'Submitting…' : 'Post comment'}</button>
@@ -70,7 +71,7 @@ export default function CommunityEventDetails({ event, relatedEvents, comments, 
         <div className="pm-events-page"><LegacyPageHeading><EventBanner title={event.title} description={event.description} crumb={event.title}/></LegacyPageHeading><div className="pm-event-wrap pm-event-main pm-event-detail-main">
             {notice && <div className="pm-event-form-result" role="status">{notice}</div>}
             <div className="pm-event-detail-layout"><div className="pm-event-detail-column">
-                {event.coverUrl && <img className="pm-event-detail-hero" src={event.coverUrl} alt={event.title} width="800" height="330" decoding="async"/>}
+                {event.coverUrl && <img className="pm-event-detail-hero" src={applicationUrl(event.coverUrl)} alt={event.title} width="800" height="330" decoding="async"/>}
                 <EventAbout event={event}/><EventLocation event={event}/><RelatedEvents events={relatedEvents}/><EventDiscussion key={event.slug} event={event} comments={comments} viewer={auth.user} canComment={canComment}/>
             </div><EventRegistration key={event.slug} event={event} viewer={auth.user} canRegister={canRegister} registered={registered} calendarEnabled={calendarEnabled}/></div>
         </div></div>

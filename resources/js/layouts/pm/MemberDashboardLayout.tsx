@@ -1,5 +1,6 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabilityBoundary';
-import { usePage } from '@inertiajs/react';
+
 import { useState, type ReactNode } from 'react';
 import { MemberCompactHeader } from '@/components/dashboard/MemberCompactHeader';
 import { DashboardSidebar } from '@/components/dashboard/DashboardSidebar';

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useState, type ReactNode } from 'react';
 import { ProfileInlineEditor, ProfileInlineVisibility, type InlinePrivacy, type InlineSection } from './ProfileInlineEditor';
 import {
@@ -75,7 +76,7 @@ function ReadOnlyFields({ fields, record, omit = [] }: {
             return <div className="pm-overview-field" key={field.key}>
                 <dt>{field.label}</dt>
                 <dd>{isWebLink
-                    ? <a href={value} target="_blank" rel="noopener noreferrer" className="pm-overview-field-link">{value}</a>
+                    ? <a href={applicationUrl(value)} target="_blank" rel="noopener noreferrer" className="pm-overview-field-link">{value}</a>
                     : value}</dd>
             </div>;
         })}
@@ -167,7 +168,7 @@ function CollectionCard({ type, icon, rows, featuredProjectId, originalProjects,
                                     </div>}
                                 <ReadOnlyFields fields={displayFields(record)} record={record} omit={['title']} />
                             </div>
-                            {workSample && <a className="pm-btn pm-btn-secondary pm-btn-sm pm-overview-work-link" href={workSample}
+                            {workSample && <a className="pm-btn pm-btn-secondary pm-btn-sm pm-overview-work-link" href={applicationUrl(workSample)}
                                 target="_blank" rel="noopener noreferrer">View work sample ↗</a>}
                         </div>
                     </article> : <article className="pm-overview-record" key={record.id ?? `${type}-${index}`}>

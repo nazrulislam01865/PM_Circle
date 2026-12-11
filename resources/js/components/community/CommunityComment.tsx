@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CommentThreadEntry } from './CommentThreadEntry';
 import { ContentActionMenu } from './ContentActionMenu';
 import { CommunityResponsiveImage } from './CommunityResponsiveImage';
@@ -54,7 +55,7 @@ export function CommunityComment({ comment, postId, postAuthor, canInteract, lik
         setLoadingReplies(true); setReplyError('');
         try {
             const after = serverReplies.filter(reply => !removedReplyIds.includes(reply.id)).at(-1)?.id;
-            const response = await fetch(`/posts/${postId}/comments/${comment.id}/replies${after ? `?after=${after}` : ''}`, {
+            const response = await fetch(applicationUrl(`/posts/${postId}/comments/${comment.id}/replies${after ? `?after=${after}` : ''}`), {
                 headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: request.signal,
             });
             if (!response.ok) throw new Error('Unable to load replies. Please retry.');
@@ -102,12 +103,12 @@ export function CommunityComment({ comment, postId, postAuthor, canInteract, lik
             </div>}>
             {comment.media_url && <CommunityResponsiveImage className="pm-comment-attachment" src={comment.media_url} alt="Comment attachment" sizes="(max-width: 640px) 85vw, 480px"/>}
             <div className="pm-thread-actions"><CommentEngagementActions postId={postId} commentId={comment.id}
-                initial={viewerReaction} total={comment.likes_count} version={comment.engagement_version ?? comment.version} canInteract={canInteract} onJoin={() => router.visit('/login')}
-                onReply={() => canInteract ? setReplying(previous => !previous) : router.visit('/login')}
+                initial={viewerReaction} total={comment.likes_count} version={comment.engagement_version ?? comment.version} canInteract={canInteract} onJoin={() => router.visit(applicationUrl('/login'))}
+                onReply={() => canInteract ? setReplying(previous => !previous) : router.visit(applicationUrl('/login'))}
                 replying={replying}/></div>
             {replying && canInteract && <CommentComposer postId={postId} parentId={parentId} compact
                 avatarName={viewer.name} avatarSrc={viewer.avatar_path} replyToName={comment.author.name} replyToUserId={comment.author.id} replyToCommentId={comment.id}
-                canInteract={canInteract} onJoin={() => router.visit('/login')} onCancel={() => setReplying(false)}
+                canInteract={canInteract} onJoin={() => router.visit(applicationUrl('/login'))} onCancel={() => setReplying(false)}
                 onCreated={handleReply}/>}
     </CommentThreadEntry>;
 }

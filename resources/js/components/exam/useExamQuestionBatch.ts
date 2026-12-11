@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useState } from 'react';
 import { examBase, type ExamQuestion } from './ExamShared';
 
@@ -23,7 +24,7 @@ export function useExamQuestionBatch(attemptId: number | undefined, ids: readonl
         setFailure(null);
         async function load() {
             try {
-                const result = await fetch(`${examBase}/attempts/${attemptId}/question-batch?start=${start}&mode=${mode}`, {
+                const result = await fetch(applicationUrl(`${examBase}/attempts/${attemptId}/question-batch?start=${start}&mode=${mode}`), {
                     credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
                     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 });

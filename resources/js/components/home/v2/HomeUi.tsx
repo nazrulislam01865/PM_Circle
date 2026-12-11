@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -9,7 +10,7 @@ export function HomeSectionTitle({ id, title, description, action, href, actions
     const Link = usePrimaryNavigationLink();
     const { available } = usePageVisibility();
     return <div className="pm-v2-section-heading"><div><h2 id={id}>{title}</h2>{description && <p>{description}</p>}</div>
-        {actions ?? (action && href && available(href) && <Link href={href} className="pm-v2-text-link">{action}</Link>)}</div>;
+        {actions ?? (action && href && available(href) && <Link href={applicationUrl(href)} className="pm-v2-text-link">{action}</Link>)}</div>;
 }
 
 export function HomeAction({ children, href, primary = false, className = '' }: {
@@ -18,7 +19,7 @@ export function HomeAction({ children, href, primary = false, className = '' }: 
     const Link = usePrimaryNavigationLink();
     const { available } = usePageVisibility();
     if (!available(href)) return null;
-    return <Link href={href} className={`pm-v2-button ${primary ? 'pm-v2-button-primary' : ''} ${className}`.trim()}>{children}</Link>;
+    return <Link href={applicationUrl(href)} className={`pm-v2-button ${primary ? 'pm-v2-button-primary' : ''} ${className}`.trim()}>{children}</Link>;
 }
 
 export function HomeCarouselControls({ label, previous, next }: {

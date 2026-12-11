@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { careerTotal, completionPlan, industries, internationalRoutes, processSteps, projectRoles, salaryExamples, supportAreas,
@@ -231,7 +232,7 @@ export function FinalChoiceScreen({ choice, onSelect, onBack, onBeginSample }: {
         </fieldset>
         {choice !== null && <div className="pm-discover-final-selected" aria-live="polite">
             {choice === 0 ? <button type="button" className="btn pm-discover-action" onClick={onBeginSample}>Begin learning →</button>
-                : <Link className="btn pm-discover-action" href={choice === 1 ? '/community' : '/register'}>
+                : <Link className="btn pm-discover-action" href={applicationUrl(choice === 1 ? '/community' : '/register')}>
                     {choice === 1 ? 'Explore the community →' : 'Join PMwaypoint →'}</Link>}
         </div>}
         <div className="pm-discover-actions">

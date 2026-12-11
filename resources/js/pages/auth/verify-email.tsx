@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 // Components
 import { Form, Head } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
@@ -18,7 +19,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
                 </div>
             )}
 
-            <Form {...send.form()} className="space-y-6 text-center">
+            <Form {...applicationUrl(send.form())} className="space-y-6 text-center">
                 {({ processing }) => (
                     <>
                         <Button disabled={processing} variant="secondary">

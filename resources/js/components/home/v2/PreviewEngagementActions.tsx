@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { MessageCircle, Bookmark, Share2, ArrowRight } from 'lucide-react';
 import { EngagementOverflowMenu } from '@/components/community/EngagementOverflowMenu';
 import { Link, router } from '@inertiajs/react';
@@ -14,7 +15,7 @@ export function PreviewEngagementActions({ href, reactions = 0, showSave = false
 }) {
     return <EngagementActionBar className={mobileCompact ? "pm-post-engagement-row" : ""}>
         <ReactionPicker endpoint="" total={reactions} canInteract={false} onJoin={onJoin} label="discussion"/>
-        <Link href={href} className="pm-home-action"><MessageCircle size={19} aria-hidden="true"/> Comment</Link>
+        <Link href={applicationUrl(href)} className="pm-home-action"><MessageCircle size={19} aria-hidden="true"/> Comment</Link>
         <button type="button" className={`pm-home-action${mobileCompact ? ' pm-post-desktop-action' : ''}`} onClick={() => onJoin('share a discussion')}>
             <Share2 size={19} aria-hidden="true"/> Share
         </button>
@@ -29,6 +30,6 @@ export function SamplePostMobileMenu({ href, onJoin }: { href: string; onJoin: R
     return <EngagementOverflowMenu label="More discussion options" actions={[
         { label: 'Share', icon: <Share2 size={17}/>, onSelect: () => onJoin('share a discussion') },
         { label: 'Save', icon: <Bookmark size={17}/>, onSelect: () => onJoin('save a post') },
-        { label: 'Read discussion', icon: <ArrowRight size={17}/>, onSelect: () => router.visit(href) },
+        { label: 'Read discussion', icon: <ArrowRight size={17}/>, onSelect: () => router.visit(applicationUrl(href)) },
     ]}/>;
 }

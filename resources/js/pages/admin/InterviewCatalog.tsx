@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { AdjacentPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -70,20 +71,20 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
         if (kind === 'question') for (const key of ['topic', 'difficulty', 'answer_guidance']) if (!payload[key]) payload[key] = null;
         if (kind === 'option' && id) { delete payload.key; delete payload.group; }
         setBusy(true); setErrors({});
-        router.visit(url, {
+        router.visit(applicationUrl(url), {
             method: id ? 'patch' : 'post', data: payload, preserveScroll: true, preserveState: true,
             onError: next => setErrors(next), onSuccess: () => setEditor(null), onFinish: () => setBusy(false),
         });
     };
     const filter = (event: FormEvent) => {
         event.preventDefault();
-        router.get(base, { tab: 'questions', search: search.trim(), set: setFilter }, { preserveScroll: true, preserveState: true });
+        router.get(applicationUrl(base), { tab: 'questions', search: search.trim(), set: setFilter }, { preserveScroll: true, preserveState: true });
     };
     const destroy = () => {
         if (!deleting || busy) return;
         const section = deleting.kind === 'option' ? 'options' : deleting.kind === 'set' ? 'sets' : 'questions';
         setBusy(true); setDeleteError('');
-        router.delete(`${base}/${section}/${deleting.id}`, {
+        router.delete(applicationUrl(`${base}/${section}/${deleting.id}`), {
             preserveScroll: true, onSuccess: () => setDeleting(null),
             onError: issues => setDeleteError(Object.values(issues).join(' ') || 'Unable to delete.'),
             onFinish: () => setBusy(false),
@@ -105,7 +106,7 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
     const importQuestions = (event: FormEvent) => {
         event.preventDefault(); if (!importFile || !importSet || busy) return;
         setBusy(true); setImportErrors({});
-        router.post(`${base}/questions/import`, { set_id: Number(importSet), file: importFile }, {
+        router.post(applicationUrl(`${base}/questions/import`), { set_id: Number(importSet), file: importFile }, {
             forceFormData: true, preserveScroll: true,
             onSuccess: closeImport,
             onError: issues => setImportErrors(issues), onFinish: () => setBusy(false),
@@ -132,7 +133,7 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
         <div role="tablist" aria-label="Interview administration" className="pm-interview-admin-tabs">
             {([['options', 'Member options'], ['sets', 'Question sets'], ['questions', 'Question bank'], ['settings', 'Practice settings']] as const).map(([key, name]) => <button type="button" key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}><AdminTabLabel icon={key}>{name}</AdminTabLabel></button>)}
         </div>
-        {tab === 'options' && <p className="pm-interview-admin-master-note">These member options share the <Link href="/admin/master-data?category=interview_industry">central Master Data</Link> records; changes here also appear there.</p>}
+        {tab === 'options' && <p className="pm-interview-admin-master-note">These member options share the <Link href={applicationUrl("/admin/master-data?category=interview_industry")}>central Master Data</Link> records; changes here also appear there.</p>}
         {tab === 'options' && <div className="pm-interview-admin-groups">{groups.map(group => <section className="pm-admin-panel" key={group.key}>
             <div className="pm-interview-admin-title"><div><h2>{group.name}</h2><p>{group.description}</p></div>{group.key !== 'mode' && <button className="pm-admin-button pm-admin-button-primary" type="button" onClick={() => startCreate('option', group.key)}><Plus size={16}/> Add</button>}</div>
             <div className="pm-interview-admin-option-list">{options.filter(option => option.group === group.key).map(option => <div className="pm-interview-admin-option" key={option.id}>
@@ -170,7 +171,7 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
                     {importErrors.file && <p className="pm-interview-admin-error" role="alert">{importErrors.file}</p>}
                     <p id="interview-import-file-hint" className="pm-interview-import-hint">Up to 500 questions per import. Existing questions will not be overwritten.</p>
                 </section>
-                <div className="pm-interview-import-template-row"><div><strong>Need the correct format?</strong><p>Use the template’s four columns. Question types must match active Master Data values.</p></div><a className="pm-admin-button pm-interview-admin-template" href={`${base}/questions/template`} download><Download size={17}/> Download template</a></div>
+                <div className="pm-interview-import-template-row"><div><strong>Need the correct format?</strong><p>Use the template’s four columns. Question types must match active Master Data values.</p></div><a className="pm-admin-button pm-interview-admin-template" href={applicationUrl(`${base}/questions/template`)} download><Download size={17}/> Download template</a></div>
                 {Object.entries(importErrors).filter(([key]) => key !== 'set_id' && key !== 'file').map(([key, value]) => <p className="pm-interview-admin-error" role="alert" key={key}>{value}</p>)}
                 <footer><button type="button" disabled={busy} className="pm-admin-button" onClick={closeImport}>Cancel</button><button type="submit" disabled={busy || !importFile || !importSet} className="pm-admin-button pm-admin-button-primary"><UploadCloud size={17}/>{busy ? 'Importing…' : 'Import questions'}</button></footer>
             </form>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
 import { OnboardingLayout } from '@/layouts/pm/OnboardingLayout';
 
@@ -7,7 +8,7 @@ export default function RegisterStepComplete({ name, plan, emailVerified, mobile
         <div className="signup-form signup-success-content">
             <p className="signup-hint">You can complete any optional profile information later.</p>
             <div className="signup-success-summary">{emailVerified && <strong>✓ Email verified</strong>}{mobileVerified && <strong>✓ Mobile verified</strong>}<strong>✓ Basic profile completed</strong><span>{plan} membership selected</span></div>
-            <Link className="signup-button signup-button--primary signup-button--full" href="/dashboard">Go to dashboard →</Link>
+            <Link className="signup-button signup-button--primary signup-button--full" href={applicationUrl("/dashboard")}>Go to dashboard →</Link>
         </div>
     </OnboardingLayout>;
 }

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PostCheckFeedData } from '@/components/community/PostCheckCard';
 
@@ -20,7 +21,7 @@ export function usePostCheckFeed(initialChecks: PostCheckFeedData, onCompleted: 
         const abort = new AbortController();
         checkRequest.current = abort;
         try {
-            const response = await fetch(`/posts/check-feed${checksRef.current.before ? `?before=${checksRef.current.before}` : ''}`, { credentials: 'same-origin', signal: abort.signal, headers: { Accept: 'application/json' } });
+            const response = await fetch(applicationUrl(`/posts/check-feed${checksRef.current.before ? `?before=${checksRef.current.before}` : ''}`), { credentials: 'same-origin', signal: abort.signal, headers: { Accept: 'application/json' } });
             if (abort.signal.aborted) return;
             if (response.status === 429) {
                 const seconds = Math.max(1, Number(response.headers.get('Retry-After')) || 60);

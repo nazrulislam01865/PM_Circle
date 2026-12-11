@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Angry, CircleAlert, Frown, HandHeart, Heart, Laugh, MessageCircle, Share2, Smile, ThumbsUp } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
@@ -46,7 +47,7 @@ export function ReactionGlyph({ type, size = 20, urlOverride, prototypeLikeIcon 
     const Icon = prototypeLikeIcon && type === 'like' ? Heart : option?.Icon ?? Smile;
 
     return url && failedUrl !== url
-        ? <img src={url} width={size} height={size} className="pm-reaction-image" alt="" draggable={false}
+        ? <img src={applicationUrl(url)} width={size} height={size} className="pm-reaction-image" alt="" draggable={false}
             decoding="async" onError={() => setFailedUrl(url)} aria-hidden="true" />
         : <Icon size={size} aria-hidden={true}/>;
 }
@@ -66,8 +67,8 @@ export function JoinCommunityDialog({ action, onClose, hasAccount }: {
                 </DialogDescription>
             </DialogHeader>
             <div className="pm-home-join-dialog-actions">
-                <Link href={hasAccount ? '/dashboard' : '/register'} className="pm-button">{hasAccount ? 'Complete setup' : 'Join the community'}</Link>
-                {!hasAccount && <Link href="/login" className="pm-button pm-button-outline">Log in</Link>}
+                <Link href={applicationUrl(hasAccount ? '/dashboard' : '/register')} className="pm-button">{hasAccount ? 'Complete setup' : 'Join the community'}</Link>
+                {!hasAccount && <Link href={applicationUrl("/login")} className="pm-button pm-button-outline">Log in</Link>}
             </div>
         </DialogContent>
     </Dialog>;
@@ -139,7 +140,7 @@ export function ReactionPicker({ endpoint, initial, total, version, canInteract,
                 const intent = desired.current;
                 const localSeq = sequence.current;
                 const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-                const send = () => fetch(endpoint, {
+                const send = () => fetch(applicationUrl(endpoint), {
                     method: intent === null ? 'DELETE' : 'POST', credentials: 'same-origin',
                     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
                     ...(intent === null ? {} : { body: JSON.stringify({ type: intent }) }),
@@ -215,11 +216,11 @@ export function HomeCommentAction({ label, count, href, canInteract, onJoin }: {
 }) {
     return <button type="button" className="pm-home-action" onClick={() => {
         if (!canInteract) onJoin(label.toLowerCase().includes('reply') ? 'reply to a discussion' : 'comment on a discussion');
-        else if (new URL(href, window.location.origin).pathname === window.location.pathname && href.includes('#')) {
+        else if (new URL(applicationUrl(href), window.location.origin).pathname === window.location.pathname && href.includes('#')) {
             const panel = document.getElementById('post-comments');
             panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             panel?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
-        } else router.visit(href);
+        } else router.visit(applicationUrl(href));
     }}><MessageCircle size={19} aria-hidden="true"/>{count === undefined ? label : `${count} ${label}`}</button>;
 }
 
@@ -231,7 +232,7 @@ export function useHomeShare({ href, canInteract, onJoin }: {
     const share = async () => {
         if (!canInteract) { onJoin('share community content'); return; }
         try {
-            await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+            await navigator.clipboard.writeText(new URL(applicationUrl(href), window.location.origin).href);
             setCopied(true);
             setError('');
         } catch {

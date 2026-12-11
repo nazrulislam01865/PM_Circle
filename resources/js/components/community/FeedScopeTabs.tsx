@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { Bookmark, EyeOff, LayoutGrid, LockKeyhole, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
 
@@ -29,7 +30,7 @@ export function FeedScopeTabs({ active, hrefFor, counts = { saved: 0, hidden: 0 
     return <nav className="pm-feed-scope-tabs pm-workspace-tabs" aria-label="Filter community posts">
         {scopes.map(scope => { const Icon = scopeIcons[scope.value]; return <Link
             key={scope.value}
-            href={hrefFor(scope.value)}
+            href={applicationUrl(hrefFor(scope.value))}
             className={`pm-feed-scope-tab pm-workspace-tab ${active === scope.value ? 'active' : ''} ${scope.value === 'private' ? 'pm-feed-scope-private' : ''}`}
             aria-current={active === scope.value ? 'page' : undefined}
             preserveScroll

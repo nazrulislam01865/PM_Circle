@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { Clock, Cpu, Sliders, Target, Users } from 'lucide-react';
 
@@ -40,9 +41,9 @@ export function ScenarioDetailsAside({ scenario, isGuest }: { scenario: Scenario
             <Users size={30} className="pm-cta-guest-icon" aria-hidden="true" />
             <h3 id="scenario-join-heading">Your perspective belongs here.</h3>
             <p>Respond, learn from feedback and track your progress.</p>
-            <Link href="/register" className="pm-button pm-btn-full">Join the community — free</Link>
+            <Link href={applicationUrl("/register")} className="pm-button pm-btn-full">Join the community — free</Link>
             <small>Member photos and full profiles are visible after sign-in.</small>
-            <span className="pm-cta-guest-login">Already a member? <Link href="/login">Log in</Link></span>
+            <span className="pm-cta-guest-login">Already a member? <Link href={applicationUrl("/login")}>Log in</Link></span>
         </section>}
     </>;
 }

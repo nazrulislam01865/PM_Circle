@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { CourseCardSocial } from './CourseCardSocial';
 import { Link } from '@inertiajs/react';
@@ -43,7 +44,7 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
     const ActionIcon = actionIcon;
 
     return <article className={`pm-catalog-course${listView ? ' is-list' : ''}`}>
-        <Link href={course.href} className={`pm-catalog-course-cover${course.saveType !== 'course' && !course.coverUrl ? ' is-without-cover' : ''}`} aria-label={`View ${course.title}`}>
+        <Link href={applicationUrl(course.href)} className={`pm-catalog-course-cover${course.saveType !== 'course' && !course.coverUrl ? ' is-without-cover' : ''}`} aria-label={`View ${course.title}`}>
             <CourseCoverImage src={course.coverUrl}/>
             <span className={`pm-catalog-course-badge${free ? ' is-free' : ''}`}>
                 {!free && <LockKeyhole size={12} aria-hidden="true" />}{available ? (free ? 'Free' : course.accessTier === 'paid' ? 'Paid' : course.accessTier.toUpperCase()) : 'Coming soon'}
@@ -51,7 +52,7 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
         </Link>
         <div className="pm-catalog-course-info">
             <div className="pm-catalog-course-copy">
-                <Link className="pm-catalog-course-title" href={course.href}>{course.title}</Link>
+                <Link className="pm-catalog-course-title" href={applicationUrl(course.href)}>{course.title}</Link>
                 <p>{course.description}</p>
             </div>
             <div className="pm-catalog-course-metadata">
@@ -62,7 +63,7 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
             {course.saveType === 'course' && course.slug && <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>}
             <div className="pm-catalog-course-footer">
                 {onEnroll && !course.enrolled ? <button type="button" className="pm-catalog-course-action" disabled={enrolling} onClick={() => onEnroll(course)}><ActionIcon size={16} aria-hidden="true" />{enrolling ? 'Enrolling…' : 'Enroll free'}</button>
-                    : <Link href={course.href} className="pm-catalog-course-action"><ActionIcon size={16} aria-hidden="true" />{course.action}</Link>}
+                    : <Link href={applicationUrl(course.href)} className="pm-catalog-course-action"><ActionIcon size={16} aria-hidden="true" />{course.action}</Link>}
                 {course.slug && onToggleSave && <button type="button" className={`pm-catalog-bookmark${saved ? ' is-saved' : ''}`} disabled={saving} aria-label={saved ? `Remove saved item for ${course.title}` : `Save ${course.title}`} aria-pressed={saved} title={saved ? 'Remove saved item' : 'Save item'} onClick={() => onToggleSave(course)}><Bookmark size={21} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>}
             </div>
         </div>

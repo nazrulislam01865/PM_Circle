@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -13,7 +14,7 @@ export default function AdminLogin() {
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (form.processing) return;
-        form.post('/admin/login', { onFinish: () => form.reset('password') });
+        form.post(applicationUrl('/admin/login'), { onFinish: () => form.reset('password') });
     };
 
     return <div className="pm-app pm-auth-shell pm-home-v2-shell pm-admin-login-shell">
@@ -44,7 +45,7 @@ export default function AdminLogin() {
                         {form.processing ? 'Signing in…' : 'Sign in to administration'}
                     </ActionButton>
                     <p className="pm-auth-note"><LockKeyhole size={16} aria-hidden="true" /> Protected administrator access.</p>
-                    <p className="pm-auth-footnote">Not an administrator? <Link href="/login" className="pm-text-link">Member sign in</Link></p>
+                    <p className="pm-auth-footnote">Not an administrator? <Link href={applicationUrl("/login")} className="pm-text-link">Member sign in</Link></p>
                 </form>
             </section>
         </main>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
 import { useId, useState } from 'react';
 import { Ellipsis, Flag, Trash2 } from 'lucide-react';
@@ -28,7 +29,7 @@ export function ContentActionMenu({ endpoint, kind, isOwner, onDeleted }: {
         if (busy || !reason || (reason === 'other' && !details.trim())) return;
         setBusy(true); setError('');
         try {
-            const response = await fetch(`${endpoint}/report`, {
+            const response = await fetch(applicationUrl(`${endpoint}/report`), {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
                 body: JSON.stringify({ reason, details }),

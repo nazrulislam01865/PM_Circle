@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowUpRight, Minus, Plus } from 'lucide-react';
 import { type ReactNode } from 'react';
@@ -14,11 +15,11 @@ export function ExplorePhoto({ id, image, eager = false }: { id: string; image: 
 export function ExploreAction({ href, children, outline = false, protectedRoute = false, arrow = true }: { href: string; children: ReactNode; outline?: boolean; protectedRoute?: boolean; arrow?: boolean }) {
     const className = `pm-guide-button${outline ? ' is-outline' : ''}`;
     const content = <>{children}{arrow && <ArrowUpRight size={16} aria-hidden="true"/>}</>;
-    return protectedRoute || href.startsWith('#') || href.startsWith('https://') ? <a href={href} className={className}>{content}</a> : <Link href={href} className={className}>{content}</Link>;
+    return protectedRoute || href.startsWith('#') || href.startsWith('https://') ? <a href={applicationUrl(href)} className={className}>{content}</a> : <Link href={applicationUrl(href)} className={className}>{content}</Link>;
 }
 
 export function ExploreSource({ source }: { source: { label: string; href: string } }) {
-    return <a className="pm-explore-source" href={source.href} target="_blank" rel="noopener noreferrer">{source.label}<ArrowUpRight size={14} aria-hidden="true"/></a>;
+    return <a className="pm-explore-source" href={applicationUrl(source.href)} target="_blank" rel="noopener noreferrer">{source.label}<ArrowUpRight size={14} aria-hidden="true"/></a>;
 }
 
 export function ExploreAiFeature({ feature, open, onToggle, labels }: { feature: ExploreFeature; open: boolean; onToggle: () => void; labels: { whyLabel: string; helpLabel: string; nextLabel: string } }) {

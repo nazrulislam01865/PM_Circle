@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
 import { ClipboardCheck, RotateCcw } from 'lucide-react';
 import { ExamPage, examBase, examReview } from '@/components/exam/ExamShared';
@@ -15,13 +16,13 @@ export default function Result({ shell, attempt, domains, readinessThresholds }:
     return <ExamPage shell={shell} className="pm-exam-result-page">
         <Head title="Exam Result Report"/>
         <PmpExamResultReport attempt={attempt} domains={domains} readinessThresholds={readinessThresholds} subtitle="PMP® Practice Exam"
-            actions={<>                <Link className="btn small pm-exam-report-action" href={`${examReview(attempt.id)}?filter=missed`}>
+            actions={<>                <Link className="btn small pm-exam-report-action" href={applicationUrl(`${examReview(attempt.id)}?filter=missed`)}>
                     <ClipboardCheck size={16} aria-hidden="true"/>Review Missed Questions
                 </Link>
                 <button type="button" className="btn secondary small pm-exam-report-action" onClick={() => void startExam()} disabled={starting}>
                     <RotateCcw size={16} aria-hidden="true"/>Take Another Exam
                 </button>
-                <Link className="pm-exam-report-home" href={examBase}>Simulator Home</Link>
+                <Link className="pm-exam-report-home" href={applicationUrl(examBase)}>Simulator Home</Link>
 </>}
             notice={startError && <p className="helper pm-exam-start-error" role="alert">{startError}</p>}/>
     </ExamPage>;

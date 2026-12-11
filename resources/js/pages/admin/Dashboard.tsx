@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { Activity, ArrowRight, Bell, BookOpen, BookOpenCheck, CalendarDays, CircleHelp, ClipboardCheck, Database, Flag, Gift, GraduationCap, Layers3, MessageSquare, Settings2, ShieldCheck, Sparkles, UploadCloud, UsersRound } from 'lucide-react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
@@ -38,7 +39,7 @@ export default function Dashboard({ days, timezone, stats, series, mix, recent, 
             <div className="pm-admin-overview-period"><CalendarDays size={18} aria-hidden="true"/>
                 <AdminChoice id="pm-admin-overview-period" label="Reporting period" value={String(days)}
                     options={[{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }]}
-                    onChange={value => router.get('/admin', { days: value }, { preserveScroll: true })}/>
+                    onChange={value => router.get(applicationUrl('/admin'), { days: value }, { preserveScroll: true })}/>
             </div>}>
         <div className="pm-admin-overview" aria-label="Administration dashboard">
             <div className="pm-admin-overview-metrics">
@@ -49,7 +50,7 @@ export default function Dashboard({ days, timezone, stats, series, mix, recent, 
                 <EngagementMix items={mix}/>
                 <DashboardCard title="Quick actions" subtitle="Common administrative actions" className="pm-admin-overview-quick-card">
                     <div className="pm-admin-overview-quick-grid">
-                        {quick.map(({ label, href, icon: Icon }) => <Link key={label} href={href} className="pm-admin-overview-quick-link"><Icon size={22} strokeWidth={1.8} aria-hidden="true"/><span>{label}</span></Link>)}
+                        {quick.map(({ label, href, icon: Icon }) => <Link key={label} href={applicationUrl(href)} className="pm-admin-overview-quick-link"><Icon size={22} strokeWidth={1.8} aria-hidden="true"/><span>{label}</span></Link>)}
                     </div>
                 </DashboardCard>
             </div>
@@ -57,7 +58,7 @@ export default function Dashboard({ days, timezone, stats, series, mix, recent, 
                 <DashboardCard title="Recent activity" subtitle="Latest recorded administrative and content updates">
                     {recent.length ? <div className="pm-admin-overview-event-list">{recent.map((event, idx) => {
                         const Icon = eventIcons[event.kind as keyof typeof eventIcons] ?? Activity;
-                        return <Link key={`${event.kind}-${idx}-${event.at}`} href={event.href} className="pm-admin-overview-event">
+                        return <Link key={`${event.kind}-${idx}-${event.at}`} href={applicationUrl(event.href)} className="pm-admin-overview-event">
                             <span className="pm-admin-overview-event-icon"><Icon size={19} aria-hidden="true"/></span>
                             <span className="pm-admin-overview-event-detail"><strong>{event.title}</strong><small>{event.detail}</small></span>
                             <time>{when(event.at)}</time>
@@ -75,7 +76,7 @@ export default function Dashboard({ days, timezone, stats, series, mix, recent, 
             </div>
             <div className="pm-admin-overview-bottom-panels">
                 <DashboardCard title="Interview preparation snapshot" subtitle="Current interview preparation content" className="pm-admin-overview-interview-card"
-                    action={<Link href="/admin/interview-preparation" className="pm-admin-overview-outline-link">Manage <ArrowRight size={15}/></Link>}>
+                    action={<Link href={applicationUrl("/admin/interview-preparation")} className="pm-admin-overview-outline-link">Manage <ArrowRight size={15}/></Link>}>
                     <div className="pm-admin-overview-interview-stats">
                         {[
                             { label: 'Question sets', value: interview.sets, icon: Layers3 },
@@ -88,8 +89,8 @@ export default function Dashboard({ days, timezone, stats, series, mix, recent, 
                         </div>)}
                     </div>
                 </DashboardCard>
-                <DashboardCard title="Upcoming tasks" subtitle="Pending moderation requiring attention" action={<Link href="/admin/post-reports" className="pm-admin-overview-text-link">View all <ArrowRight size={15}/></Link>}>
-                    {pending.length ? <div className="pm-admin-overview-pending-list">{pending.map(item => <Link href={item.href} key={item.title} className="pm-admin-overview-pending">
+                <DashboardCard title="Upcoming tasks" subtitle="Pending moderation requiring attention" action={<Link href={applicationUrl("/admin/post-reports")} className="pm-admin-overview-text-link">View all <ArrowRight size={15}/></Link>}>
+                    {pending.length ? <div className="pm-admin-overview-pending-list">{pending.map(item => <Link href={applicationUrl(item.href)} key={item.title} className="pm-admin-overview-pending">
                         <span className="pm-admin-overview-task-check"><Bell size={14}/></span>
                         <span>{item.title} <strong>({number(item.count)})</strong></span>
                         <em className={`pm-admin-overview-priority is-${item.severity}`}>{item.severity === 'high' ? 'High' : 'Medium'}</em>

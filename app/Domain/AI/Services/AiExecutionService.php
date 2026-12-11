@@ -517,7 +517,6 @@ final class AiExecutionService
                 if ($credential !== null && isset($seen[$credential['ref']])) continue;
                 if ($credential !== null) {
                     $seen[$credential['ref']] = true;
-                    if (count($routes) > 1 && \Illuminate\Support\Facades\Cache::get('pm:ai-credential-backoff:'.hash('sha256', $credential['ref']))) { $last = new AiFailure('PROVIDER_RATE_LIMITED', 503); continue; }
                     try { $this->budget->reserveCredential($request->id, $credential); }
                     catch (AiFailure $e) {
                         if ($e->safeCode !== 'DAILY_AI_BUDGET_REACHED') throw $e;

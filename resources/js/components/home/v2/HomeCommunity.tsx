@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { Link } from '@inertiajs/react';
 import { GuestDiscussionComposer } from '@/components/community/GuestDiscussionComposer';
@@ -31,10 +32,10 @@ function CommunitySidebar({ members, content, skills, isDemo }: {
             </div>)}
             {!people.length && <p>{content.empty_message}</p>}
             {isDemo && !members.length && <small className="sr-only">Example member profiles</small>}
-            <Link href={content.button_url} className="pm-v2-text-link">{content.button_label} ›</Link></section>}
+            <Link href={applicationUrl(content.button_url)} className="pm-v2-text-link">{content.button_label} ›</Link></section>}
         {skills && <section className="pm-v2-aside-box"><h3>{skills.heading}</h3>
-            {skills.items.filter(skill => available(skill.href)).map((skill,i) => <Link href={skill.href} className="pm-v2-skill" key={i}>
-                <span className={`pm-v2-skill-icon pm-v2-skill-icon-${styles[skill.icon]}`}>{skill.image ? <img src={skill.image} alt="" loading="lazy" decoding="async"/> : icons[skill.icon]}</span>{skill.title}<span aria-hidden="true">›</span>
+            {skills.items.filter(skill => available(skill.href)).map((skill,i) => <Link href={applicationUrl(skill.href)} className="pm-v2-skill" key={i}>
+                <span className={`pm-v2-skill-icon pm-v2-skill-icon-${styles[skill.icon]}`}>{skill.image ? <img src={applicationUrl(skill.image)} alt="" loading="lazy" decoding="async"/> : icons[skill.icon]}</span>{skill.title}<span aria-hidden="true">›</span>
             </Link>)}
         </section>}
     </aside>;
@@ -58,7 +59,7 @@ export function HomeCommunity({ posts, members, content, canInteract, onJoin, vi
                     {(posts.length ? posts : isDemo ? samplePosts.slice(0, content.community.limit) : []).map(post => <PostCardV2 key={post.id} post={post} sample={!posts.length}
                         canInteract={canInteract} onJoin={onJoin}/>) }
                     {!posts.length && !isDemo && <p>{content.community.empty_message}</p>}
-                    {!posts.length && isDemo && <p className="sr-only">Example discussions · <Link href="/community">Browse published posts</Link></p>}
+                    {!posts.length && isDemo && <p className="sr-only">Example discussions · <Link href={applicationUrl("/community")}>Browse published posts</Link></p>}
                 </div>}
             </div>}
             {showSide && <CommunitySidebar members={visibility.members ? members : []}

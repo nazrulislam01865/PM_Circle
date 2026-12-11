@@ -6,7 +6,7 @@ use App\Domain\AI\Contracts\AiProvider;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 
 /** Optional editorial-only adapter. Other AI features keep their current provider. */
 final class GeminiTrendProvider implements AiProvider
@@ -36,7 +36,7 @@ final class GeminiTrendProvider implements AiProvider
         }
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         try {
-            $response = Http::withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
+            $response = AiHttp::client()->withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
                 ->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds')))
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
                     'systemInstruction' => ['parts' => [['text' => $instructions]]],
@@ -52,7 +52,7 @@ final class GeminiTrendProvider implements AiProvider
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
             $reason = collect($response->json('error.details', []))->pluck('reason')->first(fn ($item) => is_string($item));
-            throw new AiFailure(ProviderHttpFailure::code($response->status(), $reason), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
+            throw new AiFailure(ProviderHttpFailure::code($response->status(), (is_string($reason) ? $reason : (is_string($response->json('error.code')) ? $response->json('error.code') : null))), 503, retrySafe: in_array($response->status(), [401, 402, 403, 404, 429], true));
         }
         $data = $response->json();
         $answer = collect(data_get($data, 'candidates.0.content.parts', []))

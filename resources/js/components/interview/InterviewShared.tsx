@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, BarChart3, CheckCircle2, Mic2, Sparkles } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -32,7 +33,7 @@ export function InterviewStatus({ score }: { score: number }) {
     </span>;
 }
 export function InterviewEmpty({ heading, message, action = true }: { heading: string; message: string; action?: boolean }) {
-    return <div className="pm-interview-empty"><Sparkles size={32}/><h3>{heading}</h3><p>{message}</p>{action && <Link className="pm-button" href="/interview-preparation">Start Interview Practice <ArrowRight size={18}/></Link>}</div>;
+    return <div className="pm-interview-empty"><Sparkles size={32}/><h3>{heading}</h3><p>{message}</p>{action && <Link className="pm-button" href={applicationUrl("/interview-preparation")}>Start Interview Practice <ArrowRight size={18}/></Link>}</div>;
 }
 export function InterviewScoreRows({ rows, max = 10, unit = '/ 10' }: { rows: { label: string; score: number }[]; max?: number; unit?: string }) {
     return <div className="pm-interview-score-rows">{rows.map(row => <div className="pm-interview-score-row" key={row.label}><span>{row.label}</span><InterviewProgress value={row.score} max={max}/><strong>{row.score} {unit}</strong></div>)}</div>;

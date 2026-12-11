@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
 import { EditorialCoverSettings } from '@/components/admin/ai/EditorialCoverSettings';
 import { Actions, ConnectionPanel, Field, Panel, SettingsDisclosure, type Connection } from '@/components/admin/ai/SettingsShared';
@@ -98,9 +99,9 @@ export default function CareerTrendSettings({ settings, options, connections, co
     return <AdminLayout title="Career Trends setup" subtitle="Configure how AI generates and publishes approved reports." active="/admin/ai/career-trends" selectedTrendSection="setup">
         <Head title="Career Trends | PMwaypoint"/>
         <div className="pm-dc-main pm-dc-setup pm-trend-setup">
-        <nav className="pm-dc-tabs" aria-label="Career Trends setup">{[['schedule','Schedule'],['content','Topics & content'],['ai','AI & images'],['history','Run history']].map(([key,label]) => <Link key={key} href={`/admin/ai/career-trends?section=setup&tab=${key}`} preserveState preserveScroll only={['tab']} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}</nav>
+        <nav className="pm-dc-tabs" aria-label="Career Trends setup">{[['schedule','Schedule'],['content','Topics & content'],['ai','AI & images'],['history','Run history']].map(([key,label]) => <Link key={key} href={applicationUrl(`/admin/ai/career-trends?section=setup&tab=${key}`)} preserveState preserveScroll only={['tab']} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}</nav>
         {tab === 'history' ? <TrendDraftWorkspace key="history" history minimum={Number(settings.minimum_sources)} coverEnabled={settings.cover_enabled} timezone={settings.timezone}/> :
-        <form id="career-trends-settings" className="pm-career-settings" onSubmit={event => { event.preventDefault(); form.put('/admin/ai/career-trends', { preserveScroll: true, onSuccess: () => form.setDefaults(form.data) }); }}>
+        <form id="career-trends-settings" className="pm-career-settings" onSubmit={event => { event.preventDefault(); form.put(applicationUrl('/admin/ai/career-trends'), { preserveScroll: true, onSuccess: () => form.setDefaults(form.data) }); }}>
             {form.hasErrors && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Please correct the settings and try again. {Object.values(form.errors).join(' · ')}</p>}
             {tab === 'schedule' && <div className="pm-dc-stack">
                 <PublishingCards settings={form.data}/>

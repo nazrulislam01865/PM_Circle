@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { NotificationCenterProvider } from '@/components/notifications/NotificationCenter';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -65,6 +66,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Manage rewards', href: '/admin/profile-rewards' },
         { title: 'Homepage control', href: '/admin/homepage' },
         { title: 'Site branding', href: '/admin/branding' },
+        { title: 'Coming soon', href: '/admin/coming-soon' },
         { title: 'Page visibility', href: '/admin/page-visibility' },
         { title: 'About Us control', href: '/admin/public-pages/about' },
         { title: 'Explore AI control', href: '/admin/public-pages/explore-ai' },
@@ -199,7 +201,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         const id = `admin-${base.replace(/\W/g, '-')}-children`;
         return <>
             <div className={`pm-admin-nav-parent ${activeGroup ? 'is-current-group' : ''}`}>
-                <Link href={base} className={`pm-admin-nav-link pm-admin-nav-parent-link ${activeGroup ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
+                <Link href={applicationUrl(base)} className={`pm-admin-nav-link pm-admin-nav-parent-link ${activeGroup ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     {icon}<span className="pm-admin-nav-text">{label}</span>
                 </Link>
                 <button type="button" className="pm-admin-nav-toggle" aria-label={`${opened ? 'Collapse' : 'Expand'} ${label}`} aria-expanded={opened} aria-controls={id} onClick={toggle}>
@@ -207,14 +209,14 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                 </button>
             </div>
             {opened && <div id={id} className="pm-admin-submenu" aria-label={`${label} sections`}>
-                {groups.map(group => <Link key={group.key} href={`${base}?category=${group.key}`}
+                {groups.map(group => <Link key={group.key} href={applicationUrl(`${base}?category=${group.key}`)}
                     aria-current={activeGroup && selectedCatalogCategory === group.key ? 'page' : undefined}
                     className={`pm-admin-submenu-link ${activeGroup && selectedCatalogCategory === group.key ? 'is-active' : ''}`}
                     onClick={() => setMobileOpen(false)}>
                     <span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{group.label}</span>
                 </Link>)}
-                {base === '/admin/navigation' && <Link href="/admin/page-visibility" aria-current={active === '/admin/page-visibility' ? 'page' : undefined} className={`pm-admin-submenu-link ${active === '/admin/page-visibility' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Page visibility</span></Link>}
-                {base === '/admin/navigation' && <Link href="/admin/footer"
+                {base === '/admin/navigation' && <Link href={applicationUrl("/admin/page-visibility")} aria-current={active === '/admin/page-visibility' ? 'page' : undefined} className={`pm-admin-submenu-link ${active === '/admin/page-visibility' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Page visibility</span></Link>}
+                {base === '/admin/navigation' && <Link href={applicationUrl("/admin/footer")}
                     aria-current={active === '/admin/footer' ? 'page' : undefined}
                     className={`pm-admin-submenu-link ${active === '/admin/footer' ? 'is-active' : ''}`}
                     onClick={() => setMobileOpen(false)}>
@@ -232,7 +234,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
             <div className="pm-admin-drawer-heading"><strong>Administration</strong><button ref={drawerCloseRef} type="button" className="pm-admin-mobile-toggle pm-admin-drawer-close" aria-label="Close admin navigation" onClick={() => setMobileOpen(false)}><X size={22} aria-hidden="true"/></button></div>
             <nav id="pm-admin-navigation" aria-label="Administrator navigation" className={`pm-admin-nav ${mobileOpen ? 'is-mobile-open' : ''}`}>
                 <h2 className="pm-admin-nav-label">Overview</h2>
-                <Link href="/admin" aria-current={active === '/admin' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
+                <Link href={applicationUrl("/admin")} aria-current={active === '/admin' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <LayoutDashboard size={18} aria-hidden="true"/> <span>Overview</span>
                 </Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Learning &amp; exams</h2>
@@ -240,10 +242,10 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     <BookOpen size={18} aria-hidden="true"/><span>Courses</span>{learningOpen ? <ChevronDown size={17} aria-hidden="true"/> : <ChevronRight size={17} aria-hidden="true"/>}
                 </button>
                 {learningOpen && <div id="pm-admin-learning-submenu" className="pm-admin-submenu" aria-label="Courses sections">
-                    <Link href="/admin/learning/courses" aria-current={isLearning && !isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isLearning && !isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Course library</span></Link>
-                    <Link href="/admin/learning/courses/import" aria-current={isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Bulk upload</span></Link>
+                    <Link href={applicationUrl("/admin/learning/courses")} aria-current={isLearning && !isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isLearning && !isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Course library</span></Link>
+                    <Link href={applicationUrl("/admin/learning/courses/import")} aria-current={isBulkUpload ? 'page' : undefined} className={`pm-admin-submenu-link ${isBulkUpload ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>Bulk upload</span></Link>
                 </div>}
-                <Link href="/admin/exam-simulator/pmp/questions" aria-current={isPmpBank ? 'page' : undefined}
+                <Link href={applicationUrl("/admin/exam-simulator/pmp/questions")} aria-current={isPmpBank ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isPmpBank ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <ClipboardCheck size={18} aria-hidden="true"/><span>PMP questions &amp; settings</span>
                 </Link>
@@ -253,17 +255,17 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                 {dailyOpen && <div id="pm-admin-daily-submenu" className="pm-admin-submenu" aria-label="Daily Challenge sections">
                     {[['challenges', 'Challenges'], ['setup', 'Setup']].map(([key, label]) => {
                         const selected = isDaily && selectedDailySection === key;
-                        return <Link key={key} href={`/admin/ai/daily-challenge/workspace?section=${key}`} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;
+                        return <Link key={key} href={applicationUrl(`/admin/ai/daily-challenge/workspace?section=${key}`)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;
                     })}
                 </div>}
-                <Link href="/admin/interview-preparation" aria-current={active === '/admin/interview-preparation' ? 'page' : undefined}
+                <Link href={applicationUrl("/admin/interview-preparation")} aria-current={active === '/admin/interview-preparation' ? 'page' : undefined}
                     className={`pm-admin-nav-link ${active === '/admin/interview-preparation' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <MessageSquareMore size={18} aria-hidden="true"/><span>Interview preparation</span>
                 </Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Community &amp; rewards</h2>
-                <Link href="/admin/post-reports" className={`pm-admin-nav-link ${(active === "/admin/post-reports") ? "is-active" : ""}`} onClick={() => setMobileOpen(false)}><Flag size={18} aria-hidden="true"/><span>Community moderation</span></Link>
-                <Link href="/admin/events" aria-current={active === '/admin/events' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/events' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><CalendarDays size={18} aria-hidden="true"/><span>Community events</span></Link>
-                <Link href="/admin/reaction-icons" aria-current={active === '/admin/reaction-icons' ? 'page' : undefined}
+                <Link href={applicationUrl("/admin/post-reports")} className={`pm-admin-nav-link ${(active === "/admin/post-reports") ? "is-active" : ""}`} onClick={() => setMobileOpen(false)}><Flag size={18} aria-hidden="true"/><span>Community moderation</span></Link>
+                <Link href={applicationUrl("/admin/events")} aria-current={active === '/admin/events' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/events' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><CalendarDays size={18} aria-hidden="true"/><span>Community events</span></Link>
+                <Link href={applicationUrl("/admin/reaction-icons")} aria-current={active === '/admin/reaction-icons' ? 'page' : undefined}
                     className={`pm-admin-nav-link ${active === '/admin/reaction-icons' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <Heart size={18} aria-hidden="true"/><span>Reaction icons</span>
                 </Link>
@@ -273,15 +275,15 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                 {achievementsOpen && <div id="pm-admin-achievements-submenu" className="pm-admin-submenu" aria-label="Achievement sections">
                     {[['badges','All badges'],['works','Task & event rewards'],['awards','Award records'],['preview','Member preview']].map(([key,label]) => {
                         const selected = isAchievements && (selectedCatalogCategory === key || key === 'badges' && selectedCatalogCategory === 'editor');
-                        return <Link key={key} href={`/admin/achievements?view=${key}`} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;
+                        return <Link key={key} href={applicationUrl(`/admin/achievements?view=${key}`)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;
                     })}
                 </div>}
-                <Link href="/admin/profile-rewards" aria-current={active === '/admin/profile-rewards' ? 'page' : undefined}
+                <Link href={applicationUrl("/admin/profile-rewards")} aria-current={active === '/admin/profile-rewards' ? 'page' : undefined}
                     className={`pm-admin-nav-link ${active === '/admin/profile-rewards' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <Gift size={18} aria-hidden="true"/><span>Profile rewards</span>
                 </Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Membership &amp; billing</h2>
-                <Link href="/admin/membership-validity" aria-current={active === '/admin/membership-validity' ? 'page' : undefined}
+                <Link href={applicationUrl("/admin/membership-validity")} aria-current={active === '/admin/membership-validity' ? 'page' : undefined}
                     className={`pm-admin-nav-link ${active === '/admin/membership-validity' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <CalendarDays size={18} aria-hidden="true"/><span>Signup plans &amp; validity</span>
                 </Link>
@@ -292,20 +294,24 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     {workspaceOpen ? <ChevronDown size={17} aria-hidden="true"/> : <ChevronRight size={17} aria-hidden="true"/>}
                 </button>
                 {workspaceOpen && <div id="pm-admin-ai-workspace-submenu" className="pm-admin-submenu pm-ai-workspace-nav" aria-label="AI Management">
-                    {aiManagementGroups.map(item => <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined}
+                    {aiManagementGroups.map(item => <Link key={item.href} href={applicationUrl(item.href)} aria-current={active === item.href ? 'page' : undefined}
                         className={`pm-admin-submenu-link ${aiGroup?.key === item.key ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                         <item.icon size={18} aria-hidden="true"/><span>{item.title}</span>
                     </Link>)}
                 </div>}
                 <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isTrend ? 'is-active' : ''}`} aria-expanded={trendOpen} aria-controls="pm-admin-trend-submenu" onClick={() => setTrendOpen(open => !open)}><PanelTop size={18} aria-hidden="true"/><span>Career Trends</span>{trendOpen ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
-                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Career Trends sections">{[['reports','Reports'],['setup','Setup']].map(([key,label]) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/trend-reports') ? 'reports' : 'setup')) === key; return <Link key={key} href={`/admin/ai/career-trends?section=${key}`} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
+                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Career Trends sections">{[['reports','Reports'],['setup','Setup']].map(([key,label]) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/trend-reports') ? 'reports' : 'setup')) === key; return <Link key={key} href={applicationUrl(`/admin/ai/career-trends?section=${key}`)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Website &amp; navigation</h2>
-                <Link href="/admin/branding" aria-current={isBranding ? 'page' : undefined}
+                <Link href={applicationUrl("/admin/branding")} aria-current={isBranding ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isBranding ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <Image size={18} aria-hidden="true"/><span>Site branding</span>
                 </Link>
+                <Link href={applicationUrl("/admin/coming-soon")} aria-current={active === '/admin/coming-soon' ? 'page' : undefined}
+                    className={`pm-admin-nav-link ${active === '/admin/coming-soon' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
+                    <CalendarDays size={18} aria-hidden="true"/><span>Coming soon</span>
+                </Link>
                 <div className={`pm-admin-nav-parent ${isHomepage ? 'is-current-group' : ''}`}>
-                    <Link href="/admin/homepage" className={`pm-admin-nav-link pm-admin-nav-parent-link ${isHomepage ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
+                    <Link href={applicationUrl("/admin/homepage")} className={`pm-admin-nav-link pm-admin-nav-parent-link ${isHomepage ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                         <PanelTop size={18} aria-hidden="true"/><span className="pm-admin-nav-text">Homepage control</span>
                     </Link>
                     <button type="button" className="pm-admin-nav-toggle" aria-label={`${homeOpen ? 'Collapse' : 'Expand'} Homepage control`} aria-expanded={homeOpen} aria-controls="pm-admin-homepage-submenu" onClick={() => setHomeOpen(value => !value)}>
@@ -321,15 +327,15 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                                 <span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{section.name}</span>
                                 {homepageVisibility && !homepageVisibility[section.key] && <span className="pm-admin-submenu-status">Hidden</span>}
                             </button>
-                            : <Link key={section.key} href={`/admin/homepage?section=${section.key}`}
+                            : <Link key={section.key} href={applicationUrl(`/admin/homepage?section=${section.key}`)}
                                 className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} aria-current={selected ? 'page' : undefined} onClick={() => setMobileOpen(false)}>
                                 <span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{section.name}</span>
                             </Link>;
                     })}
                 </div>}
-                <Link href="/admin/learning/courses/catalog-settings" aria-current={isCatalogSettings ? 'page' : undefined} className={`pm-admin-nav-link ${isCatalogSettings ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>Browse Courses control</span></Link>
+                <Link href={applicationUrl("/admin/learning/courses/catalog-settings")} aria-current={isCatalogSettings ? 'page' : undefined} className={`pm-admin-nav-link ${isCatalogSettings ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>Browse Courses control</span></Link>
                 <div className={`pm-admin-nav-parent ${isPmp ? 'is-current-group' : ''}`}>
-                    <Link href="/admin/exam-simulator/pmp" aria-current={isPmp ? 'page' : undefined}
+                    <Link href={applicationUrl("/admin/exam-simulator/pmp")} aria-current={isPmp ? 'page' : undefined}
                         className={`pm-admin-nav-link pm-admin-nav-parent-link ${isPmp ? 'is-active' : ''}`}
                         onClick={() => setMobileOpen(false)}>
                         <ClipboardCheck size={18} aria-hidden="true"/><span className="pm-admin-nav-text">PMP public page</span>
@@ -348,22 +354,22 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                             ? <button key={section.key} type="button" className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`}
                                 aria-current={selected ? 'step' : undefined}
                                 onClick={() => { onSelectPmpSection(section.key); setMobileOpen(false); }}>{contents}</button>
-                            : <Link key={section.key} href={`/admin/exam-simulator/pmp?section=${section.key}`}
+                            : <Link key={section.key} href={applicationUrl(`/admin/exam-simulator/pmp?section=${section.key}`)}
                                 className="pm-admin-submenu-link" onClick={() => setMobileOpen(false)}>{contents}</Link>;
                     })}
                 </div>}
-                {[{href: '/admin/public-pages/about', title: 'About Us control'}, {href: '/admin/public-pages/explore-ai', title: 'Explore AI control'}, {href: '/admin/public-pages/ai-resume-assistant', title: 'AI Resume Assistant control'}, {href: '/admin/public-pages/trends', title: 'Trends page control'}, {href: '/admin/public-pages/compare-plans', title: 'Compare Plans control'}, {href: '/admin/public-pages/refund-policy', title: 'Refund Policy control'}].map(item => <Link key={item.href} href={item.href} aria-current={active === item.href ? 'page' : undefined} className={`pm-admin-nav-link ${active === item.href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>{item.title}</span></Link>)}
+                {[{href: '/admin/public-pages/about', title: 'About Us control'}, {href: '/admin/public-pages/explore-ai', title: 'Explore AI control'}, {href: '/admin/public-pages/ai-resume-assistant', title: 'AI Resume Assistant control'}, {href: '/admin/public-pages/trends', title: 'Trends page control'}, {href: '/admin/public-pages/compare-plans', title: 'Compare Plans control'}, {href: '/admin/public-pages/refund-policy', title: 'Refund Policy control'}].map(item => <Link key={item.href} href={applicationUrl(item.href)} aria-current={active === item.href ? 'page' : undefined} className={`pm-admin-nav-link ${active === item.href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>{item.title}</span></Link>)}
                 {adminGroup(<Route size={18} aria-hidden="true"/>, 'Navigation control', '/admin/navigation', navOpen, () => setNavOpen(value => !value), navigationGroups)}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Legal &amp; support</h2>
-                <Link href="/admin/legal/terms" aria-current={active === '/admin/legal/terms' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/terms' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Terms and Conditions</span></Link>
-                <Link href="/admin/legal/privacy" aria-current={active === '/admin/legal/privacy' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/privacy' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Privacy Policy</span></Link>
-                <Link href="/admin/support-requests" className={`pm-admin-nav-link ${active === '/admin/support-requests' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><MessageSquareMore size={18} aria-hidden="true"/><span>Support requests</span></Link>
+                <Link href={applicationUrl("/admin/legal/terms")} aria-current={active === '/admin/legal/terms' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/terms' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Terms and Conditions</span></Link>
+                <Link href={applicationUrl("/admin/legal/privacy")} aria-current={active === '/admin/legal/privacy' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/privacy' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Privacy Policy</span></Link>
+                <Link href={applicationUrl("/admin/support-requests")} className={`pm-admin-nav-link ${active === '/admin/support-requests' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><MessageSquareMore size={18} aria-hidden="true"/><span>Support requests</span></Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">System administration</h2>
                 {adminGroup(<Database size={18} aria-hidden="true"/>, 'Master data', '/admin/master-data', masterOpen, () => setMasterOpen(value => !value), dropdownGroups)}
-                <Link href="/admin/audit-log" aria-current={active === '/admin/audit-log' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/audit-log' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><History size={18} aria-hidden="true"/><span>Audit Log</span></Link>
+                <Link href={applicationUrl("/admin/audit-log")} aria-current={active === '/admin/audit-log' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/audit-log' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><History size={18} aria-hidden="true"/><span>Audit Log</span></Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Quick links</h2>
-                <Link href="/" className="pm-admin-nav-link" onClick={() => setMobileOpen(false)}><House size={18} aria-hidden="true"/><span>Public homepage</span><ExternalLink size={14} aria-hidden="true"/></Link>
-                <Link href="/admin/logout" method="post" as="button" className="pm-admin-nav-link pm-admin-logout" onClick={() => setMobileOpen(false)}><LogOut size={18} aria-hidden="true"/><span>Sign out</span></Link>
+                <Link href={applicationUrl("/")} className="pm-admin-nav-link" onClick={() => setMobileOpen(false)}><House size={18} aria-hidden="true"/><span>Public homepage</span><ExternalLink size={14} aria-hidden="true"/></Link>
+                <Link href={applicationUrl("/admin/logout")} method="post" as="button" className="pm-admin-nav-link pm-admin-logout" onClick={() => setMobileOpen(false)}><LogOut size={18} aria-hidden="true"/><span>Sign out</span></Link>
             </nav>
         </aside>
         <div className="pm-admin-body" inert={mobileOpen || undefined}>
@@ -379,13 +385,13 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                             <label htmlFor="pm-admin-quick-search">Find an admin page</label>
                             <input id="pm-admin-quick-search" type="search" autoFocus value={searchValue} placeholder="Search admin pages" onChange={event => setSearchValue(event.target.value)}/>
                             <div className="pm-admin-overview-search-results">
-                                {quickLinks.filter(item => item.title.toLowerCase().includes(searchValue.trim().toLowerCase())).map(item => <Link href={item.href} key={item.href} onClick={() => setSearchOpen(false)}>{item.title}</Link>)}
+                                {quickLinks.filter(item => item.title.toLowerCase().includes(searchValue.trim().toLowerCase())).map(item => <Link href={applicationUrl(item.href)} key={item.href} onClick={() => setSearchOpen(false)}>{item.title}</Link>)}
                                 {!quickLinks.some(item => item.title.toLowerCase().includes(searchValue.trim().toLowerCase())) && <span>No matching admin pages</span>}
                             </div>
                         </div>}
                     </div>
                     <div className="pm-dash-header-right">
-                        <Link href="/admin/post-reports" className="pm-admin-overview-header-button" aria-label={dashboardHeader ? `${dashboardHeader.pendingReviews} pending moderation items` : 'Community moderation'} title="Pending moderation"><Flag size={21}/>{dashboardHeader && dashboardHeader.pendingReviews > 0 && <span className="pm-admin-overview-header-count">{dashboardHeader.pendingReviews > 99 ? '99+' : dashboardHeader.pendingReviews}</span>}</Link>
+                        <Link href={applicationUrl("/admin/post-reports")} className="pm-admin-overview-header-button" aria-label={dashboardHeader ? `${dashboardHeader.pendingReviews} pending moderation items` : 'Community moderation'} title="Pending moderation"><Flag size={21}/>{dashboardHeader && dashboardHeader.pendingReviews > 0 && <span className="pm-admin-overview-header-count">{dashboardHeader.pendingReviews > 99 ? '99+' : dashboardHeader.pendingReviews}</span>}</Link>
                         <NotificationCenterProvider admin><NotificationBell admin/></NotificationCenterProvider>
                         <div className="pm-admin-overview-top-popover pm-admin-overview-user" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setProfileOpen(false); }} onKeyDown={event => { if (event.key === 'Escape') { setProfileOpen(false); event.currentTarget.querySelector('button')?.focus(); } }}>
                             <button type="button" className="pm-dash-account-button" aria-label="Administrator account" aria-expanded={profileOpen} onClick={() => { setProfileOpen(!profileOpen); setSearchOpen(false); }}>
@@ -393,8 +399,8 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                             </button>
                             {profileOpen && <div className="pm-admin-overview-popover pm-admin-overview-profile-menu">
                                 <span className="pm-admin-account-name">{auth?.user?.name || 'Admin'}</span>
-                                <Link href="/" onClick={() => setProfileOpen(false)}>View website <ExternalLink size={14}/></Link>
-                                <Link href="/admin/logout" method="post" as="button" onClick={() => setProfileOpen(false)}>Sign out <LogOut size={14}/></Link>
+                                <Link href={applicationUrl("/")} onClick={() => setProfileOpen(false)}>View website <ExternalLink size={14}/></Link>
+                                <Link href={applicationUrl("/admin/logout")} method="post" as="button" onClick={() => setProfileOpen(false)}>Sign out <LogOut size={14}/></Link>
                             </div>}
                         </div>
                     </div>
@@ -404,7 +410,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                 <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMwaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
                     {(sectionLabel || catalogLabel || pmpLabel) && <><span aria-hidden="true">/</span><span>{sectionLabel || catalogLabel || pmpLabel}</span></>}
                 </div>
-                    {aiGroup && active !== aiGroup.href && <Link href={aiGroup.href} className="pm-ai-management-back">Back to {aiGroup.title}</Link>}
+                    {aiGroup && active !== aiGroup.href && <Link href={applicationUrl(aiGroup.href)} className="pm-ai-management-back">Back to {aiGroup.title}</Link>}
                     {topbarAction}
                 </div>
                 <div className="pm-admin-page-heading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{headingAction}</div>

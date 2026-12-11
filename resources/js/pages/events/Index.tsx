@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { LinkedPagination } from '@/components/pm/Pagination';
@@ -33,7 +34,7 @@ function Advertisements({ advertisements }: { advertisements: EventAdvertisement
                 <p>{ad.category}</p><h2>{ad.title}</h2><p>{ad.description}</p>
                 <EventAction href={ad.href} outline>{ad.action}</EventAction>
             </div>
-            <img src={ad.image} alt={ad.title} width={700} height={400} loading="lazy" decoding="async" referrerPolicy="no-referrer"/>
+            <img src={applicationUrl(ad.image)} alt={ad.title} width={700} height={400} loading="lazy" decoding="async" referrerPolicy="no-referrer"/>
         </article>
     </section>;
 }
@@ -49,7 +50,7 @@ export default function CommunityEvents({ events, filters, content }: { events: 
     const [format, setFormat] = useState(filters.format);
     const [sort, setSort] = useState(filters.sort);
     useEffect(() => { setSearch(filters.search); setFormat(filters.format); setSort(filters.sort); }, [filters.search, filters.format, filters.sort]);
-    function apply(next: Filters) { router.get('/events', next, { preserveState: true, preserveScroll: true, replace: true }); }
+    function apply(next: Filters) { router.get(applicationUrl('/events'), next, { preserveState: true, preserveScroll: true, replace: true }); }
     return <PublicLayout siteLayout homePrototype guideLayout eventPrototype homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: content.title, description: content.description, currentLabel: 'Community Events', titleId: 'pm-event-page-title'}}>
         <Head title={`${content.title} | PMwaypoint`}><meta name="description" content={content.description}/></Head>
         <div className="pm-events-page">

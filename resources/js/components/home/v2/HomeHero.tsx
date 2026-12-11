@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -49,6 +50,6 @@ export function HomeQuickLinks({ content }: { content: HomepagePresentation['qui
     const items = content.items.filter(item => available(item.href));
     if (!items.length) return null;
     return <nav className={`pm-v2-quick-links${items.length !== 4 ? ' pm-v2-quick-links-variable' : ''}`} aria-label="Homepage quick links"><div className="pm-v2-container">
-        {items.map((item,i)=><Link key={i} href={item.href}>{item.label}</Link>)}
+        {items.map((item,i)=><Link key={i} href={applicationUrl(item.href)}>{item.label}</Link>)}
     </div></nav>;
 }

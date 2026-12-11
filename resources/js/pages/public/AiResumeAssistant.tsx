@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Lightbulb, Sparkles } from 'lucide-react';
@@ -14,11 +15,11 @@ type ResumeContent = Omit<typeof defaults, 'experience' | 'steps'> & {
 };
 
 function ResumeAction({ href, label, className }: { href: string; label: string; className: string }) {
-    return href.startsWith('https://') || href.startsWith('#') ? <a href={href} className={className}>{label}</a> : <Link href={href} className={className}>{label}</Link>;
+    return href.startsWith('https://') || href.startsWith('#') ? <a href={applicationUrl(href)} className={className}>{label}</a> : <Link href={applicationUrl(href)} className={className}>{label}</Link>;
 }
 
 function StudyCard({ study }: { study: ResumeContent['experience']['studies'][number] }) {
-    return <div className="pm-public-resume-study"><strong className="pm-public-resume-stat">{study.value}</strong><p>{study.text}</p><a href={study.href} target="_blank" rel="noopener noreferrer">{study.label}</a></div>;
+    return <div className="pm-public-resume-study"><strong className="pm-public-resume-stat">{study.value}</strong><p>{study.text}</p><a href={applicationUrl(study.href)} target="_blank" rel="noopener noreferrer">{study.label}</a></div>;
 }
 
 function StepCard({ step, number, label }: { step: ResumeStep; number: number; label: string }) {
@@ -37,7 +38,7 @@ export default function AiResumeAssistant({ content }: { content: ResumeContent 
         <Head title={banner.metaTitle}><meta name="description" content={banner.description}/></Head>
         <div className="pm-public-resume-page">
             <LegacyPageHeading><section className="pm-terms-banner" aria-labelledby="pm-public-resume-title"><div className="pm-public-resume-wrap">
-                <nav className="pm-terms-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span><a href={banner.parentHref}>{banner.parentLabel}</a><span aria-hidden="true">/</span><span aria-current="page">{banner.title}</span></nav>
+                <nav className="pm-terms-breadcrumb" aria-label="Breadcrumb"><Link href={applicationUrl("/")}>Home</Link><span aria-hidden="true">/</span><a href={applicationUrl(banner.parentHref)}>{banner.parentLabel}</a><span aria-hidden="true">/</span><span aria-current="page">{banner.title}</span></nav>
                 <h1 id="pm-public-resume-title">{banner.title}</h1><p>{banner.description}</p>
             </div></section></LegacyPageHeading>
             <div className="pm-public-resume-wrap pm-public-resume-main">

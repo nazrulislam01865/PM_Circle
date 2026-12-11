@@ -16,7 +16,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -132,10 +132,10 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
             (clone $query)->update(['cover_request_id' => $requestId]);
             [$endpoint, $payload] = EditorialImageConnection::request($model, $prompt, $size);
             $providerCalled = true;
-            $response = Http::withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(90)
+            $response = AiHttp::client()->withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout(90)
                 ->post(config('pm-ai.endpoint').$endpoint, $payload);
             if (! $response->successful()) {
-                if (in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
+                if (in_array($response->status(), [400, 401, 402, 403, 404, 422, 429], true)) {
                     $code = EditorialImageConnection::rejection($response, $model, $endpoint);
                     $meter->reject($requestId, $code);
                     $settled = true;

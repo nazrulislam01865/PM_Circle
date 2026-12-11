@@ -1,7 +1,8 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { MemberFooter } from '@/components/pm/MemberFooter';
 import { HomeFooter } from '@/components/home/v2/HomeFooter';
-import { usePage } from '@inertiajs/react';
+
 import type { PmpPublicContent } from '@/types/pmp-public';
 import { shouldShowMemberFooter, shouldShowSiteFooter } from '@/components/pm/siteFooterVisibility';
 

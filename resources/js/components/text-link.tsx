@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
@@ -7,6 +8,7 @@ type Props = ComponentProps<typeof Link>;
 export default function TextLink({
     className = '',
     children,
+    href,
     ...props
 }: Props) {
     return (
@@ -16,6 +18,7 @@ export default function TextLink({
                 className,
             )}
             {...props}
+            href={applicationUrl(href)}
         >
             {children}
         </Link>

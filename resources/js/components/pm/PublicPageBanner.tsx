@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { createContext, useContext, type ReactNode } from 'react';
 
@@ -33,8 +34,8 @@ export function PublicPageBanner({ title, description, parents = [], currentLabe
     return <section className="pm-sim-banner pm-public-page-banner" aria-labelledby={titleId}>
         <div className="pm-v2-container">
             {showBreadcrumb && <nav className="pm-sim-breadcrumb" aria-label="Breadcrumb">
-                <Link href={homeHref}>Home</Link>
-                {parents.map(parent => <span className="pm-public-breadcrumb-parent" key={parent.href}><span aria-hidden="true">/</span><Link href={parent.href}>{parent.label}</Link></span>)}
+                <Link href={applicationUrl(homeHref)}>Home</Link>
+                {parents.map(parent => <span className="pm-public-breadcrumb-parent" key={parent.href}><span aria-hidden="true">/</span><Link href={applicationUrl(parent.href)}>{parent.label}</Link></span>)}
                 <span aria-hidden="true">/</span><span aria-current="page">{currentLabel ?? title}</span>
             </nav>}
             {aside ? <div className="pm-public-banner-split"><div>{heading}</div><div>{aside}</div></div> : heading}

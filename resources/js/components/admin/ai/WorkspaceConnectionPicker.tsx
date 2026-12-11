@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { retryAfterSeconds } from './diagnostic-retry';
 import { useDiagnosticTest } from './useDiagnosticTest';
@@ -43,7 +44,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
     useEffect(() => {
         const controller = new AbortController();
         setData(null); setLoading(true); setError('');
-        fetch(`${base}/connection/${operation}`, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: controller.signal })
+        fetch(applicationUrl(`${base}/connection/${operation}`), { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: controller.signal })
             .then(json).then((value: Options) => { if (!controller.signal.aborted) { setData(value); setSelection(value.selected); setProvider(value.selected === 'default' ? value.default_provider_id ?? value.providers[0]?.value ?? '' : value.credentials.find(k => k.id === value.selected)?.provider_id ?? value.providers[0]?.value ?? ''); setModel(value.model ?? ''); } })
             .catch(e => { if (!controller.signal.aborted) setError(e.message); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -73,7 +74,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
             if (document.visibilityState !== 'visible' || reading || Date.now() < refreshAfter.current) return;
             reading = true;
             try {
-                const response = await fetch(`${base}/connection/${operation}`, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: controller.signal });
+                const response = await fetch(applicationUrl(`${base}/connection/${operation}`), { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: controller.signal });
                 if (response.status === 429) refreshAfter.current = Date.now() + retryAfterSeconds(response.headers.get('Retry-After')) * 1000;
                 const next: Options = await json(response);
                 if (controller.signal.aborted) return;
@@ -93,7 +94,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         if (!data || locked || lock.current || !canSave) return;
         lock.current = true; setBusy(true); onBusy(true); setError(''); setNotice('');
         try {
-            const result = await json(await fetch(`${base}/connection/${operation}`, { method: 'PUT', credentials: 'same-origin', headers: headers(), body: JSON.stringify({ credential_id: selection === 'default' ? null : Number(selection), expected: data.selected, primary_model: model, expected_model: data.model }) }));
+            const result = await json(await fetch(applicationUrl(`${base}/connection/${operation}`), { method: 'PUT', credentials: 'same-origin', headers: headers(), body: JSON.stringify({ credential_id: selection === 'default' ? null : Number(selection), expected: data.selected, primary_model: model, expected_model: data.model }) }));
             setNotice(result.message); setData(null); setLoading(true); setRefresh(v => v + 1); onSaved(operation, model);
         } catch (e) { setError(e instanceof Error ? e.message : 'Unable to save connection.'); }
         finally { lock.current = false; setBusy(false); onBusy(false); }
@@ -102,11 +103,11 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         if (!data || !selected || !data.models.includes(model) || locked || lock.current || !begin()) return;
         lock.current = true; setBusy(true); onBusy(true); setError(''); setNotice('');
         try {
-            const response = await fetch(`${base}/credentials/${selected.id}/test`, { method: 'POST', credentials: 'same-origin', headers: headers(), body: JSON.stringify({feature: operation, model}) });
+            const response = await fetch(applicationUrl(`${base}/credentials/${selected.id}/test`), { method: 'POST', credentials: 'same-origin', headers: headers(), body: JSON.stringify({feature: operation, model}) });
             if (rateLimited(response)) return;
             const result = await json(response);
             if (result.code === 'OPERATION_VERIFIED') setNotice(operation === 'daily_challenge_review' ? 'Credential verified. The full answer-review test is separate.' : result.message); else setError(result.message ?? 'Credential test did not verify the operation.');
-            const updated: Options = await json(await fetch(`${base}/connection/${operation}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
+            const updated: Options = await json(await fetch(applicationUrl(`${base}/connection/${operation}`), { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
             if (updated.selected !== data.selected || updated.model !== data.model) { setRefresh(v => v + 1); setNotice('The saved route changed. Review the refreshed selection before saving.'); }
             else setData(updated);
             onHealthChanged?.();
@@ -129,10 +130,10 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
             {selected && (!inline || changed) && <div className="pm-ai-connection-selection"><strong>{selected.name}{selected.suffix ? ` · ••••${selected.suffix}` : ''}</strong><small className="pm-admin-hint">{selected.routing_target}{selected.shared ? ' · Explicitly shared with this operation' : ''}</small><span className={`pm-career-settings-status ${selected.eligible ? 'is-configured' : ''}`}><i aria-hidden="true"/>{selected.eligible ? 'Credential verified' : selected.health_code === 'OPERATION_VERIFIED' ? 'Refresh credential test' : selected.health_code ? selected.health_code.replaceAll('_',' ') : 'Credential not tested'}</span></div>}
             {selected && !selected.eligible && (!inline || changed) && <p className="pm-admin-hint">Test the selected key with this model before saving.</p>}
             {selection === 'default' && !data.default_name && <p className="pm-admin-hint">No default credential is configured. Select a saved API key above.</p>}
-            {!data.credentials.length && <p className="pm-admin-hint">No compatible saved credentials. <Link href={`${base}/keys?slot=${encodeURIComponent(data.slot)}`}>Add an API key in AI Workspace</Link>.</p>}
-            {['scenario_generate', 'daily_challenge_review'].includes(operation) && <p className="pm-admin-hint">Select a model, save and test. <Link href={`${base}/models`}>Manage models &amp; prices</Link>.</p>}
-            {!!data.unpriced_models?.length && <p className="pm-admin-hint">Models marked Price required need a published price in <Link href={`${base}/models`}>Models &amp; prices</Link>.</p>}
-            {!data.models.includes(model) && <p className="pm-admin-error">The model needs approved pricing and configuration in AI Workspace. <Link href={`${base}/models`}>Manage models &amp; prices</Link>.</p>}
+            {!data.credentials.length && <p className="pm-admin-hint">No compatible saved credentials. <Link href={applicationUrl(`${base}/keys?slot=${encodeURIComponent(data.slot)}`)}>Add an API key in AI Workspace</Link>.</p>}
+            {['scenario_generate', 'daily_challenge_review'].includes(operation) && <p className="pm-admin-hint">Select a model, save and test. <Link href={applicationUrl(`${base}/models`)}>Manage models &amp; prices</Link>.</p>}
+            {!!data.unpriced_models?.length && <p className="pm-admin-hint">Models marked Price required need a published price in <Link href={applicationUrl(`${base}/models`)}>Models &amp; prices</Link>.</p>}
+            {!data.models.includes(model) && <p className="pm-admin-error">The model needs approved pricing and configuration in AI Workspace. <Link href={applicationUrl(`${base}/models`)}>Manage models &amp; prices</Link>.</p>}
             <div className="pm-career-settings-dialog-actions">
                 {selected && !selected.eligible && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0 || !data.models.includes(model)} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : 'Test credential'}</button>}
                 <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={locked || !canSave} onClick={save}>{busy ? 'Working…' : 'Save connection'}</button>

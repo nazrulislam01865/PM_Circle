@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { eventDateParts, eventHref, type EventPreview } from './eventTypes';
@@ -5,14 +6,14 @@ import { eventDateParts, eventHref, type EventPreview } from './eventTypes';
 export function EventAction({ href, children, outline = false, className = '' }: {
     href: string; children: ReactNode; outline?: boolean; className?: string;
 }) {
-    if (href.startsWith('https://')) return <a href={href} target="_blank" rel="noopener noreferrer" className={`pm-guide-button${outline ? ' is-outline' : ''}${className ? ` ${className}` : ''}`}>{children}</a>;
-    return <Link href={href} className={`pm-guide-button${outline ? ' is-outline' : ''}${className ? ` ${className}` : ''}`}>{children}</Link>;
+    if (href.startsWith('https://')) return <a href={applicationUrl(href)} target="_blank" rel="noopener noreferrer" className={`pm-guide-button${outline ? ' is-outline' : ''}${className ? ` ${className}` : ''}`}>{children}</a>;
+    return <Link href={applicationUrl(href)} className={`pm-guide-button${outline ? ' is-outline' : ''}${className ? ` ${className}` : ''}`}>{children}</Link>;
 }
 
 export function EventBanner({ title, description, crumb }: { title: string; description: string; crumb: string }) {
     return <section className="pm-event-banner" aria-labelledby="pm-event-page-title"><div className="pm-event-wrap">
-        <nav className="pm-event-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">/</span>
-            {crumb === 'Community Events' ? <span aria-current="page">Community Events</span> : <><Link href="/events">Community Events</Link><span aria-hidden="true">/</span><span aria-current="page">{crumb}</span></>}
+        <nav className="pm-event-breadcrumb" aria-label="Breadcrumb"><Link href={applicationUrl("/")}>Home</Link><span aria-hidden="true">/</span>
+            {crumb === 'Community Events' ? <span aria-current="page">Community Events</span> : <><Link href={applicationUrl("/events")}>Community Events</Link><span aria-hidden="true">/</span><span aria-current="page">{crumb}</span></>}
         </nav>
         <h1 id="pm-event-page-title">{title}</h1><p>{description}</p>
     </div></section>;
@@ -29,7 +30,7 @@ export function EventListingRow({ event }: { event: EventPreview }) {
         <EventDateTile event={event}/>
         <div className="pm-event-listing-copy pm-event-row-copy">
             {event.sponsored && <div className="pm-event-sponsor-meta"><span>Sponsored event</span><strong>{event.host} · {event.openToEveryone ? 'Open to everyone' : 'For members'}</strong></div>}
-            <h3><Link href={eventHref(event.slug)}>{event.title}</Link></h3>
+            <h3><Link href={applicationUrl(eventHref(event.slug))}>{event.title}</Link></h3>
             <p className="pm-event-meta">{date.full} · {event.time} · {event.format === 'online' ? 'Online' : `In person · ${event.location}`}</p>
             <p>{event.description}</p>
         </div>

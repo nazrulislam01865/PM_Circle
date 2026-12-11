@@ -1,3 +1,4 @@
+import { canonicalPath } from '@/lib/application-url';
 import definition from './layouts.json';
 
 // Trusted, static presentation data shared with the initial Blade shell.
@@ -11,7 +12,7 @@ type Definitions = {
 };
 export const skeletons = definition as unknown as Definitions;
 const routes = skeletons.routes.map(([pattern, layout]) => [new RegExp(pattern), layout] as const);
-export const normalizedPath = (url: URL) => url.pathname.replace(/\/+$/, '') || '/';
+export const normalizedPath = (url: URL) => canonicalPath(url.pathname).replace(/\/+$/, '') || '/';
 
 export function destinationLayout(url: URL): string | undefined {
     const path = normalizedPath(url);

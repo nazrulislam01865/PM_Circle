@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { CourseEngagementActions, CourseReviewForm, courseActionError } from './CourseDetail';
@@ -26,7 +27,7 @@ export function LessonCourseEngagement({course, engagement, detailHref}: {
         lock.current = true;
         setBusy(true);
         setError('');
-        router.visit(`${demoCourseHref(course.slug)}/${action}`, {
+        router.visit(applicationUrl(`${demoCourseHref(course.slug)}/${action}`), {
             method: action === 'save' ? (saved ? 'delete' : 'post') : 'put',
             data: action === 'recommendation' ? {recommended: !recommended} : {},
             preserveScroll: true,
@@ -42,6 +43,6 @@ export function LessonCourseEngagement({course, engagement, detailHref}: {
         {error && <p className="pm-course-practice-error" role="alert">{error}</p>}
         <CourseRatingBreakdown course={course} distribution={ratingDistribution}/>
         <CourseReviewForm course={course} ownReview={ownReview} compact/>
-        <Link className="pm-lesson-link" href={`${detailHref}#course-reviews`}>View all course reviews</Link>
+        <Link className="pm-lesson-link" href={applicationUrl(`${detailHref}#course-reviews`)}>View all course reviews</Link>
     </div>;
 }

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { useLayoutEffect, useRef } from 'react';
 import { Link, usePage } from '@inertiajs/react';
@@ -35,7 +36,7 @@ export function ProfileWorkspaceHeader({ tab, memberId, canUseAssistant, onTab }
         <header className="pm-profile-top-bar pm-profile-workspace-header">
             <div className="pm-profile-top-titles"><h1>My profile</h1><p>{descriptions[tab]}</p></div>
             <div className="pm-profile-top-actions">
-                {tab === 'overview' && available(`/members/${memberId}`) && <Link href={`/members/${memberId}`} className="pm-btn pm-btn-secondary" title="Preview your public profile"><Eye size={17}/> Preview public profile</Link>}
+                {tab === 'overview' && available(`/members/${memberId}`) && <Link href={applicationUrl(`/members/${memberId}`)} className="pm-btn pm-btn-secondary" title="Preview your public profile"><Eye size={17}/> Preview public profile</Link>}
                 {(tab === 'overview' || tab === 'assistant') && <button type="button" className="pm-btn pm-btn-primary" onClick={()=>onTab('edit')}><Pencil size={17}/> Edit profile</button>}
             </div>
         </header>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { LatestBadgeCards } from '@/components/achievements/AchievementCards';
 import type { AchievementBadge } from '@/components/achievements/types';
@@ -153,7 +154,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
     const changeTab = (tab: ProfileTab) => {
         if (tab === 'imports' && !profileResumeImportsVisible) return;
         if (tab !== 'assistant') setCurrentTab(tab);
-        router.visit(ProfileController.edit.url({ query: { tab } }), {
+        router.visit(applicationUrl(ProfileController.edit.url({ query: { tab } })), {
             preserveState: false,
             preserveScroll: currentTab !== 'edit' && tab !== 'edit' && tab !== 'assistant',
             replace: true,
@@ -182,7 +183,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
         const uploadData = new FormData();
         uploadData.append(kind === 'avatar' ? 'avatar' : 'cover_photo', file);
         uploadData.append('tab', currentTab);
-        router.post(kind === 'avatar' ? ProfileController.uploadAvatar.url() : ProfileController.uploadCover.url(), uploadData, {
+        router.post(applicationUrl(kind === 'avatar' ? ProfileController.uploadAvatar.url() : ProfileController.uploadCover.url()), uploadData, {
             preserveScroll: true,
             onSuccess: () => setPhotoError(''),
             onError: (errors) => setPhotoError(Object.values(errors)[0] || 'The image could not be saved. Try again.'),
@@ -194,7 +195,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
         if (e.target.files && e.target.files[0]) {
             const uploadData = new FormData();
             uploadData.append('resume', e.target.files[0]);
-            router.post(ProfileController.uploadResume.url(), uploadData);
+            router.post(applicationUrl(ProfileController.uploadResume.url()), uploadData);
         }
     };
 
@@ -279,7 +280,7 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
                                 <div className="pm-card-body">
                                     <div className="pm-card-header-row">
                                         <h3 id="learning-head" className="pm-card-title">Learning & Contributions</h3>
-                                        <Link href="/dashboard/features/achievements?view=record" className="pm-btn-ghost inline-flex items-center gap-1">
+                                        <Link href={applicationUrl("/dashboard/features/achievements?view=record")} className="pm-btn-ghost inline-flex items-center gap-1">
                                             View learning record <ChevronRight size={14} />
                                         </Link>
                                     </div>

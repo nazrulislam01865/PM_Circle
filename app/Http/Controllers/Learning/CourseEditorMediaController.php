@@ -24,7 +24,7 @@ final class CourseEditorMediaController extends Controller
         ]);
         $path = $request->file('image')->store("learning/editor-media/{$course->id}/{$data['scope']}", 'local');
         if (! $path) return response()->json(['message' => 'Could not store the image. Please retry.'], 503);
-        return response()->json(['url' => route('learning.editor-media.show', ['course' => $course->id, 'scope' => $data['scope'], 'filename' => basename($path)], false)], 201);
+        return response()->json(['url' => \App\Support\ApplicationPath::canonical(route('learning.editor-media.show', ['course' => $course->id, 'scope' => $data['scope'], 'filename' => basename($path)], false))], 201);
     }
 
     public function uploadDraft(Request $request): JsonResponse
@@ -46,7 +46,7 @@ final class CourseEditorMediaController extends Controller
         if ($active >= 100) return response()->json(['message' => 'Too many unsaved editor images. Save your course first.'], 422);
         $path = $request->file('image')->store($directory, 'local');
         if (! $path) return response()->json(['message' => 'Could not store the image. Please retry.'], 503);
-        return response()->json(['url' => route('admin.learning-courses.editor-media.draft.show', ['scope' => $data['scope'], 'filename' => basename($path)], false)], 201);
+        return response()->json(['url' => \App\Support\ApplicationPath::canonical(route('admin.learning-courses.editor-media.draft.show', ['scope' => $data['scope'], 'filename' => basename($path)], false))], 201);
     }
 
     public function showDraft(Request $request, string $scope, string $filename): StreamedResponse

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import type { LucideIcon } from 'lucide-react';
 
 export type HomepageIconAssets = Record<string, Record<string, string>>;
@@ -14,7 +15,7 @@ export function HomeContentIcon({ fallback: Fallback, size = 24, strokeWidth, cl
     image?: string | null;
 }) {
     if (image) {
-        return <img src={image} className={`pm-home-custom-icon ${className ?? ''}`} width={36} height={36} alt="" aria-hidden="true" loading="lazy" decoding="async"/>;
+        return <img src={applicationUrl(image)} className={`pm-home-custom-icon ${className ?? ''}`} width={36} height={36} alt="" aria-hidden="true" loading="lazy" decoding="async"/>;
     }
     // Uploaded artwork belongs to each homepage item; global master-data icon overrides are not used.
 

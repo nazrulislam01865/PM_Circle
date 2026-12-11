@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useId, useState, type FormEvent } from 'react';
 import { router } from '@inertiajs/react';
 import { Globe, LockKeyhole, Users } from 'lucide-react';
@@ -104,7 +105,7 @@ export function ProfileInlineEditor({ section, profile, privacy, rows: initialRo
         if (Object.keys(payload).length === 1) { onClose(); return; }
         setSaving(true);
         setErrors({});
-        router.patch(ProfileController.update.url(), payload, {
+        router.patch(applicationUrl(ProfileController.update.url()), payload, {
             preserveScroll: true,
             onSuccess: onClose,
             onError: next => setErrors(next),

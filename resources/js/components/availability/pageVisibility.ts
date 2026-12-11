@@ -1,3 +1,4 @@
+import { canonicalPath, applicationUrl } from '@/lib/application-url';
 import { useCallback } from 'react';
 import { usePage } from '@inertiajs/react';
 
@@ -6,7 +7,7 @@ export type PageVisibilityRule = { key: string; title: string; paths: string[]; 
 export function matchesPageRule(pattern: string, url: URL): boolean {
     const [base, condition] = pattern.split('?');
     let path: string;
-    try { path = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/'; } catch { return false; }
+    try { path = canonicalPath(decodeURIComponent(url.pathname)).replace(/\/+$/, '') || '/'; } catch { return false; }
     const descendants = base.endsWith('/*');
     const prefix = descendants ? base.slice(0, -2) : base;
     if (prefix.includes('{')) {
@@ -51,7 +52,7 @@ export function discoveryLinkStyles(rules: PageVisibilityRule[], origin: string)
         const [base, condition] = pattern.split('?');
         const prefix = base.endsWith('/*');
         const path = prefix ? base.slice(0, -2) : base;
-        for (const href of [path, `${origin}${path}`]) {
+        for (const href of new Set([path, `${origin}${path}`, applicationUrl(path), `${origin}${applicationUrl(path)}`])) {
             const esc = JSON.stringify;
             if (condition) {
                 for (const slash of ['', '/']) {

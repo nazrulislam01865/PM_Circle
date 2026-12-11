@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, ExternalLink, Plus, Save, Trash2 } from 'lucide-react';
@@ -72,7 +73,7 @@ export default function SiteFooterEditor({ footer, version, routeChoices }: Prop
     function save() {
         if (!dirty || saving || uploading) return;
         setSaving(true); setErrors({});
-        router.put('/admin/footer', { footer: data, version }, {
+        router.put(applicationUrl('/admin/footer'), { footer: data, version }, {
             preserveScroll: true,
             onSuccess: () => { setDirty(false); setSaved(true); },
             onError: invalid => { setErrors(invalid); setSaved(false); },
@@ -86,7 +87,7 @@ export default function SiteFooterEditor({ footer, version, routeChoices }: Prop
     return <AdminLayout title="Footer control" subtitle="Manage the public footer and compact member footer from one place." active="/admin/footer">
         <div className="pm-admin-editor-toolbar pm-admin-panel">
             <div><span className="pm-admin-kicker">PUBLIC WEBSITE</span><strong>Footer management</strong><small>{dirty ? 'Unsaved changes' : 'Changes apply site-wide after saving'}</small></div>
-            <div className="pm-admin-editor-actions"><Link className="pm-admin-button pm-admin-button-quiet" href="/" target="_blank">View public footer <ExternalLink size={16}/></Link>{saveButton}</div>
+            <div className="pm-admin-editor-actions"><Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/")} target="_blank">View public footer <ExternalLink size={16}/></Link>{saveButton}</div>
         </div>
         {saved && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={18}/> Footer saved.</p>}
         {Object.keys(errors).length > 0 && <p className="pm-admin-notice pm-admin-notice-error" role="alert"><AlertCircle size={18}/>{errors.version ?? Object.values(errors)[0]}</p>}
@@ -94,7 +95,7 @@ export default function SiteFooterEditor({ footer, version, routeChoices }: Prop
             <section className="pm-footer-admin-section">
                 <div className="pm-admin-section-heading"><h2>Brand and description</h2><p>Configure the footer identity and description.</p></div>
                 {toggle('show_brand', 'Show brand logo and name')}
-                <p className="pm-admin-hint">Upload a separate footer logo in <Link href="/admin/branding">Site branding</Link>.</p>
+                <p className="pm-admin-hint">Upload a separate footer logo in <Link href={applicationUrl("/admin/branding")}>Site branding</Link>.</p>
                 {text('brand_tagline', 'Brand byline')}{text('brand_href', 'Logo destination', 'route')}
                 {toggle('show_about', 'Show description')}{text('description', 'Description', 'textarea')}
             </section>

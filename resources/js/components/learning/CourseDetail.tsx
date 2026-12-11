@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link, router } from '@inertiajs/react';
@@ -65,7 +66,7 @@ export function CourseEngagementActions({course,isMember,saved,saving,onSave,rec
                 <CourseShareAction slug={course.slug} title={course.title}/>
                 {!hideRating && <span className="pm-course-detail-hero-rating"><RatingStars rating={rating} showValue/></span>}
                 {isMember ? <button type="button" className="pm-home-action pm-course-recommendation" aria-pressed={recommended} aria-label={`${recommended ? 'Remove recommendation' : 'Recommend course'} · ${recommendationLabel}`} title={recommended ? 'Remove recommendation' : 'Recommend course'} disabled={recommendationBusy} onClick={onRecommend}>{recommendationContent}</button>
-                    : recommendGuestHref ? <Link className="pm-home-action pm-course-recommendation" href={recommendGuestHref} aria-label={`Sign in or finish joining to recommend · ${recommendationLabel}`} title="Sign in or finish joining to recommend">{recommendationContent}</Link>
+                    : recommendGuestHref ? <Link className="pm-home-action pm-course-recommendation" href={applicationUrl(recommendGuestHref)} aria-label={`Sign in or finish joining to recommend · ${recommendationLabel}`} title="Sign in or finish joining to recommend">{recommendationContent}</Link>
                     : <span className="pm-course-recommendation" role="img" aria-label={recommendationLabel}>{recommendationContent}</span>}
             </div>;
 }
@@ -86,7 +87,7 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, save
             <CourseEngagementActions {...{course,isMember,saved,saving,onSave,recommended,recommendCount,recommendationBusy,onRecommend,recommendGuestHref}}/>
             <p className="pm-course-detail-summary">{course.summary}</p>
             <p className="pm-course-detail-facts">{duration(course)} · {course.level} · {notesLabel(course)}</p>
-            {topics.length > 0 && <div className="pm-course-detail-topic-row"><span>Topics</span><ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={courseTopicHref(catalogRoot, topic)}>{topic}</Link></li>)}</ul></div>}
+            {topics.length > 0 && <div className="pm-course-detail-topic-row"><span>Topics</span><ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={applicationUrl(courseTopicHref(catalogRoot, topic))}>{topic}</Link></li>)}</ul></div>}
             {saveError && <p className="pm-course-practice-error" role="alert">{saveError}</p>}
             {recommendError && <p className="pm-course-practice-error" role="alert">{recommendError}</p>}
         </div>
@@ -117,11 +118,11 @@ export function CourseDetailCurriculum({ course, canRead, lessonRoot = '/learnin
                 const linked = course.lessons.flatMap((lesson, position) => lesson.sectionTitle === section.title && lesson.topicTitle === topic ? [{ lesson, position }] : []);
                 const href = (position: number) => `${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${position + 1}`;
                 const singleMatch = linked.length === 1 && linked[0].lesson.title === topic;
-                return <li key={topicIndex}>{index + 1}.{topicIndex + 1} {singleMatch ? <Link href={href(linked[0].position)}>{topic}</Link> : <>{topic}{linked.map(({lesson, position}) => <div className="pm-course-detail-meta" key={position}><Link href={href(position)}>{lesson.title}</Link></div>)}</>}</li>;
+                return <li key={topicIndex}>{index + 1}.{topicIndex + 1} {singleMatch ? <Link href={applicationUrl(href(linked[0].position))}>{topic}</Link> : <>{topic}{linked.map(({lesson, position}) => <div className="pm-course-detail-meta" key={position}><Link href={applicationUrl(href(position))}>{lesson.title}</Link></div>)}</>}</li>;
             })}</ul>
         </Disclosure>)}
         {!sections.length && <p>No curriculum has been published yet.</p>}
-        {course.lessons.length > 0 && <p className="pm-course-detail-meta">{canRead ? 'Your lessons and documents are available in the course player.' : <>The outline is open to browse. Enroll to access the lessons. <Link href={`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/1`}>View lesson outline</Link></>}</p>}
+        {course.lessons.length > 0 && <p className="pm-course-detail-meta">{canRead ? 'Your lessons and documents are available in the course player.' : <>The outline is open to browse. Enroll to access the lessons. <Link href={applicationUrl(`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/1`)}>View lesson outline</Link></>}</p>}
     </DetailSection>;
 }
 
@@ -137,7 +138,7 @@ export function CourseDetailPracticePanel({ course, practice, canRead, lessonRoo
     const start = () => {
         if (lock.current || !canRead || !ready) return;
         lock.current = true; setError(''); setStarting(true);
-        router.post(`/learning/courses/${encodeURIComponent(course.slug)}/practice/start`, { section: section || null, topic: topic || null }, {
+        router.post(applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}/practice/start`), { section: section || null, topic: topic || null }, {
             onError: errors => setError(errors.topic || errors.section || 'Could not start this practice.'),
             onHttpException: response => { setError(courseActionError(response.status)); return false; },
             onNetworkError: () => { setError('Connection failed. Check your connection and try again.'); return false; },
@@ -147,7 +148,7 @@ export function CourseDetailPracticePanel({ course, practice, canRead, lessonRoo
     const lessonScenarios = course.lessons.map((lesson,index)=>({lesson,index})).filter(({lesson})=>lesson.hasPracticeScenario);
     return <DetailSection id="practice" title="Practice & Exams" className="pm-course-practice-panel">
         {!!course.presentation?.practice_examples?.length && <><p>Explore these practice examples and suggested responses.</p>{course.presentation.practice_examples.map((example, index) => <Disclosure key={example.id??index} title={example.question}><PublicPracticeExample example={example}/></Disclosure>)}</>}
-        {!!lessonScenarios.length && <><p>{lessonScenarios.length} lesson practice {lessonScenarios.length===1?'scenario':'scenarios'} with AI feedback.</p>{canRead&&<Disclosure title="Lesson practice scenarios"><ul className="pm-course-detail-resource-notes">{lessonScenarios.map(({lesson,index})=><li key={index}><Link href={`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${index+1}#lesson-practice-scenario`}>{lesson.title}</Link></li>)}</ul></Disclosure>}</>}
+        {!!lessonScenarios.length && <><p>{lessonScenarios.length} lesson practice {lessonScenarios.length===1?'scenario':'scenarios'} with AI feedback.</p>{canRead&&<Disclosure title="Lesson practice scenarios"><ul className="pm-course-detail-resource-notes">{lessonScenarios.map(({lesson,index})=><li key={index}><Link href={applicationUrl(`${lessonRoot}/courses/${encodeURIComponent(course.slug)}/lessons/${index+1}#lesson-practice-scenario`)}>{lesson.title}</Link></li>)}</ul></Disclosure>}</>}
         {practice.enabled ? canRead ? <div className="pm-course-detail-practice-controls">
             <p>Practice published questions linked to this course curriculum. Answers are scored automatically, with explanations after submission.</p>
             <div className="pm-course-practice-summary"><span><ClipboardCheck size={18}/>{practice.questionCount} questions</span><span><Clock3 size={18}/>{practice.durationMinutes} minutes</span><span><Layers3 size={18}/>{practice.sections.length} sections</span></div>
@@ -157,7 +158,7 @@ export function CourseDetailPracticePanel({ course, practice, canRead, lessonRoo
             {error && <p role="alert" className="pm-course-practice-error">{error}</p>}
             <button type="button" className="pm-guide-button pm-course-practice-start" onClick={start} disabled={!ready || starting}>{starting ? 'Starting…' : 'Start practice exam'}</button>
         </div> : <p className="pm-course-detail-locked-note"><LockKeyhole size={16} aria-hidden="true"/> Enroll with eligible membership to start practice.</p> : !course.presentation?.practice_examples?.length && !lessonScenarios.length && <p>Practice is not published for this course yet.</p>}
-        {isPmp(course) && <Link href="/exams/pmp" className="pm-guide-button is-outline pm-course-detail-exam-link">Open PMP Exam Simulator</Link>}
+        {isPmp(course) && <Link href={applicationUrl("/exams/pmp")} className="pm-guide-button is-outline pm-course-detail-exam-link">Open PMP Exam Simulator</Link>}
     </DetailSection>;
 }
 
@@ -188,7 +189,7 @@ export function CourseReviewForm({course, ownReview, compact=false}: {course: Pi
         if (lock.current) { resolve(false); return; }
         lock.current = true; setBusy(true); setError('');
         let succeeded = false;
-        router.visit(`/learning/courses/${encodeURIComponent(course.slug)}/reviews`, {
+        router.visit(applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}/reviews`), {
             method, data, preserveScroll: true, preserveState: true,
             onSuccess: () => { succeeded = true; },
             onError: errors => setError(errors.body || errors.rating || errors.comment_id || 'Unable to update review.'),
@@ -210,16 +211,16 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
     let description: string;
     if (canRead) {
         description = 'Your enrollment is active.';
-        action = lessonHref ? <Link className="pm-guide-button" href={lessonHref}>Continue learning</Link> : null;
+        action = lessonHref ? <Link className="pm-guide-button" href={applicationUrl(lessonHref)}>Continue learning</Link> : null;
     } else if (isAdmin) {
         description = 'Preview the published course outline.';
         action = null;
     } else if (!isMember) {
         description = paid ? `Join PMwaypoint and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
-        action = <Link className="pm-guide-button" href={isAuthenticated ? '/join/step/2' : '/register'}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;
+        action = <Link className="pm-guide-button" href={applicationUrl(isAuthenticated ? '/join/step/2' : '/register')}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;
     } else if (!eligible) {
         description = `This course is included with an active ${requiredPlan} membership. There is no separate course charge.`;
-        action = <Link className="pm-guide-button" href="/membership">Explore Plus &amp; Pro</Link>;
+        action = <Link className="pm-guide-button" href={applicationUrl("/membership")}>Explore Plus &amp; Pro</Link>;
     } else {
         description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMwaypoint community members.';
         action = <button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll now'}</button>;

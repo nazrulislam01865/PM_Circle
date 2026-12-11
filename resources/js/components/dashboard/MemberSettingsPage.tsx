@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, usePage } from '@inertiajs/react';
 import { Settings, LockKeyhole, Monitor } from 'lucide-react';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
@@ -24,9 +25,9 @@ export function MemberSettingsPage({ active, children }: { active: 'security' | 
                 <h1>Account settings</h1><p>Manage your account and preferences.</p>
             </header>
             <nav className="pm-member-settings-tabs pm-workspace-tabs" aria-label="Account settings">
-                <Link href="/settings/account" className="pm-workspace-tab"><Settings aria-hidden="true"/><span>All settings</span></Link>
-                <Link href="/settings/security" className={`pm-workspace-tab${active === 'security' ? ' is-active' : ''}`} aria-current={active === 'security' ? 'page' : undefined}><LockKeyhole aria-hidden="true"/><span>Security</span></Link>
-                <Link href="/settings/appearance" className={`pm-workspace-tab${active === 'appearance' ? ' is-active' : ''}`} aria-current={active === 'appearance' ? 'page' : undefined}><Monitor aria-hidden="true"/><span>Appearance</span></Link>
+                <Link href={applicationUrl("/settings/account")} className="pm-workspace-tab"><Settings aria-hidden="true"/><span>All settings</span></Link>
+                <Link href={applicationUrl("/settings/security")} className={`pm-workspace-tab${active === 'security' ? ' is-active' : ''}`} aria-current={active === 'security' ? 'page' : undefined}><LockKeyhole aria-hidden="true"/><span>Security</span></Link>
+                <Link href={applicationUrl("/settings/appearance")} className={`pm-workspace-tab${active === 'appearance' ? ' is-active' : ''}`} aria-current={active === 'appearance' ? 'page' : undefined}><Monitor aria-hidden="true"/><span>Appearance</span></Link>
             </nav>
             <div className="pm-member-settings-panels">{children}</div>
         </div>

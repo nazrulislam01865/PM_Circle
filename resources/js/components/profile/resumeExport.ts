@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import type { ResumeDocument } from './ResumeDocumentFields';
 import type { ResumeFields } from './ResumeDraftPreview';
 
@@ -15,7 +16,7 @@ export async function exportResumeDraft(data: ResumeFields, cv: ResumeDocument, 
     }
     try {
         const { name, email, role, location, summary } = data;
-        const response = await fetch('/dashboard/resume-assistant/export', {
+        const response = await fetch(applicationUrl('/dashboard/resume-assistant/export'), {
             method: 'POST', cache: 'no-store', credentials: 'same-origin',
             headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
             body: JSON.stringify({ name, email, role, location, summary, document: cv, format }),

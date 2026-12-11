@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link, usePage } from '@inertiajs/react';
 import { Bell, ChevronRight, Trash2, MessageCircle } from 'lucide-react';
 import { useNotificationCenter, type Notification } from './NotificationCenter';
@@ -20,7 +21,7 @@ export function NotificationItem({ item, onSelect }: { item: Notification; onSel
     const { markRead } = useNotificationCenter();
     const { auth } = usePage<{ auth?: { user?: { settings?: { notification_locale?: string; notification_timezone?: string; notification_clock?: string } } } }>().props;
     const settings = auth?.user?.settings;
-    return <Link href={safeUrl(item.url)} className={`pm-notification-item${item.read_at ? '' : ' is-unread'}`}
+    return <Link href={applicationUrl(safeUrl(item.url))} className={`pm-notification-item${item.read_at ? '' : ' is-unread'}`}
         onClick={() => { void markRead(item.id); onSelect?.(); }}>
         <span className="pm-notification-icon" aria-hidden="true">{item.type === 'report_removed' ? <Trash2 size={19}/> : item.type === 'report_kept' ? <MessageCircle size={19}/> : <Bell size={17}/>}</span>
         <span className="pm-notification-copy">{item.title && <strong>{item.title}</strong>}<span>{item.message}</span><small>{notificationDate(item.created_at, settings)}</small></span>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ChevronDown, ChevronUp, ClipboardCheck, MessageCircle, RotateCcw, Sparkles } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -27,8 +28,8 @@ function SampleAiRegistrationPrompt() {
             </header>
             <p className="pm-review-ai-notice">AI chat is available with an eligible Plus or Pro membership. Create an account or sign in to continue.</p>
             <div className="pm-pmp-sample-actions">
-                <Link href="/register" className="btn small">Register now</Link>
-                <Link href="/login" className="pm-review-outline-button">Sign in</Link>
+                <Link href={applicationUrl("/register")} className="btn small">Register now</Link>
+                <Link href={applicationUrl("/login")} className="pm-review-outline-button">Sign in</Link>
             </div>
         </div>}
     </section>;

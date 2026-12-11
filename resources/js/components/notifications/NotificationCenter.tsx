@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePage } from '@inertiajs/react';
 import type Pusher from 'pusher-js';
@@ -30,13 +31,13 @@ const Context = createContext<NotificationContextValue | null>(null);
 async function getFeed(base: string, cursor?: string): Promise<Feed> {
     const feedUrl = `${base}/feed`;
     const url = cursor ? `${feedUrl}?cursor=${encodeURIComponent(cursor)}` : feedUrl;
-    const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+    const response = await fetch(applicationUrl(url), { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load notifications');
     return (await response.json()) as Feed;
 }
 async function updateRead(url: string): Promise<void> {
     const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(url, {
+    const response = await fetch(applicationUrl(url), {
         method: 'POST', credentials: 'same-origin',
         headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
     });

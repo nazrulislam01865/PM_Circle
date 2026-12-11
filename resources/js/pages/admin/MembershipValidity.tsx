@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Save, Search } from 'lucide-react';
 import { useState } from 'react';
@@ -16,7 +17,7 @@ const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat('en-
 
 function MemberTerm({ member, busy }: { member: Member; busy: boolean }) {
     const form = useForm({ months: member.months ?? 1, restart: !member.starts_at });
-    return <form onSubmit={event => { event.preventDefault(); if (!busy) form.put(`${url}/members/${member.id}`, { preserveScroll: true }); }} className="pm-admin-field-grid pm-validity-edit-form">
+    return <form onSubmit={event => { event.preventDefault(); if (!busy) form.put(applicationUrl(`${url}/members/${member.id}`), { preserveScroll: true }); }} className="pm-admin-field-grid pm-validity-edit-form">
         <div className="pm-course-admin-wide pm-validity-member-summary">
             <div><strong>{member.name}</strong><small>{member.email}</small></div>
             <span className="pm-course-admin-status">{member.plan_code.toUpperCase()} · Complimentary</span>
@@ -31,7 +32,7 @@ function MemberTerm({ member, busy }: { member: Member; busy: boolean }) {
 
 function SignupPlanEditor({ plan }: { plan: SignupPlan }) {
     const form = useForm({ name: plan.name, benefits: plan.benefits ?? [], signup_badge: plan.signup_badge ?? '', signup_visible: plan.code === 'free' || plan.signup_visible });
-    return <form className="pm-admin-field-grid" onSubmit={event => { event.preventDefault(); form.put(`${url}/signup-plans/${plan.code}`, { preserveScroll: true }); }}>
+    return <form className="pm-admin-field-grid" onSubmit={event => { event.preventDefault(); form.put(applicationUrl(`${url}/signup-plans/${plan.code}`), { preserveScroll: true }); }}>
         <label className="pm-admin-field"><span>Display name</span><input required maxLength={40} value={form.data.name} onChange={event => form.setData('name', event.target.value)}/>{form.errors.name && <small className="pm-admin-error">{form.errors.name}</small>}</label>
         <label className="pm-admin-field"><span>Card badge (optional)</span><input maxLength={40} value={form.data.signup_badge} onChange={event => form.setData('signup_badge', event.target.value)}/>{form.errors.signup_badge && <small className="pm-admin-error">{form.errors.signup_badge}</small>}</label>
         <label className="pm-admin-field pm-course-admin-wide"><span>Benefits (one per line, up to 12)</span><textarea rows={5} value={form.data.benefits.join('\n')} onChange={event => form.setData('benefits', event.target.value.split('\n'))}/>{Object.entries(form.errors).filter(([key]) => key === 'benefits' || key.startsWith('benefits.')).map(([key, error]) => <small key={key} className="pm-admin-error">{error}</small>)}</label>
@@ -61,7 +62,7 @@ export default function MembershipValidity({ prices, signupPlans, member, member
     };
     const alreadyExists = editor === 'add' && rows.some(row => row.months === form.data.months);
     const visitMember = (id?: number) => {
-        router.get(url, id ? { q: search, member_id: id } : { q: lookup.trim() }, {
+        router.get(applicationUrl(url), id ? { q: search, member_id: id } : { q: lookup.trim() }, {
             only: id ? ['member', 'memberId', 'errors'] : ['member', 'memberId', 'memberMatches', 'search', 'errors'],
             preserveScroll: true, preserveState: true, replace: true,
             onStart: () => setLooking(true), onFinish: () => setLooking(false),
@@ -80,7 +81,7 @@ export default function MembershipValidity({ prices, signupPlans, member, member
             <section className="pm-admin-panel pm-course-admin-section">
                 <div className="pm-course-admin-heading"><div><h2>Signup durations</h2><p>Manage available terms and prices for new signups. Existing membership terms are unchanged.</p></div><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={form.processing || editor !== null} onClick={() => openEditor()}><Plus size={16}/> Add duration</button></div>
                 <div className="pm-validity-toolbar"><div className="pm-admin-field"><label htmlFor="duration-plan-filter">Membership plan</label><PMDropdown id="duration-plan-filter" required value={durationPlan} placeholder="Choose plan" options={[{value:'plus', label:'Plus'}, {value:'pro', label:'Pro'}]} disabled={editor !== null || form.processing} onValueChange={value => setDurationPlan(value as PaidPlan)}/></div><small className="pm-admin-hint">{rows.length} duration{rows.length === 1 ? '' : 's'} · {rows.filter(row => row.active).length} available</small></div>
-                {editor && <form className="pm-admin-field-grid pm-validity-edit-form" onSubmit={event => { event.preventDefault(); if (!alreadyExists) form.put(`${url}/durations`, { preserveScroll: true, onSuccess: () => setEditor(null) }); }}>
+                {editor && <form className="pm-admin-field-grid pm-validity-edit-form" onSubmit={event => { event.preventDefault(); if (!alreadyExists) form.put(applicationUrl(`${url}/durations`), { preserveScroll: true, onSuccess: () => setEditor(null) }); }}>
                     <div className="pm-course-admin-wide pm-course-admin-heading"><div><h3>{editor === 'edit' ? `Edit ${durationLabel(form.data.months)}` : 'Add duration'} · {durationPlan.toUpperCase()}</h3><p>{editor === 'edit' ? 'Update the price or availability of this duration.' : 'Choose a new duration for this plan.'}</p></div></div>
                     <label className="pm-admin-field"><span>Duration (months)</span><input type="number" min={1} max={60} required readOnly={editor === 'edit'} value={form.data.months || ''} onChange={event => form.setData('months', Number(event.target.value))}/>{alreadyExists && <small className="pm-admin-error" role="alert">This duration already exists. Cancel and edit its row instead.</small>}{form.errors.months && <small className="pm-admin-error">{form.errors.months}</small>}</label>
                     <label className="pm-admin-field"><span>Total price (BDT)</span><input type="number" min="0.01" max="1000000" step="0.01" required value={priceInput} onChange={event => { setPriceInput(event.target.value); form.setData('amount_minor', Math.round(Number(event.target.value) * 100)); }}/>{form.errors.amount_minor && <small className="pm-admin-error">{form.errors.amount_minor}</small>}</label>

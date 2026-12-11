@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { router } from '@inertiajs/react';
 import { Check, ImagePlus, Pencil, Plus, RotateCcw, Upload, X } from 'lucide-react';
@@ -39,7 +40,7 @@ function ReactionRow({ icon }: { icon: IconSetting }) {
         event.preventDefault();
         if (!file || busy) return;
         setError(''); setNotice(''); setBusy(true);
-        router.post(`/admin/reaction-icons/${icon.type}`, { icon: file }, {
+        router.post(applicationUrl(`/admin/reaction-icons/${icon.type}`), { icon: file }, {
             forceFormData: true, preserveScroll: true,
             onSuccess: () => { clearFile(); setNotice('Icon saved across the community.'); },
             onError: errors => setError(errors.icon ?? 'Could not upload this image.'),
@@ -50,7 +51,7 @@ function ReactionRow({ icon }: { icon: IconSetting }) {
     function restore() {
         if (busy || !icon.url || !icon.builtin) return;
         setError(''); setNotice(''); setBusy(true);
-        router.delete(`/admin/reaction-icons/${icon.type}`, {
+        router.delete(applicationUrl(`/admin/reaction-icons/${icon.type}`), {
             preserveScroll: true,
             onSuccess: () => { clearFile(); setNotice('Original icon restored.'); },
             onError: () => setError('Could not restore the built-in icon.'),
@@ -62,7 +63,7 @@ function ReactionRow({ icon }: { icon: IconSetting }) {
         event.preventDefault();
         if (icon.builtin || busy) return;
         setError(''); setNotice(''); setBusy(true);
-        router.patch(`/admin/reaction-icons/${icon.type}`, { label: label.trim(), active }, {
+        router.patch(applicationUrl(`/admin/reaction-icons/${icon.type}`), { label: label.trim(), active }, {
             preserveScroll: true,
             onSuccess: () => { setEditing(false); setNotice('Reaction settings updated.'); },
             onError: errors => setError(errors.label ?? errors.active ?? 'Could not save reaction settings.'),
@@ -97,7 +98,7 @@ function ReactionRow({ icon }: { icon: IconSetting }) {
         </div>
         <p className="pm-reaction-manager-hint">{imageUploadGuidance.icon}</p>
         {file && <form className="pm-reaction-manager-pending" onSubmit={upload}>
-            {preview && <img src={preview} alt="New reaction image preview" width="40" height="40"/>}
+            {preview && <img src={applicationUrl(preview)} alt="New reaction image preview" width="40" height="40"/>}
             <span className="pm-reaction-manager-filename">{file.name}</span>
             <button className="pm-admin-button pm-admin-button-primary" disabled={busy} type="submit"><Upload size={15}/>{busy ? 'Saving…' : 'Save image'}</button>
             <button type="button" className="pm-admin-button" onClick={clearFile} disabled={busy} aria-label="Cancel image selection"><X size={16}/></button>
@@ -132,7 +133,7 @@ function AddReaction({ onClose }: { onClose: () => void }) {
         event.preventDefault();
         if (!file || label.trim().length < 2 || busy) return;
         setBusy(true); setError('');
-        router.post('/admin/reaction-icons', { label: label.trim(), icon: file }, {
+        router.post(applicationUrl('/admin/reaction-icons'), { label: label.trim(), icon: file }, {
             forceFormData: true, preserveScroll: true,
             onSuccess: () => { setFile(null); setLabel(''); onClose(); },
             onError: errors => setError(errors.label ?? errors.icon ?? 'Could not add this reaction.'),
@@ -157,7 +158,7 @@ function AddReaction({ onClose }: { onClose: () => void }) {
                 <button type="button" className="pm-admin-button" onClick={() => input.current?.click()} disabled={busy}>
                     <ImagePlus size={16}/>{file ? 'Change image' : 'Choose image'}
                 </button>
-                {preview && <img src={preview} alt="New reaction preview" width="40" height="40"/>}
+                {preview && <img src={applicationUrl(preview)} alt="New reaction preview" width="40" height="40"/>}
                 {file && <span className="pm-reaction-manager-filename">{file.name}</span>}
             </div>
         </div>

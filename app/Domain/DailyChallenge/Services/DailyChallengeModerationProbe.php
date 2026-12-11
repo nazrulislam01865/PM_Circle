@@ -6,7 +6,7 @@ use App\Domain\AI\Providers\NanoCourseSafety;
 use App\Domain\AI\Services\AiDirectUsage;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Support\AiFailure;
-use Illuminate\Support\Facades\Http;
+use App\Domain\AI\Support\AiHttp;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -45,7 +45,7 @@ final class DailyChallengeModerationProbe
             $id = $meter->begin($feature, $model, $price,
                 max(0.000001, (1600 * (float) $price['input'] + 512 * (float) $price['output']) / 1000000 * 1.2),
                 $credential, subjectType: 'workspace_credential_test');
-            $usage = app(NanoCourseSafety::class)->check(Http::withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(15), 'A safe educational project management scenario.', 'diagnostic input', $model);
+            $usage = app(NanoCourseSafety::class)->check(AiHttp::client()->withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout(15), 'A safe educational project management scenario.', 'diagnostic input', $model);
             $meter->settle($id, $usage['input_tokens'], $usage['output_tokens'], $usage['cached_tokens']);
             return $this->result(true, 200, 'MODERATION_AVAILABLE');
         } catch (AiFailure $failure) {

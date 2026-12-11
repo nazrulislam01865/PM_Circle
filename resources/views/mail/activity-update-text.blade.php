@@ -1,6 +1,6 @@
 PMwaypoint activity
 @foreach ($items as $item)
 {{ $item['message'] }}
-{{ $item['url'] }}
+{{ \App\Support\ApplicationPath::notificationUrl($item['url']) }}
 @endforeach
-Manage notification preferences: {{ rtrim(config('app.url'), '/') }}/settings/account
+Manage notification preferences: {{ route('account-settings.edit') }}

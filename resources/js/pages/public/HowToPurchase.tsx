@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight, ArrowUpRight, BookOpen, Sparkles } from 'lucide-react';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -51,8 +52,8 @@ function GuideAction({ href, children, outline = false, arrow = true }: { href: 
     const className = `pm-guide-button${outline ? ' is-outline' : ''}`;
     const content = <>{children}{arrow && <ArrowUpRight size={16} aria-hidden="true"/>}</>;
     return href === '/pricing' || href === '/contact'
-        ? <Link className={className} href={href}>{content}</Link>
-        : <a className={className} href={href}>{content}</a>;
+        ? <Link className={className} href={applicationUrl(href)}>{content}</Link>
+        : <a className={className} href={applicationUrl(href)}>{content}</a>;
 }
 
 function PurchaseSteps({ steps }: { steps: Step[] }) {

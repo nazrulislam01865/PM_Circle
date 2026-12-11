@@ -10,7 +10,7 @@ $icons = [
 ?>
 <main class="pm-error-screen" data-pm-error-page="<?= $e($page['status']) ?>">
     <article class="pm-error-card" aria-labelledby="pm-error-title">
-        <a class="pm-error-brand" href="/" aria-label="PMwaypoint home" data-error-brand>
+        <a class="pm-error-brand" href="<?= $e($page['homeUrl'] ?? '/') ?>" aria-label="PMwaypoint home" data-error-brand>
             <img src="<?= $e($page['branding']['logo_url']) ?>" alt="<?= $page['branding']['custom_logo'] ? $e($page['branding']['name']) : '' ?>" class="<?= $page['branding']['custom_logo'] ? 'pm-error-wordmark' : 'pm-error-symbol' ?>">
             <strong <?= $page['branding']['custom_logo'] ? 'hidden' : '' ?>><?= $e($page['branding']['name']) ?></strong>
         </a>

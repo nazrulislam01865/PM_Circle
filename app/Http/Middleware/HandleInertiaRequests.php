@@ -44,14 +44,14 @@ class HandleInertiaRequests extends Middleware
             'branding' => \Inertia\Inertia::always(fn () => \App\Support\Admin\SiteBranding::load()),
             'profileResumeImportsVisible' => (bool) config('pmwaypoint.profile_resume_imports_visible', false),
             'emailVerificationRequired' => config('pmwaypoint.email_verification_required'),
-            'pageVisibility' => \Inertia\Inertia::always(fn () => $request->is('admin', 'admin/*') ? [] : \App\Support\Admin\PageVisibility::rules()),
-            'siteNavigation' => fn () => $request->is('admin', 'admin/*') || ($request->routeIs('home') && (! $request->user() || $request->user()->is_admin)) ? null : \App\Support\Admin\SiteNavigation::links(),
-            'siteFooter' => fn () => $request->is('admin', 'admin/*') ? null : \App\Support\Exam\PmpPublicContent::load()['footer'],
-            'reactionIcons' => fn () => $request->is('admin', 'admin/*') ? [] : \App\Support\Community\ReactionIconCatalog::urls(),
-            'reactionDefinitions' => fn () => $request->is('admin', 'admin/*') ? [] : \App\Support\Community\ReactionIconCatalog::definitions(),
+            'pageVisibility' => \Inertia\Inertia::always(fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') ? [] : \App\Support\Admin\PageVisibility::rules()),
+            'siteNavigation' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') || ($request->routeIs('home') && (! $request->user() || $request->user()->is_admin)) ? null : \App\Support\Admin\SiteNavigation::links(),
+            'siteFooter' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') ? null : \App\Support\Exam\PmpPublicContent::load()['footer'],
+            'reactionIcons' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') ? [] : \App\Support\Community\ReactionIconCatalog::urls(),
+            'reactionDefinitions' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') ? [] : \App\Support\Community\ReactionIconCatalog::definitions(),
             // One cached, admin-configured offer shared by all guest and member headers.
             // Do not issue individual coupons here; the reward itself remains member-scoped.
-            'rewardPromotion' => fn () => $request->is('admin', 'admin/*') || $request->user()?->is_admin === true
+            'rewardPromotion' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') || $request->user()?->is_admin === true
                 ? null : app(\App\Domain\Billing\Services\ProfileCompletionRewardService::class)->publicPromotion(),
             'auth' => [
                 'user' => $request->user() ? [

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { PostAuthorLink } from './PostAuthorLinks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
@@ -49,7 +50,7 @@ export function PostReactionDialog({ postId, initialTotal, initialCounts, onClos
         if (filter !== 'all') query.set('type', filter);
         if (after !== null) query.set('after', String(after));
         try {
-            const response = await fetch(`/posts/${postId}/reactions/users?${query}`, {
+            const response = await fetch(applicationUrl(`/posts/${postId}/reactions/users?${query}`), {
                 credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: request.signal,
             });
             if (!response.ok) {

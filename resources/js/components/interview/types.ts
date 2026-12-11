@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 export type InterviewShell = import('@/types/dashboard').DashboardShellData;
 export type QuestionType = string;
 export type InterviewQuestion = { id: string; type: QuestionType; type_label?: string; text: string; topic?: string; difficulty?: string; bucket?: string };
@@ -16,7 +17,7 @@ export const scoreLabel = (score: number | string | null) => score === null ? 'â
 /** CSRF-protected JSON actions avoid reloading the dashboard or all Inertia props. */
 export async function interviewApi<T>(url: string, method = 'GET', payload?: unknown): Promise<T> {
     const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(url, {
+    const response = await fetch(applicationUrl(url), {
         method, credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
         ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),

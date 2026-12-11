@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { PricingComparisonContent, type PricingContent } from '@/components/billing/PricingComparisonContent';
 import type { Plan } from '@/components/billing/PlanCard';
@@ -13,7 +14,7 @@ export default function Pricing({ plans, content }: { plans: Plan[]; content: Pr
         <Head title={content.banner.metaTitle} />
         <PricingComparisonContent plans={plans} content={content} renderAction={code => <Link
             className={`pm-button ${code === 'plus' ? '' : 'pm-button-outline'} pm-button-sm`}
-            href={chooseHref}
+            href={applicationUrl(chooseHref)}
         >{auth?.user?.is_admin ? content.actions.adminLabel : code === 'free' ? (signedIn ? content.actions.freeMember : content.actions.freeGuest) : code === 'plus' ? content.actions.plusLabel : content.actions.proLabel}</Link>} />
     </PublicLayout>;
 }

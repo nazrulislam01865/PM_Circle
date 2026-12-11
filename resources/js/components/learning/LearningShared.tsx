@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { BookOpen, Brain, ChartNoAxesColumnIncreasing, ChevronRight, ClipboardList, Clock3, Compass, FileText, Medal, Pencil, Play, Settings, ShieldCheck, Sprout, Target, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -40,7 +41,7 @@ export function PathCard({ item }: { item: LearningPathCardData }) {
         <div className="pm-learn-path-meta"><FileText size={17}/>{item.moduleCount} modules · {item.practiceCount} practice activities</div>
         <div className="pm-learn-path-tags"><LearningBadge>MCQ</LearningBadge><LearningBadge>{item.slug === 'project-manager' ? 'Written responses' : 'Short answers'}</LearningBadge><LearningBadge>Scenarios</LearningBadge></div>
         <div className="pm-learn-path-bottom"><span className="pm-learn-status">{started ? <><span className="pm-learn-mini-circle active" />In progress · {item.progress}%</> : <><span className="pm-learn-mini-circle"/>Not started</>}</span>
-            <Link className={`pm-dash-btn ${started ? 'pm-dash-btn-primary':'pm-dash-btn-white'}`} href={learningPathHref(item.slug)}>{started ? 'Continue path' : 'Explore path'}</Link></div></article>;
+            <Link className={`pm-dash-btn ${started ? 'pm-dash-btn-primary':'pm-dash-btn-white'}`} href={applicationUrl(learningPathHref(item.slug))}>{started ? 'Continue path' : 'Explore path'}</Link></div></article>;
 }
 export function LearningPracticeIcon({ type, size = 20 }: { type: string; size?: number }) {
     const Icon = activityIcon[type] || Compass;

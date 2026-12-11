@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
@@ -29,7 +30,7 @@ export default function ManagePasskeys(props: Props) {
     const passkeys = props.passkeys ?? [];
 
     const handleDelete = (id: number, onError: () => void) => {
-        router.delete(destroy.url(id), {
+        router.delete(applicationUrl(destroy.url(id)), {
             preserveScroll: true,
             onError,
         });

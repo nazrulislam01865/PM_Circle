@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
 import { BrandArtwork } from '@/components/pm/Brand';
@@ -23,7 +24,7 @@ export default function AuthCardLayout({
         <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
             <div className="flex w-full max-w-md flex-col gap-6">
                 <Link
-                    href={home()}
+                    href={applicationUrl(home())}
                     className="pm-brand flex items-center gap-2 self-center font-medium"
                 >
                     <BrandArtwork/>

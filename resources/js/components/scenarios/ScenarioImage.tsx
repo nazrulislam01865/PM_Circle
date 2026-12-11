@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useRef, useState } from 'react';
 
 type ScenarioImageData = {
@@ -61,6 +62,6 @@ function ScenarioImageAsset({ source, recovery, className, loading }: {
     }, [src, source, recovery]);
 
     if (!src) return null;
-    return <img ref={imageRef} className={className} src={src} alt="" loading={loading} decoding="async"
+    return <img ref={imageRef} className={className} src={applicationUrl(src)} alt="" loading={loading} decoding="async"
         onError={() => setSrc(current => current === src ? (src === source && recovery !== source ? recovery : null) : current)} />;
 }

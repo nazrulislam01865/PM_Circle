@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { CourseCardSocial } from './CourseCardSocial';
 import { CourseSavedMarker } from './CourseSavedMarker';
@@ -15,16 +16,16 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
 
     return <article className="pm-learn-v3-course pm-learn-v3-catalog-card">
         {course.saved && <CourseSavedMarker title={course.title} onRemove={onRemove} busy={busy} />}
-        <Link href={href} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}>
+        <Link href={applicationUrl(href)} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}>
             <CourseCoverImage src={course.coverUrl}/>
         </Link>
         <div className="pm-learn-v3-course-body">
             <div className="pm-learn-v3-badges"><span className="pm-learn-v3-meta">{course.level}</span><span className={`pm-learn-v3-pill${free ? ' is-free' : ' is-paid'}`}>{free ? 'Free' : 'Paid'}</span></div>
-            <h3><Link href={href}>{course.title}</Link></h3>
+            <h3><Link href={applicationUrl(href)}>{course.title}</Link></h3>
             <p>{course.summary}</p>
             <div className="pm-learn-v3-course-metrics"><span>{course.category}{duration ? ` · ${duration}` : ''}</span>
                 <div className="pm-learn-v3-course-social">
-                    <a href={`${href.split('#')[0]}#course-reviews`} className="pm-course-card-rating-link" aria-label={`View ${course.title} ratings and reviews`} title="View course reviews">
+                    <a href={applicationUrl(`${href.split('#')[0]}#course-reviews`)} className="pm-course-card-rating-link" aria-label={`View ${course.title} ratings and reviews`} title="View course reviews">
                         {course.rating != null && !!course.reviewCount
                             ? <RatingStars rating={course.rating} showValue size={14}/>
                             : <span className="pm-course-card-unrated" title="No reviews yet"><span className="pm-course-card-metric-long">No reviews yet</span><span className="pm-course-card-metric-compact" aria-hidden="true"><Star size={14}/>–</span></span>}
@@ -33,7 +34,7 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
                     {course.slug && <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>}
                 </div>
             </div>
-            <Link href={href} className="pm-guide-button is-outline pm-learn-v3-detail-link">{buttonLabel}</Link>
+            <Link href={applicationUrl(href)} className="pm-guide-button is-outline pm-learn-v3-detail-link">{buttonLabel}</Link>
         </div>
     </article>;
 }

@@ -1,5 +1,7 @@
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl, canonicalPath } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
-import { usePage } from '@inertiajs/react';
+
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
@@ -12,6 +14,7 @@ type NavigationLink = { href: string; label: string };
 // Use path segments, not loose prefixes, so filters and detail pages keep
 // the correct navigation state without highlighting unrelated URLs.
 function navigationCurrent(pathname: string, href: string): 'page' | 'location' | undefined {
+    href = canonicalPath(href);
     if (pathname === href) return 'page';
     if (pathname.startsWith(`${href}/`)) return 'location';
     if (href === '/simulators' && (pathname === '/exam-simulator' || pathname.startsWith('/exam-simulator/'))) return 'location';
@@ -51,8 +54,8 @@ function HeaderDropdown({ label, items, pathname, active, open, onOpenChange, on
         <button ref={triggerRef} type="button" className="pm-v2-nav-trigger" aria-expanded={open} aria-controls={dropdownId} onClick={() => onOpenChange(!open)}>{label} <ChevronDown aria-hidden="true"/></button>
         <div id={dropdownId} className="pm-v2-nav-dropdown" hidden={!open}>
             {items.map(item => item.href.startsWith('/#')
-                ? <a key={item.href} href={item.href} aria-current={navigationCurrent(pathname, item.href)} onClick={onNavigate}>{item.label}</a>
-                : <Link key={item.href} href={item.href} aria-current={navigationCurrent(pathname, item.href)} onClick={onNavigate}>{item.label}</Link>)}
+                ? <a key={item.href} href={applicationUrl(item.href)} aria-current={navigationCurrent(pathname, item.href)} onClick={onNavigate}>{item.label}</a>
+                : <Link key={item.href} href={applicationUrl(item.href)} aria-current={navigationCurrent(pathname, item.href)} onClick={onNavigate}>{item.label}</Link>)}
         </div>
     </div>;
 }
@@ -144,17 +147,17 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
                         { href: '/daily-challenge', label: 'Daily Challenge' },
                         { href: '/events', label: 'Community events' },
                     ]}/>
-                    {available('/pm-trends') && <Link href="/pm-trends" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>}
-                    {eventsVisible && available('/events') && <Link href="/events" onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
-                    {!auth?.user?.is_admin && <Link href="/login" className="pm-v2-mobile-login" onClick={closeOnVisit}>Log in</Link>}
+                    {available('/pm-trends') && <Link href={applicationUrl("/pm-trends")} onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/pm-trends')}>Trends</Link>}
+                    {eventsVisible && available('/events') && <Link href={applicationUrl("/events")} onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
+                    {!auth?.user?.is_admin && <Link href={applicationUrl("/login")} className="pm-v2-mobile-login" onClick={closeOnVisit}>Log in</Link>}
                 </nav>
                 <div className="pm-v2-header-utilities">
                     <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setOpenGroup(null); setSearchOpen(value => !value); }}>
                         <Search aria-hidden="true"/> Search
                     </button>
-                    {auth?.user?.is_admin ? <Link href="/admin" className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
-                        <Link href="/login" className="pm-v2-login">Log in</Link>
-                        <Link href="/register" className="pm-v2-button pm-v2-button-primary">Join free</Link>
+                    {auth?.user?.is_admin ? <Link href={applicationUrl("/admin")} className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
+                        <Link href={applicationUrl("/login")} className="pm-v2-login">Log in</Link>
+                        <Link href={applicationUrl("/register")} className="pm-v2-button pm-v2-button-primary">Join free</Link>
                     </>}
                     <button ref={menuToggleRef} type="button" className="pm-v2-menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls={navId} onClick={() => { setSearchOpen(false); setOpenGroup(null); setMenuOpen(value => !value); }}>
                         {menuOpen ? <X aria-hidden="true"/> : <Menu aria-hidden="true"/>}

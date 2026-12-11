@@ -23,7 +23,7 @@ final class DailyChallengeController extends Controller
     public function index(Request $request, AiAdminAccess $access): RedirectResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        return redirect('/admin/ai/daily-challenge/workspace?section=setup');
+        return redirect(\App\Support\ApplicationPath::url('/admin/ai/daily-challenge/workspace?section=setup'));
     }
 
     public function update(Request $request, AiAdminAccess $access,

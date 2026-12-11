@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ContentActionMenu } from './ContentActionMenu';
 import { AlertCircle, Bookmark, ImageIcon, MessageCircle, Share2, ShieldAlert } from 'lucide-react';
@@ -60,7 +61,7 @@ export function PostCheckCard({ post, owner, onRefresh }: { post: PostCheckPrevi
 export function PrivatePostPagination({ checks, href }: { checks: PostCheckFeedData; href: string }) {
     if (!checks.before && !checks.next_before) return null;
     return <nav className="pm-pagination" aria-label="Private post pages">
-        {Boolean(checks.before) && <Link className="pm-button pm-button-outline" href={href}>Newest private posts</Link>}
-        {Boolean(checks.next_before) && <Link className="pm-button pm-button-outline" href={`${href}&private_before=${checks.next_before}`}>Older private posts</Link>}
+        {Boolean(checks.before) && <Link className="pm-button pm-button-outline" href={applicationUrl(href)}>Newest private posts</Link>}
+        {Boolean(checks.next_before) && <Link className="pm-button pm-button-outline" href={applicationUrl(`${href}&private_before=${checks.next_before}`)}>Older private posts</Link>}
     </nav>;
 }

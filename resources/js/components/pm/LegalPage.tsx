@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { LegalBody, type LegalPageData } from '@/components/pm/LegalContent';
 import { Head, Link } from '@inertiajs/react';
@@ -16,7 +17,7 @@ export function LegalPage({ legalPage, document }: { legalPage: LegalPageData; d
             <LegacyPageHeading><section className="pm-terms-banner" aria-labelledby={titleId}>
                 <div className="pm-terms-wrap">
                     <nav className="pm-terms-breadcrumb" aria-label="Breadcrumb">
-                        <Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">{content.title}</span>
+                        <Link href={applicationUrl("/")}>Home</Link><span aria-hidden="true">/</span><span aria-current="page">{content.title}</span>
                     </nav>
                     <h1 id={titleId}>{content.title}</h1>
                     <p>{content.description}</p>
@@ -27,7 +28,7 @@ export function LegalPage({ legalPage, document }: { legalPage: LegalPageData; d
                     {tocSections.length > 0 && <nav className="pm-terms-toc" aria-label={content.toc_title}>
                         <h2>{content.toc_title}</h2>
                         <ul>{tocSections.map(section => <li key={section.id}>
-                            <a href={`#${section.id}`}>{section.toc_label || section.title}</a>
+                            <a href={applicationUrl(`#${section.id}`)}>{section.toc_label || section.title}</a>
                         </li>)}</ul>
                     </nav>}
                     <article className="pm-terms-article" aria-label={content.title}>

@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { router, usePage } from '@inertiajs/react';
 import { BookOpen, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, Download, FileText, Folder, Plus, Save, Search, UploadCloud, X } from 'lucide-react';
@@ -90,13 +91,13 @@ export function LessonContentManager({ course, questions, resources, filters, dr
     const submitQuestion = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault(); if (working) return; setQuestionBusy(true); setQuestionErrors({});
         const callbacks = { ...failure, preserveScroll: true, onError: (errors: Record<string, string>) => setQuestionErrors(errors), onSuccess: () => resetQuestion(), onFinish: () => setQuestionBusy(false) };
-        if (editingId) router.put(`${base}/questions/${editingId}`, { ...questionInput, revisit_section_order:null, ...(questionInput.kind==='question'?{scenario_text:null,scenario_video_url:null}:{}) }, callbacks);
-        else router.post(`${base}/questions`, { ...questionInput, revisit_section_order:null, ...(questionInput.kind==='question'?{scenario_text:null,scenario_video_url:null}:{}) }, callbacks);
+        if (editingId) router.put(applicationUrl(`${base}/questions/${editingId}`), { ...questionInput, revisit_section_order:null, ...(questionInput.kind==='question'?{scenario_text:null,scenario_video_url:null}:{}) }, callbacks);
+        else router.post(applicationUrl(`${base}/questions`), { ...questionInput, revisit_section_order:null, ...(questionInput.kind==='question'?{scenario_text:null,scenario_video_url:null}:{}) }, callbacks);
     };
     const submitImport = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault(); if (!importFile || working) return;
         setImporting(true); setProgress(0); setImportErrors({});
-        router.post(`${base}/questions/import`, { file: importFile, publish_all: publishAll, lesson_uid: initialLesson || null }, {
+        router.post(applicationUrl(`${base}/questions/import`), { file: importFile, publish_all: publishAll, lesson_uid: initialLesson || null }, {
             ...failure, forceFormData: true, preserveScroll: true,
             onProgress: next => setProgress(next?.percentage ?? 0),
             onError: next => setImportErrors(next),
@@ -105,10 +106,10 @@ export function LessonContentManager({ course, questions, resources, filters, dr
         });
     };
     const updateQuestionStatus = (question: Question) => {
-        if (working) return; setSwitching(question.id); router.patch(`${base}/questions/${question.id}/status`, {}, { ...failure, preserveScroll: true, onError: errors=>setRequestError(Object.values(errors).join(" ")), onFinish: () => setSwitching(null) });
+        if (working) return; setSwitching(question.id); router.patch(applicationUrl(`${base}/questions/${question.id}/status`), {}, { ...failure, preserveScroll: true, onError: errors=>setRequestError(Object.values(errors).join(" ")), onFinish: () => setSwitching(null) });
     };
     const updateResourceStatus = (resource: Resource) => {
-        if (working) return; setSwitching(resource.id); router.patch(`${base}/resources/${resource.id}/status`, {}, { ...failure, preserveScroll: true, onError: errors=>setRequestError(Object.values(errors).join(" ")), onFinish: () => setSwitching(null) });
+        if (working) return; setSwitching(resource.id); router.patch(applicationUrl(`${base}/resources/${resource.id}/status`), {}, { ...failure, preserveScroll: true, onError: errors=>setRequestError(Object.values(errors).join(" ")), onFinish: () => setSwitching(null) });
     };
     const editResource = (resource: Resource) => {
         setEditingResourceId(resource.id);
@@ -123,7 +124,7 @@ export function LessonContentManager({ course, questions, resources, filters, dr
     const cancelResource = () => { setResourceFormOpen(false); setEditingResourceId(null); setResourceFile(null); setResourceErrors({}); setResourceInput({ title: '', section_title: selectedLesson?.section_title || course.outline[0]?.title || '', lesson_uid: selectedLesson?.uid ?? '', description: '', kind: (tab==='references'?'reference':dropdowns.course_resource_kind?.[0]?.value ?? '') as 'file' | 'link' | 'reference', url: '', is_published: false }); };
     const saveResource = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault(); if (working) return; if(!resourceInput.lesson_uid){setResourceErrors({lesson_uid:'Select a lesson for this resource.'});return;} setResourceBusy(true); setResourceErrors({}); setResourceProgress(null);
-        router.post(editingResourceId ? `${base}/resources/${editingResourceId}` : `${base}/resources`, {
+        router.post(applicationUrl(editingResourceId ? `${base}/resources/${editingResourceId}` : `${base}/resources`), {
             ...resourceInput, file: resourceInput.kind === 'file' ? resourceFile : undefined,
             ...(editingResourceId ? { _method: 'PUT' } : {}),
         }, {
@@ -137,7 +138,7 @@ export function LessonContentManager({ course, questions, resources, filters, dr
     const navigateTo = (data: Record<string,string>) => {
         if (working) return;
         setLoading(true);
-        router.get(`${base}/edit`, {...data,...(resourceHub?{editor_section:'course-resources'}:{})}, {...failure, preserveState:true, preserveScroll:true, only:['lessonContent'], onError:errors=>setRequestError(Object.values(errors).join(' ')), onFinish:()=>setLoading(false)});
+        router.get(applicationUrl(`${base}/edit`), {...data,...(resourceHub?{editor_section:'course-resources'}:{})}, {...failure, preserveState:true, preserveScroll:true, only:['lessonContent'], onError:errors=>setRequestError(Object.values(errors).join(' ')), onFinish:()=>setLoading(false)});
     };
     const applyFilters = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); navigateTo({tab:'questions', search, section:selectedLesson ? '' : filterSection, type:filterType, ...(initialLesson ? {lesson:initialLesson} : {})}); };
     const navigate = (next: 'questions' | 'resources' | 'references', lesson = initialLesson) => navigateTo({tab:next, ...(lesson ? {lesson} : {})});
@@ -156,7 +157,7 @@ export function LessonContentManager({ course, questions, resources, filters, dr
             <section className="pm-course-attachment-import">
                 <button type="button" className="pm-admin-repeat-toggle pm-course-import-toggle" aria-expanded={importOpen} aria-controls="lesson-question-import" disabled={working} onClick={()=>setImportOpen(previous=>!previous)}>{importOpen ? <ChevronDown size={18}/> : <ChevronRight size={18}/>}<UploadCloud size={18}/><strong>Import questions</strong><span className="pm-admin-meta">Excel or CSV</span></button>
                 <div id="lesson-question-import" hidden={!importOpen} className="pm-course-import-body">
-                <div className="pm-course-admin-heading"><div><p>{selectedLesson ? `All imported questions will be assigned to ${selectedLesson.title}. Section and topic may be blank or match this lesson.` : 'Choose a lesson below to import lesson-specific questions, or import shared course practice questions.'}</p></div><div className="pm-course-admin-row-actions"><a href="/admin/learning/courses/questions/template" className="pm-admin-button"><Download size={16}/> Excel template</a><a href="/admin/learning/courses/questions/lesson-template" className="pm-admin-button"><Download size={16}/> Scenario CSV template</a></div></div>
+                <div className="pm-course-admin-heading"><div><p>{selectedLesson ? `All imported questions will be assigned to ${selectedLesson.title}. Section and topic may be blank or match this lesson.` : 'Choose a lesson below to import lesson-specific questions, or import shared course practice questions.'}</p></div><div className="pm-course-admin-row-actions"><a href={applicationUrl("/admin/learning/courses/questions/template")} className="pm-admin-button"><Download size={16}/> Excel template</a><a href={applicationUrl("/admin/learning/courses/questions/lesson-template")} className="pm-admin-button"><Download size={16}/> Scenario CSV template</a></div></div>
                 {!selectedLesson && <AdminChoice id="question-filter-lesson" label="Question assignment / import target" value={initialLesson || 'all'} options={[{value:'all',label:'All course questions / shared topic import'}, ...course.lessons.filter(lesson => lesson.uid && lesson.section_title && lesson.topic_title).map(lesson => ({value:lesson.uid!,label:lesson.title}))]} disabled={working} onChange={value => navigateTo({tab:'questions', ...(value === 'all' ? {} : {lesson:value})})}/>}
                 <form className="pm-course-content-import" onSubmit={submitImport}>
                     <CourseFileUpload label="Question file" file={importFile} accept=".xlsx,.csv" formats="Excel (.xlsx) or CSV" maxMb={5} chooseLabel="Choose question file" disabled={working} error={importErrors.file} onChange={file=>{setImportFile(file);setImportErrors({});}}/>

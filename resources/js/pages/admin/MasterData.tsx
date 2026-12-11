@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Database, Link2, Plus, Save, Trash2 } from 'lucide-react';
@@ -25,7 +26,7 @@ function OptionEditor({ option, navigation, imageRatios, sharedQuestionTypes }: 
         event.preventDefault();
         if (!changed || busy) return;
         setError(''); setSaved(false); setBusy(true);
-        router.patch(`${base}/${option.id}`, { label: label.trim(), sort_order: Number(order), is_active: active, ...(navigation ? { value: destination.trim() } : {}) }, {
+        router.patch(applicationUrl(`${base}/${option.id}`), { label: label.trim(), sort_order: Number(order), is_active: active, ...(navigation ? { value: destination.trim() } : {}) }, {
             preserveScroll: true,
             onSuccess: () => setSaved(true),
             onError: errors => setError(Object.values(errors).join(' ') || 'Unable to update this value.'),
@@ -35,7 +36,7 @@ function OptionEditor({ option, navigation, imageRatios, sharedQuestionTypes }: 
     function remove() {
         if (!sharedQuestionTypes || busy) return;
         setBusy(true); setError(''); setSaved(false);
-        router.delete(`${base}/${option.id}`, { preserveScroll: true,
+        router.delete(applicationUrl(`${base}/${option.id}`), { preserveScroll: true,
             onError: errors => setError(Object.values(errors).join(' ') || 'Unable to remove this question type.'),
             onFinish: () => { setBusy(false); setConfirmDelete(false); },
         });
@@ -71,7 +72,7 @@ export default function MasterData({ categories, options, selectedCategory, navi
         event.preventDefault();
         if (!category || busy) return;
         setBusy(true); setError(''); setNotice('');
-        router.post(base, { category: selectedCategory, value: value.trim(), label: label.trim() }, {
+        router.post(applicationUrl(base), { category: selectedCategory, value: value.trim(), label: label.trim() }, {
             preserveScroll: true,
             onSuccess: () => { setValue(''); setLabel(''); setNotice('New value added.'); },
             onError: errors => setError(Object.values(errors).join(' ') || 'Unable to add this value.'),

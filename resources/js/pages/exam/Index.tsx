@@ -1,4 +1,6 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { applicationUrl } from '@/lib/application-url';
+import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ExamPage } from '@/components/exam/ExamShared';
 import { useExamStart } from '@/components/exam/useExamStart';
@@ -61,7 +63,7 @@ export default function Index({ shell, availableQuestions, activeQuestionCount, 
         setUsageLoading(true);
         setUsageError('');
         try {
-            const response = await fetch('/exams/pmp/ai-usage', {
+            const response = await fetch(applicationUrl('/exams/pmp/ai-usage'), {
                 credentials: 'same-origin', cache: 'no-store',
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
@@ -104,7 +106,7 @@ export default function Index({ shell, availableQuestions, activeQuestionCount, 
         setStartDialogError('');
         clearStartError();
         try {
-            const response = await fetch('/exams/pmp/start-options', {
+            const response = await fetch(applicationUrl('/exams/pmp/start-options'), {
                 credentials: 'same-origin', cache: 'no-store', signal: request.signal,
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });

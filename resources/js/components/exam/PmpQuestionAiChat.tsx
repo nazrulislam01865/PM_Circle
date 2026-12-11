@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { AiChatMessage, AiChatTranscript } from '@/components/ai/AiChatTranscript';
 import { requestKey } from '@/lib/request-key';
 import { usePage } from '@inertiajs/react';
@@ -51,7 +52,7 @@ function describeError(code: string, fallback = 'AI chat is temporarily unavaila
 
 async function requestJson<T>(path: string, options?: RequestInit): Promise<T> {
     const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-    const response = await fetch(path, {
+    const response = await fetch(applicationUrl(path), {
         credentials: 'same-origin', cache: 'no-store',
         ...options,
         headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest',

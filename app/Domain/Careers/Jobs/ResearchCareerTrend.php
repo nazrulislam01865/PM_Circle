@@ -36,18 +36,7 @@ final class ResearchCareerTrend implements ShouldQueue
             $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($input['settings']);
             $sources = $research->discover($settings, $input['brief'], $row->id, (int) $row->generation_attempts > 0 || $row->trend_research_error === 'TREND_RESEARCH_ENRICHING');
             if (count($sources) < (int)$settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES',422);
-            // A second complementary search can improve thin evidence before the first generation.
-            // Diversity is a preference, not an extra mandatory source quota.
-            if (($settings['research_retry'] ?? false) && (int)$row->trend_research_attempts === 0
-                && (int)$settings['research_attempts'] > 1 && count($sources) < (int)$settings['max_sources']
-                && DB::table('trend_sources')->whereIn('id',$sources)->distinct()->count('publisher') < 2) {
-                $due = now()->addSeconds(2);
-                $updated = DB::table('ai_editorial_drafts')->where('id',$row->id)->where('status','researching')->whereNull('request_id')->update([
-                    'status'=>'research_queued','trend_research_error'=>'TREND_RESEARCH_ENRICHING','trend_research_due_at'=>$due,'updated_at'=>now(),
-                ]);
-                if ($updated) self::dispatch($this->draftId)->onQueue(config('pm-ai.editorial_queue'))->delay($due);
-                return;
-            }
+            // Sufficient eligible evidence proceeds to writing; do not buy an optional extra search.
             // Source IDs and admission are committed atomically. No request exists before this point.
             DB::transaction(function () use ($row,$sources,$input,$settings,$editorial) {
                 $current = DB::table('ai_editorial_drafts')->where('id',$row->id)->lockForUpdate()->first();
@@ -67,7 +56,7 @@ final class ResearchCareerTrend implements ShouldQueue
     {
         $currentPolicy = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
         $retry = ($settings['research_retry'] ?? false) && ($currentPolicy['research_retry'] ?? false) && $attempt < min(3,(int)($settings['research_attempts'] ?? 1),(int)$currentPolicy['research_attempts'])
-            && in_array($code,['INSUFFICIENT_SOURCES','TREND_SEARCH_UNAVAILABLE','TREND_SEARCH_RATE_LIMITED','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_SCHEMA_UNSUPPORTED'],true);
+            && in_array($code,['INSUFFICIENT_SOURCES','TREND_SEARCH_UNAVAILABLE','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_SCHEMA_UNSUPPORTED'],true);
         $due = now()->addSeconds($code === 'TREND_SEARCH_RATE_LIMITED' ? 60 : 10 * $attempt);
         $updated = DB::table('ai_editorial_drafts')->where('id',$this->draftId)->where('status','researching')->whereNull('request_id')->update([
             ...($diagnostics ? ['trend_research_diagnostics'=>json_encode($diagnostics, JSON_THROW_ON_ERROR)] : []),

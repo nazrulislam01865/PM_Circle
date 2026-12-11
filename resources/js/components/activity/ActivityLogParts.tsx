@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import {
     Bookmark, BookOpen, ChevronDown, ClipboardCheck,
@@ -64,7 +65,7 @@ export function ActivityRow({ entry, readOnly = false }: { entry: ActivityEntry;
     return <div className="pm-activity-row">
         <div className={`pm-activity-icon is-${tone}`} aria-hidden="true">{entry.type === 'reaction' ? <ReactionGlyph type="like" size={20}/> : <Icon strokeWidth={2} />}</div>
         <div className="pm-activity-row-copy">
-            {entry.href && !readOnly ? <Link href={entry.href} data-page-reference="true" className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</Link> : <span className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</span>}
+            {entry.href && !readOnly ? <Link href={applicationUrl(entry.href)} data-page-reference="true" className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</Link> : <span className="pm-activity-title">{isFocused ? 'Finished PMP practice quiz' : title}</span>}
             <p title={entry.detail}>{entry.detail}</p>
         </div>
         {entry.score !== null && entry.target && <span className={`pm-activity-score is-${entry.target}`}>

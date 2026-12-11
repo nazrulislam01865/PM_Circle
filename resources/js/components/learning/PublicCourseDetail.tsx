@@ -1,3 +1,4 @@
+import { applicationUrl } from '@/lib/application-url';
 import { LessonFormattedText } from './LessonFormattedText';
 import { CourseCoverImage } from './CourseCoverImage';
 import { Link } from '@inertiajs/react';
@@ -31,8 +32,8 @@ function CoursePublicEnrollment({ course, isMember, isAuthenticated, eligible, e
     const canRead = isMember && enrolled && eligible;
     const paid = course.accessTier !== 'free';
     if (canRead) return <><a className="pm-guide-button" href="#course-curriculum">View curriculum</a><p>Your enrollment is active. Continue learning below.</p></>;
-    if (!isMember) return <><Link className="pm-guide-button" href={isAuthenticated ? '/join/step/2' : '/register'}>Join to start learning</Link><p>Course outline is public. Sign up to continue.</p></>;
-    if (!eligible) return <><Link className="pm-guide-button" href="/membership">{course.accessTier === 'pro' ? 'Explore Pro' : 'Explore Plus & Pro'}</Link><p>{course.accessTier === 'pro' ? 'This course requires Pro membership.' : 'This course is included with Plus or Pro membership.'}</p></>;
+    if (!isMember) return <><Link className="pm-guide-button" href={applicationUrl(isAuthenticated ? '/join/step/2' : '/register')}>Join to start learning</Link><p>Course outline is public. Sign up to continue.</p></>;
+    if (!eligible) return <><Link className="pm-guide-button" href={applicationUrl("/membership")}>{course.accessTier === 'pro' ? 'Explore Pro' : 'Explore Plus & Pro'}</Link><p>{course.accessTier === 'pro' ? 'This course requires Pro membership.' : 'This course is included with Plus or Pro membership.'}</p></>;
     return <><button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll to start learning'}</button><p>{paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMwaypoint community members.'}</p></>;
 }
 
@@ -46,7 +47,7 @@ export function PublicCourseDetail(props: Props) {
 
     return <div className="pm-course-public" id="course-details">
         <div className="pm-course-public-wrap">
-            <nav className="pm-course-public-crumb" aria-label="Breadcrumb"><Link href="/learning">Learn &amp; Practice</Link><span aria-hidden="true">/</span><span aria-current="page">Course details</span></nav>
+            <nav className="pm-course-public-crumb" aria-label="Breadcrumb"><Link href={applicationUrl("/learning")}>Learn &amp; Practice</Link><span aria-hidden="true">/</span><span aria-current="page">Course details</span></nav>
             <div className="pm-course-public-layout">
                 <div className="pm-course-public-main">
                     <header className="pm-course-public-heading">

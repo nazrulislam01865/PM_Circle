@@ -34,7 +34,7 @@ final class NanoCourseSafety
         if (! $response->successful()) {
             $status = $response->status();
             if ($status >= 500 || $status === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-            $code = $response->json('error.code');
+            $code = $response->json('error.code') ?? $response->json('error.type');
             throw new AiFailure(ProviderHttpFailure::code($status, is_string($code) ? $code : null), 503, retrySafe: in_array($status, [401, 402, 403, 404, 429], true));
         }
         $data = $response->json();

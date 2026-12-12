@@ -22,7 +22,7 @@ final class ResumeAssistantController extends Controller
     public function __invoke(Request $request, CurrentMemberPlan $plans, ResumeAssistantProfile $profiles)
     {
         $plan = $plans->code($request->user());
-        $allowedModels = MemberFeatureAccess::allows($plan, 'plus') && config('pm-ai.enabled') ? app(AiRuntimeSettings::class)->allowedModels() : [];
+        $allowedModels = MemberFeatureAccess::resumeAi($plan) && config('pm-ai.enabled') ? app(AiRuntimeSettings::class)->allowedModels() : [];
         $features = $allowedModels === [] ? [] : DB::table('ai_features as f')->leftJoin('ai_prompt_versions as p', function ($join) {
             $join->on('p.feature_code', '=', 'f.code')->on('p.version', '=', 'f.prompt_version');
         })->whereIn('f.code', ['resume_analyze', 'resume_rewrite'])->where('f.enabled', true)
@@ -37,12 +37,12 @@ final class ResumeAssistantController extends Controller
         if ($encrypted = $request->session()->get('resume_assistant.'.$request->user()->id)) {
             try { $draft = json_decode(Crypt::decryptString($encrypted), true, flags: JSON_THROW_ON_ERROR); } catch (\Throwable) { $request->session()->forget('resume_assistant.'.$request->user()->id); }
         }
-        return Inertia::render('account/ResumeAssistant', ['profile' => $snapshot, 'draft' => $draft, 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::allows($plan, 'plus') && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::allows($plan, 'plus') && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
+        return Inertia::render('account/ResumeAssistant', ['profile' => $snapshot, 'draft' => $draft, 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
     }
     public function extract(Request $request, \App\Services\Resume\ResumeTextExtractor $reader, \App\Services\Resume\ResumeTemplateParser $parser): \Illuminate\Http\JsonResponse
     {
         if ($request->boolean('use_ai')) {
-            abort_unless(MemberFeatureAccess::allows(app(CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+            abort_unless(MemberFeatureAccess::resumeAi(app(CurrentMemberPlan::class)->code($request->user())), 403);
         }
         $request->validate(['resume' => ['required', 'file', 'mimes:pdf,docx', 'max:5120'], 'use_ai' => ['sometimes', 'boolean'], 'ai_consent' => ['required_if:use_ai,1', 'sometimes', 'accepted']]);
         if ($request->boolean('use_ai') && ! $request->boolean('ai_consent')) {
@@ -108,6 +108,7 @@ final class ResumeAssistantController extends Controller
             'FEATURE_DAILY_LIMIT_REACHED' => 'Your daily AI limit has been reached. Import without AI or try again later.',
             'NOT_ENTITLED' => 'AI extraction is not included in your current plan. You can import without AI.',
             'PAYMENT_REVIEW_REQUIRED' => 'Your AI credit account needs attention. You can import without AI.',
+            'AI_CONCURRENT_LIMIT' => 'Another AI request is pending. Wait for it to finish, or import without AI.',
             'EXTRACTION_ALREADY_RUNNING', 'RATE_LIMITED' => 'Another résumé import is already running. Try again after it finishes, or import without AI.',
             'PROVIDER_RATE_LIMITED' => 'The AI provider is receiving too many requests. Try again shortly, or import without AI.',
             'EXTRACTION_QUEUE_TIMEOUT', 'EXTRACTION_QUEUE_FAILED', 'EXTRACTION_QUEUE_UNAVAILABLE' => 'AI import could not finish. Please retry or import without AI.',

@@ -23,24 +23,26 @@ final class PmpExamController extends Controller
 {
     private const QUESTION_BATCH_SIZE = 20;
 
-    public function entry(Request $request, CurrentMemberPlan $plans): RedirectResponse
+    public function entry(): RedirectResponse
     {
-        // Resolve access only on navigation, not on every shared header render.
-        return \App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plans->code($request->user()))
-            ? to_route('exams.pmp.index')
-            : to_route('exams.pmp.public');
+        return to_route('exams.pmp.index');
     }
 
     public function index(Request $request, CurrentMemberPlan $plans, LearningOverview $overview, PmpExamSettings $examSettings, MemberAiUsage $usage): Response|RedirectResponse
     {
         $plan = $plans->details($request->user());
-        if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plan['code'])) return to_route('exams.pmp.public');
+        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plan['code']), 403, 'Exam practice is not included in your membership.');
         $userId = (int) $request->user()->id;
         $rules = $examSettings->get();
-        $questions = DB::table('pmp_exam_questions')->where('is_active', true)->when($plan['code'] === 'plus', fn ($q) => $q->whereIn('difficulty', ['Easy', 'Moderate']))->count();
+        $questions = DB::table('pmp_exam_questions')->where('is_active', true)->when(! in_array(2, array_merge(\App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan['code'], 'exam_practice'), \App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan['code'], 'exam_mock')), true), fn ($q) => $q->whereIn('difficulty', ['Easy', 'Moderate']))->count();
+
+        $analytics = \App\Domain\Billing\Queries\MemberFeatureAccess::examAnalytics($plan['code']);
+        $historyAllowed = array_intersect([1, 2], $analytics) !== [];
+        $detailsAllowed = in_array(2, $analytics, true);
 
         // Capped history: exactly two batch queries for attempt/response summaries.
         $recentPage = DB::table('pmp_exam_attempts')->where('user_id', $userId)
+            ->when(! $historyAllowed, fn ($query) => $query->where('status', 'in_progress'))
             ->orderByDesc('id')->limit(41)
             ->get(['id', 'status', 'mode', 'question_ids', 'total_questions', 'correct_count',
                 'started_at', 'expires_at', 'finished_at']);
@@ -70,7 +72,7 @@ final class PmpExamController extends Controller
         $latestMockScore = $latestMock && $latestMock->correct_count !== null && $latestMock->total_questions > 0
             ? (int) round(100 * $latestMock->correct_count / $latestMock->total_questions) : null;
 
-        $completed = $recent->where('status', 'completed')->take(40);
+        $completed = $detailsAllowed ? $recent->where('status', 'completed')->take(40) : collect();
         $completedIds = $completed->pluck('id')->all();
         $questionIds = $completed->flatMap(fn ($attempt) => json_decode($attempt->question_ids, true, 512, JSON_THROW_ON_ERROR))
             ->unique()->values()->all();
@@ -109,7 +111,7 @@ final class PmpExamController extends Controller
             'activeQuestionCount' => $questions,
             'examSettings' => $rules,
             'planCode' => $plan['code'],
-            'planDetails' => $plan,
+            'planDetails' => [...$plan, 'refillEligible' => \App\Domain\Billing\Queries\ModuleAccess::refill($plan)],
             'targetExamDate' => DB::table('profiles')->where('user_id', $userId)->value('pmp_target_exam_date'),
             'aiUsage' => $usage->summary($request->user()),
             'attemptTotals' => [
@@ -118,7 +120,7 @@ final class PmpExamController extends Controller
                 'practiceCompleted' => (int) ($examTotals->practice_completed ?? 0),
                 'latestScore' => $latestMockScore,
             ],
-            'historyNextCursor' => $recentPage->count() > 40 ? (int) $recent->last()->id : null,
+            'historyNextCursor' => $historyAllowed && $recentPage->count() > 40 ? (int) $recent->last()->id : null,
             'attempts' => $recent->map(function ($attempt) use ($counts) {
                 $summary = $counts->get($attempt->id);
                 return [
@@ -132,13 +134,15 @@ final class PmpExamController extends Controller
                 ];
             })->all(),
             'topicAccuracy' => $topics,
+            'analyticsAccess' => ['history' => $historyAllowed, 'details' => $detailsAllowed],
         ]);
     }
 
     /** Cursor-paged private history; additional queries only when older records are requested. */
     public function history(Request $request, CurrentMemberPlan $plans): JsonResponse
     {
-        $this->authorizeMember($request, $plans);
+        $plan = $this->authorizeMember($request, $plans);
+        abort_unless(array_intersect([1, 2], \App\Domain\Billing\Queries\MemberFeatureAccess::examAnalytics($plan)) !== [], 403, 'Exam history is not included in your membership.');
         $input = $request->validate(['before' => ['required', 'integer', 'min:1']]);
         $records = DB::table('pmp_exam_attempts')
             ->where('user_id', $request->user()->id)
@@ -195,7 +199,7 @@ final class PmpExamController extends Controller
         $rules = $examSettings->get();
         abort_unless($rules['enabled'], 409, 'New PMP attempts are temporarily disabled.');
 
-        $active = DB::table('pmp_exam_questions')->where('is_active', true)->when($plan === 'plus', fn ($q) => $q->whereIn('difficulty', ['Easy', 'Moderate']))->count();
+        $active = DB::table('pmp_exam_questions')->where('is_active', true)->when(! in_array(2, array_merge(\App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan, 'exam_practice'), \App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan, 'exam_mock')), true), fn ($q) => $q->whereIn('difficulty', ['Easy', 'Moderate']))->count();
         $used = $active > 0 ? count($pool->usedActiveIds((int) $request->user()->id, $plan)) : 0;
 
         return response()->json([
@@ -219,14 +223,16 @@ final class PmpExamController extends Controller
             'selection' => ['sometimes', Rule::in(['new', 'mixed', 'random'])],
         ]);
         $focused = ($data['mode'] ?? 'full') === 'focused';
+        $options = \App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan, $focused ? 'exam_practice' : 'exam_mock');
+        abort_unless(array_intersect([1,2], $options) !== [], 403, 'This exam format is not included in your membership.');
         $domain = $focused ? $data['domain'] : null;
         $selection = $focused ? 'random' : ($data['selection'] ?? 'random');
         $userId = $request->user()->id;
-        $id = DB::transaction(function () use ($userId, $focused, $domain, $rules, $selection, $pool, $plan) {
+        $id = DB::transaction(function () use ($userId, $focused, $domain, $rules, $selection, $pool, $plan, $options) {
             // A new mock snapshots both question IDs and current rules. Completed attempts
             // never change when an administrator adjusts the live question bank or timer.
             DB::table('users')->where('id', $userId)->lockForUpdate()->first(['id']);
-            $query = DB::table('pmp_exam_questions')->where('is_active', true)->when($plan === 'plus', fn ($q) => $q->whereIn('difficulty', ['Easy', 'Moderate']));
+            $query = DB::table('pmp_exam_questions')->where('is_active', true)->when(! in_array(2, $options, true), fn ($q) => $q->whereIn('difficulty', ['Easy', 'Moderate']));
             if ($focused) {
                 $query->where('domain', $domain);
             }
@@ -304,7 +310,7 @@ final class PmpExamController extends Controller
     /** Fetch only the requested block from the immutable attempt order. */
     public function questionBatch(Request $request, int $attempt, CurrentMemberPlan $plans): JsonResponse
     {
-        $this->authorizeMember($request, $plans);
+        $plan = $this->authorizeMember($request, $plans);
         $record = $this->ownedAttempt($attempt, $request->user()->id);
         $data = $request->validate([
             'start' => ['required', 'integer', 'min:0'],
@@ -312,6 +318,7 @@ final class PmpExamController extends Controller
         ]);
         $review = $data['mode'] === 'review';
         if ($review) {
+            abort_unless(\App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'exam_review'), 403, 'Answer review is not included in your membership.');
             abort_unless($record->status === 'completed', 403, 'Finish your exam before reviewing answers.');
         } else {
             abort_unless($record->status === 'in_progress' && Carbon::parse($record->expires_at)->isFuture(), 409, 'This attempt has ended.');
@@ -371,7 +378,7 @@ final class PmpExamController extends Controller
 
     public function result(Request $request, int $attempt, CurrentMemberPlan $plans, LearningOverview $overview): Response|RedirectResponse
     {
-        $this->authorizeMember($request, $plans);
+        $plan = $this->authorizeMember($request, $plans);
         $record = $this->ownedAttempt($attempt, $request->user()->id);
         if ($record->status === 'in_progress') {
             if (Carbon::parse($record->expires_at)->isFuture()) {
@@ -385,7 +392,7 @@ final class PmpExamController extends Controller
             'attempt' => ['id' => $record->id, 'total' => $record->total_questions,
                 'correct' => $record->correct_count, 'answered' => DB::table('pmp_exam_attempt_answers')->where('attempt_id', $attempt)->whereNotNull('choice')->count(),
                 'finishedAt' => $record->finished_at],
-            'domains' => $this->domainScores($record),
+            'domains' => in_array(2, \App\Domain\Billing\Queries\MemberFeatureAccess::examAnalytics($plan), true) ? $this->domainScores($record) : [],
             'readinessThresholds' => $this->thresholds($record),
         ]);
     }
@@ -409,7 +416,8 @@ final class PmpExamController extends Controller
     public function aiHelp(Request $request, int $attempt, int $question,
         CurrentMemberPlan $plans, PmpQuestionHelpService $ai): JsonResponse
     {
-        $this->authorizeMember($request, $plans);
+        $plan = $this->authorizeMember($request, $plans);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'exam_review'), 403);
         $record = $this->ownedAttempt($attempt, $request->user()->id);
         abort_unless($record->status === 'completed', 403, 'Finish your exam before requesting AI help.');
         abort_unless(in_array($question, $this->questionIds($record), true), 404);
@@ -462,7 +470,7 @@ final class PmpExamController extends Controller
     {
         $code = $plans->code($request->user());
         abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($code), 403,
-            'PMP simulator access requires an active Plus or Pro membership.');
+            'PMP simulator access is not included in your membership.');
         return $code;
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Billing\Actions\SetTemporaryMembership;
+use App\Domain\Billing\Queries\MembershipCatalog;
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
 use App\Models\User;
@@ -18,7 +19,7 @@ use Inertia\Response;
 
 final class MembershipValidityController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, MembershipCatalog $catalog): Response
     {
         $data = $request->validate([
             'member_id' => ['nullable', 'integer', 'min:1'],
@@ -29,20 +30,13 @@ final class MembershipValidityController extends Controller
 
         return Inertia::render('admin/MembershipValidity', [
             // Lazy evaluation keeps member-only partial visits from reloading the catalog.
-            'prices' => fn () => DB::table('plan_prices as price')->join('plans as plan', 'plan.id', '=', 'price.plan_id')
-                ->whereIn('plan.code', ['plus', 'pro'])
-                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('plan_prices as newer')
-                    ->whereColumn('newer.plan_id', 'price.plan_id')->whereColumn('newer.months', 'price.months')
-                    ->whereColumn('newer.version', '>', 'price.version'))
-                ->orderBy('plan.code')->orderBy('price.months')
-                ->get(['plan.code', 'price.months', 'price.amount_minor', 'price.currency', 'price.active']),
+            'prices' => fn () => $catalog->durations(),
             'member' => fn () => $memberId ? $this->complimentaryMembers()->where('member.id', $memberId)
                 ->first(['member.id', 'member.name', 'member.email', 'grant.plan_code', 'grant.months', 'grant.starts_at', 'grant.ends_at']) : null,
             'memberId' => $memberId,
             'memberMatches' => fn () => $this->searchMembers($search),
             'search' => $search,
-            'signupPlans' => fn () => Plan::query()->whereIn('code', ['free', 'plus', 'pro'])->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 ELSE 2 END")
-                ->get(['code', 'name', 'benefits', 'active', 'signup_visible', 'signup_badge']),
+            'signupPlans' => fn () => $catalog->plans(),
             'complimentaryEnabled' => SetTemporaryMembership::enabled(),
         ]);
     }
@@ -130,11 +124,36 @@ final class MembershipValidityController extends Controller
         $data = $request->validate([
             'months' => ['required', 'integer', 'min:1', 'max:60'],
             'restart' => ['required', 'boolean'],
+            'extend' => ['sometimes', 'boolean'],
+            'expected_end' => ['sometimes', 'nullable', 'date'],
         ]);
         $term = DB::transaction(function () use ($member, $data): array {
             User::query()->whereKey($member)->where('is_admin', false)->lockForUpdate()->firstOrFail();
             $grant = DB::table('temporary_memberships')->where('user_id', $member)->whereIn('plan_code', ['plus', 'pro'])->first();
             abort_unless($grant, 404);
+            if (! empty($data['extend'])) {
+                if (! array_key_exists('expected_end', $data)
+                    || ($grant->ends_at === null) !== ($data['expected_end'] === null)
+                    || ($grant->ends_at !== null && ! Carbon::parse($grant->ends_at)->equalTo(Carbon::parse($data['expected_end'])))) {
+                    throw ValidationException::withMessages(['months' => 'The membership term has changed. Refresh before renewing.']);
+                }
+                $now = now();
+                $active = $grant->starts_at && $grant->ends_at
+                    && Carbon::parse($grant->starts_at)->lte($now)
+                    && Carbon::parse($grant->ends_at)->gt($now);
+                $start = $active ? Carbon::parse($grant->starts_at) : $now;
+                $base = $active ? Carbon::parse($grant->ends_at) : $now;
+                $end = $base->copy()->addMonthsNoOverflow((int) $data['months']);
+                // months describes the recorded total term, not a new payment.
+                $months = $active ? (int) $grant->months + (int) $data['months'] : (int) $data['months'];
+                if ($months > 60) {
+                    throw ValidationException::withMessages(['months' => 'The total complimentary term cannot exceed 60 months.']);
+                }
+                DB::table('temporary_memberships')->where('user_id', $member)->update([
+                    'months' => $months, 'starts_at' => $start, 'ends_at' => $end, 'updated_at' => $now,
+                ]);
+                return ['previous_end' => $grant->ends_at, 'ends_at' => $end->toDateTimeString()];
+            }
             if (! $grant->starts_at && ! $data['restart']) {
                 throw ValidationException::withMessages(['restart' => 'Confirm a new activation date for this legacy grant.']);
             }
@@ -145,7 +164,7 @@ final class MembershipValidityController extends Controller
             ]);
             return ['previous_end' => $grant->ends_at, 'ends_at' => $end->toDateTimeString()];
         }, 3);
-        Log::notice('Complimentary membership validity updated.', ['actor_id' => $request->user()->id, 'member_id' => $member, 'months' => $data['months'], ...$term]);
+        Log::notice('Complimentary membership validity updated.', ['actor_id' => $request->user()->id, 'member_id' => $member, 'months' => $data['months'], 'renewal' => (bool) ($data['extend'] ?? false), ...$term]);
 
         return back()->with('status', 'Member validity updated.');
     }

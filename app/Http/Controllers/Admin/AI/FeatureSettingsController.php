@@ -25,7 +25,7 @@ final class FeatureSettingsController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_features');
         $features = DB::table('ai_features')->whereIn('code', self::PMP)->get(['code', 'enabled', 'model', 'min_plan'])->keyBy('code');
-        $models = array_values(array_filter(app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), fn ($model) => preg_match('/^(?:gpt-|o[1-9])/', $model)));
+        $models = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels();
         return Inertia::render('admin/PmpAiSettings', [
             'features' => $features, 'exam' => $exam->get(), 'models' => $models,
             'connection' => $connection->status('pmp', $features->get('pmp_explain')?->model, (bool) $features->get('pmp_explain')?->enabled),
@@ -35,7 +35,7 @@ final class FeatureSettingsController extends Controller
     public function updatePmp(Request $request, AiAdminAccess $access): RedirectResponse
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $models = array_values(array_filter(app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), fn ($model) => preg_match('/^(?:gpt-|o[1-9])/', $model)));
+        $models = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels();
         $data = $request->validate([
             'features' => ['required', 'array:pmp_explain,pmp_followup'],
             'features.pmp_explain' => ['required', 'array:enabled,model'],
@@ -55,7 +55,10 @@ final class FeatureSettingsController extends Controller
                 // connection when the administrator only saves tutor switches.
                 $values = ['enabled' => $data['features'][$code]['enabled'],
                     'model' => $data['features'][$code]['model'] ?? $before->model];
-                if ($values['enabled'] && (! in_array($values['model'], $models, true)
+                if (AiFeatureRouting::providerForModel($before->model) !== AiFeatureRouting::providerForModel($values['model'])) {
+                    throw ValidationException::withMessages(["features.$code.model" => 'Change provider and credential together using the connection dialog.']);
+                }
+                if ($values['enabled'] && (! app(AiFeatureRouting::class)->compatible($code, AiFeatureRouting::primaryProvider($code, $values['model']), $values['model'])
                     || ! DB::table('ai_prompt_versions')->where('feature_code', $code)->where('version', $before->prompt_version)->whereNotNull('published_at')->exists()
                     || ! DB::table('ai_model_prices')->where('model', $values['model'])->where('effective_from', '<=', now())->exists())) {
                     throw ValidationException::withMessages(["features.$code.model" => 'An allowed model, approved prompt and current model price are required.']);

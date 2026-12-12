@@ -29,7 +29,7 @@ final class PmpQuestionPool
                     ->where('questions.is_active', true);
             })
             ->where('attempts.user_id', $userId)
-            ->when($plan === 'plus', fn ($q) => $q->whereIn('questions.difficulty', ['Easy', 'Moderate']))
+            ->when(! in_array(2, array_merge(\App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan, 'exam_practice'), \App\Domain\Billing\Queries\MemberFeatureAccess::examOptions($plan, 'exam_mock')), true), fn ($q) => $q->whereIn('questions.difficulty', ['Easy', 'Moderate']))
             ->distinct()
             ->pluck('questions.id')
             ->map(static fn ($id): int => (int) $id)

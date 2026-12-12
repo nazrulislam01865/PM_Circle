@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Domain\AI\Billing\AiCheckoutService;
+use App\Domain\AI\Billing\AiPaymentFreeRefill;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Payments\PaymentFailure;
 use App\Domain\Billing\Payments\Services\PaymentCheckoutService;
@@ -11,25 +12,38 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final class AiCreditCheckoutController extends Controller
 {
-    public function packages(Request $request, PaymentGatewayManager $gateways): JsonResponse
+    public function packages(Request $request, PaymentGatewayManager $gateways, AiPaymentFreeRefill $refills): JsonResponse
     {
         $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->details($request->user());
-        $providers = $plan['source'] === 'subscription' && in_array($plan['code'], ['plus', 'pro'], true) ? $gateways->aiRefillProviders() : [];
-        // The catalog remains visible while payment activation is pending; no fake prices or links.
-        return response()->json(['enabled' => $providers !== [],
-            'provider' => $providers[0] ?? null, // Legacy client compatibility.
-            'providers' => $providers,
-            'packages' => DB::table('ai_credit_packages')->where('active', true)
-                ->where('currency', 'BDT')
-                ->whereBetween('credits', [1, 1000000])
-                ->whereBetween('price_minor', [1, 100000000])
-                ->where(fn ($query) => $query->whereNull('expires_after_days')
-                    ->orWhereBetween('expires_after_days', [1, 3650]))
-                ->orderBy('price_minor')->orderBy('id')->get(['id', 'code', 'title', 'credits',
-                    'price_minor', 'currency', 'expires_after_days'])]);
+        $eligible = \App\Domain\Billing\Queries\ModuleAccess::refill($plan);
+        $paymentFree = AiPaymentFreeRefill::enabled();
+        $providers = $eligible ? ($paymentFree ? AiPaymentFreeRefill::PROVIDERS : $gateways->aiRefillProviders()) : [];
+        $remaining = $paymentFree && $eligible ? $refills->remaining((int) $request->user()->id) : 0;
+
+        return response()->json(['enabled' => $eligible && ($paymentFree ? $remaining > 0 : $providers !== []),
+            'eligible' => $eligible, 'payment_free' => $paymentFree, 'remaining_refills' => $remaining,
+            'provider' => $providers[0] ?? null, 'providers' => $providers,
+            'packages' => AiPaymentFreeRefill::packages()->orderBy('price_minor')->orderBy('id')
+                ->get(['id', 'code', 'title', 'credits', 'price_minor', 'currency', 'expires_after_days'])]);
+    }
+
+    public function refill(Request $request, AiPaymentFreeRefill $refills): JsonResponse
+    {
+        $data = $request->validate([
+            'package_id' => ['required', 'integer', 'min:1'],
+            'client_request_key' => ['required', 'uuid'],
+            'provider' => ['required', Rule::in(AiPaymentFreeRefill::PROVIDERS)],
+        ]);
+        try {
+            return response()->json($refills->redeem($request->user(),
+                $data['package_id'], strtolower($data['client_request_key']), $data['provider']));
+        } catch (AiFailure $e) {
+            return response()->json(['code' => $e->safeCode], $e->httpStatus);
+        }
     }
 
     public function checkout(Request $request, AiCheckoutService $service): JsonResponse

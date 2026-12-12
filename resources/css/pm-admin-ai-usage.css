@@ -95,3 +95,24 @@
 .pm-ai-admin-membership-card .pm-ai-admin-credit-card>button{justify-self:end;width:auto;max-width:100%}
 .pm-ai-admin-section .pm-ai-workspace-pagination{padding-inline:0}
 .pm-ai-admin-section .pm-ai-log-table{border:1px solid var(--border);border-radius:var(--radius-control)}
+
+/* Central allowance editor: layout only; all control and type styles are shared. */
+.pm-ai-shared-allowance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s3)}
+.pm-ai-shared-allowance-card{display:grid;align-content:start;gap:var(--s2);min-width:0;border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--s3)}
+.pm-ai-shared-allowance-actions{justify-content:flex-end}
+@media(max-width:45rem){.pm-ai-shared-allowance-grid{grid-template-columns:1fr}}
+
+/* Single membership settings panel; shared theme and controls. */
+.pm-ai-plan-fields{display:grid;align-content:start;gap:var(--s3);min-width:0}
+.pm-ai-plan-fields h3{font-size:var(--text-h3);line-height:var(--line-h3);font-weight:var(--bold);color:var(--ink)}
+.pm-ai-plan-fields + .pm-ai-plan-fields{border-inline-start:1px solid var(--border);padding-inline-start:var(--s3)}
+.pm-ai-plan-check{display:flex;align-items:flex-start;gap:var(--s2);min-width:0}
+.pm-ai-plan-check [data-slot=label]{font:var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);overflow-wrap:anywhere;cursor:pointer}
+.pm-ai-plan-links{border-top:1px solid var(--border);padding-top:var(--s3)}
+.pm-ai-operation-dialog{width:min(100% - 2 * var(--s3),42rem);max-width:none;background:var(--surface);color:var(--ink);font-family:var(--font-ui);border-color:var(--border);border-radius:var(--radius-card)}
+@media(max-width:45rem){.pm-ai-plan-fields + .pm-ai-plan-fields{border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--border);padding-top:var(--s3)}}
+
+/* Spending progress uses the same plan layout, without duplicate membership cards. */
+.pm-ai-spending-progress{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pm-ai-spending-progress .pm-admin-stat-number small{display:inline;font:var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui)}
+@media(max-width:45rem){.pm-ai-spending-progress{grid-template-columns:1fr}}

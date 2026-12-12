@@ -26,6 +26,7 @@ final class CourseResourceController extends Controller
         }
         abort_unless($resource->kind === 'file' && $resource->file_path
             && Storage::disk('local')->exists($resource->file_path), 404);
+        if (strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) === 'pdf') abort_unless(\App\Domain\Billing\Queries\ModuleAccess::enabled($plans->code($request->user()), 'course_pdf'), 403);
         return Storage::disk('local')->download($resource->file_path, $resource->original_name ?: 'course-resource', ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
     }
 }

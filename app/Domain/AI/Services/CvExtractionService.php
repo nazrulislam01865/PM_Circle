@@ -28,7 +28,7 @@ final class CvExtractionService
 
     public function analyze(ProfileResume $resume, bool $consented): array
     {
-        if (! app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() || ! \App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($resume->user()->firstOrFail()), 'plus')) {
+        if (! app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() || ! \App\Domain\Billing\Queries\MemberFeatureAccess::resumeAi(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($resume->user()->firstOrFail()))) {
             $result = $this->offline->analyze($this->textReader->extract($resume));
             $validated = $this->shape->normalize($result);
             $validated['warnings'] = [...$validated['warnings'], ...($result['warnings'] ?? [])];
@@ -218,7 +218,7 @@ final class CvExtractionService
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         $member = User::query()->findOrFail($memberId);
         $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->details($member);
-        if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan['code'], 'plus')
+        if (! \App\Domain\Billing\Queries\MemberFeatureAccess::resumeAi($plan['code'])
             || ($plan['source'] === 'complimentary' && ! AiAllowancePolicy::allowsComplimentary($plan['code']))) {
             throw new AiFailure('NOT_ENTITLED', 403);
         }
@@ -226,6 +226,7 @@ final class CvExtractionService
         $pending = DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', 'resume_extract')->whereIn('status', ['running', 'provider_status_unknown'])->latest('id')->first(['id']);
         if ($pending) throw new AiFailure('RECONCILING', 409, details: ['request_id' => (int) $pending->id]);
         $rate = app(ResumeExtractionSettings::class)->creditRate();
+        AiFeatureCatalog::assertAssistantTariff('resume_extract', $rate);
         // Conservative input bound plus the configured output limit; settle actual usage only.
         $hold = ResumeCreditPricing::charge(strlen(json_encode($body, JSON_THROW_ON_ERROR)) + (int) $body['max_output_tokens'] + 1024, $rate);
         if ($hold > 0) app(AiMemberAllowance::class)->sync($member);

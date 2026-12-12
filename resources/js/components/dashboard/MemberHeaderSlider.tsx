@@ -1,6 +1,6 @@
-import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
-import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
+import { MemberAccessLink } from './MemberAccessLink';
+import type { MemberFeatureAccess } from '@/types/dashboard';
 import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
@@ -10,14 +10,13 @@ const ROTATION_MS = 6000;
 // Navigation-only reminders. All destinations already exist and enforce their own access rules.
 // Do not fetch a course catalog, run AI recommendations or change reward eligibility here.
 const shortcuts = [
-    { title: 'Course spotlight', message: 'Explore project management courses', action: 'Browse courses', href: '/learning' },
-    { title: 'Exam Simulator', message: 'Practise at your own pace', action: 'View simulators', href: '/simulators' },
+    { title: 'Course spotlight', message: 'Explore project management courses', action: 'Browse courses', href: '/dashboard/learning' },
+    { title: 'Exam Simulator', message: 'Practise at your own pace', action: 'View simulator', href: '/exams/pmp' },
     { title: 'Daily challenge', message: 'Put your knowledge into practice', action: 'View challenge', href: '/dashboard/daily-challenge' },
 ] as const;
 
 /** Compact member announcements; one local timer, with no additional network requests. */
-export function MemberHeaderSlider({ completion }: { completion?: number }) {
-    const Link = usePrimaryNavigationLink();
+export function MemberHeaderSlider({ completion, access }: { completion?: number; access?: MemberFeatureAccess }) {
     const { available } = usePageVisibility();
     const slides = [...shortcuts, {
         title: 'Profile reminder',
@@ -81,7 +80,7 @@ export function MemberHeaderSlider({ completion }: { completion?: number }) {
             <div key={`in-${revision}`} className={`pm-member-header-slider-copy${previous !== null && !reducedMotion ? ' is-entering' : ''}`}>
                 <strong>{slides[active].title}</strong>
                 <span>{slides[active].message}</span>
-                <Link className="pm-member-header-slider-action" href={applicationUrl(slides[active].href)}>{slides[active].action}</Link>
+                <MemberAccessLink className="pm-member-header-slider-action" href={slides[active].href} label={slides[active].title} access={access} sample={slides[active].href === '/exams/pmp'}>{slides[active].action}</MemberAccessLink>
             </div>
         </div>
         <div className="pm-member-header-slider-controls" role="group" aria-label="Choose announcement">

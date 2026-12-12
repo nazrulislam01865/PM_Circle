@@ -31,7 +31,7 @@ final class AiGatewayIntegrityTest extends TestCase
         parent::setUp();
         Queue::fake();
         config()->set('pm-ai.enabled', true);
-        // This fixture also covers the explicitly supported legacy cap mode.
+        // The retired legacy flag cannot bypass the shared wallet.
         config()->set('pm-ai.shared_assistant_allowance', false);
         // Keep the fixture isolated from each developer's .env model allowlist.
         config()->set('pm-ai.allowed_models', [self::TEST_MODEL]);
@@ -140,10 +140,9 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(2, (int) DB::table('ai_credit_wallets')
             ->where('user_id', $this->member->id)->value('reserved'));
         $this->assertSame(2, DB::table('ai_credit_ledger')->count());
-        $this->assertDatabaseCount('ai_pmp_token_allocations', 1);
-        $this->assertGreaterThan(0, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'cycle')
-            ->value('reserved_tokens'));
+        $this->assertDatabaseCount('ai_pmp_token_allocations', 0);
+        $this->assertDatabaseCount('ai_chat_usage_buckets', 0);
+        $this->assertSame(1, \App\Domain\AI\Services\AiMemberConcurrency::pending($this->member->id));
     }
 
     public function test_a_validated_reply_settles_credits_and_one_chat_unit(): void
@@ -169,28 +168,11 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(0, (int) $wallet->reserved);
         $this->assertSame(2, (int) $wallet->spent_lifetime);
         $this->assertSame(1, (int) $row->chat_unit_count);
-        $this->assertSame(0, (int) DB::table('ai_chat_usage_buckets')
-            ->where('window_kind', 'concurrent')->value('reserved_count'));
-        $this->assertSame(1, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'day')
-            ->value('completed_count'));
-        $this->assertSame(150, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'cycle')
-            ->value('used_tokens'));
-        $this->assertSame(0, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'cycle')
-            ->value('reserved_tokens'));
-        $this->assertDatabaseHas('ai_pmp_token_allocations', ['state' => 'settled', 'actual_tokens' => 150]);
-        $this->assertDatabaseCount('ai_pmp_token_events', 2);
-        // Existing completed chat records can be reconciled after the additive migration.
-        DB::table('ai_chat_usage_buckets')->where('scope_key', 'feature:pmp')
-            ->where('window_kind', 'cycle')->update(['used_tokens' => 0]);
-        $this->artisan('pm-ai:backfill-pmp-tokens')->assertExitCode(0);
-        $this->artisan('pm-ai:backfill-pmp-tokens')->assertExitCode(0);
-        $this->assertSame(150, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'cycle')
-            ->value('used_tokens'));
-        $this->assertDatabaseCount('ai_pmp_token_events', 2);
+        $this->assertSame(100, (int) $row->input_tokens);
+        $this->assertSame(50, (int) $row->output_tokens);
+        $this->assertDatabaseCount('ai_chat_usage_buckets', 0);
+        $this->assertDatabaseCount('ai_pmp_token_allocations', 0);
+        $this->assertSame(0, \App\Domain\AI\Services\AiMemberConcurrency::pending($this->member->id));
     }
 
     public function test_active_provider_cooldown_rejects_before_creating_a_member_hold(): void
@@ -279,13 +261,7 @@ final class AiGatewayIntegrityTest extends TestCase
         app(AiExecutionService::class)->execute(DB::table('ai_requests')
             ->where('request_uuid', $receipt['request_id'])->value('id'));
 
-        $usage = app(\App\Domain\AI\Services\PmpAiUsageReadModel::class)->summary($this->member);
-        $this->assertTrue($usage['configured']);
-        $this->assertSame(80000, $usage['allocated']);
-        $this->assertSame(150, $usage['used']);
-        $this->assertSame(0, $usage['reserved']);
-        $this->assertSame(79850, $usage['remaining']);
-        $this->assertSame([['kind' => 'question_explanation', 'tokens' => 150]], $usage['activity']);
+        $this->assertSame(3, app(AiCreditService::class)->balance($this->member->id)['available']);
 
         $usageResponse = $this->actingAs($this->member)->getJson('/exams/pmp/ai-usage')->assertOk()
             ->assertJsonPath('used', 2)
@@ -339,9 +315,9 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(0, DB::table('ai_pmp_token_allocations')->count());
     }
 
-    public function test_chat_limit_includes_pending_reservations_across_questions(): void
+    public function test_concurrency_includes_pending_requests_across_questions(): void
     {
-        DB::table('ai_chat_limit_policies')->update(['max_daily' => 1]);
+        DB::table('ai_chat_limit_policies')->update(['max_concurrent' => 1]);
         app(AiGateway::class)->submit($this->member, $this->input());
         $other = DB::table('pmp_exam_questions')->insertGetId([
             'code' => 'TEST-002', 'domain' => 'People', 'difficulty' => 'Moderate',
@@ -356,9 +332,9 @@ final class AiGatewayIntegrityTest extends TestCase
         $input['subject']['question_id'] = $other;
         try {
             app(AiGateway::class)->submit($this->member, $input);
-            $this->fail('Pending daily chat slot should prevent another question.');
+            $this->fail('Pending concurrent slot should prevent another question.');
         } catch (AiFailure $e) {
-            $this->assertSame('CHAT_LIMIT_REACHED', $e->safeCode);
+            $this->assertSame('AI_CONCURRENT_LIMIT', $e->safeCode);
         }
         $this->assertSame(1, DB::table('ai_requests')->count());
     }
@@ -374,14 +350,8 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(0, (int) $wallet->reserved);
         $this->assertSame(0, DB::table('ai_chat_usage_buckets')->where('reserved_count', '>', 0)->count());
         $this->assertSame(0, DB::table('ai_request_budget_allocations')->where('finalized', false)->count());
-        $this->assertSame(0, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'cycle')
-            ->value('reserved_tokens'));
-        $this->assertSame(0, (int) DB::table('ai_chat_usage_buckets')
-            ->where('scope_key', 'feature:pmp')->where('window_kind', 'cycle')
-            ->value('used_tokens'));
-        $this->assertDatabaseHas('ai_pmp_token_allocations', ['state' => 'released', 'actual_tokens' => 0]);
-        $this->assertDatabaseCount('ai_pmp_token_events', 2);
+        $this->assertDatabaseCount('ai_pmp_token_allocations', 0);
+        $this->assertSame(0, \App\Domain\AI\Services\AiMemberConcurrency::pending($this->member->id));
     }
 
     public function test_subscription_cycle_grant_is_idempotent(): void
@@ -504,10 +474,7 @@ final class AiGatewayIntegrityTest extends TestCase
             ->assertJsonPath('messages.2.content', 'What should the PM do first?')
             ->assertJsonPath('messages.3.content.answer', 'First assess the effect of the change.')
             ->assertJsonPath('credits_available', 2)
-            ->assertJsonPath('tokens.allocated', 80000)
-            ->assertJsonPath('tokens.used', 300)
-            ->assertJsonPath('tokens.pending', 0)
-            ->assertJsonPath('tokens.remaining', 79700)
+            ->assertJsonPath('tokens', null)
             ->assertJsonMissingPath('messages.3.tokens');
     }
 
@@ -646,20 +613,16 @@ final class AiGatewayIntegrityTest extends TestCase
         }
     }
 
-    public function test_token_limit_prevents_admission_without_billing_or_reservations(): void
+    public function test_retired_reply_and_provider_token_limits_do_not_block_wallet_funded_request(): void
     {
-        DB::table('ai_chat_limit_policies')->update(['max_cycle_tokens' => 1000]);
-        try {
-            app(AiGateway::class)->submit($this->member, $this->input());
-            $this->fail('Token allocation should prevent submitting a request.');
-        } catch (AiFailure $e) {
-            $this->assertSame('AI_TOKEN_LIMIT_REACHED', $e->safeCode);
-        }
-        $this->assertDatabaseCount('ai_requests', 0);
+        DB::table('ai_chat_limit_policies')->update(['max_daily' => 0, 'max_cycle' => 0,
+            'max_per_conversation' => 0, 'max_cycle_tokens' => 0]);
+        $receipt = app(AiGateway::class)->submit($this->member, $this->input());
+        $this->assertSame('queued', $receipt['status']);
+        $this->assertDatabaseCount('ai_requests', 1);
         $this->assertDatabaseCount('ai_pmp_token_allocations', 0);
         $this->assertDatabaseCount('ai_chat_usage_buckets', 0);
-        $this->assertSame(5, (int) DB::table('ai_credit_wallets')
-            ->where('user_id', $this->member->id)->value('available'));
+        $this->assertSame(3, app(AiCreditService::class)->balance($this->member->id)['available']);
     }
 
     public function test_pmp_followup_schema_accepts_a_null_study_suggestion(): void

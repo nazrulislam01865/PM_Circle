@@ -2,6 +2,7 @@ import { applicationUrl } from '@/lib/application-url';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePage } from '@inertiajs/react';
 import type Pusher from 'pusher-js';
+import { toast } from 'sonner';
 
 type Notification = {
     id: string;
@@ -61,6 +62,7 @@ export function NotificationCenterProvider({ children, admin = false }: { childr
     const [error, setError] = useState(false);
     const [nextCursor, setNextCursor] = useState<string | null>(null);
     const fetchSequence = useRef(0);
+    const markingAllRead = useRef(false);
 
     const refresh = useCallback(async () => {
         if (!memberId) return;
@@ -109,11 +111,21 @@ export function NotificationCenterProvider({ children, admin = false }: { childr
     }, [items, refresh,base]);
 
     const markAllRead = useCallback(async () => {
-        setItems(previous => previous.map(item => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })));
-        setUnread(0);
-        try { await updateRead(`${base}/read-all`); }
-        catch { await refresh(); }
-    }, [refresh,base]);
+        if (!memberId || markingAllRead.current) return;
+        markingAllRead.current = true;
+        try {
+            await updateRead(`${base}/read-all`);
+            const readAt = new Date().toISOString();
+            setItems(previous => previous.map(item => ({ ...item, read_at: item.read_at ?? readAt })));
+            setUnread(0);
+        } catch {
+            toast.error('Could not mark notifications as read. Please try again.');
+        } finally {
+            // A fresh feed supersedes older in-flight reads and includes new arrivals.
+            await refresh();
+            markingAllRead.current = false;
+        }
+    }, [memberId, refresh, base]);
 
     useEffect(() => {
         if (!memberId) return;

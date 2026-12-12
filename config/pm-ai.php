@@ -4,6 +4,9 @@ return [
     // Rollout switches are deliberately OFF until prices, entitlements, quality and operational checks are approved.
     'enabled' => (bool) env('PM_AI_ENABLED', false),
     'purchases_enabled' => (bool) env('PM_AI_PURCHASES_ENABLED', false),
+    // Temporary, explicitly enabled complimentary refills; never a verified payment.
+    'payment_free_refills' => (bool) env('PM_AI_PAYMENT_FREE_REFILLS', false),
+    'payment_free_refills_daily_limit' => max(0, (int) env('PM_AI_PAYMENT_FREE_REFILLS_DAILY_LIMIT', 1)),
     'editorial_enabled' => (bool) env('PM_AI_EDITORIAL_ENABLED', false),
     'subscription_grants_enabled' => (bool) env('PM_AI_SUBSCRIPTION_GRANTS_ENABLED', false),
     'api_key' => env('OPENAI_API_KEY'),
@@ -50,7 +53,7 @@ return [
     'provider_max_concurrent' => min(20, max(1, (int) env('PM_AI_PROVIDER_MAX_CONCURRENT', 3))),
     'max_requests_per_minute' => max(1, (int) env('PM_AI_MAX_REQUESTS_PER_MINUTE', 6)),
     // Shared paid-assistant wallet is the primary allowance; explicit overrides and hard safety ceilings remain.
-    'shared_assistant_allowance' => (bool) env('PM_AI_SHARED_ASSISTANT_ALLOWANCE', true),
+    'shared_assistant_allowance' => true,
     'hard_chat_daily' => max(1, (int) env('PM_AI_HARD_CHAT_DAILY', 100)),
     'hard_chat_cycle' => max(1, (int) env('PM_AI_HARD_CHAT_CYCLE', 1000)),
     'hard_chat_conversation' => max(1, (int) env('PM_AI_HARD_CHAT_CONVERSATION', 100)),

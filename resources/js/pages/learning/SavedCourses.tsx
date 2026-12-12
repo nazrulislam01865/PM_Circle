@@ -37,7 +37,7 @@ export default function SavedCourses({ courses }: { courses: SavedCoursesPage })
             <div className="pm-learn-v3-wrap pm-learn-v3-main">
             <p className="pm-saved-courses-privacy">Saved courses are visible only to you.</p>
             {error && <p role="alert" className="pm-validation-error">{error}</p>}
-            {courses.data.length ? <div className="pm-learn-v3-rows">{courses.data.map(course => <CatalogCourseTile key={course.slug} course={course} href={demoCourseHref(course.slug)} buttonLabel="View details" onRemove={() => remove(course)} busy={busy} />)}</div> : <div className="pm-learn-v3-empty"><h3>{courses.prev_page_url ? 'No saved courses on this page' : 'No saved courses yet'}</h3><p>Save a course from its details page to find it here.</p><Link href={applicationUrl("/learning")} className="pm-guide-button">Browse courses</Link></div>}
+            {courses.data.length ? <div className="pm-learn-v3-rows">{courses.data.map(course => <CatalogCourseTile key={course.slug} course={course} href={`/dashboard/learning/courses/${encodeURIComponent(course.slug)}`} buttonLabel="View details" onRemove={() => remove(course)} busy={busy} />)}</div> : <div className="pm-learn-v3-empty"><h3>{courses.prev_page_url ? 'No saved courses on this page' : 'No saved courses yet'}</h3><p>Save a course from its details page to find it here.</p><Link href={applicationUrl("/dashboard/learning")} className="pm-guide-button">Browse courses</Link></div>}
             <AdjacentPagination previous={courses.prev_page_url} next={courses.next_page_url} label="Saved course pages" current={courses.current_page} />
         </div></div>
     </PublicLayout>;

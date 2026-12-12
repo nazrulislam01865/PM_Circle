@@ -190,3 +190,7 @@
 .pm-saved-courses .pm-validation-error { margin-block-end: var(--s3); }
 
 .pm-course-cover-image[hidden] { display: none !important; }
+
+.pm-learn-v3-badges .pm-learn-v3-meta:has(> svg) { display: inline-flex; align-items: center; gap: var(--pm-guide-s1); }
+
+.pm-course-detail-access-label.is-locked { display: inline-flex; align-items: center; gap: var(--pm-guide-s1); background: var(--pm-guide-pale); color: var(--pm-guide-muted); }

@@ -98,7 +98,7 @@ final class RecoverDailyChallengeDraft extends Command
         $promptReady = $feature && DB::table('ai_prompt_versions')
             ->where('feature_code', 'scenario_generate')
             ->where('version', $feature->prompt_version)->whereNotNull('published_at')->exists();
-        $priceReady = $feature && app(AiFeatureRouting::class)->compatible('scenario_generate', 'openai', $feature->model)
+        $priceReady = $feature && app(AiFeatureRouting::class)->compatible('scenario_generate', AiFeatureRouting::primaryProvider('scenario_generate', $feature->model), $feature->model)
             && AiFeatureRouting::price($feature->model) !== null;
         if (! $promptReady || ! $priceReady || (float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('global_daily_budget_usd') <= 0
             || (float) app(\App\Domain\AI\Services\AiRuntimeSettings::class)->budget('editorial_budget_usd') <= 0) {

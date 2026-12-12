@@ -66,7 +66,7 @@ final class CareerTrendSettingsController extends Controller
         $feature = DB::table('ai_features')->where('code', 'trend_draft')->first(['model', 'enabled']);
         $featureModel = $feature?->model;
         $statuses = [];
-        foreach (TrendAiConnection::PROVIDERS as $provider => $label) {
+        foreach (TrendAiConnection::providers() as $provider => $label) {
             $statuses[$provider] = [...$connections->status($provider, $connections->model($provider, $featureModel), (bool) ($feature?->enabled ?? false)), 'label' => $label];
         }
         return $statuses;
@@ -75,13 +75,13 @@ final class CareerTrendSettingsController extends Controller
     public function testConnection(Request $request, AiAdminAccess $access, TrendAiConnection $connections): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        $data = $request->validate(['provider' => ['required', Rule::in(array_keys(TrendAiConnection::PROVIDERS))]]);
+        $data = $request->validate(['provider' => ['required', Rule::in(array_keys(TrendAiConnection::providers()))]]);
         $model = $connections->model($data['provider'], DB::table('ai_features')->where('code', 'trend_draft')->value('model'));
         $result = $connections->queueTest($data['provider'], $model, $request->user()->id);
         $access->audit($request->user()->id, 'career_trends.connection.test', 'career_trend_settings', 1, null,
             ['provider' => $data['provider'], 'code' => $result['code']], 'Administrator tested Career Trends API connection');
 
-        return response()->json([...$result, 'label' => TrendAiConnection::PROVIDERS[$data['provider']]]);
+        return response()->json([...$result, 'label' => TrendAiConnection::providers()[$data['provider']]]);
     }
 
     public function connectionTestStatus(Request $request, string $uuid, AiAdminAccess $access, TrendAiConnection $connections): JsonResponse
@@ -89,7 +89,7 @@ final class CareerTrendSettingsController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         $result = $connections->testStatus($uuid, $request->user()->id);
 
-        return response()->json([...$result, 'label' => TrendAiConnection::PROVIDERS[$result['provider']]]);
+        return response()->json([...$result, 'label' => TrendAiConnection::providers()[$result['provider']]]);
     }
 
     public function update(UpdateCareerTrendSettingsRequest $request, AiAdminAccess $access): RedirectResponse

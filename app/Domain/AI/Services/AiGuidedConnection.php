@@ -24,7 +24,15 @@ final class AiGuidedConnection
 
     public function options(): array
     {
-        return ['modules' => array_map(fn ($module) => $module['label'], self::MODULES), 'trend_provider' => app(CareerTrendSettings::class)->get()['ai_provider']];
+        $compatible = [];
+        foreach (AiWorkspaceProviders::supported() as $adapter) {
+            foreach (self::MODULES as $code => $module) {
+                // A module may have independently routed operations (e.g. resume extraction).
+                $operations = array_values(array_filter($module['operations'], fn ($feature) => AiFeatureRouting::supportsAdapter($feature, $adapter)));
+                if ($operations) $compatible[$adapter][$code] = $operations;
+            }
+        }
+        return ['modules' => array_map(fn ($module) => $module['label'], self::MODULES), 'compatible_operations' => $compatible];
     }
 
     private function key(int $actor, string $token): string
@@ -36,11 +44,11 @@ final class AiGuidedConnection
     {
         $row = DB::table('ai_features')->where('code', $code)->when($lock, fn ($q) => $q->lockForUpdate())->first(['model']);
         $route = DB::table('ai_workspace_feature_routes')->where('feature_code', $code)->when($lock, fn ($q) => $q->lockForUpdate())->first();
-        $provider = $code === 'trend_draft' ? app(CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
+        $provider = AiFeatureRouting::primaryProvider($code, $row?->model);
         abort_unless($row || $code === 'resume_extract', 422, 'The AI feature catalog is incomplete. Run the existing project migrations.');
         $model = match (true) {
             $code === 'resume_extract' => $route?->primary_model ?? config('pm-ai.resume_extract_model'),
-            $code === 'trend_draft' && $provider === 'gemini' => str_starts_with((string) $route?->primary_model, 'gemini-') ? $route->primary_model : config('pm-ai.gemini_trend_model'),
+            $code === 'trend_draft' => app(TrendAiConnection::class)->model($provider, $row?->model),
             default => $row?->model,
         };
         return ['provider' => $provider, 'model' => $model, 'route' => (array) $route];
@@ -49,14 +57,15 @@ final class AiGuidedConnection
     public function prepare(#[\SensitiveParameter] array $data, int $actor): array
     {
         $profile = DB::table('ai_workspace_providers')->where('id', $data['provider_id'])->where('status', 'Active')->first();
-        abort_unless($profile && in_array($profile->adapter, ['openai', 'gemini'], true), 422, 'Choose an active OpenAI or Google Gemini provider. Backup providers can be managed in Advanced.');
+        abort_unless($profile && in_array($profile->adapter, AiWorkspaceProviders::supported(), true), 422, 'Choose an active supported provider.');
         $operations = [];
         $tests = [];
         foreach ($data['modules'] as $module) {
-            foreach (self::MODULES[$module]['operations'] as $code) {
+            $supported = array_values(array_filter(self::MODULES[$module]['operations'], fn ($code) => AiFeatureRouting::supportsAdapter($code, $profile->adapter)));
+            abort_unless($supported, 422, 'This provider does not support the selected module.');
+            foreach ($supported as $code) {
                 $current = $this->current($code);
                 $label = self::MODULES[$module]['label'];
-                abort_unless($current['provider'] === $profile->adapter, 422, $label.' uses a different provider. Change its provider in AI features first.');
                 $model = $current['model'];
                 // The explicit selection must be compatible with every selected operation.
                 if (filled($data['selected_model'] ?? null)) {

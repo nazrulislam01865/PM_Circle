@@ -7,7 +7,7 @@ import { courseLearningRoot, type EnrolledCourse } from '@/types/learning';
 const filters = ['All courses', 'In progress', 'Completed'] as const;
 export default function MyLearning({ courses, isMember }: { courses: EnrolledCourse[]; isMember: boolean }) {
     const page = usePage<{auth?: {user?: {settings?: {study_goal?: string}} | null}}>();
-    const root = courseLearningRoot(page.url);
+    const root = isMember ? '/dashboard/learning' : courseLearningRoot(page.url);
     const goal = page.props.auth?.user?.settings?.study_goal;
     const [filter, setFilter] = useState<(typeof filters)[number]>('All courses');
     const shown = courses.filter(course => { const done = course.total > 0 && course.completed === course.total; return filter === 'All courses' || (filter === 'Completed' ? done : !done); });

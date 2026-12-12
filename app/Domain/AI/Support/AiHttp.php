@@ -68,7 +68,7 @@ final class AiHttp
                 }
                 $capacity = self::capacity($base, $options);
                 if ($capacity === null) {
-                    return Create::promiseFor(self::blocked(['code' => 'rate_limit_exceeded', 'status' => 429, 'until' => $now + 30], $now));
+                    return Create::promiseFor(self::blocked(['code' => 'rate_limit_exceeded', 'status' => 429, 'until' => $now + 30], $now, 'capacity'));
                 }
                 // Recheck after taking capacity: another worker may have just opened a block.
                 $states = Cache::many($keys);
@@ -83,7 +83,7 @@ final class AiHttp
             } catch (Throwable) {
                 if (isset($capacity)) self::release($capacity);
                 // A failed admission store must not send unmetered/uncontrolled requests.
-                return Create::promiseFor(self::blocked(['code' => 'rate_limit_exceeded', 'status' => 429, 'until' => $now + 30], $now));
+                return Create::promiseFor(self::blocked(['code' => 'rate_limit_exceeded', 'status' => 429, 'until' => $now + 30], $now, 'admission_store'));
             }
 
             $started = hrtime(true);
@@ -125,10 +125,12 @@ final class AiHttp
 
     public static function endpoint(string $provider, ?string $model, string $operation = '/responses'): string
     {
+        if (\App\Domain\AI\Services\AiProviderRegistry::isCompatibleChat($provider)) return \App\Domain\AI\Services\AiProviderRegistry::definition($provider)['endpoint'];
         return match ($provider) {
             'gemini' => 'https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode((string) $model).':generateContent',
             'anthropic' => 'https://api.anthropic.com/v1/messages',
-            default => rtrim((string) config('pm-ai.endpoint'), '/').$operation,
+            'openai' => rtrim((string) config('pm-ai.endpoint'), '/').$operation,
+            default => throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503),
         };
     }
 
@@ -197,13 +199,14 @@ final class AiHttp
         try { $lock->release(); } catch (Throwable) { /* TTL is the crash recovery boundary. */ }
     }
 
-    private static function blocked(array $state, ?int $now = null): Response
+    private static function blocked(array $state, ?int $now = null, string $reason = 'cooldown'): Response
     {
         $now ??= now()->timestamp;
         $remaining = max(0, (int) ($state['until'] ?? 0) - $now);
         return new Response((int) ($state['status'] ?? 429), [
             'Content-Type' => 'application/json',
             'X-PM-AI-Cooldown' => '1',
+            'X-PM-AI-Admission-Reason' => $reason,
             ...($remaining > 0 ? ['Retry-After' => (string) $remaining] : []),
         ], json_encode(['error' => ['code' => $state['code']]], JSON_THROW_ON_ERROR));
     }
@@ -235,7 +238,7 @@ final class AiHttp
         $classification = ProviderHttpFailure::code($status, $error);
         [$global, $endpoint, $modelScope] = self::scopeKeys($base, $path, $model);
         [$key, $code, $blockedStatus, $permanent] = match ($classification) {
-            'PROVIDER_QUOTA_EXHAUSTED' => [$global, 'insufficient_quota', 429, true],
+            'PROVIDER_QUOTA_EXHAUSTED' => [$global, ProviderHttpFailure::isQuotaCode($error) ? strtolower($error) : 'insufficient_quota', 429, true],
             'PROVIDER_AUTH_FAILED' => [$global, 'invalid_api_key', 401, true],
             'PROVIDER_PERMISSION_DENIED' => [$error === 'missing_scope' ? $endpoint : $modelScope, 'missing_scope', 403, true],
             'PROVIDER_MODEL_NOT_FOUND' => [$modelScope, 'model_not_found', 404, true],

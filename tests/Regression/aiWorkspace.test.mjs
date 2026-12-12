@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 test('AI Management keeps all nine workspace destinations under task-based navigation', () => {
     const nav = read('resources/js/components/admin/ai/workspace-navigation.ts');
-    for (const title of ['AI Overview','AI Providers','API Key Management','AI Models','Feature Configuration','Budget & Token Allocation','Usage & Analytics','Health & Monitoring','Audit Logs']) assert.ok(nav.includes(title));
+    for (const title of ['AI Overview','AI Providers','API Key Management','AI Models','Feature Configuration','Spending limits','Usage & Analytics','Health & Monitoring','Audit Logs']) assert.ok(nav.includes(title));
     const layout = read('resources/js/layouts/admin/AdminLayout.tsx');
     assert.match(layout, /aria-controls="pm-admin-ai-workspace-submenu"/);
     assert.match(layout, /aiManagementGroups.map/);
@@ -88,13 +88,14 @@ test('credential actions cover environment and managed rows with editable pool l
     assert.match(controller, /verified: true/);
     assert.match(read('routes/web.php'), /workspace\/environment\/\{slot\}\/rotate.*admin-ai-workspace-test/);
     const service = read('app/Domain/AI/Services/AiWorkspaceCredentials.php');
-    assert.match(service, /\$row->pool_label \?\? AiRuntimeSettings::SLOTS\[\$row->slot\]/);
+    assert.match(service, /\$row->pool_label \?\? AiRuntimeSettings::slots\(\)\[\$row->slot\]/);
     assert.match(service, /Crypt::encryptString/);
 });
 
 test('workspace prototype header and model actions are backed by real controls', () => {
     const page = read('resources/js/pages/admin/AiWorkspace.tsx');
-    for (const label of ['Add provider','Add API key','Add model','Edit global limits','Export CSV','Run health check','Credential cost breakdown','Recent health events','Failure handling']) assert.ok(page.includes(label));
+    for (const label of ['Add provider','Add API key','Add model','Export CSV','Run health check','Credential cost breakdown','Recent health events','Failure handling']) assert.ok(page.includes(label));
+    assert.match(read('resources/js/components/admin/ai/AiSpendingLimits.tsx'), />Edit limits<\/Button>/);
     assert.match(page, /workspace-model-capability.*onChange=\{capability=>setFields/);
     assert.match(read('app/Http/Controllers/Admin/AI/AiWorkspaceController.php'), /Model identifier must match the selected capability/);
 });
@@ -122,7 +123,11 @@ test('monthly and per-feature reservations and direct AI accounting use the same
 });
 test('workspace models and runtime health use registered adapters and secret-free events', () => {
     const page = read('resources/js/pages/admin/AiWorkspace.tsx');
-    for (const label of ['Standby','Embeddings','Vision','Global monthly limit']) assert.ok(page.includes(label));
+    assert.ok(page.includes('Standby'));
+    const registry = read('config/pm-ai-providers.php');
+    for (const label of ['Embeddings','Vision']) assert.ok(registry.includes(label));
+    assert.match(page, /providerProfiles.find\(p=>p.adapter===fields.adapter\)\?\.capabilities/);
+    assert.match(read('resources/js/components/admin/ai/AiSpendingLimits.tsx'), /Monthly spending limit/);
     const health = read('app/Domain/AI/Services/AiCredentialHealth.php');
     assert.match(health, /credential.runtime.failure/);
     assert.match(health, /credential.runtime.recovered/);

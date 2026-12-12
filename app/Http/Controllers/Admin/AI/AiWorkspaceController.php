@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
+use App\Domain\AI\Services\AiProviderRegistry;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\AiGuidedConnection;
@@ -52,11 +53,12 @@ final class AiWorkspaceController extends Controller
         if ($interviewContext) $data['interviewContext'] = true;
         $target = $request->query('slot');
         if ($section === 'overview' || $featureSettings !== null) $data['gatewayEnabled'] = (bool) config('pm-ai.enabled');
-        if ($section === 'keys' && is_string($target) && array_key_exists($target, AiRuntimeSettings::SLOTS)) $data['initialSlot'] = $target;
+        if ($section === 'keys' && is_string($target) && array_key_exists($target, AiRuntimeSettings::slots())) $data['initialSlot'] = $target;
         $imageKey = $request->query('image_key');
         if ($section === 'keys' && $target === EditorialImageConnection::SLOT && is_string($imageKey) && preg_match('/^[1-9][0-9]{0,18}$/D', $imageKey)) $data['initialImageKey'] = $imageKey;
         if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage'], true)) {
             $data['providerProfiles'] = app(AiWorkspaceProviders::class)->rows();
+            $data['providerAdapters'] = AiWorkspaceProviders::adapters();
             $filter = $request->query('provider');
             if (is_string($filter)) {
                 $profile = collect($data['providerProfiles'])->first(fn ($p) => (string) $p['id'] === $filter || ($p['is_default'] && $p['adapter'] === $filter));
@@ -65,8 +67,8 @@ final class AiWorkspaceController extends Controller
         }
         if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'features', 'budget', 'usage'], true) || ($section === 'health' && $data['healthView'] === 'connections')) {
             $slots = match ($section) {
-                'resume-assistant' => ['api_key', 'resume_extract_api_key'],
-                'interview-assistant' => ['api_key'],
+                'resume-assistant' => array_values(array_unique([...AiFeatureRouting::compatibleSlots('resume_analyze'), ...AiFeatureRouting::compatibleSlots('resume_extract')])),
+                'interview-assistant' => AiFeatureRouting::compatibleSlots('interview_answer_review'),
                 default => null,
             };
             $data['credentials'] = $credentials->rows($data['providerProfiles'] ?? null, $slots);
@@ -114,7 +116,7 @@ final class AiWorkspaceController extends Controller
                     ->orderByDesc('e.id')->paginate(15, ['e.id', 'e.reason', 'e.created_at', 'c.name'], 'page')->appends(['view' => 'events'])
                     ->through(function ($event) {
                         if ($event->name === null && preg_match('/^Environment credential ([a-z_]+):/', $event->reason, $match)) {
-                            $event->name = AiRuntimeSettings::SLOTS[$match[1]]['name'] ?? 'Environment credential';
+                            $event->name = AiRuntimeSettings::slots()[$match[1]]['name'] ?? 'Environment credential';
                         }
                         return $event;
                     });
@@ -155,7 +157,8 @@ final class AiWorkspaceController extends Controller
             if ($only !== null && ! in_array($code, $only, true)) continue;
             $row = $rows->get($code);
             $daily = in_array($code, ['scenario_generate', 'daily_challenge_review'], true);
-            $slot = $daily ? 'daily_challenge_api_key' : ($code === 'trend_draft' && $trends === 'gemini' ? 'gemini_api_key' : 'api_key');
+            $provider = $code === 'trend_draft' ? ($trends ?? AiFeatureRouting::primaryProvider($code, $row?->model)) : AiFeatureRouting::primaryProvider($code, $row?->model);
+            $slot = AiFeatureRouting::slot($code, $provider);
             $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/career-trends' : '/admin/ai/usage-management'));
             if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
             if (in_array($code, self::FEATURE_SETTINGS['resume-assistant'], true)) $href = '/admin/ai/workspace/resume-assistant';
@@ -169,7 +172,7 @@ final class AiWorkspaceController extends Controller
                 'pmp_explain' => 'PMP Exam Explanation', 'pmp_followup' => 'PMP Exam Follow-up', 'trend_draft' => 'Career Trends',
                 default => ucwords(str_replace('_', ' ', $code)),
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
-                'model' => $slot === 'gemini_api_key' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model('gemini', $row?->model) : $row?->model,
+                'model' => $code === 'trend_draft' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model($provider, $row?->model) : $row?->model,
                 'configured_enabled' => (bool) $row?->enabled, 'enabled' => (bool) config('pm-ai.enabled') && (bool) $row?->enabled && ($definition['min_plan'] !== 'staff' || (bool) config('pm-ai.editorial_enabled')) && (! $daily || $code === 'daily_challenge_review' || (bool) $dailySettings->enabled) && ($code !== 'daily_challenge_review' || (bool) $dailySettings->auto_review),
                 'daily_limit' => $code === 'daily_challenge_review' ? $dailySettings->max_reviews_per_user_daily : (AiFeatureCatalog::usesSharedCredits($code) ? null : $row?->daily_limit), 'output_token_limit' => $row?->max_output_tokens, 'credit_tariff' => $row?->credit_tariff, 'min_plan' => $row?->min_plan, 'href' => $href];
         }
@@ -182,7 +185,7 @@ final class AiWorkspaceController extends Controller
         $routes = DB::table('ai_workspace_feature_routes')->when($only !== null, fn ($query) => $query->whereIn('feature_code', $only))->get()->keyBy('feature_code');
         return array_map(function ($feature) use ($routes) {
             $route = $routes->get($feature['code']);
-            return [...$feature, 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'shared_credit_wallet' => $feature['code'] === 'resume_extract' || AiFeatureCatalog::usesSharedCredits($feature['code']), 'daily_usd' => AiFeatureCatalog::usesSharedCredits($feature['code']) || $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
+            return [...$feature, 'compatible_slots' => AiFeatureRouting::compatibleSlots($feature['code']), 'primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only', 'shared_credit_wallet' => $feature['code'] === 'resume_extract' || AiFeatureCatalog::usesSharedCredits($feature['code']), 'daily_usd' => AiFeatureCatalog::usesSharedCredits($feature['code']) || $route?->daily_usd === null ? null : (float) $route->daily_usd, 'supports_failover' => true];
         }, $result);
     }
 
@@ -210,12 +213,18 @@ final class AiWorkspaceController extends Controller
             $text = in_array($row->capability, ['Text generation','Vision'], true);
             $fixed = $row->id === null || ($row->capability === 'Text generation' && in_array($model, $environment, true));
             $enabled = $fixed || (bool) $row->enabled;
+            $provider = AiFeatureRouting::providerForModel($model) ?? 'openai';
+            $course = $provider !== 'openai' || \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model);
+            $daily = $provider !== 'openai' || (($fixed && AiFeatureRouting::dailyModelIdentifier($model)) || ((bool) $row->enabled && AiFeatureRouting::registeredDailyModelIdentifier($model)));
+            $compatible = $text && $enabled ? array_values(array_filter(AiFeatureRouting::codes(), fn ($feature) => AiFeatureRouting::supportsAdapter($feature, $provider)
+                && (! in_array($feature, [AiFeatureCatalog::LESSON_ASSISTANT, \App\Domain\AI\Services\CourseStartingPoint::FEATURE], true) || $course)
+                && (! in_array($feature, ['scenario_generate', 'daily_challenge_review'], true) || $daily))) : [];
             return ['id' => $row->id, 'code' => $model, 'name' => $row->name,
-                'provider' => str_starts_with($model, 'gemini-') ? 'gemini' : (str_starts_with($model, 'claude-') ? 'anthropic' : 'openai'),
+                'provider' => $provider, 'compatible_features' => $compatible,
                 'capability' => $row->capability,
                 'enabled' => $enabled, 'fixed' => $fixed, 'price' => $priced->get($model),
-                'course_compatible' => $text && $enabled && \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model),
-                'daily_challenge_compatible' => $text && $enabled && (($fixed && AiFeatureRouting::dailyModelIdentifier($model)) || ((bool) $row->enabled && AiFeatureRouting::registeredDailyModelIdentifier($model))),
+                'course_compatible' => $text && $enabled && $course,
+                'daily_challenge_compatible' => $text && $enabled && $daily,
                 'status' => $fixed ? 'Active' : $row->availability];
         })->all();
     }
@@ -223,21 +232,29 @@ final class AiWorkspaceController extends Controller
     public function saveModel(Request $request, AiAdminAccess $access, ?int $id = null)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['name' => ['required','string','max:100'], 'code' => ['required','string','max:80', 'regex:/^(?:omni-moderation-latest|chatgpt-image-latest|gpt-[A-Za-z0-9.-]+|gemini-[A-Za-z0-9.-]+|claude-[A-Za-z0-9.-]+|text-embedding-[A-Za-z0-9.-]+|o[1-9][0-9]*(?:-[A-Za-z0-9.-]+)?)$/D'], 'enabled' => ['required','boolean'], 'availability' => ['sometimes', Rule::in(['Active','Standby','Disabled'])], 'provider' => ['sometimes', Rule::in(AiWorkspaceProviders::SUPPORTED)], 'capability' => ['sometimes', Rule::in(['Text generation', 'Moderation', 'Embeddings', 'Vision', 'Image generation'])]]);
-        $adapter = str_starts_with($data['code'], 'gemini-') ? 'gemini' : (str_starts_with($data['code'], 'claude-') ? 'anthropic' : 'openai');
-        abort_if(isset($data['provider']) && $data['provider'] !== $adapter, 422, 'Model identifier must match the selected provider.');
+        $data = $request->validate(['name' => ['required','string','max:100'], 'code' => ['required','string','max:80', 'regex:~^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,79}$~D'], 'enabled' => ['required','boolean'], 'availability' => ['sometimes', Rule::in(['Active','Standby','Disabled'])], 'provider' => ['sometimes', Rule::in(AiWorkspaceProviders::supported())], 'capability' => ['sometimes', Rule::in(['Text generation', 'Moderation', 'Embeddings', 'Vision', 'Image generation'])]]);
+        $legacy = AiProviderRegistry::legacyModelProvider($data['code']);
+        $adapter = $data['provider'] ?? AiFeatureRouting::providerForModel($data['code']);
+        abort_unless(is_string($adapter) && AiProviderRegistry::validModel($adapter, $data['code']), 422, 'Choose a configured provider and a valid model identifier.');
+        // Existing pricing and routing use globally unique model identifiers. Native identifiers cannot be reassigned.
+        abort_if($legacy !== null && $legacy !== $adapter, 422, 'This identifier is reserved for the native provider. Use a distinct provider model identifier.');
+        $existingProvider = AiFeatureRouting::providerForModel($data['code']);
+        abort_if($existingProvider !== null && $existingProvider !== $adapter, 422, 'This model identifier already belongs to another provider.');
         $cap = $data['capability'] ?? ($data['code'] === 'omni-moderation-latest' ? 'Moderation' : 'Text generation');
         $embedding = str_contains($data['code'], 'embedding');
         abort_if(($cap === 'Image generation' && ! EditorialImageConnection::supportsIdentifier($data['code'])) || ($cap !== 'Image generation' && EditorialImageConnection::directIdentifier($data['code'])), 422, 'Model identifier must match the selected capability and supported provider API.');
         $request->validate(['code' => [Rule::unique('ai_workspace_models','code')->where('capability', $cap)->ignore($id)]], ['code.unique' => 'This model is already registered for the selected capability.']);
         abort_if(($cap === 'Moderation') !== ($data['code'] === 'omni-moderation-latest') || ($cap === 'Embeddings') !== $embedding, 422, 'Model identifier must match the selected capability.');
+        abort_unless(in_array($cap, AiProviderRegistry::capabilities($adapter), true), 422, 'The selected provider transport does not support this model capability.');
         $data['capability'] = $cap;
         $data['availability'] ??= $data['enabled'] ? 'Active' : 'Disabled';
         $data['enabled'] = $data['availability'] === 'Active';
         unset($data['provider']);
+        $data['provider_adapter'] = $adapter;
         try {
             DB::transaction(function () use ($data, $id, $request, $access) {
                 $before = $id ? DB::table('ai_workspace_models')->where('id', $id)->lockForUpdate()->first() : null;
+                abort_if(DB::table('ai_workspace_models')->where('code', $data['code'])->whereNotNull('provider_adapter')->where('provider_adapter', '!=', $data['provider_adapter'])->exists(), 422, 'This model identifier already belongs to another provider.');
                 if ($id) abort_unless($before && $before->code === $data['code'] && $before->capability === $data['capability'], 422, 'Model identifiers and capabilities are immutable. Register a new capability entry instead.');
                 abort_if(! $data['enabled'] && $data['capability'] === 'Text generation' && in_array($data['code'], [...config('pm-ai.allowed_models', []), config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')], true), 422, 'This model is managed by the server allowlist and must remain active.');
                 if (! $data['enabled']) {
@@ -246,7 +263,7 @@ final class AiWorkspaceController extends Controller
                         || DB::table('ai_workspace_feature_routes')->where(fn ($q) => $q->where('backup_model', $data['code'])->orWhere('primary_model', $data['code']))->exists()
                         || in_array($data['code'], [config('pm-ai.gemini_trend_model'), config('pm-ai.resume_extract_model')], true)), 422, 'Reassign the configured feature before disabling this model.');
                 }
-                if ($id) DB::table('ai_workspace_models')->where('id', $id)->update(['name' => $data['name'], 'enabled' => $data['enabled'], 'availability' => $data['availability'], 'capability' => $data['capability'], 'updated_at' => now()]);
+                if ($id) DB::table('ai_workspace_models')->where('id', $id)->update(['name' => $data['name'], 'enabled' => $data['enabled'], 'availability' => $data['availability'], 'capability' => $data['capability'], 'provider_adapter' => $data['provider_adapter'], 'updated_at' => now()]);
                 else $id = DB::table('ai_workspace_models')->insertGetId([...$data, 'created_at' => now(), 'updated_at' => now()]);
                 $access->audit($request->user()->id, 'model.registry.save', 'ai_workspace_models', $id, null, $data, 'Approved model registry metadata saved');
             }, 3);
@@ -325,27 +342,39 @@ final class AiWorkspaceController extends Controller
         $slot = $operation['slot'];
         $selected = $operation['primary_credential_id'];
         $profiles = app(AiWorkspaceProviders::class)->rows();
-        $rows = collect($credentials->rows($profiles, AiRuntimeSettings::explicitCredentialSlots($slot)));
-        $default = $rows->first(fn ($row) => $row['slot'] === $slot && $row['slot_active'] && $row['enabled'] && $row['provider_status'] === 'Active');
-        $options = $rows->filter(fn ($row) => $row['source'] === 'registry' && $row['enabled'] && $row['provider_status'] === 'Active')
+        $rows = collect($credentials->rows($profiles, AiFeatureRouting::compatibleSlots($feature)));
+        $default = $rows->first(fn ($row) => $row['slot'] === $slot && $row['slot_active'] && $row['enabled'] && $row['provider_status'] === 'Active' && empty($row['legacy_image_only']));
+        $options = $rows->filter(fn ($row) => $row['source'] === 'registry' && $row['enabled'] && $row['provider_status'] === 'Active' && empty($row['legacy_image_only']))
             ->map(fn ($row) => [
                 'id' => (string) $row['id'], 'name' => $row['name'], 'provider' => $row['provider_name'], 'provider_id' => (string) $row['provider_id'],
                 'suffix' => $row['suffix'], 'health_code' => $row['health_code'], 'checked_at' => $row['checked_at'],
-                'routing_target' => $row['routing_target'], 'shared' => $row['slot'] !== $slot,
+                'routing_target' => $row['routing_target'], 'shared' => $row['slot'] !== AiFeatureRouting::slot($feature, $row['provider']),
                 'eligible' => $row['health_code'] === 'OPERATION_VERIFIED' && $row['checked_at'] && \Illuminate\Support\Carbon::parse($row['checked_at'])->gt(now()->subMinutes(15)),
             ])->values()->all();
-        $modelOptions = $this->connectionModelOptions($feature, $slot, $routing);
+        $providerModels = [];
+        foreach (AiWorkspaceProviders::supported() as $adapter) {
+            if (AiFeatureRouting::supportsAdapter($feature, $adapter)) $providerModels[$adapter] = $this->connectionModelOptions($feature, AiFeatureRouting::slot($feature, $adapter), $routing);
+        }
+        $providers = array_map(function ($profile) use ($feature, $rows, $providerModels) {
+            $adapter = $profile['adapter'];
+            $supported = $profile['supported'] && AiFeatureRouting::supportsAdapter($feature, $adapter);
+            $default = $supported ? $rows->first(fn ($row) => (string) $row['provider_id'] === (string) $profile['id'] && $row['slot'] === AiFeatureRouting::slot($feature, $adapter) && $row['slot_active'] && $row['enabled'] && $row['provider_status'] === 'Active' && empty($row['legacy_image_only'])) : null;
+            $disabled = ! $supported || $profile['status'] !== 'Active';
+            return ['value'=>(string) $profile['id'], 'label'=>$profile['name'].(! $supported ? ' · Not supported for this operation' : ($profile['status'] !== 'Active' ? ' · '.$profile['status'] : '')),
+                'adapter'=>$adapter, 'disabled'=>$disabled, 'models'=>$providerModels[$adapter]['priced'] ?? [], 'unpriced_models'=>$providerModels[$adapter]['unpriced'] ?? [], 'default_name'=>$default['name'] ?? null];
+        }, $profiles);
+        $modelOptions = $providerModels[AiRuntimeSettings::slots()[$slot]['provider']] ?? ['priced'=>[], 'unpriced'=>[]];
         return response()->json([
             'feature' => $feature, 'model' => $operation['model'], 'slot' => $slot,
             'models' => $modelOptions['priced'],
             'unpriced_models' => $modelOptions['unpriced'],
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
-            'connection' => $feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::SLOTS[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
+            'connection' => $feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
                 'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', AiFeatureCatalog::LESSON_ASSISTANT => AiFeatureCatalog::LESSON_ASSISTANT,
             }, $operation['model'], $operation['enabled']),
             'credentials' => $options,
-            'providers' => array_values(array_map(fn ($profile) => ['value' => (string) $profile['id'], 'label' => $profile['name']], array_filter($profiles, fn ($profile) => $profile['adapter'] === AiRuntimeSettings::SLOTS[$slot]['provider'] && $profile['status'] === 'Active'))),
+            'providers' => array_values($providers), 'current_adapter' => AiRuntimeSettings::slots()[$slot]['provider'],
         ])->header('Cache-Control', 'no-store');
     }
 
@@ -361,7 +390,8 @@ final class AiWorkspaceController extends Controller
             $operation = $this->connectionOperation($feature);
             $current = $route?->primary_credential_id === null ? 'default' : (string) $route->primary_credential_id;
             abort_unless($current === $data['expected'] && $operation['model'] === $data['expected_model'], 409, 'The workspace assignment changed. Reopen the connection dialog.');
-            abort_unless(in_array($data['primary_model'], $this->connectionModels($feature, $operation['slot'], $operation['model'], $routing), true), 422, 'Choose a compatible approved model with current pricing.');
+            $adapter = AiFeatureRouting::providerForModel($data['primary_model']);
+            abort_unless($adapter && $routing->compatible($feature, $adapter, $data['primary_model']) && AiFeatureRouting::price($data['primary_model']), 422, 'Choose a compatible approved model with current pricing.');
             $id = $data['credential_id'];
             if ($id !== null && (string) $id !== $current) {
                 $key = DB::table('ai_workspace_credentials')->where('id', $id)->lockForUpdate()->first();
@@ -383,7 +413,7 @@ final class AiWorkspaceController extends Controller
 
     private function connectionModelOptions(string $feature, string $slot, AiFeatureRouting $routing): array
     {
-        $adapter = AiRuntimeSettings::SLOTS[$slot]['provider'];
+        $adapter = AiRuntimeSettings::slots()[$slot]['provider'];
         $models = array_values(array_filter(app(AiRuntimeSettings::class)->allowedModels(), fn ($model) => $routing->compatible($feature, $adapter, $model)));
         $priced = DB::table('ai_model_prices')->whereIn('model', $models)->where('effective_from', '<=', now())->distinct()->pluck('model')->all();
         return ['priced' => array_values(array_intersect($models, $priced)), 'unpriced' => array_values(array_diff($models, $priced))];
@@ -392,8 +422,8 @@ final class AiWorkspaceController extends Controller
     private function connectionOperation(string $feature): array
     {
         abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
-        $provider = $feature === 'trend_draft' ? app(CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
         $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
+        $provider = AiFeatureRouting::primaryProvider($feature, $catalog?->model);
         $model = match ($feature) {
             'trend_draft' => app(\App\Domain\AI\Services\TrendAiConnection::class)->model($provider, $catalog?->model),
             default => $catalog?->model,
@@ -458,7 +488,7 @@ final class AiWorkspaceController extends Controller
         $access->authorize($request->user(), 'ai.manage_features');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('ai_workspace_providers', 'name')->ignore($id)],
-            'adapter' => ['required', Rule::in(array_keys(AiWorkspaceProviders::ADAPTERS))],
+            'adapter' => ['required', Rule::in(array_keys(AiWorkspaceProviders::adapters()))],
             'status' => ['required', Rule::in(['Active', 'Standby', 'Disabled'])],
         ]);
         $providers->save($data, $id, $request->user()->id, $access);
@@ -600,8 +630,8 @@ final class AiWorkspaceController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_features');
         abort_unless($request->expectsJson(), 406);
-        $slot = $request->validate(['slot' => ['required', 'string', Rule::in(array_keys(AiRuntimeSettings::SLOTS))]])['slot'];
-        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::SLOTS))],
+        $slot = $request->validate(['slot' => ['required', 'string', Rule::in(array_keys(AiRuntimeSettings::slots()))]])['slot'];
+        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::slots()))],
             'name' => ['required','string','max:100', Rule::unique('ai_workspace_credentials','name')->where('slot', $slot)->ignore($id)],
             'pool_label' => ['sometimes','required','string','max:100'], 'import_environment' => [$id ? 'prohibited' : 'sometimes','boolean'],
             'provider_id' => ['nullable','integer','exists:ai_workspace_providers,id'], 'priority' => ['sometimes','integer','min:1','max:99'], 'daily_budget_usd' => ['sometimes','nullable','numeric','min:0','max:100000'], 'enabled' => ['required','boolean'], 'secret' => [$id || $request->boolean('import_environment') ? 'prohibited' : 'required','string','min:12','max:512','regex:/^[!-~]+$/D']]);
@@ -621,9 +651,9 @@ final class AiWorkspaceController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_features');
         abort_unless($request->expectsJson(), 406);
-        abort_unless(array_key_exists($slot, AiRuntimeSettings::SLOTS), 404);
+        abort_unless(array_key_exists($slot, AiRuntimeSettings::slots()), 404);
         abort_unless(filled(config('pm-ai.'.$slot)), 422, 'No environment credential is configured.');
-        abort_unless(DB::table('ai_workspace_providers')->where('adapter', AiRuntimeSettings::SLOTS[$slot]['provider'])->where('is_default', true)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
+        abort_unless(DB::table('ai_workspace_providers')->where('adapter', AiRuntimeSettings::slots()[$slot]['provider'])->where('is_default', true)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('ai_workspace_credentials', 'name')->where('slot', $slot)],
             'secret' => ['required','string','min:12','max:512','regex:/^[!-~]+$/D'],
@@ -643,13 +673,11 @@ final class AiWorkspaceController extends Controller
         ]);
         $target = null;
         if (isset($data['feature'], $data['model'])) {
-            $operation = in_array($data['feature'], ['course_starting_point', 'interview_answer_review', 'resume_analyze', 'resume_rewrite', 'resume_extract'], true)
-                ? ['slot' => AiFeatureRouting::slot($data['feature']), 'model' => null]
-                : $this->connectionOperation($data['feature']);
+            abort_unless(in_array($data['feature'], AiFeatureRouting::codes(), true), 404);
             $routing = app(AiFeatureRouting::class);
-            $key = DB::table('ai_workspace_credentials')->where('id', $id)->first(['slot']);
-            abort_unless($key && in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots($operation['slot']), true)
-                && in_array($data['model'], $this->connectionModels($data['feature'], $operation['slot'], $operation['model'], $routing), true), 422, 'Choose a compatible credential and a model with approved pricing.');
+            $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p','p.id','=','c.provider_id')->where('c.id', $id)->first(['c.slot','p.adapter','p.status']);
+            abort_unless($key && $key->status === 'Active' && in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots(AiFeatureRouting::slot($data['feature'], $key->adapter)), true)
+                && $routing->compatible($data['feature'], $key->adapter, $data['model']) && AiFeatureRouting::price($data['model']), 422, 'Choose a compatible credential and a model with approved pricing.');
             $target = [$data['feature'], $data['model']];
         }
         $code = $credentials->test($id, $request->user()->id, $access, $target);
@@ -659,7 +687,7 @@ final class AiWorkspaceController extends Controller
     public function testEnvironment(Request $request, string $slot, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        abort_unless(array_key_exists($slot, AiRuntimeSettings::SLOTS), 404);
+        abort_unless(array_key_exists($slot, AiRuntimeSettings::slots()), 404);
         $code = $credentials->testEnvironment($slot, $request->user()->id, $access);
         return response()->json(['code' => $code, 'message' => \App\Domain\AI\Services\AiCredentialDiagnostic::message($code)]);
     }
@@ -676,7 +704,7 @@ final class AiWorkspaceController extends Controller
     public function testAndActivateKey(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::SLOTS))], 'id' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::slots()))], 'id' => ['required', 'integer', 'min:1']]);
         $credentials->testAndActivate($data['slot'], (int) $data['id'], $request->user()->id, $access);
         return response()->json(['message' => 'Connection verified and activated. Explicit feature assignments are unchanged.']);
     }
@@ -684,7 +712,7 @@ final class AiWorkspaceController extends Controller
     public function activateKey(Request $request, AiAdminAccess $access, AiWorkspaceCredentials $credentials)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::SLOTS))], 'id' => ['present','nullable','integer','min:1']]);
+        $data = $request->validate(['slot' => ['required', Rule::in(array_keys(AiRuntimeSettings::slots()))], 'id' => ['present','nullable','integer','min:1']]);
         $credentials->activate($data['slot'], $data['id'] === null ? null : (int) $data['id'], $request->user()->id, $access);
         return response()->json(['message' => 'Default credential activated. Explicit feature routes remain unchanged; review Feature Configuration.']);
     }

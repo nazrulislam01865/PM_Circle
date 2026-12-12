@@ -35,10 +35,13 @@ final class AiComplimentaryGrantTest extends TestCase
 
     private function membership(User $user, string $plan = 'pro', ?Carbon $end = null): void
     {
+        $months = $plan === 'free' ? null : ($end ? 1 : 3);
+        $start = $plan === 'free' ? null : ($end ? $end->copy()->subMonthNoOverflow() : now()->subDay());
+        $end = $plan === 'free' ? null : ($end ?? $start->copy()->addMonthsNoOverflow(3));
         DB::table('temporary_memberships')->insert([
             'user_id' => $user->id, 'plan_code' => $plan,
-            'months' => $end ? 1 : null,
-            'starts_at' => $end ? $end->copy()->subMonthNoOverflow() : null,
+            'months' => $months,
+            'starts_at' => $start,
             'ends_at' => $end, 'created_at' => now(), 'updated_at' => now(),
         ]);
     }

@@ -50,6 +50,30 @@ final class PublicPageContent
             HomePageContent::query()->where('key', self::key($page))->first(['content'])?->content ?? []));
     }
 
+    public static function membershipComparison(): array
+    {
+        $content = self::load('compare-plans');
+        $published = app(\App\Domain\Billing\Queries\ModuleAccess::class)->published();
+        if ($published === null) return $content;
+        $features = array_column(\App\Domain\Billing\Queries\ModuleAccess::definitions(), null, 'name');
+        foreach (['community','learning','exams','career','ai-support'] as $section) {
+            foreach ($content[$section]['rows'] as &$row) {
+                $feature = $features[$row['label']] ?? null;
+                if (! $feature) continue;
+                foreach (['free','plus','pro'] as $index => $plan) {
+                    $value = $published[$feature['key']][$index];
+                    $row[$plan] = match ($feature['kind']) {
+                        'number' => number_format($value).' '.($index === 0 ? 'once' : '/ month'),
+                        'options' => $value === [] ? 'Not Included' : implode(' + ', array_map(fn ($i) => $feature['options'][$i], $value)),
+                        default => $value ? $feature['options'][0] : 'Not Included',
+                    };
+                }
+            }
+            unset($row);
+        }
+        return $content;
+    }
+
     public static function clear(string $page): void
     {
         Cache::forget('pmwaypoint:public-page:'.$page);

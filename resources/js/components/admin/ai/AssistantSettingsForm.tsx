@@ -22,7 +22,7 @@ const mixed = '__mixed';
 
 /** Basic module setup. Existing per-operation overrides are preserved until explicitly changed. */
 export function AssistantSettingsForm({ operations, modelChoices, keyChoices, keyName, busy, gatewayEnabled, onSave, onAdvanced, advancedChildren, extractionKeyAction, centralControls = false }: {
-    operations: Operation[]; modelChoices: (op: Operation) => Option[]; keyChoices: (op: Operation) => Option[];
+    operations: Operation[]; modelChoices: (op: Operation) => Option[]; keyChoices: (op: Operation, model?: string | null) => Option[];
     keyName: (op: Operation) => string | undefined; busy: boolean; gatewayEnabled?: boolean;
     onSave: (changes: AssistantChange[]) => void; onAdvanced: (code: string) => void; advancedChildren: ReactNode; extractionKeyAction?: ReactNode; centralControls?: boolean;
 }) {
@@ -59,7 +59,7 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
         if (op.code === 'resume_extract' && next.outputLimit !== original.outputLimit && (!Number.isInteger(Number(next.outputLimit)) || Number(next.outputLimit) < 2000 || Number(next.outputLimit) > 10000)) return true;
         const connectionChanged = next.model !== original.model || next.credential !== original.credential;
         if (!connectionChanged && !(next.enabled && !original.enabled)) return false;
-        return !modelChoices(op).some(option => option.value === next.model) || (next.credential !== null && !keyChoices(op).some(option => option.value === String(next.credential)));
+        return !modelChoices(op).some(option => option.value === next.model) || (next.credential !== null && !keyChoices(op, next.model).some(option => option.value === String(next.credential)));
     });
     function connection(group: Operation[], id: string) {
         if (!group.length) return null;
@@ -67,7 +67,7 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
         const sameModel = group.every(op => draft[op.code].model === first.model);
         const sameCredential = group.every(op => draft[op.code].credential === first.credential);
         const modelOptions = modelChoices(group[0]).filter(option => group.every(op => modelChoices(op).some(choice => choice.value === option.value)));
-        const credentials = keyChoices(group[0]).filter(option => group.every(op => keyChoices(op).some(choice => choice.value === option.value)));
+        const credentials = keyChoices(group[0], first.model).filter(option => group.every(op => keyChoices(op, draft[op.code].model).some(choice => choice.value === option.value)));
         const savedNames = [...new Set(group.map(op => keyName(op)).filter(Boolean))];
         const noActiveKey = group.some(op => draft[op.code].credential === null && op.primary_credential_id === null && !keyName(op));
         const modelValue = sameModel ? first.model ?? '' : mixed;
@@ -79,7 +79,7 @@ export function AssistantSettingsForm({ operations, modelChoices, keyChoices, ke
                 <AdminChoice id={`${id}-model`} label="AI model" value={modelValue} disabled={busy} placeholder="Choose an approved model" options={[
                     ...(!sameModel ? [{value:mixed,label:'Different saved models (keep existing)'}] : []),
                     ...(modelUnavailable ? [{value:modelValue,label:`${first.model} (not available)`}] : []), ...modelOptions,
-                ]} onChange={value => {if(value !== mixed && modelOptions.some(option => option.value === value)) setGroup(group,{model:value});}}/>
+                ]} onChange={value => {if(value !== mixed && modelOptions.some(option => option.value === value)) setDraft(previous => ({...previous, ...Object.fromEntries(group.map(op => [op.code, {...previous[op.code], model:value, credential:keyChoices(op,value).some(k=>k.value===String(previous[op.code].credential)) ? previous[op.code].credential : null}]))}));}}/>
                 <AdminChoice id={`${id}-key`} label="API connection" value={credentialValue} disabled={busy} options={[
                     ...(!sameCredential ? [{value:mixed,label:'Different saved connections (keep existing)'}] : []),
                     {value:defaultKey,label:savedNames.length === 1 && group.every(op => op.primary_credential_id === null) ? `Active service key (${savedNames[0]})` : 'Use active service key'},

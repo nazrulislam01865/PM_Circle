@@ -62,7 +62,7 @@ final class AiUsageDashboardTest extends TestCase
             );
         $this->getJson('/admin/ai/usage-management/members?q=test')->assertOk();
         $this->getJson('/admin/ai/credits/reconciliation')->assertOk()->assertJsonPath('auto_repaired', false);
-        $this->postJson('/admin/ai/chat-limits/policies', [])->assertUnprocessable();
+        $this->postJson('/admin/ai/chat-limits/policies', [])->assertStatus(410);
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
 
@@ -79,81 +79,69 @@ final class AiUsageDashboardTest extends TestCase
         $this->getJson('/admin/ai/usage-management/members/'.$member->id)
             ->assertOk()->assertJsonPath('member.email', 'jordan@example.test')
             ->assertJsonPath('plan', 'free')
-            ->assertJsonPath('limits.pmp.code', 'CHAT_POLICY_NOT_CONFIGURED')
+            ->assertJsonPath('concurrent.pending', 0)
             ->assertJsonMissingPath('member.password');
     }
 
-    public function test_versioned_limits_override_and_revoke_reuse_the_audited_endpoints(): void
+    public function test_member_search_finds_admin_accounts_and_treats_wildcards_literally(): void
     {
         $admin = $this->administrator([]);
-        $member = User::factory()->create(['is_admin' => false]);
-        $this->actingAs($admin);
-        $policy = [
-            'plan_code' => 'free', 'feature_scope' => 'feature:pmp',
-            'max_daily' => 2, 'max_cycle' => 12, 'max_per_conversation' => 4,
-            'max_concurrent' => 1, 'max_cycle_tokens' => 4000,
-            'active_from_utc' => now()->addMinute()->toISOString(),
-            'reason' => 'Approved limited member allocation',
-        ];
-        $this->postJson('/admin/ai/chat-limits/policies', $policy)->assertCreated()
-            ->assertJsonPath('version', 1);
-        $this->assertDatabaseHas('ai_chat_limit_policies', ['plan_code' => 'free', 'version' => 1]);
-        $this->postJson('/admin/ai/chat-limits/policies', $policy)->assertCreated()
-            ->assertJsonPath('version', 2);
-        $result = $this->postJson('/admin/ai/chat-limits/overrides', [
-            'user_id' => $member->id, 'feature_scope' => 'feature:pmp',
-            'max_cycle_tokens' => 3000, 'starts_at_utc' => now()->toISOString(),
-            'reason' => 'Approved individual token allocation',
-        ])->assertCreated();
-        $id = $result->json('id');
-        $this->postJson('/admin/ai/chat-limits/overrides/'.$id.'/revoke', [
-            'reason' => 'Limit adjustment no longer required',
-        ])->assertOk()->assertJsonPath('status', 'revoked');
-        $this->assertDatabaseHas('ai_chat_user_overrides', ['id' => $id, 'status' => 'revoked']);
-        $this->assertSame(4, DB::table('ai_audit_events')->whereIn('action', [
-            'chat_policy.publish', 'chat_override.create', 'chat_override.revoke',
-        ])->count());
+        $admin->update(['name' => 'Nazrul Example']);
+        $member = User::factory()->create(['name' => 'Nazrul Member', 'is_admin' => false]);
+        $this->actingAs($admin)->getJson('/admin/ai/usage-management/members?q=NAZRUL')
+            ->assertOk()->assertJsonCount(2, 'members')
+            ->assertJsonFragment(['id' => $admin->id, 'is_admin' => true])
+            ->assertJsonFragment(['id' => $member->id, 'is_admin' => false]);
+        $this->getJson('/admin/ai/usage-management/members?q=%25%25')->assertOk()->assertJsonCount(0, 'members');
+        $this->getJson('/admin/ai/usage-management/members/'.$admin->id)->assertOk()
+            ->assertJsonPath('member.is_admin', true)->assertJsonPath('can_sync_allowance', false)
+            ->assertJsonMissingPath('member.password');
+        $this->postJson('/admin/ai/usage-management/members/'.$admin->id.'/sync-allowance')->assertUnprocessable();
     }
 
-    public function test_plus_and_pro_pmp_limits_are_independent_with_short_audit_reasons(): void
+    public function test_admin_can_set_replace_and_revoke_shared_member_restriction(): void
     {
-        $admin = $this->administrator([]);
-        $this->actingAs($admin);
-
-        foreach (['plus' => 40000, 'pro' => 120000] as $plan => $tokens) {
-            $this->postJson('/admin/ai/chat-limits/policies', [
-                'plan_code' => $plan, 'feature_scope' => 'feature:pmp',
-                'max_daily' => $plan === 'plus' ? 10 : 25,
-                'max_cycle' => 60, 'max_per_conversation' => 10, 'max_concurrent' => 1,
-                'max_cycle_tokens' => $tokens,
-                'active_from_utc' => now()->addMinutes(5)->toISOString(),
-                'reason' => 'test',
-            ])->assertCreated();
-        }
-
-        $this->assertDatabaseHas('ai_chat_limit_policies', [
-            'plan_code' => 'plus', 'feature_scope' => 'feature:pmp', 'max_cycle_tokens' => 40000,
-        ]);
-        $this->assertDatabaseHas('ai_chat_limit_policies', [
-            'plan_code' => 'pro', 'feature_scope' => 'feature:pmp', 'max_cycle_tokens' => 120000,
-        ]);
-        $this->assertSame(2, DB::table('ai_audit_events')->where('action', 'chat_policy.publish')->count());
-    }
-
-    public function test_short_reason_for_member_override_and_credit_adjustment_remains_audited(): void
-    {
+        config(['pm-ai.hard_chat_concurrent' => 3]);
         $admin = $this->administrator([]);
         $member = User::factory()->create(['is_admin' => false]);
-        $this->actingAs($admin);
-
-        $result = $this->postJson('/admin/ai/chat-limits/overrides', [
-            'user_id' => $member->id, 'feature_scope' => 'feature:pmp',
-            'max_cycle_tokens' => 80000, 'starts_at_utc' => now()->toISOString(),
-            'reason' => 'ok',
-        ])->assertCreated();
-        $this->postJson('/admin/ai/chat-limits/overrides/'.$result->json('id').'/revoke', [
-            'reason' => 'ok',
+        $policy = \App\Domain\AI\Services\AiMemberConcurrency::class;
+        $this->actingAs($admin)->putJson('/admin/ai/concurrency/plans', [
+            'revision' => $policy::settings()['revision'], 'limits' => ['free' => 2, 'plus' => 2, 'pro' => 3],
         ])->assertOk();
+        $url = '/admin/ai/usage-management/members/'.$member->id.'/concurrency';
+        $this->actingAs($member)->putJson($url, ['max_concurrent' => 0, 'reason' => 'Pause'])->assertForbidden();
+        $this->actingAs($admin)->putJson($url, ['max_concurrent' => 3, 'reason' => 'Above plan'])->assertUnprocessable();
+        $this->putJson($url, ['max_concurrent' => 0, 'reason' => 'Pause'])->assertOk();
+        $this->assertSame(0, $policy::limit($member->id, 'free'));
+        $this->putJson($url, ['max_concurrent' => 1, 'reason' => 'Resume with restriction'])->assertOk();
+        $this->assertSame(1, $policy::limit($member->id, 'free'));
+        $this->assertSame(1, DB::table('ai_chat_user_overrides')->where('user_id', $member->id)->where('status', 'active')->count());
+        $id = DB::table('ai_chat_user_overrides')->where('user_id', $member->id)->where('status', 'active')->value('id');
+        $this->getJson('/admin/ai/usage-management/members/'.$member->id)->assertOk()
+            ->assertJsonPath('concurrent.limit', 1)->assertJsonPath('plan_concurrency', 2)
+            ->assertJsonPath('overrides.0.id', $id);
+        $this->postJson('/admin/ai/chat-limits/overrides/'.$id.'/revoke', ['reason' => 'Restore plan'])->assertOk();
+        $this->assertSame(2, $policy::limit($member->id, 'free'));
+        $this->assertSame(2, DB::table('ai_audit_events')->where('action', 'chat_override.concurrency')->count());
+    }
+
+    public function test_central_concurrency_is_versioned_and_audited(): void
+    {
+        config(['pm-ai.hard_chat_concurrent' => 3]);
+        $this->actingAs($this->administrator([]));
+        $policy = \App\Domain\AI\Services\AiMemberConcurrency::class;
+        $limits = ['free' => 1, 'plus' => 2, 'pro' => 3];
+        $this->putJson('/admin/ai/concurrency/plans', ['revision' => $policy::settings()['revision'], 'limits' => $limits])->assertOk();
+        $this->assertSame($limits, $policy::settings()['limits']);
+        $this->assertDatabaseHas('ai_chat_limit_policies', ['plan_code' => 'plus', 'feature_scope' => $policy::SCOPE, 'max_concurrent' => 2]);
+        $this->assertGreaterThan(0, DB::table('ai_audit_events')->where('action', 'chat_concurrency.publish')->count());
+    }
+
+    public function test_short_reason_for_credit_adjustment_remains_audited(): void
+    {
+        $admin = $this->administrator([]);
+        $member = User::factory()->create(['is_admin' => false]);
+        $this->actingAs($admin);
 
         $grant = [
             'user_id' => $member->id, 'credits' => 4,
@@ -170,26 +158,11 @@ final class AiUsageDashboardTest extends TestCase
         $this->assertSame(1, DB::table('ai_audit_events')->where('action', 'credits.grant')->count());
     }
 
-    public function test_general_ask_ai_policies_cannot_allocate_pmp_only_provider_tokens(): void
+    public function test_retired_policy_and_override_endpoints_reject_mutations(): void
     {
-        $admin = $this->administrator([]);
-        $member = User::factory()->create(['is_admin' => false]);
-        $this->actingAs($admin);
-        $policy = [
-            'plan_code' => 'plus', 'feature_scope' => 'feature:ask_ai',
-            'max_daily' => 10, 'max_cycle' => 20, 'max_per_conversation' => 5,
-            'max_concurrent' => 1,
-            'active_from_utc' => now()->addMinutes(5)->toISOString(), 'reason' => 'ok',
-        ];
-        $this->postJson('/admin/ai/chat-limits/policies', [
-            ...$policy, 'max_cycle_tokens' => 50000,
-        ])->assertUnprocessable();
-        $this->postJson('/admin/ai/chat-limits/policies', $policy)->assertCreated();
-        $this->postJson('/admin/ai/chat-limits/overrides', [
-            'user_id' => $member->id, 'feature_scope' => 'feature:ask_ai',
-            'max_cycle_tokens' => 50000, 'starts_at_utc' => now()->toISOString(),
-            'reason' => 'ok',
-        ])->assertUnprocessable();
+        $this->actingAs($this->administrator([]));
+        $this->postJson('/admin/ai/chat-limits/policies', ['plan_code' => 'plus'])->assertStatus(410);
+        $this->postJson('/admin/ai/chat-limits/overrides', ['max_cycle_tokens' => 50000])->assertStatus(410);
     }
 
     public function test_server_console_permission_provision_is_explicit_and_idempotent(): void
@@ -228,25 +201,73 @@ final class AiUsageDashboardTest extends TestCase
         $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $member->id, 'available' => 20]);
         $this->getJson('/admin/ai/usage-management/members/'.$member->id)
             ->assertOk()->assertJsonPath('wallet.available', 20)->assertJsonPath('grants.0.total', 20);
-        $this->postJson('/admin/ai/chat-limits/policies', [])->assertUnprocessable();
+        $this->postJson('/admin/ai/chat-limits/policies', [])->assertStatus(410);
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
 
-    public function test_immediate_reply_policy_is_effective_without_client_clock(): void
+    public function test_combined_plan_configuration_saves_flags_and_concurrency_atomically(): void
     {
+        config()->set('pm-ai.hard_chat_concurrent', 3);
         $admin = $this->administrator([]);
-        $this->actingAs($admin);
-        $policy = [
-            'plan_code' => 'plus', 'feature_scope' => 'feature:ask_ai',
-            'max_daily' => 10, 'max_cycle' => 40, 'max_per_conversation' => 10,
-            'max_concurrent' => 1, 'reason' => 'Immediate policy',
+        $policy = \App\Domain\AI\Services\AiAllowancePolicy::class;
+        $concurrency = \App\Domain\AI\Services\AiMemberConcurrency::class;
+        $payload = [
+            'allowances' => ['revision' => $policy::revision($policy::current()),
+                'amounts' => ['free' => 1234, 'plus' => 4321, 'pro' => 8765],
+                'allocation' => ['plus' => ['auto_issue' => false, 'include_complimentary' => true],
+                    'pro' => ['auto_issue' => true, 'include_complimentary' => false]]],
+            'concurrency' => ['revision' => $concurrency::settings()['revision'], 'limits' => ['free' => 1, 'plus' => 2, 'pro' => 3]],
         ];
-        $this->postJson('/admin/ai/chat-limits/policies', $policy)->assertCreated();
-        $this->assertTrue(DB::table('ai_chat_limit_policies')
-            ->where('plan_code', 'plus')->where('feature_scope', 'feature:ask_ai')
-            ->where('max_concurrent', 1)->where('active_from_utc', '<=', now())->exists());
-        $this->postJson('/admin/ai/chat-limits/policies', [
-            ...$policy, 'active_from_utc' => now()->subDay()->toISOString(),
-        ])->assertUnprocessable();
+        $count = DB::table('ai_plan_allowances')->count();
+        $url = '/admin/ai/plan-configuration';
+        $this->actingAs($admin)->putJson($url, [...$payload, 'concurrency' => [...$payload['concurrency'], 'revision' => str_repeat('0', 64)]])->assertUnprocessable();
+        $this->assertSame($count, DB::table('ai_plan_allowances')->count());
+        $this->putJson($url, $payload)->assertOk();
+        $this->assertSame($payload['allowances']['amounts'], $policy::amounts($policy::current()));
+        $this->assertSame($payload['allowances']['allocation'], $policy::allocationOptions($policy::current()));
+        $this->assertSame($payload['concurrency']['limits'], $concurrency::settings()['limits']);
+        $this->putJson($url, $payload)->assertUnprocessable();
+    }
+
+    public function test_shared_plan_allowances_save_atomically_without_publishing_module_permissions(): void
+    {
+        $this->withoutVite();
+        config()->set('pm-ai.enabled', true);
+        $admin = $this->administrator([]);
+        $member = User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]);
+        $policy = \App\Domain\AI\Services\AiAllowancePolicy::class;
+        $revision = $policy::revision($policy::current());
+        $url = '/admin/ai/allowances/plans';
+        $payload = ['revision' => $revision, 'amounts' => ['free' => 8000, 'plus' => 10000, 'pro' => 20000]];
+        $this->actingAs($member)->putJson($url, $payload)->assertForbidden();
+        $this->actingAs($admin)->putJson($url, [...$payload, 'amounts' => [...$payload['amounts'], 'pro' => -1]])->assertUnprocessable();
+        $this->putJson($url, $payload)->assertOk();
+        $this->assertNull(DB::table('membership_module_access')->where('id', 1)->value('published'));
+        $this->assertDatabaseCount('ai_credit_grants', 0);
+        $this->putJson($url, $payload)->assertUnprocessable();
+        $this->get('/admin/module-access')->assertInertia(fn ($page) => $page->where('baseline.tokens.0', 8000)->where('baseline.tokens.1', 10000)->where('baseline.tokens.2', 20000));
+        $this->get('/admin/ai/usage-management')->assertInertia(fn ($page) => $page->where('allowanceSettings.amounts.free', 8000)->where('allowanceSettings.amounts.plus', 10000)->where('allowanceSettings.amounts.pro', 20000));
+        $this->app->forgetScopedInstances();
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
+        $this->assertSame(8000, app(\App\Domain\AI\Services\AiCreditService::class)->balance($member->id)['available']);
+        $this->assertDatabaseCount('ai_credit_grants', 1);
+        $revision = $policy::revision($policy::current());
+        $this->putJson($url, ['revision' => $revision, 'amounts' => ['free' => 9000, 'plus' => 10000, 'pro' => 20000]])->assertOk();
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
+        $this->assertSame(8000, app(\App\Domain\AI\Services\AiCreditService::class)->balance($member->id)['available']);
+        $this->assertDatabaseCount('ai_credit_grants', 1);
+    }
+
+    public function test_immediate_concurrency_is_effective_without_client_clock(): void
+    {
+        config(['pm-ai.hard_chat_concurrent' => 3]);
+        $this->actingAs($this->administrator([]));
+        $policy = \App\Domain\AI\Services\AiMemberConcurrency::class;
+        $this->putJson('/admin/ai/concurrency/plans', ['revision' => $policy::settings()['revision'],
+            'limits' => ['free' => 1, 'plus' => 1, 'pro' => 2]])->assertOk();
+        $this->assertTrue(DB::table('ai_chat_limit_policies')->where('plan_code', 'plus')
+            ->where('feature_scope', $policy::SCOPE)->where('max_concurrent', 1)
+            ->where('active_from_utc', '<=', now())->exists());
     }
 }

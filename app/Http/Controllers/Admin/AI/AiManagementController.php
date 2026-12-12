@@ -39,7 +39,7 @@ final class AiManagementController extends Controller
             'code' => ['required', Rule::in(array_keys(AiFeatureCatalog::FEATURES))],
             'enabled' => ['required', 'boolean'],
             'min_plan' => ['required', Rule::in(['free', 'plus', 'pro', 'staff'])],
-            'model' => ['required', Rule::in(array_values(array_filter(app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), fn ($model) => preg_match('/^(?:gpt-|o[1-9])/', $model))))],
+            'model' => ['required', Rule::in(app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels())],
             'max_input_chars' => ['required', 'integer', 'between:100,20000'],
             'max_output_tokens' => ['required', 'integer', 'between:50,5000'],
             'credit_tariff' => ['required', 'integer', 'between:0,100000'],
@@ -48,8 +48,8 @@ final class AiManagementController extends Controller
             'reason' => ['required', 'string', 'min:8', 'max:500'],
         ]);
         $code = $data['code'];
-        if ($data['enabled'] && AiFeatureCatalog::usesSharedAssistantAllowance($code) && (int) $data['credit_tariff'] < 1) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this assistant.']);
+        if ($data['enabled'] && AiFeatureCatalog::requiresPositiveCredits($code) && (int) $data['credit_tariff'] < 1) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this AI operation.']);
         }
         if ($data['min_plan'] === 'free' && $code !== 'daily_challenge_review') {
             abort(422, 'Only the free Daily Challenge evaluation feature permits this plan.');
@@ -58,12 +58,12 @@ final class AiManagementController extends Controller
             && ($data['min_plan'] !== 'free' || $data['credit_tariff'] !== 0)) {
             abort(422, 'Daily Challenge AI review must remain free.');
         }
-        if (in_array($code, [AiFeatureCatalog::LESSON_ASSISTANT, \App\Domain\AI\Services\CourseStartingPoint::FEATURE], true) && (! app(AiFeatureRouting::class)->compatible($code, 'openai', $data['model']) || ! AiFeatureRouting::price($data['model']))) {
+        if (in_array($code, [AiFeatureCatalog::LESSON_ASSISTANT, \App\Domain\AI\Services\CourseStartingPoint::FEATURE], true) && (! app(AiFeatureRouting::class)->compatible($code, AiFeatureRouting::primaryProvider($code, $data['model']), $data['model']) || ! AiFeatureRouting::price($data['model']))) {
             abort(422, 'Choose an approved, compatible Course AI model with current pricing.');
         }
         if (in_array($code, ['scenario_generate', 'daily_challenge_review'], true)
-            && (! app(AiFeatureRouting::class)->compatible($code, 'openai', $data['model']) || ! AiFeatureRouting::price($data['model']))) {
-            abort(422, 'Choose an approved, compatible OpenAI text model with current pricing.');
+            && (! app(AiFeatureRouting::class)->compatible($code, AiFeatureRouting::primaryProvider($code, $data['model']), $data['model']) || ! AiFeatureRouting::price($data['model']))) {
+            abort(422, 'Choose an approved, compatible text model with current pricing.');
         }
         if (in_array($code, ['scenario_generate', 'trend_draft'], true)
             && $data['min_plan'] !== 'staff') {
@@ -82,6 +82,9 @@ final class AiManagementController extends Controller
             if ($pmp && (($code === 'pmp_explain' && ! $data['enabled'] && $rows->get('pmp_followup')?->enabled)
                 || ($code === 'pmp_followup' && $data['enabled'] && ! $rows->get('pmp_explain')?->enabled))) {
                 abort(422, 'Enable question explanations before follow-up tutoring. Disable follow-up tutoring first.');
+            }
+            if ($before && AiFeatureRouting::providerForModel($before->model) !== AiFeatureRouting::providerForModel($data['model'])) {
+                abort(422, 'Change provider and credential together using Feature instructions & routing.');
             }
             $old = $before ? (array) $before : null;
             $payload = collect($data)->except(['code', 'reason'])->all();

@@ -23,7 +23,7 @@ function errorText(code?: string, status?: number) {
     if (code === 'COURSE_AI_DAILY_LIMIT') return 'Your shared daily AI reply allowance has been reached. It resets at midnight Dhaka time.';
     if (code === 'COURSE_AI_CYCLE_LIMIT') return 'Your membership cycle AI reply allowance has been reached. Check Plan & usage.';
     if (code === 'CONVERSATION_LIMIT_REACHED') return 'The reply allowance for this conversation has been reached.';
-    if (code === 'COURSE_AI_CONCURRENT_LIMIT') return 'Another AI request is pending. Wait for it to finish or check its status.';
+    if (code === 'AI_CONCURRENT_LIMIT' || code === 'COURSE_AI_CONCURRENT_LIMIT') return 'Another AI request is pending. Wait for it to finish or check its status.';
     if (code === 'CHAT_LIMIT_REACHED') return 'Your shared AI reply allowance has been reached. Check Plan & usage.';
     if (code === 'PROVIDER_QUOTA_EXHAUSTED') return 'The AI provider billing quota has been reached. Please contact support.';
     if (code === 'PROVIDER_RATE_LIMITED' || code === 'PROVIDER_UNAVAILABLE') return 'The AI provider is temporarily busy. Please try again later.';

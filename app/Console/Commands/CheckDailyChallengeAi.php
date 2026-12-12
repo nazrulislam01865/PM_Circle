@@ -36,9 +36,9 @@ final class CheckDailyChallengeAi extends Command
 
         $this->line('Gateway enabled: '.(config('pm-ai.enabled') ? 'yes' : 'no'));
         $this->line('Editorial enabled: '.(config('pm-ai.editorial_enabled') ? 'yes' : 'no'));
-        $this->line('Generation credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('scenario_generate', 'daily_challenge_api_key') ? 'yes' : 'no'));
+        $this->line('Generation credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('scenario_generate', app(\App\Domain\AI\Services\AiFeatureRouting::class)->configuredSlot('scenario_generate')) ? 'yes' : 'no'));
         $this->line('Daily Challenge credential configured: '.(filled(app(\App\Domain\AI\Services\AiFeatureRouting::class)->dailyChallengeModerationSecret()) ? 'yes' : 'no'));
-        $this->line('Review credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('daily_challenge_review', 'daily_challenge_api_key') ? 'yes' : 'no'));
+        $this->line('Review credential configured: '.(app(\App\Domain\AI\Services\AiFeatureRouting::class)->primaryConfigured('daily_challenge_review', app(\App\Domain\AI\Services\AiFeatureRouting::class)->configuredSlot('daily_challenge_review')) ? 'yes' : 'no'));
         $this->line('Publication (Asia/Dhaka): '.$settings->publish_time);
         $this->line('Auto-publish: '.($settings->auto_publish ? 'yes' : 'no'));
         $this->line('Auto-review: '.($settings->auto_review ? 'yes' : 'no'));

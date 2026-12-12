@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Domain\AI\Services\AiFeatureCatalog;
+use App\Domain\AI\Services\AiMemberConcurrency;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -15,13 +16,13 @@ final class ConfigurePmpAiChat extends Command
         {--output-rate= : Verified output price in USD per million tokens}
         {--explain-credits= : Approved PMwaypoint credits for initial explanation}
         {--followup-credits= : Approved PMwaypoint credits per follow-up}
-        {--daily-limit= : Successful messages allowed per day}
-        {--cycle-limit= : Successful messages allowed per billing cycle}
-        {--question-limit= : Successful messages allowed for one question}
-        {--cycle-tokens= : Total provider input+output tokens allocated per subscription cycle}
+        {--daily-limit= : Deprecated; no longer enforced}
+        {--cycle-limit= : Deprecated; no longer enforced}
+        {--question-limit= : Deprecated; no longer enforced}
+        {--cycle-tokens= : Deprecated; no longer enforced}
         {--concurrent-limit=1 : Maximum in-flight requests per member}
         {--model=gpt-5-nano : Allowed exam tutor model}
-        {--local-test : Local/testing-only PMP tutoring with zero member credits and bounded chat quotas}';
+        {--local-test : Deprecated; zero-credit chat is no longer supported}';
 
     protected $description = 'Configure PMP-only AI tutoring in local/staging with explicit cost, tariff and quota inputs';
 
@@ -31,37 +32,22 @@ final class ConfigurePmpAiChat extends Command
             $this->error('Production setup is intentionally blocked. Use the audited administrator API after approval.');
             return self::FAILURE;
         }
-        $localTest = (bool) $this->option('local-test');
-        if ($localTest && ! app()->environment(['local', 'testing'])) {
-            $this->error('--local-test is permitted only when APP_ENV=local or testing.');
+        if ($this->option('local-test')) {
+            $this->error('Zero-credit chat is retired. Configure positive tariffs and grant test credits instead.');
             return self::FAILURE;
         }
-        if ($localTest && AiFeatureCatalog::usesSharedAssistantAllowance('pmp_explain')) {
-            $this->error('Zero-charge local testing requires PM_AI_SHARED_ASSISTANT_ALLOWANCE=false. For normal shared-wallet testing, configure approved positive tariffs instead.');
-            return self::FAILURE;
+        foreach (['daily-limit', 'cycle-limit', 'question-limit', 'cycle-tokens'] as $retired) {
+            if ($this->option($retired) !== null) $this->warn('--'.$retired.' is retired and ignored.');
         }
         $model = (string) $this->option('model');
-        if ($localTest && $model !== 'gpt-5-nano') {
-            $this->error('--local-test is limited to gpt-5-nano.');
-            return self::FAILURE;
-        }
-        // Provider rates are USD cost-accounting snapshots, not PMwaypoint member pricing.
-        // These reference rates are ONLY for a limited local test. Review before wider rollout.
-        $testDefaults = $localTest ? [
-            'input-rate' => '0.05', 'cached-rate' => '0.005', 'output-rate' => '0.40',
-            'explain-credits' => '0', 'followup-credits' => '0',
-            'daily-limit' => '10', 'cycle-limit' => '50',
-            'question-limit' => '10', 'concurrent-limit' => '1',
-            'cycle-tokens' => '50000',
-        ] : [];
         if (! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true)) {
             $this->error('Model is not listed in PM_AI_ALLOWED_MODELS.');
             return self::FAILURE;
         }
         $numbers = [];
         foreach (['input-rate', 'cached-rate', 'output-rate', 'explain-credits', 'followup-credits',
-            'daily-limit', 'cycle-limit', 'question-limit', 'concurrent-limit', 'cycle-tokens'] as $name) {
-            $value = $this->option($name) ?? ($testDefaults[$name] ?? null);
+            'concurrent-limit'] as $name) {
+            $value = $this->option($name);
             $isRate = str_ends_with($name, '-rate');
             $valid = $value !== null && $value !== '' && is_numeric($value)
                 && (float) $value >= 0 && (float) $value <= ($isRate ? 100 : 100000)
@@ -70,27 +56,19 @@ final class ConfigurePmpAiChat extends Command
                 $this->error('Invalid or missing --'.$name.'. Set explicit approved prices, tariffs and limits.');
                 return self::FAILURE;
             }
-            if ($localTest && in_array($name, ['explain-credits', 'followup-credits'], true)
-                && (int) $value !== 0) {
-                $this->error('--local-test cannot charge member credits.');
-                return self::FAILURE;
-            }
-            if (! $localTest && in_array($name, ['explain-credits', 'followup-credits'], true) && AiFeatureCatalog::usesSharedAssistantAllowance('pmp_explain') && (int) $value < 1) {
+            if (in_array($name, ['explain-credits', 'followup-credits'], true) && (int) $value < 1) {
                 $this->error('Shared-wallet mode requires a positive approved tariff for --'.$name.'.');
                 return self::FAILURE;
             }
             $numbers[$name] = $value;
         }
-        if ((int) $numbers['daily-limit'] > (int) config('pm-ai.hard_chat_daily')
-            || (int) $numbers['cycle-limit'] > (int) config('pm-ai.hard_chat_cycle')
-            || (int) $numbers['question-limit'] > (int) config('pm-ai.hard_chat_conversation')
-            || (int) $numbers['concurrent-limit'] > (int) config('pm-ai.hard_chat_concurrent')
-            || (int) $numbers['cycle-tokens'] > (int) config('pm-ai.hard_pmp_cycle_tokens')) {
-            $this->error('Policy exceeds a platform-level hard chat ceiling.');
+        if ((int) $numbers['concurrent-limit'] > AiMemberConcurrency::hardLimit()) {
+            $this->error('Concurrency exceeds the platform safety ceiling.');
             return self::FAILURE;
         }
 
         DB::transaction(function () use ($catalog, $model, $numbers): void {
+            DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
             $now = now();
             $lastPrice = DB::table('ai_model_prices')->where('model', $model)
                 ->where('effective_from', '<=', $now)->orderByDesc('effective_from')->first();
@@ -128,7 +106,7 @@ final class ConfigurePmpAiChat extends Command
                     'tariff_version' => $existing ? (int) $existing->tariff_version
                         + (int) ((int) $existing->credit_tariff !== $tariff) : 1,
                     'prompt_version' => $version, 'max_input_chars' => 2000,
-                    'max_output_tokens' => $code === 'pmp_explain' ? 1200 : 1000, 'daily_limit' => (int) $numbers['daily-limit'],
+                    'max_output_tokens' => $code === 'pmp_explain' ? 1200 : 1000, 'daily_limit' => null,
                     'updated_at' => $now,
                 ];
                 if ($existing) {
@@ -139,22 +117,22 @@ final class ConfigurePmpAiChat extends Command
             }
             foreach (['plus', 'pro'] as $plan) {
                 $last = DB::table('ai_chat_limit_policies')->where('plan_code', $plan)
-                    ->where('feature_scope', 'feature:pmp')->orderByDesc('version')->first();
+                    ->where('feature_scope', AiMemberConcurrency::SCOPE)->orderByDesc('version')->first();
                 $limits = [
-                    'max_daily' => (int) $numbers['daily-limit'],
-                    'max_cycle' => (int) $numbers['cycle-limit'],
-                    'max_per_conversation' => (int) $numbers['question-limit'],
+                    'max_daily' => 0,
+                    'max_cycle' => 0,
+                    'max_per_conversation' => 0,
                     'max_concurrent' => (int) $numbers['concurrent-limit'],
-                    'max_cycle_tokens' => (int) $numbers['cycle-tokens'],
+                    'max_cycle_tokens' => null,
                 ];
                 $unchanged = $last && (bool) $last->enabled;
                 foreach ($limits as $name => $value) {
-                    $unchanged = $unchanged && (int) $last->{$name} === $value;
+                    $unchanged = $unchanged && ($value === null ? $last->{$name} === null : (int) $last->{$name} === $value);
                 }
                 if (! $unchanged) {
                     DB::table('ai_chat_limit_policies')->insert([
                         'version' => $last ? (int) $last->version + 1 : 1,
-                        'plan_code' => $plan, 'feature_scope' => 'feature:pmp',
+                        'plan_code' => $plan, 'feature_scope' => AiMemberConcurrency::SCOPE,
                         ...$limits, 'enabled' => true, 'active_from_utc' => $now,
                         'created_at' => $now, 'updated_at' => $now,
                     ]);
@@ -162,16 +140,10 @@ final class ConfigurePmpAiChat extends Command
             }
         }, 3);
 
-        $this->info(($localTest ? 'Local zero-credit testing' : 'Staging PMP tutor')
+        $this->info('Staging PMP tutor'
             .' configured for '.$model.'. No other AI features were enabled.');
-        if ($localTest) {
-            $this->warn('Local-test default provider rates are reference accounting values; verify current OpenAI prices before rollout.');
-            $this->info('Zero member credits; 10/day, 50/cycle, 10/question, 1 concurrent, 50,000 provider tokens/cycle by default.');
-        }
         $this->line('Set PM_AI_ENABLED=true locally, clear config and start the ai-interactive queue worker.');
-        $this->warn($localTest
-            ? 'A Plus/Pro membership is still required. For demo memberships in local testing only, set PM_AI_ALLOW_DEMO_CREDIT_GRANTS=true. No credit grant is needed for zero-cost messages.'
-            : 'A valid Plus/Pro membership and a credit grant are still required; this command does not mint member credits.');
+        $this->warn('A valid membership and a credit grant are required. This command also sets shared Plus/Pro concurrency; it does not mint credits.');
         return self::SUCCESS;
     }
 

@@ -29,6 +29,6 @@ final class ScrumSimulatorController extends Controller
         abort_unless(MemberFeatureAccess::allowsExamSimulator($plans->code($request->user())), 403,
             'Exam Simulator access requires an active Plus or Pro membership.');
 
-        return Inertia::render('public/ComingSoon', ['title' => 'Scrum / CSM Simulator']);
+        return Inertia::render('account/FeatureLocked', ['title' => 'Scrum / CSM Simulator', 'unreleased' => true]);
     }
 }

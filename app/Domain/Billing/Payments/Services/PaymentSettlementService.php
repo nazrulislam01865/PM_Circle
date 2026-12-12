@@ -6,6 +6,7 @@ use App\Domain\AI\Services\AiCreditService;
 use App\Domain\Billing\Payments\DTO\VerifiedPayment;
 use App\Domain\Billing\Payments\PaymentFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
+use App\Domain\Billing\Queries\ModuleAccess;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -65,8 +66,7 @@ final class PaymentSettlementService
                     // The subscriber must still be eligible when the delayed payment finally clears.
                     $user = User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
                     $current = $this->plans->details($user);
-                    if ($current['source'] !== 'subscription'
-                        || ! in_array($current['code'], ['plus', 'pro'], true)) {
+                    if (! ModuleAccess::refill($current)) {
                         DB::table('payment_orders')->where('id', $order->id)->update([
                             'gateway_transaction_id' => $receipt->transactionId,
                             'verified_at' => now(), 'status' => 'fulfillment_review',
@@ -100,6 +100,7 @@ final class PaymentSettlementService
                     if ($order->product_type === 'ai_credit') {
                         $reviewRequired = ! $this->credits->revokePurchased($order->user_id, $order->uuid);
                     } elseif ($order->product_type === 'membership') {
+                        DB::table('users')->where('id', $order->user_id)->lockForUpdate()->first(['id']);
                         if (! $order->subscription_id) {
                             throw new PaymentFailure('SUBSCRIPTION_NOT_FOUND', 503);
                         }

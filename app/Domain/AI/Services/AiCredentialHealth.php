@@ -21,7 +21,7 @@ final class AiCredentialHealth
             $cacheKey = 'pm:ai-health:'.hash('sha256', $ref.'|'.$code);
             if (! Cache::add($cacheKey, true, now()->addMinutes(30))) return;
             $id = (int) substr($ref, strlen('credential:'));
-            $name = $id ? DB::table('ai_workspace_credentials')->where('id', $id)->value('name') : (AiRuntimeSettings::SLOTS[substr($ref, strlen('credential:env:'))]['name'] ?? 'Environment credential');
+            $name = $id ? DB::table('ai_workspace_credentials')->where('id', $id)->value('name') : (AiRuntimeSettings::slots()[substr($ref, strlen('credential:env:'))]['name'] ?? 'Environment credential');
             $safe = in_array($code, ['PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_MODEL_NOT_FOUND', 'PROVIDER_RESOURCE_NOT_FOUND', 'PROVIDER_RATE_LIMITED', 'PROVIDER_REJECTED', 'PROVIDER_UNAVAILABLE', 'PROVIDER_STATUS_UNKNOWN', 'POST_CHECK_KEY_DENIED', 'POST_CHECK_RATE_LIMITED', 'POST_CHECK_PROVIDER_UNAVAILABLE'], true) ? $code : 'PROVIDER_FAILURE';
             if ($id) DB::table('ai_workspace_credentials')->where('id', $id)->update(['health_code' => $safe, 'checked_at' => now()]);
             else app(AiWorkspaceCredentials::class)->recordEnvironmentHealth(substr($ref, strlen('credential:env:')), $safe);

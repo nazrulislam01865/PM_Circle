@@ -45,7 +45,7 @@ final class SetTemporaryMembership
             if ($signup || $code !== 'free') {
                 $price = PlanPrice::query()->whereHas('plan', fn ($query) => $query->where('code', $code)->where('active', true)
                     ->when($signup, fn ($plan) => $plan->where('signup_visible', true)))
-                    ->where('months', $months)->where('active', true)->orderByDesc('version')->first(['id']);
+                    ->latestVersion()->where('months', $months)->where('active', true)->orderByDesc('version')->first(['id']);
                 if (! $price) {
                     throw ValidationException::withMessages(['months' => 'This plan duration is unavailable.']);
                 }
@@ -57,7 +57,9 @@ final class SetTemporaryMembership
                 // administrator may adjust it. Switching to a different plan remains opt-in demo behavior.
                 $now = now();
                 $sameActive = $existing && $existing->plan_code === $code
-                    && ($existing->ends_at === null || $existing->ends_at > $now->toDateTimeString());
+                    && ($code === 'free' || ($existing->starts_at !== null && $existing->ends_at !== null
+                        && $existing->starts_at <= $now->toDateTimeString()
+                        && $existing->ends_at > $now->toDateTimeString()));
                 if (! $sameActive || $signup) {
                     $term = $code === 'free' ? null : $months;
                     $values = [

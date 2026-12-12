@@ -1,5 +1,6 @@
 <?php
 require dirname(__DIR__, 2).'/app/Domain/AI/Support/AiFailure.php';
+require dirname(__DIR__, 2).'/app/Domain/AI/Services/AiFeatureCatalog.php';
 require dirname(__DIR__, 2).'/app/Domain/AI/Providers/ProviderSafety.php';
 use App\Domain\AI\Providers\ProviderSafety;
 use App\Domain\AI\Support\AiFailure;

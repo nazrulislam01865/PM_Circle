@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
-use App\Domain\AI\Services\AiChatQuotaService;
+use App\Domain\AI\Services\AiAllowancePolicy;
+use App\Domain\AI\Services\AiMemberConcurrency;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\AiExecutionRetry;
 use App\Domain\AI\Services\AiReferenceCache;
 use App\Domain\AI\Services\AiProviderUsageReport;
 use App\Domain\AI\Services\LessonAiContext;
-use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -46,33 +46,26 @@ final class AiUsageDashboardController extends Controller
             ->selectRaw('COALESCE(SUM(cost_usd), 0) as cost_usd')
             ->groupBy('feature_code', 'status')->orderBy('feature_code')->get();
 
-        // A constant-size snapshot: latest effective and next scheduled policy per plan/feature.
-        // Window functions keep query count constant as published policy history grows.
-        $policies = collect();
-        if ($canQuotas) {
-            $current = DB::table('ai_chat_limit_policies')->where('enabled', true)
-                ->where('active_from_utc', '<=', now())->select('*')
-                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY plan_code, feature_scope ORDER BY active_from_utc DESC, version DESC) AS position');
-            $upcoming = DB::table('ai_chat_limit_policies')->where('enabled', true)
-                ->where('active_from_utc', '>', now())->select('*')
-                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY plan_code, feature_scope ORDER BY active_from_utc ASC, version ASC) AS position');
-            $policies = DB::query()->fromSub($current, 'p')->where('position', 1)->get()
-                ->concat(DB::query()->fromSub($upcoming, 'p')->where('position', 1)->get());
-        }
         $overrides = $canQuotas ? DB::table('ai_chat_user_overrides as o')
             ->join('users as u', 'u.id', '=', 'o.user_id')
             ->select('o.*', 'u.name as member_name', 'u.email as member_email')
+            ->whereIn('o.feature_scope', [AiMemberConcurrency::SCOPE, ...AiMemberConcurrency::LEGACY_SCOPES])
+            ->whereNotNull('o.max_concurrent')->where('o.status', 'active')
+            ->where(fn ($query) => $query->whereNull('o.ends_at_utc')->orWhere('o.ends_at_utc', '>', now()))
             ->orderByDesc('o.id')->limit(40)->get() : [];
         $allowances = collect();
+        $allowanceSettings = null;
         if ($canCredits) {
-            $currentAllowances = DB::table('ai_plan_allowances')
-                ->where('active_from_utc', '<=', now())->select('*')
-                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY plan_code ORDER BY active_from_utc DESC, version DESC) AS position');
             $futureAllowances = DB::table('ai_plan_allowances')
                 ->where('active_from_utc', '>', now())->select('*')
                 ->selectRaw('ROW_NUMBER() OVER (PARTITION BY plan_code ORDER BY active_from_utc ASC, version ASC) AS position');
-            $allowances = DB::query()->fromSub($currentAllowances, 'a')
-                ->where('position', 1)->get()
+            $current = AiAllowancePolicy::current();
+            $allowanceSettings = [
+                'revision' => AiAllowancePolicy::revision($current),
+                'amounts' => AiAllowancePolicy::amounts($current),
+                'allocation' => AiAllowancePolicy::allocationOptions($current),
+            ];
+            $allowances = $current->values()
                 ->concat(DB::query()->fromSub($futureAllowances, 'a')->where('position', 1)->get());
         }
         $report = $request->query('report');
@@ -99,24 +92,21 @@ final class AiUsageDashboardController extends Controller
                     'provider_concurrency' => (int) config('pm-ai.provider_max_concurrent'),
                 ],
                 'hard_limits' => [
-                    'daily' => config('pm-ai.hard_chat_daily'),
-                    'cycle' => config('pm-ai.hard_chat_cycle'),
-                    'conversation' => config('pm-ai.hard_chat_conversation'),
                     'concurrent' => config('pm-ai.hard_chat_concurrent'),
-                    'pmp_tokens' => config('pm-ai.hard_pmp_cycle_tokens'),
                 ],
             ],
             'totals' => $totals,
             'providerUsage' => fn () => app(AiProviderUsageReport::class)->since($since),
             'byFeature' => $byFeature,
-            'policies' => $policies,
+            'concurrencySettings' => $canQuotas ? AiMemberConcurrency::settings() : null,
             'overrides' => $overrides,
             'allowances' => $allowances,
+            'allowanceSettings' => $allowanceSettings,
             'audit' => $audit,
-            'initialTab' => $request->query('tab') === 'reports' ? 'reports' : null,
+            'initialTab' => in_array($request->query('tab'), ['overview', 'plans', 'members', 'reports', 'pricing'], true) ? $request->query('tab') : null,
             'initialReport' => $report,
             'featureLimits' => $canQuotas ? $this->featureLimits() : [],
-            'initialFeature' => $canQuotas && $request->query('feature') === AiFeatureCatalog::LESSON_ASSISTANT ? AiFeatureCatalog::LESSON_ASSISTANT : null,
+            'initialFeature' => $canQuotas && in_array($request->query('feature'), [...array_keys(AiFeatureCatalog::FEATURES), 'resume_extract'], true) ? $request->query('feature') : null,
         ]);
     }
 
@@ -138,7 +128,7 @@ final class AiUsageDashboardController extends Controller
                 'daily_limit' => AiFeatureCatalog::usesSharedCredits($row->code) || $row->daily_limit === null ? null : (int) $row->daily_limit,
                 'daily_usd' => AiFeatureCatalog::usesSharedCredits($row->code) ? null : $routes->get($row->code)?->daily_usd,
                 'shared_credit_wallet' => AiFeatureCatalog::usesSharedCredits($row->code),
-                'requires_positive_credits' => AiFeatureCatalog::usesSharedAssistantAllowance($row->code),
+                'requires_positive_credits' => AiFeatureCatalog::requiresPositiveCredits($row->code),
                 'editable_member_limits' => ! in_array($row->code, ['daily_challenge_review', 'scenario_generate', 'trend_draft'], true),
             ];
         })->all();
@@ -160,7 +150,7 @@ final class AiUsageDashboardController extends Controller
             'lesson_context_bytes' => $lesson ? ['sometimes', 'required', 'integer', 'between:6000,18000'] : ['missing'],
             'lesson_history_messages' => $lesson ? ['sometimes', 'required', 'integer', Rule::in([0, 2, 4, 6, 8, 10, 12])] : ['missing'],
             'request_daily_limit' => $fixed || $shared ? ['prohibited'] : ['sometimes', 'required', 'integer', 'between:1,20'],
-            'credit_tariff' => $fixed || $extract ? ['prohibited'] : ['sometimes', 'required', 'integer', AiFeatureCatalog::usesSharedAssistantAllowance($feature) ? 'between:1,100000' : 'between:0,100000'],
+            'credit_tariff' => $fixed || $extract ? ['prohibited'] : ['sometimes', 'required', 'integer', AiFeatureCatalog::requiresPositiveCredits($feature) ? 'between:1,100000' : 'between:0,100000'],
             'daily_usd' => $shared ? ['prohibited'] : ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
         ]);
         $routing->saveUsageLimits($feature, $data, $request->user()->id, $access);
@@ -182,13 +172,21 @@ final class AiUsageDashboardController extends Controller
         $this->authorizeMemberLookup($request, $access);
         $input = $request->validate(['q' => ['required', 'string', 'min:2', 'max:80']]);
         $needle = mb_strtolower(trim($input['q']));
-        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $needle);
-
-        $members = DB::table('users')->where('is_admin', false)
-            ->where(function ($query) use ($escaped): void {
-                $query->whereRaw("LOWER(email) LIKE ? ESCAPE '\\'", ["%{$escaped}%"])
-                    ->orWhereRaw("LOWER(name) LIKE ? ESCAPE '\\'", ["%{$escaped}%"]);
-            })->orderBy('id')->limit(12)->get(['id', 'name', 'email']);
+        if (mb_strlen($needle) < 2) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['q' => 'Enter at least two characters.']);
+        }
+        // Use a portable explicit escape character; wildcard input is literal, not a directory query.
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $needle);
+        $pattern = "%{$escaped}%";
+        // Administrators may also use member AI and already support audited manual grants.
+        // Include their accounts in lookup, but do not change automatic grant eligibility.
+        $members = DB::table('users')
+            ->where(function ($query) use ($pattern): void {
+                $query->whereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$pattern]);
+            })->orderByRaw('CASE WHEN LOWER(email) = ? OR LOWER(name) = ? THEN 0 ELSE 1 END', [$needle, $needle])
+            ->orderBy('id')->limit(12)->get(['id', 'name', 'email', 'is_admin', 'status'])
+            ->map(fn ($member) => [...(array) $member, 'id' => (int) $member->id, 'is_admin' => (bool) $member->is_admin]);
 
         return response()->json(['members' => $members]);
     }
@@ -196,28 +194,23 @@ final class AiUsageDashboardController extends Controller
     public function syncAllowance(Request $request, int $user, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_credits');
-        $member = User::query()->where('is_admin', false)->findOrFail($user);
+        $member = User::query()->findOrFail($user);
+        abort_if(! config('pm-ai.enabled') || $member->is_admin || $member->status !== 'active' || ! $member->email_verified_at, 422, 'Automatic plan credits require the enabled AI gateway and an active, verified non-administrator member.');
         app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
         return response()->json(['wallet' => app(\App\Domain\AI\Services\AiCreditService::class)->balance($user)]);
     }
 
     /** Member detail is owner-scoped by an explicit admin permission, with no private prompt text. */
     public function member(Request $request, int $user, AiAdminAccess $access,
-        AiChatQuotaService $quotas, CurrentMemberPlan $plans): JsonResponse
+        CurrentMemberPlan $plans): JsonResponse
     {
         $canCredits = $this->authorizeMemberLookup($request, $access);
-        $member = User::query()->where('is_admin', false)->findOrFail($user);
-        $features = [];
-        foreach (['pmp' => 'pmp_explain', 'ask_ai' => 'ask_ai'] as $name => $code) {
-            try {
-                $features[$name] = $quotas->summary($member, $code, includeConcurrent: true);
-            } catch (AiFailure $failure) {
-                if (! in_array($failure->safeCode, ['CHAT_POLICY_NOT_CONFIGURED', 'NOT_ENTITLED'], true)) {
-                    throw $failure;
-                }
-                $features[$name] = ['enabled' => false, 'code' => $failure->safeCode];
-            }
-        }
+        $member = User::query()->findOrFail($user);
+        $membership = $plans->details($member);
+        $plan = $membership['code'];
+        $planLimit = AiMemberConcurrency::planLimit(AiMemberConcurrency::current([$plan]), AiMemberConcurrency::hardLimit());
+        $concurrent = ['used' => 0, 'pending' => AiMemberConcurrency::pending((int) $member->id),
+            'limit' => AiMemberConcurrency::limit((int) $member->id, $plan, $planLimit)];
         $wallet = app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $member->id);
         $requests = DB::table('ai_requests')->where('user_id', $member->id)
             ->orderByDesc('id')->limit(15)
@@ -226,9 +219,15 @@ final class AiUsageDashboardController extends Controller
                 ...($canCredits ? ['provider_request_id'] : [])]);
 
         return response()->json([
-            'member' => $member->only(['id', 'name', 'email']),
-            'plan' => $plans->code($member),
-            'limits' => $features,
+            'member' => $member->only(['id', 'name', 'email', 'is_admin', 'status']),
+            'can_sync_allowance' => ! $member->is_admin && $member->status === 'active' && $member->email_verified_at !== null && (bool) config('pm-ai.enabled'),
+            'plan' => $plan, 'membership' => $membership, 'plan_concurrency' => $planLimit,
+            'overrides' => $access->allows($request->user(), 'ai.manage_quotas') ? DB::table('ai_chat_user_overrides')
+                ->where('user_id', $member->id)->whereIn('feature_scope', [AiMemberConcurrency::SCOPE, ...AiMemberConcurrency::LEGACY_SCOPES])
+                ->where('status', 'active')->whereNotNull('max_concurrent')
+                ->where(fn ($query) => $query->whereNull('ends_at_utc')->orWhere('ends_at_utc', '>', now()))
+                ->orderByDesc('id')->limit(40)->get(['id', 'user_id', 'feature_scope', 'status', 'starts_at_utc', 'ends_at_utc', 'max_concurrent', 'reason']) : [],
+            'concurrent' => $concurrent,
             'wallet' => $wallet ?? ['available' => 0, 'reserved' => 0, 'spent_lifetime' => 0],
             'requests' => $requests,
             'grants' => $canCredits ? DB::table('ai_credit_grants')->where('user_id', $member->id)

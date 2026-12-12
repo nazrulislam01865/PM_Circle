@@ -5,8 +5,8 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 const page=read('resources/js/pages/admin/DailyChallenge.tsx');
 const controller=read('app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php');
 test('private test generation restored without changing direct release',()=>{
-    assert.match(page,/onClick=\{generateTest\}>Generate test drafts/);
-    assert.match(page,/mode:'test',key,count:1/);
+    assert.match(page,/onClick=\{generateTest\}>\{testSubmitting\?.*Generate test drafts/);
+    assert.match(page,/mode:'test',key:testKey\.current,count:1/);
     assert.match(controller,/\$mode === 'test' \? 'daily-test:'/);
     assert.match(page,/\/release`\)\}>Release/);
     assert.doesNotMatch(page,/Release approved draft|Publish now|Generate for date/);

@@ -22,6 +22,8 @@ import { Avatar } from '@/components/pm/Avatar';
 import { ScenarioStoryContent } from '@/components/scenarios/ScenarioStoryContent';
 import { ScenarioDetailsAside } from '@/components/scenarios/ScenarioDetailsAside';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
+import type { DashboardShellData } from '@/types/dashboard';
 import { EngagementOverflowMenu } from '@/components/community/EngagementOverflowMenu';
 import { EngagementActionBar } from '@/components/community/EngagementActionBar';
 import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
@@ -127,12 +129,14 @@ export default function Show({ scenario, responses, related }: Props) {
                 id: number;
                 name: string;
                 onboarding_step: number;
+                is_admin?: boolean;
                 email_verified_at: string | null;
                 avatar_path?: string | null;
             } | null;
         };
+        memberShell?: DashboardShellData | null;
     }>();
-    const { auth } = page.props;
+    const { auth, memberShell } = page.props;
     const [removedAnswers, setRemovedAnswers] = useState<number[]>([]);
     const responseCount = Math.max(0, (responses.total ?? responses.data.length) - removedAnswers.filter(id => responses.data.some(item => item.id === id)).length);
 
@@ -148,7 +152,7 @@ export default function Show({ scenario, responses, related }: Props) {
         return () => window.clearInterval(timer);
     }, [ownQueued]);
 
-    const memberView = page.url.split('?')[0].startsWith('/dashboard/daily-challenge/');
+    const memberView = Boolean(memberShell && auth?.user && !auth.user.is_admin && auth.user.onboarding_step >= 3);
     const libraryRoot = memberView ? '/dashboard/daily-challenge' : '/daily-challenge';
     const isGuest = !auth?.user;
     const expired = Boolean(scenario.expires_at && new Date(scenario.expires_at).getTime() <= Date.now());
@@ -235,16 +239,16 @@ export default function Show({ scenario, responses, related }: Props) {
         });
     };
 
-    return (
-        <PublicLayout active="/daily-challenge" joinLabel="Join the community">
+    const content = (
+        <>
             <Head title={`${scenario.title} · PMwaypoint`} />
 
-            <div className="pm-container pm-page pm-scenario-detail-page">
+            <div className={memberView ? "pm-scenario-detail-page" : "pm-container pm-page pm-scenario-detail-page"}>
                 {/* Breadcrumbs & back navigation */}
-                <nav className="pm-crumbs" aria-label="Breadcrumb">
-                    <Link href={applicationUrl(memberView ? '/dashboard' : '/')}>Home</Link> &nbsp;/&nbsp; <Link href={applicationUrl("/learning")}>Learn &amp; Practice</Link> &nbsp;/&nbsp; <Link href={applicationUrl(libraryRoot)}>Daily challenge</Link> &nbsp;/&nbsp;{' '}
+                {!memberView && <nav className="pm-crumbs" aria-label="Breadcrumb">
+                    <Link href={applicationUrl("/")}>Home</Link> &nbsp;/&nbsp; <Link href={applicationUrl("/learning")}>Learn &amp; Practice</Link> &nbsp;/&nbsp; <Link href={applicationUrl(libraryRoot)}>Daily challenge</Link> &nbsp;/&nbsp;{' '}
                     <span aria-current="page">{scenario.title}</span>
-                </nav>
+                </nav>}
 
                 <div style={{ marginBottom: 'var(--s4)' }}>
                     <Link href={applicationUrl(libraryRoot)} className="pm-back" style={{ fontWeight: 'var(--type-weight-semibold)' }}>
@@ -580,6 +584,9 @@ export default function Show({ scenario, responses, related }: Props) {
                 </div>
             </div>
             <JoinCommunityDialog action={joinAction} onClose={() => setJoinAction(null)} hasAccount={Boolean(auth?.user)} />
-        </PublicLayout>
+        </>
     );
+
+    if (memberView && memberShell) return <MemberDashboardLayout dashboard={memberShell}>{content}</MemberDashboardLayout>;
+    return <PublicLayout active="/daily-challenge" joinLabel="Join the community">{content}</PublicLayout>;
 }

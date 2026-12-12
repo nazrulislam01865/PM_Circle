@@ -1,3 +1,4 @@
+import { MemberAccessLink } from '@/components/dashboard/MemberAccessLink';
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Check, LockKeyhole, Sparkle } from 'lucide-react';
@@ -61,11 +62,11 @@ export function LatestBadgeCards({ badges, action, variant = 'panel' }: { badges
                     <strong>{badge.name}</strong>
                     {badge.earnedAt && <time dateTime={badge.earnedAt}>{achievementDate(badge.earnedAt)}</time>}
                 </li>)}</ul> : <p className="pm-ach-empty">No activity badges earned yet.</p>}
-                <Link href={applicationUrl(achievementHref)} className="pm-button pm-button-outline pm-profile-latest-badges-action">View all achievements <ArrowRight aria-hidden="true"/></Link>
+                <MemberAccessLink href={achievementHref} label="Achievements" className="pm-button pm-button-outline pm-profile-latest-badges-action">View all achievements <ArrowRight aria-hidden="true"/></MemberAccessLink>
             </div>
         </section>;
     }
-    return <AchievementPanel title="Latest badges" description="The three most recent earned badges on the member profile." action={action ?? <Link href={applicationUrl(achievementHref)} className="pm-button pm-button-sm pm-button-outline">View achievements</Link>}>
+    return <AchievementPanel title="Latest badges" description="The three most recent earned badges on the member profile." action={action ?? <MemberAccessLink href={achievementHref} label="Achievements" className="pm-button pm-button-sm pm-button-outline">View achievements</MemberAccessLink>}>
         {badges.length ? <div className="pm-ach-badge-grid">{badges.map(badge => <article className="pm-ach-card pm-ach-profile-card" key={badge.id}><BadgeMedal badge={badge}/><h3>{badge.name}</h3><p className="pm-ach-meta">{badgeProgressText(badge)}</p></article>)}</div> : <p className="pm-ach-empty">No activity badges earned yet.</p>}
     </AchievementPanel>;
 }

@@ -141,7 +141,7 @@ class OnboardingController extends Controller
 
         $temporary->execute($request->user(), $data['plan'], (int) $data['months'], signup: true);
 
-        $request->session()->put('signup_completed_plan', $data['plan']);
+        $request->session()->put('signup_completed_plan', app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()));
         return to_route('join.complete');
     }
 
@@ -150,7 +150,7 @@ class OnboardingController extends Controller
         $plan = $request->session()->get('signup_completed_plan');
         if (! $plan || $request->user()->onboarding_step < 3) return to_route('dashboard');
         return Inertia::render('auth/RegisterStepComplete', [
-            'name' => $request->user()->name, 'plan' => ucfirst($plan),
+            'name' => $request->user()->name, 'plan' => ucfirst(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user())),
             'emailVerified' => $request->user()->email_verified_at !== null,
             'mobileVerified' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
@@ -164,7 +164,7 @@ class OnboardingController extends Controller
             ->when($signup, fn ($query) => $query->where('signup_visible', true))
             ->when($signup && ! SetTemporaryMembership::enabled(), fn ($query) => $query->where('code', 'free'))
             ->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 WHEN 'pro' THEN 2 ELSE 3 END")
-            ->with(['prices' => fn ($query) => $query->where('active', true)->orderByDesc('version')->orderBy('months')])
+            ->with(['prices' => fn ($query) => $query->latestVersion()->where('active', true)->orderBy('months')])
             ->get()->map(fn (Plan $plan) => [
                 'code' => $plan->code, 'name' => $plan->name, 'benefits' => $plan->benefits ?? [],
                 ...($signup ? ['signup_badge' => $plan->signup_badge] : []),

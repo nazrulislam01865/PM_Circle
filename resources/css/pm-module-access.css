@@ -1,0 +1,77 @@
+/* Module access: layout only. All visual values come from the shared design system. */
+.pm-admin-content:has(> .pm-module-access) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
+}
+.pm-admin-content:has(> .pm-module-access) > .pm-admin-page-heading h1 {
+    font: var(--pm-guide-weight-h2) var(--pm-guide-rail-h2)/var(--line-h2) var(--font-ui);
+}
+.pm-module-access { display: grid; gap: var(--s4); min-width: 0; }
+.pm-module-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.pm-module-plans > .pm-module-plan {
+    display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;
+    gap: var(--s2); padding: var(--s3);
+}
+.pm-module-plan > div { min-width: 0; }
+.pm-module-plan h2, .pm-module-toolbar h2 {
+    font: var(--pm-guide-weight-control) var(--text-h4)/var(--line-h4) var(--font-ui);
+    color: var(--ink); margin: 0;
+}
+.pm-module-price { text-align: right; color: var(--ink); font-size: var(--text-ui); font-variant-numeric: tabular-nums; }
+.pm-module-access small {
+    display: block; color: var(--muted);
+    font: var(--regular) var(--pm-guide-text-meta)/var(--line-ui) var(--font-ui);
+}
+.pm-module-price small, .pm-module-plan h2 + small { margin-top: var(--s1); }
+.pm-module-access .pm-module-panel { padding: 0; overflow: hidden; container-type: inline-size; }
+.pm-module-toolbar {
+    padding: var(--s3); display: flex; align-items: center; justify-content: space-between;
+    gap: var(--s3); flex-wrap: wrap;
+}
+.pm-module-search { flex: 0 1 18rem; min-width: 0; }
+.pm-module-panel > .pm-workspace-tabs { padding-inline: var(--s3); }
+.pm-module-table-wrap { min-width: 0; overflow-x: auto; }
+.pm-module-table { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--ink); font-size: var(--text-ui); line-height: var(--line-ui); }
+.pm-module-table :is(th, td) { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.pm-module-table thead th:first-child { width: 40%; }
+.pm-module-table thead th { background: var(--canvas); color: var(--muted); font-weight: var(--pm-guide-weight-control); }
+.pm-module-table th[scope=row] { vertical-align: middle; font-weight: var(--pm-guide-weight-control); }
+.pm-module-table th[scope=row] strong { display: block; font-weight: var(--pm-guide-weight-control); line-height: var(--line-ui); }
+.pm-module-table th[scope=row] small { margin-top: var(--s1); }
+.pm-module-table .pm-module-group th { background: var(--canvas); color: var(--blue); font-weight: var(--pm-guide-weight-control); }
+.pm-module-table tbody:last-child tr:last-child > :is(th, td) { border-bottom: 0; }
+.pm-module-checks { display: grid; gap: var(--s1); }
+.pm-module-check { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
+.pm-module-check > [data-slot=checkbox] { flex: none; margin-top: 0; }
+.pm-module-check > [data-slot=label] {
+    color: var(--ink); font: var(--regular) var(--pm-guide-text-control)/var(--line-ui) var(--font-ui);
+    overflow-wrap: anywhere; min-width: 0; cursor: pointer;
+}
+.pm-module-check:has([data-state=unchecked]) > [data-slot=label] { color: var(--muted); }
+.pm-module-check:has([data-disabled]) > [data-slot=label] { cursor: not-allowed; }
+.pm-module-token-field { display: grid; gap: var(--s1); font-variant-numeric: tabular-nums; }
+.pm-module-token { font-variant-numeric: tabular-nums; }
+.pm-module-access > .pm-module-footer {
+    position: sticky; bottom: env(safe-area-inset-bottom, 0px); z-index: var(--pm-guide-sticky-action-layer);
+    align-self: end; padding: var(--s3); box-shadow: var(--pm-guide-shadow);
+}
+.pm-module-footer > div:first-child { min-width: 0; flex: 1 1 auto; }
+.pm-module-footer .pm-module-actions { margin-inline-start: auto; }
+.pm-module-footer small[role=status] { color: var(--pm-guide-green); }
+.pm-module-footer small.pm-admin-error { color: var(--red); }
+@container (max-width: 42rem) {
+    .pm-module-table, .pm-module-table tbody { display: block; }
+    .pm-module-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pm-module-table tr:not(.pm-module-group) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--border); padding: var(--s1); }
+    .pm-module-table tr:not(.pm-module-group) > :first-child { grid-column: 1 / -1; width: 100%; }
+    .pm-module-table .pm-module-group, .pm-module-table .pm-module-group th { display: block; width: 100%; }
+    .pm-module-table :is(th, td) { border: 0; min-width: 0; padding: var(--s2); }
+    .pm-module-table td[data-plan]::before { content: attr(data-plan); display: block; color: var(--muted); margin-bottom: var(--s2); font-weight: var(--semibold); }
+    .pm-module-table .pm-module-check { gap: var(--s1); }
+    .pm-module-search { flex: 1 1 12rem; }
+}
+@media (max-width: 45rem) {
+    .pm-module-plans { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+    .pm-module-footer .pm-module-actions { width: 100%; }
+    .pm-module-footer .pm-admin-button { flex: 1 1 auto; white-space: normal; }
+}

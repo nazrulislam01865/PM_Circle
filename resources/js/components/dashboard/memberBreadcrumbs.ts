@@ -2,13 +2,13 @@
 export type MemberCrumb = { label: string; href?: string };
 export type BreadcrumbFallback = { title: string; currentLabel?: string; parents?: readonly MemberCrumb[] };
 const home: MemberCrumb = { label: 'Home', href: '/dashboard' };
-const learn: MemberCrumb = { label: 'Learn & Practice', href: '/learning' };
-const exams: MemberCrumb = { label: 'Exam Simulator', href: '/simulators' }; // Registered simulator catalog.
+const learn: MemberCrumb = { label: 'Learn & Practice', href: '/dashboard/learning' };
+const exams: MemberCrumb = { label: 'Exam Simulator', href: '/exams/pmp' };
 const profile: MemberCrumb = { label: 'My profile', href: '/settings/profile' };
 const account: MemberCrumb = { label: 'Account', href: '/settings/account' };
 const career: MemberCrumb = { label: 'Profile & career', href: '/settings/profile' };
 const community: MemberCrumb = { label: 'Community', href: '/community' };
-const browse: MemberCrumb = { label: 'Browse courses', href: '/learning' };
+const browse: MemberCrumb = { label: 'Browse courses', href: '/dashboard/learning' };
 const myLearning: MemberCrumb = { label: 'My learning', href: '/dashboard/learning/my-learning' };
 const certificates: MemberCrumb = { label: 'Certificates', href: '/dashboard/learning/certificates' };
 const pmp: MemberCrumb = { label: 'PMP exams', href: '/exams/pmp' };
@@ -56,6 +56,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
         return learning.includes('/activities/') ? trail(learn, parent, detail, current(text(field(props.activity, 'title'), 'Learning activity'))) : trail(learn, parent, detail);
     }
     if (within('/exams/pmp')) {
+        if (path === '/exams/pmp/sample') return trail(learn, exams, current('Sample practice'));
         if (path.endsWith('/review')) return trail(learn, exams, pmp, current('Question review'));
         if (path.endsWith('/result')) return trail(learn, exams, pmp, current('Exam result'));
         if (path.includes('/attempts/')) return trail(learn, exams, pmp, current('Mock exam'));

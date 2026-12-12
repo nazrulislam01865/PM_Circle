@@ -5,8 +5,8 @@ export type MemberSidebarEntry = MemberSidebarItem | { id: 'course-group' | 'exa
 export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }[] = [
     { title: 'Learn & practise', items: [
         { id: 'course-group', label: 'Courses', children: [
-            { id: 'learning', label: 'My learning', href: '/dashboard/learning?tab=my-learning' },
-            { id: 'courses', label: 'Browse courses', href: '/learning' },
+            { id: 'learning', label: 'My learning', href: '/dashboard/learning/my-learning' },
+            { id: 'courses', label: 'Browse courses', href: '/dashboard/learning' },
             { id: 'certificates', label: 'Certificates', href: '/dashboard/learning/certificates' },
             { id: 'saved-courses', label: 'Saved courses', href: '/saved-courses' },
         ] },
@@ -18,7 +18,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
     ] },
     { title: 'Profile & career', items: [
         { id: 'profile', label: 'My profile', href: '/settings/profile' },
-        { id: 'resume', label: 'AI Resume Assistant', href: '/settings/profile?tab=assistant' },
+        { id: 'resume', label: 'AI Resume Assistant', href: '/dashboard/resume-assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
         { id: 'trends', label: 'Career Trends', href: '/pm-trends' },
         { id: 'badges', label: 'Achievements', href: '/dashboard/features/achievements', premium: true },

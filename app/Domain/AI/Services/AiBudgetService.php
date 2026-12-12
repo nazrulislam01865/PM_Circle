@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\DB;
 final class AiBudgetService
 {
     public function reserve(int $requestId, string $feature, array $context, array $prices,
-        int $maxOutput): void
+        int $maxOutput, ?string $provider = null): void
     {
-        $prices = app(AiFeatureRouting::class)->snapshot($requestId, $feature, $prices, $context['trend_generation_attempt'] ?? null);
+        $prices = app(AiFeatureRouting::class)->snapshot($requestId, $feature, $prices, $context['trend_generation_attempt'] ?? null, $provider);
         // Conservative admission estimate; actual usage reconciles after the provider responds.
         $inputChars = max(mb_strlen(json_encode($context, JSON_THROW_ON_ERROR)),
             (int) ($context['context']['estimated_input_chars'] ?? 0));
@@ -19,7 +19,7 @@ final class AiBudgetService
         if (isset(AiFeatureCatalog::FEATURES[$feature]) && (! in_array($feature, ['pmp_explain', 'pmp_followup'], true) || config('pm-ai.pmp_external_moderation'))) {
             // Reserve for both paid safety calls using the same provider price.
             $inputEstimate = 2 * $inputEstimate + 2 * $maxOutput + 1600;
-            $maxOutput += 2 * ($feature === 'trend_draft'
+            $maxOutput += 2 * max((int) ($prices['compatible_safety_output_tokens'] ?? 0), $feature === 'trend_draft'
                 ? \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['trend_safety_output_tokens'] ?? null) : \App\Domain\AI\Providers\ProviderSafety::MAX_OUTPUT_TOKENS);
         }
         if ($feature === 'scenario_generate' && ($context['editorial_brief']['enforce_approved_tags'] ?? false)) {

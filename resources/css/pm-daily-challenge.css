@@ -1,10 +1,6 @@
 /* Scenario Library: horizontal filters and image-led rows, using shared design tokens. */
 .pm-challenge-page { min-width: 0; background: var(--canvas); color: var(--ink); }
 .pm-challenge-container { padding-block: var(--s5) var(--s10); }
-/* Keep the shared member breadcrumb aligned to the approved content rail. */
-.pm-app.pm-member-sidebar-layout .pm-dash-body:has(.pm-member-public-content .pm-challenge-container) {
-    max-width: var(--pm-guide-container);
-}
 .pm-challenge-heading-row {
     display: flex;
     align-items: center;
@@ -72,6 +68,9 @@
 .pm-challenge-item.is-featured { background: var(--blue-soft); border-color: var(--border); }
 .pm-challenge-image { display: block; position: relative; align-self: start; justify-self: stretch; width: 100%; max-width: 100%; min-width: 0; min-height: 0; aspect-ratio: 5 / 4; overflow: hidden; border-radius: var(--radius-control); background: var(--canvas); }
 .pm-challenge-image img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The shared image component returns null when no valid cover can be displayed. */
+.pm-challenge-image:not(:has(> img)) { display: none; }
+.pm-challenge-item:not(:has(.pm-challenge-image > img)) { grid-template-columns: minmax(0, 1fr); }
 .pm-challenge-item-content { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .pm-challenge-item-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-bottom: var(--s1); color: var(--muted); font-size: var(--text-sm); line-height: var(--line-sm); }
 .pm-challenge-today { color: var(--blue); background: var(--pm-guide-pale); border-radius: var(--pm-guide-radius-pill); padding: 0 var(--s2); font-weight: var(--pm-guide-weight-control); }
@@ -128,6 +127,9 @@
 @media (pointer: coarse) {
     .pm-challenge-metrics :is(a, button), .pm-challenge-read { min-height: var(--control-touch); }
 }
+
+/* Member detail uses the shared workspace rail and card gap. */
+.pm-member-sidebar-layout .pm-dash-body .pm-scenario-detail-layout { gap: var(--pm-member-page-gap); }
 
 /* Today’s Scenario detail: scoped to the supplied article/sidebar prototype.
    These use the same design tokens as the rest of PMwaypoint. */

@@ -173,8 +173,9 @@ class ScenarioController extends Controller
 
         // Assessment details are private by default, including eager-loaded replies.
         // Only the author of a top-level response may receive their own review data.
+        $canSeeFeedback = $viewerId !== null && \App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'daily_history');
         foreach ($responses->getCollection() as $response) {
-            if ($viewerId !== null && (int) $response->user_id === (int) $viewerId) {
+            if ($canSeeFeedback && (int) $response->user_id === (int) $viewerId) {
                 $response->makeVisible(ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS);
             }
         }

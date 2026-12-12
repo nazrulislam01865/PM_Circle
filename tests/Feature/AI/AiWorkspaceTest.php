@@ -105,6 +105,23 @@ final class AiWorkspaceTest extends TestCase
         $this->assertSame($row->secret_encrypted, DB::table('ai_workspace_credentials')->where('id', $row->id)->value('secret_encrypted'));
     }
 
+    public function test_rotation_reports_billing_limit_and_keeps_original_key(): void
+    {
+        $this->configureCredentialDiagnostic();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response(['error' => ['code' => 'credit_balance_exhausted']], 429)]);
+        $this->actingAs($this->administrator())->postJson(self::BASE.'/credentials', [
+            'slot' => 'api_key', 'name' => 'Billing rotation', 'enabled' => true, 'secret' => 'original-billing-synthetic-key',
+        ])->assertOk();
+        $row = DB::table('ai_workspace_credentials')->where('name', 'Billing rotation')->first();
+        $response = $this->postJson(self::BASE.'/credentials/'.$row->id.'/rotate', ['secret' => 'replacement-billing-synthetic-key']);
+        $response->assertUnprocessable()->assertJsonValidationErrors('secret');
+        $this->assertStringContainsString('credits, spending limit or usage quota', $response->json('errors.secret.0'));
+        $this->assertSame($row->secret_encrypted, DB::table('ai_workspace_credentials')->where('id', $row->id)->value('secret_encrypted'));
+        $this->assertDatabaseHas('ai_requests', ['credential_ref' => 'credential:'.$row->id, 'status' => 'failed', 'error_code' => 'PROVIDER_QUOTA_EXHAUSTED']);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer replacement-billing-synthetic-key'));
+    }
+
     public function test_model_registry_is_additive_and_budget_is_managed_by_verified_admin(): void
     {
         $admin = $this->administrator();

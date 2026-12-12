@@ -8,7 +8,7 @@ import { connectionPresentation } from './connection-presentation';
 import '../../../../css/pm-ai-connection-status.css';
 
 export type ConnectionDisplay = {
-    configured?: boolean; operation?: string; code?: string | null; credential_health_code?: string | null; credential_checked_at?: string | null; label?: string; credential_name?: string | null; routing_target?: string; model: string | null; connected: boolean; checked_at: string | null;
+    provider?: string; configured?: boolean; operation?: string; code?: string | null; credential_health_code?: string | null; credential_checked_at?: string | null; label?: string; credential_name?: string | null; routing_target?: string; model: string | null; connected: boolean; checked_at: string | null;
     message: string; retry_at?: string | null; remediation_required?: boolean; pending?: boolean; verification?: 'generation' | 'moderation' | 'model' | 'responses';
 };
 export function ConnectionStatus({ connection }: { connection: ConnectionDisplay }) {

@@ -14,12 +14,7 @@ final class AiProviderCallMetrics
     {
         try {
             $latency = min(2147483647, max(0, (int) ((hrtime(true) - $started) / 1000000)));
-            $provider = match (strtolower($host)) {
-                'api.openai.com' => 'openai',
-                'api.anthropic.com' => 'anthropic',
-                'generativelanguage.googleapis.com' => 'gemini',
-                default => 'other',
-            };
+            $provider = \App\Domain\AI\Services\AiProviderRegistry::forHost($host);
             $status = $response?->getStatusCode();
             $reference = $response?->getHeaderLine('x-request-id') ?: $response?->getHeaderLine('request-id');
             try { $usage = self::responseUsage($provider, $response); }
@@ -70,7 +65,11 @@ final class AiProviderCallMetrics
     {
         $number = static fn ($value): ?int => is_int($value) && $value >= 0 && $value <= 2147483647 ? $value : null;
         $usage = is_array($data['usage'] ?? null) ? $data['usage'] : [];
-        if ($provider === 'gemini') {
+        if (\App\Domain\AI\Services\AiProviderRegistry::isCompatibleChat($provider)) {
+            $input = $number($usage['prompt_tokens'] ?? null);
+            $output = $number($usage['completion_tokens'] ?? null);
+            $cached = $number($usage['prompt_tokens_details']['cached_tokens'] ?? 0);
+        } elseif ($provider === 'gemini') {
             $meta = is_array($data['usageMetadata'] ?? null) ? $data['usageMetadata'] : [];
             $input = $number($meta['promptTokenCount'] ?? null);
             $output = $number($meta['candidatesTokenCount'] ?? null);

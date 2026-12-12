@@ -81,8 +81,12 @@ PROMPT;
             ->where('a.id', (int) ($subject['answer_id'] ?? 0))->where('s.user_id', $user->id);
         if ($lock) $query->lockForUpdate();
         $row = $query->first(['a.id', 'a.answer', 'a.mode', 'a.position', 'a.status', 'a.ai_review_request_id',
-            's.questions', 's.role', 's.industry', 's.experience', 's.profession', 's.requested_experience', 's.target_labels', 's.status as session_status']);
+            's.questions', 's.question_count', 's.role', 's.industry', 's.experience', 's.profession', 's.requested_experience', 's.target_labels', 's.status as session_status']);
         if (! $row || ! in_array($row->session_status, ['in_progress', 'completed'], true) || ($lock && $row->session_status !== 'in_progress')) throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
+        if (app(\App\Domain\Billing\Queries\ModuleAccess::class)->published() !== null) {
+            $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
+            if (! in_array((int) $row->question_count, \App\Domain\Billing\Queries\MemberFeatureAccess::interviewCounts($plan), true)) throw new AiFailure('NOT_ENTITLED', 403);
+        }
         if (! in_array($row->status, ['submitted', 'pending', 'evaluated', 'failed'], true) || ! is_string($row->answer) || trim($row->answer) === '') throw new AiFailure('ANSWER_REVIEW_NOT_READY', 422);
         if (! hash_equals(self::revision($row->answer, $row->mode), (string) ($subject['answer_revision'] ?? ''))) throw new AiFailure('ANSWER_CHANGED', 409);
         $question = json_decode($row->questions, true, 512, JSON_THROW_ON_ERROR)[$row->position] ?? null;

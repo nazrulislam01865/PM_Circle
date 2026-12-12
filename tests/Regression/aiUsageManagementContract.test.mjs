@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 
 test('AI usage dashboard is authenticated, admin-only and read-only', () => {
-    const routes = read('routes/web.php');
+    const routes = read('routes/application.php');
     const controller = read('app/Http/Controllers/Admin/AI/AiUsageDashboardController.php');
     assert.match(routes, /middleware\(\['auth', 'pm\.admin', 'verified'/);
     assert.match(routes, /usage-management', \[\$dashboard, 'index'\]/);
@@ -19,7 +19,7 @@ test('AI usage dashboard is authenticated, admin-only and read-only', () => {
 
 test('admin page reuses existing audited mutation endpoints instead of changing the ledger directly', () => {
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
-    for (const route of ['/admin/ai/chat-limits/policies', '/admin/ai/chat-limits/overrides', '/admin/ai/allowances', '/admin/ai/credits/grants']) {
+    for (const route of ['/admin/ai/plan-configuration', '/admin/ai/credits/grants']) {
         assert.ok(page.includes(route), `Missing ${route}`);
     }
     assert.match(page, /'X-CSRF-TOKEN': token/);
@@ -31,7 +31,8 @@ test('new UI and CSS reuse the approved admin shell and navigation', () => {
     const layout = read('resources/js/layouts/admin/AdminLayout.tsx');
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
     const appCss = read('resources/css/app.css');
-    assert.match(layout, /AI usage management/);
+    assert.match(layout, /aiManagementGroups/);
+    assert.match(read('resources/js/components/admin/ai/workspace-navigation.ts'), /AI usage management/);
     assert.match(page, /<AdminLayout/);
     assert.match(appCss, /@import '\.\/pm-admin-ai-usage\.css';/);
     assert.match(page, /'Member usage & overrides'/);
@@ -47,25 +48,25 @@ test('AI permission provisioning demands explicit confirmation and is audited', 
     assert.match(command, /insertOrIgnore/);
 });
 
-test('Plus and Pro have independent plan and credit editors with explicit token labels', () => {
+test('All plans share allowance and concurrency editors without retired reply limits', () => {
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
     const editor = read('resources/js/components/admin/ai/AiAllocationEditors.tsx');
-    assert.match(page, /latestAllowances\.map\(\(\{ plan, record, upcoming \}\)/);
-    assert.match(page, /<AiPlanPolicyEditor plan=\{plan\}/);
-    assert.match(page, /<AiMonthlyCreditEditor plan=\{plan\}/);
-    assert.match(editor, /plan_code: plan, feature_scope: scope/);
-    assert.match(editor, /Tokens \/ billing cycle/);
+    assert.match(page, /<AiPlanConfiguration/);
+    assert.doesNotMatch(page, /<AiSharedAllowanceEditor|<AiConcurrencyEditor|<AiMonthlyCreditEditor/);
+    assert.doesNotMatch(page, /<AiPlanPolicyEditor/);
+    assert.match(editor, /plan_code: plan, monthly_credits/);
+    assert.doesNotMatch(editor, /Tokens \/ billing cycle/);
     assert.match(page, /Grant extra AI credits/);
-    assert.match(page, /pm-ai-admin-token-summary/);
+    assert.match(read('resources/js/components/admin/ai/AiPlanConfiguration.tsx'), /One credit balance and concurrency limit per member/);
 });
 
 test('feature selector uses existing accessible Radix UI instead of native overlay', () => {
     const editor = read('resources/js/components/admin/ai/AiAllocationEditors.tsx');
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
-    assert.match(editor, /SelectTrigger aria-label=\{label\}/);
-    assert.match(editor, /SelectContent position="popper"/);
-    assert.match(page, /<AiFeatureSelect value=\{override\.feature_scope/);
-    assert.match(editor, /Ask AI \/ Course Assistant/);
+    assert.match(editor, /aria-label="Credit activation"/);
+    assert.match(editor, /SelectContent[^>]*position="popper"/);
+    assert.doesNotMatch(page, /<AiFeatureSelect/);
+    assert.match(page, /<AiFeatureLimitEditor/);
 });
 
 test('audit reasons remain required but have no eight-character minimum', () => {
@@ -83,7 +84,7 @@ test('audit reasons remain required but have no eight-character minimum', () => 
 
 test('AI usage refresh uses Inertia reload options supported by the installed router', () => {
     const page = read('resources/js/pages/admin/AiUsageManagement.tsx');
-    assert.match(page, /router\.reload\(\{ only: \['totals', 'byFeature', 'policies', 'overrides', 'allowances', 'audit', 'featureLimits', 'providerUsage'\] \}\)/);
+    assert.match(page, /router\.reload\(\{ only: \['totals', 'byFeature', 'concurrencySettings', 'overrides', 'allowances', 'allowanceSettings', 'audit', 'featureLimits', 'providerUsage'\] \}\)/);
     assert.doesNotMatch(page, /router\.reload\(\{[^}]*preserveScroll/s);
 });
 

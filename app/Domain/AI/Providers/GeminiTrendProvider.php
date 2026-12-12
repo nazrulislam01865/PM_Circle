@@ -8,25 +8,25 @@ use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use App\Domain\AI\Support\AiHttp;
 
-/** Optional editorial-only adapter. Other AI features keep their current provider. */
+/** Native Gemini structured-text adapter (legacy class name retained). */
 final class GeminiTrendProvider implements AiProvider
 {
     public function generate(string $model, string $instructions, array $context,
         array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
     {
-        if (! $useExternalModeration) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
-        return app(ProviderSafety::class)->run($context,
+        if (! $useExternalModeration && ($context['_ai_feature_code'] ?? null) !== \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
+        return app(ProviderSafety::class)->generateWithSafety($context, $schema,
             fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
-            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' '.ProviderSafety::TREND_INSTRUCTIONS.' Stage: '.$stage,
-                ProviderSafety::trendScreeningInput($text, $stage), ProviderSafety::SCHEMA, \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['context']['trend_safety_output_tokens'] ?? null), true), schema: $schema);
+            fn ($instructions, $input, $schema, $limit) => $this->generateResponse($model, $instructions, $input, $schema, $limit, true));
     }
 
     private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
     {
-        if (($context['_ai_feature_code'] ?? null) !== 'trend_draft') {
+        $feature = (string) ($context['_ai_feature_code'] ?? '');
+        if (! \App\Domain\AI\Services\AiFeatureRouting::supportsAdapter($feature, 'gemini')) {
             throw new AiFailure('FEATURE_UNAVAILABLE', 503);
         }
-        unset($context['_ai_feature_code']);
+        unset($context['_ai_feature_code'], $context['_connection_diagnostic']);
         $key = app(\App\Domain\AI\Services\AiRuntimeSettings::class)->credential('gemini_api_key');
         if (! is_string($key) || trim($key) === '') {
             throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
@@ -34,9 +34,11 @@ final class GeminiTrendProvider implements AiProvider
         if (! preg_match('/^gemini-[a-zA-Z0-9.-]{1,70}$/D', $model)) {
             throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         }
+        if ($feature === 'scenario_generate' && ! $safetyCall) unset($context['context']['editorial_brief']['workspace_template']);
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        if (mb_strlen($message) > 100000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
         try {
-            $response = AiHttp::client(feature: 'trend_draft', operation: $safetyCall ? 'safety' : 'generation')->withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
+            $response = AiHttp::client(feature: $feature, operation: $safetyCall ? 'safety' : 'generation')->withHeaders(['x-goog-api-key' => $key])->acceptJson()->withoutRedirecting()
                 ->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds')))
                 ->post('https://generativelanguage.googleapis.com/v1beta/models/'.rawurlencode($model).':generateContent', [
                     'systemInstruction' => ['parts' => [['text' => $instructions]]],
@@ -68,7 +70,7 @@ final class GeminiTrendProvider implements AiProvider
         $reason = data_get($data, 'candidates.0.finishReason');
         if ($reason !== 'STOP') {
             $code = match ($reason) {
-                'MAX_TOKENS' => $safetyCall ? 'TREND_SAFETY_TRUNCATED' : 'OUTPUT_TRUNCATED',
+                'MAX_TOKENS' => $safetyCall && $feature === 'trend_draft' ? 'TREND_SAFETY_TRUNCATED' : 'OUTPUT_TRUNCATED',
                 'SAFETY' => 'CONTENT_REJECTED',
                 default => 'INCOMPLETE_AI_RESPONSE',
             };

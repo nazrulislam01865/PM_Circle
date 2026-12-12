@@ -12,11 +12,13 @@ test('PMP provider keeps latest user question last and only one completed questi
     assert.match(provider, /'minimal'/);
 });
 
-test('Member reply quota is distinct from request-linked token accounting', () => {
+test('New requests use the shared wallet; historical token settlement remains', () => {
     const gateway = read('app/Domain/AI/Services/AiGateway.php');
     const tokens = read('app/Domain/AI/Services/AiPmpTokenQuotaService.php');
-    assert.match(gateway, /\$this->tokens->reserve\(/);
-    assert.match(tokens, /AI_TOKEN_LIMIT_REACHED/);
+    assert.doesNotMatch(gateway, /\$this->tokens->reserve\(/);
+    assert.match(gateway, /AiMemberConcurrency::assertAvailable/);
+    assert.match(gateway, /\$this->credits->reserve\(/);
+    assert.match(tokens, /function finish/);
     assert.match(tokens, /ai_pmp_token_allocations/);
     assert.match(tokens, /used_tokens/);
 });
@@ -29,11 +31,12 @@ test('Responses are direct, bounded, and nullable next-step does not force fille
     assert.match(catalog, /\['string', 'null'\]/);
 });
 
-test('Member endpoint remains owner-scoped and returns token usage without N+1 queries', () => {
+test('Member endpoint remains owner-scoped with compatibility response and bounded history', () => {
     const controller = read('app/Http/Controllers/Exam/PmpQuestionChatController.php');
     assert.match(controller, /where\('user_id', \$user->id\)/);
     assert.match(controller, /status', 'completed'/);
-    assert.match(controller, /leftJoin\('ai_requests as ar'/);
+    assert.match(controller, /where\('am.conversation_id', \$conversationId\)/);
+    assert.match(controller, /limit\(60\)/);
     assert.match(controller, /'tokens' => \$tokenSummary/);
 });
 

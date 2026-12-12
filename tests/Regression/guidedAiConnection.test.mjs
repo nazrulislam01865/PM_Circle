@@ -5,16 +5,19 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 const service = read('app/Domain/AI/Services/AiGuidedConnection.php');
 const page = read('resources/js/pages/admin/AiWorkspace.tsx');
 const form = read('resources/js/components/admin/ai/GuidedConnectionFields.tsx');
-const routes = read('routes/web.php');
+const routes = read('routes/application.php');
 const controller = read('app/Http/Controllers/Admin/AI/AiWorkspaceController.php');
 
-test('guided setup exposes the six modules and only compatible active providers', () => {
+test('guided setup exposes the six modules and registered providers with compatibility and active-state enforcement', () => {
     for (const module of ['course', 'trends', 'daily', 'pmp', 'resume', 'interview']) assert.match(service, new RegExp(`'${module}' =>`));
     assert.match(form, /Use this connection for/);
     assert.match(form, /type="password"/);
     assert.match(form, /p.status === 'Active'/);
     assert.match(form, /compatibleModules/);
-    assert.match(service, /\$current\['provider'\] === \$profile->adapter/);
+    assert.match(service, /AiFeatureRouting::supportsAdapter\(\$code, \$profile->adapter\)/);
+    assert.doesNotMatch(service, /\$current\['provider'\] === \$profile->adapter/);
+    assert.match(form, /profiles.filter\(p => p.supported\)/);
+    assert.match(form, /disabled:!usable\(p\)/);
     assert.match(page, /Connect AI service/);
     assert.match(page, /Test & connect/);
 });

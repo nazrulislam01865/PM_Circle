@@ -123,6 +123,7 @@ final class LessonInteractions
 
     public function discussion(User $user, LearningCourse $course, array $lesson, int $after = 0, ?int $focus = null): array
     {
+        if (! \App\Domain\Billing\Queries\ModuleAccess::enabled(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user), 'course_qa')) return ['items' => [], 'count' => 0, 'next' => null, 'recommended' => false, 'recommendCount' => 0, 'recommenders' => []];
         $query = $this->visible('learning_lesson_comments', $user, $course, $lesson);
         $count = (clone $query)->count();
         // Focus loads the source and its ancestor chain; normal browsing is bounded cursor pagination.

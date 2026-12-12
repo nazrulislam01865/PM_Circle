@@ -2,6 +2,7 @@
 
 namespace App\Domain\AI\Services;
 
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -16,11 +17,7 @@ final class AiSubscriptionGrantService
             return 0;
         }
         // Resolve the two active plan allowance snapshots once, not once per subscriber.
-        $allowances = DB::table('ai_plan_allowances')
-            ->whereIn('plan_code', ['plus', 'pro'])
-            ->where('active_from_utc', '<=', now())
-            ->orderByDesc('active_from_utc')->orderByDesc('version')
-            ->get()->unique('plan_code')->keyBy('plan_code');
+        $allowances = AiAllowancePolicy::currentPaid();
         if ($allowances->isEmpty()) {
             return 0;
         }
@@ -68,7 +65,23 @@ final class AiSubscriptionGrantService
             $sourceRef = sprintf('subscription:%d:cycle:%s', $subscription->id,
                 $cycleStart->format('Y-m-d\\TH:i:s\\Z'));
             if ($this->credits->ensureCycle((int) $subscription->user_id, 'subscription_cycle',
-                $sourceRef, (int) $allowance->monthly_credits, $cycleEnd)) {
+                $sourceRef, (int) $allowance->monthly_credits, $cycleEnd, beforeGrant: function () use ($subscription): bool {
+                    // Refund/renewal and issuance share the user lock. Do not grant against a stale scan.
+                    $member = User::query()->whereKey($subscription->user_id)->lockForUpdate()->first();
+                    if (! $member || $member->is_admin || $member->status !== 'active' || ! $member->email_verified_at) return false;
+                    $current = DB::table('subscriptions as s')
+                        ->join('plan_prices as pp', 'pp.id', '=', 's.plan_price_id')
+                        ->join('plans as p', 'p.id', '=', 'pp.plan_id')
+                        ->where('s.user_id', $member->id)->whereIn('p.code', ['plus', 'pro'])
+                        ->whereIn('s.status', ['active', 'cancel_at_term_end'])
+                        ->where('s.starts_at', '<=', now())->where('s.ends_at', '>', now())
+                        ->orderByDesc('s.ends_at')->orderByDesc('s.id')
+                        ->first(['s.id', 's.starts_at', 's.ends_at', 'p.code']);
+                    return $current && (int) $current->id === (int) $subscription->id
+                        && $current->code === $subscription->code
+                        && (string) $current->starts_at === (string) $subscription->starts_at
+                        && (string) $current->ends_at === (string) $subscription->ends_at;
+                })) {
                 $count++;
             }
         }

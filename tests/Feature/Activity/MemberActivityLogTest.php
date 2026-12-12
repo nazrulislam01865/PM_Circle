@@ -26,7 +26,7 @@ final class MemberActivityLogTest extends TestCase
     {
         $user = User::factory()->create(['onboarding_step' => 3]);
         config()->set('pmwaypoint.temporary_paid_access_enabled', true);
-        DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => 'plus', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => 'plus', 'months' => 1, 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
         return $user;
     }
 

@@ -1,6 +1,7 @@
 import type { ProfileRewardData } from '@/types/reward';
 
 export type DashboardPlan = 'free' | 'premium' | 'pro';
+export type MemberFeatureAccess = { examSimulator: boolean; pmp: boolean; resume: boolean; resumeAi?: boolean; interview?: boolean; events?: boolean; achievements?: boolean; activity?: boolean; insights?: boolean; resumeMinimum: string; examSample?: boolean; examBrowse?: boolean; courseBrowse?: boolean; courseTiers?: ('free' | 'plus' | 'pro')[]; learningProgress?: boolean; certificate?: boolean; daily?: boolean; profile?: boolean; community?: boolean; trends?: boolean; account?: boolean; help?: boolean; interviewResults?: boolean };
 export type DashboardTab = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'private';
 export type DashboardPost = {
     id: number; title: string | null; body: string; image_path?: string | null; topic: string;
@@ -28,11 +29,11 @@ export type DashboardData = {
     feedPage: { next_cursor: string | null; previous_cursor?: string | null; has_more: boolean };
     virtualFeedEnabled: boolean;
     boundedFeedEnabled?: boolean;
-    featureAccess?: { examSimulator: boolean; pmp: boolean; resume: boolean; resumeAi?: boolean; interview?: boolean; events?: boolean; achievements?: boolean; activity?: boolean; insights?: boolean; resumeMinimum: string };
+    featureAccess?: MemberFeatureAccess;
 };
 
 /** Minimal authenticated chrome props for feature pages. */
-export type DashboardShellData = Pick<DashboardData, "plan" | "isDemo" | "member"> & { featureAccess?: { examSimulator: boolean; pmp: boolean; resume: boolean; resumeAi?: boolean; interview?: boolean; events?: boolean; achievements?: boolean; activity?: boolean; insights?: boolean; resumeMinimum: string } };
+export type DashboardShellData = Pick<DashboardData, "plan" | "isDemo" | "member"> & { featureAccess?: MemberFeatureAccess };
 
 export type DashboardFeedData = Pick<DashboardData, 'posts' | 'feedPage' | 'feedTab'>;
 export type DashboardStatistics = Pick<DashboardData, 'learning' | 'overview'>;

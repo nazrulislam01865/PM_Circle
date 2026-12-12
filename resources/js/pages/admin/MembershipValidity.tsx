@@ -6,17 +6,16 @@ import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { formatAmount } from '@/components/onboarding/SignupPlanCard';
 
-type Duration = { code: 'plus' | 'pro'; months: number; amount_minor: number; currency: string; active: boolean };
-type SignupPlan = { code: 'free' | 'plus' | 'pro'; name: string; benefits: string[] | null; active: boolean; signup_visible: boolean; signup_badge: string | null };
+import { MembershipTabs } from '@/components/admin/membership/MembershipTabs';
+import { durationLabel, planName, type Duration, type SignupPlan, type PaidPlan } from '@/components/admin/membership/catalog';
+
 type Member = { id: number; name: string; email: string; plan_code: 'plus' | 'pro'; months: number | null; starts_at: string | null; ends_at: string | null };
 type MemberMatch = Pick<Member, 'id' | 'name' | 'email' | 'plan_code' | 'ends_at'>;
-type PaidPlan = Duration['code'];
-const durationLabel = (months: number) => `${months} ${months === 1 ? 'month' : 'months'}`;
 const url = '/admin/membership-validity';
 const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' }).format(new Date(value.replace(' ', 'T') + (/Z$|[+-]\d\d:\d\d$/.test(value) ? '' : 'Z'))) : 'Not recorded';
 
 function MemberTerm({ member, busy }: { member: Member; busy: boolean }) {
-    const form = useForm({ months: member.months ?? 1, restart: !member.starts_at });
+    const form = useForm({ months: member.months ?? 1, restart: !member.starts_at, extend: false, expected_end: member.ends_at });
     return <form onSubmit={event => { event.preventDefault(); if (!busy) form.put(applicationUrl(`${url}/members/${member.id}`), { preserveScroll: true }); }} className="pm-admin-field-grid pm-validity-edit-form">
         <div className="pm-course-admin-wide pm-validity-member-summary">
             <div><strong>{member.name}</strong><small>{member.email}</small></div>
@@ -24,9 +23,9 @@ function MemberTerm({ member, busy }: { member: Member; busy: boolean }) {
             <dl className="pm-validity-term-details"><div><dt>Activated</dt><dd>{dateLabel(member.starts_at)}</dd></div><div><dt>Expires</dt><dd>{dateLabel(member.ends_at)}</dd></div><div><dt>Validity</dt><dd>{member.months ? durationLabel(member.months) : 'Not recorded'}</dd></div></dl>
             <small>Dates shown in Bangladesh time.</small>
         </div>
-        <label className="pm-admin-field"><span>Validity (months)</span><input type="number" min={1} max={60} required value={form.data.months || ''} onChange={event => form.setData('months', Number(event.target.value))}/>{form.errors.months && <small className="pm-admin-error" role="alert">{form.errors.months}</small>}</label>
-        <div className="pm-admin-field"><label htmlFor="member-term-start">Activation date</label><PMDropdown id="member-term-start" required value={form.data.restart ? 'restart' : 'keep'} placeholder="Choose activation" options={[{value:'keep', label:'Keep original activation', disabled: !member.starts_at}, {value:'restart', label:'Start a new term today'}]} onValueChange={value => form.setData('restart', value === 'restart')}/><small className="pm-admin-hint">{form.data.restart ? 'The full validity period starts from today.' : 'Expiry is recalculated from the original activation date.'}</small>{form.errors.restart && <small className="pm-admin-error" role="alert">{form.errors.restart}</small>}</div>
-        <div className="pm-course-admin-wide"><button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={busy || form.processing || !form.isDirty && Boolean(member.starts_at)}><Save size={16}/>{form.processing ? 'Saving…' : 'Update member validity'}</button></div>
+        <label className="pm-admin-field"><span>{form.data.extend ? "Additional months" : "Validity (months)"}</span><input type="number" min={1} max={60} required value={form.data.months || ''} onChange={event => form.setData('months', Number(event.target.value))}/>{form.errors.months && <small className="pm-admin-error" role="alert">{form.errors.months}</small>}</label>
+        <div className="pm-admin-field"><label htmlFor="member-term-start">Membership term</label><PMDropdown id="member-term-start" required value={form.data.extend ? 'extend' : form.data.restart ? 'restart' : 'keep'} placeholder="Choose term" options={[{value:'extend', label:'Renew / extend membership'}, {value:'keep', label:'Adjust original term', disabled: !member.starts_at}, {value:'restart', label:'Start a new term today'}]} onValueChange={value => form.setData({...form.data, restart: value === 'restart', extend: value === 'extend', months: value === 'extend' ? 1 : member.months ?? 1})}/><small className="pm-admin-hint">{form.data.extend ? 'Adds months after the current expiry, or starts today if expired.' : form.data.restart ? 'The full validity period starts from today.' : 'Expiry is recalculated from the original activation date.'}</small>{form.errors.restart && <small className="pm-admin-error" role="alert">{form.errors.restart}</small>}</div>
+        <div className="pm-course-admin-wide"><button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={busy || form.processing || !form.isDirty && Boolean(member.starts_at)}><Save size={16}/>{form.processing ? 'Saving…' : form.data.extend ? 'Renew membership' : 'Update member validity'}</button></div>
     </form>;
 }
 
@@ -52,9 +51,9 @@ export default function MembershipValidity({ prices, signupPlans, member, member
     const [durationPlan, setDurationPlan] = useState<PaidPlan>('plus');
     const [editor, setEditor] = useState<'add' | 'edit' | null>(null);
     const [priceInput, setPriceInput] = useState('');
-    const rows = prices.filter(row => row.code === durationPlan);
+    const rows = prices.filter((row): row is Duration & { code: PaidPlan } => row.code === durationPlan);
     const form = useForm<{plan: PaidPlan; months: number; amount_minor: number; active: boolean}>({ plan: 'plus', months: 1, amount_minor: 0, active: true });
-    const openEditor = (row?: Duration) => {
+    const openEditor = (row?: Duration & { code: PaidPlan }) => {
         form.clearErrors();
         setPriceInput(row ? (row.amount_minor / 100).toFixed(2) : '');
         form.setData(row ? { plan: row.code, months: row.months, amount_minor: row.amount_minor, active: Boolean(row.active) } : { plan: durationPlan, months: 0, amount_minor: 0, active: true });
@@ -80,9 +79,9 @@ export default function MembershipValidity({ prices, signupPlans, member, member
             </section>
             <section className="pm-admin-panel pm-course-admin-section">
                 <div className="pm-course-admin-heading"><div><h2>Signup durations</h2><p>Manage available terms and prices for new signups. Existing membership terms are unchanged.</p></div><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={form.processing || editor !== null} onClick={() => openEditor()}><Plus size={16}/> Add duration</button></div>
-                <div className="pm-validity-toolbar"><div className="pm-admin-field"><label htmlFor="duration-plan-filter">Membership plan</label><PMDropdown id="duration-plan-filter" required value={durationPlan} placeholder="Choose plan" options={[{value:'plus', label:'Plus'}, {value:'pro', label:'Pro'}]} disabled={editor !== null || form.processing} onValueChange={value => setDurationPlan(value as PaidPlan)}/></div><small className="pm-admin-hint">{rows.length} duration{rows.length === 1 ? '' : 's'} · {rows.filter(row => row.active).length} available</small></div>
+                <MembershipTabs<PaidPlan> options={(['plus', 'pro'] as const).map(code => ({ value: code, label: planName(code, signupPlans), icon: 'plans' }))} value={durationPlan} onChange={setDurationPlan} label="Membership plan" disabled={editor !== null || form.processing}/>
                 {editor && <form className="pm-admin-field-grid pm-validity-edit-form" onSubmit={event => { event.preventDefault(); if (!alreadyExists) form.put(applicationUrl(`${url}/durations`), { preserveScroll: true, onSuccess: () => setEditor(null) }); }}>
-                    <div className="pm-course-admin-wide pm-course-admin-heading"><div><h3>{editor === 'edit' ? `Edit ${durationLabel(form.data.months)}` : 'Add duration'} · {durationPlan.toUpperCase()}</h3><p>{editor === 'edit' ? 'Update the price or availability of this duration.' : 'Choose a new duration for this plan.'}</p></div></div>
+                    <div className="pm-course-admin-wide pm-course-admin-heading"><div><h3>{editor === 'edit' ? `Edit ${durationLabel(form.data.months)}` : 'Add duration'} · {planName(durationPlan, signupPlans)}</h3><p>{editor === 'edit' ? 'Update the price or availability of this duration.' : 'Choose a new duration for this plan.'}</p></div></div>
                     <label className="pm-admin-field"><span>Duration (months)</span><input type="number" min={1} max={60} required readOnly={editor === 'edit'} value={form.data.months || ''} onChange={event => form.setData('months', Number(event.target.value))}/>{alreadyExists && <small className="pm-admin-error" role="alert">This duration already exists. Cancel and edit its row instead.</small>}{form.errors.months && <small className="pm-admin-error">{form.errors.months}</small>}</label>
                     <label className="pm-admin-field"><span>Total price (BDT)</span><input type="number" min="0.01" max="1000000" step="0.01" required value={priceInput} onChange={event => { setPriceInput(event.target.value); form.setData('amount_minor', Math.round(Number(event.target.value) * 100)); }}/>{form.errors.amount_minor && <small className="pm-admin-error">{form.errors.amount_minor}</small>}</label>
                     <label className="pm-course-admin-publish pm-course-admin-wide"><input type="checkbox" checked={form.data.active} onChange={event => form.setData('active', event.target.checked)}/> Available at signup</label>

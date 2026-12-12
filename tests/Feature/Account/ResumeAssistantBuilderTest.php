@@ -17,7 +17,7 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->withoutVite();
         config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         $user = User::factory()->create(['onboarding_step' => 3]);
-        DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => $plan, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => $plan, 'months' => $plan === 'free' ? null : 1, 'starts_at' => $plan === 'free' ? null : now(), 'ends_at' => $plan === 'free' ? null : now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
         return $user;
     }
 

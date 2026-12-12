@@ -15,7 +15,8 @@ test('member admission syncs before transactional reservation and plan switches 
     assert.match(service('AiGateway'), /AiMemberAllowance::class\)->sync\(\$user\);[\s\S]*return DB::transaction/);
     assert.match(service('AiAllowancePolicy'), /auto_issue/); assert.match(service('AiAllowancePolicy'), /include_complimentary/);
     assert.match(read('resources/js/pages/admin/AiUsageManagement.tsx'), /Apply current plan allowance/);
-    assert.match(read('app/Http/Controllers/Admin/AI/AiQuotaAdminController.php'), /'auto_issue' => \$data\['auto_issue'\]/);
+    assert.match(read('app/Http/Controllers/Admin/AI/AiQuotaAdminController.php'), /AiAllowancePolicy::publish\([\s\S]*?\$data\['auto_issue'\] \?\? true/);
+    assert.match(service('AiAllowancePolicy'), /'auto_issue' => \$autoIssue/);
 });
 test('paid safety classification stays on the routed provider and unknown usage does not trigger a blind retry', () => {
     for (const p of ['OpenAiResponsesProvider','GeminiTrendProvider','AnthropicMessagesProvider']) {

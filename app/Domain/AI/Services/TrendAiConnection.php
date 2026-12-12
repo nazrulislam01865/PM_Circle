@@ -13,24 +13,19 @@ use Illuminate\Support\Str;
 /** Career Trends provider registry and budgeted connection diagnostics. */
 final class TrendAiConnection
 {
-    public const PROVIDERS = ['openai' => 'OpenAI', 'gemini' => 'Google Gemini'];
+    public static function providers(): array { return AiProviderRegistry::labels(); }
 
     public function model(string $provider, ?string $featureModel): ?string
     {
         return match ($provider) {
             'openai' => $featureModel,
-            'gemini' => str_starts_with((string) ($configured = app(AiFeatureRouting::class)->route('trend_draft')?->primary_model), 'gemini-') ? $configured : config('pm-ai.gemini_trend_model'),
-            default => null,
+            default => AiFeatureRouting::providerForModel($configured = app(AiFeatureRouting::class)->route('trend_draft')?->primary_model) === $provider ? $configured : ($provider === 'gemini' ? config('pm-ai.gemini_trend_model') : null),
         };
     }
 
     private function key(string $provider): ?string
     {
-        return match ($provider) {
-            'openai' => app(AiFeatureRouting::class)->primarySecret('trend_draft', 'api_key'),
-            'gemini' => app(AiFeatureRouting::class)->primarySecret('trend_draft', 'gemini_api_key'),
-            default => null,
-        };
+        return AiFeatureRouting::supportsAdapter('trend_draft', $provider) ? app(AiFeatureRouting::class)->primarySecret('trend_draft', AiFeatureRouting::slot('trend_draft', $provider)) : null;
     }
 
     private function moderationKey(string $provider): ?string
@@ -41,9 +36,7 @@ final class TrendAiConnection
     public function configurationIssue(string $provider, ?string $model): ?string
     {
         if (! filled($this->key($provider))) return 'PROVIDER_NOT_CONFIGURED';
-        if (! $model || ! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true)
-            || ($provider === 'gemini' && ! preg_match('/^gemini-[a-zA-Z0-9.-]{1,70}$/D', $model))
-            || ($provider === 'openai' && str_starts_with($model, 'gemini-'))) return 'MODEL_NOT_ALLOWLISTED';
+        if (! $model || ! app(AiFeatureRouting::class)->compatible('trend_draft', $provider, $model)) return 'MODEL_NOT_ALLOWLISTED';
         if (! filled($this->moderationKey($provider))) return 'MODERATION_UNAVAILABLE';
 
         return null;
@@ -63,7 +56,7 @@ final class TrendAiConnection
 
     private function fingerprint(string $provider, ?string $model): string
     {
-        return hash_hmac('sha256', json_encode(['own-provider-safety-v2', $provider, $model, $this->key($provider), $this->moderationKey($provider), app(AiFeatureRouting::class)->primaryAccounting('trend_draft', AiFeatureRouting::slot('trend_draft', $provider))]), (string) config('app.key'));
+        return hash_hmac('sha256', json_encode(['own-provider-safety-v2', $provider, $model, $this->key($provider), $this->moderationKey($provider), app(AiFeatureRouting::class)->primaryAccounting('trend_draft', AiFeatureRouting::slot('trend_draft', $provider)), ...(($capability = AiProviderRegistry::chatFingerprint($provider, $model)) === null ? [] : [$capability])]), (string) config('app.key'));
     }
 
     public function assertCurrent(object $request): void
@@ -114,7 +107,7 @@ final class TrendAiConnection
         $price = DB::table('ai_model_prices')->where('model', $model)
             ->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
         if (! $price) return $this->record($provider, $model, 'MODEL_PRICE_MISSING');
-        $prices = ['input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m];
+        $prices = ['input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m, 'price_id' => $price->id];
         try {
             return DB::transaction(function () use ($provider, $model, $actorId, $feature, $price, $prices): array {
                 // Serialize test admission with the settings record, and reuse in-flight tests.
@@ -128,17 +121,18 @@ final class TrendAiConnection
                 $uuid = (string) Str::uuid();
                 $context = ['context' => ['diagnostic' => true, 'sample' => 'A project team reviewed a schedule.'], 'message' => null];
                 $instructions = 'This is an internal connection diagnostic, not a report for publication. Return the required JSON fields: title, summary and body_markdown must each contain the single word Test; source_urls must be an empty array. No external facts.';
+                $maxOutput = AiProviderRegistry::isCompatibleChat($provider) ? max(1024, AiProviderRegistry::chatProfile($provider, $model)['diagnostic_output_tokens']) : 1024;
                 $id = DB::table('ai_requests')->insertGetId([
                     'request_uuid' => $uuid, 'feature_code' => 'trend_draft', 'subject_type' => 'trend_connection_test',
                     'subject_id' => $actorId, 'client_key' => $this->fingerprint($provider, $model), 'status' => 'queued', 'model' => $model, 'provider' => $provider,
-                    'prompt_version' => $feature->prompt_version, 'max_output_tokens' => 1024,
+                    'prompt_version' => $feature->prompt_version, 'max_output_tokens' => $maxOutput,
                     'payload_encrypted' => Crypt::encryptString(json_encode(['context' => $context, 'instructions' => $instructions], JSON_THROW_ON_ERROR)),
                     'model_price_snapshot' => json_encode([...$prices, 'price_id' => $price->id], JSON_THROW_ON_ERROR),
                     'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')),
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
-                app(AiBudgetService::class)->reserve($id, 'trend_draft', $context, $prices, 1024);
-                DB::afterCommit(fn () => ExecuteAiRequest::dispatch($id)->onQueue(config('pm-ai.editorial_queue')));
+                app(AiBudgetService::class)->reserve($id, 'trend_draft', $context, $prices, $maxOutput, $provider);
+                DB::afterCommit(fn () => ExecuteAiRequest::dispatch($id, ExecuteAiRequest::timeoutFor('trend_draft'))->onQueue(ExecuteAiRequest::queueFor('trend_draft')));
                 return $this->pending($provider, $model, $uuid);
             }, 3);
         } catch (AiFailure $exception) {
@@ -211,6 +205,7 @@ final class TrendAiConnection
             'PROVIDER_MODEL_NOT_FOUND', 'PROVIDER_MODEL_UNSUPPORTED' => 'The selected model is unavailable or does not support generation.',
             'PROVIDER_QUOTA_EXHAUSTED' => 'Provider quota or billing limit reached.',
             'PROVIDER_RATE_LIMITED' => 'Provider rate limit reached. Retry after the provider cooldown.',
+            'MODEL_CAPABILITY_INVALID', 'PROVIDER_PARAMETERS_UNAVAILABLE', 'PROVIDER_PRIVACY_UNAVAILABLE', 'MODERATION_OUTPUT_TRUNCATED', 'MODERATION_INVALID_RESPONSE', 'OUTPUT_TRUNCATED', 'INVALID_AI_RESPONSE' => \App\Domain\AI\Support\AiFailureMessage::describe($issue),
             'PROVIDER_INVALID_REQUEST' => 'Provider rejected the request. Check the model configuration.',
             'CONTENT_REJECTED' => \App\Domain\Careers\Services\CareerTrendGeneration::rejectionMessage($diagnostics),
             'AI_REFUSED' => 'The AI model refused the request. Review the request and model configuration before retrying.',
@@ -221,6 +216,6 @@ final class TrendAiConnection
             'PROVIDER_UNAVAILABLE', 'PROVIDER_STATUS_UNKNOWN' => 'Provider did not respond successfully. Check network access or provider availability.',
             default => 'Provider returned an unsuccessful or invalid response ('.$issue.').',
         };
-        return [...$this->credentialHealth($provider), 'provider' => $provider, 'model' => $model, 'routing_target' => $provider === 'gemini' ? 'gemini_api_key' : 'api_key', 'credential_name' => app(AiFeatureRouting::class)->primaryName('trend_draft', $provider === 'gemini' ? 'gemini_api_key' : 'api_key'), 'connected' => $issue === null, 'code' => $issue, 'message' => $message, 'checked_at' => $checkedAt, 'pending' => false];
+        return [...$this->credentialHealth($provider), 'provider' => $provider, 'model' => $model, 'routing_target' => AiFeatureRouting::slot('trend_draft', $provider), 'credential_name' => app(AiFeatureRouting::class)->primaryName('trend_draft', AiFeatureRouting::slot('trend_draft', $provider)), 'connected' => $issue === null, 'code' => $issue, 'message' => $message, 'checked_at' => $checkedAt, 'pending' => false];
     }
 }

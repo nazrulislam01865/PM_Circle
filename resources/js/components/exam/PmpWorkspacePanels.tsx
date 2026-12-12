@@ -22,6 +22,7 @@ export type PmpWorkspaceAttempt = {
     flagged_count: number;
 };
 export type PmpPlanDetails = {
+    refillEligible?: boolean;
     code: string; source: 'subscription' | 'complimentary' | 'none';
     starts_at: string | null; ends_at: string | null; months: number | null;
 };
@@ -291,9 +292,9 @@ function ScoreTrend({ completed }: { completed: PmpWorkspaceAttempt[] }) {
     </svg></div>;
 }
 
-export function PmpPerformance({ attempts, topics, onStart, onFocus, starting, canStart, fullQuestionCount }: {
+export function PmpPerformance({ attempts, topics, onStart, onFocus, starting, canStart, fullQuestionCount, detailsAllowed = true }: {
     attempts: PmpWorkspaceAttempt[]; topics: PmpTopicRow[]; onStart: () => void;
-    onFocus: (domain: string) => void; starting: boolean; canStart: boolean; fullQuestionCount: number;
+    onFocus: (domain: string) => void; starting: boolean; canStart: boolean; fullQuestionCount: number; detailsAllowed?: boolean;
 }) {
     const [limit, setLimit] = useState(5);
     const [mode, setMode] = useState<'full' | 'short'>('full');
@@ -323,7 +324,7 @@ export function PmpPerformance({ attempts, topics, onStart, onFocus, starting, c
         </div>
         <div className="pm-pmp-metric-grid">{stats.map(stat => <Panel key={stat.label} className="pm-pmp-metric"><small>{stat.label}</small><strong>{stat.value}</strong></Panel>)}</div>
         <div className="pm-pmp-analysis-grid"><Panel><h2>Score Trend</h2><ScoreTrend completed={group}/></Panel>
-            <Panel><h2>Topic Accuracy</h2>{breakdown.length ? <div className="pm-pmp-table-scroll"><table className="pm-pmp-topic-table" aria-label="Topic accuracy"><thead><tr>
+            <Panel><h2>Topic Accuracy</h2>{!detailsAllowed ? <p className="pm-pmp-empty">Detailed analytics are not included in your membership.</p> : breakdown.length ? <div className="pm-pmp-table-scroll"><table className="pm-pmp-topic-table" aria-label="Topic accuracy"><thead><tr>
                 <th scope="col">Topic</th><th scope="col">Accuracy</th><th scope="col">Correct (out of)</th></tr></thead><tbody>
                 {breakdown.map(topic => <tr key={topic.topic}><td>{topic.topic}</td><td><strong>{topic.percent}%</strong></td><td>{topic.correct}/{topic.total}</td></tr>)}
             </tbody></table></div> : <p className="pm-pmp-empty">No results for this exam type. Complete a {mode === 'full' ? 'full mock' : 'short practice'} to see accuracy.</p>}</Panel>
@@ -443,7 +444,7 @@ export function PmpAiUsage({ usage, planDetails, onRefresh, loading = false, err
         study_insights: { title: 'Study insights', description: 'Study guidance and recommendations.' },
     };
     const labelFor = (kind: string) => labels[kind] ?? { title: kind.replace(/_/g, ' '), description: 'Recorded AI activity.' };
-    const isPaid = planDetails.source === 'subscription';
+    const isPaid = planDetails.refillEligible ?? planDetails.source === 'subscription';
     return <section className="pm-pmp-ai-grid" aria-label="AI usage and refills">
             <div className="pm-pmp-ai-main">
                 <Panel className="pm-pmp-ai-balance">
@@ -478,6 +479,6 @@ export function PmpAiUsage({ usage, planDetails, onRefresh, loading = false, err
                         : <p className="pm-pmp-empty">No completed AI activity recorded for this period.</p>}
                 </Panel>
             </div>
-            <PmpAiRefillPanel eligible={isPaid}/>
+            <PmpAiRefillPanel eligible={isPaid} onRefilled={onRefresh}/>
     </section>;
 }

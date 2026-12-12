@@ -28,6 +28,7 @@ const errorMessages: Record<string, string> = {
     NOT_ENTITLED: 'An active Plus or Pro membership is required for exam AI tutoring.',
     AI_CREDIT_RATE_NOT_CONFIGURED: 'The AI tutor credit charge is not configured. Please contact an administrator.',
     INSUFFICIENT_CREDITS: 'You do not have enough AI credits for this message.',
+    AI_CONCURRENT_LIMIT: 'Another AI request is pending. Wait for it to finish or check its status.',
     CHAT_LIMIT_REACHED: 'You have reached your AI chat limit. Check the reset time below.',
     CONVERSATION_LIMIT_REACHED: 'The AI reply limit for this question has been reached.',
     FIRST_EXPLANATION_REQUIRED: 'An initial explanation is required before follow-up messages.',
@@ -157,12 +158,8 @@ export function PmpQuestionAiChat({ attemptId, questionId }: { attemptId: number
     const feature = isFollowup ? 'pmp_followup' : 'pmp_explain';
     const settings = session?.features[feature];
     const maxChars = Math.min(2000, settings?.max_chars ?? 2000);
-    const quotaReached = [session?.limits?.daily, session?.limits?.cycle, session?.limits?.conversation]
-        .some(bucket => bucket && bucket.used + bucket.pending >= bucket.limit);
     const cannotSend = loading || !session || !settings?.enabled || Boolean(session.limit_error) ||
-        Boolean(pending) || sending || quotaReached ||
-        Boolean(session?.tokens && session.tokens.remaining === 0) ||
-        session.credits_available < (settings?.cost ?? 0);
+        Boolean(pending) || sending || session.credits_available < (settings?.cost ?? 0);
 
     const canSubmit = !cannotSend && (!isFollowup || draft.trim().length >= 2);
     const suggestedQuestions = ['Why is this correct?', 'Explain simply', 'Give an example'];
@@ -246,9 +243,7 @@ export function PmpQuestionAiChat({ attemptId, questionId }: { attemptId: number
                 <div className="pm-ai-chat-footer pm-review-ai-footer">
                     {error && <p className="pm-review-ai-error" role="alert"><AlertCircle size={16} aria-hidden="true"/> {error}</p>}
                     {session.limit_error && <p className="pm-review-ai-notice" role="status">{describeError(session.limit_error)}</p>}
-                    {quotaReached && <p className="pm-review-ai-notice" role="status">Your daily, billing-cycle or question chat limit has been reached.</p>}
-                    {warnLowBalance && ((session.tokens && session.tokens.allocated > 0 && session.tokens.remaining > 0 && session.tokens.remaining <= session.tokens.allocated * 0.1) || (settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2)) && <p className="pm-review-ai-notice" role="status">Your available credits or provider-token safety allowance is running low.</p>}
-                    {session.tokens?.remaining === 0 && <p className="pm-review-ai-notice" role="status">Your PMP provider-token safety ceiling has been reached for this membership cycle.</p>}
+                    {warnLowBalance && settings?.enabled && settings.cost > 0 && session.credits_available >= settings.cost && session.credits_available < settings.cost * 2 && <p className="pm-review-ai-notice" role="status">Your available AI credits are running low.</p>}
                     {settings?.enabled && session.credits_available < settings.cost &&
                         <p className="pm-review-ai-notice" role="status">You need {settings.cost} AI credits for the next reply. Current balance: {session.credits_available}.</p>}
                     {!settings?.enabled && <p className="pm-review-ai-notice" role="status">AI chat for this question is not enabled by the administrator yet. Saved replies remain visible above.</p>}

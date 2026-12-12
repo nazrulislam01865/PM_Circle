@@ -21,7 +21,7 @@ export type DemoCourseData = {
     minutes: number;
     thumbnail: number;
     coverUrl?: string | null;
-    accessTier: 'free' | 'paid' | 'pro';
+    accessTier: 'free' | 'paid' | 'plus' | 'pro';
     rating?: number | null; reviewCount?: number; learnerCount?: number; recommendCount?: number;
     topicTags?: string[];
     enrolled: boolean;

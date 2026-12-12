@@ -18,7 +18,7 @@ final class StartInterviewRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user() !== null && \App\Domain\Billing\Queries\MemberFeatureAccess::allows($this->plan(), 'plus');
+        return $this->user() !== null && \App\Domain\Billing\Queries\MemberFeatureAccess::interviewCounts($this->plan()) !== [];
     }
 
     private ?array $catalogChoices = null;

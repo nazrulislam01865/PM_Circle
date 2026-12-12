@@ -44,7 +44,7 @@ export function PublicCourseCatalog({ courses, memberView = false, isMember = me
     const filtered = useMemo(() => {
         const result = courses.filter(course => matchesCourseSearch(course, search)
             && matchesTopic(course, topic) && (level === 'all' || course.level === level)
-            && (access === 'all' || course.accessTier === access));
+            && (access === 'all' || (access === 'free' ? course.accessTier === 'free' : course.accessTier !== 'free')));
         if (sort === 'recommended' && interest) {
             const matches = (course: DemoCourseData) => course.category.toLowerCase() === interest.toLowerCase();
             result.sort((a, b) => Number(matches(b)) - Number(matches(a)));
@@ -59,7 +59,7 @@ export function PublicCourseCatalog({ courses, memberView = false, isMember = me
     const currentPage = Math.min(page, pageCount);
     const shown = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-    return <PublicLayout siteLayout homePrototype guideLayout homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: settings.title, currentLabel: 'Browse courses', parents: [{label: 'Learn & Practice', href: memberView ? '/dashboard/learning' : '/learning'}], description: settings.description, titleId: 'pm-learn-v3-heading'}}>
+    return <PublicLayout siteLayout homePrototype guideLayout homeOfferLabel={rewardPromotion?.discountLabel} banner={{title: settings.title, currentLabel: 'Browse courses', parents: [{label: 'Learn & Practice', href: isMember ? '/dashboard/learning' : '/learning'}], description: settings.description, titleId: 'pm-learn-v3-heading'}}>
         <Head title={`${settings.title} | PMwaypoint`}><meta name="description" content={settings.description} /></Head>
         <div className="pm-learn-v3">
             <LegacyPageHeading><section className="pm-learn-v3-banner" aria-labelledby="pm-learn-v3-heading"><div className="pm-learn-v3-wrap">

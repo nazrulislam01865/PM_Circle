@@ -5,10 +5,28 @@ namespace App\Domain\AI\Support;
 /** Never send raw upstream error bodies or credentials to the browser. */
 final class ProviderHttpFailure
 {
+    private const QUOTA_CODES = [
+        'insufficient_quota', 'billing_hard_limit_reached', 'billing_not_active', 'quota_exhausted',
+        'credit_balance_exhausted', 'organization_spend_limit_exceeded', 'project_spend_limit_exceeded',
+        'api_key_spend_limit_exceeded', 'organization_usage_limit_exceeded',
+    ];
+
+    public static function isQuotaCode(?string $code): bool
+    {
+        return in_array(strtolower((string) $code), self::QUOTA_CODES, true);
+    }
+
     public static function errorCode(array $payload): ?string
     {
         $error = $payload['error'] ?? [];
         if (! is_array($error)) return null;
+        // Prefer an explicit billing/quota reason over generic error categories.
+        foreach (['code', 'type'] as $field) {
+            if (is_string($error[$field] ?? null) && self::isQuotaCode($error[$field])) return $error[$field];
+        }
+        $step = $error['metadata']['failed_routing_step'] ?? null;
+        if ($step === 'Filter by Parameters') return 'routing_parameters_unavailable';
+        if ($step === 'Filter by Data Policy') return 'routing_privacy_unavailable';
         foreach (is_array($error['details'] ?? null) ? $error['details'] : [] as $detail) {
             if (is_array($detail) && is_string($detail['reason'] ?? null)) return $detail['reason'];
         }
@@ -23,7 +41,9 @@ final class ProviderHttpFailure
         $errorCode = strtolower((string) $errorCode);
         if (in_array($errorCode, ['api_key_invalid', 'invalid_api_key', 'authentication_error'], true)) return 'PROVIDER_AUTH_FAILED';
         if (in_array($errorCode, ['missing_scope', 'api_key_service_blocked', 'permission_denied', 'permission_error'], true)) return 'PROVIDER_PERMISSION_DENIED';
-        if (in_array($errorCode, ['insufficient_quota', 'billing_hard_limit_reached', 'billing_not_active', 'quota_exhausted'], true) || $status === 402) return 'PROVIDER_QUOTA_EXHAUSTED';
+        if (self::isQuotaCode($errorCode) || $status === 402) return 'PROVIDER_QUOTA_EXHAUSTED';
+        if ($errorCode === 'routing_parameters_unavailable') return 'PROVIDER_PARAMETERS_UNAVAILABLE';
+        if ($errorCode === 'routing_privacy_unavailable') return 'PROVIDER_PRIVACY_UNAVAILABLE';
         if ($errorCode === 'model_not_found') return 'PROVIDER_MODEL_NOT_FOUND';
         if ($errorCode === 'provider_unavailable') return 'PROVIDER_UNAVAILABLE';
 
@@ -34,6 +54,20 @@ final class ProviderHttpFailure
             404 => 'PROVIDER_RESOURCE_NOT_FOUND',
             429 => 'PROVIDER_RATE_LIMITED',
             default => $status >= 500 || $status === 408 ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_REJECTED',
+        };
+    }
+
+    /** Diagnostic UI distinguishes local admission from an actual upstream rejection. */
+    public static function diagnosticCode(int $status, ?string $errorCode, ?string $localReason = null): string
+    {
+        $code = self::code($status, $errorCode);
+        if ($code !== 'PROVIDER_RATE_LIMITED') return $code;
+
+        return match ($localReason) {
+            'capacity' => 'LOCAL_AI_CAPACITY_BUSY',
+            'admission_store' => 'LOCAL_AI_ADMISSION_UNAVAILABLE',
+            'cooldown' => 'PROVIDER_COOLDOWN_ACTIVE',
+            default => $code,
         };
     }
 

@@ -19,14 +19,11 @@ final class FeatureConnectionStatus
 
     public const MEMBER_REVIEW_OPERATIONS = ['resume_analyze', 'resume_rewrite', 'interview_answer_review', AiFeatureCatalog::LESSON_ASSISTANT];
 
-    private function key(string $feature): ?string
+    private function key(string $feature, ?string $model): ?string
     {
-        return match ($feature) {
-            'daily-challenge' => app(AiFeatureRouting::class)->primarySecret('scenario_generate', 'daily_challenge_api_key'),
-            'daily-challenge-review' => app(AiFeatureRouting::class)->primarySecret('daily_challenge_review', 'daily_challenge_api_key'),
-            'pmp' => app(AiFeatureRouting::class)->primarySecret('pmp_explain', 'api_key'),
-            default => app(AiFeatureRouting::class)->primarySecret($this->featureCode($feature), 'api_key'),
-        };
+        $operation = $this->featureCode($feature);
+        $routing = app(AiFeatureRouting::class);
+        return $routing->primarySecret($operation, AiFeatureRouting::slot($operation, AiFeatureRouting::primaryProvider($operation, $model)));
     }
 
     private function verification(string $feature): string
@@ -36,10 +33,11 @@ final class FeatureConnectionStatus
 
     private function fingerprint(string $feature, ?string $model): string
     {
-        return hash_hmac('sha256', json_encode([$feature, $model, $this->key($feature),
-            'own-provider-safety-v1', $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) }, match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' }), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
-            in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [$this->key($feature), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
+        return hash_hmac('sha256', json_encode([$feature, $model, $this->key($feature, $model),
+            'own-provider-safety-v1', $this->verification($feature), app(AiFeatureRouting::class)->primaryAccounting(match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) }, AiFeatureRouting::slot($this->featureCode($feature), AiFeatureRouting::primaryProvider($this->featureCode($feature), $model))), config('pm-ai.enabled'), config('pm-ai.endpoint'), in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true),
+            in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) ? [$this->key($feature, $model), config('pm-ai.editorial_enabled'), app()->environment('local') && config('pm-ai.daily_challenge_skip_generation_moderation')] : null,
             in_array($feature, ['pmp', 'pmp-followup'], true) ? config('pm-ai.pmp_external_moderation') : null,
+            ...(($capability = AiProviderRegistry::chatFingerprint(AiFeatureRouting::primaryProvider($this->featureCode($feature), $model), $model)) === null ? [] : [$capability]),
             ...($feature === AiFeatureCatalog::LESSON_ASSISTANT ? ['nano-safety-v1'] : []),
             ...($feature === 'interview_answer_review' ? ['interview-scoring-v3'] : []),
         ]), (string) config('app.key'));
@@ -53,19 +51,20 @@ final class FeatureConnectionStatus
     private function base(string $feature, ?string $model): array
     {
         $operation = match ($feature) { 'daily-challenge' => 'scenario_generate', 'daily-challenge-review' => 'daily_challenge_review', 'pmp' => 'pmp_explain', default => $this->featureCode($feature) };
-        $slot = AiFeatureRouting::slot($operation);
+        $provider = AiFeatureRouting::primaryProvider($operation, $model);
+        $slot = AiFeatureRouting::slot($operation, $provider);
         $routing = app(AiFeatureRouting::class);
         $runtime = app(AiRuntimeSettings::class);
         try {
             $available = $routing->selectPrimary($operation, $slot);
             $name = $available ? $runtime->credentialName($slot) : null;
             $account = $available ? $runtime->credentialAccounting($slot) : null;
-            $block = $available ? AiHttp::status(AiHttp::endpoint('openai', $model), $runtime->credential($slot), $model) : null;
+            $block = $available ? AiHttp::status(AiHttp::endpoint($provider, $model), $runtime->credential($slot), $model) : null;
         } finally { $runtime->clearCredentialSelection($slot); }
         $configured = $available && filled($model);
         $health = app(AiWorkspaceCredentials::class)->healthFor($account, $slot);
-        return [...$health, 'operation' => $operation, 'provider' => 'openai', 'label' => 'OpenAI', 'model' => $model, 'configured' => $configured,
-            'routing_target' => match ($feature) { 'daily-challenge', 'daily-challenge-review' => 'daily_challenge_api_key', 'pmp' => 'api_key', default => 'api_key' },
+        return [...$health, 'operation' => $operation, 'provider' => $provider, 'label' => AiWorkspaceProviders::adapters()[$provider] ?? $provider, 'model' => $model, 'configured' => $configured,
+            'routing_target' => AiFeatureRouting::slot($this->featureCode($feature), AiFeatureRouting::primaryProvider($this->featureCode($feature), $model)),
             'credential_name' => $name,
             'connected' => false, 'checked_at' => null, 'pending' => false, 'verification' => $this->verification($feature),
             'code' => $configured ? 'NOT_TESTED' : 'PROVIDER_NOT_CONFIGURED',
@@ -121,7 +120,8 @@ final class FeatureConnectionStatus
                 ? self::REVIEW_UNKNOWN_MESSAGE
                 : 'Provider status is uncertain. Check AI usage reconciliation before retrying.',
             'RECONCILED_NO_DELIVERABLE' => 'The previous request was reconciled. Run a new operation test.',
-            'TEST_TIMEOUT' => 'Connection test timed out. Check the AI queue worker.',
+            'TEST_TIMEOUT' => 'The test has not completed within its queue lease. Check the AI worker and request history before retrying.',
+            'MODEL_CAPABILITY_INVALID', 'PROVIDER_PARAMETERS_UNAVAILABLE', 'PROVIDER_PRIVACY_UNAVAILABLE', 'MODERATION_OUTPUT_TRUNCATED', 'MODERATION_INVALID_RESPONSE', 'PROVIDER_INVALID_REQUEST', 'OUTPUT_TRUNCATED', 'INVALID_AI_RESPONSE', 'INCOMPLETE_AI_RESPONSE', 'CONTENT_REJECTED', 'LOCAL_AI_CAPACITY_BUSY', 'LOCAL_AI_ADMISSION_UNAVAILABLE', 'QUEUE_DELIVERY_FAILED' => AiFailureMessage::describe($code),
             'QUEUE_JOB_FAILED' => 'The AI queue job failed. Check the queue worker and Redis connection.',
             'TEST_PENDING' => 'A diagnostic is already running. Wait for the current test to finish.',
             'CONFIGURATION_CHANGED' => 'Connection configuration changed. Run a new test.',
@@ -138,9 +138,11 @@ final class FeatureConnectionStatus
         return $result;
     }
 
-    private function pending(string $feature, ?string $model, string $uuid): array
+    private function pending(string $feature, ?string $model, string $uuid, string $state = 'queued'): array
     {
-        return [...$this->result($feature, $model, 'TEST_PENDING'), 'checked_at' => null, 'pending' => true, 'request_id' => $uuid];
+        return [...$this->result($feature, $model, 'TEST_PENDING'), 'checked_at' => null, 'pending' => true, 'request_id' => $uuid,
+            'message' => $state === 'running' ? 'The AI worker is executing the saved model and safety checks.' : 'Waiting for the AI queue worker to start the connection test.',
+            'queue_state' => $state];
     }
 
     private function featureCode(string $feature): string
@@ -156,9 +158,7 @@ final class FeatureConnectionStatus
             return $this->record($feature, $model, 'FEATURE_DISABLED');
         }
         if (array_key_exists('remediation_required', $base)) return $base;
-        if (! in_array($model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true) || str_starts_with($model, 'gemini-')
-            || ($feature === AiFeatureCatalog::LESSON_ASSISTANT && ! \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model))
-            || (in_array($feature, ['daily-challenge', 'daily-challenge-review'], true) && ! app(AiFeatureRouting::class)->compatible($this->featureCode($feature), 'openai', $model))) {
+        if (! is_string($model) || ! app(AiFeatureRouting::class)->compatible($this->featureCode($feature), AiFeatureRouting::primaryProvider($this->featureCode($feature), $model), $model)) {
             return $this->record($feature, $model, 'MODEL_NOT_ALLOWLISTED');
         }
         try {
@@ -185,11 +185,13 @@ final class FeatureConnectionStatus
                     }
                     return $existing->status === 'provider_status_unknown'
                         ? [...$this->result($feature, $model, 'PROVIDER_STATUS_UNKNOWN', \Illuminate\Support\Carbon::parse($existing->updated_at)->toIso8601String()), 'request_id' => $existing->request_uuid]
-                        : $this->pending($feature, $model, $existing->request_uuid);
+                        : ($existing->lease_until && now()->lt(\Illuminate\Support\Carbon::parse($existing->lease_until))
+                            ? $this->pending($feature, $model, $existing->request_uuid, $existing->status)
+                            : [...$this->result($feature, $model, 'TEST_TIMEOUT'), 'request_id' => $existing->request_uuid]);
                 }
                 $price = DB::table('ai_model_prices')->where('model', $model)->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
                 if (! $price) throw new AiFailure('MODEL_PRICE_MISSING', 503);
-                $prices = ['input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m];
+                $prices = ['input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m, 'output' => $price->output_usd_per_m, 'price_id' => $price->id];
                 $context = ['context' => ['diagnostic' => true, 'sample' => 'A project team reviewed a schedule.'], 'message' => null];
                 if (in_array($feature, ['pmp', 'pmp-followup'], true)) {
                     $context['subject_type'] = 'pmp_attempt_question';
@@ -219,18 +221,20 @@ final class FeatureConnectionStatus
                 }
                 $uuid = (string) Str::uuid();
                 $maxOutput = $feature === 'daily-challenge-review' ? max(2200, (int) $settings->max_output_tokens) : (in_array($feature, self::MEMBER_REVIEW_OPERATIONS, true) ? (int) $settings->max_output_tokens : 1024);
+                $provider = AiFeatureRouting::primaryProvider($code, $model);
+                if (AiProviderRegistry::isCompatibleChat($provider)) $maxOutput = max($maxOutput, AiProviderRegistry::chatProfile($provider, $model)['diagnostic_output_tokens']);
                 $id = DB::table('ai_requests')->insertGetId([
                     'request_uuid' => $uuid, 'feature_code' => $code, 'subject_type' => 'feature_connection_test',
-                    'subject_id' => $actorId, 'client_key' => $fingerprint, 'status' => 'queued', 'model' => $model, 'provider' => 'openai',
+                    'subject_id' => $actorId, 'client_key' => $fingerprint, 'status' => 'queued', 'model' => $model, 'provider' => $provider,
                     'prompt_version' => $settings->prompt_version, 'schema_version' => $code === 'interview_answer_review' ? \App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : ($code === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1), 'max_output_tokens' => $maxOutput,
                     'payload_encrypted' => Crypt::encryptString(json_encode(['context' => $context, 'instructions' => $instructions], JSON_THROW_ON_ERROR)),
                     'model_price_snapshot' => json_encode([...$prices, 'price_id' => $price->id], JSON_THROW_ON_ERROR),
                     'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')), 'created_at' => now(), 'updated_at' => now(),
                 ]);
-                app(AiBudgetService::class)->reserve($id, $code, $context, $prices, $maxOutput);
-                DB::afterCommit(function () use ($id, $feature): void {
+                app(AiBudgetService::class)->reserve($id, $code, $context, $prices, $maxOutput, $provider);
+                DB::afterCommit(function () use ($id, $code): void {
                     try {
-                        ExecuteAiRequest::dispatch($id, $feature === 'daily-challenge-review' ? ExecuteAiRequest::DAILY_REVIEW_TIMEOUT : 65)->onQueue(config($feature === 'daily-challenge' ? 'pm-ai.editorial_queue' : 'pm-ai.queue'));
+                        ExecuteAiRequest::dispatch($id, ExecuteAiRequest::timeoutFor($code))->onQueue(ExecuteAiRequest::queueFor($code));
                     } catch (Throwable) {
                         app(AiExecutionService::class)->fail($id, 'QUEUE_JOB_FAILED');
                     }
@@ -269,7 +273,7 @@ final class FeatureConnectionStatus
             return $this->result($feature, $model, 'CONFIGURATION_CHANGED');
         }
         if (in_array($row->status, ['queued', 'running'], true) && $row->lease_until && now()->lt(\Illuminate\Support\Carbon::parse($row->lease_until))) {
-            return $this->pending($feature, $row->model, $uuid);
+            return $this->pending($feature, $row->model, $uuid, $row->status);
         }
         $code = match ($row->status) {
             'completed' => null, 'provider_status_unknown' => 'PROVIDER_STATUS_UNKNOWN',

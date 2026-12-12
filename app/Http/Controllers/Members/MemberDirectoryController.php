@@ -112,10 +112,11 @@ final class MemberDirectoryController extends Controller
                 ->join('plans', 'plan_prices.plan_id', '=', 'plans.id')
                 ->select('plans.code')
                 ->whereColumn('subscriptions.user_id', 'users.id')
+                ->whereIn('plans.code', ['plus', 'pro'])
                 ->whereIn('subscriptions.status', ['active', 'cancel_at_term_end'])
                 ->where('subscriptions.starts_at', '<=', now())
                 ->where('subscriptions.ends_at', '>', now())
-                ->orderByDesc('subscriptions.ends_at')->limit(1)]);
+                ->orderByDesc('subscriptions.ends_at')->orderByDesc('subscriptions.id')->limit(1)]);
 
         if (SetTemporaryMembership::enabled()) {
             $query->addSelect(['temporary_plan' => \App\Domain\Billing\Queries\CurrentMemberPlan::activeComplimentaryGrants()
@@ -146,8 +147,7 @@ final class MemberDirectoryController extends Controller
                 'country' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'country', $viewer, $member->id) ? $member->profile->country : null,
                 'avatar_path' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'profile_photo_url', $viewer, $member->id) ? $member->profile->avatar_path : null,
             ],
-            'plan' => in_array($member->temporary_plan ?? null, ['free', 'plus', 'pro'], true)
-                ? $member->temporary_plan : ($member->subscribed_plan ?? 'free'),
+            'plan' => $member->subscribed_plan ?? $member->temporary_plan ?? 'free',
             'followers_count' => (int) $member->followers_count,
             'contributions_count' => (int) $member->contributions_count,
             'is_following' => (bool) ($member->viewer_follows ?? false),

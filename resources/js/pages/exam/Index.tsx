@@ -26,13 +26,14 @@ type Props = {
     attempts: PmpWorkspaceAttempt[];
     historyNextCursor: number | null;
     topicAccuracy: PmpTopicRow[];
+    analyticsAccess?: { history: boolean; details: boolean };
 };
 
 const dashboardTabs: PmpDashboardTab[] = ['overview', 'performance', 'history', 'ai'];
 
 /** Four prototype-matched views, one visible at a time. No navigation requests for tab changes. */
 export default function Index({ shell, availableQuestions, activeQuestionCount, fullLength, examSettings, planCode, planDetails,
-    targetExamDate, attemptTotals, aiUsage, attempts, topicAccuracy, historyNextCursor }: Props) {
+    targetExamDate, attemptTotals, aiUsage, attempts, topicAccuracy, historyNextCursor, analyticsAccess = { history: true, details: true } }: Props) {
     const page = usePage<{auth?: {user?: {settings?: {exam_default_view?: string}} | null}}>();
     const [active, setActive] = useState<PmpDashboardTab>(() => {
         const requested = new URLSearchParams(page.url.split('?')[1]?.split('#')[0] ?? '').get('tab');
@@ -49,7 +50,7 @@ export default function Index({ shell, availableQuestions, activeQuestionCount, 
     useEffect(() => {
         const onRestore = (event: PageTransitionEvent) => {
             if (event.persisted) {
-                router.reload({ only: ['attemptTotals', 'attempts', 'topicAccuracy', 'aiUsage', 'planCode', 'planDetails'] });
+                router.reload({ only: ['attemptTotals', 'attempts', 'topicAccuracy', 'aiUsage', 'planCode', 'planDetails', 'analyticsAccess'] });
             }
         };
         window.addEventListener('pageshow', onRestore);
@@ -181,9 +182,11 @@ export default function Index({ shell, availableQuestions, activeQuestionCount, 
                     examEnabled={examSettings.enabled} fullQuestionCount={examSettings.full_question_count}
                     fullDurationMinutes={examSettings.full_duration_minutes} focusedQuestionCount={examSettings.focused_question_count}
                     onStart={onStart} onFocus={onFocus} starting={starting} onAi={() => openTab('ai')}/>}
-                {active === 'performance' && <PmpPerformance attempts={attempts} topics={topicAccuracy}
-                    onStart={onStart} onFocus={onFocus} starting={starting} canStart={availableQuestions > 0} fullQuestionCount={examSettings.full_question_count}/>}
-                {active === 'history' && <PmpHistory attempts={attempts} initialNextCursor={historyNextCursor}
+                {active === 'performance' && !analyticsAccess.history && <p className="pm-pmp-empty" role="status">Exam performance is not included in your membership.</p>}
+                {active === 'performance' && analyticsAccess.history && <PmpPerformance attempts={attempts} topics={topicAccuracy}
+                    onStart={onStart} onFocus={onFocus} starting={starting} canStart={availableQuestions > 0} fullQuestionCount={examSettings.full_question_count} detailsAllowed={analyticsAccess.details}/>}
+                {active === 'history' && !analyticsAccess.history && <p className="pm-pmp-empty" role="status">Exam history is not included in your membership.</p>}
+                {active === 'history' && analyticsAccess.history && <PmpHistory attempts={attempts} initialNextCursor={historyNextCursor}
                     onStart={onStart} starting={starting} canStart={availableQuestions > 0} fullQuestionCount={examSettings.full_question_count}/>}
                 {active === 'ai' && <PmpAiUsage usage={currentUsage} planDetails={planDetails} onRefresh={() => void refreshUsage()} loading={usageLoading} error={usageError}/>}
             </div>

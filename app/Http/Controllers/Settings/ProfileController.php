@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\AnalyzeProfileResume;
-use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Billing\Services\ProfileCompletionRewardService;
 use App\Domain\Identity\Services\ProfileCompleteness;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
@@ -47,11 +46,7 @@ class ProfileController extends Controller
             return redirect()->route('profile.edit', ['tab' => 'overview']);
         }
         if ($activeTab === 'assistant') {
-            // Preserve the verification and onboarding middleware on the original assistant route.
-            if (! $user->hasVerifiedEmail() || $user->onboarding_step < 3) {
-                return redirect()->route('member.resume-assistant');
-            }
-            return app(\App\Http\Controllers\Account\ResumeAssistantController::class)($request, app(CurrentMemberPlan::class), app(\App\Domain\Identity\Services\ResumeAssistantProfile::class));
+            return redirect()->route('member.resume-assistant');
         }
         if (! in_array($activeTab, ['overview', 'edit', 'imports', 'privacy'], true)) {
             $activeTab = 'overview';

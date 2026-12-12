@@ -5,6 +5,7 @@ namespace Tests\Feature\AI;
 use App\Domain\AI\Support\AiHttp;
 use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 final class AiHttpCooldownTest extends TestCase
@@ -126,4 +127,37 @@ final class AiHttpCooldownTest extends TestCase
         $this->assertSame('PROVIDER_UNAVAILABLE', ProviderHttpFailure::code($blocked->status(), $blocked->json('error.code')));
         $this->assertSame(1, $sent);
     }
+    public function test_project_spending_limit_is_not_a_temporary_rate_limit(): void
+    {
+        Http::fake(['*' => Http::response(['error' => ['code' => 'project_spend_limit_exceeded']], 429)]);
+        $url = 'https://api.openai.com/v1/responses';
+        $key = 'synthetic-project-limit';
+        AiHttp::client()->withToken($key)->post($url);
+        $this->assertSame('PROVIDER_QUOTA_EXHAUSTED', AiHttp::status($url, $key)['code']);
+        $this->assertTrue(AiHttp::status($url, $key)['remediation_required']);
+        $blocked = AiHttp::client()->withToken($key)->post($url);
+        $this->assertSame('project_spend_limit_exceeded', $blocked->json('error.code'));
+        $this->assertSame('cooldown', $blocked->header('X-PM-AI-Admission-Reason'));
+        Http::assertSentCount(1);
+    }
+
+    public function test_local_capacity_rejection_is_distinguishable_without_provider_call(): void
+    {
+        config(['pm-ai.provider_max_concurrent' => 1]);
+        Http::fake(['*' => Http::response(['ok' => true])]);
+        $key = 'synthetic-local-capacity';
+        $base = 'pm:ai-http-cooldown:v1:'.hash_hmac('sha256', 'api.openai.com|'.$key, (string) config('app.key'));
+        $lock = Cache::lock($base.':capacity:0', 120);
+        $this->assertTrue($lock->get());
+        try {
+            $response = AiHttp::client(verification: true)->withToken($key)->post('https://api.openai.com/v1/responses');
+            $this->assertSame(429, $response->status());
+            $this->assertSame('capacity', $response->header('X-PM-AI-Admission-Reason'));
+            $this->assertSame('LOCAL_AI_CAPACITY_BUSY', ProviderHttpFailure::diagnosticCode($response->status(), $response->json('error.code'), $response->header('X-PM-AI-Admission-Reason')));
+            Http::assertNothingSent();
+        } finally {
+            $lock->release();
+        }
+    }
+
 }

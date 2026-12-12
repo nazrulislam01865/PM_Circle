@@ -19,7 +19,7 @@ final class CourseAccess
         if (! $course->is_published || $course->access_tier === null || ! $user || $user->is_admin || $user->status !== 'active' || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()) {
             return false;
         }
-        if ($course->access_tier !== 'free' && ! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($user), $course->access_tier)) {
+        if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($user), $course->access_tier)) {
             return false;
         }
         return DB::table('learning_demo_course_enrollments')->where('user_id', $user->id)

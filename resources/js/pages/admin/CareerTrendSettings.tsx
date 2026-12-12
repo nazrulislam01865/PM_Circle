@@ -12,7 +12,7 @@ import { AdminCreatableMultiChoice } from '@/components/admin/AdminCreatableMult
 import { EditorialImageConnectionPicker } from '@/components/admin/ai/EditorialImageConnectionPicker';
 import { publishingPreview } from '@/components/admin/career-trends/schedule';
 
-type Provider = 'openai' | 'gemini';
+type Provider = string;
 type TrendConnection = Omit<Connection, 'configured'> & { provider: Provider; label: string };
 const sectionGuidance = [
     ['template_title', 'Headline (8–16 words)'],
@@ -77,6 +77,8 @@ function PublishingCards({settings}: {settings: Settings}) {
 
 export default function CareerTrendSettings({ settings, options, connections, coverModel, coverConnection, tab = 'schedule', researchConfigured }: Props) {
     const form = useForm<Settings>(settings);
+    // Routing is saved independently. Do not let the editorial form revert a newly selected provider.
+    useEffect(() => { form.setData('ai_provider', settings.ai_provider); }, [settings.ai_provider]);
     const dialogRef = useRef<HTMLDialogElement>(null);
     const schedule = publishingPreview(form.data);
     const errorFor = (key: keyof Settings) => form.errors[key] ?? Object.entries(form.errors).find(([name]) => name.startsWith(`${key}.`))?.[1];

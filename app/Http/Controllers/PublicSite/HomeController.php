@@ -143,6 +143,6 @@ class HomeController extends Controller
 
     public function pricing(OnboardingController $onboarding): Response
     {
-        return Inertia::render('public/Pricing', ['plans' => $onboarding->catalog(), 'content' => PublicPageContent::load('compare-plans')]);
+        return Inertia::render('public/Pricing', ['plans' => $onboarding->catalog(), 'content' => PublicPageContent::membershipComparison()]);
     }
 }

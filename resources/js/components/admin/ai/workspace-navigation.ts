@@ -9,7 +9,7 @@ export const aiWorkspaceLinks = [
     { key: 'keys', title: 'API Key Management', icon: KeyRound },
     { key: 'models', title: 'AI Models', icon: Layers },
     { key: 'features', title: 'Feature Configuration', icon: GitFork },
-    { key: 'budget', title: 'Budget & Token Allocation', icon: Wallet },
+    { key: 'budget', title: 'Spending limits', icon: Wallet },
     { key: 'usage', title: 'Usage & Analytics', icon: BarChart3 },
     { key: 'health', title: 'Health & Monitoring', icon: Activity },
     { key: 'audit', title: 'Audit Logs', icon: History },
@@ -46,6 +46,7 @@ export const aiManagementGroups = [
         workspace('usage', 'Usage & analytics', 'Review actual costs, requests and token usage.'),
     ] },
     { key: 'advanced', title: 'Advanced', icon: Settings2, description: 'Manage operation-level routing and troubleshoot AI services.', links: [
+        { key: 'credit-pricing', title: 'Credit pricing & safety', href: '/admin/ai/usage-management?tab=pricing', icon: Wallet, description: 'Manage existing operation charges and technical safety settings.' },
         workspace('features', 'Advanced feature routing', 'Configure primary and backup routes, model assignments and assistant instructions.'),
         workspace('health', 'Connection health', 'Run connection checks and review recent failures.'),
         workspace('audit', 'Audit logs', 'Review configuration changes and diagnostic history.'),

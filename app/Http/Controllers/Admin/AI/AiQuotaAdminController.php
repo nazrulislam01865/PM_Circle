@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
+use App\Domain\AI\Services\AiAllowancePolicy;
+use App\Domain\AI\Services\AiMemberConcurrency;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class AiQuotaAdminController extends Controller
 {
@@ -47,76 +50,94 @@ final class AiQuotaAdminController extends Controller
         }
     }
 
+    /** Retired mutation endpoints cannot silently publish ineffective reply policies. */
     public function publishPolicy(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_quotas');
-        $data = $request->validate([
-            'plan_code' => ['required', Rule::in(['free', 'plus', 'pro'])],
-            'feature_scope' => ['required', Rule::in(['feature:pmp', 'feature:ask_ai'])],
-            'max_daily' => ['required', 'integer', 'min:0', 'max:10000'],
-            'max_cycle' => ['required', 'integer', 'min:0', 'max:100000'],
-            'max_per_conversation' => ['required', 'integer', 'min:0', 'max:10000'],
-            'max_concurrent' => ['required', 'integer', 'min:0', 'max:100'],
-            'max_cycle_tokens' => ['required_if:feature_scope,feature:pmp', 'prohibited_if:feature_scope,feature:ask_ai', 'nullable', 'integer', 'min:0', 'max:250000'],
-            'active_from_utc' => ['sometimes', 'required', 'date', 'after_or_equal:now'],
-            'reason' => ['required', 'string', 'max:500'],
-        ]);
-        $version = DB::transaction(function () use ($data, $request, $access): int {
-            // Serialize version allocation across different administrators using one shared row.
-            DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
-            $version = (int) DB::table('ai_chat_limit_policies')
-                ->where('plan_code', $data['plan_code'])
-                ->where('feature_scope', $data['feature_scope'])->max('version') + 1;
-            $id = DB::table('ai_chat_limit_policies')->insertGetId([
-                ...collect($data)->except('reason')->all(), 'version' => $version,
-                'active_from_utc' => $data['active_from_utc'] ?? now(),
-                'enabled' => true, 'approved_by' => $request->user()->id,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $access->audit($request->user()->id, 'chat_policy.publish', 'ai_chat_limit_policies',
-                $id, null, ['plan' => $data['plan_code'], 'version' => $version], $data['reason']);
-            return $version;
-        }, 3);
-        return response()->json(['version' => $version], 201);
+        return response()->json(['message' => 'Reply limits have been retired. Configure shared concurrency in Plan credits & limits.'], 410);
     }
 
     public function override(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_quotas');
+        return response()->json(['message' => 'Individual reply limits have been retired. Use the shared wallet and membership concurrency settings.'], 410);
+    }
+
+    /** Restrict a member's shared concurrency without restoring retired reply limits. */
+    public function saveMemberConcurrency(Request $request, int $user, AiAdminAccess $access,
+        \App\Domain\Billing\Queries\CurrentMemberPlan $plans): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_quotas');
         $data = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'feature_scope' => ['required', Rule::in(['feature:pmp', 'feature:ask_ai'])],
-            'max_daily' => ['nullable', 'integer', 'min:0', 'max:10000'],
-            'max_cycle' => ['nullable', 'integer', 'min:0', 'max:100000'],
-            'max_per_conversation' => ['nullable', 'integer', 'min:0', 'max:10000'],
-            'max_concurrent' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'max_cycle_tokens' => ['prohibited_if:feature_scope,feature:ask_ai', 'nullable', 'integer', 'min:0', 'max:250000'],
-            'starts_at_utc' => ['required', 'date'],
-            'ends_at_utc' => ['nullable', 'date', 'after:starts_at_utc'],
+            'max_concurrent' => ['required', 'integer', 'min:0', 'max:'.AiMemberConcurrency::hardLimit()],
+            'ends_at' => ['nullable', 'date', 'after:now'],
             'reason' => ['required', 'string', 'max:500'],
         ]);
-        if (! collect(['max_daily', 'max_cycle', 'max_per_conversation', 'max_concurrent', 'max_cycle_tokens'])
-            ->contains(fn ($field) => isset($data[$field]))) {
-            abort(422, 'Specify at least one limit dimension.');
-        }
-        $id = DB::transaction(function () use ($data, $request, $access): int {
-            DB::table('users')->where('id', $data['user_id'])->lockForUpdate()->first(['id']);
-            $overlaps = DB::table('ai_chat_user_overrides')->where('user_id', $data['user_id'])
-                ->where('feature_scope', $data['feature_scope'])->where('status', 'active')
-                ->where('starts_at_utc', '<', $data['ends_at_utc'] ?? '9999-12-31')
-                ->where(fn ($q) => $q->whereNull('ends_at_utc')
-                    ->orWhere('ends_at_utc', '>', $data['starts_at_utc']))->exists();
-            abort_if($overlaps, 409, 'An active override overlaps this time window.');
+        DB::transaction(function () use ($request, $user, $access, $plans, $data): void {
+            // Serialize with wallet-funded request admission and other overrides for this user.
+            $member = \App\Models\User::query()->whereKey($user)->lockForUpdate()->firstOrFail();
+            $plan = $plans->code($member);
+            $maximum = AiMemberConcurrency::planLimit(AiMemberConcurrency::current([$plan]), AiMemberConcurrency::hardLimit());
+            if ((int) $data['max_concurrent'] > $maximum) {
+                throw ValidationException::withMessages(['max_concurrent' => 'A member restriction cannot exceed the current membership limit.']);
+            }
+            $current = DB::table('ai_chat_user_overrides')->where('user_id', $user)
+                ->where('feature_scope', AiMemberConcurrency::SCOPE)->where('status', 'active')
+                ->where(fn ($query) => $query->whereNull('ends_at_utc')->orWhere('ends_at_utc', '>', now()));
+            $previous = (clone $current)->get(['id', 'max_concurrent', 'ends_at_utc']);
+            $current->update(['status' => 'revoked', 'updated_at' => now()]);
             $id = DB::table('ai_chat_user_overrides')->insertGetId([
-                ...collect($data)->except('user_id')->all(),
-                'user_id' => $data['user_id'], 'created_by' => $request->user()->id,
+                'user_id' => $user, 'feature_scope' => AiMemberConcurrency::SCOPE,
+                'max_concurrent' => (int) $data['max_concurrent'], 'starts_at_utc' => now(),
+                'ends_at_utc' => isset($data['ends_at']) ? \Illuminate\Support\Carbon::parse($data['ends_at'])->utc() : null,
+                'reason' => $data['reason'], 'created_by' => $request->user()->id,
                 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $access->audit($request->user()->id, 'chat_override.create',
-                'ai_chat_user_overrides', $id, null, ['user_id' => $data['user_id']], $data['reason']);
-            return $id;
+            $access->audit($request->user()->id, 'chat_override.concurrency', 'ai_chat_user_overrides', $id,
+                ['replaced' => $previous->all()], ['user_id' => $user, 'max_concurrent' => (int) $data['max_concurrent'], 'ends_at' => $data['ends_at'] ?? null], $data['reason']);
         }, 3);
-        return response()->json(['id' => $id], 201);
+        return response()->json(['saved' => true]);
+    }
+
+    public function saveConcurrency(Request $request, AiAdminAccess $access): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_quotas');
+        $range = ['required', 'integer', 'min:0', 'max:'.AiMemberConcurrency::hardLimit()];
+        $data = $request->validate([
+            'revision' => ['required', 'string', 'size:64'],
+            'limits' => ['required', 'array:free,plus,pro'],
+            'limits.free' => $range, 'limits.plus' => $range, 'limits.pro' => $range,
+        ]);
+        DB::transaction(function () use ($request, $access, $data): void {
+            DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
+            $this->writeConcurrency($request, $data, $access);
+        }, 3);
+        return response()->json(['saved' => true]);
+    }
+
+    private function writeConcurrency(Request $request, array $data, AiAdminAccess $access): void
+    {
+        $settings = AiMemberConcurrency::settings();
+        if (! hash_equals($settings['revision'], $data['revision'])) {
+            throw ValidationException::withMessages(['limits' => 'AI concurrency settings changed. Refresh before saving.']);
+        }
+        foreach (AiMemberConcurrency::PLANS as $plan) {
+            $limit = (int) $data['limits'][$plan];
+            $version = (int) DB::table('ai_chat_limit_policies')->where('plan_code', $plan)
+                ->where('feature_scope', AiMemberConcurrency::SCOPE)->max('version') + 1;
+            // Store a central policy for every plan, freezing inherited limits on first save.
+            if ($version > 1 && $settings['limits'][$plan] === $limit) continue;
+            $id = DB::table('ai_chat_limit_policies')->insertGetId([
+                'plan_code' => $plan, 'feature_scope' => AiMemberConcurrency::SCOPE, 'version' => $version,
+                'max_daily' => 0, 'max_cycle' => 0, 'max_per_conversation' => 0,
+                'max_concurrent' => $limit, 'max_cycle_tokens' => null,
+                'active_from_utc' => now(), 'enabled' => true, 'approved_by' => $request->user()->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $access->audit($request->user()->id, 'chat_concurrency.publish', 'ai_chat_limit_policies', $id,
+                ['max_concurrent' => $settings['limits'][$plan]], ['plan' => $plan, 'max_concurrent' => $limit, 'version' => $version],
+                'Shared member AI concurrency settings.');
+        }
     }
 
     public function revokeOverride(Request $request, int $override, AiAdminAccess $access): JsonResponse
@@ -124,6 +145,9 @@ final class AiQuotaAdminController extends Controller
         $access->authorize($request->user(), 'ai.manage_quotas');
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
         DB::transaction(function () use ($request, $override, $access, $data): void {
+            $userId = DB::table('ai_chat_user_overrides')->where('id', $override)->value('user_id');
+            abort_unless($userId, 404);
+            DB::table('users')->where('id', $userId)->lockForUpdate()->first(['id']);
             $row = DB::table('ai_chat_user_overrides')->where('id', $override)
                 ->lockForUpdate()->first();
             abort_unless($row, 404);
@@ -137,6 +161,80 @@ final class AiQuotaAdminController extends Controller
                 ['status' => 'revoked'], $data['reason']);
         });
         return response()->json(['status' => 'revoked']);
+    }
+
+    /** One atomic save for all membership allowances; never issues or removes wallet credits here. */
+    public function savePlanAllowances(Request $request, AiAdminAccess $access): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_credits');
+        $data = $request->validate([
+            'revision' => ['required', 'string', 'size:64'],
+            'amounts' => ['required', 'array:free,plus,pro'],
+            'amounts.free' => ['required', 'integer', 'between:0,100000'],
+            'amounts.plus' => ['required', 'integer', 'between:0,100000'],
+            'amounts.pro' => ['required', 'integer', 'between:0,100000'],
+        ]);
+        DB::transaction(function () use ($request, $data, $access): void {
+            DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
+            $this->writeAllowances($request, $data, $access);
+        });
+        return response()->json(['saved' => true]);
+    }
+
+    private function writeAllowances(Request $request, array $data, AiAdminAccess $access): void
+    {
+        $current = AiAllowancePolicy::current();
+        if (! hash_equals(AiAllowancePolicy::revision($current), $data['revision'])) {
+            throw ValidationException::withMessages(['amounts' => 'AI allowances changed. Refresh data before saving.']);
+        }
+        foreach (['free', 'plus', 'pro'] as $plan) {
+            $row = $current->get($plan);
+            $previous = $plan === 'free' ? AiAllowancePolicy::freeAmount($current) : (int) ($row->monthly_credits ?? 0);
+            $amount = (int) $data['amounts'][$plan];
+            $auto = $plan === 'free' ? true : (bool) ($row->auto_issue ?? config('pm-ai.subscription_grants_enabled'));
+            $complimentary = $plan === 'free' ? false : (bool) ($row->include_complimentary ?? config('pm-ai.allow_demo_credit_grants'));
+            $nextAuto = $plan === 'free' ? $auto : ($data['allocation'][$plan]['auto_issue'] ?? $auto);
+            $nextComplimentary = $plan === 'free' ? $complimentary : ($data['allocation'][$plan]['include_complimentary'] ?? $complimentary);
+            if ($row && $previous === $amount && $auto === $nextAuto && $complimentary === $nextComplimentary) continue;
+            $result = AiAllowancePolicy::publish($plan, $amount,
+                $nextAuto, $nextComplimentary,
+                now(), (int) $request->user()->id);
+            $access->audit($request->user()->id, 'allowance.publish', 'ai_plan_allowances', $result['id'],
+                ['credits' => $previous, 'auto_issue' => $auto, 'include_complimentary' => $complimentary], ['plan' => $plan, 'credits' => $amount, 'auto_issue' => $nextAuto, 'include_complimentary' => $nextComplimentary, 'version' => $result['version']],
+                'Central membership AI allowance settings.');
+        }
+    }
+
+    /** One save for the visible central settings; both changes commit or neither does. */
+    public function savePlanConfiguration(Request $request, AiAdminAccess $access): JsonResponse
+    {
+        $data = $request->validate([
+            'allowances' => ['required_without:concurrency', 'array:revision,amounts,allocation'],
+            'concurrency' => ['required_without:allowances', 'array:revision,limits'],
+            'allowances.revision' => ['required_with:allowances', 'string', 'size:64'],
+            'allowances.amounts' => ['required_with:allowances', 'array:free,plus,pro'],
+            'allowances.allocation' => ['required_with:allowances', 'array:plus,pro'],
+            'concurrency.revision' => ['required_with:concurrency', 'string', 'size:64'],
+            'concurrency.limits' => ['required_with:concurrency', 'array:free,plus,pro'],
+            ...collect(AiMemberConcurrency::PLANS)->mapWithKeys(fn ($plan) => [
+                "allowances.amounts.$plan" => ['required_with:allowances', 'integer', 'between:0,100000'],
+                "concurrency.limits.$plan" => ['required_with:concurrency', 'integer', 'min:0', 'max:'.AiMemberConcurrency::hardLimit()],
+            ])->all(),
+            ...collect(['plus', 'pro'])->mapWithKeys(fn ($plan) => [
+                "allowances.allocation.$plan" => ['required_with:allowances', 'array:auto_issue,include_complimentary'],
+                "allowances.allocation.$plan.auto_issue" => ['required_with:allowances', 'boolean'],
+                "allowances.allocation.$plan.include_complimentary" => ['required_with:allowances', 'boolean'],
+            ])->all(),
+        ]);
+        if (isset($data['allowances'])) $access->authorize($request->user(), 'ai.manage_credits');
+        if (isset($data['concurrency'])) $access->authorize($request->user(), 'ai.manage_quotas');
+        DB::transaction(function () use ($request, $data, $access): void {
+            DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
+            if (isset($data['allowances'])) $this->writeAllowances($request, $data['allowances'], $access);
+            if (isset($data['concurrency'])) $this->writeConcurrency($request, $data['concurrency'], $access);
+        }, 3);
+
+        return response()->json(['saved' => true]);
     }
 
     public function publishAllowance(Request $request, AiAdminAccess $access): JsonResponse
@@ -153,16 +251,11 @@ final class AiQuotaAdminController extends Controller
         $version = DB::transaction(function () use ($request, $data, $access): int {
             // Serialize version allocation across different administrators using one shared row.
             DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
-            $version = (int) DB::table('ai_plan_allowances')->where('plan_code', $data['plan_code'])
-                ->max('version') + 1;
-            $id = DB::table('ai_plan_allowances')->insertGetId([
-                'plan_code' => $data['plan_code'], 'version' => $version,
-                'monthly_credits' => $data['monthly_credits'],
-                'auto_issue' => $data['auto_issue'] ?? true,
-                'include_complimentary' => $data['include_complimentary'] ?? (bool) config('pm-ai.allow_demo_credit_grants'),
-                'active_from_utc' => $data['active_from_utc'] ?? now(),
-                'approved_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
-            ]);
+            $result = AiAllowancePolicy::publish($data['plan_code'], (int) $data['monthly_credits'],
+                $data['auto_issue'] ?? true, $data['include_complimentary'] ?? (bool) config('pm-ai.allow_demo_credit_grants'),
+                $data['active_from_utc'] ?? now(), (int) $request->user()->id);
+            $version = $result['version'];
+            $id = $result['id'];
             $access->audit($request->user()->id, 'allowance.publish', 'ai_plan_allowances',
                 $id, null, ['plan' => $data['plan_code'], 'version' => $version], $data['reason']);
             return $version;

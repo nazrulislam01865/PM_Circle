@@ -87,7 +87,7 @@ final class AiRequestController extends Controller
             'CHAT_LIMIT_REACHED', 'CONVERSATION_LIMIT_REACHED' => 'Your AI reply limit has been reached.',
             'COURSE_AI_DAILY_LIMIT', 'FEATURE_DAILY_LIMIT_REACHED' => 'Your daily AI request allowance has been reached.',
             'COURSE_AI_CYCLE_LIMIT' => 'Your membership cycle AI reply allowance has been reached.',
-            'COURSE_AI_CONCURRENT_LIMIT' => 'Another AI request is pending. Wait for it to finish or check its status.',
+            'AI_CONCURRENT_LIMIT', 'COURSE_AI_CONCURRENT_LIMIT' => 'Another AI request is pending. Wait for it to finish or check its status.',
             'RATE_LIMITED' => 'Too many AI submissions in a short time. Try again in one minute.',
             'PROVIDER_RATE_LIMITED', 'PROVIDER_UNAVAILABLE' => 'AI is temporarily busy. Try again after the provider cooldown. No credits were charged.',
             'PROVIDER_QUOTA_EXHAUSTED' => 'AI is temporarily unavailable. An administrator must review the provider billing or quota.',

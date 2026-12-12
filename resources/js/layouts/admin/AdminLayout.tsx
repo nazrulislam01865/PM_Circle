@@ -80,6 +80,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
         { title: 'Privacy Policy', href: '/admin/legal/privacy' },
         { title: 'Signup plans & validity', href: '/admin/membership-validity' },
+        { title: 'Module access', href: '/admin/module-access' },
         { title: 'PMP questions', href: '/admin/exam-simulator/pmp/questions' },
         { title: 'Master data', href: '/admin/master-data' },
         { title: 'Support requests', href: '/admin/support-requests' },
@@ -290,6 +291,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     className={`pm-admin-nav-link ${active === '/admin/membership-validity' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <CalendarDays size={18} aria-hidden="true"/><span>Signup plans &amp; validity</span>
                 </Link>
+                <Link href={applicationUrl('/admin/module-access')} aria-current={active === '/admin/module-access' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/module-access' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Module access</span></Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">AI &amp; editorial</h2>
                 <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isAiWorkspace ? 'is-active' : ''}`}
                     aria-expanded={workspaceOpen} aria-controls="pm-admin-ai-workspace-submenu" onClick={() => setWorkspaceOpen(open => !open)}>

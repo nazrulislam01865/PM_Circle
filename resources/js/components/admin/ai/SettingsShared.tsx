@@ -37,7 +37,7 @@ export function Actions({ children, form, processing, disabled }: { children?: R
 export function Notices({ saved, errors }: { saved: boolean; errors: object }) {
     return <>{saved && <p role="status" className="pm-admin-notice pm-admin-notice-success">Settings saved successfully.</p>}{Object.keys(errors).length > 0 && <div role="alert" className="pm-admin-notice pm-admin-notice-error">{Object.values(errors).join(' · ')}</div>}</>;
 }
-export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, dailyOperation, trendProvider = 'openai', children, allowTest = true, refreshHealth = true }: { allowTest?: boolean; refreshHealth?: boolean; trendProvider?: 'openai' | 'gemini'; dailyOperation?: 'scenario_generate' | 'daily_challenge_review'; feature: 'daily-challenge' | 'pmp' | 'lesson_ai_assistant' | 'career-trends'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
+export function ConnectionPanel({ feature, connection, detail, dialogRef: externalRef, onRouteSaved, compact = false, compactLabel = 'Test connection', inline = false, dailyOperation, trendProvider = 'openai', children, allowTest = true, refreshHealth = true }: { allowTest?: boolean; refreshHealth?: boolean; trendProvider?: string; dailyOperation?: 'scenario_generate' | 'daily_challenge_review'; feature: 'daily-challenge' | 'pmp' | 'lesson_ai_assistant' | 'career-trends'; connection: Connection; detail?: string; dialogRef?: RefObject<HTMLDialogElement | null>; onRouteSaved?: (feature: string, model: string) => void; compact?: boolean; compactLabel?: string; inline?: boolean; children?: ReactNode }) {
     const [open, setOpen] = useState(false);
     const [routingBusy, setRoutingBusy] = useState(false);
     const operations = feature === 'daily-challenge' ? [{ value: 'scenario_generate', label: 'Daily Challenge generation' }, { value: 'daily_challenge_review', label: 'Daily Challenge review' }].filter(item => !dailyOperation || item.value === dailyOperation) : feature === 'career-trends' ? [{ value: 'trend_draft', label: 'Career Trends generation' }] : feature === 'lesson_ai_assistant' ? [{ value: 'lesson_ai_assistant', label: 'Course AI Assistant' }] : [{ value: 'pmp_explain', label: 'Question explanation' }, { value: 'pmp_followup', label: 'Follow-up tutoring' }];
@@ -53,18 +53,24 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
     const isTrend = feature === 'career-trends';
     const diagnostic = review ? 'daily-challenge-review' : followup ? 'pmp-followup' : feature;
     const diagnosticUrl = isTrend ? '/admin/ai/career-trends/connection-test' : `/admin/ai/feature-connection/${diagnostic}`;
+    const lastOperation = useRef(operations[0].value);
     const onOperationState = useCallback((code: string, saved: Connection | null | undefined, canTest: boolean) => {
         setActiveOperation(code); setOperationConnection(saved ?? null); setOperationReady(canTest);
-        if (dailyOperation === 'daily_challenge_review') {
-            // A picker busy-state change must not erase a just-completed diagnostic.
-            setReviewTested(previous => {
-                if (!previous || !saved || previous.model !== saved.model) return null;
-                if (previous.pending) return previous;
-                if (saved.checked_at && previous.checked_at && Date.parse(saved.checked_at) > Date.parse(previous.checked_at)) return null;
-                return previous;
-            });
-        } else { setReviewTested(null); setTested(null); }
-    }, [dailyOperation]);
+        if (lastOperation.current !== code) {
+            lastOperation.current = code;
+            setReviewTested(null); setTested(null);
+            return;
+        }
+        // Busy and polling refreshes must not clear the most recent local result.
+        const retain = (previous: Connection | null) => {
+            if (!previous || !saved || previous.model !== saved.model || previous.provider !== saved.provider || previous.credential_name !== saved.credential_name) return null;
+            if (previous.pending) return previous;
+            if (saved.checked_at && previous.checked_at && Date.parse(saved.checked_at) > Date.parse(previous.checked_at)) return null;
+            if (saved.checked_at && !previous.checked_at && saved.connected) return null;
+            return previous;
+        };
+        setTested(retain); setReviewTested(retain);
+    }, []);
     const { busy, retrySeconds, begin, finish, rateLimited } = useDiagnosticTest();
     const [error, setError] = useState('');
     const localRef = useRef<HTMLDialogElement>(null);
@@ -80,40 +86,56 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
         if (!begin()) return;
         setError('');
         const controller = new AbortController(); abortTest.current = controller;
+        const update = secondary ? setReviewTested : setTested;
+        let latest: Connection = dialogStatus;
+        let timedOut = false;
+        const timer = window.setTimeout(() => { timedOut = true; controller.abort(); }, 180_000);
+        const incomplete = (code: string, message: string) => {
+            update({ ...latest, connected: false, pending: false, code, message });
+        };
         try {
-            const response = await fetch(applicationUrl(diagnosticUrl), { method: 'POST', credentials: 'same-origin', signal: controller.signal, ...(isTrend ? { body: JSON.stringify({ provider: trendProvider }) } : {}), headers: { Accept: 'application/json', ...(isTrend ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' } });
-            if (rateLimited(response)) return;
+            const response = await fetch(applicationUrl(diagnosticUrl), { method: 'POST', credentials: 'same-origin', signal: controller.signal, ...(isTrend ? { body: JSON.stringify({ provider: dialogStatus.provider ?? trendProvider }) } : {}), headers: { Accept: 'application/json', ...(isTrend ? { 'Content-Type': 'application/json' } : {}), 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With': 'XMLHttpRequest' } });
+            if (rateLimited(response)) { incomplete('TEST_STATUS_UNAVAILABLE', 'Connection test limit reached. Retry after the cooldown.'); return; }
             if (!response.ok) throw new Error(`Unable to check connection (${response.status}).`);
             let result: Connection = await response.json();
             if (isTrend) result = { ...result, configured: !!operationConnection?.configured };
-            (secondary ? setReviewTested : setTested)(result);
-            const started = Date.now();
+            latest = { ...dialogStatus, ...result }; update(latest);
             while (result.pending && result.request_id && !controller.signal.aborted) {
-                if (Date.now() - started > 180_000) throw new Error('Test still pending. Check the AI queue and test again to resume the pending request.');
                 await new Promise(resolve => setTimeout(resolve, 3000));
-                const poll = await fetch(applicationUrl(`${diagnosticUrl}/${encodeURIComponent(result.request_id)}`), { credentials: 'same-origin', signal: controller.signal, headers: { Accept: 'application/json' } });
-                if (rateLimited(poll)) return;
+                if (controller.signal.aborted) break;
+                const poll = await fetch(applicationUrl(`${diagnosticUrl}/${encodeURIComponent(result.request_id)}`), { credentials: 'same-origin', cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } });
+                if (rateLimited(poll)) { incomplete('TEST_STATUS_UNAVAILABLE', 'Status check is rate limited. The existing test may still be running.'); return; }
                 if (!poll.ok) throw new Error(`Unable to read test status (${poll.status}).`);
                 result = await poll.json();
                 if (isTrend) result = { ...result, configured: !!operationConnection?.configured };
-                (secondary ? setReviewTested : setTested)(result);
+                latest = { ...dialogStatus, ...result }; update(latest);
             }
-        } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to check connection.'); }
-        finally { if (!controller.signal.aborted) finish(); }
+            if (timedOut) incomplete('TEST_WAIT_EXPIRED', 'The browser stopped waiting. Check the AI queue or test again to resume the existing request.');
+            else if (!controller.signal.aborted && result.pending) incomplete('TEST_BUSY', 'A diagnostic is already running. Check again when it finishes.');
+        } catch (e) {
+            if (timedOut) incomplete('TEST_WAIT_EXPIRED', 'The browser stopped waiting. Check the AI queue or test again to resume the existing request.');
+            else if (!controller.signal.aborted) {
+                const message = e instanceof Error ? e.message : 'Unable to check connection.';
+                setError(message); incomplete('TEST_STATUS_UNAVAILABLE', message);
+            }
+        } finally {
+            window.clearTimeout(timer);
+            if (timedOut || !controller.signal.aborted) finish();
+        }
     }
     const headerStatus: Connection = busy ? { ...dialogStatus, pending: true } : dialogStatus;
     const hint = 'Test runs a small, budgeted generation request using the saved primary model and its existing moderation policy. It does not create a challenge, exam attempt or member credit charge.';
     const manage = () => { setActiveOperation(operations[0].value); setOperationReady(false); setOperationConnection(null); setReviewTested(null); setOpen(true); dialog.current?.showModal(); };
     if (inline) return <Panel title={dailyOperation==='daily_challenge_review'?'Daily Challenge answer review AI':dailyOperation==='scenario_generate'?'Challenge generation AI':isTrend?'Career Trends generation AI':'Provider connection'} action={<ConnectionStatus connection={headerStatus}/>}>
         <div className="pm-dc-form"><ConnectionNotice connection={headerStatus} label={feature === 'pmp' ? operations.find(op => op.value === activeOperation)?.label : undefined}/>
-        <WorkspaceConnectionPicker inline refreshHealth={refreshHealth} idPrefix={dailyOperation??(isTrend?"trend-draft":"connection")} operations={operations} onOperationState={onOperationState} portalContainer={null} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); setReviewTested(null); }} onSaved={() => { setTested(null); setReviewTested(null); setError(''); }} operationTestAction={<button type="button" className="pm-admin-button" disabled={!allowTest || busy || routingBusy || retrySeconds > 0 || !operationReady || !dialogStatus.configured} onClick={test}>{busy ? 'Testing…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : review ? 'Test answer review' : feature === 'lesson_ai_assistant' ? 'Test saved connection' : 'Test connection'}</button>}/>
+        <WorkspaceConnectionPicker inline refreshHealth={refreshHealth} idPrefix={dailyOperation??(isTrend?"trend-draft":"connection")} operations={operations} onOperationState={onOperationState} portalContainer={null} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); setReviewTested(null); }} onSaved={(code, model) => { setTested(null); setReviewTested(null); setError(''); onRouteSaved?.(code, model); if (isTrend) router.reload({only:['settings','connections','researchConfigured']}); }} operationTestAction={<button type="button" className="pm-admin-button" disabled={!allowTest || busy || routingBusy || retrySeconds > 0 || !operationReady || !dialogStatus.configured} onClick={test}>{busy ? 'Testing…' : retrySeconds > 0 ? `Retry in ${retrySeconds}s` : review ? 'Test answer review' : feature === 'lesson_ai_assistant' ? 'Test saved connection' : 'Test connection'}</button>}/>
         {error && <p className="pm-admin-error" role="alert">{error}</p>}
         {retrySeconds > 0 && <p className="pm-admin-hint" role="status">Connection test limit reached. Retry in {retrySeconds}s.</p>}
         </div>{children}
     </Panel>;
-    const contents = <>{compact ? <button type="button" className="pm-admin-button" onClick={manage}>{compactLabel}</button> : <IntegrationCard connection={status} provider="openai" detail={detail} onManage={manage}/>}
+    const contents = <>{compact ? <button type="button" className="pm-admin-button" onClick={manage}>{compactLabel}</button> : <IntegrationCard connection={status} provider={status.provider ?? trendProvider} detail={detail} onManage={manage}/>}
         <dialog ref={dialog} onClose={() => setOpen(false)} className="pm-career-settings-dialog pm-ai-connection-dialog" aria-labelledby={`${feature}-connection-title`}><div className="pm-career-settings-dialog-head"><h2 id={`${feature}-connection-title`}>Manage connection</h2><button type="button" className="pm-admin-button" aria-label="Close dialog" onClick={() => dialog.current?.close()}><X size={18}/></button></div>
-            <ConnectionDialogContent id={`${feature}-provider`} provider="openai" options={[{value:'openai',label:'OpenAI'}]} onChange={() => {}} fixed connection={dialogStatus} testDisabled={!allowTest || !operationReady} testLabel={isDaily ? (review ? 'Test answer review' : 'Test generation') : followup ? 'Test follow-up' : 'Test connection'} operationLabel={isDaily ? (review ? 'Answer review' : 'Daily Challenge generation') : feature === 'pmp' ? (followup ? 'Follow-up tutoring' : 'Question explanation') : 'Course AI Assistant'} portalContainer={dialog.current} testing={busy} retrySeconds={retrySeconds} error={error} onTest={test} onClose={() => dialog.current?.close()} routingBusy={routingBusy} hint={`${hint} ${isDaily ? 'Tests the selected saved operation.' : 'Tests the saved primary route.'}`}>{open && <WorkspaceConnectionPicker operations={operations} onOperationState={onOperationState} portalContainer={dialog.current} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); router.reload({only:['connection']}); }} onSaved={(code, model) => { setTested(null); setReviewTested(null); setError(''); onRouteSaved?.(code, model); router.reload({ only: feature === 'daily-challenge' ? ['connection', 'readiness'] : feature === 'pmp' ? ['connection', 'features', 'models'] : ['connection'] }); }}/>}</ConnectionDialogContent>
+            <ConnectionDialogContent id={`${feature}-provider`} provider={dialogStatus.provider ?? trendProvider} options={[]} onChange={() => {}} fixed connection={headerStatus} testDisabled={!allowTest || !operationReady} testLabel={isDaily ? (review ? 'Test answer review' : 'Test generation') : followup ? 'Test follow-up' : 'Test connection'} operationLabel={isDaily ? (review ? 'Answer review' : 'Daily Challenge generation') : feature === 'pmp' ? (followup ? 'Follow-up tutoring' : 'Question explanation') : 'Course AI Assistant'} portalContainer={dialog.current} testing={busy} retrySeconds={retrySeconds} error={error} onTest={test} onClose={() => dialog.current?.close()} routingBusy={routingBusy} hint={`${hint} ${isDaily ? 'Tests the selected saved operation.' : 'Tests the saved primary route.'}`}>{open && <WorkspaceConnectionPicker operations={operations} onOperationState={onOperationState} portalContainer={dialog.current} disabled={busy} onBusy={setRoutingBusy} onHealthChanged={() => { setTested(null); router.reload({only:['connection']}); }} onSaved={(code, model) => { setTested(null); setReviewTested(null); setError(''); onRouteSaved?.(code, model); router.reload({ only: feature === 'daily-challenge' ? ['connection', 'readiness'] : feature === 'pmp' ? ['connection', 'features', 'models'] : ['connection'] }); }}/>}</ConnectionDialogContent>
         </dialog>
     </>;
     return compact ? contents : <Panel title="AI integration">{contents}</Panel>;

@@ -132,7 +132,7 @@ final class LearningController extends Controller
     {
         $path = LearningPath::query()->where('slug', $slug)->where('is_published', true)->firstOrFail();
         $tier = $plans->code($request->user());
-        abort_unless($path->access_tier === 'free' || $tier === 'pro' || ($path->access_tier === 'plus' && $tier === 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($tier, $path->access_tier), 403);
         return $path;
     }
 

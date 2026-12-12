@@ -8,18 +8,21 @@ const quotas = read('app/Http/Controllers/Admin/AI/AiQuotaAdminController.php');
 const dashboard = read('app/Http/Controllers/Admin/AI/AiUsageDashboardController.php');
 const credits = read('app/Http/Controllers/Admin/AI/AiCreditAdminController.php');
 
-test('plan credit allocation is first and uses independent Plus and Pro cards', () => {
+test('plan credit allocation is first and uses a single shared editor', () => {
     assert.match(page, /useState<Tab>\(initialFeature \? 'plans' : initialTab \?\? \(capabilities\.credits \|\| capabilities\.quotas \? 'plans'/);
-    assert.match(page, /\['plus', 'pro'\] as const/);
-    assert.match(page, /Edit reply and token limits/);
-    assert.match(page, /<AiMonthlyCreditEditor plan=\{plan\}/);
+    assert.match(page, /<AiPlanConfiguration/);
+    assert.doesNotMatch(page, /Advanced settings|<AiMonthlyCreditEditor|<AiSharedAllowanceEditor|<AiConcurrencyEditor/);
+    assert.match(page, /\/admin\/ai\/plan-configuration/);
+    assert.doesNotMatch(page, /<AiPlanPolicyEditor/);
     assert.match(page, /\/admin\/ai\/refill-packages/);
 });
 test('immediate activation is server-timed and explicit scheduled dates remain validated', () => {
-    assert.equal((quotas.match(/'active_from_utc' => \['sometimes', 'required', 'date', 'after_or_equal:now'\]/g) || []).length, 2);
-    assert.equal((quotas.match(/'active_from_utc' => \$data\['active_from_utc'\] \?\? now\(\)/g) || []).length, 2);
+    assert.equal((quotas.match(/'active_from_utc' => \['sometimes', 'required', 'date', 'after_or_equal:now'\]/g) || []).length, 1);
+    assert.match(quotas, /'active_from_utc' => now\(\)/);
+    assert.match(quotas, /AiAllowancePolicy::publish\([\s\S]*?\$data\['active_from_utc'\] \?\? now\(\)/);
+    assert.match(read('app/Domain/AI/Services/AiAllowancePolicy.php'), /'active_from_utc' => \$effectiveAt/);
     assert.match(editors, /scheduled \? \{ active_from_utc: utcFromLocal\(effective\)/);
-    assert.match(editors, /Zero limits can block AI requests/);
+    assert.match(read('resources/js/components/admin/ai/AiPlanConfiguration.tsx'), /Zero concurrent requests pauses new AI requests/);
 });
 test('credit grant retries keep the same generated reference, with audited backend limits', () => {
     assert.match(page, /crypto\.getRandomValues/);
@@ -30,10 +33,10 @@ test('credit grant retries keep the same generated reference, with audited backe
     assert.match(credits, /'ai\.manage_credits'/);
 });
 test('admin lookup includes opt-in concurrency information and bounded grant history', () => {
-    assert.match(dashboard, /includeConcurrent: true/);
+    assert.match(dashboard, /AiMemberConcurrency::pending/);
     assert.match(dashboard, /\$canCredits \? DB::table\('ai_credit_grants'\)/);
     assert.match(dashboard, /orderByDesc\('id'\)->limit\(10\)/);
-    assert.match(page, /zero concurrent limit/);
+    assert.match(page, /Shared simultaneous requests/);
     assert.match(read('app/Domain/AI/Services/AiChatQuotaService.php'), /bool \$includeConcurrent = false/);
 });
 test('financial reconciliation is explicit and only unresolved provider requests can be released', () => {

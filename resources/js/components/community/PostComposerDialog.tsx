@@ -40,7 +40,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
     initialTopic?: PostComposerTopic;
     returnTo?: 'dashboard' | 'community';
 }) {
-    const { auth } = usePage<{ auth?: { user?: { name: string; avatar_path?: string | null; settings?: { anonymous_by_default?: boolean } } | null } }>().props;
+    const { auth, memberShell } = usePage<{ memberShell?: { featureAccess?: { anonymous?: boolean } }; auth?: { user?: { name: string; avatar_path?: string | null; settings?: { anonymous_by_default?: boolean } } | null } }>().props;
     const name = auth?.user?.name ?? 'Member';
     const [identity, setIdentity] = useState('named');
     const [audience, setAudience] = useState('public');
@@ -58,7 +58,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
     const opener = useRef<HTMLElement | null>(null);
     const fileInput = useRef<HTMLInputElement>(null);
     const editing = Boolean(editPost);
-    const canAnonymous = plan === 'premium' || plan === 'pro';
+    const canAnonymous = memberShell?.featureAccess?.anonymous ?? (plan === 'premium' || plan === 'pro');
     const anonymousByDefault = canAnonymous && auth?.user?.settings?.anonymous_by_default === true;
 
     useEffect(() => {

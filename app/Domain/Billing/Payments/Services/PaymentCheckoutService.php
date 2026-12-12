@@ -27,7 +27,7 @@ final class PaymentCheckoutService
             throw new PaymentFailure('PURCHASES_DISABLED', 503);
         }
         $plan = $this->plans->details($user);
-        if ($plan['source'] !== 'subscription' || ! in_array($plan['code'], ['plus', 'pro'], true)) {
+        if (! \App\Domain\Billing\Queries\ModuleAccess::refill($plan)) {
             throw new PaymentFailure('NOT_ENTITLED', 403);
         }
         return $this->create($user, 'ai_credit', $packageId, $clientKey, $provider);
@@ -52,7 +52,7 @@ final class PaymentCheckoutService
                 return [$previous, false];
             }
             if ($type === 'membership') {
-                $product = DB::table('plan_prices as pp')->join('plans as p', 'pp.plan_id', '=', 'p.id')
+                $product = \App\Domain\Billing\Queries\MembershipCatalog::latestVersions(DB::table('plan_prices as pp'), 'pp')->join('plans as p', 'pp.plan_id', '=', 'p.id')
                     ->where('pp.id', $productId)->where('pp.active', true)->where('p.active', true)
                     ->whereIn('p.code', ['plus', 'pro'])
                     ->first(['pp.id', 'pp.months', 'pp.amount_minor', 'pp.currency', 'pp.version', 'p.code']);

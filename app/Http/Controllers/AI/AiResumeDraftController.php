@@ -48,7 +48,7 @@ final class AiResumeDraftController extends Controller
     private function authorizeReview(Request $request): void
     {
         $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user());
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan, \App\Domain\AI\Services\AiFeatureCatalog::FEATURES['resume_rewrite']['min_plan']), 403);
+        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::resumeAi($plan), 403);
     }
 
     public function revokeConsent(Request $request, int $resume): JsonResponse

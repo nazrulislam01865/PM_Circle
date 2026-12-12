@@ -45,7 +45,7 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'template_tone' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_summary' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_body' => ['sometimes', 'required', 'string', 'max:2000'],
-            'ai_provider' => ['required', Rule::in(array_keys(TrendAiConnection::PROVIDERS))],
+            'ai_provider' => ['required', Rule::in(array_keys(TrendAiConnection::providers()))],
             'publish_time' => ['required', 'date_format:H:i'],
             'title_pattern' => ['required', 'string', 'max:160'],
             'include_source_links' => ['required', 'boolean'],

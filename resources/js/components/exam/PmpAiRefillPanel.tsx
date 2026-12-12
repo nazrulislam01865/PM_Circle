@@ -12,13 +12,13 @@ type CreditPackage = {
     expires_after_days: number | null;
 };
 type Provider = 'bkash' | 'sslcommerz';
-type PackagesResponse = { enabled: boolean; providers: Provider[]; packages: CreditPackage[] };
-type CheckoutResponse = { checkout_url?: string; code?: string };
+type PackagesResponse = { enabled: boolean; eligible: boolean; payment_free: boolean; remaining_refills: number; providers: Provider[]; packages: CreditPackage[] };
+type CheckoutResponse = { checkout_url?: string; code?: string; status?: string; payment_status?: string; credits?: number; remaining_refills?: number };
 const methods: { id: Provider; label: string }[] = [{ id: 'bkash', label: 'bKash' }, { id: 'sslcommerz', label: 'SSLCommerz' }];
 const priceLabel = (minor: number) => new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(minor / 100) + ' BDT';
 
 /** The central credit wallet and verified billing pipeline own all prices and settlement. */
-export function PmpAiRefillPanel({ eligible }: { eligible: boolean }) {
+export function PmpAiRefillPanel({ eligible, onRefilled }: { eligible: boolean; onRefilled?: () => void }) {
     const group = useId();
     const [catalog, setCatalog] = useState<PackagesResponse | null>(null);
     const [selected, setSelected] = useState<number | null>(null);
@@ -26,6 +26,7 @@ export function PmpAiRefillPanel({ eligible }: { eligible: boolean }) {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
     const checkoutKeys = useRef(new Map<string, string>());
     const checkoutBusy = useRef(false);
 
@@ -49,29 +50,47 @@ export function PmpAiRefillPanel({ eligible }: { eligible: boolean }) {
     }, []);
 
     const pack = catalog?.packages.find(item => item.id === selected);
-    const enabled = Boolean(eligible && catalog?.enabled && pack && provider && catalog.providers.includes(provider));
+    const paymentFree = catalog?.payment_free === true;
+    const allowed = catalog?.eligible ?? eligible;
+    const enabled = Boolean(allowed && catalog?.enabled && pack && (provider && catalog.providers.includes(provider)));
     const checkout = async () => {
         if (!enabled || !pack || !provider || checkoutBusy.current) return;
         checkoutBusy.current = true;
         setSubmitting(true);
         setError('');
+        setSuccess('');
         try {
             // Keep the same key even if the member temporarily selects another pack or method.
-            const intent = `${pack.id}:${provider}`;
+            const intent = `${pack.id}:${paymentFree ? 'simulation' : 'live'}:${provider}`;
             const key = checkoutKeys.current.get(intent) ?? crypto.randomUUID();
             checkoutKeys.current.set(intent, key);
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch(applicationUrl('/billing/ai-checkout'), {
+            const response = await fetch(applicationUrl(paymentFree ? '/billing/ai-refill' : '/billing/ai-checkout'), {
                 method: 'POST', credentials: 'same-origin',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token },
                 body: JSON.stringify({ package_id: pack.id, client_request_key: key, provider }),
             });
             const result = await response.json() as CheckoutResponse;
-            if (!response.ok) throw new Error(response.status === 419
+            if (!response.ok) throw new Error(result.code === 'REFILL_DAILY_LIMIT' ? 'Your temporary refill limit has been reached. Try again tomorrow.'
+                : result.code === 'REFILL_MODE_DISABLED' ? 'Temporary refills are no longer available. Reopen this panel.'
+                : response.status === 419
                 ? 'Your session expired. Reload the page before checkout.'
                 : response.status === 403 ? 'Your current plan cannot purchase AI credits.'
                 : response.status === 404 ? 'This package is no longer available. Reopen AI Usage to refresh the options.'
-                : 'Checkout is unavailable. No purchase has been confirmed.');
+                : 'Refill is unavailable. Please try again.');
+            if (paymentFree) {
+                if (result.status !== 'granted' || result.payment_status !== 'simulated_paid' || typeof result.credits !== 'number' || typeof result.remaining_refills !== 'number') {
+                    throw new Error('Could not confirm the refill. Retry to check the same request.');
+                }
+                const remaining = result.remaining_refills;
+                setCatalog(old => old ? { ...old, remaining_refills: remaining, enabled: remaining > 0 && old.eligible } : old);
+                setSuccess(`${result.credits.toLocaleString('en-BD')} credits added to your wallet. Test payment completed; no money was collected.`);
+                checkoutKeys.current.delete(intent);
+                setSubmitting(false);
+                checkoutBusy.current = false;
+                onRefilled?.();
+                return;
+            }
             if (!result.checkout_url || !result.checkout_url.startsWith('https://')) {
                 throw new Error('The payment link is unavailable. Check your order before trying again.');
             }
@@ -110,12 +129,14 @@ export function PmpAiRefillPanel({ eligible }: { eligible: boolean }) {
                 })}</div>
             </fieldset>
             <div className="pm-pmp-refill-total"><strong>Total</strong><b>{pack ? priceLabel(pack.price_minor) : '—'}</b></div>
+            {paymentFree && <p className="pm-pmp-muted" role="status">Test payment mode. No money will be collected.</p>}
             <button type="button" className="pm-pmp-primary" disabled={!enabled || submitting}
-                onClick={() => void checkout()}>{submitting ? 'Opening checkout…' : 'Continue to payment'} <ArrowRight size={17}/></button>
-            {!eligible ? <p className="pm-pmp-refill-unavailable" role="status">An active paid Plus or Pro subscription is required to purchase credits.</p>
-                : !catalog?.enabled && <p className="pm-pmp-refill-unavailable" role="status">Payment is not currently available.</p>}
+                onClick={() => void checkout()}>{submitting ? (paymentFree ? 'Adding credits…' : 'Opening checkout…') : 'Continue to payment'} <ArrowRight size={17}/></button>
+            {!allowed ? <p className="pm-pmp-refill-unavailable" role="status">Your current membership does not include AI credit purchases.</p>
+                : !catalog?.enabled && <p className="pm-pmp-refill-unavailable" role="status">{paymentFree ? 'Your temporary refill limit has been reached for today.' : 'Payment is not currently available.'}</p>}
         </>}
+        {success && <p role="status" className="pm-pmp-muted">{success}</p>}
         {error && <p className="pm-pmp-action-error" role="alert">{error}</p>}
-        <p className="pm-pmp-refill-note"><Info size={14} aria-hidden="true"/> Purchased credits do not increase the monthly PMP token limit.</p>
+        <p className="pm-pmp-refill-note"><Info size={14} aria-hidden="true"/> Refilled credits do not unlock restricted membership features or increase feature limits.</p>
     </section>;
 }

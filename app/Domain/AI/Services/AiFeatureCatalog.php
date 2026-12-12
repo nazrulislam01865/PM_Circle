@@ -36,13 +36,19 @@ final class AiFeatureCatalog
     /** One paid allowance for PMP and course chat (including the legacy Ask AI alias). */
     public static function usesSharedAssistantAllowance(string $code): bool
     {
-        return (bool) config('pm-ai.shared_assistant_allowance', true)
-            && in_array($code, ['pmp_explain', 'pmp_followup', 'ask_ai', self::LESSON_ASSISTANT], true);
+        return in_array($code, ['pmp_explain', 'pmp_followup', 'ask_ai', self::LESSON_ASSISTANT], true);
+    }
+
+    /** Meter every paid member operation; no legacy unmetered chat mode. */
+    public static function requiresPositiveCredits(string $code): bool
+    {
+        if ($code === 'resume_extract') return true;
+        return self::usesSharedCredits($code);
     }
 
     public static function assertAssistantTariff(string $code, int $tariff): void
     {
-        if (self::usesSharedAssistantAllowance($code) && $tariff <= 0) {
+        if (self::requiresPositiveCredits($code) && $tariff <= 0) {
             throw new AiFailure('AI_CREDIT_RATE_NOT_CONFIGURED', 503);
         }
     }
@@ -56,8 +62,9 @@ final class AiFeatureCatalog
         if (! $feature || ! $feature->enabled || ! config('pm-ai.enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
-        if (in_array($code, [self::LESSON_ASSISTANT, self::STARTING_POINT], true) && ! \App\Domain\AI\Providers\NanoCourseSafety::supportsModel((string) $feature->model)) throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
-        if (($code !== 'trend_draft' && ! preg_match('/^(?:gpt-|o[1-9])/', $feature->model)) || ! in_array($feature->model, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels(), true)) {
+        $provider = AiFeatureRouting::primaryProvider($code, $feature->model);
+        if ($code === 'trend_draft') $feature->model = app(TrendAiConnection::class)->model($provider, $feature->model);
+        if (! is_string($feature->model) || ! app(AiFeatureRouting::class)->compatible($code, $provider, $feature->model)) {
             throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         }
         if ($feature->max_output_tokens < 50 || $feature->max_output_tokens > 5000) {

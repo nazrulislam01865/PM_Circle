@@ -512,3 +512,9 @@
     .pm-member-header-slider-viewport { flex: none; width: 100%; }
     .pm-member-header-slider-controls { justify-content: center; }
 }
+
+/* Restricted navigation reuses the normal link geometry and existing theme. */
+.pm-member-access-locked:not(.pm-dash-nav-link):not(.pm-button):not(.pm-catalog-course-action) { background: transparent; border: 0; cursor: pointer; }
+.pm-member-access-locked:not(.pm-dash-nav-link) .pm-member-access-lock { display: inline-block; flex-shrink: 0; margin-inline-start: var(--s1); vertical-align: middle; }
+.pm-member-breadcrumb .pm-member-access-locked { font: inherit; padding: 0; color: var(--pm-guide-blue); text-decoration: underline; }
+.pm-member-access-locked:focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: 2px; }

@@ -78,6 +78,7 @@ final class CourseLearningController extends Controller
             'id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options, 'questionType' => $question->question_type,
             'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url,
         ])->all();
+        $pdfAllowed = \App\Domain\Billing\Queries\ModuleAccess::enabled($plans->code($request->user()), 'course_pdf');
         $resources = LearningCourseResource::query()->where('course_id', $record->id)->where('is_published', true)
             ->where(function ($query) {
                 $query->where(fn ($link) => $link->whereIn('kind', ['link', 'reference'])->whereNotNull('url')->where('url', '<>', ''))
@@ -92,6 +93,7 @@ final class CourseLearningController extends Controller
                 }
             })
             ->orderBy('section_title')->orderBy('title')->get(['id', 'title', 'section_title', 'description', 'kind', 'original_name'])
+            ->filter(fn ($resource) => $pdfAllowed || $resource->kind !== 'file' || strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) !== 'pdf')->values()
             ->map(fn ($resource) => ['id' => $resource->id, 'title' => $resource->title, 'section' => $resource->section_title,
                 'description' => $resource->description, 'kind' => $resource->kind,
                 'isPdf' => $resource->kind === 'file' && strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) === 'pdf'])->all();
@@ -171,6 +173,9 @@ final class CourseLearningController extends Controller
     public function interact(LessonInteractionRequest $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress, LessonInteractions $interactions): JsonResponse
     {
         [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
+        if (in_array($request->input('action'), ['comment','discussion','review','delete-review','retry','reviews'], true) || $request->input('kind') === 'discussion') {
+            abort_unless(\App\Domain\Billing\Queries\ModuleAccess::enabled($plans->code($request->user()), 'course_qa'), 403);
+        }
         return response()->json($interactions->act($request->user(), $record, $current, $request->validated()));
     }
 

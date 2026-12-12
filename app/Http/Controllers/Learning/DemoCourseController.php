@@ -42,7 +42,8 @@ final class DemoCourseController extends Controller
                 $query->where(fn ($link) => $link->where('kind', 'link')->whereNotNull('url')->where('url', '<>', ''))
                     ->orWhere(fn ($file) => $file->where('kind', 'file')->whereNotNull('file_path')->where('file_path', '<>', ''));
             })->orderBy('section_title')->orderBy('title')
-            ->get(['id', 'title', 'section_title', 'lesson_uid', 'description', 'kind'])
+            ->get(['id', 'title', 'section_title', 'lesson_uid', 'description', 'kind', 'original_name'])
+            ->filter(fn ($resource) => \App\Domain\Billing\Queries\ModuleAccess::enabled($tier, 'course_pdf') || $resource->kind !== 'file' || strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) !== 'pdf')->values()
             ->map(fn ($resource) => [
                 'id' => $resource->id, 'title' => $resource->title,
                 'section' => $resource->section_title, 'lessonTitle' => $resource->lesson_uid ? $lessonTitles->get($resource->lesson_uid) : null, 'description' => $resource->description,
@@ -135,7 +136,7 @@ final class DemoCourseController extends Controller
         abort_unless($accessTier, 404);
 
         // Paid-labelled courses carry no separate charge for active Plus/Pro subscribers.
-        abort_unless($accessTier === 'free' || \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
+        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
         $inserted = DB::table('learning_demo_course_enrollments')->insertOrIgnore([
             'user_id' => $request->user()->id,
             'course_slug' => $course,

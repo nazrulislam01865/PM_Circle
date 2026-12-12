@@ -18,6 +18,14 @@ final class AiDirectUsage
             if ($memberId !== null) {
                 DB::table('users')->where('id', $memberId)->lockForUpdate()->first(['id']);
                 if ($feature === 'resume_extract' && DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', $feature)->whereIn('status', ['running', 'provider_status_unknown'])->exists()) throw new AiFailure('RECONCILING', 409);
+                $member = \App\Models\User::query()->findOrFail($memberId);
+                $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($member);
+                if ($feature === 'resume_extract') {
+                    if (! \App\Domain\Billing\Queries\MemberFeatureAccess::resumeAi($plan)) throw new AiFailure('NOT_ENTITLED', 403);
+                    AiFeatureCatalog::assertAssistantTariff($feature, (int) $creditRate);
+                    if ($hold < 1) throw new AiFailure('AI_CREDIT_RATE_NOT_CONFIGURED', 503);
+                }
+                AiMemberConcurrency::assertAvailable($memberId, $plan);
                 $price['member_credit_rate'] = $creditRate;
             }
             if (! empty($price['provider_managed_image_tool'])) $price['estimated_image_cost_usd'] = $estimate;

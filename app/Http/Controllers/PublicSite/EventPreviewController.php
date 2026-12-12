@@ -59,14 +59,14 @@ final class EventPreviewController extends Controller
 
     public function create(Request $request): Response
     {
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'event_create', 'plus'), 403);
         return Inertia::render('events/Create', ['notice' => $request->session()->get('event_notice'), 'submissions' => CommunityEvent::query()
             ->where('creator_id', $request->user()->id)->latest('id')->paginate(10, ['id', 'title', 'slug', 'status'])]);
     }
 
     public function store(SaveEventRequest $request, EventWriter $writer): RedirectResponse
     {
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'event_create', 'plus'), 403);
         DB::transaction(function () use ($request, $writer): void {
             $id = $request->user()->id;
             DB::table('users')->where('id', $id)->lockForUpdate()->first(['id']);
@@ -82,7 +82,7 @@ final class EventPreviewController extends Controller
 
     private function hostedEvent(Request $request, int $event): CommunityEvent
     {
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'event_registrants', 'plus'), 403);
         return CommunityEvent::query()->where('creator_id', $request->user()->id)->findOrFail($event);
     }
 

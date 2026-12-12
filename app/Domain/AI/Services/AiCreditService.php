@@ -52,7 +52,7 @@ final class AiCreditService
      * Serialize on the existing wallet; supplemental grants keep the original cycle reference.
      */
     public function ensureCycle(int $userId, string $source, string $reference, int $target,
-        \DateTimeInterface $expiresAt, array $legacySources = []): bool
+        \DateTimeInterface $expiresAt, array $legacySources = [], ?\Closure $beforeGrant = null): bool
     {
         if ($target < 1 || $expiresAt <= now()) return false;
         $issuedTotal = fn () => (int) DB::table('ai_credit_grants')->where('user_id', $userId)
@@ -60,7 +60,10 @@ final class AiCreditService
             ->where(fn ($q) => $q->where('source_ref', $reference)->orWhere('source_ref', 'like', $reference.':topup:%'))
             ->sum('total');
         if ($issuedTotal() >= $target) return false;
-        return DB::transaction(function () use ($userId, $source, $reference, $target, $expiresAt, $issuedTotal): bool {
+        return DB::transaction(function () use ($userId, $source, $reference, $target, $expiresAt, $issuedTotal, $beforeGrant): bool {
+            // Optional eligibility lock runs before the wallet lock, matching billing lock order.
+            if ($beforeGrant !== null && ! $beforeGrant()) return false;
+            if ($expiresAt <= now()) return false;
             $this->wallet($userId);
             $issued = $issuedTotal();
             if ($issued >= $target) return false;

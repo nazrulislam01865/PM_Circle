@@ -7,11 +7,12 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import {
     Award, Bookmark, BookOpen, CalendarDays, ClipboardCheck, FileCheck2,
     ChevronDown, ChevronLeft, ClipboardList, Crown, History,
-    Home, Info, LayoutGrid, CirclePlay, LockKeyhole, MessagesSquare, Mic, Settings, Sparkle, Sparkles,
+    Home, Info, LayoutGrid, CirclePlay, MessagesSquare, Mic, Settings, Sparkle, Sparkles,
     UserRound, UsersRound, Newspaper, X,
 } from 'lucide-react';
 import { Brand } from '@/components/pm/Brand';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { MemberAccessLink } from './MemberAccessLink';
+import { memberRouteAllowed } from './memberAccess';
 import type { DashboardShellData } from '@/types/dashboard';
 import { memberSidebarActive, memberSidebarContains, memberSidebarGroups, memberSidebarHasAi, type MemberSidebarItem, type MemberSidebarEntry } from './memberSidebarNavigation';
 
@@ -65,26 +66,17 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
     const renderItem = (item: MemberSidebarItem, support = false, nested = false) => {
         if (!available(item.href)) return null;
         const Icon = icons[item.id];
-        const locked = Boolean(item.premium && !(item.id === 'interview' ? access?.interview : item.id === 'badges' ? access?.achievements : item.id === 'activity' ? access?.activity : access?.examSimulator));
-        const requiredPlan = 'Plus or Pro';
+        const locked = !memberRouteAllowed(access, item.href);
         const selected = active === item.id || (item.id === 'exams' && memberSidebarGroups[0].items.some(entry => entry.id === 'exams' && memberSidebarContains(entry, active)));
         const className = `pm-dash-nav-link${support ? ' pm-member-support-link' : ''}${nested ? ' pm-member-exam-child' : ''}${selected ? ' is-active' : ''}`;
-        const content = <><Icon className="pm-member-nav-icon" size={20} strokeWidth={1.9} aria-hidden="true"/><SidebarLabel item={item}/>
-            {locked && <LockKeyhole className="pm-dash-nav-lock" size={14} aria-hidden="true"/>}</>;
-        if (locked) return <Dialog key={item.id}>
-            <DialogTrigger asChild><button type="button" className={className} aria-label={`${item.label} — ${requiredPlan} required`} aria-description={memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={`${requiredPlan} required`}>{content}</button></DialogTrigger>
-            <DialogContent className="pm-member-policy-dialog">
-                <DialogHeader><DialogTitle>{item.label}</DialogTitle><DialogDescription>This feature requires {requiredPlan}. View Plan &amp; usage to compare access.</DialogDescription></DialogHeader>
-                <DialogFooter>{item.id === 'interview' && <DialogClose asChild><Link href={applicationUrl("/interview-preparation/results")} onClick={close} className="pm-button pm-button-outline">Previous results</Link></DialogClose>}<DialogClose asChild><button type="button" className="pm-button pm-button-outline">Close</button></DialogClose><DialogClose asChild><Link href={applicationUrl("/membership")} onClick={close} className="pm-button">View Plan &amp; usage</Link></DialogClose></DialogFooter>
-            </DialogContent>
-        </Dialog>;
+        const content = <><Icon className="pm-member-nav-icon" size={20} strokeWidth={1.9} aria-hidden="true"/><SidebarLabel item={item}/></>;
+        if (locked) return <MemberAccessLink key={item.id} href={item.href} label={item.label} className={className} access={access} locked sample={item.id === 'exams' || item.id === 'pmp'} results={item.id === 'interview'} onClick={close}>{content}</MemberAccessLink>;
         return <Link key={item.id} href={applicationUrl(item.href)} onClick={closeOnVisit} className={className}
             aria-current={selected ? 'page' : undefined} aria-label={item.label} aria-description={memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={compact ? item.label : undefined}>{content}</Link>;
     };
     const renderEntry = (entry: MemberSidebarEntry) => {
         if (!('children' in entry)) return renderItem(entry);
-        // Free members may browse simulators and use public samples; full exam APIs remain gated.
-        if (entry.id === 'exams' && !access?.examSimulator) return renderItem({ id: entry.id, label: entry.label, href: '/simulators' });
+        if (entry.id === 'exams' && access?.examSimulator === false) return renderItem({ id: entry.id, label: entry.label, href: '/exams/pmp' });
         const children = entry.children.filter(item => available(item.href));
         if (!children.length) return null;
         const Icon = icons[entry.id];
@@ -116,7 +108,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
             </div>
             <nav className="pm-dash-sidebar-links" aria-label="Member sections">
                 {renderItem({ id: 'home', label: 'Home', href: '/dashboard' })}
-                {memberSidebarGroups.filter(group => group.items.some(entry => 'children' in entry ? (entry.id === 'exams' && !access?.examSimulator ? available('/simulators') : entry.children.some(item => available(item.href))) : available(entry.href))).map(group => <details className="pm-member-sidebar-group" key={group.title} open={compact || expandedGroups[group.title]}>
+                {memberSidebarGroups.filter(group => group.items.some(entry => 'children' in entry ? (entry.id === 'exams' && access?.examSimulator === false ? available('/exams/pmp') : entry.children.some(item => available(item.href))) : available(entry.href))).map(group => <details className="pm-member-sidebar-group" key={group.title} open={compact || expandedGroups[group.title]}>
                     <summary onClick={event => toggleGroup(event, group.title)}><span>{group.title}</span><ChevronDown size={16} aria-hidden="true"/></summary>
                     <div className="pm-member-sidebar-submenu">{group.items.map(renderEntry)}</div>
                 </details>)}

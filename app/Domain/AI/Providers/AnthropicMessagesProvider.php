@@ -9,27 +9,28 @@ use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use App\Domain\AI\Support\AiHttp;
 
-/** Approved Claude backup: structured tool result, no tool execution or autonomous actions. */
+/** Native Claude structured-text adapter; no tool execution or autonomous actions. */
 final class AnthropicMessagesProvider implements AiProvider
 {
     public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
     {
-        if (! $useExternalModeration) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
-        return app(ProviderSafety::class)->run($context,
+        if (! $useExternalModeration && ($context['_ai_feature_code'] ?? null) !== \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) return $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens);
+        return app(ProviderSafety::class)->generateWithSafety($context, $schema,
             fn () => $this->generateResponse($model, $instructions, $context, $schema, $maxOutputTokens),
-            fn ($text, $stage) => $this->generateResponse($model, ProviderSafety::INSTRUCTIONS.' Stage: '.$stage,
-                ['_ai_feature_code' => $context['_ai_feature_code'] ?? '', 'message' => $text], ProviderSafety::SCHEMA, ProviderSafety::MAX_OUTPUT_TOKENS, true), schema: $schema);
+            fn ($instructions, $input, $schema, $limit) => $this->generateResponse($model, $instructions, $input, $schema, $limit, true));
     }
 
     private function generateResponse(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $safetyCall = false): array
     {
         $feature = $context['_ai_feature_code'] ?? null;
-        if (! in_array($feature, ['pmp_explain','pmp_followup','scenario_review','scenario_comment_review','ask_ai','trend_draft'], true) || ! preg_match('/^claude-[A-Za-z0-9.-]{1,70}$/D', $model)) throw new AiFailure('FEATURE_UNAVAILABLE', 503);
+        if (! \App\Domain\AI\Services\AiFeatureRouting::supportsAdapter((string) $feature, 'anthropic') || ! preg_match('/^claude-[A-Za-z0-9.-]{1,70}$/D', $model)) throw new AiFailure('FEATURE_UNAVAILABLE', 503);
         unset($context['_ai_feature_code'], $context['_connection_diagnostic']);
         $runtime = app(AiRuntimeSettings::class);
         $key = $runtime->credential('anthropic_api_key');
         if (! $key) throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503, retrySafe: true);
+        if ($feature === 'scenario_generate' && ! $safetyCall) unset($context['context']['editorial_brief']['workspace_template']);
         $message = json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        if (mb_strlen($message) > 100000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
         try {
             $response = AiHttp::client(feature: $feature, operation: $safetyCall ? 'safety' : 'generation')->withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($safetyCall ? 10 : min(35, (int) config('pm-ai.timeout_seconds', 25)))->post('https://api.anthropic.com/v1/messages', [
                 'model' => $model, 'max_tokens' => $maxOutputTokens, 'system' => $instructions,

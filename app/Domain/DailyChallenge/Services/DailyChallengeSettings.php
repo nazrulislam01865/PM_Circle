@@ -15,13 +15,13 @@ final class DailyChallengeSettings
     public function isReady(): bool
     {
         return (bool) config('pm-ai.enabled') && (bool) config('pm-ai.editorial_enabled')
-            && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('scenario_generate', 'daily_challenge_api_key');
+            && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('scenario_generate', app(\App\Domain\AI\Services\AiFeatureRouting::class)->configuredSlot('scenario_generate'));
     }
 
     public function isReviewReady(): bool
     {
         return (bool) config('pm-ai.enabled')
-            && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('daily_challenge_review', 'daily_challenge_api_key');
+            && app(\App\Domain\AI\Services\AiFeatureRouting::class)->configured('daily_challenge_review', app(\App\Domain\AI\Services\AiFeatureRouting::class)->configuredSlot('daily_challenge_review'));
     }
 
     public function closeExpired(): int

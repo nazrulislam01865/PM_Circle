@@ -16,10 +16,8 @@ final class AiGateway
     public function __construct(
         private readonly AiFeatureCatalog $catalog,
         private readonly AiSubjectContext $contexts,
-        private readonly AiChatQuotaService $quota,
         private readonly AiCreditService $credits,
         private readonly AiBudgetService $budget,
-        private readonly AiPmpTokenQuotaService $tokens,
         private readonly CurrentMemberPlan $plans,
     ) {}
 
@@ -55,9 +53,10 @@ final class AiGateway
         if ($existing) {
             return $this->receipt($existing);
         }
-        $plan = $this->plans->code($user);
+        $membership = $this->plans->details($user);
+        $plan = $membership['code'];
         if (isset(AiFeatureCatalog::FEATURES[$featureCode])
-            && ! \App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan, AiFeatureCatalog::FEATURES[$featureCode]['min_plan'])) {
+            && ! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $featureCode, AiFeatureCatalog::FEATURES[$featureCode]['min_plan'])) {
             throw new AiFailure('NOT_ENTITLED', 403);
         }
         $feature = $this->catalog->get($featureCode);
@@ -66,7 +65,7 @@ final class AiGateway
         }
         AiFeatureCatalog::assertAssistantTariff($featureCode, (int) $feature->credit_tariff);
         // Testing-only temporary grants cannot be mistaken for a paid entitlement.
-        if ($this->plans->details($user)['source'] === 'complimentary'
+        if ($membership['source'] === 'complimentary'
             && ! AiAllowancePolicy::allowsComplimentary($plan)
             && $featureCode !== 'daily_challenge_review') {
             throw new AiFailure('NOT_ENTITLED', 403);
@@ -87,17 +86,18 @@ final class AiGateway
             throw new AiFailure('PRICE_CHANGED', 409);
         }
         $routing = app(AiFeatureRouting::class);
-        $slot = AiFeatureRouting::slot($featureCode);
+        $provider = AiFeatureRouting::primaryProvider($featureCode, $feature->model);
+        $slot = AiFeatureRouting::slot($featureCode, $provider);
         if (! $routing->configured($featureCode, $slot)) {
             throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         }
         if ($featureCode === 'daily_challenge_review'
-            && ((int) $feature->credit_tariff !== 0 || ! app(AiFeatureRouting::class)->compatible($featureCode, 'openai', $feature->model))) {
+            && ((int) $feature->credit_tariff !== 0 || ! app(AiFeatureRouting::class)->compatible($featureCode, $provider, $feature->model))) {
             throw new AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
         }
         // Avoid creating another request or reserving credits during a known provider restriction.
         // The transport rechecks admission for every physical operation, including a later worker race.
-        $block = AiHttp::status(AiHttp::endpoint('openai', $feature->model), $routing->primarySecret($featureCode, $slot), $feature->model);
+        $block = AiHttp::status(AiHttp::endpoint($provider, $feature->model), $routing->primarySecret($featureCode, $slot), $feature->model);
         if ($block && in_array($block['code'], ['PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_UNAVAILABLE'], true)) {
             throw new AiFailure($block['code'], 503, details: ['retry_at' => $block['retry_at']]);
         }
@@ -146,10 +146,9 @@ final class AiGateway
             app(AiMemberAllowance::class)->sync($user);
         }
         return DB::transaction(function () use ($user, $feature, $featureCode, $key, $input,
-            $context, $prompt, $priceSnapshot, $hold, $generationRate, $max): array {
-            // Serialize same-member admission before creating conversations or usage buckets.
-            // Each caller rechecks idempotency under this lock; wallet/grants are locked
-            // only after chat buckets, preserving the canonical financial lock order.
+            $context, $prompt, $priceSnapshot, $hold, $generationRate, $max, $plan, $provider): array {
+            // Serialize same-member admission, including direct extraction.
+            // Recheck idempotency under this lock before counting active requests.
             DB::table('users')->where('id', $user->id)->lockForUpdate()->first(['id']);
             $duplicate = DB::table('ai_requests')->where('user_id', $user->id)
                 ->where('client_key', $key)->first();
@@ -181,11 +180,12 @@ final class AiGateway
                 }
             }
             $conversationId = $this->conversation($user, $featureCode, $context, $input);
+            AiMemberConcurrency::assertAvailable((int) $user->id, $plan);
             $requestId = DB::table('ai_requests')->insertGetId([
                 'request_uuid' => (string) Str::uuid(), 'user_id' => $user->id,
                 'feature_code' => $featureCode, 'client_key' => $key,
                 'subject_type' => $context['subject_type'], 'subject_id' => $context['subject_id'],
-                'conversation_id' => $conversationId, 'status' => 'queued',
+                'conversation_id' => $conversationId, 'status' => 'queued', 'provider' => $provider,
                 'prompt_version' => $feature->prompt_version,
                 'max_output_tokens' => $feature->max_output_tokens, 'tariff_version' => $feature->tariff_version,
                 'schema_version' => $featureCode === 'interview_answer_review' ? \App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : ($featureCode === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1), 'model' => $feature->model,
@@ -203,18 +203,7 @@ final class AiGateway
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->budget->reserve($requestId, $featureCode, $context, $priceSnapshot,
-                (int) $feature->max_output_tokens);
-            if ($this->catalog->isChat($featureCode)) {
-                $snapshot = $this->quota->reserve($user, $requestId, $featureCode, $conversationId);
-                DB::table('ai_requests')->where('id', $requestId)->update([
-                    'chat_policy_version' => $snapshot['policy_version'],
-                    'resolved_limits_json' => json_encode($snapshot['buckets']),
-                ]);
-                if (in_array($featureCode, ['pmp_explain', 'pmp_followup'], true)) {
-                    $this->tokens->reserve($user, $requestId, $featureCode, $context,
-                        (int) $feature->max_output_tokens, $snapshot['pmp_tokens'] ?? []);
-                }
-            }
+                (int) $feature->max_output_tokens, $provider);
             $this->credits->reserve($user->id, $requestId, $hold);
             if ($featureCode === 'interview_answer_review') {
                 DB::table('interview_answers')->where('id', $context['subject_id'])->update(['ai_review_request_id' => $requestId, 'status' => 'pending', 'score' => null, 'evaluation' => null, 'ai_model' => null, 'evaluated_at' => null, 'input_tokens' => 0, 'output_tokens' => 0, 'updated_at' => now()]);
@@ -332,7 +321,7 @@ final class AiGateway
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
         $settings = $this->catalog->get($feature);
-        $provider = 'openai';
+        $provider = AiFeatureRouting::primaryProvider($feature, $settings->model);
         $trendAttempt = null;
         if ($feature === 'trend_draft') {
             $context['report_settings'] = \App\Domain\Careers\Services\CareerTrendSettings::generationSettings($context['report_settings'] ?? []);
@@ -378,10 +367,10 @@ final class AiGateway
         $prompt = AiReferenceCache::prompt($feature, (int) $settings->prompt_version);
         $price = DB::table('ai_model_prices')->where('model', $settings->model)
             ->where('effective_from', '<=', now())->orderByDesc('effective_from')->first();
-        if ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->compatible($feature, 'openai', $settings->model)) {
+        if ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->compatible($feature, $provider, $settings->model)) {
             throw new AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
         }
-        if (! $prompt || ! $price || ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->configured($feature, 'daily_challenge_api_key'))) {
+        if (! $prompt || ! $price || ($feature === 'scenario_generate' && ! app(AiFeatureRouting::class)->configured($feature, AiFeatureRouting::slot($feature, $provider)))) {
             throw new AiFailure('EDITORIAL_NOT_CONFIGURED', 503);
         }
         $instructions = $prompt->template;
@@ -444,7 +433,7 @@ final class AiGateway
         ]);
             $this->budget->reserve($requestId, $feature, $context, [
                 'input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m,
-                'output' => $price->output_usd_per_m], (int) $settings->max_output_tokens);
+                'output' => $price->output_usd_per_m, 'price_id' => $price->id], (int) $settings->max_output_tokens, $provider);
             DB::table('ai_editorial_drafts')->where('id', $draftId)->update(['request_id' => $requestId, ...($trendAttempt !== null ? ['generation_attempts' => $trendAttempt] : [])]);
             DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId, 80)
             ->onQueue(config('pm-ai.editorial_queue'))->delay($retryAt));

@@ -55,7 +55,7 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
     const [saveError, setSaveError] = useState('');
     const actionLock = useRef(false);
     const canRead = isMember && enrolled && eligible;
-    const memberView = usePage().url.split('?')[0].startsWith('/dashboard/learning/courses/');
+    const memberView = isMember;
     const isAdmin = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>().props.auth?.user?.is_admin === true;
     const root = memberView ? '/dashboard/learning' : '/learning';
     const url = memberView ? `${root}/courses/${encodeURIComponent(course.slug)}` : demoCourseHref(course.slug);

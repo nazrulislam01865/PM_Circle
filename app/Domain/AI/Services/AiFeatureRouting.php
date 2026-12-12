@@ -20,11 +20,20 @@ final class AiFeatureRouting
     {
         return match (true) {
             $feature === 'resume_extract' => 'resume_extract_api_key',
+            $provider !== 'openai' => AiProviderRegistry::slot($provider) ?? throw new AiFailure('PROVIDER_NOT_CONFIGURED', 503),
             in_array($feature, ['scenario_generate', 'daily_challenge_review'], true) => 'daily_challenge_api_key',
-            $provider === 'gemini' => 'gemini_api_key',
-            $provider === 'anthropic' => 'anthropic_api_key',
             default => 'api_key',
         };
+    }
+
+    /** All credential pools that the implemented adapters can use for this operation. */
+    public static function compatibleSlots(string $feature): array
+    {
+        $slots = [];
+        foreach (AiWorkspaceProviders::supported() as $adapter) {
+            if (self::supportsAdapter($feature, $adapter)) $slots = [...$slots, ...AiRuntimeSettings::explicitCredentialSlots(self::slot($feature, $adapter))];
+        }
+        return array_values(array_unique($slots));
     }
 
     public function route(string $feature): ?object
@@ -75,7 +84,13 @@ final class AiFeatureRouting
     /** Daily Challenge diagnostics resolve the selected operation, not a community credential. */
     public function dailyChallengeModerationSecret(string $feature = 'scenario_generate'): ?string
     {
-        return $this->primarySecret($feature, 'daily_challenge_api_key');
+        return $this->primarySecret($feature, $this->configuredSlot($feature));
+    }
+
+    public function configuredSlot(string $feature): string
+    {
+        $model = DB::table('ai_features')->where('code', $feature)->value('model');
+        return self::slot($feature, self::primaryProvider($feature, $model));
     }
 
     public function primaryAccounting(string $feature, string $slot): ?array
@@ -111,17 +126,17 @@ final class AiFeatureRouting
     }
 
     /** Snapshot routing and prices before dispatch. No secrets are stored in the snapshot. */
-    public function snapshot(int $requestId, string $feature, array $prices, ?int $trendAttempt = null): array
+    public function snapshot(int $requestId, string $feature, array $prices, ?int $trendAttempt = null, ?string $provider = null): array
     {
         $route = $this->route($feature);
         if (! $route || (! $route->primary_credential_id && ! $route->backup_credential_id)) {
             if ($feature === 'trend_draft' && $trendAttempt === 4) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
-            return $prices;
+            if ($provider === null || ! AiProviderRegistry::isCompatibleChat($provider)) return $prices;
         }
         $request = DB::table('ai_requests')->where('id', $requestId)->first(['model', 'provider', 'subject_type']);
-        $primary = ['id' => $route->primary_credential_id ? (int) $route->primary_credential_id : null, 'slot' => self::slot($feature, $request->provider), 'model' => $request->model, 'provider' => $request->provider, 'price' => $prices];
+        $primary = ['id' => $route?->primary_credential_id ? (int) $route->primary_credential_id : null, 'slot' => self::slot($feature, $request->provider), 'model' => $request->model, 'provider' => $request->provider, 'price' => $prices];
         $candidates = [$primary];
-        if ($route->strategy === 'priority_failover' && $route->backup_credential_id && ! in_array($request->subject_type, ['feature_connection_test', 'trend_connection_test'], true)) {
+        if ($route?->strategy === 'priority_failover' && $route->backup_credential_id && ! in_array($request->subject_type, ['feature_connection_test', 'trend_connection_test'], true)) {
             $backup = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p', 'p.id', '=', 'c.provider_id')->where('c.id', $route->backup_credential_id)->first(['c.slot', 'p.adapter']);
             if ($backup) {
                 $model = $route->backup_model ?: $request->model;
@@ -138,8 +153,17 @@ final class AiFeatureRouting
             // First three attempts use the primary; fourth uses only the approved backup.
             $candidates = [$candidates[$trendAttempt === 4 ? 1 : 0]];
         }
+        $safetyOutput = 0;
+        foreach ($candidates as &$candidate) {
+            if (AiProviderRegistry::isCompatibleChat($candidate['provider'])) {
+                $candidate['safety_output_tokens'] = AiProviderRegistry::chatProfile($candidate['provider'], $candidate['model'])['safety_output_tokens'];
+                $candidate['capability_fingerprint'] = AiProviderRegistry::chatFingerprint($candidate['provider'], $candidate['model']);
+                $safetyOutput = max($safetyOutput, $candidate['safety_output_tokens']);
+            }
+        }
+        unset($candidate);
         DB::table('ai_requests')->where('id', $requestId)->update(['routing_snapshot' => json_encode($candidates, JSON_THROW_ON_ERROR)]);
-        return $prices;
+        return [...$prices, 'compatible_safety_output_tokens' => $safetyOutput];
     }
 
     public static function dailyModelIdentifier(string $model): bool
@@ -156,23 +180,38 @@ final class AiFeatureRouting
             && ! preg_match('/(?:image|audio|realtime|transcrib|embedding|tts|moderation|search)/i', $model);
     }
 
+    /** Adapter identity is a transport capability, not a hardcoded model selection. */
+    public static function providerForModel(?string $model): ?string
+    {
+        return app(AiRuntimeSettings::class)->modelProvider($model);
+    }
+
+    public static function supportsAdapter(string $feature, string $adapter): bool
+    {
+        if ($feature === 'resume_extract') return $adapter === 'openai';
+        return isset(AiFeatureCatalog::FEATURES[$feature]) && in_array($adapter, AiWorkspaceProviders::supported(), true);
+    }
+
+    public static function primaryProvider(string $feature, ?string $model): string
+    {
+        return $feature === 'trend_draft'
+            ? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['ai_provider']
+            : (self::providerForModel($model) ?? 'openai');
+    }
+
     public function compatible(string $feature, string $adapter, string $model): bool
     {
-        if (in_array($feature, [AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)) return $adapter === 'openai' && \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model) && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
-        if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) {
-            // Only approved OpenAI Responses text families with structured-output support.
-            return $adapter === 'openai'
-                && (self::dailyModelIdentifier($model) || (self::registeredDailyModelIdentifier($model) && DB::table('ai_workspace_models')->where('code',$model)->where('enabled',true)->whereIn('capability',['Text generation','Vision'])->exists()))
-                && in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true);
+        if (! self::supportsAdapter($feature, $adapter) || self::providerForModel($model) !== $adapter
+            || ! AiProviderRegistry::validModel($adapter, $model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)) return false;
+        if ($adapter !== 'openai') return true;
+        if (in_array($feature, [AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)) {
+            return \App\Domain\AI\Providers\NanoCourseSafety::supportsModel($model);
         }
-        if ($feature === 'resume_extract' && $adapter !== 'openai') return false;
-        if (! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true)) return false;
-        return match ($adapter) {
-            'openai' => (bool) preg_match('/^(?:gpt-|o[1-9])/', $model),
-            'gemini' => $feature === 'trend_draft' && str_starts_with($model, 'gemini-'),
-            'anthropic' => in_array($feature, ['pmp_explain','pmp_followup','scenario_review','scenario_comment_review','ask_ai','trend_draft'], true) && str_starts_with($model, 'claude-'),
-            default => false,
-        };
+        if (in_array($feature, ['scenario_generate', 'daily_challenge_review'], true)) {
+            return self::dailyModelIdentifier($model) || (self::registeredDailyModelIdentifier($model)
+                && DB::table('ai_workspace_models')->where('code',$model)->where('enabled',true)->whereIn('capability',['Text generation','Vision'])->exists());
+        }
+        return true;
     }
 
     /** Update lesson behaviour without replacing the independently managed connection route. */
@@ -185,7 +224,7 @@ final class AiFeatureRouting
                 throw ValidationException::withMessages(['enabled' => 'Run the course AI feature migration first.']);
             }
             $settings = $this->catalogSettings($row, array_intersect_key($data, array_flip(['enabled', 'min_plan'])));
-            if (($settings['enabled'] ?? $row->enabled) && (! $this->compatible($feature, 'openai', $row->model) || ! self::price($row->model))) {
+            if (($settings['enabled'] ?? $row->enabled) && (! $this->compatible($feature, self::primaryProvider($feature, $row->model), $row->model) || ! self::price($row->model))) {
                 throw ValidationException::withMessages(['enabled' => 'Assign a compatible approved model with current pricing in AI integration first.']);
             }
             $this->assertPublishedPrompt($feature, $row, $settings);
@@ -238,8 +277,8 @@ final class AiFeatureRouting
 
     private function catalogSettings(object $row, array $data): array
     {
-        if (isset($data['credit_tariff']) && ($data['enabled'] ?? $row->enabled) && AiFeatureCatalog::usesSharedAssistantAllowance($row->code) && (int) $data['credit_tariff'] < 1) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this assistant.']);
+        if ((isset($data['credit_tariff']) || ($data['enabled'] ?? false)) && ($data['enabled'] ?? $row->enabled) && AiFeatureCatalog::requiresPositiveCredits($row->code) && (int) ($data['credit_tariff'] ?? $row->credit_tariff) < 1) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this AI operation.']);
         }
         $settings = [];
         foreach (['enabled' => 'enabled', 'request_daily_limit' => 'daily_limit', 'output_token_limit' => 'max_output_tokens', 'credit_tariff' => 'credit_tariff', 'min_plan' => 'min_plan'] as $input => $column) {
@@ -336,15 +375,19 @@ final class AiFeatureRouting
                 || ($feature === 'pmp_followup' && $data['enabled'] && ! $pmpRows->get('pmp_explain')?->enabled))) {
                 throw ValidationException::withMessages(['enabled' => 'Enable question explanations before follow-up tutoring. Disable follow-up tutoring first.']);
             }
-            $provider = $feature === 'trend_draft' ? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['ai_provider'] : 'openai';
+            $previousProvider = $provider = self::primaryProvider($feature, $row?->model);
             $model = match ($feature) {
                 'resume_extract' => $data['primary_model'] ?? app(ResumeExtractionSettings::class)->model(),
                 default => $data['primary_model'] ?? ($feature === 'trend_draft' ? app(TrendAiConnection::class)->model($provider, $row?->model) : $row?->model),
             };
+            $provider = self::providerForModel($model) ?? $provider;
             if (! is_string($model) || ! $this->compatible($feature, $provider, $model)) throw ValidationException::withMessages(['primary_model' => 'Choose a compatible approved primary model.']);
             if ((isset(AiFeatureCatalog::FEATURES[$feature]) || $feature === 'resume_extract') && ! self::price($model)) throw ValidationException::withMessages(['primary_model' => 'Publish the approved model price before assigning it.']);
             $slot = self::slot($feature, $provider);
             $primary = $data['primary_credential_id'] ?? null;
+            if ($provider !== $previousProvider && $primary === null && ! filled(app(AiRuntimeSettings::class)->credential($slot))) {
+                throw ValidationException::withMessages(['primary_credential_id' => 'Connect an active credential for the selected provider before switching.']);
+            }
             $backup = $data['strategy'] === 'priority_failover' ? ($data['backup_credential_id'] ?? null) : null;
             $backupModel = $backup ? (($data['backup_model'] ?? null) ?: $model) : null;
             if ($feature === 'resume_extract' && $backup && $backupModel !== $model) throw ValidationException::withMessages(['backup_model' => 'Resume extraction failover must use the same model.']);
@@ -357,14 +400,28 @@ final class AiFeatureRouting
                 if (! $id) continue;
                 $key = $keys->get($id);
                 $candidateModel = $field === 'primary_credential_id' ? $model : $backupModel;
-                if (! $key || ! $key->enabled || $key->provider_status !== 'Active' || $key->health_code !== 'OPERATION_VERIFIED' || ! in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots(self::slot($feature, $key->adapter)), true) || ! $this->compatible($feature, $key->adapter, $candidateModel) || ($field === 'primary_credential_id' && ! in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots($slot), true))) {
+                if (! $key || ! $key->enabled || $key->provider_status !== 'Active' || $key->health_code !== 'OPERATION_VERIFIED' || ! in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots(self::slot($feature, $key->adapter)), true) || ! $this->compatible($feature, $key->adapter, $candidateModel) || ($field === 'primary_credential_id' && ($key->adapter !== $provider || ! in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots($slot), true)))) {
                     throw ValidationException::withMessages([$field => 'Choose a tested, enabled credential on a compatible active provider.']);
                 }
             }
             if ($backup && (isset(AiFeatureCatalog::FEATURES[$feature]) || $feature === 'resume_extract') && ! self::price($backupModel)) throw ValidationException::withMessages(['backup_model' => 'The backup model requires an approved price.']);
             $values = ['primary_credential_id' => $primary, 'backup_credential_id' => $backup, 'backup_model' => $backupModel, 'strategy' => $data['strategy']];
             if (array_key_exists('daily_usd', $data)) $values['daily_usd'] = AiFeatureCatalog::usesSharedCredits($feature) ? null : $data['daily_usd'];
-            if ($feature === 'trend_draft' && $provider === 'gemini') $values['primary_model'] = $model;
+            if ($feature === 'trend_draft') {
+                // The selected text provider and route must change atomically. Research and cover
+                // settings are independent and are deliberately not changed here.
+                $trend = DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
+                abort_unless($trend, 422, 'Initialize Career Trends settings first.');
+                $settings = json_decode($trend->settings, true, 512, JSON_THROW_ON_ERROR);
+                if (($settings['ai_provider'] ?? 'openai') !== $provider) {
+                    $access->authorize(\App\Models\User::findOrFail($actor), 'ai.manage_editorial');
+                    $before = $settings['ai_provider'] ?? 'openai';
+                    $settings['ai_provider'] = $provider;
+                    DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode($settings, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+                    $access->audit($actor, 'career_trends.provider.update', 'career_trend_settings', 1, ['ai_provider'=>$before], ['ai_provider'=>$provider], 'Career Trends text provider changed');
+                }
+                $values['primary_model'] = $provider === 'openai' ? null : $model;
+            }
             if ($feature === 'resume_extract') {
                 $values['primary_model'] = $model;
                 foreach (['enabled' => 'enabled_override', 'request_daily_limit' => 'request_daily_limit', 'output_token_limit' => 'output_token_limit'] as $input => $column) {
@@ -378,7 +435,7 @@ final class AiFeatureRouting
                 $valuesForAudit = $settings;
             }
             $settings = $valuesForAudit ?? [];
-            if ($row && $provider === 'openai' && $row->model !== $model) $settings['model'] = $model;
+            if ($row && ($feature !== 'trend_draft' || $provider === 'openai') && $row->model !== $model) $settings['model'] = $model;
             if ($row) {
                 $settings = array_filter($settings, fn ($value, $key) => ($value === null) !== ($row->{$key} === null) || $value != $row->{$key}, ARRAY_FILTER_USE_BOTH);
                 if ($settings) DB::table('ai_features')->where('id', $row->id)->update([...$settings, 'updated_at' => now()]);

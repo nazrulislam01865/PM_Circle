@@ -1,0 +1,630 @@
+[
+  {
+    "group": "Community & profile",
+    "name": "Professional profile & photo",
+    "detail": "Add work experience, education, skills, portfolio and photo.",
+    "key": "profile",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "LinkedIn link & résumé import",
+    "detail": "Import a LinkedIn PDF/export or supported CV file. Review changes before saving or re-importing.",
+    "key": "profile_import",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Profile privacy & sharing",
+    "detail": "Choose section visibility and share your professional profile.",
+    "key": "profile_privacy",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Learning goals & onboarding",
+    "detail": "Share your current role and learning goals to get a suggested starting path.",
+    "key": "onboarding",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Account settings",
+    "detail": "Manage preferences, notifications, and available account controls.",
+    "key": "account",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Community feed",
+    "detail": "Read, publish, comment, reply, react, share and follow members.",
+    "key": "community",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Anonymous posting & moderation",
+    "detail": "Choose anonymous mode, report posts, and track moderation status.",
+    "key": "anonymous",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Activity log, badges & learning record",
+    "detail": "See recorded activity, earned badges and remaining milestones.",
+    "key": "activity",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Community & profile",
+    "name": "Profile insights",
+    "detail": "See aggregate profile views and trends.",
+    "key": "insights",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "Browse courses & find your starting point",
+    "detail": "Search and filter courses. Get a suggested starting course.",
+    "key": "course_browse",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "Course access",
+    "detail": "Read lessons, practise with knowledge checks and watch video where available.",
+    "key": "course_access",
+    "kind": "options",
+    "options": [
+      "Free courses & previews",
+      "Plus courses",
+      "Pro courses"
+    ],
+    "defaults": [
+      [
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "My Learning & progress",
+    "detail": "Resume enrolled courses, track completed lessons and save notes.",
+    "key": "learning_progress",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "Learner Q&A",
+    "detail": "Read and participate in Q&A for courses you can access.",
+    "key": "course_qa",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "Lesson PDF downloads",
+    "detail": "Download materials for eligible enrolled courses.",
+    "key": "course_pdf",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "Course completion certificates",
+    "detail": "Download a certificate after completing an eligible course.",
+    "key": "certificate",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Courses & learning",
+    "name": "AI lesson assistant",
+    "detail": "Ask questions about a lesson you can access. Uses tokens.",
+    "key": "lesson_ai",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Browse Exam Simulators",
+    "detail": "View simulator details and available practice formats.",
+    "key": "exam_browse",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "PMP & Scrum practice",
+    "detail": "Practise questions in eligible simulators.",
+    "key": "exam_practice",
+    "kind": "options",
+    "options": [
+      "Sample sets",
+      "Standard sets",
+      "Advanced sets"
+    ],
+    "defaults": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Timed mock exams & exam controls",
+    "detail": "Use review flags, highlighting and strike-through where supported.",
+    "key": "exam_mock",
+    "kind": "options",
+    "options": [
+      "Sample practice",
+      "Standard mocks",
+      "Advanced mocks"
+    ],
+    "defaults": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        1,
+        2
+      ]
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Answer review & explanations",
+    "detail": "See rationales for questions in a set you can access.",
+    "key": "exam_review",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Results & analytics",
+    "detail": "Track scores, performance areas and attempt history.",
+    "key": "exam_analytics",
+    "kind": "options",
+    "options": [
+      "Sample results",
+      "History & trends",
+      "Detailed analytics"
+    ],
+    "defaults": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        2
+      ]
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "AI exam review coach",
+    "detail": "Ask follow-up questions during eligible exam reviews. Uses tokens.",
+    "key": "exam_ai",
+    "kind": "boolean",
+    "options": [
+      "Eligible reviews"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Standard project scenarios",
+    "detail": "Practise project decisions and review the reasoning behind different responses.",
+    "key": "scenario",
+    "kind": "options",
+    "options": [
+      "Sample scenarios",
+      "Standard library"
+    ],
+    "defaults": [
+      [
+        0
+      ],
+      [
+        1
+      ],
+      [
+        1
+      ]
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Daily Challenge",
+    "detail": "Browse, submit a response and discuss the scenario.",
+    "key": "daily",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Exam practice & challenges",
+    "name": "Daily Challenge history & feedback",
+    "detail": "Review attempts and published explanations. Optional personal AI feedback uses tokens.",
+    "key": "daily_history",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Career Trends",
+    "detail": "Browse, read, save and share updates on PM, BA, technology and AI.",
+    "key": "trends",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Event discovery & registration",
+    "detail": "Browse and register for eligible events.",
+    "key": "event_browse",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Create community events",
+    "detail": "Host events under the member plan rules.",
+    "key": "event_create",
+    "kind": "boolean",
+    "options": [
+      "1 event / month"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Event registrant management",
+    "detail": "View and download registrants for events you host.",
+    "key": "event_registrants",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Résumé builder & PDF export",
+    "detail": "Edit your résumé and export it as a PDF.",
+    "key": "resume",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "AI résumé assistant",
+    "detail": "Get suggestions using your profile and résumé. Uses tokens.",
+    "key": "resume_ai",
+    "kind": "options",
+    "options": [
+      "Section-level suggestions",
+      "Advanced tailoring"
+    ],
+    "defaults": [
+      [],
+      [
+        0
+      ],
+      [
+        1
+      ]
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "AI interview setup & question playback",
+    "detail": "Practise PM, BA, Scrum Master and Product Management interviews. Uses tokens for generation.",
+    "key": "interview",
+    "kind": "options",
+    "options": [
+      "5 questions",
+      "10 questions",
+      "20 questions"
+    ],
+    "defaults": [
+      [],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1,
+        2
+      ]
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Voice dictation & interview feedback",
+    "detail": "Dictate answers in supported browsers, then review evaluations and model answers. Uses tokens for evaluation.",
+    "key": "interview_feedback",
+    "kind": "boolean",
+    "options": [
+      "Available for eligible sets"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "Career & events",
+    "name": "Interview results & answer review",
+    "detail": "Revisit completed sessions, scores and suggested answers.",
+    "key": "interview_results",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "Included AI credits",
+    "detail": "Central starter balance and monthly allowances.",
+    "key": "tokens",
+    "kind": "number",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      8000,
+      25000,
+      75000
+    ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "AI token refills",
+    "detail": "Purchase additional AI tokens. Refills do not unlock restricted membership features.",
+    "key": "refill",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "Token balance & usage history",
+    "detail": "Review remaining tokens and usage for your AI tools.",
+    "key": "wallet",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "Help Centre",
+    "detail": "Find answers about learning, accounts, purchases, and community features.",
+    "key": "help",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      true,
+      true,
+      true
+    ]
+  }
+]

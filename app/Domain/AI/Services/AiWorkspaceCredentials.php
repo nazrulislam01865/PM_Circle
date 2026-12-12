@@ -13,7 +13,9 @@ final class AiWorkspaceCredentials
     {
         $assignments = DB::table('ai_workspace_slots')->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->pluck('credential_id', 'slot');
         $routes = DB::table('ai_workspace_feature_routes')->whereNotNull('primary_credential_id')->orWhereNotNull('backup_credential_id')->get(['feature_code', 'primary_credential_id', 'backup_credential_id']);
-        $imageCredential = $assignments->get(EditorialImageConnection::SLOT);
+        $imageCredential = $slotFilter !== null && ! in_array(EditorialImageConnection::SLOT, (array) $slotFilter, true)
+            ? DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->value('credential_id')
+            : $assignments->get(EditorialImageConnection::SLOT);
         $primaries = $routes->whereNotNull('primary_credential_id')->groupBy('primary_credential_id');
         $backups = $routes->whereNotNull('backup_credential_id')->groupBy('backup_credential_id');
         $featureNames = [];
@@ -30,7 +32,7 @@ final class AiWorkspaceCredentials
         $profiles = $providerProfiles === null ? DB::table('ai_workspace_providers')->get(['id', 'name', 'adapter', 'status', 'is_default']) : collect($providerProfiles)->map(fn ($profile) => (object) $profile);
         $defaults = $profiles->where('is_default', true)->keyBy('adapter');
         $byId = $profiles->keyBy('id');
-        $rows = DB::table('ai_workspace_credentials')->whereIn('slot', array_keys(AiRuntimeSettings::SLOTS))->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->orderBy('slot')->orderBy('priority')->orderBy('id')->get([
+        $rows = DB::table('ai_workspace_credentials')->whereIn('slot', array_keys(AiRuntimeSettings::slots()))->when($slotFilter, fn ($query) => $query->whereIn('slot', (array) $slotFilter))->orderBy('slot')->orderBy('priority')->orderBy('id')->get([
             'id', 'name', 'slot', 'suffix', 'enabled', 'health_code', 'checked_at', 'provider_id', 'priority', 'daily_budget_usd', 'pool_label',
         ])->map(fn ($row) => [...(array) $row, 'id' => (string) $row->id,
             'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || (int) $imageCredential === (int) $row->id || $primaries->has($row->id) ? 'Active' : 'Standby'),
@@ -38,9 +40,9 @@ final class AiWorkspaceCredentials
             'provider_name' => $byId->get($row->provider_id)?->name, 'provider_status' => $byId->get($row->provider_id)?->status,
             'image_assigned' => (int) $imageCredential === (int) $row->id,
             'legacy_image_only' => $row->slot !== EditorialImageConnection::SLOT && (int) $imageCredential === (int) $row->id && ! $assignments->except(EditorialImageConnection::SLOT)->contains($row->id) && ! $primaries->has($row->id) && ! $backups->has($row->id),
-            'slot_active' => (int) $assignments->get($row->slot) === (int) $row->id, 'source' => 'registry', 'provider' => AiRuntimeSettings::SLOTS[$row->slot]['provider'],
-            'pool' => $row->pool_label ?? AiRuntimeSettings::SLOTS[$row->slot]['pool'], 'routing_target' => AiRuntimeSettings::SLOTS[$row->slot]['name']])->all();
-        foreach (AiRuntimeSettings::SLOTS as $slot => $metadata) {
+            'slot_active' => (int) $assignments->get($row->slot) === (int) $row->id, 'source' => 'registry', 'provider' => AiRuntimeSettings::slots()[$row->slot]['provider'],
+            'pool' => $row->pool_label ?? AiRuntimeSettings::slots()[$row->slot]['pool'], 'routing_target' => AiRuntimeSettings::slots()[$row->slot]['name']])->all();
+        foreach (AiRuntimeSettings::slots() as $slot => $metadata) {
             if ($slotFilter !== null && ! in_array($slot, (array) $slotFilter, true)) continue;
             $environmentKey = config('pm-ai.'.$slot);
             $configured = is_string($environmentKey) && $environmentKey !== '';
@@ -79,12 +81,12 @@ final class AiWorkspaceCredentials
 
     public function recordEnvironmentHealth(string $slot, string $code): void
     {
-        if (array_key_exists($slot, AiRuntimeSettings::SLOTS)) Cache::put($this->environmentCacheKey($slot), ['health_code' => $code, 'checked_at' => now()->toIso8601String()], now()->addMinutes(15));
+        if (array_key_exists($slot, AiRuntimeSettings::slots())) Cache::put($this->environmentCacheKey($slot), ['health_code' => $code, 'checked_at' => now()->toIso8601String()], now()->addMinutes(15));
     }
 
     public function recordEnvironmentRecovery(string $slot): void
     {
-        if (! array_key_exists($slot, AiRuntimeSettings::SLOTS)) return;
+        if (! array_key_exists($slot, AiRuntimeSettings::slots())) return;
         if (data_get(Cache::get($this->environmentCacheKey($slot)), 'health_code') !== 'OPERATION_VERIFIED') {
             $this->recordEnvironmentHealth($slot, 'RUNTIME_RECOVERED');
         }
@@ -94,9 +96,9 @@ final class AiWorkspaceCredentials
     {
         $secret = config('pm-ai.'.$slot);
         abort_unless(is_string($secret) && $secret !== '', 422, 'No environment credential is configured.');
-        abort_unless(DB::table('ai_workspace_providers')->where('adapter', AiRuntimeSettings::SLOTS[$slot]['provider'])->where('is_default', true)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
+        abort_unless(DB::table('ai_workspace_providers')->where('adapter', AiRuntimeSettings::slots()[$slot]['provider'])->where('is_default', true)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
         $code = $this->probe($slot, $secret, ['ref' => 'credential:env:'.$slot, 'limit' => null], $target);
-        if ($code === 'TEST_PENDING') return $code;
+        if (in_array($code, ['TEST_PENDING', 'LOCAL_AI_CAPACITY_BUSY', 'LOCAL_AI_ADMISSION_UNAVAILABLE'], true)) return $code;
         if ($code === 'OPERATION_VERIFIED') Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:env:'.$slot));
         Cache::put($this->environmentCacheKey($slot), ['health_code' => $code, 'checked_at' => now()->toIso8601String()], now()->addMinutes(15));
         $access->audit($actor, 'credential.test', 'ai_workspace_credentials', 0, null, ['slot' => $slot, 'code' => $code], 'Environment credential '.$slot.': '.$code);
@@ -106,6 +108,8 @@ final class AiWorkspaceCredentials
     public function save(#[\SensitiveParameter] array $data, ?int $id, int $actor, AiAdminAccess $access, bool $verified = false): int
     {
         $savedId = DB::transaction(function () use ($data, $id, $actor, $access, $verified): int {
+            abort_unless(isset(AiRuntimeSettings::slots()[$data['slot']]), 422, 'Unknown credential slot.');
+            DB::table('ai_workspace_slots')->insertOrIgnore(['slot' => $data['slot']]);
             $slot = DB::table('ai_workspace_slots')->where('slot', $data['slot'])->lockForUpdate()->first();
             $before = $id ? DB::table('ai_workspace_credentials')->where('id', $id)->lockForUpdate()->first() : null;
             if ($id && (! $before || $before->slot !== $data['slot'])) abort(404);
@@ -115,7 +119,7 @@ final class AiWorkspaceCredentials
             if (DB::table('ai_workspace_credentials')->where('slot', $data['slot'])->where('name', $data['name'])->when($id, fn ($query) => $query->where('id', '!=', $id))->exists()) {
                 throw ValidationException::withMessages(['name' => 'This credential name already exists in the pool.']);
             }
-            $adapter = AiRuntimeSettings::SLOTS[$data['slot']]['provider'];
+            $adapter = AiRuntimeSettings::slots()[$data['slot']]['provider'];
             $profile = DB::table('ai_workspace_providers')->where('adapter', $adapter)
                 ->when(isset($data['provider_id']) || $before, fn ($query) => $query->where('id', $data['provider_id'] ?? $before->provider_id), fn ($query) => $query->where('is_default', true))
                 ->lockForUpdate()->first();
@@ -170,10 +174,10 @@ final class AiWorkspaceCredentials
     public function test(int $id, int $actor, AiAdminAccess $access, ?array $target = null): string
     {
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
-        abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]) && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Select an enabled credential on a non-disabled provider.');
+        abort_unless($row && isset(AiRuntimeSettings::slots()[$row->slot]) && $row->enabled && DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Select an enabled credential on a non-disabled provider.');
         $this->guardLegacyImageOnly($row);
         $code = $this->probe($row->slot, Crypt::decryptString($row->secret_encrypted), $this->account($row), $target);
-        if ($code === 'TEST_PENDING') return $code;
+        if (in_array($code, ['TEST_PENDING', 'LOCAL_AI_CAPACITY_BUSY', 'LOCAL_AI_ADMISSION_UNAVAILABLE'], true)) return $code;
         if ($code === 'OPERATION_VERIFIED') Cache::forget('pm:ai-credential-backoff:'.hash('sha256', 'credential:'.$id));
         DB::transaction(function () use ($row, $code, $actor, $access): void {
             abort_unless(DB::table('ai_workspace_credentials')->where('id', $row->id)->where('revision', $row->revision)
@@ -191,7 +195,7 @@ final class AiWorkspaceCredentials
     public function rotate(int $id, #[\SensitiveParameter] string $secret, int $actor, AiAdminAccess $access): void
     {
         $row = DB::table('ai_workspace_credentials')->where('id', $id)->first();
-        abort_unless($row && isset(AiRuntimeSettings::SLOTS[$row->slot]), 404);
+        abort_unless($row && isset(AiRuntimeSettings::slots()[$row->slot]), 404);
         abort_unless(DB::table('ai_workspace_providers')->where('id', $row->provider_id)->where('status', '!=', 'Disabled')->exists(), 422, 'Provider is disabled.');
         $this->guardLegacyImageOnly($row);
         $imageSlot = DB::table('ai_workspace_slots')->where('slot', EditorialImageConnection::SLOT)->first();

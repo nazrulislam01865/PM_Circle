@@ -7,11 +7,13 @@ import { ProfileCompletionReward } from '@/components/rewards/ProfileCompletionR
 import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
 import type { DashboardData, DashboardIdentity, DashboardStatistics } from '@/types/dashboard';
 
+import { MemberAccessLink } from './MemberAccessLink';
+import type { MemberFeatureAccess } from '@/types/dashboard';
 import { BadgeMedal } from '@/components/achievements/AchievementCards';
 
 /** Compact summary cards share the member overview typography, border and link styles. */
-function OverviewSummaryCard({ title, icon, status, children, href, action }: {
-    title: string; icon: ReactNode; status?: ReactNode; children: ReactNode; href: string; action: string;
+function OverviewSummaryCard({ title, icon, status, children, href, action, access }: {
+    title: string; icon: ReactNode; status?: ReactNode; children: ReactNode; href: string; action: string; access?: MemberFeatureAccess;
 }) {
     const { available } = usePageVisibility();
     if (!available(href)) return null;
@@ -21,7 +23,7 @@ function OverviewSummaryCard({ title, icon, status, children, href, action }: {
             {status}
         </div>
         {children}
-        <Link href={applicationUrl(href)} className="pm-member-overview-link">{action} <ArrowRight size={17} aria-hidden="true" /></Link>
+        <MemberAccessLink href={href} label={title} access={access} sample={href === '/exams/pmp/enter'} className="pm-member-overview-link">{action} <ArrowRight size={17} aria-hidden="true" /></MemberAccessLink>
     </section>;
 }
 
@@ -52,7 +54,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
         <ProfileCompletionReward reward={dashboard.reward} />
 
         {available('/dashboard/features/achievements') && (overview ? <section className="pm-dash-card pm-member-overview-card pm-member-home-badges">
-            <div className="pm-member-overview-heading"><h2>Earned badges</h2><Link href={applicationUrl("/dashboard/features/achievements")} className="pm-member-overview-heading-link">View all <ArrowRight size={17} aria-hidden="true" /></Link></div>
+            <div className="pm-member-overview-heading"><h2>Earned badges</h2><MemberAccessLink href="/dashboard/features/achievements" label="Achievements" access={dashboard.featureAccess} className="pm-member-overview-heading-link">View all <ArrowRight size={17} aria-hidden="true" /></MemberAccessLink></div>
             {overview.badges.length > 0 ? <div className="pm-member-overview-badges">
                 {overview.badges.map(badge => <div className="pm-member-overview-badge pm-ach-home-badge" key={badge.id}><BadgeMedal badge={badge}/><span>{badge.name}</span></div>)}
             </div> : <p className="pm-member-overview-empty">No activity badges earned yet.</p>}
@@ -67,7 +69,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
         </OverviewSummaryCard>
 
         <OverviewSummaryCard title="Practice & results" icon={<ClipboardList aria-hidden="true" />}
-            href="/exams/pmp/enter" action="View exam simulator">
+            href="/exams/pmp/enter" action="View exam simulator" access={dashboard.featureAccess}>
             <div className="pm-member-overview-summary-row">
                 <span className="pm-member-overview-summary-copy">PMP Exam Simulator</span>
                 <span className="pm-member-overview-summary-pill">
@@ -85,7 +87,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
                 <div><strong>{overview.insights.last30}</strong><span>Views in 30 days</span></div>
                 <div><strong>{overview.insights.thisWeek}</strong><span>Views this week</span></div>
             </div>
-            <Link href={applicationUrl("/dashboard/features/insights")} className="pm-member-overview-link">View insights <ArrowRight size={17} aria-hidden="true" /></Link>
+            <MemberAccessLink href="/dashboard/features/insights" label="Profile insights" access={dashboard.featureAccess} className="pm-member-overview-link">View insights <ArrowRight size={17} aria-hidden="true" /></MemberAccessLink>
         </section>}
 
         {available('/dashboard/learning/my-learning') && <section className="pm-dash-card pm-member-overview-card pm-member-home-learning">
@@ -95,7 +97,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
                 <div><span>Scenarios completed</span><strong>{learning.scenarios}</strong></div>
                 <div><span>Learning level</span><strong>Level {learning.level}</strong></div>
             </div>
-            <Link href={applicationUrl("/dashboard/learning/my-learning")} className="pm-member-overview-link">Continue learning <ArrowRight size={17} aria-hidden="true" /></Link>
+            <MemberAccessLink href="/dashboard/learning/my-learning" label="My learning" access={dashboard.featureAccess} className="pm-member-overview-link">Continue learning <ArrowRight size={17} aria-hidden="true" /></MemberAccessLink>
         </section>}
 
         {available('/community') && <section className="pm-dash-card pm-member-overview-card pm-member-home-contribution">

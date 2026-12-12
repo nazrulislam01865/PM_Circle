@@ -232,6 +232,12 @@ final class InterviewController extends Controller
     public function answerStatus(Request $request, int $session, int $position): JsonResponse
     {
         $record = $this->owned($request, $session);
+        if ($record->status === 'completed') {
+            abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'interview_results'), 403);
+        } else {
+            $this->ensureQuestionCount($request, (int) $record->question_count);
+            abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'interview_feedback'), 403);
+        }
         abort_unless($position >= 0 && $position < $record->question_count, 404);
         $answer = $this->answersQuery($session)->where('a.position', $position)->first();
         return response()->json(['answer' => $answer ? $this->answerData($answer) : null])->header('Cache-Control', 'private, no-store');
@@ -299,7 +305,7 @@ final class InterviewController extends Controller
     private function practicePlan(Request $request): string
     {
         $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user());
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan, 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::interviewCounts($plan) !== [], 403);
         return $plan;
     }
 

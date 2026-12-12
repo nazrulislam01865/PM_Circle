@@ -16,7 +16,7 @@ final class ActivityLogController extends Controller
 {
     public function index(Request $request, MemberActivityFeed $feed): Response
     {
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'activity', 'plus'), 403);
         $filters = $this->filters($request);
         return Inertia::render('account/ActivityLog', [
             'filters' => $filters,
@@ -26,7 +26,7 @@ final class ActivityLogController extends Controller
 
     public function entries(Request $request, MemberActivityFeed $feed): JsonResponse
     {
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'activity', 'plus'), 403);
         $filters = $this->filters($request);
         $request->validate(['cursor' => ['required', 'string', 'max:200']]);
         try {
@@ -39,7 +39,7 @@ final class ActivityLogController extends Controller
 
     public function clear(Request $request, ActivityAudit $audit, MemberActivityFeed $feed): JsonResponse
     {
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allows(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()), 'plus'), 403);
+        abort_unless(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'activity', 'plus'), 403);
         $data = $request->validate([
             'confirmation' => ['required', 'string', Rule::in(['CLEAR'])],
             'request_id' => ['required', 'uuid'],

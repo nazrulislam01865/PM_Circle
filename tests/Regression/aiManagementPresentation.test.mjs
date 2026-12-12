@@ -44,9 +44,9 @@ test('feature routing has search, bounded pagination and a dedicated prompt tab'
     assert.match(read('resources/js/pages/admin/CourseAssistantSettings.tsx'), /features\?view=prompts#lesson-assistant-instructions/);
 });
 test('usage plan edit controls retain existing endpoint and separate report sections', () => {
-    assert.match(usage, /Edit monthly credits/);
-    assert.match(usage, /<AiMonthlyCreditEditor plan=\{plan\}/);
-    assert.match(usage, /\/admin\/ai\/allowances/);
+    assert.match(usage, /Membership AI configuration saved/);
+    assert.match(usage, /<AiPlanConfiguration/);
+    assert.match(usage, /\/admin\/ai\/plan-configuration/);
     assert.match(usage, /reportView === 'consistency'/);
     assert.match(usage, /reportView === 'audit' && audit/);
 });

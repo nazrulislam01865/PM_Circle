@@ -11,7 +11,9 @@ final class MemberDashboardStats
     public function forMember(User $user, ?string $plan = null): array
     {
         $userId = $user->getKey();
-        $paid = \App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan ?? app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user), 'plus');
+        $plan ??= app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
+        $paid = \App\Domain\Billing\Queries\ModuleAccess::enabled($plan,'activity', \App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan,'plus'));
+        $insights = \App\Domain\Billing\Queries\ModuleAccess::enabled($plan,'insights', \App\Domain\Billing\Queries\MemberFeatureAccess::allows($plan,'plus'));
         $achievement = app(\App\Domain\Achievements\Queries\MemberAchievements::class)->snapshot($user, includeRecord: false, issueAwards: $paid);
         $posts = $achievement['metrics']['posts'];
         $replies = $achievement['metrics']['replies'];
@@ -21,7 +23,7 @@ final class MemberDashboardStats
 
         $minutes = $achievement['metrics']['minutes'];
 
-        $views = $paid ? DB::table('member_profile_views')->where('profile_user_id', $userId)
+        $views = $insights ? DB::table('member_profile_views')->where('profile_user_id', $userId)
             ->where('viewed_on', '>=', now()->subDays(29)->toDateString())
             ->selectRaw('COUNT(*) AS last_30')
             ->selectRaw('SUM(CASE WHEN viewed_on >= ? THEN 1 ELSE 0 END) AS this_week', [now()->subDays(6)->toDateString()])

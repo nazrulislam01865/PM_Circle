@@ -19,7 +19,7 @@ final class PmpDashboardSummaryTest extends TestCase
         config()->set('pm-pmp.ai_help_enabled', false);
         $user = User::factory()->create(['onboarding_step' => 3]);
         DB::table('temporary_memberships')->insert([
-            'user_id' => $user->id, 'plan_code' => 'plus',
+            'user_id' => $user->id, 'plan_code' => 'plus', 'months' => 1, 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(),
             'created_at' => now(), 'updated_at' => now(),
         ]);
         foreach ([

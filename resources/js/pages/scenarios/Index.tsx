@@ -10,6 +10,8 @@ import { ScenarioLibraryCard, type LibraryScenario } from '@/components/scenario
 import { ScenarioLibraryFilters, type ChallengeFilters } from '@/components/scenarios/ScenarioLibraryFilters';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
+import type { DashboardShellData } from '@/types/dashboard';
 
 type Props = {
     scenarios: { data: LibraryScenario[]; total: number; current_page: number; last_page: number; };
@@ -27,11 +29,13 @@ const tabs = [
 
 export default function Index({ scenarios, topics, todaySlug, filters, canInteract }: Props) {
     const { available } = usePageVisibility();
-    const page = usePage<{ auth: { user: { id: number } | null } }>();
-    const memberView = page.url.split('?')[0] === '/dashboard/daily-challenge';
+    const { auth, memberShell } = usePage<{
+        auth: { user: { id: number; onboarding_step: number; is_admin?: boolean } | null };
+        memberShell?: DashboardShellData | null;
+    }>().props;
+    const memberView = Boolean(memberShell && auth?.user && !auth.user.is_admin && auth.user.onboarding_step >= 3);
     const libraryRoot = memberView ? '/dashboard/daily-challenge' : '/daily-challenge';
     const hrefBase = memberView ? libraryRoot : '/scenarios';
-    const { auth } = page.props;
     const [search, setSearch] = useState(filters.search);
     const [joinAction, setJoinAction] = useState<string | null>(null);
     const [error, setError] = useState('');
@@ -57,11 +61,11 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
     const submitSearch = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); navigate({ search: search.trim() }); };
     const reset = () => { setSearch(''); navigate({ tab: 'library', search: '', topic: '', status: 'all', time: 'all', sort: 'latest' }); };
 
-    return <PublicLayout siteLayout={!memberView} active="/daily-challenge" joinLabel="Join free" banner={{ title: 'Scenario Library', description: 'Real project scenarios to think, decide, and learn together.' }}>
+    const content = <>
         <Head title="Scenario Library · PMwaypoint" />
         <div className="pm-challenge-page">
-            <div className="pm-container pm-challenge-container">
-                <div className="pm-challenge-heading-row">
+            <div className={memberView ? undefined : "pm-container pm-challenge-container"}>
+                <div className={memberView ? "pm-member-workspace-heading pm-challenge-heading-row" : "pm-challenge-heading-row"}>
                     <LegacyPageHeading><div><h1>Scenario Library</h1><p>Real project scenarios to think, decide, and learn together.</p></div></LegacyPageHeading>
                     {todaySlug && <Link className="pm-challenge-today-link" href={applicationUrl(`${hrefBase}/${encodeURIComponent(todaySlug)}`)}>Today's scenario <ArrowRight size={16} aria-hidden="true"/></Link>}
                 </div>
@@ -85,5 +89,8 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
             </div>
         </div>
         <JoinCommunityDialog action={joinAction} onClose={() => setJoinAction(null)} hasAccount={!!auth?.user}/>
-    </PublicLayout>;
+    </>;
+
+    if (memberView && memberShell) return <MemberDashboardLayout dashboard={memberShell}>{content}</MemberDashboardLayout>;
+    return <PublicLayout siteLayout active="/daily-challenge" joinLabel="Join free" banner={{ title: 'Scenario Library', description: 'Real project scenarios to think, decide, and learn together.' }}>{content}</PublicLayout>;
 }

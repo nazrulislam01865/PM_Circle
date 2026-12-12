@@ -38,20 +38,25 @@ final class AiExecutionService
         $providerStarted = false;
         try {
             $payload = json_decode(Crypt::decryptString($request->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
+            $settings = DB::table('ai_features')->where('code', $request->feature_code)->first();
+            if (! $settings) throw new AiFailure('FEATURE_UNAVAILABLE', 503);
             if ($request->user_id) {
                 $user = User::find($request->user_id);
                 if (! $user) {
                     throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
                 }
+                // Re-check the current plan and published rules before a queued member call.
+                $membership = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->details($user);
+                $plan = $membership['code'];
+                $featureCode = $request->feature_code === 'ask_ai' && LessonAiContext::isLesson($request->subject_type)
+                    ? AiFeatureCatalog::LESSON_ASSISTANT : $request->feature_code;
+                if (! config('pm-ai.enabled') || ! $settings->enabled) throw new AiFailure('FEATURE_DISABLED', 503);
+                if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $featureCode, $settings->min_plan)
+                    || ($membership['source'] === 'complimentary' && $featureCode !== 'daily_challenge_review' && ! AiAllowancePolicy::allowsComplimentary($plan))) {
+                    throw new AiFailure('NOT_ENTITLED', 403);
+                }
                 // Revoked private-resume consent prevents queued work from sending content.
                 if (in_array($request->feature_code, ['resume_analyze', 'resume_rewrite', 'interview_answer_review'], true)) {
-                    $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
-                    $featureSettings = DB::table('ai_features')->where('code', $request->feature_code)->first(['min_plan', 'enabled']);
-                    if (! config('pm-ai.enabled') || ! $featureSettings?->enabled) throw new AiFailure('FEATURE_DISABLED', 503);
-                    $minimum = $featureSettings->min_plan;
-                    if (! is_string($minimum) || ! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $request->feature_code, $minimum)) {
-                        throw new AiFailure('NOT_ENTITLED', 403);
-                    }
                     if ($request->feature_code === 'interview_answer_review' && ! ($payload['consent'] ?? false)) throw new AiFailure('CONSENT_REQUIRED', 422);
                     $consent = $request->feature_code === 'interview_answer_review' || DB::table('ai_resume_consents')->where('request_id', $id)
                         ->where('user_id', $user->id)->whereNull('revoked_at')->exists();
@@ -59,13 +64,7 @@ final class AiExecutionService
                         throw new AiFailure('CONSENT_REVOKED', 403);
                     }
                 }
-                if ($request->feature_code === CourseStartingPoint::FEATURE) {
-                    $feature = $this->catalog->get(CourseStartingPoint::FEATURE);
-                    $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
-                    if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, CourseStartingPoint::FEATURE, $feature->min_plan)) {
-                        throw new AiFailure('NOT_ENTITLED', 403);
-                    }
-                }
+                if ($request->feature_code === CourseStartingPoint::FEATURE) $this->catalog->get(CourseStartingPoint::FEATURE);
                 // Context is rechecked against server-owned records, never taken from a client transcript.
                 $context = $this->contexts->resolve($user, $request->feature_code,
                     $payload['subject'], $payload['message'], (bool) $payload['consent'], true,
@@ -129,11 +128,6 @@ final class AiExecutionService
             } else {
                 $context = $payload['context'];
             }
-            $settings = DB::table('ai_features')->where('code', $request->feature_code)->first();
-            // Snapshot model and prompt were pinned before reservation; kill switch blocks *new* jobs.
-            if (! $settings) {
-                throw new AiFailure('FEATURE_UNAVAILABLE', 503);
-            }
             if ($request->subject_type === 'feature_connection_test') {
                 app(FeatureConnectionStatus::class)->assertCurrent($request, $settings);
                 $context['_connection_diagnostic'] = true;
@@ -166,10 +160,6 @@ final class AiExecutionService
                 $instructions .= "\n".\App\Domain\Interview\InterviewAiReview::SUBSTANCE_INSTRUCTIONS;
             }
             if (LessonAiContext::isLesson($request->subject_type)) {
-                $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
-                if (! config('pm-ai.enabled') || ! $settings->enabled || ! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $request->feature_code, $settings->min_plan)) {
-                    throw new AiFailure('NOT_ENTITLED', 403);
-                }
                 $practice = ($context['context']['focus'] ?? null) === 'practice_review';
                 $language = LessonAiLanguage::resolve((string) ($context['message'] ?? ''), $context['context']['requested_language'] ?? null,
                     $context['history'] ?? [], (string) ($user->account_preferences['aiLanguage'] ?? 'English'), $practice);
@@ -369,8 +359,10 @@ final class AiExecutionService
                     if (in_array($row->feature_code, ['scenario_review', 'scenario_comment_review', 'daily_challenge_review'], true)) {
                         $this->saveScenarioReview($row, $context, $validated);
                     }
-                    $this->quotas->finish($id, true);
-                    $this->tokens->finish($id, (int) $result['input_tokens'] + (int) $result['output_tokens']);
+                    if ($row->chat_policy_version !== null) {
+                        $this->quotas->finish($id, true);
+                        $this->tokens->finish($id, (int) $result['input_tokens'] + (int) $result['output_tokens']);
+                    }
                     $this->credits->finish($row->user_id, $id, $charge);
                 } elseif ($row->subject_type === 'editorial_draft') {
                     $status = $trendDecision === 'no_publish' ? 'cancelled' : ($trendCorrection ? 'queued' : 'pending_review');
@@ -523,6 +515,9 @@ final class AiExecutionService
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         foreach (array_slice($routes, 0, 2) as $route) {
             $slot = $route['slot'];
+            if (isset($route['capability_fingerprint']) && $route['capability_fingerprint'] !== AiProviderRegistry::chatFingerprint($route['provider'], $route['model'])) {
+                throw new AiFailure('CONFIGURATION_CHANGED', 409);
+            }
             if (in_array($request->feature_code, ['interview_answer_review', 'resume_analyze', 'resume_rewrite', AiFeatureCatalog::LESSON_ASSISTANT, CourseStartingPoint::FEATURE], true)
                 && ! app(AiFeatureRouting::class)->compatible($request->feature_code, $route['provider'], $route['model'])) {
                 $last = new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
@@ -543,26 +538,25 @@ final class AiExecutionService
                     // An approved backup is not permission to bypass a credential's spending cap.
                     $this->budget->reserveCredential($request->id, $credential);
                 }
-                if ($route['provider'] === 'gemini' && $request->feature_code !== 'trend_draft') throw new AiFailure('FEATURE_UNAVAILABLE', 503);
                 $changed = $request->model !== $route['model'] || $request->provider !== $route['provider'];
                 $request->model = $route['model'];
                 $request->provider = $route['provider'];
                 $request->model_price_snapshot = json_encode($route['price'], JSON_THROW_ON_ERROR);
                 if ($changed) DB::table('ai_requests')->where('id', $request->id)->update(['model' => $request->model, 'provider' => $request->provider, 'model_price_snapshot' => $request->model_price_snapshot]);
-                $provider = match ($route['provider']) { 'gemini' => app(\App\Domain\AI\Providers\GeminiTrendProvider::class), 'anthropic' => app(\App\Domain\AI\Providers\AnthropicMessagesProvider::class), default => $this->provider };
                 try {
+                    $provider = AiProviderRegistry::resolve($route['provider'], $this->provider, $route['safety_output_tokens'] ?? null);
                     $schema = $this->catalog->schema($request->feature_code, (int) $request->schema_version);
-                    if ($request->feature_code === 'scenario_generate' && (int) $request->schema_version >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION && $route['provider'] === 'openai') {
+                    if ($request->feature_code === 'scenario_generate' && (int) $request->schema_version >= \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION) {
                         $schema = \App\Domain\DailyChallenge\Services\GenerationTemplate::constrainSchema($schema, $context['context']['editorial_brief'] ?? []);
                     }
-                    if ($request->feature_code === 'trend_draft' && (int) $request->schema_version >= 4 && $route['provider'] === 'openai') {
+                    if ($request->feature_code === 'trend_draft' && (int) $request->schema_version >= 4) {
                         $schema = \App\Domain\Careers\Services\CareerTrendArticleTemplate::constrainSchema($schema, $context['context'] ?? []);
                     }
                     $result = $provider->generate($request->model, $instructions, $context, $schema, (int) $request->max_output_tokens, $moderate);
                     if ($credential !== null) app(AiCredentialHealth::class)->success($credential['ref']);
                     return $result;
                 } catch (AiFailure $e) {
-                    if ($credential !== null && (str_starts_with($e->safeCode, 'PROVIDER_') || $e->safeCode === 'MODERATION_UNAVAILABLE')) app(AiCredentialHealth::class)->failure($credential['ref'], $e->safeCode);
+                    if ($credential !== null && ! in_array($e->safeCode, ['PROVIDER_PARAMETERS_UNAVAILABLE', 'PROVIDER_PRIVACY_UNAVAILABLE'], true) && (str_starts_with($e->safeCode, 'PROVIDER_') || $e->safeCode === 'MODERATION_UNAVAILABLE')) app(AiCredentialHealth::class)->failure($credential['ref'], $e->safeCode);
                     if (ProviderHttpFailure::canDefer($e)) {
                         // Never move to another key to escape a rate/quota limit.
                         $request->routing_snapshot = json_encode([$route], JSON_THROW_ON_ERROR);
@@ -621,8 +615,10 @@ final class AiExecutionService
                 && $code === 'RECONCILED_NO_DELIVERABLE' && $row->cost_usd !== null ? (string) $row->cost_usd : null;
             $this->budget->finish($id, $knownCost);
             if ($row->user_id) {
-                $this->quotas->finish($id, false);
-                $this->tokens->finish($id, null);
+                if ($row->chat_policy_version !== null) {
+                    $this->quotas->finish($id, false);
+                    $this->tokens->finish($id, null);
+                }
                 $this->credits->finish($row->user_id, $id, 0);
             } elseif ($row->subject_type === 'editorial_draft') {
                 // A definitive failed correction must not erase a previously screened candidate.

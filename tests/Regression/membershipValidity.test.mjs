@@ -12,7 +12,7 @@ test('signup and plan switching persist the selected catalogue duration under th
     assert.match(action, /addMonthsNoOverflow\(\$term\)/);
     assert.match(signup, /\(int\) \$data\['months'\], signup: true/);
     assert.match(read('resources/js/pages/auth/RegisterStep3.tsx'), /plan.code !== 'free' && plan.prices.length > 0/);
-    assert.match(read('resources/js/pages/billing/Membership.tsx'), /router.post\('\/membership\/temporary', \{ plan, months \}/);
+    assert.match(read('resources/js/pages/billing/Membership.tsx'), /router.post\(applicationUrl\('\/membership\/temporary'\), \{ plan, months \}/);
 });
 
 test('the same active-term predicate governs code, plan details and directory membership', () => {
@@ -47,7 +47,7 @@ test('signup plan cards are admin controlled and hidden plans cannot be selected
     assert.doesNotMatch(card, /const planBadges/);
     assert.match(editor, /<PMDropdown id="signup-plan-editor"/);
     assert.match(editor, /signup-plans\/\$\{plan\.code\}/);
-    assert.match(read('routes/web.php'), /membership-validity\/signup-plans\/\{plan\}/);
+    assert.match(read('routes/application.php'), /membership-validity\/signup-plans\/\{plan\}/);
 });
 
 
@@ -70,7 +70,8 @@ test('validity management uses explicit member name/email search and a compact o
     assert.match(editor, /only: id \? \['member', 'memberId', 'errors'\]/);
     assert.match(editor, /editor && <form/);
     assert.match(editor, /readOnly=\{editor === 'edit'\}/);
-    assert.match(editor, /<PMDropdown id="duration-plan-filter"/);
+    assert.match(editor, /<MembershipTabs<PaidPlan>/);
+    assert.doesNotMatch(editor, /<PMDropdown id="duration-plan-filter"/);
     assert.match(editor, /<PMDropdown id="member-term-start"/);
     assert.match(controller, /'prices' => fn/);
     assert.match(controller, /'signupPlans' => fn/);

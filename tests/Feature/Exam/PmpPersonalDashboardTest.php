@@ -26,7 +26,7 @@ final class PmpPersonalDashboardTest extends TestCase
     {
         $user = User::factory()->create(['onboarding_step' => 3]);
         DB::table('temporary_memberships')->insert([
-            'user_id' => $user->id, 'plan_code' => 'plus',
+            'user_id' => $user->id, 'plan_code' => 'plus', 'months' => 1, 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(),
             'created_at' => now(), 'updated_at' => now(),
         ]);
         return $user;
@@ -52,8 +52,11 @@ final class PmpPersonalDashboardTest extends TestCase
         $this->get('/exam-simulator/pmp/details?preview=1')->assertRedirect('/exams/pmp/enter');
         $this->get('/exams/pmp/enter')->assertRedirect('/exams/pmp');
         $free = User::factory()->create(['onboarding_step' => 3]);
-        $this->actingAs($free)->get('/exam-simulator/pmp/details')->assertOk();
-        $this->get('/exams/pmp/enter')->assertRedirect('/exam-simulator/pmp/details');
+        $this->actingAs($free)->get('/exam-simulator/pmp/details')->assertRedirect('/exams/pmp/enter');
+        $this->get('/exams/pmp/enter')->assertRedirect('/exams/pmp');
+        $this->get('/simulators')->assertRedirect('/exams/pmp/enter');
+        $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('account/FeatureLocked')->where('sampleAvailable', true));
+        $this->get('/exams/pmp/sample')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('exam/MemberSample'));
     }
 
     public function test_catalog_uses_the_existing_public_exam_url_while_pmp_details_remain_available(): void

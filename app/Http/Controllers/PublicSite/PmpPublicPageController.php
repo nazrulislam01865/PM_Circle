@@ -13,16 +13,26 @@ use Inertia\Response;
 
 final class PmpPublicPageController extends Controller
 {
+    public function catalog(Request $request): Response|RedirectResponse
+    {
+        if ($request->user()?->is_admin) return to_route('admin.dashboard');
+        if ($request->user()) return to_route('exams.pmp.entry');
+
+        return Inertia::render('exam/Browse');
+    }
+
     public function __invoke(Request $request, PmpExamSettings $examSettings): Response|RedirectResponse
     {
-        // Guests and Free members may use samples. Paid members enter the simulator.
+        // The public marketing page is never the fallback for a signed-in member.
         if ($request->user()?->is_admin) return to_route('admin.dashboard');
-        if ($request->user() && \App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()))) {
-            return to_route('exams.pmp.entry');
-        }
+        $memberSample = $request->routeIs('exams.pmp.sample');
+        if ($request->user() && ! $memberSample) return to_route('exams.pmp.entry');
+        $sampleAllowed = ! $request->user() || \App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSample(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()));
+        abort_if($memberSample && ! $sampleAllowed, 403, 'Sample practice is not included in your membership.');
 
         $settings = $examSettings->get();
         $sampleIds = $settings['sample_question_ids'];
+        if (! $sampleAllowed) $sampleIds = [];
         $questions = empty($sampleIds) ? collect() : DB::table('pmp_exam_questions')
             ->whereIn('id', $sampleIds)->where('is_active', true)->get()->keyBy('id');
         // Preserve the administrator's order. Inactive/deleted entries are never exposed publicly.
@@ -42,8 +52,10 @@ final class PmpPublicPageController extends Controller
             ];
         })->filter()->values()->all();
         $sample = $samples[0] ?? null;
-        return Inertia::render('exam/Public', [
-            'content' => PmpPublicContent::load(),
+        $content = PmpPublicContent::load();
+        if (! $sampleAllowed) $content['sections']['sample'] = false;
+        return Inertia::render($memberSample ? 'exam/MemberSample' : 'exam/Public', [
+            'content' => $content,
             'sampleQuestion' => $sample,
             'sampleQuestions' => $samples,
             'sampleDurationSeconds' => $settings['sample_duration_seconds'],

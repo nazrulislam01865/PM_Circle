@@ -1,4 +1,6 @@
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { LockKeyhole } from 'lucide-react';
+import { MemberAccessLink } from '@/components/dashboard/MemberAccessLink';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { CourseCardSocial } from './CourseCardSocial';
@@ -10,8 +12,9 @@ import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { courseLearningRoot, courseLessonHref, type EnrolledCourse, type CourseCertificate } from '@/types/learning';
 
 export function CourseWorkspace({ title, description, children, lesson = false, lessonCourse }: { title: string; description: string; children: ReactNode; lesson?: boolean; lessonCourse?: {title:string;href:string} }) {
-    const root = courseLearningRoot(usePage().url);
-    return <PublicLayout active="/learning" guideLayout banner={{title, description, parents: lesson ? [{label: 'My Learning', href: `${root}/my-learning`}, ...(lessonCourse ? [{label: lessonCourse.title,href:lessonCourse.href}] : [])] : [{label: 'Learn & Practice', href: '/learning'}], currentLabel: lesson && !lessonCourse ? 'Lesson' : title}}>
+    const page = usePage<{ memberShell?: unknown }>();
+    const root = page.props.memberShell ? '/dashboard/learning' : courseLearningRoot(page.url);
+    return <PublicLayout active="/learning" guideLayout banner={{title, description, parents: lesson ? [{label: 'My Learning', href: `${root}/my-learning`}, ...(lessonCourse ? [{label: lessonCourse.title,href:lessonCourse.href}] : [])] : [{label: 'Learn & Practice', href: root}], currentLabel: lesson && !lessonCourse ? 'Lesson' : title}}>
         <div className="pm-learn-v3 pm-course-workspace"><div className="pm-learn-v3-wrap">
             <LegacyPageHeading><header className={`pm-course-workspace-heading${lesson ? ' is-lesson-heading' : ''}`}>
                 <nav className="pm-learn-v3-crumb" aria-label="Breadcrumb">{lesson ? <><Link href={applicationUrl(`${root}/my-learning`)}>My Learning</Link><span>/</span><span aria-current="page">{lessonCourse?.title ?? 'Lesson'}</span></> : <><Link href={applicationUrl(root.startsWith('/dashboard') ? '/dashboard' : '/')}>Home</Link><span>/</span><Link href={applicationUrl(root)}>Learn &amp; Practice</Link><span>/</span><span aria-current="page">{title}</span></>}</nav>
@@ -32,7 +35,7 @@ export function CourseWorkspacePanel({ children, className = '' }: { children: R
 
 export function CourseWorkspaceEmpty({ isMember, title, description }: { isMember: boolean; title: string; description: string }) {
     const authenticated = Boolean(usePage<{ auth?: { user?: unknown } }>().props.auth?.user);
-    return <CourseWorkspacePanel className="pm-course-workspace-empty"><h2>{title}</h2><p>{description}</p><div className="pm-course-workspace-actions">{isMember ? <Link href={applicationUrl("/learning")} className="pm-guide-button">Browse courses</Link> : <><Link href={applicationUrl(authenticated ? '/join/step/2' : '/login')} className="pm-guide-button">{authenticated ? 'Finish joining' : 'Sign in'}</Link>{!authenticated && <Link href={applicationUrl("/register")} className="pm-guide-button is-outline">Join the community</Link>}<Link href={applicationUrl("/learning")} className="pm-guide-button is-outline">Browse courses</Link></>}</div></CourseWorkspacePanel>;
+    return <CourseWorkspacePanel className="pm-course-workspace-empty"><h2>{title}</h2><p>{description}</p><div className="pm-course-workspace-actions">{isMember ? <MemberAccessLink href="/dashboard/learning" label="Browse courses" className="pm-guide-button">Browse courses</MemberAccessLink> : <><Link href={applicationUrl(authenticated ? '/join/step/2' : '/login')} className="pm-guide-button">{authenticated ? 'Finish joining' : 'Sign in'}</Link>{!authenticated && <Link href={applicationUrl("/register")} className="pm-guide-button is-outline">Join the community</Link>}<Link href={applicationUrl("/learning")} className="pm-guide-button is-outline">Browse courses</Link></>}</div></CourseWorkspacePanel>;
 }
 
 export function EnrolledCourseCard({ course, root }: { course: EnrolledCourse; root: string }) {
@@ -44,8 +47,8 @@ export function EnrolledCourseCard({ course, root }: { course: EnrolledCourse; r
         <div className="pm-learn-v3-course-body"><span className="pm-learn-v3-meta">{course.category}</span><h3><Link href={applicationUrl(detail)}>{course.title}</Link></h3>
             <CourseProgress {...course}/>
             <CourseCardSocial slug={course.slug} title={course.title} recommendCount={course.recommendCount}/>
-            <div className="pm-course-workspace-actions">{!course.eligible ? <Link href={applicationUrl("/membership")} className="pm-guide-button">Upgrade to continue</Link> : course.total > 0 ? <Link href={applicationUrl(courseLessonHref(root, course.slug, course.next))} className="pm-guide-button">{completed ? 'Review course' : 'Continue learning'}</Link> : null}
-                <Link href={applicationUrl(detail)} className="pm-guide-button is-outline">Course details</Link>{course.certificate && <Link href={applicationUrl(`${root}/certificates/${course.certificate}`)} className="pm-guide-button is-outline">Certificate</Link>}
+            <div className="pm-course-workspace-actions">{!course.eligible ? <Link href={applicationUrl("/membership")} className="pm-guide-button"><LockKeyhole size={16} aria-hidden="true"/> Membership access required</Link> : course.total > 0 ? <Link href={applicationUrl(courseLessonHref(root, course.slug, course.next))} className="pm-guide-button">{completed ? 'Review course' : 'Continue learning'}</Link> : null}
+                <Link href={applicationUrl(detail)} className="pm-guide-button is-outline">Course details</Link>{course.certificate && <MemberAccessLink href={`${root}/certificates/${course.certificate}`} label="Certificate" className="pm-guide-button is-outline">Certificate</MemberAccessLink>}
             </div>
         </div>
     </article>;

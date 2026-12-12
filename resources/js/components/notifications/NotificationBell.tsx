@@ -22,7 +22,14 @@ export function NotificationBell({admin=false}:{admin?:boolean}) {
     return <div className="pm-notification-bell-root" ref={root}>
         <button type="button" className="pm-dash-bell" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
             aria-expanded={open} aria-haspopup="dialog" aria-controls="pm-notification-dropdown"
-            onClick={() => { setOpen(value => !value); if (!open) void refresh(); }}>
+            onClick={() => {
+                setOpen(!open);
+                if (!open) {
+                    // Opening the member inbox acknowledges existing notifications, not future arrivals.
+                    if (admin) void refresh();
+                    else void markAllRead();
+                }
+            }}>
             <Bell size={23}/>{unread > 0 && <span className="pm-notification-count">{unread > 99 ? '99+' : unread}</span>}
         </button>
         {open && <div id="pm-notification-dropdown" role="dialog" aria-label="Your notifications" className="pm-notification-dropdown">

@@ -28,7 +28,7 @@ final class MemberWorkspaceTest extends TestCase
 
     private function grantPlan(User $member, string $plan): void
     {
-        DB::table('temporary_memberships')->updateOrInsert(['user_id' => $member->id], ['plan_code' => $plan, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('temporary_memberships')->updateOrInsert(['user_id' => $member->id], ['plan_code' => $plan, 'months' => $plan === 'free' ? null : 1, 'starts_at' => $plan === 'free' ? null : now(), 'ends_at' => $plan === 'free' ? null : now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
     }
 
     public function test_premium_locks_and_direct_resume_api_follow_the_existing_plan_catalog(): void

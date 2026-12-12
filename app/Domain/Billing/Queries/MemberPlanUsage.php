@@ -17,7 +17,7 @@ final class MemberPlanUsage
         $access = app(MemberFeatureAccess::class)->forPlan($plan['code']);
         $credits = app(MemberAiUsage::class)->summary($user);
         return [
-            'plan' => $plan, 'access' => $access, 'creditUsage' => $credits,
+            'plan' => $plan, 'access' => $access, 'refillEligible' => ModuleAccess::refill($plan), 'creditUsage' => $credits,
             'usage' => $credits['activity'], 'periodStart' => $credits['periodStart'], 'periodEnd' => $credits['periodEnd'],
             'credits' => ['available' => $credits['remaining'], 'reserved' => $credits['reserved']],
             'interviewSessions' => DB::table('interview_sessions')->where('user_id', $user->id)->where('status', 'completed')->count(),

@@ -30,7 +30,7 @@ export function Status({value}: {value: string}) {
     return <span className={`pm-ai-workspace-pill ${tone}`} title={diagnostic ? aiStatusMessage(value) : undefined}><i aria-hidden="true"/>{label}</span>;
 }
 export function ProviderIcon({provider}: {provider: string}) {
-    return <span className={`pm-ai-workspace-icon pm-ai-workspace-provider-icon ${provider==='openai'?'openai':provider==='gemini'?'gemini':'anthropic'}`}>{provider==='openai'?<CircleDot size={21} aria-hidden="true"/>:provider==='gemini'?<Sparkles size={21} aria-hidden="true"/>:<span aria-hidden="true">A</span>}</span>;
+    return <span className={`pm-ai-workspace-icon pm-ai-workspace-provider-icon ${provider==='openai'?'openai':provider==='gemini'?'gemini':provider==='anthropic'?'anthropic':''}`}>{provider==='openai'?<CircleDot size={21} aria-hidden="true"/>:provider==='gemini'?<Sparkles size={21} aria-hidden="true"/>:<span aria-hidden="true">{provider.slice(0,1).toUpperCase()}</span>}</span>;
 }
 export function Provider({provider, name}: {provider: string; name?: string}) {
     return <span className="pm-ai-workspace-provider"><ProviderIcon provider={provider}/><strong>{name??providerLabel(provider)}</strong></span>;
@@ -38,8 +38,8 @@ export function Provider({provider, name}: {provider: string; name?: string}) {
 export function Table({columns, rows, className = ''}: {columns: string[]; rows: ReactNode[][]; className?: string}) {
     return <div className={`pm-ai-admin-table-wrap pm-ai-workspace-table ${className}`}><table><thead><tr>{columns.map(col => <th key={col} scope="col">{col}</th>)}</tr></thead><tbody>{rows.length ? rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>) : <tr><td colSpan={columns.length} className="pm-ai-workspace-empty">No matching records.</td></tr>}</tbody></table></div>;
 }
-export function Meter({value, limit}: {value: number; limit: number}) {
-    return <div className="pm-ai-usage-track" role="progressbar" aria-label="Daily budget utilization" aria-valuemin={0} aria-valuemax={100} aria-valuenow={limit > 0 ? Math.min(100, Math.round(value / limit * 100)) : 0}><span style={{width: `${limit > 0 ? Math.min(100, value / limit * 100) : 0}%`}}/></div>;
+export function Meter({value, limit, label = 'Daily budget utilization'}: {value: number; limit: number; label?: string}) {
+    return <div className="pm-ai-usage-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={limit > 0 ? Math.min(100, Math.round(value / limit * 100)) : 0}><span style={{width: `${limit > 0 ? Math.min(100, value / limit * 100) : 0}%`}}/></div>;
 }
 export function ActivityChart({days}: {days: {day: string; interactive: number; editorial: number}[]}) {
     const maximum = Math.max(1, ...days.flatMap(day => [day.interactive, day.editorial]));

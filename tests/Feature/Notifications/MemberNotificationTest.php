@@ -136,6 +136,26 @@ final class MemberNotificationTest extends TestCase
         $this->actingAs($recipient)->getJson('/notifications/feed')->assertJsonPath('unread_count', 0);
         $this->actingAs($other)->getJson('/notifications/feed')->assertJsonPath('unread_count', 1);
     }
+
+    public function test_read_all_acknowledges_notifications_beyond_dropdown_and_new_arrivals_remain_unread(): void
+    {
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $notifier = app(ActivityNotifier::class);
+        for ($i = 1; $i <= 21; $i++) {
+            $notifier->forCourseCompletion($member->id, $i);
+        }
+
+        $this->actingAs($member)->getJson(route('notifications.feed'))->assertOk()
+            ->assertJsonPath('unread_count', 21)->assertJsonCount(20, 'items');
+        $this->postJson(route('notifications.read-all'))->assertOk();
+        $this->postJson(route('notifications.read-all'))->assertOk();
+        $this->assertSame(0, DB::table('notifications')->where('notifiable_id', $member->id)->whereNull('read_at')->count());
+        $this->assertSame(21, DB::table('notifications')->where('notifiable_id', $member->id)->count());
+
+        $notifier->forCourseCompletion($member->id, 22);
+        $this->getJson(route('notifications.feed'))->assertOk()->assertJsonPath('unread_count', 1);
+    }
+
     public function test_failed_primary_broadcast_still_delivers_to_reverb(): void
     {
         config()->set('broadcasting.connections.pusher.key', 'public-primary-key');

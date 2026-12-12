@@ -24,5 +24,5 @@ export function MemberCompactHeader({ dashboard, onOpenNavigation, onExpandNavig
         </>;
     return <CompactWorkspaceHeader label="Member header" className={showSlider ? 'pm-member-header-with-slider' : ''}
         leading={showSlider ? <div className="pm-member-header-leading">{navigation}<span className="pm-member-header-welcome">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</span></div> : navigation}
-        center={showSlider ? <MemberHeaderSlider completion={member.completion}/> : undefined} actions={<DashboardHeader name={dashboard.member.name} avatar={dashboard.member.avatar_path} isDemo={dashboard.isDemo} compact/>}/>;
+        center={showSlider ? <MemberHeaderSlider completion={member.completion} access={memberShell?.featureAccess ?? dashboard.featureAccess}/> : undefined} actions={<DashboardHeader name={dashboard.member.name} avatar={dashboard.member.avatar_path} isDemo={dashboard.isDemo} compact/>}/>;
 }

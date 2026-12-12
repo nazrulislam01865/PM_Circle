@@ -7,6 +7,8 @@ import { MobileFilterPanel } from '@/components/pm/MobileFilterPanel';
 import { Head, router } from '@inertiajs/react';
 import { ChevronDown, GraduationCap, Grid2X2, Layers3, List, Search, SlidersHorizontal, Target, Trophy } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { memberCourseAllowed } from '@/components/dashboard/memberAccess';
+import type { DashboardShellData } from '@/types/dashboard';
 import { CourseCard, type CatalogCard } from '@/components/learning/CourseCard';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { PublicCourseCatalog } from '@/components/learning/PublicCourseCatalog';
@@ -55,9 +57,10 @@ function FilterSection({ title, expanded, onToggle, children }: { title: string;
     </section>;
 }
 
-function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, memberTier }: CatalogProps) {
-    const pageUrl = usePage().url;
-    const memberView = pageUrl.split('?')[0] === '/dashboard/learning';
+function LegacyCatalog({ shell, paths, courses, practiceModules, isMember }: CatalogProps) {
+    const { url: pageUrl, props: { memberShell } } = usePage<{ memberShell?: DashboardShellData | null }>();
+    const access = memberShell?.featureAccess;
+    const memberView = isMember;
     const catalogRoot = memberView ? '/dashboard/learning' : '/learning';
     const query = new URLSearchParams(pageUrl.split('?')[1] || '');
     const initialTab = query.get('tab');
@@ -80,8 +83,8 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
         category: course.category, level: course.level, minutes: course.minutes,
         thumbnail: course.thumbnail, coverUrl: course.coverUrl, accessTier: course.accessTier, progress: 0,
         enrolled: course.enrolled, saveType: 'course', recommendCount: course.recommendCount,
-        href: memberView ? `${catalogRoot}/courses/${encodeURIComponent(course.slug)}` : demoCourseHref(course.slug), action: course.enrolled && (course.accessTier === 'free' || memberTier === 'pro' || (course.accessTier !== 'pro' && memberTier === 'plus')) ? 'Continue course' : course.enrolled ? 'Upgrade to continue' : 'View course',
-    })), [courses, memberTier, memberView, catalogRoot]);
+        href: memberView ? `${catalogRoot}/courses/${encodeURIComponent(course.slug)}` : demoCourseHref(course.slug), action: course.enrolled && memberCourseAllowed(access, course.accessTier) ? 'Continue course' : course.enrolled ? 'Upgrade to continue' : 'View course',
+    })), [courses, access, memberView, catalogRoot]);
     const pathItems = useMemo<CatalogCard[]>(() => paths.map((path, index) => ({
         id: `path-${path.slug}`, slug: path.slug, title: path.title, description: path.summary,
         category: categoryFor(path.title), level: learningLevel(path.level), minutes: path.minutes,
@@ -191,7 +194,7 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
                     </div>
                     <div className="pm-catalog-count" role="status">{filtered.length ? `Showing ${(activePage - 1) * perPage + 1}–${Math.min(activePage * perPage, filtered.length)} of ${filtered.length}` : 'Showing 0'} {tab === 'paths' ? 'learning paths' : tab === 'practice' ? 'practice sessions' : tab === 'exams' ? 'simulators' : 'courses'}</div>
                     {shown.length ? <div className={`pm-catalog-course-grid${display === 'list' ? ' is-list' : ''}`}>
-                        {shown.map(item => <CourseCard key={item.id} course={item} listView={display === 'list'} saved={!!item.slug && saved.includes(`${item.saveType === 'course' ? 'course' : 'path'}:${item.slug}`)} saving={saving === `${item.saveType === 'course' ? 'course' : 'path'}:${item.slug}`} onToggleSave={isMember ? toggleSave : undefined} onEnroll={item.saveType === 'course' && isMember && (item.accessTier === 'free' || memberTier === 'pro' || (item.accessTier !== 'pro' && memberTier === 'plus')) ? enrollDemoCourse : undefined} enrolling={enrolling === item.slug} />)}
+                        {shown.map(item => <CourseCard key={item.id} course={item} listView={display === 'list'} saved={!!item.slug && saved.includes(`${item.saveType === 'course' ? 'course' : 'path'}:${item.slug}`)} saving={saving === `${item.saveType === 'course' ? 'course' : 'path'}:${item.slug}`} onToggleSave={isMember ? toggleSave : undefined} onEnroll={item.saveType === 'course' && isMember && memberCourseAllowed(access, item.accessTier) ? enrollDemoCourse : undefined} enrolling={enrolling === item.slug} />)}
                     </div> : <div className="pm-catalog-empty"><SlidersHorizontal size={28} aria-hidden="true" /><h2>No matching learning content</h2><p>Try adjusting your search or filters.</p><button type="button" className="pm-button pm-catalog-course-action" onClick={clear}>Clear filters</button></div>}
                     <Pagination current={activePage} last={pageCount} label="Learning results pagination" onPageChange={setPage}/>
                 </section>
@@ -206,8 +209,8 @@ function LegacyCatalog({ shell, paths, courses, practiceModules, isMember, membe
 /** Browse courses shares one prototype; explicit member path, practice and exam tabs keep their existing workspace. */
 export default function Catalog(props: CatalogProps) {
     const url = usePage().url;
-    const memberView = url.split('?')[0] === '/dashboard/learning';
+    const memberView = props.isMember;
     const tab = new URLSearchParams(url.split('?')[1] || '').get('tab');
-    const legacyTab = memberView && (tab === 'paths' || tab === 'practice' || tab === 'exams');
+    const legacyTab = url.split('?')[0] === '/dashboard/learning' && (tab === 'paths' || tab === 'practice' || tab === 'exams');
     return legacyTab ? <LegacyCatalog key={tab} {...props} /> : <PublicCourseCatalog courses={props.courses} memberView={memberView} isMember={props.isMember} settings={props.catalogSettings!} />;
 }

@@ -21,9 +21,11 @@ class StorePostRequest extends FormRequest
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'is_anonymous' => [
                 'sometimes', 'boolean',
-                Rule::prohibitedIf(fn () => $this->boolean('is_anonymous') && ! in_array(
-                    app(CurrentMemberPlan::class)->code($this->user()), ['plus', 'pro'], true,
-                )),
+                Rule::prohibitedIf(function () {
+                    if (! $this->boolean('is_anonymous')) return false;
+                    $plan = app(CurrentMemberPlan::class)->code($this->user());
+                    return ! \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'anonymous', in_array($plan, ['plus','pro'], true));
+                }),
             ],
             'visibility' => ['sometimes', Rule::in(['public', 'members'])],
             'poll_options' => ['required_if:topic,Poll', 'array', 'min:2', 'max:4'],

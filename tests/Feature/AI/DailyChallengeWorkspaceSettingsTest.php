@@ -248,6 +248,29 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->assertDatabaseCount('scenarios', 0);
     }
 
+    public function test_json_generation_receipt_is_idempotent_and_failed_test_remains_visible(): void
+    {
+        $this->assignCredential('scenario_generate');
+        $this->put(self::BASE.'/settings', ['tab'=>'content','topics'=>"Procurement",'cooldown'=>7,'similarity'=>85,
+            'beginner'=>100,'intermediate'=>0,'advanced'=>0,'tone'=>'Concise English.','guidance'=>'Fictional workplaces.'])->assertSessionHasNoErrors();
+        $payload = ['mode'=>'test', 'key'=>(string) Str::uuid(), 'count'=>1];
+        $receipt = $this->postJson(self::BASE.'/drafts', $payload)->assertStatus(202)
+            ->assertJsonStructure(['draft_id','message','redirect_url']);
+        $id = $receipt->json('draft_id');
+        $this->postJson(self::BASE.'/drafts', $payload)->assertStatus(202)->assertJsonPath('draft_id', $id);
+        $this->assertDatabaseCount('ai_editorial_drafts', 1);
+        $this->assertDatabaseCount('ai_requests', 1);
+        $draft = DB::table('ai_editorial_drafts')->find($id);
+        DB::table('ai_requests')->where('id', $draft->request_id)->update(['status'=>'failed','error_code'=>'PROVIDER_RATE_LIMITED','completed_at'=>now()]);
+        DB::table('ai_editorial_drafts')->where('id', $id)->update(['status'=>'failed']);
+        $this->get(self::BASE.'?section=challenges&list=drafts&status=test')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('drafts.data.0.id', $id)->where('drafts.data.0.status', 'failed'));
+        $this->get(self::BASE.'?section=challenges&list=drafts&status=all')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('drafts.data', 0));
+        $this->get(self::BASE.'?section=challenges&list=failed')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('drafts.data.0.id', $id));
+    }
+
     public function test_budget_rejection_rolls_back_entire_test_batch(): void
     {
         $this->assignCredential('scenario_generate');

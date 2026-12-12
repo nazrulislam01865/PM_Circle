@@ -19,7 +19,9 @@ final class PmpQuestionChatController extends Controller
         CurrentMemberPlan $plans, AiChatQuotaService $quotas): JsonResponse
     {
         $user = $request->user();
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plans->code($user)), 403);
+        $plan = $plans->code($user);
+        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsExamSimulator($plan)
+            && \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'exam_review'), 403);
 
         $exam = DB::table('pmp_exam_attempts')->where('id', $attempt)
             ->where('user_id', $user->id)->where('status', 'completed')

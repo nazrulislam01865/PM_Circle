@@ -35,7 +35,7 @@ export const prototypeSimulators: readonly Simulator[] = [
         topics: 'Timed practice · Answer explanations',
     },
     {
-        code: 'CSM', title: 'CSM Exam Simulator', area: 'Agile & Scrum', availability: 'Available',
+        code: 'CSM', title: 'CSM Exam Simulator', area: 'Agile & Scrum', availability: 'Preview',
         access: ['Paid'], image: '/images/home/prototype/scrum.webp', href: '/simulators/scrum',
         summary: 'Practise Scrum concepts and review explanations after each attempt.',
         topics: 'Scrum scenarios · Answer explanations',
@@ -185,7 +185,7 @@ export function SimulatorCatalog({ promotion }: { promotion: RewardPromotionData
         </div></section></LegacyPageHeading>
         <div className="pm-sim-main">
             {promotion && <aside className="pm-sim-reward" aria-label="Profile completion offer"><span className="pm-sim-reward-icon"><Gift aria-hidden="true" size={20}/></span>
-                <div><strong>Complete your profile. Get {promotion.discountLabel} off.</strong><p>Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.</p></div>
+                <div><strong>Complete your profile. Get {promotion.discountLabel}.</strong><p>Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.</p></div>
                 <button type="button" className="pm-sim-action" onClick={() => openOffer?.()}>See how it works</button>
             </aside>}
             <div className="pm-sim-section-row pm-sim-catalog-heading"><h2>Exam simulators</h2><Link href={applicationUrl("/pricing")}>Compare plans</Link></div>

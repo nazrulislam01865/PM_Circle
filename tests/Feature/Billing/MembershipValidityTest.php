@@ -121,6 +121,7 @@ final class MembershipValidityTest extends TestCase
         DB::table('temporary_memberships')->insert(['user_id' => $member->id, 'plan_code' => 'pro', 'created_at' => now(), 'updated_at' => now()]);
         $endpoint = '/admin/membership-validity/members/'.$member->id;
         $this->assertNull(app(CurrentMemberPlan::class)->details($member)['ends_at']);
+        $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
         $this->actingAs($member)->put($endpoint, ['months' => 6, 'restart' => true])->assertForbidden();
         $this->actingAs($admin)->put($endpoint, ['months' => 6, 'restart' => false])->assertSessionHasErrors('restart');
         $this->put($endpoint, ['months' => 6, 'restart' => true])->assertRedirect()->assertSessionHasNoErrors();
@@ -154,5 +155,90 @@ final class MembershipValidityTest extends TestCase
             'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(29), 'created_at' => now(), 'updated_at' => now()]);
         $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
         $this->assertSame('subscription', app(CurrentMemberPlan::class)->details($member)['source']);
+    }
+
+    public function test_module_access_uses_same_catalog_and_never_revives_disabled_price_version(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
+        $member = User::factory()->create(['onboarding_step' => 2]);
+        $plan = Plan::where('code', 'plus')->firstOrFail();
+        $plan->update(['name' => 'Plus membership']);
+        // Simulate an older active row left by a legacy import.
+        $plan->prices()->create(['months' => 1, 'amount_minor' => 49900, 'currency' => 'BDT', 'version' => 2, 'active' => false]);
+        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page
+            ->component('admin/ModuleAccess')->where('signupPlans.1.name', 'Plus membership')
+            ->where('prices.1.code', 'plus')->where('prices.1.months', 1)
+            ->where('prices.1.amount_minor', 49900)->where('prices.1.active', false));
+        $this->get('/admin/membership-validity')->assertInertia(fn (Assert $page) => $page
+            ->where('signupPlans.1.name', 'Plus membership')->where('prices.0.amount_minor', 49900)->where('prices.0.active', false));
+        $this->actingAs($member)->get('/join/step/3')->assertInertia(fn (Assert $page) => $page
+            ->where('plans.1.prices.0.months', 3));
+        $this->post('/join/step/3', ['plan' => 'plus', 'months' => 1])->assertSessionHasErrors('months');
+        $this->assertDatabaseMissing('temporary_memberships', ['user_id' => $member->id]);
+    }
+
+    public function test_published_permissions_follow_validity_not_current_catalog_price(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-31 10:00:00', 'UTC'));
+        $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
+        $member = User::factory()->create(['onboarding_step' => 3, 'status' => 'active', 'email_verified_at' => now()]);
+        $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        $matrix['resume'] = [false, true, true];
+        $this->actingAs($admin)->put('/admin/module-access', ['revision' => 0, 'action' => 'publish', 'matrix' => $matrix])->assertRedirect()->assertSessionHasNoErrors();
+        $price = Plan::where('code', 'plus')->firstOrFail()->prices()->where('months', 1)->firstOrFail();
+        DB::table('subscriptions')->insert(['user_id' => $member->id, 'plan_price_id' => $price->id,
+            'status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->put('/admin/membership-validity/durations', ['plan' => 'plus', 'months' => 1, 'amount_minor' => 49900, 'active' => false])->assertRedirect()->assertSessionHasNoErrors();
+        $this->app->forgetScopedInstances();
+        $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
+        $this->assertTrue(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($member, 'resume'));
+        $this->travelTo(Carbon::parse('2026-02-28 10:00:00', 'UTC'));
+        $this->app->forgetScopedInstances();
+        $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
+        $this->assertFalse(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($member, 'resume'));
+        $this->actingAs($member)->get('/dashboard/resume-assistant')->assertForbidden();
+    }
+
+
+    public function test_renewal_extends_active_term_and_rejects_stale_retries(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-15 10:00:00', 'UTC'));
+        $member = User::factory()->create(['onboarding_step' => 2]);
+        $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
+        $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect();
+        $endpoint = '/admin/membership-validity/members/'.$member->id;
+        $oldEnd = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');
+        $renew = ['months' => 1, 'restart' => false, 'extend' => true, 'expected_end' => $oldEnd];
+        $this->actingAs($member)->put($endpoint, $renew)->assertForbidden();
+        $this->actingAs($admin)->put($endpoint, $renew)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'months' => 4,
+            'starts_at' => '2026-01-15 10:00:00', 'ends_at' => '2026-05-15 10:00:00']);
+        $this->put($endpoint, $renew)->assertSessionHasErrors('months');
+        $this->travelTo(Carbon::parse('2026-04-15 10:00:00', 'UTC'));
+        $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
+        $this->travelTo(Carbon::parse('2026-05-15 10:00:00', 'UTC'));
+        $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
+        $renew['expected_end'] = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');
+        $this->put($endpoint, $renew)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
+        $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'months' => 1, 'ends_at' => '2026-06-15 10:00:00']);
+    }
+
+    public function test_verified_paid_term_takes_priority_over_complimentary_and_future_terms_do_not_start_early(): void
+    {
+        $this->travelTo(Carbon::parse('2026-02-01 00:00:00', 'UTC'));
+        $member = User::factory()->create(['onboarding_step' => 3]);
+        $price = Plan::where('code', 'plus')->firstOrFail()->prices()->where('months', 1)->firstOrFail();
+        DB::table('temporary_memberships')->insert(['user_id' => $member->id, 'plan_code' => 'pro',
+            'months' => 1, 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('subscriptions')->insert(['user_id' => $member->id, 'plan_price_id' => $price->id,
+            'status' => 'active', 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addMonthNoOverflow(),
+            'created_at' => now(), 'updated_at' => now()]);
+        $this->assertSame('pro', app(CurrentMemberPlan::class)->code($member));
+        $this->travel(1)->day();
+        $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
+        $this->assertSame('subscription', app(CurrentMemberPlan::class)->details($member)['source']);
+        $this->travelTo(Carbon::parse('2026-03-02 00:00:00', 'UTC'));
+        $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
     }
 }

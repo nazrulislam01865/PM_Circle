@@ -219,15 +219,15 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
         description = paid ? `Join PMwaypoint and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
         action = <Link className="pm-guide-button" href={applicationUrl(isAuthenticated ? '/join/step/2' : '/register')}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;
     } else if (!eligible) {
-        description = `This course is included with an active ${requiredPlan} membership. There is no separate course charge.`;
-        action = <Link className="pm-guide-button" href={applicationUrl("/membership")}>Explore Plus &amp; Pro</Link>;
+        description = 'This course is not included in your current membership. You can still view its published outline.';
+        action = <Link className="pm-guide-button" href={applicationUrl("/membership")}><LockKeyhole size={16} aria-hidden="true"/> Plan &amp; usage</Link>;
     } else {
         description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMwaypoint community members.';
         action = <button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll now'}</button>;
     }
     return <section className="pm-system-card pm-course-detail-card pm-course-detail-access" aria-label="Course enrollment">
-        <span className="pm-course-detail-access-label">{canRead ? 'Enrolled' : paid ? requiredPlan : 'Free course'}</span>
-        <h2>{canRead ? 'Ready to study' : paid ? isMember && eligible ? 'Included with your membership' : `Included with ${requiredPlan}` : 'Free for community members'}</h2>
+        <span className={`pm-course-detail-access-label${isMember && !eligible ? " is-locked" : ""}`}>{isMember && !eligible ? <><LockKeyhole size={14} aria-hidden="true"/> Locked</> : canRead ? 'Enrolled' : paid ? requiredPlan : 'Free course'}</span>
+        <h2>{isMember && !eligible ? 'Membership access required' : canRead ? 'Ready to study' : paid ? isMember && eligible ? 'Included with your membership' : `Included with ${requiredPlan}` : 'Free for community members'}</h2>
         <p>{description}</p>
         <div className="pm-course-detail-access-buttons">{action}<button type="button" className="pm-guide-button is-outline" onClick={onViewCurriculum}>View course outline</button></div>
         {error && <p className="pm-course-practice-error" role="alert">{error}</p>}

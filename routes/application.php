@@ -57,7 +57,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/', AdminDashboardController::class)->name('dashboard');
     Route::get('/coming-soon', [\App\Http\Controllers\Admin\ComingSoonController::class, 'index'])->name('coming-soon.index');
     Route::put('/coming-soon', [\App\Http\Controllers\Admin\ComingSoonController::class, 'update'])->middleware('throttle:10,1')->name('coming-soon.update');
-    Route::get('/events', [CommunityEventController::class, 'index'])->name('events.index');
+    Route::get('/events', [CommunityEventController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':event_browse')->name('events.index');
     Route::get('/events/create', [CommunityEventController::class, 'create'])->name('events.create');
     Route::get('/events/settings', [CommunityEventController::class, 'settings'])->name('events.settings');
     Route::put('/events/settings', [CommunityEventController::class, 'saveSettings'])->middleware('throttle:10,1')->name('events.settings.update');
@@ -67,10 +67,10 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::patch('/events/{event}/status', [CommunityEventController::class, 'status'])->whereNumber('event')->middleware('throttle:20,1')->name('events.status');
     Route::get('/events/{event}/participants', [CommunityEventController::class, 'participants'])->whereNumber('event')->name('events.participants');
     Route::patch('/events/{event}/comments/{comment}', [CommunityEventController::class, 'moderate'])->whereNumber(['event', 'comment'])->middleware('throttle:30,1')->name('events.comments.moderate');
-    Route::get('/support-requests', [\App\Http\Controllers\Account\SupportController::class, 'adminIndex'])->name('support.index');
-    Route::get('/support-requests/{ticket}', [\App\Http\Controllers\Account\SupportController::class, 'adminShow'])->whereNumber('ticket')->name('support.show');
+    Route::get('/support-requests', [\App\Http\Controllers\Account\SupportController::class, 'adminIndex'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.index');
+    Route::get('/support-requests/{ticket}', [\App\Http\Controllers\Account\SupportController::class, 'adminShow'])->whereNumber('ticket')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.show');
     Route::post('/support-requests/{ticket}', [\App\Http\Controllers\Account\SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1')->name('support.reply');
-    Route::get('/support-requests/{ticket}/screenshot', [\App\Http\Controllers\Account\SupportController::class, 'screenshot'])->whereNumber('ticket')->name('support.screenshot');
+    Route::get('/support-requests/{ticket}/screenshot', [\App\Http\Controllers\Account\SupportController::class, 'screenshot'])->whereNumber('ticket')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.screenshot');
 
     Route::get('/audit-log', \App\Http\Controllers\Admin\ActivityAuditController::class)->name('audit-log.index');
     Route::get('/post-reports', [PostModerationController::class, 'index'])->name('post-reports.index');
@@ -179,6 +179,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/navigation', [MasterDataController::class, 'navigationIndex'])->name('navigation.index');
     Route::post('/navigation', [MasterDataController::class, 'store'])->middleware('throttle:20,1')->name('navigation.store');
     Route::patch('/navigation/{masterDataOption}', [MasterDataController::class, 'update'])->middleware('throttle:30,1')->name('navigation.update');
+    Route::get('/module-access', [\App\Http\Controllers\Admin\ModuleAccessController::class, 'index'])->name('module-access.index');
+    Route::put('/module-access', [\App\Http\Controllers\Admin\ModuleAccessController::class, 'update'])->middleware('throttle:20,1')->name('module-access.update');
     Route::get('/membership-validity', [\App\Http\Controllers\Admin\MembershipValidityController::class, 'index'])->middleware('throttle:60,1')->name('membership-validity.index');
     Route::put('/membership-validity/signup-plans/{plan}', [\App\Http\Controllers\Admin\MembershipValidityController::class, 'saveSignupPlan'])->whereIn('plan', ['free', 'plus', 'pro'])->middleware('throttle:20,1')->name('membership-validity.signup-plans');
     Route::put('/membership-validity/durations', [\App\Http\Controllers\Admin\MembershipValidityController::class, 'saveDuration'])->middleware('throttle:20,1')->name('membership-validity.durations');
@@ -193,40 +195,40 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 // Public, browser-only career exploration; requires no account, API or database records.
 Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
 // Public Trends listing and report details use the existing editorial article store.
-Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->name('pm-trends.index');
+Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.index');
 Route::get('/pm-trends/{slug}/cover/{filename}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trendCover'])
     ->where('slug', '[a-z0-9-]+')->where('filename', '[a-fA-F0-9-]{36}\.webp')->name('pm-trends.cover');
 Route::get('/pm-trends/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
-    ->where('slug', '[a-z0-9-]+')->name('pm-trends.show');
+    ->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.show');
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
 Route::get('/explore-ai', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'exploreAi'])->name('explore-ai');
 Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
-Route::get('/community', [PostController::class, 'index'])->name('community.index');
+Route::get('/community', [PostController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('community.index');
 // Numeric throttles use explicit prefixes so background reads do not consume write quotas.
-Route::get('/community/feed-page', [PostController::class, 'feedPage'])->middleware(['throttle:90,1,community-feed-read:', \App\Http\Middleware\FeedPerformanceTiming::class])->name('community.feed-page');
-Route::get('/learning', [LearningController::class, 'index'])->name('learning.index');
+Route::get('/community/feed-page', [PostController::class, 'feedPage'])->middleware(['throttle:90,1,community-feed-read:', \App\Http\Middleware\FeedPerformanceTiming::class])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('community.feed-page');
+Route::get('/learning', [LearningController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':learning_catalog')->name('learning.index');
 Route::get('/learning/editor-media/{course}/{scope}/{filename}', [\App\Http\Controllers\Learning\CourseEditorMediaController::class, 'show'])->whereNumber('course')->whereIn('scope', ['public', 'lesson'])->where('filename', '[A-Za-z0-9]{40}\\.(?:jpg|jpeg|png|webp)')->name('learning.editor-media.show');
-Route::get('/learning/courses/{course}', [DemoCourseController::class, 'show'])->name('learning.courses.show');
-Route::get('/learning/my-learning', [\App\Http\Controllers\Learning\CourseLearningController::class, 'index'])->name('learning.my-learning');
-Route::get('/learning/certificates', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificates'])->name('learning.certificates');
+Route::get('/learning/courses/{course}', [DemoCourseController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.courses.show');
+Route::get('/learning/my-learning', [\App\Http\Controllers\Learning\CourseLearningController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':learning_progress')->name('learning.my-learning');
+Route::get('/learning/certificates', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificates'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':certificate')->name('learning.certificates');
 Route::get('/learning/courses/{course}/lessons/{lesson}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'show'])->whereNumber('lesson')->name('learning.courses.lesson');
 Route::get('/profile-media/{kind}/{filename}', [SettingsProfileController::class, 'showProfileImage'])
     ->where(['kind' => 'avatar|cover', 'filename' => '[a-zA-Z0-9._-]+'])->name('profile-media.show');
-Route::get('/post-media/{filename}', [PostController::class, 'media'])->where('filename', '[a-zA-Z0-9._-]+')->name('posts.media');
+Route::get('/post-media/{filename}', [PostController::class, 'media'])->where('filename', '[a-zA-Z0-9._-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.media');
 Route::get('/posts/{post}/check-media/{filename}', [PostController::class, 'checkMedia'])->middleware(['auth', 'pm.member'])->where('filename', '[a-zA-Z0-9._-]+')->name('posts.check-media');
-Route::get('/posts/{post}/media/{filename}', [PostController::class, 'privateMedia'])->where('filename', '[a-zA-Z0-9._-]+')->name('posts.private-media');
+Route::get('/posts/{post}/media/{filename}', [PostController::class, 'privateMedia'])->where('filename', '[a-zA-Z0-9._-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.private-media');
 // Exact private review endpoint must precede the public /posts/{post} binding.
 Route::get('/posts/check-feed', [PostManagementController::class, 'checkFeed'])
-    ->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:30,1,community-post-check-read:'])->name('posts.check-feed');
-Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
-Route::get('/posts/{post}/reactions/users', [PostInteractionController::class, 'reactionUsers'])->middleware('throttle:60,1,community-reaction-roster:')->name('posts.reactions.users');
-Route::get('/posts/{post}/comments/preview', [PostInteractionController::class, 'previewComments'])->middleware('throttle:60,1,community-comment-read:')->name('posts.comments.preview');
+    ->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:30,1,community-post-check-read:'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.check-feed');
+Route::get('/posts/{post}', [PostController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.show');
+Route::get('/posts/{post}/reactions/users', [PostInteractionController::class, 'reactionUsers'])->middleware('throttle:60,1,community-reaction-roster:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.reactions.users');
+Route::get('/posts/{post}/comments/preview', [PostInteractionController::class, 'previewComments'])->middleware('throttle:60,1,community-comment-read:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.comments.preview');
 Route::get('/posts/{post}/comments/{comment}/check-status', [PostInteractionController::class, 'commentCheckStatus'])->middleware(['auth', 'pm.member', 'throttle:60,1,community-comment-check-read:'])->name('posts.comments.check-status');
-Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1,community-comment-read:')->withTrashed()->name('posts.comments.replies');
+Route::get('/posts/{post}/comments/{comment}/replies', [PostInteractionController::class, 'replies'])->middleware('throttle:60,1,community-comment-read:')->withTrashed()->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.comments.replies');
 Route::get('/posts/{post}/comments/{comment}/media/{filename}', [PostInteractionController::class, 'commentMedia'])
-    ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->name('posts.comments.media');
-Route::get('/daily-challenge', [ScenarioController::class, 'index'])->name('scenarios.index');
-Route::get('/scenarios/{scenario:slug}', [ScenarioController::class, 'show'])->name('scenarios.show');
+    ->where('filename', '[a-zA-Z0-9._-]+')->middleware('throttle:120,1,community-comment-media:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.comments.media');
+Route::get('/daily-challenge', [ScenarioController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.index');
+Route::get('/scenarios/{scenario:slug}', [ScenarioController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.show');
 Route::get('/scenarios/{scenario}/cover/{filename}', [ScenarioController::class, 'cover'])
     ->whereNumber('scenario')->where('filename', '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\\.webp')->name('scenarios.cover');
 // Member email login is independent of the administrator Fortify endpoint.
@@ -251,7 +253,7 @@ Route::get('/about', [\App\Http\Controllers\PublicSite\ContentPagesController::c
 Route::get('/terms', [\App\Http\Controllers\PublicSite\LegalPageController::class, 'terms'])->name('terms');
 Route::get('/privacy', [\App\Http\Controllers\PublicSite\LegalPageController::class, 'privacy'])->name('privacy');
 // Static public support destinations for the PMP footer; no APIs or database queries.
-Route::get('/help-center', [\App\Http\Controllers\Account\SupportController::class, 'entry'])->name('help-center');
+Route::get('/help-center', [\App\Http\Controllers\Account\SupportController::class, 'entry'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('help-center');
 Route::get('/contact', [ContactController::class, 'index'])->name('contact');
 Route::post('/contact', [ContactController::class, 'submit'])->middleware('throttle:5,10')->name('contact.submit');
 Route::get('/contact/confirm/{token}', [ContactController::class, 'confirm'])
@@ -261,16 +263,16 @@ Route::get('/refund-policy', [\App\Http\Controllers\PublicSite\ContentPagesContr
 Route::get('/ai-resume-assistant', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'resumeAssistant'])->name('ai-resume-assistant');
 
 // Published event catalog and server-side registration/discussion.
-Route::get('/events', [EventPreviewController::class, 'index'])->name('events.index');
+Route::get('/events', [EventPreviewController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':event_browse')->name('events.index');
 Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(function (): void {
     Route::get('/events/create', [EventPreviewController::class, 'create'])->name('events.create');
     Route::post('/events', [EventPreviewController::class, 'store'])->middleware('throttle:5,1')->name('events.store');
     Route::get('/events/host/{event}/registrants', [EventPreviewController::class, 'registrants'])->whereNumber('event')->name('events.registrants');
     Route::get('/events/host/{event}/registrants/download', [EventPreviewController::class, 'downloadRegistrants'])->whereNumber('event')->middleware('throttle:10,1')->name('events.registrants.download');
 });
-Route::get('/events/{slug}', [EventPreviewController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('events.show');
-Route::post('/events/{slug}/register', [EventPreviewController::class, 'register'])->where('slug', '[a-z0-9-]+')->middleware('throttle:5,1')->name('events.register');
-Route::post('/events/{slug}/comments', [EventPreviewController::class, 'comment'])->where('slug', '[a-z0-9-]+')->middleware('throttle:5,1')->name('events.comments.store');
+Route::get('/events/{slug}', [EventPreviewController::class, 'show'])->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':event_browse')->name('events.show');
+Route::post('/events/{slug}/register', [EventPreviewController::class, 'register'])->where('slug', '[a-z0-9-]+')->middleware('throttle:5,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':event_browse')->name('events.register');
+Route::post('/events/{slug}/comments', [EventPreviewController::class, 'comment'])->where('slug', '[a-z0-9-]+')->middleware('throttle:5,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':event_browse')->name('events.comments.store');
 
 // Career job listing and detail routes are temporarily disabled. Existing data and controller are retained.
 Route::get('/members', [MemberDirectoryController::class, 'index'])->name('members.index');
@@ -278,17 +280,17 @@ Route::get('/members/{member}', [MemberDirectoryController::class, 'show'])->whe
 
 // The approved catalog is the public exam simulator page, including the existing PMP URL.
 // Browsing needs no question-bank query or entitlement check.
-Route::inertia('/simulators', 'exam/Browse')->name('simulators.browse');
+Route::get('/simulators', [PmpPublicPageController::class, 'catalog'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('simulators.browse');
 Route::redirect('/exam-simulator', \App\Support\ApplicationPath::url('/exam-simulator/pmp'))->name('simulators.catalog');
-Route::inertia('/exam-simulator/pmp', 'exam/Browse')->name('exams.pmp.catalog');
+Route::get('/exam-simulator/pmp', [PmpPublicPageController::class, 'catalog'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.catalog');
 
 // Keep the administrator-configured PMP samples and legacy exam landing accessible
 // from the catalog's PMP detail actions. Signed-in members continue to be redirected
 // to their authorized exam flow from this dedicated details page.
-Route::get('/exam-simulator/pmp/details', PmpPublicPageController::class)->name('exams.pmp.public');
+Route::get('/exam-simulator/pmp/details', PmpPublicPageController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.public');
 // Public status pages only; actual simulator APIs remain member/entitlement protected.
 Route::inertia('/simulators/project', 'public/ComingSoon', ['title' => 'Project Simulator'])->name('simulators.project.public');
-Route::get('/simulators/scrum', [\App\Http\Controllers\Exam\ScrumSimulatorController::class, 'preview'])->name('simulators.scrum.public');
+Route::get('/simulators/scrum', [\App\Http\Controllers\Exam\ScrumSimulatorController::class, 'preview'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('simulators.scrum.public');
 // Preview cards have accurate destinations without creating additional data queries.
 Route::inertia('/simulators/business-analysis', 'public/ComingSoon', ['title' => 'Business Analysis Exam Simulator'])->name('simulators.business-analysis.public');
 Route::inertia('/simulators/capm', 'public/ComingSoon', ['title' => 'CAPM Exam Simulator'])->name('simulators.capm.public');
@@ -300,7 +302,7 @@ Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
     Route::post('/join/step/3', [OnboardingController::class, 'choosePlan'])->middleware('throttle:10,1')->block(15, 15)->name('join.plan.save');
     Route::get('/dashboard', DashboardController::class)->middleware(\App\Http\Middleware\FeedPerformanceTiming::class)->name('dashboard');
 
-    Route::get('/dashboard/features/{feature}', AccountFeatureController::class)->name('dashboard.features');
+    Route::get('/dashboard/features/{feature}', AccountFeatureController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':account_feature')->name('dashboard.features');
 });
 
 // Administrator notifications use the same user-scoped controller, but an independent admin route.
@@ -321,123 +323,124 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60
     });
 
 Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(function () {
-    Route::get('/interview-preparation', [InterviewController::class, 'index'])->name('interview.index');
+    Route::get('/interview-preparation', [InterviewController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview')->name('interview.index');
     Route::post('/interview-preparation/preview', [InterviewController::class, 'preview'])->middleware('throttle:10,1')->block(15, 10)->name('interview.preview');
     Route::post('/interview-preparation/jd-text', [InterviewController::class, 'jdText'])->middleware('throttle:10,1')->name('interview.jd-text');
     Route::post('/interview-preparation/start', [InterviewController::class, 'start'])->middleware('throttle:10,1')->block(15, 10)->name('interview.start');
     Route::get('/interview-preparation/sessions/{session}', [InterviewController::class, 'practice'])->whereNumber('session')->name('interview.practice');
-    Route::post('/interview-preparation/sessions/{session}/answer', [InterviewController::class, 'submit'])->middleware('throttle:15,1')->whereNumber('session')->name('interview.answer');
+    Route::post('/interview-preparation/sessions/{session}/answer', [InterviewController::class, 'submit'])->middleware('throttle:15,1')->whereNumber('session')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_feedback')->name('interview.answer');
     Route::get('/interview-preparation/sessions/{session}/answers/{position}', [InterviewController::class, 'answerStatus'])->middleware('throttle:60,1')->whereNumber('session')->whereNumber('position')->name('interview.answer.status');
-    Route::delete('/interview-preparation/sessions/{session}/answers/{position}', [InterviewController::class, 'retry'])->middleware('throttle:15,1')->whereNumber('session')->whereNumber('position')->name('interview.answer.retry');
+    Route::delete('/interview-preparation/sessions/{session}/answers/{position}', [InterviewController::class, 'retry'])->middleware('throttle:15,1')->whereNumber('session')->whereNumber('position')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_feedback')->name('interview.answer.retry');
     Route::post('/interview-preparation/sessions/{session}/finish', [InterviewController::class, 'finish'])->middleware('throttle:10,1')->whereNumber('session')->name('interview.finish');
-    Route::get('/interview-preparation/results', [InterviewController::class, 'results'])->name('interview.results');
-    Route::get('/interview-preparation/results/{session}', [InterviewController::class, 'results'])->whereNumber('session')->name('interview.results.show');
+    Route::get('/interview-preparation/results', [InterviewController::class, 'results'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_results')->name('interview.results');
+    Route::get('/interview-preparation/results/{session}', [InterviewController::class, 'results'])->whereNumber('session')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_results')->name('interview.results.show');
 
-    Route::get('/exams/scrum', \App\Http\Controllers\Exam\ScrumSimulatorController::class)->name('exams.scrum.index');
-    Route::get('/exams/pmp/enter', [PmpExamController::class, 'entry'])->name('exams.pmp.entry');
-    Route::get('/exams/pmp', [PmpExamController::class, 'index'])->name('exams.pmp.index');
+    Route::get('/exams/scrum', \App\Http\Controllers\Exam\ScrumSimulatorController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_workspace')->name('exams.scrum.index');
+    Route::get('/exams/pmp/enter', [PmpExamController::class, 'entry'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.entry');
+    Route::get('/exams/pmp/sample', PmpPublicPageController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_sample')->name('exams.pmp.sample');
+    Route::get('/exams/pmp', [PmpExamController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_workspace')->name('exams.pmp.index');
     Route::get('/exams/pmp/ai-usage', \App\Http\Controllers\Exam\PmpAiUsageController::class)
-        ->middleware('throttle:30,1')->name('exams.pmp.ai-usage');
-    Route::get('/exams/pmp/history', [PmpExamController::class, 'history'])->middleware('throttle:30,1')->name('exams.pmp.history');
-    Route::put('/exams/pmp/target-date', [PmpExamController::class, 'updateTargetDate'])->middleware('throttle:20,1')->name('exams.pmp.target-date');
-    Route::get('/exams/pmp/start-options', [PmpExamController::class, 'startOptions'])->middleware('throttle:30,1')->name('exams.pmp.start-options');
-    Route::post('/exams/pmp/start', [PmpExamController::class, 'start'])->middleware('throttle:pmp-exam-start')->name('exams.pmp.start');
+        ->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':wallet')->name('exams.pmp.ai-usage');
+    Route::get('/exams/pmp/history', [PmpExamController::class, 'history'])->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_analytics')->name('exams.pmp.history');
+    Route::put('/exams/pmp/target-date', [PmpExamController::class, 'updateTargetDate'])->middleware('throttle:20,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.target-date');
+    Route::get('/exams/pmp/start-options', [PmpExamController::class, 'startOptions'])->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.start-options');
+    Route::post('/exams/pmp/start', [PmpExamController::class, 'start'])->middleware('throttle:pmp-exam-start')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.start');
     Route::get('/exams/pmp/attempts/{attempt}', [PmpExamController::class, 'take'])->whereNumber('attempt')->name('exams.pmp.take');
     Route::get('/exams/pmp/attempts/{attempt}/question-batch', [PmpExamController::class, 'questionBatch'])->middleware('throttle:pmp-exam-question-batch')->whereNumber('attempt')->name('exams.pmp.question-batch');
     Route::put('/exams/pmp/attempts/{attempt}/answer', [PmpExamController::class, 'answer'])->middleware('throttle:120,1')->whereNumber('attempt')->name('exams.pmp.answer');
     Route::post('/exams/pmp/attempts/{attempt}/submit', [PmpExamController::class, 'submit'])->middleware('throttle:pmp-exam-submit')->whereNumber('attempt')->name('exams.pmp.submit');
     Route::get('/exams/pmp/attempts/{attempt}/result', [PmpExamController::class, 'result'])->whereNumber('attempt')->name('exams.pmp.result');
-    Route::get('/exams/pmp/attempts/{attempt}/review', [PmpExamController::class, 'review'])->whereNumber('attempt')->name('exams.pmp.review');
+    Route::get('/exams/pmp/attempts/{attempt}/review', [PmpExamController::class, 'review'])->whereNumber('attempt')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_review')->name('exams.pmp.review');
     Route::get('/exams/pmp/attempts/{attempt}/questions/{question}/ai-chat',
         [\App\Http\Controllers\Exam\PmpQuestionChatController::class, 'show'])
-        ->middleware('throttle:30,1')->whereNumber('attempt')->whereNumber('question')->name('exams.pmp.ai-chat');
+        ->middleware('throttle:30,1')->whereNumber('attempt')->whereNumber('question')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_ai')->name('exams.pmp.ai-chat');
     Route::post('/exams/pmp/attempts/{attempt}/questions/{question}/ai-help', [PmpExamController::class, 'aiHelp'])
-        ->middleware('throttle:5,1')->whereNumber('attempt')->whereNumber('question')->name('exams.pmp.ai-help');
+        ->middleware('throttle:5,1')->whereNumber('attempt')->whereNumber('question')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_ai')->name('exams.pmp.ai-help');
     // Member workspace aliases reuse the public page queries and React components.
     // The public routes remain available to visitors and members.
-    Route::get('/dashboard/learning', [LearningController::class, 'index'])->name('dashboard.learning.index');
-    Route::get('/dashboard/learning/courses/{course}', [DemoCourseController::class, 'show'])->name('dashboard.learning.courses.show');
-    Route::get('/dashboard/learning/my-learning', [\App\Http\Controllers\Learning\CourseLearningController::class, 'index'])->name('dashboard.learning.my-learning');
-    Route::get('/dashboard/learning/certificates', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificates'])->name('dashboard.learning.certificates');
+    Route::get('/dashboard/learning', [LearningController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':learning_catalog')->name('dashboard.learning.index');
+    Route::get('/dashboard/learning/courses/{course}', [DemoCourseController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('dashboard.learning.courses.show');
+    Route::get('/dashboard/learning/my-learning', [\App\Http\Controllers\Learning\CourseLearningController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':learning_progress')->name('dashboard.learning.my-learning');
+    Route::get('/dashboard/learning/certificates', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificates'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':certificate')->name('dashboard.learning.certificates');
     Route::get('/dashboard/learning/courses/{course}/lessons/{lesson}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'show'])->whereNumber('lesson')->name('dashboard.learning.courses.lesson');
-    Route::get('/learning/certificates/{reference}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificate'])->whereUuid('reference')->name('learning.certificate.show');
-    Route::get('/dashboard/learning/certificates/{reference}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificate'])->whereUuid('reference')->name('dashboard.learning.certificate.show');
+    Route::get('/learning/certificates/{reference}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificate'])->whereUuid('reference')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':certificate')->name('learning.certificate.show');
+    Route::get('/dashboard/learning/certificates/{reference}', [\App\Http\Controllers\Learning\CourseLearningController::class, 'certificate'])->whereUuid('reference')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':certificate')->name('dashboard.learning.certificate.show');
     Route::get('/learning/courses/{course}/lessons/{lesson}/image', [\App\Http\Controllers\Learning\CourseLearningController::class, 'image'])->whereNumber('lesson')->name('learning.courses.lesson.image');
-    Route::post('/learning/courses/{course}/lessons/{lesson}/complete', [\App\Http\Controllers\Learning\CourseLearningController::class, 'complete'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.complete');
-    Route::post('/learning/courses/{course}/lessons/{lesson}/notes', [\App\Http\Controllers\Learning\CourseLearningController::class, 'notes'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.notes');
+    Route::post('/learning/courses/{course}/lessons/{lesson}/complete', [\App\Http\Controllers\Learning\CourseLearningController::class, 'complete'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':learning_progress')->name('learning.courses.lesson.complete');
+    Route::post('/learning/courses/{course}/lessons/{lesson}/notes', [\App\Http\Controllers\Learning\CourseLearningController::class, 'notes'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':learning_progress')->name('learning.courses.lesson.notes');
     Route::post('/learning/courses/{course}/lessons/{lesson}/check', [\App\Http\Controllers\Learning\CourseLearningController::class, 'check'])->whereNumber('lesson')->middleware('throttle:course-lesson-write')->name('learning.courses.lesson.check');
     Route::post('/learning/courses/{course}/lessons/{lesson}/interact', [\App\Http\Controllers\Learning\CourseLearningController::class, 'interact'])->whereNumber('lesson')->middleware('throttle:course-lesson-interaction')->name('learning.courses.lesson.interact');
-    Route::post('/dashboard/learning/courses/{course}/enroll', [DemoCourseController::class, 'enroll'])->middleware('throttle:20,1')->name('dashboard.learning.courses.enroll');
-    Route::get('/dashboard/daily-challenge', [ScenarioController::class, 'index'])->name('dashboard.scenarios.index');
-    Route::get('/dashboard/daily-challenge/{scenario:slug}', [ScenarioController::class, 'show'])->name('dashboard.scenarios.show');
-    Route::get('/activity-log', [\App\Http\Controllers\Account\ActivityLogController::class, 'index'])->name('activity-log.index');
+    Route::post('/dashboard/learning/courses/{course}/enroll', [DemoCourseController::class, 'enroll'])->middleware('throttle:20,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('dashboard.learning.courses.enroll');
+    Route::get('/dashboard/daily-challenge', [ScenarioController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('dashboard.scenarios.index');
+    Route::get('/dashboard/daily-challenge/{scenario:slug}', [ScenarioController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('dashboard.scenarios.show');
+    Route::get('/activity-log', [\App\Http\Controllers\Account\ActivityLogController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':activity')->name('activity-log.index');
     Route::get('/activity-log/entries', [\App\Http\Controllers\Account\ActivityLogController::class, 'entries'])->middleware('throttle:30,1,member-activity-entries:')->name('activity-log.entries');
     Route::delete('/activity-log/history', [\App\Http\Controllers\Account\ActivityLogController::class, 'clear'])->middleware('throttle:5,1,member-activity-clear:')->name('activity-log.clear');
-    Route::get('/saved-posts', SavedPostsController::class)->name('saved-posts.index');
-    Route::get('/saved-courses', [DemoCourseController::class, 'saved'])->name('saved-courses.index');
-    Route::get('/members/mention-suggestions', [MemberDirectoryController::class, 'mentionSuggestions'])->middleware('throttle:120,1')->name('members.mention-suggestions');
-    Route::post('/members/{member}/follow', [MemberDirectoryController::class, 'follow'])->middleware('throttle:30,1')->whereNumber('member')->name('members.follow');
+    Route::get('/saved-posts', SavedPostsController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('saved-posts.index');
+    Route::get('/saved-courses', [DemoCourseController::class, 'saved'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('saved-courses.index');
+    Route::get('/members/mention-suggestions', [MemberDirectoryController::class, 'mentionSuggestions'])->middleware('throttle:120,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('members.mention-suggestions');
+    Route::post('/members/{member}/follow', [MemberDirectoryController::class, 'follow'])->middleware('throttle:30,1')->whereNumber('member')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('members.follow');
     Route::delete('/members/{member}/follow', [MemberDirectoryController::class, 'unfollow'])->whereNumber('member')->name('members.unfollow');
     Route::get('/membership', [TemporaryMembershipController::class, 'index'])->name('membership.index');
-    Route::get('/dashboard/resume-assistant', \App\Http\Controllers\Account\ResumeAssistantController::class)->name('member.resume-assistant');
-    Route::post('/dashboard/resume-assistant/export', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'export'])->middleware('throttle:resume-assistant-export')->name('member.resume-assistant.export');
-    Route::post('/dashboard/resume-assistant/extract', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extract'])->middleware('throttle:resume-assistant-extract')->name('member.resume-assistant.extract');
-    Route::get('/dashboard/resume-assistant/extract/{id}', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extractionStatus'])->whereUuid('id')->middleware('throttle:60,1,resume-import-status:')->name('member.resume-assistant.extract.status');
-    Route::post('/dashboard/resume-assistant', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'save'])->middleware(['throttle:15,1', \App\Http\Middleware\SyncProfileCompletionReward::class])->name('member.resume-assistant.save');
-    Route::get('/help-center/guides', [\App\Http\Controllers\Account\SupportController::class, 'guides'])->name('support.guides');
-    Route::get('/help-center/contact', [\App\Http\Controllers\Account\SupportController::class, 'create'])->name('support.create');
-    Route::post('/help-center/requests', [\App\Http\Controllers\Account\SupportController::class, 'store'])->middleware('throttle:support-submit')->name('support.store');
-    Route::get('/help-center/requests', [\App\Http\Controllers\Account\SupportController::class, 'index'])->name('support.index');
-    Route::get('/help-center/requests/{ticket}', [\App\Http\Controllers\Account\SupportController::class, 'show'])->whereNumber('ticket')->name('support.show');
-    Route::get('/help-center/requests/{ticket}/screenshot', [\App\Http\Controllers\Account\SupportController::class, 'screenshot'])->whereNumber('ticket')->name('support.screenshot');
+    Route::get('/dashboard/resume-assistant', \App\Http\Controllers\Account\ResumeAssistantController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant');
+    Route::post('/dashboard/resume-assistant/export', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'export'])->middleware('throttle:resume-assistant-export')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.export');
+    Route::post('/dashboard/resume-assistant/extract', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extract'])->middleware('throttle:resume-assistant-extract')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.extract');
+    Route::get('/dashboard/resume-assistant/extract/{id}', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extractionStatus'])->whereUuid('id')->middleware('throttle:60,1,resume-import-status:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.extract.status');
+    Route::post('/dashboard/resume-assistant', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'save'])->middleware(['throttle:15,1', \App\Http\Middleware\SyncProfileCompletionReward::class])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.save');
+    Route::get('/help-center/guides', [\App\Http\Controllers\Account\SupportController::class, 'guides'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.guides');
+    Route::get('/help-center/contact', [\App\Http\Controllers\Account\SupportController::class, 'create'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.create');
+    Route::post('/help-center/requests', [\App\Http\Controllers\Account\SupportController::class, 'store'])->middleware('throttle:support-submit')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.store');
+    Route::get('/help-center/requests', [\App\Http\Controllers\Account\SupportController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.index');
+    Route::get('/help-center/requests/{ticket}', [\App\Http\Controllers\Account\SupportController::class, 'show'])->whereNumber('ticket')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.show');
+    Route::get('/help-center/requests/{ticket}/screenshot', [\App\Http\Controllers\Account\SupportController::class, 'screenshot'])->whereNumber('ticket')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':help')->name('support.screenshot');
 
     Route::post('/membership/temporary', [TemporaryMembershipController::class, 'update'])->middleware('throttle:membership-switch')->name('membership.temporary');
-    Route::post('/learning/courses/{course}/enroll', [DemoCourseController::class, 'enroll'])->middleware('throttle:20,1')->name('learning.courses.enroll');
-    Route::post('/learning/courses/{course}/save', [DemoCourseController::class, 'save'])->middleware('throttle:30,1')->name('learning.courses.save');
+    Route::post('/learning/courses/{course}/enroll', [DemoCourseController::class, 'enroll'])->middleware('throttle:20,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.courses.enroll');
+    Route::post('/learning/courses/{course}/save', [DemoCourseController::class, 'save'])->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.courses.save');
     Route::delete('/learning/courses/{course}/save', [DemoCourseController::class, 'unsave'])->name('learning.courses.unsave');
-    Route::put('/learning/courses/{course}/recommendation', [DemoCourseController::class, 'recommend'])->middleware('throttle:30,1,course-recommendation:')->name('learning.courses.recommendation');
+    Route::put('/learning/courses/{course}/recommendation', [DemoCourseController::class, 'recommend'])->middleware('throttle:30,1,course-recommendation:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.courses.recommendation');
     Route::post('/learning/courses/{course}/practice/start', [CoursePracticeController::class, 'start'])->middleware('throttle:10,1')->name('learning.courses.practice.start');
     Route::get('/learning/courses/{course}/practice/{attempt}', [CoursePracticeController::class, 'take'])->whereNumber('attempt')->name('learning.courses.practice.take');
     Route::put('/learning/courses/{course}/practice/{attempt}/answer', [CoursePracticeController::class, 'answer'])->middleware('throttle:120,1')->whereNumber('attempt')->name('learning.courses.practice.answer');
     Route::post('/learning/courses/{course}/practice/{attempt}/submit', [CoursePracticeController::class, 'submit'])->middleware('throttle:15,1')->whereNumber('attempt')->name('learning.courses.practice.submit');
     Route::get('/learning/courses/{course}/practice/{attempt}/result', [CoursePracticeController::class, 'result'])->whereNumber('attempt')->name('learning.courses.practice.result');
-    Route::post('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'store'])->middleware('throttle:20,1,course-review:')->name('learning.courses.reviews.store');
-    Route::delete('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'destroy'])->middleware('throttle:20,1,course-review:')->name('learning.courses.reviews.destroy');
+    Route::post('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'store'])->middleware('throttle:20,1,course-review:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_qa')->name('learning.courses.reviews.store');
+    Route::delete('/learning/courses/{course}/reviews', [\App\Http\Controllers\Learning\CourseReviewController::class, 'destroy'])->middleware('throttle:20,1,course-review:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_qa')->name('learning.courses.reviews.destroy');
     Route::get('/learning/courses/{course}/resources/{resource}', [CourseResourceController::class, 'open'])->middleware('throttle:40,1')->whereNumber('resource')->name('learning.courses.resources.open');
-    Route::get('/learning/skills-check', [LearningController::class, 'skillsCheck'])->name('learning.skills-check');
-    Route::get('/learning/starting-point-result', [LearningController::class, 'startingPointResult'])->name('learning.starting-point-result');
-    Route::get('/learning/{path}', [LearningController::class, 'show'])->name('learning.path');
-    Route::get('/learning/{path}/modules/{module}/activities/{activity}', [LearningController::class, 'activity'])->name('learning.activity');
-    Route::post('/learning/{path}/save', [LearningController::class, 'save'])->middleware('throttle:30,1')->name('learning.save');
+    Route::get('/learning/skills-check', [LearningController::class, 'skillsCheck'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.skills-check');
+    Route::get('/learning/starting-point-result', [LearningController::class, 'startingPointResult'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.starting-point-result');
+    Route::get('/learning/{path}', [LearningController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.path');
+    Route::get('/learning/{path}/modules/{module}/activities/{activity}', [LearningController::class, 'activity'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.activity');
+    Route::post('/learning/{path}/save', [LearningController::class, 'save'])->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.save');
     Route::delete('/learning/{path}/save', [LearningController::class, 'unsave'])->name('learning.unsave');
-    Route::post('/learning/{path}/modules/{module}/activities/{activity}/check', [LearningController::class, 'check'])->middleware('throttle:30,1')->name('learning.check');
-    Route::post('/learning/{path}/modules/{module}/activities/{activity}/complete', [LearningController::class, 'complete'])->middleware('throttle:30,1')->name('learning.complete');
+    Route::post('/learning/{path}/modules/{module}/activities/{activity}/check', [LearningController::class, 'check'])->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.check');
+    Route::post('/learning/{path}/modules/{module}/activities/{activity}/complete', [LearningController::class, 'complete'])->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':course_browse')->name('learning.complete');
 
-    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1,community-post-submit:')->name('posts.store');
-    Route::patch('/posts/{post}', [PostManagementController::class, 'update'])->middleware('throttle:20,1,community-post-edit:')->name('posts.update');
+    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:10,1,community-post-submit:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.store');
+    Route::patch('/posts/{post}', [PostManagementController::class, 'update'])->middleware('throttle:20,1,community-post-edit:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.update');
     Route::delete('/posts/{post}', [PostManagementController::class, 'destroy'])->middleware('throttle:20,1,community-post-delete:')->name('posts.destroy');
     Route::post('/posts/{post}/mute', [PostManagementController::class, 'mute'])->middleware('throttle:30,1,community-post-mute:')->name('posts.mute');
     Route::post('/posts/{post}/hide', [PostManagementController::class, 'hide'])->middleware('throttle:30,1,community-post-hide:')->name('posts.hide');
     Route::delete('/posts/{post}/hide', [PostManagementController::class, 'unhide'])->middleware('throttle:30,1,community-post-hide:')->name('posts.unhide');
     Route::post('/posts/{post}/report', [PostManagementController::class, 'report'])->middleware('throttle:10,1,community-report:')->name('posts.report');
-    Route::post('/posts/{post}/poll-votes', [PostPollController::class, 'vote'])->middleware('throttle:30,1,community-poll-vote:')->name('posts.poll-vote');
-    Route::post('/posts/{post}/comments', [PostInteractionController::class, 'comment'])->middleware('throttle:20,1,community-comment-write:')->name('posts.comments');
+    Route::post('/posts/{post}/poll-votes', [PostPollController::class, 'vote'])->middleware('throttle:30,1,community-poll-vote:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.poll-vote');
+    Route::post('/posts/{post}/comments', [PostInteractionController::class, 'comment'])->middleware('throttle:20,1,community-comment-write:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.comments');
     Route::post('/posts/{post}/comments/{comment}/report', [PostInteractionController::class, 'reportComment'])->middleware('throttle:10,1,community-report:')->name('comments.report');
     Route::delete('/posts/{post}/comments/{comment}', [PostInteractionController::class, 'destroyComment'])->middleware('throttle:20,1,community-comment-delete:')->name('comments.destroy');
-    Route::post('/posts/{post}/comments/{comment}/like', [PostInteractionController::class, 'toggleCommentLike'])->middleware('throttle:60,1,community-comment-reaction:')->name('comments.like');
-    Route::post('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'reactToComment'])->middleware('throttle:60,1,community-comment-reaction:')->name('comments.reactions');
+    Route::post('/posts/{post}/comments/{comment}/like', [PostInteractionController::class, 'toggleCommentLike'])->middleware('throttle:60,1,community-comment-reaction:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('comments.like');
+    Route::post('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'reactToComment'])->middleware('throttle:60,1,community-comment-reaction:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('comments.reactions');
     Route::delete('/posts/{post}/comments/{comment}/reactions', [PostInteractionController::class, 'unreactToComment'])->middleware('throttle:60,1,community-comment-reaction:')->name('comments.reactions.remove');
-    Route::post('/posts/{post}/reactions', [PostInteractionController::class, 'react'])->middleware('throttle:60,1,community-post-reaction:')->name('posts.reactions');
+    Route::post('/posts/{post}/reactions', [PostInteractionController::class, 'react'])->middleware('throttle:60,1,community-post-reaction:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.reactions');
     Route::delete('/posts/{post}/reactions', [PostInteractionController::class, 'unreact'])->middleware('throttle:60,1,community-post-reaction:')->name('posts.reactions.remove');
-    Route::post('/posts/{post}/save', [PostInteractionController::class, 'save'])->name('posts.save');
+    Route::post('/posts/{post}/save', [PostInteractionController::class, 'save'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.save');
     Route::delete('/posts/{post}/save', [PostInteractionController::class, 'unsave'])->name('posts.unsave');
     Route::delete('/scenarios/{scenario}/responses/{response}', [ScenarioController::class, 'destroyResponse'])->middleware('throttle:20,1,challenge-answer-delete:')->name('scenarios.responses.destroy');
-    Route::post('/scenarios/{scenario}/responses', [ScenarioController::class, 'respond'])->middleware('throttle:10,1')->name('scenarios.responses');
-    Route::post('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'bookmark'])->name('scenarios.bookmark');
+    Route::post('/scenarios/{scenario}/responses', [ScenarioController::class, 'respond'])->middleware('throttle:10,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.responses');
+    Route::post('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'bookmark'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.bookmark');
     Route::delete('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'unbookmark'])->name('scenarios.bookmark.remove');
-    Route::post('/scenarios/{scenario}/reactions', [ScenarioReactionController::class, 'reactToScenario'])->middleware('throttle:60,1')->name('scenarios.reactions');
+    Route::post('/scenarios/{scenario}/reactions', [ScenarioReactionController::class, 'reactToScenario'])->middleware('throttle:60,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.reactions');
     Route::delete('/scenarios/{scenario}/reactions', [ScenarioReactionController::class, 'unreactToScenario'])->middleware('throttle:60,1')->name('scenarios.reactions.remove');
-    Route::post('/scenarios/{scenario}/responses/{response}/reactions', [ScenarioReactionController::class, 'reactToResponse'])->middleware('throttle:60,1')->name('scenarios.responses.reactions');
+    Route::post('/scenarios/{scenario}/responses/{response}/reactions', [ScenarioReactionController::class, 'reactToResponse'])->middleware('throttle:60,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.responses.reactions');
     Route::delete('/scenarios/{scenario}/responses/{response}/reactions', [ScenarioReactionController::class, 'unreactToResponse'])->middleware('throttle:60,1')->name('scenarios.responses.reactions.remove');
 });
 
@@ -448,10 +451,10 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60
     ->prefix('ai')->name('ai.')->group(function (): void {
         Route::get('/features', [\App\Http\Controllers\AI\AiRequestController::class, 'features'])->name('features');
         Route::get('/lesson-session', \App\Http\Controllers\AI\LessonAiSessionController::class)->withoutMiddleware('throttle:60,1')->middleware('throttle:member-ai-session')->name('lesson-session');
-        Route::get('/wallet', [\App\Http\Controllers\AI\AiWalletController::class, 'show'])->name('wallet');
-        Route::get('/wallet/ledger', [\App\Http\Controllers\AI\AiWalletController::class, 'ledger'])->name('ledger');
-        Route::get('/limits', [\App\Http\Controllers\AI\AiWalletController::class, 'limits'])->name('limits');
-        Route::get('/usage', [\App\Http\Controllers\AI\AiRequestController::class, 'history'])->name('usage');
+        Route::get('/wallet', [\App\Http\Controllers\AI\AiWalletController::class, 'show'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':wallet')->name('wallet');
+        Route::get('/wallet/ledger', [\App\Http\Controllers\AI\AiWalletController::class, 'ledger'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':wallet')->name('ledger');
+        Route::get('/limits', [\App\Http\Controllers\AI\AiWalletController::class, 'limits'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':wallet')->name('limits');
+        Route::get('/usage', [\App\Http\Controllers\AI\AiRequestController::class, 'history'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':wallet')->name('usage');
         Route::post('/requests', [\App\Http\Controllers\AI\AiRequestController::class, 'store'])
             ->withoutMiddleware('throttle:60,1')->middleware('throttle:member-ai-submit')->name('requests.store');
         Route::get('/requests/{uuid}', [\App\Http\Controllers\AI\AiRequestController::class, 'show'])
@@ -528,6 +531,10 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::post('/chat-limits/overrides', [$limits, 'override'])->name('chat-limits.overrides');
         Route::post('/chat-limits/overrides/{override}/revoke', [$limits, 'revokeOverride'])
             ->whereNumber('override')->name('chat-limits.overrides.revoke');
+        Route::put('/plan-configuration', [$limits, 'savePlanConfiguration'])->name('plan-configuration');
+        Route::put('/usage-management/members/{user}/concurrency', [$limits, 'saveMemberConcurrency'])->whereNumber('user')->name('usage-management.member-concurrency');
+        Route::put('/concurrency/plans', [$limits, 'saveConcurrency'])->name('concurrency.plans');
+        Route::put('/allowances/plans', [$limits, 'savePlanAllowances'])->name('allowances.plans');
         Route::post('/allowances', [$limits, 'publishAllowance'])->name('allowances');
         $trends = \App\Http\Controllers\Admin\AI\CareerTrendSettingsController::class;
         Route::get('/career-trends', [$trends, 'index'])->name('career-trends.index');
@@ -606,5 +613,6 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])
             ->middleware('throttle:60,1')->whereUuid('uuid')->name('orders.show');
         Route::get('/ai-packages', [$controller, 'packages'])->middleware('throttle:30,1')->name('ai.packages');
         Route::post('/ai-checkout', [$controller, 'checkout'])->middleware('throttle:6,1')->name('ai.checkout');
+        Route::post('/ai-refill', [$controller, 'refill'])->middleware('throttle:6,1')->name('ai.refill');
         Route::get('/ai-orders/{uuid}', [$controller, 'order'])->middleware('throttle:60,1')->whereUuid('uuid')->name('ai.orders');
     });

@@ -26,11 +26,7 @@ final class AiComplimentaryGrantService
         $local = now('Asia/Dhaka');
         $month = $local->format('Y-m');
         $cycleEnd = $local->copy()->startOfMonth()->addMonthNoOverflow()->utc();
-        $allowances = DB::table('ai_plan_allowances')
-            ->whereIn('plan_code', ['plus', 'pro'])
-            ->where('active_from_utc', '<=', now())
-            ->orderByDesc('active_from_utc')->orderByDesc('version')
-            ->get()->unique('plan_code')->keyBy('plan_code')
+        $allowances = AiAllowancePolicy::currentPaid()
             ->filter(fn ($allowance) => (int) $allowance->monthly_credits > 0 && AiAllowancePolicy::complimentary($allowance));
         if ($allowances->isEmpty()) {
             return 0;

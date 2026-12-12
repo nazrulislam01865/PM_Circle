@@ -22,7 +22,7 @@ test('pending response polling remains owner-scoped, bounded and partial', () =>
     assert.match(scenario, /return \(\) => window\.clearInterval\(timer\)/);
 });
 test('challenge filter uses one grid cell and both actions share the second cell', () => {
-    assert.match(admin, /pm-dc-list-toolbar[^\n]*<AdminChoice id="status-filter"[^\n]*<div className="pm-dc-list-actions">\{challengeList==='drafts'&&<Button[^\n]*?Generate test drafts<\/Button>\}<Button[^\n]*?Refresh<\/Button><\/div><\/div>/);
+    assert.match(admin, /pm-dc-list-toolbar[^\n]*<AdminChoice id="status-filter"[^\n]*<div className="pm-dc-list-actions">\{challengeList==='drafts'&&<Button[^\n]*?Generate test drafts\x27\}<\/Button>\}<Button[^\n]*?Refresh<\/Button><\/div><\/div>/);
     assert.match(adminCss, /\.pm-dc-list-actions \{grid-column:2;display:flex;align-items:center;justify-content:flex-end/);
     assert.match(adminCss, /\.pm-dc-list-actions \{grid-column:1;flex-wrap:wrap\}/);
 });

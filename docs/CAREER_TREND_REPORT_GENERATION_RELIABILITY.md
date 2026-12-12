@@ -1,0 +1,16 @@
+# Career Trends report generation reliability
+
+Base: PMwaypoint_Career_Trends_Release_Fix_Full.zip. Draft #42 shows 2/2 sources collected and 645/8192 research tokens; those are not report-generation token counts. The previous generic INCOMPLETE_AI_RESPONSE did not distinguish input screening, report generation or output screening. No original provider payload was available.
+
+Changes:
+- Separate report and screening output allowances, with configurable minimum and retry allowance. Existing configured higher report allowance is preserved. Existing model and API credential routing are unchanged. GPT-5/6 family report calls use low reasoning as in the existing research adapter; the existing Nano safety setting is preserved.
+- Concise report-writing guidance, saved template and factual citation rules preserved. No extra web search is made by generation retry. The existing budget admission and safety checks remain mandatory. The reserve includes the pinned safety allowance for both screening calls.
+- Record generation attempt counts from actual editorial requests; research attempts are separate. Definitive truncation and invalid structured output are now eligible for automatic correction; legacy generic incomplete responses can be manually retried immediately. A retry preserves the draft ID and collected source IDs. No automatic retry after unknown provider outcomes or rejected content. Existing maximum attempts and budget checks remain in force. Automatic retry becomes eligible after five minutes and is processed on the existing fifteen-minute scheduler cadence.
+- Record stage, safe provider termination reason and stage-specific output usage using existing ai_requests.generation_diagnostics. The draft and run history display this information. No raw response or secrets are stored in diagnostics.
+- Successful drafts still require editorial review, approval and release; cover requirements remain enforced.
+
+Configuration (optional; defaults in config/pm-ai.php): PM_AI_TREND_GENERATION_OUTPUT_TOKENS=4096, PM_AI_TREND_GENERATION_RETRY_OUTPUT_TOKENS=8192, PM_AI_TREND_GENERATION_SAFETY_TOKENS=1024 (doubles on retry within 4096 cap), PM_AI_TREND_GENERATION_TIMEOUT_SECONDS=40. Job timeout is 80 seconds, so the queue retry_after must be greater than 80 seconds (the existing defaults are 90). No new credential or migration.
+
+Apply patch from project root: back up code, unzip patch, php artisan optimize:clear, npm run build, php artisan queue:restart. Check editorial worker and scheduler. Open Failed tab, draft #42, Retry now. If its previous provider request is ambiguous or the existing manual attempt cap is reached, the server will reject a retry rather than duplicate a paid request.
+
+Validation: 12 changed PHP files passed syntax checks; TSX transpilation 1/1; 22 existing evidence checks and 16 new generation checks passed. Career Trend Node regression suite 22/23 (existing failure expects a parameterless scenarios() call in the unchanged Daily Challenge controller, which uses includeTests: true). New mocked Laravel integration test written but not executed: vendor/autoload.php absent. Frontend build blocked: vp unavailable. No live provider call, migration execution or deployment was performed.

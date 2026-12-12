@@ -1,0 +1,20 @@
+# AI spending and member controls
+
+Base: Archive 2(8).zip. This is a replacement-file patch, not a full repository. No database migrations or dependency changes.
+
+## Administration
+
+- AI Management > Usage & limits > Spending limits: two global caps (daily and optional monthly), actual recorded spend and remaining admission capacity; advanced feature, editorial and credential caps are collapsed. Removed the duplicate membership allowance card. Existing limits are unchanged. A zero global daily cap stops new budgeted requests; clearing the monthly override restores the server default (which may be configured). These are local admission safeguards, not a guaranteed provider invoice ceiling; existing reservations, direct provider usage and external applications can differ.
+- AI usage management > Plan credits & limits: only membership allowance and concurrency configuration plus membership/refill navigation. Removed the operation settings and provider-budget buttons from the membership section. No tariff or allowance values have been changed.
+- AI Management > Advanced > Credit pricing & safety: the existing configurable operation tariffs remain available as an inline editor. Some operations still use fixed charges and others generation usage rates, so removing the pricing records would break metering. Existing direct course/resume links resolve to this view. Zero-priced paid operations still need a positive configured tariff before execution. No conversion to raw provider-token charging is included.
+- Member usage & overrides: case-insensitive bounded name/email search includes administrator accounts; admin accounts are explicitly labeled. One result opens automatically. Invalid JSON, redirects, throttle responses and empty results are distinguished. Active membership validity, wallet, grants and request metadata are shown. Existing audited manual grants and reconciliation retained. The automatic plan allowance sync remains restricted to eligible verified active non-admin members; admin accounts can receive manual grants under existing rules.
+- A new PUT member-concurrency endpoint creates/replaces a shared cap, using the same user lock as admission. It requires an audited reason and optional future expiry and cannot exceed the current plan cap. Zero pauses new requests. Prior active central caps are marked revoked, not deleted; older legacy concurrency restrictions continue to apply until individually revoked. Existing reply-limit mutation endpoints still return 410. Revocations serialize against admission. No wallet balances or provider settings are modified by the override.
+- The active restriction list is bounded to 40 records; member-specific list is filtered on selection. Search results bounded to 12; refine search to narrow results. No new provider requests or automatic per-keystroke requests.
+
+## Verification
+
+PHP lint: 5 files passed. TypeScript parser: 6 files passed. Three new source regression checks passed. Seven selected existing source test files: 29/37 passed, with the same eight failing test names in the unmodified archive. Two changed expectations reflect intentional navigation/style refactoring. Added Laravel feature cases for admin lookup and shared override creation/replacement/revocation; they are not executed because vendor/autoload.php is absent. Full production build, type check, browser and database integration require installed dependencies and a separate test database. The deployment's actual database and logs were not available; the screenshot's search failure cannot be independently reproduced against its account data. No live operations performed.
+
+## Apply and verify
+
+Unzip over the current project after backing up local changes. Run `php artisan optimize:clear`, `npm run types:check`, `npm run build`, and `php artisan queue:restart`. Test with `php artisan test --filter='AiUsageDashboardTest|AiCentralConcurrencyTest|AiWorkspaceTest'` against the isolated test database. Verify search for both regular and admin accounts, manual grants, cap expiry/revocation, global budget save, and paid operation charges in staging before deployment.

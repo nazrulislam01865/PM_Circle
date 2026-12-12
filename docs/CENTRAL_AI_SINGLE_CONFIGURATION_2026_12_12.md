@@ -1,0 +1,16 @@
+# Central AI configuration consolidation
+
+Base: Archive 2(7).zip. Apply as a source-only patch; no migrations or dependency changes.
+
+- AI Management > Plan credits & limits now presents one membership configuration panel with credit amounts, shared concurrency, and automatic/complimentary allocation controls. A single save uses a transaction and independently verifies both revisions. Existing dedicated endpoints remain compatible. Existing scheduled policies are preserved and shown when pending; creating a new scheduled policy is no longer part of this simplified editor. The audited legacy scheduling endpoint remains available.
+- AI operation pricing and technical safeguards remain configurable in the Operation settings dialog. Current metered operations still rely on database tariffs (some fixed per request, others metered by generation tokens). A stored zero tariff on a paid operation is not silently changed or allowed to bypass billing. Existing provider and member safety controls are unchanged. This is not a migration to raw-token billing for every operation.
+- AI Management is the only editable UI for membership allowances. Module access displays read-only effective allowances from the same policy resolver, including zero for unconfigured Free credits. Saving feature permissions cannot change allowance policies, even when an old client submits a modified credit amount. Existing legacy published Free allowance is retained as a fallback until a central policy exists. New central saves initialize missing policy rows using submitted settings, not Excel defaults.
+- Existing balances, grants, purchases, subscription validity, member overrides, audit history and configured charges are preserved. Complimentary membership still requires its existing server-wide availability gate; purchase and provider safeguards remain enforced server-side. No production data was changed.
+
+## Verification
+- Seven modified PHP source/test files passed syntax lint; five TSX files passed TypeScript transpile syntax validation; two CSS stylesheets passed parser checks.
+- Targeted Node regression run with `--experimental-strip-types`: 36/38 passed. The two failures also reproduced against the unmodified archive: inline resume suggestion source assertion and resume workspace extraction-limit label assertion.
+- Added Laravel feature coverage for combined transaction rollback on a stale concurrency revision, allocation flag changes, stale retries and module-access allowance isolation. Laravel tests could not execute because `vendor/autoload.php` was absent. Node dependencies are absent, so full type checking, Vite build and application browser verification are pending.
+
+## Apply and test locally
+From the project root, unzip the patch, then run `php artisan optimize:clear`, `npm run types:check`, `npm run build`, and `php artisan test --filter='AiUsageDashboardTest|ModuleAccessTest|AiCentralConcurrencyTest'` on a separate test database. Restart queue workers with `php artisan queue:restart` after deploying. Verify both admin screens show identical values, automatic allocations are intentionally enabled or disabled, and each enabled chargeable operation has an approved positive rate. Do not assume zero-valued charges have been repaired by this UI change.

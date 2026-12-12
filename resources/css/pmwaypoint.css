@@ -2865,6 +2865,9 @@
     gap: 8px;
 }
 
+.pm-ai-rubric-list li > span { min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.pm-ai-rubric-evidence { display: block; margin-top: var(--s1); }
+
 .pm-ai-rubric-list li svg {
     color: var(--pm-tone-0b7858);
     flex-shrink: 0;

@@ -3,7 +3,8 @@ import { Link, router } from '@inertiajs/react';
 import { ArrowRight, Clock, MessageCircle, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
-import { ReactionGlyph, useHomeShare } from '@/components/home/HomeEngagement';
+import { ReactionGlyph } from '@/components/home/HomeEngagement';
+import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 
 export type LibraryScenario = {
     id: number;
@@ -36,7 +37,6 @@ export function ScenarioLibraryCard({ scenario, featured, canInteract, onJoin, h
     const open = scenario.status === 'published' && (!scenario.expires_at || new Date(scenario.expires_at).getTime() > Date.now());
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const share = useHomeShare({ href: `/scenarios/${encodeURIComponent(scenario.slug)}`, canInteract, onJoin });
     const like = () => {
         if (!canInteract) { onJoin('like this scenario'); return; }
         if (busy) return;
@@ -64,11 +64,11 @@ export function ScenarioLibraryCard({ scenario, featured, canInteract, onJoin, h
                 <div className="pm-challenge-metrics">
                     <button type="button" disabled={busy} className={scenario.viewer_liked ? 'is-selected' : ''} aria-pressed={!!scenario.viewer_liked} aria-label={scenario.viewer_liked ? 'Unlike scenario' : 'Like scenario'} onClick={like}><ReactionGlyph type="like" size={15}/><span>{scenario.likes_count} {scenario.likes_count === 1 ? 'like' : 'likes'}</span></button>
                     <Link href={applicationUrl(link)}><MessageCircle size={15} aria-hidden="true"/><span>{scenario.responses_count} {scenario.responses_count === 1 ? 'comment' : 'comments'}</span></Link>
-                    <button type="button" onClick={() => { void share.share(); }}><Share2 size={15} aria-hidden="true"/><span>{share.copied ? 'Copied' : 'Share'}</span></button>
+                    <SocialShareDialog href={`/scenarios/${encodeURIComponent(scenario.slug)}`} title={scenario.title} trigger={<button type="button"><Share2 size={15} aria-hidden="true"/><span>Share</span></button>}/>
                 </div>
                 <Link className="pm-challenge-read" href={applicationUrl(link)}>Read full scenario <ArrowRight size={15} aria-hidden="true"/></Link>
             </div>
-            {(error || share.error) && <p className="pm-error" role="alert">{error || share.error}</p>}
+            {error && <p className="pm-error" role="alert">{error}</p>}
         </div>
     </article>;
 }

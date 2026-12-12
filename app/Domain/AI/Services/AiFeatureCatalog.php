@@ -11,6 +11,8 @@ final class AiFeatureCatalog
 
     public const STARTING_POINT = 'course_starting_point';
 
+    public const DAILY_REVIEW_SCHEMA_VERSION = 3;
+
     public const FEATURES = [
         'pmp_explain' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
         'pmp_followup' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
@@ -99,7 +101,11 @@ final class AiFeatureCatalog
             self::LESSON_ASSISTANT => $version < 2 ? $object(['answer' => $str(), 'nextStep' => $str()]) : $object(['answer' => $str(), 'nextStep' => $str(), 'references' => ['type' => 'array', 'items' => ['type' => 'integer']], 'suggested_followups' => $strings()]),
             'scenario_review', 'scenario_comment_review', 'daily_challenge_review' => $object([
                 'criteria' => ['type' => 'array', 'items' => $object(['key' => $str(),
-                    'points' => ['type' => 'integer'], 'evidence' => $str()])],
+                    'points' => ['type' => 'integer'], 'evidence' => $str(),
+                    ...($feature === 'daily_challenge_review' && $version >= self::DAILY_REVIEW_SCHEMA_VERSION ? [
+                        'positive' => $optionalText, 'improvement' => $optionalText,
+                        'suggested_answer' => $str(), 'rational_alternative' => $optionalText,
+                    ] : [])])],
                 'strengths' => $strings(), 'gaps' => $strings(), 'next_actions' => $strings(),
                 'disclaimer' => $str(),
             ]),
@@ -192,6 +198,17 @@ final class AiFeatureCatalog
                     || $criterion['points'] > (int) $limit['max_points']
                     || trim($criterion['evidence']) === '') {
                     throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                }
+                if ($feature === 'daily_challenge_review' && $version >= self::DAILY_REVIEW_SCHEMA_VERSION) {
+                    foreach (['evidence', 'positive', 'improvement', 'suggested_answer', 'rational_alternative'] as $field) {
+                        if (mb_strlen($criterion[$field] ?? '') > 600) {
+                            throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                        }
+                    }
+                    if (($criterion['points'] > 0 && $criterion['positive'] === null)
+                        || ($criterion['points'] < (int) $limit['max_points'] && $criterion['improvement'] === null)) {
+                        throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                    }
                 }
                 $seen[$key] = true;
                 $sum += $criterion['points'];

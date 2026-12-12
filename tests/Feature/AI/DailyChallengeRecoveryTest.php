@@ -320,11 +320,12 @@ final class DailyChallengeRecoveryTest extends TestCase
         $request = DB::table('ai_requests')->where('feature_code', 'daily_challenge_review')->where('subject_id', $responseId)->latest('id')->first();
         $this->assertNotEquals($original, $request->id);
         $this->assertSame('queued', $request->status);
+        $this->assertSame(\App\Domain\AI\Services\AiFeatureCatalog::DAILY_REVIEW_SCHEMA_VERSION, (int) $request->schema_version);
         Http::fake(function ($http) {
             $safety = isset($http['text']['format']['schema']['properties']['allowed']);
             $result = $safety ? ['allowed' => true] : [
-                'criteria' => [['key' => 'risk', 'points' => 0, 'evidence' => 'No risk identified.'],
-                    ['key' => 'action', 'points' => 0, 'evidence' => 'No action proposed.']],
+                'criteria' => [['key' => 'risk', 'points' => 0, 'evidence' => 'No risk identified.', 'positive' => null, 'improvement' => 'Identify the risk.', 'suggested_answer' => 'I would assess the deadline risk.', 'rational_alternative' => null],
+                    ['key' => 'action', 'points' => 0, 'evidence' => 'No action proposed.', 'positive' => null, 'improvement' => 'Propose a next step.', 'suggested_answer' => 'I would agree a mitigation with stakeholders.', 'rational_alternative' => null]],
                 'strengths' => [], 'gaps' => ['No relevant reasoning demonstrated.'],
                 'next_actions' => ['Identify the project risk and propose a next step.'],
                 'disclaimer' => 'AI educational feedback; not an official certification assessment.',

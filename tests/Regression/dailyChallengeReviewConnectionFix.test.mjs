@@ -15,7 +15,7 @@ test('answer review has its own configuration and actual diagnostic',()=>{
     assert.match(page,/dailyOperation="daily_challenge_review"/);
     assert.match(page,/Save review settings/);
     const panel=read('resources/js/components/admin/ai/SettingsShared.tsx');
-    assert.match(panel,/dailyOperation\?\?"connection"/);
+    assert.match(panel,/idPrefix=\{dailyOperation\?\?\(isTrend\?"trend-draft":"connection"\)\}/);
     assert.match(panel,/review \? 'daily-challenge-review'/);
     assert.match(controller,/\$tab === 'review'/);
     assert.match(controller,/\$props\['reviewConnection'\]/);
@@ -32,7 +32,7 @@ test('failed review reason is retained and visible only in admin history',()=>{
     assert.match(controller,/whereIn\('subject_id',\$rows->pluck\('id'\)\)/);
     assert.match(page,/Answer review history/);
     assert.match(read('app/Models/ScenarioResponse.php'),/\$hidden = \[\.\.\.self::PRIVATE_ASSESSMENT_FIELDS, 'ai_review_error_code'\]/);
-    assert.match(read('app/Domain/AI/Providers/OpenAiResponsesProvider.php'),/Allow irrelevant, very short, misspelled or incorrect answers unless actually unsafe/);
+    assert.match(read('app/Domain/AI/Providers/ProviderSafety.php'),/Allow irrelevant, very short, misspelled or incorrect answers unless actually unsafe/);
 });
 test('image denial is reported with safe endpoint metadata, not a fallback model',()=>{
     const image=read('app/Domain/AI/Services/EditorialImageConnection.php');

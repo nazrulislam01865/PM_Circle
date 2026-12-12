@@ -1,3 +1,5 @@
+import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
+import { demoCourseHref } from '@/types/learning';
 import { applicationUrl } from '@/lib/application-url';
 import { LessonFormattedText } from './LessonFormattedText';
 import { CourseCoverImage } from './CourseCoverImage';
@@ -20,12 +22,10 @@ type Props = {
     submitting: boolean;
     saved: boolean;
     saving: boolean;
-    shareStatus: string;
     practice: CoursePracticeSettings;
     resources: CourseResourceData[];
     onEnroll: () => void;
     onSave: () => void;
-    onShare: () => void;
 };
 
 function CoursePublicEnrollment({ course, isMember, isAuthenticated, eligible, enrolled, memberTier, submitting, onEnroll }: Pick<Props, 'course' | 'isMember' | 'isAuthenticated' | 'eligible' | 'enrolled' | 'memberTier' | 'submitting' | 'onEnroll'>) {
@@ -38,7 +38,7 @@ function CoursePublicEnrollment({ course, isMember, isAuthenticated, eligible, e
 }
 
 export function PublicCourseDetail(props: Props) {
-    const { course, isMember, eligible, enrolled, saved, saving, shareStatus, practice, resources, onSave, onShare } = props;
+    const { course, isMember, eligible, enrolled, saved, saving, practice, resources, onSave } = props;
     const canRead = isMember && enrolled && eligible;
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
     const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title], summary: undefined }));
@@ -78,8 +78,7 @@ export function PublicCourseDetail(props: Props) {
                     </section>
 
                     {isMember && <div className="pm-course-public-member-tools">
-                        <div className="pm-course-public-utilities"><button type="button" className="pm-guide-button is-outline" onClick={onSave} disabled={saving} aria-pressed={saved}><Bookmark size={16} aria-hidden="true" />{saving ? 'Saving…' : saved ? 'Saved course' : 'Save course'}</button><button type="button" className="pm-guide-button is-outline" onClick={onShare}><Share2 size={16} aria-hidden="true"/> Share</button></div>
-                        {shareStatus && <p role="status">{shareStatus}</p>}
+                        <div className="pm-course-public-utilities"><button type="button" className="pm-guide-button is-outline" onClick={onSave} disabled={saving} aria-pressed={saved}><Bookmark size={16} aria-hidden="true" />{saving ? 'Saving…' : saved ? 'Saved course' : 'Save course'}</button><SocialShareDialog href={demoCourseHref(course.slug)} title={course.title} trigger={<button type="button" className="pm-guide-button is-outline"><Share2 size={16} aria-hidden="true"/> Share</button>}/></div>
                         {canRead && <><CourseDetailPracticePanel course={course} practice={practice} canRead={canRead}/>{resources.length>0&&<CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead}/>}</>}
                     </div>}
                 </div>

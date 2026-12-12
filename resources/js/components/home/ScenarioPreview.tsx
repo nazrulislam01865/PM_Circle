@@ -1,10 +1,11 @@
+import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Share2 } from 'lucide-react';
 import { Avatar } from '@/components/pm/Avatar';
 import { homeRelativeDate } from '@/lib/home-date';
 import { EngagementActionBar } from '@/components/community/EngagementActionBar';
-import { HomeCommentAction, HomeShareAction, ReactionPicker, type ReactionType, type RequestToJoin } from './HomeEngagement';
+import { HomeCommentAction, ReactionPicker, type ReactionType, type RequestToJoin } from './HomeEngagement';
 import type { HomeContent } from '@/types/home';
 
 export type ScenarioSummary = {
@@ -49,7 +50,7 @@ export function ScenarioPreview({ scenario, responses, content, canInteract, onJ
                 <EngagementActionBar>
                     <ReactionPicker endpoint={`/scenarios/${scenario.id}/reactions`} initial={scenario.viewer_reaction} total={scenario.reactions_count} canInteract={canInteract} onJoin={onJoin} label="scenario"/>
                     <HomeCommentAction label={responses.length === 1 ? 'response' : 'responses'} count={responses.length} href={url} canInteract={canInteract} onJoin={onJoin}/>
-                    <HomeShareAction href={url} canInteract={canInteract} onJoin={onJoin}/>
+                    <SocialShareDialog href={url} title={scenario.title} trigger={<button type="button" className="pm-home-action"><Share2 size={19} aria-hidden="true"/>Share</button>}/>
                 </EngagementActionBar>
             </div>
             <div className="pm-home-scenario-responses" aria-label={content?.responses_heading ?? 'Community responses'}>

@@ -19,8 +19,10 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing" force="true"/>
+        <env name="COMING_SOON_ENABLED" value="false" force="true"/>
         <!-- Keep PHPUnit independent of any cached local/production application config. -->
         <env name="APP_CONFIG_CACHE" value="bootstrap/cache/config-testing.php" force="true"/>
+        <env name="APP_ROUTES_CACHE" value="bootstrap/cache/routes-testing.php" force="true"/>
         <!-- Tests exercise real email validation unless an individual test explicitly selects fixed/off. -->
         <env name="PMC_SIGNUP_VERIFICATION_MODE" value="email" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

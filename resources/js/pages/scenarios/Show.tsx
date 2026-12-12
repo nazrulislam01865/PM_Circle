@@ -1,3 +1,4 @@
+import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
 import { AiChatMessage } from '@/components/ai/AiChatTranscript';
@@ -20,7 +21,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
 import { ScenarioStoryContent } from '@/components/scenarios/ScenarioStoryContent';
-import { ScenarioDetailsAside } from '@/components/scenarios/ScenarioDetailsAside';
+import { ScenarioDetailsAside, type AssessmentCriterion } from '@/components/scenarios/ScenarioDetailsAside';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
@@ -30,7 +31,7 @@ import { CommentEngagementActions } from '@/components/community/CommentEngageme
 import { CommentMentionText } from '@/components/community/CommentMentionText';
 import type { CommentMention } from '@/components/community/commentMentions';
 import { CommentComposer } from '@/components/community/CommentComposer';
-import { useHomeShare, JoinCommunityDialog, ReactionPicker, type ReactionType } from '@/components/home/HomeEngagement';
+import { JoinCommunityDialog, ReactionPicker, type ReactionType } from '@/components/home/HomeEngagement';
 
 type NestedReply = {
     id: number;
@@ -63,7 +64,7 @@ type ScenarioResponseItem = {
         gaps?: string[];
         next_actions?: string[];
         disclaimer?: string;
-        criteria?: { key: string; points: number; evidence: string }[];
+        criteria?: { key: string; description?: string; max_points?: number; points: number; evidence: string; positive?: string | null; improvement?: string | null; suggested_answer?: string; rational_alternative?: string | null }[];
         strength?: string;
         consider?: string;
         next_step?: string;
@@ -107,6 +108,7 @@ type Scenario = {
 
 type Props = {
     scenario: Scenario;
+    assessmentCriteria: AssessmentCriterion[];
     responses: {
         data: ScenarioResponseItem[];
         total?: number;
@@ -122,7 +124,7 @@ type Props = {
     }[];
 };
 
-export default function Show({ scenario, responses, related }: Props) {
+export default function Show({ scenario, responses, related, assessmentCriteria = [] }: Props) {
     const page = usePage<{
         auth: {
             user: {
@@ -179,7 +181,7 @@ export default function Show({ scenario, responses, related }: Props) {
     const [bookmarked, setBookmarked] = useState(Boolean(scenario.viewer_bookmarked));
     const [bookmarkBusy, setBookmarkBusy] = useState(false);
     const scenarioUrl = `/scenarios/${encodeURIComponent(scenario.slug)}`;
-    const scenarioShare = useHomeShare({ href: scenarioUrl, canInteract: canReact, onJoin: setJoinAction });
+    const [shareOpen, setShareOpen] = useState(false);
     const toggleBookmark = () => {
         if (!canReact) { setJoinAction('save a scenario'); return; }
         if (bookmarkBusy) return;
@@ -242,6 +244,7 @@ export default function Show({ scenario, responses, related }: Props) {
     const content = (
         <>
             <Head title={`${scenario.title} · PMwaypoint`} />
+            <SocialShareDialog href={scenarioUrl} title={scenario.title} open={shareOpen} onOpenChange={setShareOpen}/>
 
             <div className={memberView ? "pm-scenario-detail-page" : "pm-container pm-page pm-scenario-detail-page"}>
                 {/* Breadcrumbs & back navigation */}
@@ -262,7 +265,7 @@ export default function Show({ scenario, responses, related }: Props) {
                         {/* Scenario article — shared presentation component */}
                         <div className="pm-post-discussion pm-scenario-discussion"><article className="pm-panel pm-scenario-detail-article">
                             <ScenarioStoryContent scenario={scenario} actions={<EngagementOverflowMenu label="More scenario options" actions={[
-                                { label: scenarioShare.copied ? 'Copied' : 'Share', icon: <Share2 size={17}/>, onSelect: () => { void scenarioShare.share(); } },
+                                { label: 'Share', icon: <Share2 size={17}/>, onSelect: () => setShareOpen(true) },
                                 { label: bookmarked ? 'Saved' : 'Save', icon: <Bookmark size={17} fill={bookmarked ? 'currentColor' : 'none'}/>, onSelect: toggleBookmark, disabled: bookmarkBusy },
                             ]}/>}/>
 
@@ -274,14 +277,12 @@ export default function Show({ scenario, responses, related }: Props) {
                                     <button type="button" className="pm-home-action" onClick={() => {
                                         document.getElementById('scenario-responses')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                     }}><MessageCircle size={19} aria-hidden="true"/> {responseCount} {responseCount === 1 ? 'response' : 'responses'}</button>
-                                    <button type="button" className="pm-home-action pm-post-desktop-action" onClick={() => { void scenarioShare.share(); }}><Share2 size={19} aria-hidden="true"/>{scenarioShare.copied ? 'Copied' : 'Share'}</button>
+                                    <button type="button" className="pm-home-action pm-post-desktop-action" onClick={() => setShareOpen(true)}><Share2 size={19} aria-hidden="true"/>Share</button>
                                     <button type="button" className="pm-home-action pm-post-desktop-action" disabled={bookmarkBusy}
                                         aria-pressed={bookmarked} onClick={toggleBookmark}>
                                         <Bookmark size={19} fill={bookmarked ? 'currentColor' : 'none'} aria-hidden="true"/>
                                         {bookmarked ? 'Saved' : 'Save'}
                                     </button>
-                                    {scenarioShare.error && <span className="pm-post-secondary-error" role="alert">{scenarioShare.error}</span>}
-                                    {scenarioShare.copied && <span className="pm-post-copy-status" role="status">Link copied.</span>}
                                 </EngagementActionBar>
                             </div>
                         </article>
@@ -443,8 +444,15 @@ export default function Show({ scenario, responses, related }: Props) {
                                                             </div>
 
                                                             <ul className="pm-ai-rubric-list">
-                                                                {resp.ai_feedback.criteria?.map(criterion => <li key={criterion.key}>
-                                                                    <Target size={16}/><span><strong>{criterion.key.replaceAll('_', ' ')} — {criterion.points} points:</strong> {criterion.evidence}</span>
+                                                                {resp.ai_feedback.criteria?.map((criterion, index) => <li className="pm-ai-criterion" key={criterion.key}>
+                                                                    <Target size={16}/><span className="pm-ai-criterion-content">
+                                                                        <span className="pm-ai-criterion-heading"><strong>{criterion.description || `Criterion ${index + 1}`}</strong><strong className="pm-ai-criterion-score">{criterion.points}{criterion.max_points != null ? ` / ${criterion.max_points}` : ''} {criterion.max_points == null && criterion.points === 1 ? 'point' : 'points'}</strong></span>
+                                                                        <span className="pm-ai-rubric-evidence"><strong>{criterion.suggested_answer ? 'What you said: ' : 'Assessment: '}</strong>{criterion.evidence}</span>
+                                                                        {criterion.suggested_answer && <span className="pm-ai-rubric-evidence"><strong>What you did well: </strong>{criterion.positive ?? "No relevant strength was demonstrated for this criterion."}</span>}
+                                                                        {criterion.suggested_answer && <span className="pm-ai-rubric-evidence"><strong>Where to improve: </strong>{criterion.improvement ?? "No essential improvement identified."}</span>}
+                                                                        {criterion.rational_alternative && <span className="pm-ai-rubric-evidence"><strong>When your approach could work: </strong>{criterion.rational_alternative}</span>}
+                                                                        {criterion.suggested_answer && <span className="pm-ai-criterion-example"><strong>How you could answer: </strong>{criterion.suggested_answer}</span>}
+                                                                    </span>
                                                                 </li>)}
                                                                 {resp.ai_feedback.strengths?.map((item, i) => <li key={`strength-${i}`}>
                                                                     <Check size={16}/><span><strong>Strength:</strong> {item}</span>
@@ -560,7 +568,7 @@ export default function Show({ scenario, responses, related }: Props) {
 
                     {/* Right Column: Scenario Metadata Sidebar (pm2.png) */}
                     <aside className="pm-scenario-sidebar-col">
-                        <ScenarioDetailsAside scenario={scenario} isGuest={isGuest} />
+                        <ScenarioDetailsAside scenario={scenario} isGuest={isGuest} assessmentCriteria={assessmentCriteria} />
 
                         {/* 4. Explore another situation */}
                         {related.length > 0 && (

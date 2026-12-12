@@ -188,7 +188,7 @@ final class AiGateway
                 'conversation_id' => $conversationId, 'status' => 'queued', 'provider' => $provider,
                 'prompt_version' => $feature->prompt_version,
                 'max_output_tokens' => $feature->max_output_tokens, 'tariff_version' => $feature->tariff_version,
-                'schema_version' => $featureCode === 'interview_answer_review' ? \App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : ($featureCode === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1), 'model' => $feature->model,
+                'schema_version' => $featureCode === 'interview_answer_review' ? \App\Domain\Interview\InterviewAiReview::SCHEMA_VERSION : ($featureCode === 'daily_challenge_review' ? AiFeatureCatalog::DAILY_REVIEW_SCHEMA_VERSION : ($featureCode === AiFeatureCatalog::LESSON_ASSISTANT ? 2 : 1)), 'model' => $feature->model,
                 'estimated_hold' => $hold,
                 'payload_encrypted' => Crypt::encryptString(json_encode([
                     'subject' => $input['subject'] ?? [], 'consent' => (bool) ($input['consent'] ?? false),

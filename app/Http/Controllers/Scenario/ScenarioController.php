@@ -174,9 +174,34 @@ class ScenarioController extends Controller
         // Assessment details are private by default, including eager-loaded replies.
         // Only the author of a top-level response may receive their own review data.
         $canSeeFeedback = $viewerId !== null && \App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'daily_history');
+        $legacyFeedback = collect();
         foreach ($responses->getCollection() as $response) {
             if ($canSeeFeedback && (int) $response->user_id === (int) $viewerId) {
                 $response->makeVisible(ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS);
+                if (collect($response->ai_feedback['criteria'] ?? [])->contains(
+                    fn ($criterion) => ! isset($criterion['description'], $criterion['max_points'])
+                )) {
+                    $legacyFeedback->put($response->id, $response);
+                }
+            }
+        }
+        // Only old reviews without display metadata need this indexed, batched lookup.
+        // Use the actual historical review version, never today's workspace rubric.
+        if ($legacyFeedback->isNotEmpty()) {
+            $versions = DB::table('scenario_ai_reviews as review')
+                ->join('scenario_rubric_versions as rubric', 'rubric.id', '=', 'review.rubric_version_id')
+                ->whereIn('review.response_id', $legacyFeedback->keys())
+                ->where('rubric.scenario_id', $scenario->id)
+                ->where('review.revision', '=', function ($query) {
+                    $query->from('scenario_ai_reviews as latest')->selectRaw('MAX(latest.revision)')
+                        ->whereColumn('latest.response_id', 'review.response_id');
+                })
+                ->pluck('rubric.criteria_json', 'review.response_id');
+            foreach ($legacyFeedback as $id => $response) {
+                $rubric = json_decode($versions->get($id) ?? '[]', true);
+                $response->ai_feedback = \App\Domain\AI\Services\ScenarioAssessmentFeedback::withRubric(
+                    $response->ai_feedback, $rubric ?? []
+                );
             }
         }
 
@@ -188,9 +213,22 @@ class ScenarioController extends Controller
 
         return Inertia::render('scenarios/Show', [
             'scenario' => $scenario,
+            'assessmentCriteria' => fn () => $this->assessmentCriteria($scenario),
             'responses' => $responses,
             'related' => $related,
         ])->toResponse($request)->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Only public rubric descriptions and weights; no private review or model answer. */
+    private function assessmentCriteria(Scenario $scenario): array
+    {
+        $rubric = DB::table('scenario_rubric_versions')->where('scenario_id', $scenario->id)
+            ->orderByDesc('version')->first(['criteria_json']);
+
+        return array_values(array_map(static fn (array $criterion): array => [
+            'description' => $criterion['description'],
+            'max_points' => (int) $criterion['max_points'],
+        ], json_decode($rubric?->criteria_json ?? '[]', true) ?? []));
     }
 
     public function destroyResponse(Request $request, Scenario $scenario, ScenarioResponse $response): JsonResponse

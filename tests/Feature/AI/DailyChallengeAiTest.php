@@ -244,6 +244,28 @@ final class DailyChallengeAiTest extends TestCase
         app(AiFeatureCatalog::class)->validate('daily_challenge_review', $answer, $rubric);
     }
 
+    public function test_rich_daily_feedback_preserves_rubric_scoring_and_requires_evidence_for_deductions(): void
+    {
+        $rubric = ['criteria' => [
+            ['key' => 'risk', 'description' => 'Risk reasoning', 'max_points' => 5],
+            ['key' => 'action', 'description' => 'Practical action', 'max_points' => 5],
+        ], 'max_score' => 10];
+        $answer = [
+            'criteria' => [
+                ['key' => 'risk', 'points' => 4, 'evidence' => 'Identifies the risk.', 'positive' => 'Recognizes uncertainty.', 'improvement' => 'Check the delivery date.', 'suggested_answer' => 'I would confirm the shipment date first.', 'rational_alternative' => 'A conditional estimate may work if uncertainty is explicit.'],
+                ['key' => 'action', 'points' => 5, 'evidence' => 'Proposes a follow-up.', 'positive' => 'Sets a clear next step.', 'improvement' => null, 'suggested_answer' => 'I would confirm the schedule with production.', 'rational_alternative' => null],
+            ], 'strengths' => [], 'gaps' => [], 'next_actions' => [], 'disclaimer' => 'Educational feedback only.',
+        ];
+        $catalog = app(AiFeatureCatalog::class);
+        $version = AiFeatureCatalog::DAILY_REVIEW_SCHEMA_VERSION;
+        $result = $catalog->validate('daily_challenge_review', $answer, $rubric, $version);
+        $this->assertSame(9, $result['total_score']);
+        $this->assertSame($answer['criteria'], $result['criteria']);
+        $answer['criteria'][0]['improvement'] = null;
+        $this->expectException(AiFailure::class);
+        $catalog->validate('daily_challenge_review', $answer, $rubric, $version);
+    }
+
     public function test_marked_historical_draft_is_published_as_closed_without_review(): void
     {
         $this->enable();

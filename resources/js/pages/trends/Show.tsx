@@ -1,3 +1,4 @@
+import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { applicationUrl } from '@/lib/application-url';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
@@ -76,21 +77,6 @@ function ReportDetail({ article, related, settings, member = false }: Omit<Props
         }
     }
 
-    async function share() {
-        setActionStatus('');
-        try {
-            const url = window.location.href.split('#')[0];
-            if (navigator.share) await navigator.share({ title, url });
-            else {
-                await navigator.clipboard.writeText(url);
-                setActionStatus('Link copied.');
-            }
-        } catch (error) {
-            if (error instanceof DOMException && error.name === 'AbortError') return;
-            setActionStatus('Could not share this report. You can copy the address from your browser.');
-        }
-    }
-
     function saveComments(next: ReportComment[]) {
         window.localStorage.setItem(commentsKey(slug), JSON.stringify(next.slice(-100)));
         setComments(next.slice(-100));
@@ -116,7 +102,7 @@ function ReportDetail({ article, related, settings, member = false }: Omit<Props
                         {settings.saveEnabled && <button type="button" className="pm-report-action-button" aria-pressed={bookmarked} aria-label={bookmarked ? 'Saved report' : 'Save report'} title={bookmarked ? 'Saved report' : 'Save report'} onClick={toggleBookmark}>
                             {bookmarked ? <BookmarkCheck size={18} aria-hidden="true"/> : <Bookmark size={18} aria-hidden="true"/>}
                         </button>}
-                        {settings.shareEnabled && <button type="button" className="pm-report-action-button" aria-label="Share report" title="Share report" onClick={() => void share()}><Share2 size={18} aria-hidden="true"/></button>}
+                        {settings.shareEnabled && <SocialShareDialog href={trendArticleHref(slug)} title={title} trigger={<button type="button" className="pm-report-action-button" aria-label="Share report" title="Share report"><Share2 size={18} aria-hidden="true"/></button>}/>}
                         {settings.commentsEnabled && <a href="#report-comments" className="pm-report-action-button pm-report-action-link" aria-label={`Go to comments (${comments.length})`} title="Comments">
                             <MessageCircle size={18} aria-hidden="true"/><span>{commentCountLabel}</span>
                         </a>}

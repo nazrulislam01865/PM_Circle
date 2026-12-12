@@ -53,7 +53,7 @@
 .pm-challenge-filter-panel .pm-challenge-reset { white-space: nowrap; min-width: 0; }
 .pm-challenge-results { min-width: 0; }
 .pm-challenge-result-count { margin: 0 0 var(--s2); color: var(--muted); font-size: var(--text-sm); line-height: var(--line-sm); }
-.pm-challenge-results-list { display: grid; gap: var(--pm-guide-card-gap); }
+.pm-challenge-results-list { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--pm-guide-card-gap); }
 .pm-challenge-item {
     display: grid;
     grid-template-columns: minmax(0, 20%) minmax(0, 1fr);
@@ -71,9 +71,9 @@
 /* The shared image component returns null when no valid cover can be displayed. */
 .pm-challenge-image:not(:has(> img)) { display: none; }
 .pm-challenge-item:not(:has(.pm-challenge-image > img)) { grid-template-columns: minmax(0, 1fr); }
-.pm-challenge-item-content { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.pm-challenge-item-content { display: flex; flex-direction: column; align-items: stretch; min-width: 0; max-width: 100%; text-align: start; }
 .pm-challenge-item-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-bottom: var(--s1); color: var(--muted); font-size: var(--text-sm); line-height: var(--line-sm); }
-.pm-challenge-today { color: var(--blue); background: var(--pm-guide-pale); border-radius: var(--pm-guide-radius-pill); padding: 0 var(--s2); font-weight: var(--pm-guide-weight-control); }
+.pm-challenge-today { color: var(--blue); background: var(--pm-guide-pale); border-radius: var(--pm-guide-radius-pill); padding: 0; font-weight: var(--pm-guide-weight-control); }
 .pm-challenge-topic { color: var(--blue); font-weight: var(--pm-guide-weight-control); overflow-wrap: anywhere; }
 .pm-challenge-item-title {
     margin: 0 0 var(--s1);
@@ -87,17 +87,20 @@
 .pm-challenge-item-title a:hover { color: var(--blue); }
 .pm-challenge-item-meta { display: flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--text-sm); line-height: var(--line-sm); }
 .pm-challenge-item-summary {
-    margin: 0 0 var(--s3);
+    margin: var(--s1) 0 var(--s3);
     color: var(--text);
     font-size: var(--text-body);
     line-height: var(--line-body);
     overflow-wrap: anywhere;
 }
 .pm-challenge-item-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); width: 100%; margin-top: auto; padding-top: var(--s2); border-top: 1px solid var(--border); }
-.pm-challenge-metrics { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
+.pm-challenge-metrics { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
 .pm-challenge-metrics :is(a, button) { display: inline-flex; align-items: center; gap: var(--s1); min-height: var(--control-compact); padding: 0; background: none; border: 0; color: var(--muted); font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui); text-decoration: none; cursor: pointer; }
 .pm-challenge-metrics :is(a:hover, button:hover, button.is-selected) { color: var(--blue); }
 .pm-challenge-metrics button:disabled { opacity: .65; cursor: wait; }
+.pm-challenge-item-content > * { min-width: 0; max-width: 100%; }
+.pm-challenge-item-kicker > span { overflow-wrap: anywhere; }
+.pm-challenge-read { flex: 0 1 auto; white-space: normal; }
 .pm-challenge-item-content > .pm-error { margin: var(--s1) 0 0; }
 .pm-challenge-empty { padding: var(--s10) var(--s4); text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); color: var(--muted); }
 .pm-challenge-empty h2 { margin: 0 0 var(--s2); font-size: var(--text-h3); line-height: var(--line-h3); color: var(--ink); }
@@ -376,4 +379,49 @@
 @media(max-width:30rem) {
     .pm-scenario-discussion .pm-scenario-guest-actions {align-items:stretch;flex-direction:column;}
     .pm-scenario-discussion .pm-scenario-guest-actions > .pm-button {width:100%;justify-content:center;}
+}
+
+/* Criterion-specific coaching and the shared accessible rubric dialog. */
+.pm-ai-rubric-list li.pm-ai-criterion { padding: var(--s3) 0; margin: 0; border-bottom: 1px solid var(--divider); }
+.pm-ai-rubric-list li.pm-ai-criterion:last-of-type { margin-bottom: var(--s2); }
+.pm-ai-criterion-content { flex: 1; }
+.pm-ai-criterion-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
+.pm-ai-criterion-heading > strong:first-child { flex: 1 1 12rem; min-width: 0; }
+.pm-ai-criterion-score { white-space: nowrap; color: var(--primary); font-variant-numeric: tabular-nums; }
+.pm-ai-criterion .pm-ai-rubric-evidence { margin-top: var(--s2); }
+.pm-ai-criterion-example { display: block; margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--divider); border-radius: var(--radius-card); background: var(--pm-guide-white); }
+.pm-assessment-link { border: 0; background: none; padding: 0; text-align: start; cursor: pointer; }
+/* The modal owns the viewport constraint; only the rubric body scrolls. */
+.pm-assessment-dialog[data-slot="dialog-content"] {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0; padding: 0;
+    width: min(42rem, calc(100% - 2 * var(--s3))); max-width: none;
+    max-height: min(48rem, calc(100dvh - 2 * var(--s3))); overflow: hidden;
+    font: var(--regular) var(--pm-guide-text-body)/var(--pm-guide-line-body) var(--pm-guide-font);
+    color: var(--pm-guide-ink); background: var(--pm-guide-white); border-color: var(--pm-guide-line);
+    border-radius: var(--pm-guide-radius-card); text-align: start; box-shadow: var(--pm-guide-dialog-shadow);
+}
+.pm-assessment-dialog-header { padding: var(--s4) var(--s5); padding-inline-end: calc(var(--s10) + var(--s2)); border-bottom: 1px solid var(--pm-guide-line); }
+.pm-assessment-dialog-header [data-slot="dialog-title"] { margin: 0 0 var(--s2); font: var(--bold) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); }
+.pm-assessment-dialog-header [data-slot="dialog-description"] { margin: 0; color: var(--pm-guide-muted); font: var(--regular) var(--pm-guide-text-meta)/var(--pm-guide-line-body) var(--pm-guide-font); }
+.pm-assessment-dialog-body { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s4) var(--s5); }
+.pm-assessment-dialog-body:focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: -2px; }
+.pm-assessment-criteria-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s3); }
+.pm-assessment-criteria-list > li { min-width: 0; border: 1px solid var(--pm-guide-line); border-radius: var(--pm-guide-radius-card); overflow: hidden; }
+.pm-assessment-criterion-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s3); padding: var(--s2) var(--s3); background: var(--pm-guide-soft); border-bottom: 1px solid var(--pm-guide-line); }
+.pm-assessment-criterion-header h4 { margin: 0; font: var(--semibold) var(--pm-guide-text-h4)/var(--pm-guide-line-h4) var(--pm-guide-font); }
+.pm-assessment-criterion-header strong { color: var(--pm-guide-blue); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pm-assessment-criterion-text { margin: 0; padding: var(--s3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-assessment-levels { display: grid; gap: var(--s3); padding: var(--s3); margin: 0; }
+.pm-assessment-level { min-width: 0; }
+.pm-assessment-level dt { margin: 0 0 var(--s1); font-weight: var(--semibold); }
+.pm-assessment-level dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--pm-guide-body-color); }
+.pm-assessment-level.is-full dt { color: var(--pm-guide-green); }
+.pm-assessment-level.is-partial dt { color: var(--pm-guide-amber); }
+.pm-assessment-level.is-none dt { color: var(--pm-guide-error); }
+.pm-assessment-dialog-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2) var(--s4); padding: var(--s3) var(--s5); border-top: 1px solid var(--pm-guide-line); }
+.pm-assessment-criteria-total { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); font-size: var(--pm-guide-text-meta); color: var(--pm-guide-muted); }
+.pm-assessment-criteria-total strong { color: var(--pm-guide-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) {
+    .pm-assessment-dialog-header { padding: var(--s3); padding-inline-end: 3rem; }
+    .pm-assessment-dialog-body, .pm-assessment-dialog-footer { padding: var(--s3); }
 }

@@ -185,3 +185,11 @@
 .pm-course-card-recommendations svg { flex: none; width: var(--icon); height: var(--icon); stroke-width: 1.75; }
 .pm-course-card-recommendations strong { color: var(--pm-guide-ink); font-weight: var(--pm-guide-weight-control); }
 .pm-course-card-social .pm-home-action { min-width: var(--control-height); min-height: var(--control-height); color: var(--pm-guide-blue); }
+
+/* Shared public-content social sharing dialog. */
+.pm-social-share-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: var(--s2); }
+.pm-social-share-options > :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s1); min-width: 0; min-height: 64px; padding: var(--s2) var(--s1); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--blue); font-size: var(--text-sm); text-align: center; text-decoration: none; cursor: pointer; }
+.pm-social-share-options > :is(a, button):hover { background: var(--blue-soft); }
+.pm-social-share-options > :is(a, button):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pm-social-share-options svg { flex-shrink: 0; }
+.pm-course-share-dialog .pm-guide-control { width: 100%; min-width: 0; }

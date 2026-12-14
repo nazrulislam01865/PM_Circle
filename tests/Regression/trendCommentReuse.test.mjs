@@ -8,27 +8,25 @@ const entry = read('resources/js/components/community/CommentThreadEntry.tsx');
 const community = read('resources/js/components/community/CommunityComment.tsx');
 const css = read('resources/css/pm-trends-detail.css');
 
-test('Trends and community detail reuse the same heading, composer and comment presentation', () => {
-    for (const page of [trend, post]) {
-        assert.match(page, /<CommentThreadHeading count=/);
-        assert.match(page, /<CommentComposer/);
-    }
-    assert.match(trend, /<CommentThreadEntry key=\{comment.id\}/);
+test('Insights and community reuse the comment presentation', () => {
+    const discussion=read('resources/js/components/trends/InsightDiscussion.tsx');
+    assert.match(trend, /<InsightDiscussion/);
+    assert.match(post, /<CommentThreadHeading count=/);
+    assert.match(post, /<CommentComposer/);
+    assert.match(discussion, /<CommentThreadEntry/);
     assert.match(community, /<CommentThreadEntry id=/);
     assert.match(entry, /pm-thread-portrait/);
     assert.match(entry, /pm-thread-body/);
     assert.match(entry, /pm-thread-author/);
     assert.match(entry, /<CommentMentionText body=\{body\}/);
-    assert.doesNotMatch(trend + css, /pm-report-comment-(?:stack|card|meta|author|body)|pm-report-comments-head/);
 });
-
-test('browser-local report comments never invoke community post mutation endpoints', () => {
-    assert.match(trend, /if \(!currentUser\) return/);
-    assert.match(trend, /onSubmitText=\{submitComment\}/);
-    assert.match(trend, /window.localStorage.setItem\(commentsKey\(slug\)/);
-    assert.match(trend, /maxLength=\{2000\}/);
-    assert.match(trend, /Log in to comment/);
-    assert.doesNotMatch(trend + entry, /\/posts\/|<CommentEngagementActions|<ContentActionMenu|fetch\(/);
+test('Insights uses article-specific persistent endpoints rather than community post endpoints', () => {
+    const discussion=read('resources/js/components/trends/InsightDiscussion.tsx');
+    assert.match(discussion, /insightRequest/);
+    assert.match(discussion, /request_key/);
+    assert.match(discussion, /maxLength=\{2000\}/);
+    assert.match(discussion, /Log in to comment/);
+    assert.doesNotMatch(discussion, /localStorage|\/posts\//);
 });
 
 test('existing post actions, verified author links, attachments and reply branch remain wired', () => {

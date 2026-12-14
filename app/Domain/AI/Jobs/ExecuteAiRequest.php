@@ -24,7 +24,8 @@ final class ExecuteAiRequest implements ShouldQueue
     public static function timeoutFor(string $feature): int
     {
         return match ($feature) {
-            'scenario_generate', 'trend_draft' => 80,
+            'scenario_generate' => 80,
+            'trend_draft' => 110,
             'daily_challenge_review' => self::DAILY_REVIEW_TIMEOUT,
             default => 65,
         };

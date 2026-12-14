@@ -2,7 +2,7 @@ import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link, router } from '@inertiajs/react';
-import { Bookmark, BookOpen, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Star, ThumbsUp, type LucideIcon } from 'lucide-react';
+import { Bookmark, BookOpen, ChartNoAxesColumnIncreasing, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Star, ThumbsUp, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview } from '@/types/learning';
 import { courseDetailLabels, isExamCourse, isPmp } from './courseDetailLabels';
@@ -15,6 +15,8 @@ import { PublicPracticeExample } from './PublicPracticeExample';
 import { ReviewEditor, type ReviewMutation } from './ReviewEditor';
 import { RatingStars } from './RatingStars';
 import { CourseLearnerReviews } from './CourseLearnerReviews';
+import { courseActionError } from './courseActionError';
+export { courseActionError } from './courseActionError';
 
 export type CourseDetailTab = 'overview' | 'curriculum' | 'practice' | 'reviews' | 'questions' | 'resources';
 const tabs: { key: CourseDetailTab; label: string; icon: LucideIcon }[] = [
@@ -28,14 +30,6 @@ const tabs: { key: CourseDetailTab; label: string; icon: LucideIcon }[] = [
 const hasVideo = (course: DemoCourseDetailData) => course.lessons.some(lesson => lesson.hasVideo);
 const duration = (course: DemoCourseDetailData) => course.minutes <= 0 ? 'Self-paced' : course.minutes < 60 ? `${course.minutes} minutes estimated study` : `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hour' : 'hours'} estimated study`;
 const notesLabel = (course: DemoCourseDetailData) => `${course.lessons.length} ${course.lessons.length === 1 ? 'lesson' : 'lessons'}`;
-
-export function courseActionError(status: number) {
-    if (status === 429) return 'Too many requests. Please wait a moment before trying again.';
-    if (status === 401 || status === 419) return 'Your session has expired. Refresh the page or sign in again.';
-    if (status === 403) return 'This action is not available with your current access.';
-    if (status === 404) return 'This course or content is no longer available.';
-    return 'Unable to complete this request. Please try again.';
-}
 
 export function CourseDetailTabs({ active, onChange, showResources = false, showQuestions = false }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void; showResources?: boolean; showQuestions?: boolean }) {
     return <nav className="pm-course-detail-tabs pm-workspace-tabs" aria-label="Course details sections">
@@ -86,8 +80,12 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, save
             <h1 id="pm-course-detail-title">{course.title}</h1>
             <CourseEngagementActions {...{course,isMember,saved,saving,onSave,recommended,recommendCount,recommendationBusy,onRecommend,recommendGuestHref}}/>
             <p className="pm-course-detail-summary">{course.summary}</p>
-            <p className="pm-course-detail-facts">{duration(course)} · {course.level} · {notesLabel(course)}</p>
-            {topics.length > 0 && <div className="pm-course-detail-topic-row"><span>Topics</span><ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={applicationUrl(courseTopicHref(catalogRoot, topic))}>{topic}</Link></li>)}</ul></div>}
+            <p className="pm-course-detail-facts">
+                <span className="pm-course-detail-fact"><Clock3 aria-hidden="true" /><span>{duration(course)}</span></span>
+                <span className="pm-course-detail-fact"><ChartNoAxesColumnIncreasing aria-hidden="true" /><span>{course.level}</span></span>
+                <span className="pm-course-detail-fact"><BookOpen aria-hidden="true" /><span>{notesLabel(course)}</span></span>
+            </p>
+            {topics.length > 0 && <ul className="pm-course-detail-tags" aria-label="Course topics">{topics.map(topic => <li key={topic}><Link href={applicationUrl(courseTopicHref(catalogRoot, topic))}>{topic}</Link></li>)}</ul>}
             {saveError && <p className="pm-course-practice-error" role="alert">{saveError}</p>}
             {recommendError && <p className="pm-course-practice-error" role="alert">{recommendError}</p>}
         </div>

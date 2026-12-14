@@ -25,7 +25,7 @@ export function memberRouteAllowed(access: MemberFeatureAccess | undefined, href
     if (path === '/settings/account') return access.account !== false;
     if (path === '/daily-challenge' || path === '/dashboard/daily-challenge') return access.daily !== false;
     if (path === '/community' || path === '/saved-posts') return access.community !== false;
-    if (path === '/pm-trends') return access.trends !== false;
+    if (path === '/insights' || path.startsWith('/insights/') || path === '/pm-trends' || path.startsWith('/pm-trends/')) return access.trends !== false;
     if (path === '/help-center') return access.help !== false;
     return true;
 }

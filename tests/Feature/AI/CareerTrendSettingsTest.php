@@ -75,4 +75,28 @@ final class CareerTrendSettingsTest extends TestCase
         $this->assertArrayNotHasKey('research_tool_price_usd',$saved);
         $this->assertArrayNotHasKey('research_reserve_usd',$saved);
     }
+    public function test_insights_ai_tab_saves_multiple_slots_and_source_tab_cannot_replace_them(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/insights';
+        $values = app(CareerTrendSettings::class)->get();
+        $ai = array_intersect_key($values, array_flip(CareerTrendSettings::sectionFields('ai')));
+        $ai = array_replace($ai, [
+            'settings_section' => 'ai', 'generation_mode' => 'multiple', 'frequency' => 'weekly',
+            'publish_days' => ['3', '1'], 'publish_times' => ['18:00', '09:00'],
+            'publishing_mode' => 'approval', 'automation_enabled' => true,
+        ]);
+        $this->actingAs($admin)->putJson($url, $ai)->assertRedirect();
+        $saved = app(CareerTrendSettings::class)->get();
+        $this->assertSame(['1', '3'], $saved['publish_days']);
+        $this->assertSame(['09:00', '18:00'], $saved['publish_times']);
+        $this->assertTrue($saved['custom_schedule']);
+        $this->putJson($url, array_replace($ai, ['publish_times' => ['09:00']]))
+            ->assertUnprocessable()->assertJsonValidationErrors('publish_times');
+        $this->putJson($url, array_replace($ai, ['publish_times' => ['09:00', '09:00']]))
+            ->assertUnprocessable()->assertJsonValidationErrors('publish_times.0');
+        $sources = array_intersect_key($saved, array_flip(CareerTrendSettings::sectionFields('content')));
+        $this->putJson($url, array_replace($sources, ['settings_section' => 'content', 'publish_times' => ['12:00']]))->assertRedirect();
+        $this->assertSame(['09:00', '18:00'], app(CareerTrendSettings::class)->get()['publish_times']);
+    }
 }

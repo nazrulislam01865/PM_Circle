@@ -15,7 +15,7 @@ final class SiteNavigation
             ['href' => '/community', 'label' => 'Community Feed'],
             ['href' => '/learning', 'label' => 'Learn & Practice'],
             ['href' => '/members', 'label' => 'Members'],
-            ['href' => '/pm-trends', 'label' => 'PM Trends'],
+            ['href' => '/insights', 'label' => 'Insights'],
         ],
         'footer' => [
             ['href' => '/about', 'label' => 'About'],
@@ -45,6 +45,16 @@ final class SiteNavigation
             return $links;
         });
 
+        foreach ($links as &$group) {
+            foreach ($group as &$link) {
+                if (in_array($link['href'], ['/pm-trends', '/home/pm-trends'], true)) {
+                    $link['href'] = '/insights';
+                    $link['label'] = 'Insights';
+                }
+            }
+            unset($link);
+        }
+        unset($group);
         // Also filter previously cached and administrator-configured Careers destinations.
         return array_map(static fn (array $group): array => array_values(array_filter(
             $group,

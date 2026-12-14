@@ -19,17 +19,20 @@ test('library uses one horizontal filter form, shared controls and responsive wr
     assert.match(page, /scenarios\.last_page > 1/);
 });
 test('cards show dynamic image, metadata, reaction and share actions including featured scenarios', () => {
-    assert.match(card, /timeZone: 'Asia\/Dhaka'/);
-    assert.match(card, /useHomeShare\(/);
-    assert.match(card, /scenario\.likes_count/);
+    assert.match(read('resources/js/components/scenarios/ScenarioPublicationMeta.tsx'), /timeZone: 'Asia\/Dhaka'/);
+    assert.match(card, /<SocialShareDialog/);
+    assert.match(card, /scenario\.reactions_count/);
     assert.match(card, /scenario\.responses_count/);
     assert.match(card, /<ScenarioImage scenario=\{scenario\}/);
     assert.match(read('resources/js/components/scenarios/ScenarioImage.tsx'), /onError=/);
-    assert.doesNotMatch(card, /viewer_bookmarked|!featured &&/);
+    assert.match(card, /scenario\.viewer_bookmarked/);
+    assert.match(card, /<ScenarioPublicationMeta scenario=\{scenario\}/);
+    assert.doesNotMatch(card, /!featured &&/);
     for (const name of ['hybrid-delivery', 'stakeholder-management', 'procurement', 'risk-change-control', 'rail-pilot']) assert.ok(existsSync(new URL(`public/images/scenarios/${name}.webp`, root)));
 });
-test('library does not query unused bookmark or status counts and keeps pagination and visibility', () => {
-    assert.doesNotMatch(index, /statusCounts|viewer_bookmarked/);
+test('library projects viewer-specific bookmark state without unused status counts and keeps pagination and visibility', () => {
+    assert.doesNotMatch(index, /statusCounts/);
+    assert.match(index, /withExists\(\[[\s\S]*viewer_bookmarked/);
     assert.match(index, /paginate\(10\)/);
     assert.match(index, /whereIn\('status', \['published', 'closed'\]\)/);
     assert.match(index, /where\('published_at', '<=', now\(\)\)/);

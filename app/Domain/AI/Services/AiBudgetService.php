@@ -11,7 +11,7 @@ final class AiBudgetService
     public function reserve(int $requestId, string $feature, array $context, array $prices,
         int $maxOutput, ?string $provider = null): void
     {
-        $prices = app(AiFeatureRouting::class)->snapshot($requestId, $feature, $prices, $context['trend_generation_attempt'] ?? null, $provider);
+        $prices = app(AiFeatureRouting::class)->snapshot($requestId, $feature, $prices, $context['trend_generation_attempt'] ?? null, $provider, ! empty($context['trend_manual_retry']));
         // Conservative admission estimate; actual usage reconciles after the provider responds.
         $inputChars = max(mb_strlen(json_encode($context, JSON_THROW_ON_ERROR)),
             (int) ($context['context']['estimated_input_chars'] ?? 0));

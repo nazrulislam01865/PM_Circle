@@ -1,0 +1,50 @@
+import { applicationUrl } from '@/lib/application-url';
+import { Link, usePage } from '@inertiajs/react';
+import { Clock3, MessageCircle, Printer, Share2 } from 'lucide-react';
+import { useState } from 'react';
+import { AiBadge } from '@/components/pm/AiBadge';
+import { SaveContentAction } from '@/components/community/SaveContentAction';
+import { EngagementActionBar } from '@/components/community/EngagementActionBar';
+import { ReactionPicker } from '@/components/home/HomeEngagement';
+import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
+import { trendArticleHref, type TrendArticle } from '@/data/pm-trends';
+import type { TrendDetailSettings } from '@/types/public-content';
+
+export type InsightUser = { id: number; name: string; email?: string; avatar_path?: string | null };
+export function useInsightUser() { return usePage<{auth?: {user?: InsightUser | null}}>().props.auth?.user ?? null; }
+export function insightLogin() { window.location.assign(applicationUrl('/login')); }
+export async function insightRequest<T>(path: string, method = 'GET', body?: object): Promise<T> {
+    const response = await fetch(applicationUrl(path), {method, credentials:'same-origin', headers: {Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '', 'X-Requested-With':'XMLHttpRequest'}, ...(body ? {body: JSON.stringify(body)} : {})});
+    if (!response.ok) {
+        const details = response.status === 422 ? await response.json().catch(() => ({})) as {errors?: Record<string,string[]>;message?:string} : {};
+        throw new Error(response.status === 422 ? (Object.values(details.errors ?? {})[0]?.[0] ?? details.message ?? 'Please check your information and try again.') : response.status === 429 ? 'Too many requests. Try again shortly.' : response.status === 401 || response.status === 419 ? 'Please sign in again.' : 'Unable to complete this action. Please try again.');
+    }
+    return response.json() as Promise<T>;
+}
+export function InsightBadge({label='AI Generated'}: {label?:string}) { return <AiBadge label={label} variant="editorial"/>; }
+export function InsightLabels({article}: {article:TrendArticle}) { return <div className="pm-insight-labels"><span className="pm-insight-category">{article.articleCategoryLabel || article.category}</span>{article.classification === 'AI Analysis' && <InsightBadge/>}{article.sample && <span>Sample report</span>}</div>; }
+export function InsightSources({article}: {article:TrendArticle}) { const titles = [...new Set(article.sources?.map(s=>{try{return new URL(s.url).hostname.replace(/^www\./,'') || s.title;}catch{return s.title;}}) ?? [])]; return <>{titles.length ? titles.join(', ') : 'Not specified'}</>; }
+export function InsightPublication({article, detail=false}: {article:TrendArticle; detail?:boolean}) {
+    if (detail) return <div className="pm-insight-publication pm-insight-publication-detail">
+        <span>By {article.classification === 'AI Analysis' ? 'PMwaypoint AI Newsroom' : 'PMwaypoint'}</span>
+        <span className="pm-insight-source"><span>Source: <InsightSources article={article}/></span></span>
+        <span><Clock3 size={14} aria-hidden="true"/><span>Published {article.publishedAt ?? article.date}</span></span>
+        <span><Clock3 size={14} aria-hidden="true"/>{article.readMinutes} min read</span>
+    </div>;
+    return <div className="pm-insight-publication"><span><Clock3 size={14} aria-hidden="true"/>Published: {article.date}</span><span>Source: <InsightSources article={article}/></span></div>;
+}
+export function useInsightBookmark(article:TrendArticle, onChanged?: (saved: boolean) => void) {
+    const user=useInsightUser(); const [saved,setSaved]=useState(Boolean(article.saved)); const [busy,setBusy]=useState(false); const [error,setError]=useState('');
+    async function toggle() { if (!user) return insightLogin(); if (busy) return; setBusy(true); setError(''); try {const result=await insightRequest<{saved:boolean}>(`${trendArticleHref(article.slug)}/bookmark`,saved?'DELETE':'POST');setSaved(result.saved);onChanged?.(result.saved);} catch(e){setError(e instanceof Error?e.message:'Unable to save.');} finally{setBusy(false);} }
+    return {saved,busy,error,toggle};
+}
+export function InsightActions({article,settings,bookmark,detail=false,top=false,count}: {article:TrendArticle;settings:TrendDetailSettings;bookmark:ReturnType<typeof useInsightBookmark>;detail?:boolean;top?:boolean;count?:number}) {
+    const user=useInsightUser(); const href=trendArticleHref(article.slug); const n=count??article.commentCount??0;
+    const save=settings.saveEnabled && <SaveContentAction saved={bookmark.saved} busy={bookmark.busy} onToggle={bookmark.toggle} subject="insight" iconSize={detail?19:15}/>;
+    const share=settings.shareEnabled && <SocialShareDialog href={href} title={article.title} trigger={<button type="button" className="pm-home-action"><Share2 size={16}/>{detail&&!top?'Share Article':'Share'}</button>}/>;
+    const commentLabel=<><MessageCircle size={16}/>{n} {n===1?'comment':'comments'}</>;
+    const comments=settings.commentsEnabled && (detail ? <a className="pm-home-action" href="#report-comments">{commentLabel}</a> : <Link className="pm-home-action" href={applicationUrl(`${href}#report-comments`)}>{commentLabel}</Link>);
+    return <><EngagementActionBar className={`pm-insight-actions${top?' is-top':''}`}>
+        {top ? <>{save}{share}<button type="button" className="pm-home-action" onClick={()=>window.print()}><Printer size={16}/>Print</button>{comments}</> : <><ReactionPicker endpoint={`${href}/reaction`} initial={article.viewerReaction} total={article.reactionCount??0} canInteract={Boolean(user)} onJoin={insightLogin} label="article" showZeroCount buttonLabel="likes"/>{comments}{!detail&&share}{save}{detail&&share}</>}
+    </EngagementActionBar>{bookmark.error&&<p className="pm-insight-error" role="alert">{bookmark.error}</p>}</>;
+}

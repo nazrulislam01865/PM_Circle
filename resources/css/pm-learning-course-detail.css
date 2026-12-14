@@ -19,11 +19,9 @@
 .pm-course-detail-cover img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .pm-course-detail-cover-caption { position: absolute; bottom: var(--s2); left: var(--s2); max-width: calc(100% - var(--s4)); background: var(--pm-solid-navy); color: var(--pm-on-solid); padding: var(--s1) var(--s2); border-radius: var(--pm-guide-radius-pill); font-size: var(--pm-guide-text-meta); line-height: var(--pm-guide-line-control); }
 .pm-course-detail-heading { min-width: 0; align-self: start; }
-.pm-course-detail-topic-row { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; color: var(--pm-guide-body-color); font-size: var(--pm-guide-text-meta); }
-.pm-course-detail-topic-row > span { flex: none; white-space: nowrap; font-weight: var(--regular); }
-.pm-course-detail-tags { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); list-style: none; margin: 0; padding: 0; min-width: 0; max-width: 100%; }
+.pm-course-detail-tags { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; gap: var(--s2); list-style: none; margin: 0; padding: 0; min-width: 0; max-width: 100%; }
 .pm-course-detail-tags li { min-width: 0; max-width: 100%; }
-.pm-course-detail-tags a { display: inline-block; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--pm-guide-blue); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); white-space: normal; overflow-wrap: anywhere; text-decoration: none; }
+.pm-course-detail-tags a { display: inline-block; max-width: 100%; padding: var(--s1) var(--s2); border-radius: var(--radius-pill); background: var(--pm-guide-pale); color: var(--pm-guide-blue); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); white-space: normal; overflow-wrap: anywhere; text-decoration: none; }
 .pm-course-detail-tags a:hover { text-decoration: underline; text-underline-offset: .12em; }
 .pm-course-detail-tags a:focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: 2px; }
 .pm-course-detail-access-label { display: inline-block; max-width: 100%; overflow-wrap: anywhere; border-radius: var(--pm-guide-radius-pill); padding: var(--s1) var(--s2); background: var(--pm-guide-green-bg); color: var(--pm-guide-green); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); }
@@ -44,6 +42,10 @@
 .pm-course-detail-heading p { margin: 0 0 var(--s2); }
 .pm-course-detail-summary { font: var(--regular) var(--pm-guide-text-body)/var(--pm-guide-line-body) var(--pm-guide-font); color: var(--pm-guide-body-color); }
 .pm-course-detail-facts, .pm-course-detail-share-status, .pm-course-detail-meta { color: var(--pm-guide-muted); font-size: var(--pm-guide-text-meta); line-height: var(--pm-guide-line-body); }
+.pm-course-detail-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--s1) var(--s2); min-width: 0; }
+.pm-course-detail-fact { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; max-width: 100%; }
+.pm-course-detail-fact > span { min-width: 0; overflow-wrap: anywhere; }
+.pm-course-detail-fact > svg { width: 1em; height: 1em; flex: none; }
 .pm-course-share-action { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
 .pm-course-share-action > button { flex: none; }
 .pm-course-share-action .pm-course-detail-share-status { color: var(--green); font-weight: var(--pm-guide-weight-control); min-width: 0; overflow-wrap: anywhere; }
@@ -192,4 +194,6 @@
 .pm-social-share-options > :is(a, button):hover { background: var(--blue-soft); }
 .pm-social-share-options > :is(a, button):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .pm-social-share-options svg { flex-shrink: 0; }
+.pm-social-share-options .pm-social-brand-x { color: #000; }
+:root.dark .pm-social-share-options .pm-social-brand-x { color: #fff; }
 .pm-course-share-dialog .pm-guide-control { width: 100%; min-width: 0; }

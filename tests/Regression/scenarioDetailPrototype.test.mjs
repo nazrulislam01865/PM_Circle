@@ -15,12 +15,13 @@ test('scenario detail uses isolated, reusable story and context components', () 
 });
 
 test('prototype story sections render server scenario facts, topics, and expiry', () => {
-    for (const label of ['The situation', 'What you know', 'Your decision', "TODAY'S SCENARIO", 'Discussion closes on']) {
+    for (const label of ['The situation', 'What you know', 'Your decision', "TODAY'S SCENARIO"]) {
         assert.ok(story.includes(label), `Missing: ${label}`);
     }
     assert.match(story, /scenario\.situation\.split/);
     assert.match(story, /scenario\.known_facts\.map/);
-    assert.match(story, /scenario\.topics\.join/);
+    assert.match(story, /scenario\.topics\.map/);
+    assert.match(story, /<ScenarioPublicationMeta scenario=\{scenario\} detail/);
     assert.match(story, /scenario\.ai_generated/);
 });
 

@@ -18,7 +18,7 @@ const sections: Record<Page, string[][]> = {
 const pageInfo: Record<Page, {title: string; href: string}> = {
     'explore-ai': {title: 'Explore AI control', href: '/explore-ai'},
     'ai-resume-assistant': {title: 'AI Resume Assistant control', href: '/ai-resume-assistant'},
-    about: {title: 'About Us control', href: '/about'}, trends: {title: 'Trends page control', href: '/pm-trends'},
+    about: {title: 'About Us control', href: '/about'}, trends: {title: 'Insights page control', href: '/insights'},
     'compare-plans': {title: 'Compare Plans control', href: '/pricing'}, 'refund-policy': {title: 'Refund Policy control', href: '/refund-policy'},
 };
 const labels: Record<string, string> = { title: 'Heading', description: 'Description', enabled: 'Show section', linkLabel: 'Link label', href: 'Link destination', searchLabel: 'Search label', searchPlaceholder: 'Search placeholder', topicLabel: 'Topic label', allTopics: 'All topics label', searchAction: 'Search button', clearAction: 'Clear filters button', sourceTitle: 'Source section heading', sampleNoticeTitle: 'Sample disclaimer heading', sampleNoticeText: 'Sample disclaimer text', emptyText: 'Empty results message', noticeTitle: 'Disclaimer heading', noticeText: 'Disclaimer text', relatedTitle: 'Related reports heading', allReportsLabel: 'All reports link', relatedEnabled: 'Show related reports', commentsEnabled: 'Show comments', saveEnabled: 'Show save report button', shareEnabled: 'Show share button', currentLabel: 'Breadcrumb label', metaTitle: 'Browser title', recommended: 'Recommended badge', freeNote: 'Free plan note', proNote: 'Pro plan note', priceUnavailable: 'Unavailable price label', monthlyLabel: 'Monthly option', yearlyLabel: 'Yearly option', monthsLabel: 'Other durations suffix', perMonth: 'Monthly price suffix', durationLabel: 'Duration field label', regionLabel: 'Comparison table accessibility label', adminLabel: 'Admin action', freeGuest: 'Free guest action', freeMember: 'Free member action', plusLabel: 'Plus action', proLabel: 'Pro action', privacyNote: 'Privacy note', billingNote: 'Billing note', note: 'Supporting note', dialogTitle: 'Dialog title', dialogDescription: 'Dialog description', dialogBody: 'Dialog text', navigationTitle: 'Contents link label' };
@@ -57,7 +57,7 @@ function SectionEditor({ page, section, content, version }: Props) {
         form.transform(data => ({ ...data, content: { ...data.content, ...(Array.isArray(data.content.featureCards) ? {
             featureCards: data.content.featureCards.map(row => ({ ...row, help: String(row.help ?? '').split('\n').map(line => line.trim()).filter(Boolean) })),
         } : {}) } }));
-        form.put(applicationUrl(`/admin/public-pages/${page}/${section}`), {preserveScroll: true});
+        form.put(applicationUrl(`/admin/public-pages/${page === 'trends' ? 'insights' : page}/${section}`), {preserveScroll: true});
     }
     const entries = Object.entries(form.data.content);
     const order = editorialFieldOrder[page]?.[section];
@@ -94,11 +94,11 @@ function SectionEditor({ page, section, content, version }: Props) {
 }
 
 export default function PublicPageEditor(props: Props) {
-    const base = `/admin/public-pages/${props.page}`;
+    const base = `/admin/public-pages/${props.page === 'trends' ? 'insights' : props.page}`;
     const { flash } = usePage<{flash?: {status?: string}}>().props;
     return <AdminLayout title={pageInfo[props.page].title} subtitle="Manage the existing public page section by section." active={base}>
-        <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Page sections">{sections[props.page].map(([key,label]) => <Link key={key} href={applicationUrl(`${base}?section=${key}`)} aria-current={props.section === key ? 'page' : undefined} className={`pm-public-page-tab${props.section === key ? ' is-active' : ''}`}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}{props.page === 'trends' && <Link href={applicationUrl("/admin/trend-reports")} className="pm-public-page-tab"><AdminTabLabel icon="reports">Manage reports</AdminTabLabel></Link>}</nav>
+        <nav className="pm-course-content-tabs pm-public-page-tabs" aria-label="Page sections">{sections[props.page].map(([key,label]) => <Link key={key} href={applicationUrl(`${base}?section=${key}`)} aria-current={props.section === key ? 'page' : undefined} className={`pm-public-page-tab${props.section === key ? ' is-active' : ''}`}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}{props.page === 'trends' && <Link href={applicationUrl("/admin/insight-reports")} className="pm-public-page-tab"><AdminTabLabel icon="reports">Manage reports</AdminTabLabel></Link>}</nav>
         {flash?.status && <p className="pm-admin-hint" role="status">{flash.status}</p>}
-        <SectionEditor key={`${props.page}:${props.section}:${props.version}`} {...props}/>
+        <SectionEditor key={`${props.page === 'trends' ? 'insights' : props.page}:${props.section}:${props.version}`} {...props}/>
     </AdminLayout>;
 }

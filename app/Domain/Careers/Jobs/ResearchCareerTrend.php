@@ -17,7 +17,7 @@ final class ResearchCareerTrend implements ShouldQueue
 {
     use Queueable;
     public int $tries = 1;
-    public int $timeout = 65;
+    public int $timeout = 110;
 
     public function __construct(public readonly int $draftId) {}
 
@@ -35,7 +35,7 @@ final class ResearchCareerTrend implements ShouldQueue
             if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
             $input = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
             $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($input['settings']);
-            $sources = $research->discover($settings, $input['brief'], $row->id, $row->trend_research_error === 'TREND_RESEARCH_ENRICHING');
+            $sources = $research->discover($settings, $input['brief'], $row->id, $row->trend_research_error === 'TREND_RESEARCH_ENRICHING', $input['excluded_evidence_urls'] ?? []);
             if (count($sources) < (int)$settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES',422);
             // Sufficient eligible evidence proceeds to writing; do not buy an optional extra search.
             // Source IDs and admission are committed atomically. No request exists before this point.
@@ -43,7 +43,7 @@ final class ResearchCareerTrend implements ShouldQueue
                 $current = DB::table('ai_editorial_drafts')->where('id',$row->id)->lockForUpdate()->first();
                 if ($current->status !== 'researching' || $current->request_id) return;
                 DB::table('ai_editorial_drafts')->where('id',$row->id)->update(['status'=>'queued','source_refs_json'=>json_encode($sources),'trend_research_due_at'=>null,'updated_at'=>now()]);
-                $editorial->createTrendDraft($sources,$row->slot_key,$input['brief'],$row->publication_at ? Carbon::parse($row->publication_at,'UTC')->setTimezone($settings['timezone']) : null,$settings);
+                $editorial->createTrendDraft($sources,$row->slot_key,$input['brief'],$row->publication_at ? Carbon::parse($row->publication_at,'UTC')->setTimezone($settings['timezone']) : null,$settings, manualRetry: ! empty($input['manual_retry']));
             },3);
         } catch (AiFailure $e) {
             $this->recordFailure($e->safeCode, $settings, (int)$row->trend_research_attempts+1, $e->details);

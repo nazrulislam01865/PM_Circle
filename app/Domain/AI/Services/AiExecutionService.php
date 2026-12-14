@@ -230,6 +230,15 @@ final class AiExecutionService
                 }
                 if ($trendDecision !== null) {
                     $trendReviewCode = $trendDecision === 'no_publish' ? 'TREND_NO_PUBLISH' : 'TREND_NEEDS_REVIEW';
+                    if (! empty($input['automatic_research'])) {
+                        $draft = DB::table('ai_editorial_drafts')->where('id', $request->subject_id)->first(['trend_research_context', 'trend_research_attempts', 'generation_attempts']);
+                        if ($draft?->trend_research_context) {
+                            $researchContext = json_decode(Crypt::decryptString($draft->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
+                            $trendCorrection = \App\Domain\Careers\Services\CareerTrendGeneration::canResearchDecision(
+                                app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get(), $researchContext['settings'] ?? [],
+                                (int) $draft->generation_attempts, (int) $draft->trend_research_attempts, ! empty($researchContext['decision_refreshed']));
+                        }
+                    }
                 } else {
                     $allowed = array_column($input['verified_sources'] ?? [], 'url');
                     $urls = array_values(array_unique($validated['source_urls']));
@@ -369,7 +378,7 @@ final class AiExecutionService
                     }
                     $this->credits->finish($row->user_id, $id, $charge);
                 } elseif ($row->subject_type === 'editorial_draft') {
-                    $status = $trendDecision === 'no_publish' ? 'cancelled' : ($trendCorrection ? 'queued' : 'pending_review');
+                    $status = $trendCorrection ? 'queued' : ($trendDecision === 'no_publish' ? 'cancelled' : ($trendDecision === 'needs_review' ? 'failed' : 'pending_review'));
                     if ($row->feature_code === 'scenario_generate') {
                         $slot = DB::table('ai_editorial_drafts')->where('id', $row->subject_id)->value('slot_key');
                         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();

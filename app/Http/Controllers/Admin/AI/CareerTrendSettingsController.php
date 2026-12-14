@@ -18,13 +18,18 @@ use Inertia\Response;
 
 final class CareerTrendSettingsController extends Controller
 {
-    public function index(Request $request, AiAdminAccess $access, CareerTrendSettings $settings, TrendAiConnection $connections): Response
+    public function index(Request $request, AiAdminAccess $access, CareerTrendSettings $settings, TrendAiConnection $connections): Response|RedirectResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
         $values = $settings->get();
+        if ($request->query('section') !== 'reports' && $request->query('tab') === 'schedule') {
+            return to_route('admin.ai.career-trends.index', ['section' => 'reports', 'list' => 'review']);
+        }
         if ($request->query('section') === 'reports') {
+            $reviewId = $request->validate(['draft' => ['sometimes', 'integer', 'min:1']])['draft'] ?? null;
             return Inertia::render('admin/CareerTrendReports', [
                 'list' => $request->query('list') === 'failed' ? 'failed' : 'drafts',
+                'reviewId' => $reviewId ? (int) $reviewId : null,
                 'minimum' => (int) $values['minimum_sources'],
                 'coverEnabled' => (bool) $values['cover_enabled'],
                 'timezone' => $values['timezone'],
@@ -36,7 +41,7 @@ final class CareerTrendSettingsController extends Controller
         return Inertia::render('admin/CareerTrendSettings', [
             'settings' => array_diff_key($values, ['language' => true, 'auto_publish_by' => true]),
             'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
-            'tab' => in_array($request->query('tab'), ['schedule', 'content', 'ai', 'history'], true) ? $request->query('tab') : 'schedule',
+            'tab' => in_array($request->query('tab'), ['schedule', 'content', 'ai', 'history'], true) ? $request->query('tab') : 'content',
             'coverModel' => fn () => app(\App\Domain\AI\Services\EditorialImageConnection::class)->model(),
             'coverConnection' => fn () => app(\App\Domain\AI\Services\EditorialImageConnection::class)->status(),
             'options' => fn () => $this->options(),
@@ -99,7 +104,22 @@ final class CareerTrendSettingsController extends Controller
             $before = DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
             abort_unless($before, 503, 'Career Trends settings have not been initialized.');
             $old = json_decode($before->settings, true, 512, JSON_THROW_ON_ERROR);
-            $values = CareerTrendSettings::normalize(array_replace($old, $values));
+            $section = $values['settings_section'] ?? null;
+            unset($values['settings_section']);
+            if ($section) {
+                $fields = CareerTrendSettings::sectionFields($section);
+                $values = array_intersect_key($values, array_flip($fields));
+                if ($section === 'ai') $values['prototype_template'] = true;
+            }
+            if (isset($values['generation_mode'])) {
+                $values['custom_schedule'] = true;
+                sort($values['publish_times'], SORT_STRING);
+                sort($values['publish_days'], SORT_NUMERIC);
+                $values['publish_time'] = $values['publish_times'][0];
+                $values['publish_day'] = $values['publish_days'][0];
+                $values['articles_per_day'] = (string) count($values['publish_times']);
+            }
+            $values = CareerTrendSettings::current(array_replace(CareerTrendSettings::current($old), $values));
             $values['cover_enabled'] = (bool) $values['cover_enabled'];
             $values['evergreen_override'] = (bool) $values['evergreen_override'];
             // Explicit opt-in is tied to the authorized administrator; never accept the ID from the client.
@@ -114,6 +134,11 @@ final class CareerTrendSettingsController extends Controller
                 if (count(array_unique(array_map('strtolower',$raw))) !== count($domains) || count($domains)>16) throw \Illuminate\Validation\ValidationException::withMessages([$field=>'Enter up to 16 valid publisher domains without URLs.']);
                 $values[$field] = implode(', ', $domains);
             }
+            $urls = \App\Domain\Careers\Services\InsightFeedIngestion::urls($values);
+            if (count($urls) > 8 || ($values['rss_enabled'] && ! array_filter($urls, fn ($url) => \App\Domain\Careers\Services\InsightFeedIngestion::allowedUrl($url, $values))) || array_filter($urls, fn ($url) => \App\Domain\Careers\Services\CareerTrendResearch::canonicalUrl($url) === null)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['rss_urls' => 'Enter up to eight HTTPS feed URLs from enabled publisher domains; RSS requires at least one feed.']);
+            }
+            $values['rss_urls'] = implode("\n", $urls);
             unset($values['research_tool_price_usd'], $values['research_reserve_usd']); // Legacy per-feature pricing is no longer used.
             foreach (['research_max_tool_calls','research_daily_limit'] as $field) $values[$field] = (string) ($values[$field] ?? '');
             if ((int)$values['minimum_sources'] > (int)$values['max_sources']) throw \Illuminate\Validation\ValidationException::withMessages(['max_sources'=>'Maximum sources must be at least the minimum sources.']);

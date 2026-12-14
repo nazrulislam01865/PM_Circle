@@ -309,6 +309,53 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertDatabaseHas('trend_articles', ['title' => $report['title'], 'status' => 'published']);
     }
 
+    public function test_editorial_skip_researches_distinct_evidence_once_and_never_forces_publication(): void
+    {
+        $this->configure(['minimum_sources'=>'2','max_sources'=>'4','quality_enabled'=>false,'research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
+        Queue::fake();
+        $oldUrls = ['https://pmi.org/first','https://ilo.org/first'];
+        $freshUrls = ['https://pmi.org/second','https://ilo.org/second'];
+        $searches = 0; $writes = 0;
+        $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$searches,&$writes,$oldUrls,$freshUrls,$response) {
+            if (isset($request['tools'])) {
+                $urls = $searches++ === 0 ? $oldUrls : [$oldUrls[0], ...$freshUrls];
+                if ($searches === 2) {
+                    $context = json_decode($request['input'], true);
+                    $this->assertEqualsCanonicalizing($oldUrls, $context['previously_unsuitable_evidence_urls']);
+                }
+                return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                    ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>array_map(fn ($url)=>['url'=>$url],$urls)]],
+                    ['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode(['sources'=>array_map(fn ($url)=>['url'=>$url,'page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>str_repeat('Research evidence describes practical project management skills, delivery practices and coordination. ', 10)],$urls)])]]],
+                ]]);
+            }
+            if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
+            ++$writes;
+            return $response(['status'=>'no_publish','reason'=>'Evidence is insufficient for a distinct report.','article'=>null]);
+        }]);
+        $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
+        $id = $queue->admit('trend:editorial-recovery',null)['draft_id'];
+        $job = new ResearchCareerTrend($id);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $first = DB::table('ai_editorial_drafts')->find($id);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($first->request_id);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'queued']);
+        $this->assertDatabaseHas('ai_requests',['id'=>$first->request_id,'status'=>'completed','error_code'=>'TREND_NO_PUBLISH']);
+        $this->assertTrue($queue->correct($id,(int)$first->request_id));
+        $this->assertFalse($queue->correct($id,(int)$first->request_id));
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $second = DB::table('ai_editorial_drafts')->find($id);
+        $this->assertNotEquals($first->request_id,$second->request_id);
+        $this->assertEqualsCanonicalizing($freshUrls, DB::table('trend_sources')->whereIn('id',json_decode($second->source_refs_json,true))->pluck('canonical_url')->all());
+        $this->assertSame(1,json_decode($second->trend_research_diagnostics,true)['previously_unsuitable']);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($second->request_id);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'cancelled','payload_encrypted'=>null]);
+        $this->assertFalse($queue->correct($id,(int)$second->request_id));
+        $this->assertSame(2,$searches);
+        $this->assertSame(2,$writes);
+    }
+
     public function test_duplicate_output_is_retained_and_cannot_release_until_corrected(): void
     {
         $this->configure(['minimum_sources'=>'2','quality_enabled'=>false,'research_retry'=>false,'research_attempts'=>'3','cover_enabled'=>false]);

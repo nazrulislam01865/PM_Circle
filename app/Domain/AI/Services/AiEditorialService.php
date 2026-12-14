@@ -152,7 +152,7 @@ final class AiEditorialService
         });
     }
 
-    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null, ?array $researchSettings = null): array
+    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null, ?array $researchSettings = null, bool $manualRetry = false): array
     {
         if (! config('pm-ai.editorial_enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
@@ -168,7 +168,7 @@ final class AiEditorialService
         if ($keywords) $settings['topics'] = [];
         if ($sources->contains(fn ($source) => ! \App\Domain\Careers\Services\CareerTrendResearch::eligibleStoredSource($source, $settings))) throw new AiFailure('UNVERIFIED_SOURCES', 422);
         if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
-        return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication, $researchSettings): array {
+        return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication, $researchSettings, $manualRetry): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature' => 'trend_draft', 'slot_key' => $slot,
                 'source_refs_json' => json_encode($sources->pluck('id')->all()),
@@ -194,7 +194,7 @@ final class AiEditorialService
                 'request' => $this->gateway->submitEditorial('trend_draft', $draft->id,
                     [
                         'verified_sources' => $context, 'report_settings' => \App\Domain\Careers\Services\CareerTrendSettings::generationSettings($settings),
-                        'editorial_keywords' => $keywords, 'editorial_brief' => $brief, 'automatic_research' => $researchSettings !== null,
+                        'editorial_keywords' => $keywords, 'editorial_brief' => $brief, 'automatic_research' => $researchSettings !== null, 'trend_manual_retry' => $manualRetry,
                         'week_start' => ($publication ? Carbon::instance($publication) : now($settings['timezone']))->startOfWeek()->toDateString(),
                         'research_date' => now($settings['timezone'])->toDateString(), 'research_at' => now($settings['timezone'])->toIso8601String(),
                         'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(),
@@ -287,10 +287,10 @@ final class AiEditorialService
         }, 3);
     }
 
-    public function approve(User $actor, int $id, string $reason, bool $allowPrivateTestReview = false): void
+    public function approve(User $actor, int $id, string $reason, bool $allowPrivateTestReview = false, ?\DateTimeInterface $trendPublication = null, bool $releaseImmediately = false): void
     {
         $this->access->authorize($actor, 'ai.manage_editorial');
-        DB::transaction(function () use ($actor, $id, $reason, $allowPrivateTestReview): void {
+        DB::transaction(function () use ($actor, $id, $reason, $allowPrivateTestReview, $trendPublication, $releaseImmediately): void {
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->exists()) {
                 DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
             }
@@ -315,6 +315,7 @@ final class AiEditorialService
                     if ($issues) throw new AiFailure($issues[0], 422);
                 }
             }
+            if (($releaseImmediately && $draft->feature !== 'trend_draft') || ($trendPublication !== null && ($draft->feature !== 'trend_draft' || Carbon::instance($trendPublication)->isPast()))) throw new AiFailure('INVALID_PUBLICATION_DATE', 422);
             if ($draft->feature === 'trend_draft') {
                 if (\App\Domain\Careers\Services\CareerTrendGeneration::qualityHeld($draft->trend_quality)) throw new AiFailure('TREND_QUALITY_BELOW_MINIMUM', 422);
                 $this->assertTrendDistinct($draft, $data);
@@ -326,9 +327,10 @@ final class AiEditorialService
             }
             DB::table('ai_editorial_drafts')->where('id', $id)->update([
                 'status' => 'approved', 'reviewed_by' => $actor->id, 'updated_at' => now(),
+                ...($trendPublication !== null ? ['publication_at' => Carbon::instance($trendPublication)->utc()] : ($releaseImmediately ? ['publication_at' => null] : [])),
             ]);
             $this->access->audit($actor->id, 'editorial.approve', 'ai_editorial_drafts',
-                $id, ['status' => $draft->status], ['status' => 'approved'], $reason);
+                $id, ['status' => $draft->status], ['status' => 'approved', ...($trendPublication !== null ? ['publication_at' => Carbon::instance($trendPublication)->utc()->toIso8601String()] : ($releaseImmediately ? ['publication_at' => null] : []))], $reason);
             if ($draft->feature === 'scenario_generate' && $rules['cover_enabled'] && $draft->cover_status === null) {
                 DB::afterCommit(function () use ($id): void {
                     try { app(\App\Domain\DailyChallenge\Services\DailyChallengeCoverWorkflow::class)->queue($id); }

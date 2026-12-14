@@ -195,6 +195,32 @@
     --pm-guide-radius-card: .875rem;
     --pm-guide-card-padding: var(--pm-guide-s4);
     --pm-guide-card-gap: var(--pm-guide-s4);
+    /* Approved Browse course card prototype; no changes to other card or button roles. */
+    --pm-browse-course-cover-ratio: 16 / 10;
+    --pm-browse-course-inset: var(--pm-guide-s3);
+    --pm-browse-course-title-size: var(--pm-guide-text-h3);
+    --pm-browse-course-summary-leading: var(--pm-guide-line-body);
+    --pm-browse-course-meta-size: var(--pm-guide-text-meta);
+    --pm-browse-course-tag-bg: #f0f3f6;
+    --pm-browse-course-tag-border: #d6dce3;
+    --pm-browse-course-category-border: #ccdaeb;
+    --pm-browse-course-free-border: #9bd9c3;
+    --pm-browse-course-premium-border: #d1c9e9;
+    --pm-browse-course-button: #2452d9;
+    --pm-browse-course-button-hover: #1d43b7;
+    --pm-browse-course-star: #efa928;
+    --pm-browse-course-bookmark-size: var(--control-touch);
+    --pm-browse-course-bookmark-visual: calc(var(--control-touch) - var(--pm-guide-s2));
+    --pm-browse-course-button-text: var(--pm-guide-text-body);
+    --pm-browse-course-icon-size: 1em;
+    --pm-browse-course-tag-rows: 1;
+    --pm-browse-course-title-lines: 2;
+    --pm-browse-course-summary-lines: 3;
+    --pm-browse-course-metric-rows: 1;
+    --pm-browse-course-wrapped-metric-rows: 2;
+    --pm-browse-course-narrow-metric-rows: 3;
+    --pm-browse-course-access-lines: 2;
+
     /* Lesson cue-card roles from the approved study prototype. Opt-in only. */
     --pm-lesson-cue-ratio: 3 / 4;
     --pm-lesson-cue-perspective: 60rem;
@@ -218,6 +244,9 @@
     --pm-guide-report-list-width: 57.5rem;
     /* Article reading roles, separate from the full-width Trends listing. */
     --pm-guide-report-reading-width: var(--pm-guide-reading-width);
+    /* Insights editorial reading layout, scoped to the article detail page. */
+    --pm-insight-headline-size: clamp(1.65rem,3vw,2.15rem);
+    --pm-insight-section-size: 1.25rem;
     --pm-guide-report-banner-title-width: 53rem;
     --pm-guide-report-section-heading: 1.375rem;
     --pm-guide-report-section-tracking: -.025em;
@@ -1642,6 +1671,15 @@
         --pm-guide-shadow: 0 4px 14px rgb(0 0 0 / 20%);
         --pm-guide-soft: #111e30;
         --pm-guide-star: #ffd58b;
+        --pm-browse-course-tag-bg: var(--pm-guide-soft);
+        --pm-browse-course-tag-border: var(--pm-guide-line);
+        --pm-browse-course-category-border: var(--pm-guide-line);
+        --pm-browse-course-free-border: var(--pm-guide-green);
+        --pm-browse-course-premium-border: var(--pm-guide-purple);
+        --pm-browse-course-button: #2452d9;
+        --pm-browse-course-button-hover: #315de0;
+        --pm-browse-course-star: var(--pm-guide-star);
+
         --pm-home-ai-background-end: #204155;
         --pm-home-ai-background-start: #203b55;
         --pm-home-ai-glow: #1a183f;

@@ -38,7 +38,7 @@ const MAX_DRAFTS = 24;
 let draftViewer = 0;
 
 /** Shared post/discussion comment editor. Scenario replies provide a text-submit callback; post comments use their existing media endpoint. */
-export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, maxLength = 3000 }: {
+export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, maxLength = 3000, minLength = 2, allowMentions = true, placeholder, submitLabel }: {
     postId?: number;
     parentId?: number | null;
     avatarName: string;
@@ -49,6 +49,10 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
     onSubmitText?: (body: string, mentions: ReturnType<typeof mentionPayload>) => Promise<void>;
     allowMedia?: boolean;
     maxLength?: number;
+    minLength?: number;
+    allowMentions?: boolean;
+    placeholder?: string;
+    submitLabel?: string;
     onCancel?: () => void;
     replyToName?: string;
     replyToUserId?: number;
@@ -90,13 +94,13 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
     };
     const trimmedLength = Array.from(body.trim()).length;
     const hasOnlyInitialMention = Boolean(initialMention) && body.trim() === initialMention.trim();
-    const valid = trimmedLength <= maxLength && ((!hasOnlyInitialMention && trimmedLength >= 2) || (allowMedia && Boolean(file) && (trimmedLength === 0 || hasOnlyInitialMention)));
-    const mentionOpen = Boolean(mention && viewer && canInteract && !busy);
+    const valid = trimmedLength <= maxLength && ((!hasOnlyInitialMention && trimmedLength >= minLength) || (allowMedia && Boolean(file) && (trimmedLength === 0 || hasOnlyInitialMention)));
+    const mentionOpen = Boolean(allowMentions && mention && viewer && canInteract && !busy);
     const currentSuggestions = suggestions?.match === mention ? suggestions : null;
     const members = currentSuggestions?.members ?? [];
 
     useEffect(() => {
-        if (!mention || !viewer || !canInteract || busy) return;
+        if (!allowMentions || !mention || !viewer || !canInteract || busy) return;
         const request = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
@@ -112,7 +116,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
             }
         }, 250);
         return () => { window.clearTimeout(timer); request.abort(); };
-    }, [mention, viewer, canInteract, busy]);
+    }, [allowMentions, mention, viewer, canInteract, busy]);
 
     useEffect(() => {
         if (!file) { setPreview(null); return; }
@@ -245,21 +249,21 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
         } finally { sending.current = false; setBusy(false); }
     };
 
-    return <form data-interactive={canInteract} data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}`} onSubmit={event => { void submit(event); }} aria-label={isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment'}>
+    return <form data-interactive={canInteract} data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}${!allowMedia ? ' pm-comment-compose--text-only' : ''}`} onSubmit={event => { void submit(event); }} aria-label={isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment'}>
         <Avatar name={avatarName} src={avatarSrc} size={compact ? 32 : 38} />
         <div className="pm-comment-compose-field">
             <div className="pm-comment-compose-input-row">
             <div className={`pm-comment-editor${selectedMentions.length ? ' pm-comment-editor--highlighted' : ''}`}>
             <div ref={mirror} className="pm-comment-editor-mirror" aria-hidden="true"><CommentMentionText body={body} mentions={selectedMentions}/>{body.endsWith('\n') ? '\u200b' : ''}</div>
             <textarea ref={editor} onScroll={event => { if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={isReply ? 'Write a reply' : 'Add a comment'}
-                placeholder={isReply ? 'Write a reply...' : 'Add a comment...'}
+                placeholder={placeholder ?? (isReply ? 'Write a reply...' : 'Add a comment...')}
                 maxLength={maxLength} rows={1} value={body}
                 onChange={event => {
                     const value = event.target.value;
                     const next = updateCommentMentions(body, value, selectedMentions);
                     if (!rememberDraft(value, next)) return;
                     setSelectedMentions(next); setBody(value);
-                    setMention(commentMentionAt(value, event.target.selectionStart, mention));
+                    setMention(allowMentions ? commentMentionAt(value, event.target.selectionStart, mention) : null);
                     setActiveMention(0);
                 }} readOnly={!canInteract || busy}
                 aria-autocomplete={mentionOpen ? 'list' : undefined}
@@ -280,7 +284,7 @@ export function CommentComposer({ postId, parentId = null, avatarName, avatarSrc
                         <input type="file" ref={photoInput} hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
                     </>}
                     {isReply && onCancel && <button type="button" title="Cancel reply" aria-label="Cancel reply" disabled={busy} onClick={onCancel}><X size={19}/></button>}
-                    <button className="pm-comment-submit" type="submit" aria-label={busy ? 'Sending comment' : isReply ? 'Send reply' : 'Send comment'} title={isReply ? 'Send reply' : 'Send comment'} disabled={!canInteract || !valid || busy}>
+                    <button className="pm-comment-submit" type="submit" aria-label={busy ? 'Sending comment' : (submitLabel ?? (isReply ? 'Send reply' : 'Send comment'))} title={submitLabel ?? (isReply ? 'Send reply' : 'Send comment')} disabled={!canInteract || !valid || busy}>
                         {busy ? <LoaderCircle size={21} className="animate-spin" aria-hidden="true"/> : <Send size={21} aria-hidden="true"/>}
                     </button>
                 </div>

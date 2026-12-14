@@ -59,6 +59,9 @@
 .pm-comment-engagement .pm-home-action[aria-pressed='true']:hover { background: var(--blue-soft); }
 .pm-comment-engagement .pm-home-reaction-options { z-index: 45; }
 
+.pm-engagement-actions .pm-home-action.pm-save-content-action.is-selected[aria-pressed="true"] { color: var(--blue); }
+.pm-engagement-actions .pm-save-content-action--compact svg { width: 15px; height: 15px; }
+
 .pm-comment-compose {
     display: flex; align-items: flex-start; gap: var(--s3);
     width: 100%; min-width: 0;
@@ -342,3 +345,14 @@
 .pm-comment-compose--reply .pm-comment-editor { flex-basis: 100%; }
 @media (max-width: 42rem) { .pm-comment-editor { flex-basis: 100%; } .pm-comment-editor-mirror, .pm-comment-compose-field .pm-comment-editor textarea { padding: var(--s3); } }
 @media (forced-colors: active) { .pm-comment-editor--highlighted .pm-comment-editor-mirror { visibility: hidden; } .pm-comment-compose-field .pm-comment-editor--highlighted textarea { color: CanvasText; } }
+
+/* One root discussion input for Daily Challenge and Insights. */
+.pm-discussion-response { margin:0; }
+.pm-discussion-response-field { flex:1; min-width:0; }
+.pm-discussion-response .pm-response-textarea { display:block; width:100%; min-height:var(--control-height); height:auto; min-block-size:4rem; }
+/* Author roles must not inherit the timestamp's automatic left margin. */
+.pm-thread-author > span.pm-thread-author-role { margin-inline-start:0; flex-shrink:1; white-space:normal; overflow-wrap:anywhere; min-width:0; }
+
+/* Text-only composers share the post input geometry; center the avatar against the first input row. */
+.pm-comment-compose--text-only > .pm-avatar { margin-block-start: max(0px, calc((var(--control-height) + 2 * var(--s1) + 2px - 38px) / 2)); }
+.pm-comment-compose--text-only.pm-comment-compose--reply > .pm-avatar { margin-block-start: max(0px, calc((var(--control-height) + 2 * var(--s1) + 2px - 32px) / 2)); }

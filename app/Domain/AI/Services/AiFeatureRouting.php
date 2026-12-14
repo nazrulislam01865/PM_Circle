@@ -126,11 +126,11 @@ final class AiFeatureRouting
     }
 
     /** Snapshot routing and prices before dispatch. No secrets are stored in the snapshot. */
-    public function snapshot(int $requestId, string $feature, array $prices, ?int $trendAttempt = null, ?string $provider = null): array
+    public function snapshot(int $requestId, string $feature, array $prices, ?int $trendAttempt = null, ?string $provider = null, bool $manualTrendRetry = false): array
     {
         $route = $this->route($feature);
         if (! $route || (! $route->primary_credential_id && ! $route->backup_credential_id)) {
-            if ($feature === 'trend_draft' && $trendAttempt === 4) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
+            if ($feature === 'trend_draft' && $trendAttempt === 4 && ! $manualTrendRetry) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
             if ($provider === null || ! AiProviderRegistry::isCompatibleChat($provider)) return $prices;
         }
         $request = DB::table('ai_requests')->where('id', $requestId)->first(['model', 'provider', 'subject_type']);
@@ -149,9 +149,11 @@ final class AiFeatureRouting
             }
         }
         if ($feature === 'trend_draft' && $request->subject_type === 'editorial_draft' && $trendAttempt !== null) {
-            if ($trendAttempt === 4 && (count($candidates) < 2 || ! $route->backup_model || ($candidates[0]['id'] === $candidates[1]['id'] && $candidates[0]['model'] === $candidates[1]['model']))) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
-            // First three attempts use the primary; fourth uses only the approved backup.
-            $candidates = [$candidates[$trendAttempt === 4 ? 1 : 0]];
+            $hasBackup = count($candidates) >= 2 && ! empty($route?->backup_model)
+                && ($candidates[0]['id'] !== $candidates[1]['id'] || $candidates[0]['model'] !== $candidates[1]['model']);
+            if ($trendAttempt === 4 && ! $hasBackup && ! $manualTrendRetry) throw new AiFailure('TREND_FALLBACK_NOT_CONFIGURED', 422);
+            // Automatic attempt four requires an approved backup. Explicit admin retry can use primary.
+            $candidates = [$candidates[$trendAttempt === 4 && $hasBackup ? 1 : 0]];
         }
         $safetyOutput = 0;
         foreach ($candidates as &$candidate) {

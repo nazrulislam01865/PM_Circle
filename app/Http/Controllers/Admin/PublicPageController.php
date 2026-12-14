@@ -16,8 +16,10 @@ use Inertia\Response;
 
 final class PublicPageController extends Controller
 {
-    public function edit(Request $request, string $page): Response
+    public function edit(Request $request, string $page): Response|RedirectResponse
     {
+        if ($page === 'trends') return to_route('admin.public-pages.edit', ['page'=>'insights'] + $request->query(), 301);
+        $page = $page === 'insights' ? 'trends' : $page;
         $record = HomePageContent::query()->where('key', PublicPageContent::key($page))->first();
         $content = PublicPageContent::resolve($page, $record?->content ?? []);
         $section = $request->query('section', 'banner');
@@ -27,6 +29,7 @@ final class PublicPageController extends Controller
 
     public function update(UpdatePublicPageRequest $request, string $page, string $section): RedirectResponse
     {
+        $page = $page === 'insights' ? 'trends' : $page;
         $data = $request->validated();
         DB::transaction(function () use ($request, $page, $section, $data): void {
             $key = PublicPageContent::key($page);
@@ -45,6 +48,6 @@ final class PublicPageController extends Controller
             $record->forceFill(['content' => $content, 'revision' => $record->revision + 1, 'updated_by' => $request->user()->id])->save();
         }, 3);
         PublicPageContent::clear($page);
-        return to_route('admin.public-pages.edit', ['page' => $page, 'section' => $section])->with('status', 'Page section saved.');
+        return to_route('admin.public-pages.edit', ['page' => $page === 'trends' ? 'insights' : $page, 'section' => $section])->with('status', 'Page section saved.');
     }
 }

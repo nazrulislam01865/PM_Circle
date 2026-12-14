@@ -20,11 +20,26 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
         return true;
     }
 
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if (! $this->has('generation_mode') || $this->input('settings_section') === 'content' || $validator->errors()->any()) return;
+            $times = $this->input('publish_times', []);
+            $mode = $this->input('generation_mode');
+            if (($mode === 'single' && count($times) !== 1) || ($mode === 'multiple' && count($times) < 2)) {
+                $validator->errors()->add('publish_times', 'Choose one time for Single or two to three distinct times for Multiple.');
+            }
+        });
+    }
+
     public function rules(): array
     {
         $rules = [
+            'settings_section' => ['sometimes', Rule::in(['content','ai','schedule'])],
             'automation_enabled' => ['sometimes', 'boolean'],
             'automatic_research' => ['sometimes', 'boolean'],
+            'rss_enabled' => ['sometimes', 'boolean'],
+            'rss_urls' => ['sometimes', 'nullable', 'string', 'max:4100'],
             'research_max_tool_calls' => ['sometimes','integer','min:1','max:10'],
             'research_daily_limit' => ['sometimes','integer','min:1','max:100'],
             'research_retry' => ['sometimes', 'boolean'],
@@ -40,6 +55,7 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             }],
             'cover_prompt' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'keywords' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'preferred_tags' => ['sometimes', 'nullable', 'string', 'max:400'],
             'excluded_topics' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'template_title' => ['sometimes', 'required', 'string', 'max:1000'],
             'template_tone' => ['sometimes', 'required', 'string', 'max:1000'],
@@ -47,6 +63,10 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'template_body' => ['sometimes', 'required', 'string', 'max:2000'],
             'ai_provider' => ['required', Rule::in(array_keys(TrendAiConnection::providers()))],
             'publish_time' => ['required', 'date_format:H:i'],
+            'publish_days' => ['required_with:generation_mode', 'array', 'list', 'min:1', 'max:7'],
+            'publish_days.*' => ['required', 'string', 'distinct', Rule::in(['0','1','2','3','4','5','6'])],
+            'publish_times' => ['required_with:generation_mode', 'array', 'list', 'min:1', 'max:3'],
+            'publish_times.*' => ['required', 'distinct', 'date_format:H:i'],
             'title_pattern' => ['required', 'string', 'max:160'],
             'include_source_links' => ['required', 'boolean'],
             'include_source_dates' => ['required', 'boolean'],
@@ -66,10 +86,22 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
                 $rules[$key] = ['required', 'array', 'min:1', 'max:'.count($choices)];
                 $rules[$key.'.*'] = ['required', 'string', 'distinct', Rule::in([...array_keys($choices), 'executive_summary', 'hiring_signals', 'skills', 'actions'])];
             } else {
-                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts','article_type','article_length','primary_category','articles_per_day'], true) ? 'sometimes' : 'required', 'string', $allowed];
+                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts','article_type','article_length','primary_category','articles_per_day','generation_mode','crawl_frequency'], true) ? 'sometimes' : 'required', 'string', $allowed];
             }
         }
 
+        $section = $this->input('settings_section');
+        if (is_string($section) && CareerTrendSettings::sectionFields($section)) {
+            $fields = [...CareerTrendSettings::sectionFields($section), 'settings_section'];
+            $rules = array_filter($rules, fn ($key) => in_array(explode('.', $key)[0], $fields, true), ARRAY_FILTER_USE_KEY);
+            if ($section === 'schedule') $rules['generation_mode'][0] = 'required';
+            if ($section === 'ai') {
+                $rules['generation_mode'][0] = 'required_with:publish_days,publish_times';
+                foreach (['frequency', 'timezone', 'lead_hours', 'publishing_mode'] as $field) {
+                    $rules[$field][0] = 'required_with:generation_mode';
+                }
+            }
+        }
         return $rules;
     }
 }

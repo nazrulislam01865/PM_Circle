@@ -24,6 +24,32 @@ final class CareerTrendSchedule
         return $publish > $clock ? $publish : null;
     }
 
+    /** All due publication slots, ordered by date/time, within the existing draft lead window. */
+    public static function dueSlots(array $settings, DateTimeInterface $now): array
+    {
+        if (empty($settings['custom_schedule'])) {
+            $publication = self::due($settings, $now);
+            return $publication ? array_fill_keys(self::slots($settings, $publication), $publication) : [];
+        }
+        $clock = DateTimeImmutable::createFromInterface($now)->setTimezone(new DateTimeZone($settings['timezone']));
+        $anchor = $clock->modify('+'.(int) $settings['lead_hours'].' hours');
+        $times = array_values(array_unique($settings['publish_times']));
+        sort($times, SORT_STRING);
+        $slots = [];
+        for ($day = $clock->setTime(0, 0); $day <= $anchor; $day = $day->modify('+1 day')) {
+            if ($settings['frequency'] === 'weekly' && ! in_array($day->format('w'), $settings['publish_days'], true)) continue;
+            foreach ($times as $index => $time) {
+                [$hour, $minute] = array_map('intval', explode(':', $time));
+                $publication = $day->setTime($hour, $minute);
+                if ($publication > $clock && $publication <= $anchor) {
+                    // Retain date/index identity used by existing drafts, including after a time edit.
+                    $slots[self::slot($publication, $index + 1)] = $publication;
+                }
+            }
+        }
+        return $slots;
+    }
+
     public static function slots(array $settings, DateTimeInterface $publication): array
     {
         $count = $settings['frequency'] === 'daily' ? max(1, min(3, (int) ($settings['articles_per_day'] ?? 1))) : 1;

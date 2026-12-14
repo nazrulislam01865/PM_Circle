@@ -43,7 +43,7 @@ test('composer uses only the shared protected lookup and cancels outdated reques
     assert.match(composer, /setSelectionRange\(end, end\)/);
     assert.doesNotMatch(composer, /pm-comment-reply-context/);
     assert.match(composer, /aria-label="Cancel reply"/);
-    assert.match(composer, /if \(!mention \|\| !viewer \|\| !canInteract \|\| busy\) return/);
+    assert.match(composer, /if \(!allowMentions \|\| !mention \|\| !viewer \|\| !canInteract \|\| busy\) return/);
     assert.match(composer, /\/members\/mention-suggestions\?q=/);
     assert.match(composer, /250\)/);
     assert.match(composer, /request\.abort\(\)/);

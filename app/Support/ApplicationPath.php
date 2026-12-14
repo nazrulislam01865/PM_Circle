@@ -35,7 +35,7 @@ final class ApplicationPath
         if (! str_starts_with($path, '/') || str_starts_with($path, '//')) {
             return $path;
         }
-        $path = self::canonical($path);
+        $path = preg_replace('~^/pm-trends(?=/|[?#]|$)~', '/insights', self::canonical($path));
         if (self::prefix() === '') {
             return $path;
         }

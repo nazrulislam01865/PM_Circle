@@ -18,7 +18,7 @@ final class CareerTrendResearchQueue
             $existing = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->where('slot_key',$slot)->first();
             if ($existing) return ['draft_id'=>$existing->id,'status'=>$existing->status];
             $settings = app(CareerTrendSettings::class)->get();
-            app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            if (empty($settings['rss_enabled'])) app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
             $inserted = DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature'=>'trend_draft','slot_key'=>$slot,'status'=>'research_queued',
                 'publication_at'=>$publication ? Carbon::instance($publication)->utc() : null,
@@ -46,7 +46,7 @@ final class CareerTrendResearchQueue
     {
         $rows = DB::table('ai_editorial_drafts as d')->join('ai_requests as r','r.id','=','d.request_id')
             ->where('d.feature','trend_draft')->where('d.status','queued')
-            ->whereIn('r.status',['failed','completed'])->whereIn('r.error_code', CareerTrendGeneration::RETRYABLE)
+            ->whereIn('r.status',['failed','completed'])->whereIn('r.error_code', [...CareerTrendGeneration::RETRYABLE, ...CareerTrendGeneration::EVIDENCE_DECISIONS])
             ->where('r.completed_at','<=',now()->subSeconds(10))->orderBy('d.id')->limit(5)->get(['d.id','r.id as request_id']);
         foreach ($rows as $row) $this->correct((int) $row->id, (int) $row->request_id);
     }
@@ -56,17 +56,48 @@ final class CareerTrendResearchQueue
         try {
             return DB::transaction(function () use ($id, $requestId, $manual) {
                 $row = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->where('id',$id)->lockForUpdate()->first();
-                if (! $row || (int) $row->request_id !== $requestId || ! in_array($row->status, $manual ? ['failed','pending_review'] : ['queued'], true)) return false;
+                if (! $row || (int) $row->request_id !== $requestId || ! in_array($row->status, $manual ? ['failed','pending_review','cancelled'] : ['queued'], true)) return false;
                 $last = DB::table('ai_requests')->where('id',$requestId)->first();
-                if (! $last || ! ($last->status === 'failed' || ($last->status === 'completed' && in_array($last->error_code,['TREND_QUALITY_BELOW_MINIMUM','TREND_REPEATED_CONTENT'],true)))) return false;
+                if (! $last || ! ($last->status === 'failed' || ($last->status === 'completed' && in_array($last->error_code,['TREND_QUALITY_BELOW_MINIMUM','TREND_REPEATED_CONTENT', ...CareerTrendGeneration::EVIDENCE_DECISIONS],true)))) return false;
                 if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
                 $current = app(CareerTrendSettings::class)->get();
                 $input = json_decode(Crypt::decryptString($last->payload_encrypted),true,512,JSON_THROW_ON_ERROR)['context']['context'];
-                $settings = CareerTrendSettings::normalize(array_replace($current, $input['report_settings'] ?? []));
+                $settings = CareerTrendSettings::normalize(array_replace($current, ['prototype_template' => false], $input['report_settings'] ?? []));
                 if ($manual) {
-                    $settings = array_replace($settings, array_intersect_key($current, array_flip(['template_title','template_summary','template_tone','template_body',...array_keys(CareerTrendSettings::SECTION_GUIDANCE),'unique_titles','title_pattern','history_days'])));
+                    $settings = CareerTrendSettings::manualTemplateSettings($settings, $current);
                 }
                 $attempts = DB::table('ai_requests')->where('feature_code','trend_draft')->where('subject_type','editorial_draft')->where('subject_id',$id)->count();
+                if (in_array($last->error_code, CareerTrendGeneration::EVIDENCE_DECISIONS, true)) {
+                    $context = $row->trend_research_context ? json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR) : [];
+                    $eligible = $context && ($manual
+                        ? (! empty($current['automatic_research']) && $attempts < 6 && (int) $row->trend_research_attempts < 6)
+                        : CareerTrendGeneration::canResearchDecision($current, $context['settings'] ?? [], $attempts, (int) $row->trend_research_attempts, ! empty($context['decision_refreshed'])));
+                    if (! $eligible) {
+                        if (! $manual) $this->finishDecision($id, $last->error_code);
+                        return false;
+                    }
+                    if (DB::table('ai_requests')->where('feature_code','trend_draft')->where('subject_id',$id)
+                        ->whereIn('subject_type',['editorial_draft','trend_web_research','trend_image'])->whereIn('status',['reserved','queued','running','provider_status_unknown'])->exists()) {
+                        if (! $manual) $this->finishDecision($id, $last->error_code);
+                        return false;
+                    }
+                    if (in_array($row->cover_status, ['queued','running','unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS',409);
+                    // Reject the entire previous evidence set, rather than paying to rewrite the same unsupported story.
+                    $urls = array_column($input['verified_sources'] ?? [], 'url');
+                    $context['excluded_evidence_urls'] = array_slice(array_values(array_unique([...($context['excluded_evidence_urls'] ?? []), ...$urls])), -48);
+                    $context['decision_refreshed'] = true;
+                    $context['manual_retry'] = $manual;
+                    $context['settings'] = $manual ? $current : ($context['settings'] ?? $settings);
+                    DB::table('ai_editorial_drafts')->where('id',$id)->update([
+                        'status'=>'research_queued','request_id'=>null,'source_refs_json'=>null,'payload_encrypted'=>null,
+                        'trend_quality'=>null,'cover_image_path'=>null,'cover_status'=>null,'cover_error_code'=>null,'cover_request_id'=>null,
+                        'trend_research_error'=>'TREND_RESEARCH_ENRICHING','trend_research_diagnostics'=>null,
+                        'trend_research_context'=>Crypt::encryptString(json_encode($context, JSON_THROW_ON_ERROR)),
+                        'trend_research_due_at'=>now(),'updated_at'=>now(),
+                    ]);
+                    DB::afterCommit(fn () => ResearchCareerTrend::dispatch($id)->onQueue(config('pm-ai.editorial_queue')));
+                    return true;
+                }
                 if ($manual ? ($attempts >= 6 || ! in_array($last->error_code, CareerTrendGeneration::RETRYABLE, true)) : ! CareerTrendGeneration::canCorrect($current, $attempts, (string)$last->error_code, $attempts === 3 && CareerTrendGeneration::fallbackConfigured())) {
                     if (! $manual) $this->finishCorrection($id, $row);
                     return false;
@@ -81,14 +112,14 @@ final class CareerTrendResearchQueue
                     && (int) $row->trend_research_attempts < ($manual ? 6 : min(3, (int) $current['research_attempts']));
                 if ($canResearch && $last->error_code === 'TREND_QUALITY_BELOW_MINIMUM'
                     && CareerTrendGeneration::needsMoreEvidence($row->trend_quality) && count($sources) < (int) $settings['max_sources']) {
-                    return $this->queueResearchCorrection($id, $row, $settings, $resetCover, true);
+                    return $this->queueResearchCorrection($id, $row, $settings, $resetCover, true, $manual);
                 }
                 DB::table('ai_editorial_drafts')->where('id',$id)->update([...$resetCover,'status'=>'queued','request_id'=>null,'trend_research_error'=>null,'updated_at'=>now()]);
                 try {
-                    app(AiEditorialService::class)->createTrendDraft($sources,$row->slot_key,$input['editorial_brief'] ?? null,$row->publication_at ? Carbon::parse($row->publication_at,'UTC')->setTimezone($settings['timezone']) : null,($input['automatic_research'] ?? false) ? $settings : null);
+                    app(AiEditorialService::class)->createTrendDraft($sources,$row->slot_key,$input['editorial_brief'] ?? null,$row->publication_at ? Carbon::parse($row->publication_at,'UTC')->setTimezone($settings['timezone']) : null,($input['automatic_research'] ?? false) ? $settings : null, manualRetry: $manual);
                 } catch (AiFailure $failure) {
                     if (! $canResearch || ! in_array($failure->safeCode, ['UNVERIFIED_SOURCES', 'INSUFFICIENT_SOURCES'], true)) throw $failure;
-                    return $this->queueResearchCorrection($id, $row, $settings, $resetCover, false);
+                    return $this->queueResearchCorrection($id, $row, $settings, $resetCover, false, $manual);
                 }
                 return true;
             },3);
@@ -104,10 +135,11 @@ final class CareerTrendResearchQueue
         }
     }
 
-    private function queueResearchCorrection(int $id, object $row, array $settings, array $resetCover, bool $enrich): bool
+    private function queueResearchCorrection(int $id, object $row, array $settings, array $resetCover, bool $enrich, bool $manual): bool
     {
         $researchContext = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
         $researchContext['settings'] = $settings;
+        $researchContext['manual_retry'] = $manual;
         DB::table('ai_editorial_drafts')->where('id', $id)->update([
             ...$resetCover, 'status' => 'research_queued', 'request_id' => null,
             'trend_research_error' => $enrich ? 'TREND_RESEARCH_ENRICHING' : 'TREND_RESEARCH_REFRESH',
@@ -116,6 +148,13 @@ final class CareerTrendResearchQueue
         ]);
         DB::afterCommit(fn () => ResearchCareerTrend::dispatch($id)->onQueue(config('pm-ai.editorial_queue')));
         return true;
+    }
+
+    private function finishDecision(int $id, string $code): void
+    {
+        DB::table('ai_editorial_drafts')->where('id',$id)->update([
+            'status'=>$code === 'TREND_NO_PUBLISH' ? 'cancelled' : 'failed', 'updated_at'=>now(),
+        ]);
     }
 
     private function finishCorrection(int $id, object $row, ?string $error = null): void
@@ -130,15 +169,18 @@ final class CareerTrendResearchQueue
     {
         return DB::transaction(function () use ($id) {
             $row = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->where('id',$id)->lockForUpdate()->first();
-            if (! $row || ! in_array($row->status,['failed','pending_review'],true) || $row->request_id || ! $row->trend_research_context || ! $row->trend_research_error || $row->trend_research_error === 'TREND_RESEARCH_OUTCOME_UNKNOWN' || $row->trend_research_attempts >= 6) return false;
+            if (! $row || ! in_array($row->status,['failed','pending_review','cancelled'],true) || $row->request_id || ! $row->trend_research_context || ! $row->trend_research_error || $row->trend_research_error === 'TREND_RESEARCH_OUTCOME_UNKNOWN' || $row->trend_research_attempts >= 6 || $row->generation_attempts >= 6) return false;
             if (DB::table('ai_requests')->where('subject_type','trend_web_research')->where('subject_id',$id)->whereIn('status',['running','provider_status_unknown'])->exists()) return false;
             $input = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
             $settings = app(CareerTrendSettings::class)->get();
-            app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            if (empty($settings['automatic_research']) && empty($settings['rss_enabled'])) return false;
+            if (empty($settings['rss_enabled'])) app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
             // A changed research target must not inherit evidence from the previous target.
             $policyKeys = array_flip(['keywords','excluded_topics','primary_category','article_type','topics','target_levels','market','language','lookback_days','evergreen_override','preferred_domains','excluded_domains']);
             $policyChanged = array_intersect_key($input['settings'], $policyKeys) !== array_intersect_key($settings, $policyKeys);
             $input['settings'] = $settings;
+            $input['manual_retry'] = true;
+            if ($policyChanged) unset($input['excluded_evidence_urls']);
             DB::table('ai_editorial_drafts')->where('id',$id)->update(['status'=>'research_queued','trend_research_error'=>null,'trend_research_diagnostics'=>null,'trend_research_context'=>Crypt::encryptString(json_encode($input, JSON_THROW_ON_ERROR)), ...($policyChanged ? ['source_refs_json'=>null] : []),'trend_research_due_at'=>now(),'updated_at'=>now()]);
             DB::afterCommit(fn () => ResearchCareerTrend::dispatch($id)->onQueue(config('pm-ai.editorial_queue')));
             return true;

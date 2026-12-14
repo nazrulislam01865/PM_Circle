@@ -10,6 +10,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { memberCourseAllowed } from '@/components/dashboard/memberAccess';
 import type { DashboardShellData } from '@/types/dashboard';
 import { CourseCard, type CatalogCard } from '@/components/learning/CourseCard';
+import type { CatalogChoice } from '@/components/learning/courseCatalogSearch';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { PublicCourseCatalog } from '@/components/learning/PublicCourseCatalog';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -21,6 +22,7 @@ type CatalogProps = {
     catalogSettings: CatalogSettings | null;
     paths: LearningPathCardData[];
     courses: DemoCourseData[];
+    courseCategories: CatalogChoice[];
     practiceModules: LearningCourseCardData[];
     isMember: boolean;
     memberTier: 'free' | 'plus' | 'pro';
@@ -212,5 +214,5 @@ export default function Catalog(props: CatalogProps) {
     const memberView = props.isMember;
     const tab = new URLSearchParams(url.split('?')[1] || '').get('tab');
     const legacyTab = url.split('?')[0] === '/dashboard/learning' && (tab === 'paths' || tab === 'practice' || tab === 'exams');
-    return legacyTab ? <LegacyCatalog key={tab} {...props} /> : <PublicCourseCatalog courses={props.courses} memberView={memberView} isMember={props.isMember} settings={props.catalogSettings!} />;
+    return legacyTab ? <LegacyCatalog key={tab} {...props} /> : <PublicCourseCatalog courses={props.courses} courseCategories={props.courseCategories} memberView={memberView} isMember={props.isMember} settings={props.catalogSettings!} />;
 }

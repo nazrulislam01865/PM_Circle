@@ -53,7 +53,14 @@ final class AiEditorialController extends Controller
             'trend_quality' => $row->feature === 'trend_draft' ? json_decode($row->trend_quality ?? 'null', true) : null,
             'trend_sources' => $row->feature === 'trend_draft' ? DB::table('trend_sources')->whereIn('id', json_decode($row->source_refs_json ?? '[]',true) ?: [])->get(['canonical_url','publisher','published_at','research_page_date','rights_status']) : [],
             ...($row->feature === 'trend_draft' ? ['duplicate_fields' => $duplicateFields] : []),
-            'decision_reason' => $decisionReason, 'content' => $content]);
+            'decision_reason' => $decisionReason, 'content' => $content,
+            ...($row->feature === 'trend_draft' ? [
+                'body_html' => is_array($content) ? \Illuminate\Support\Str::markdown((string) ($content['body_markdown'] ?? ''), ['html_input' => 'strip', 'allow_unsafe_links' => false, 'max_nesting_level' => 20, 'max_delimiters_per_line' => 500]) : null,
+                'can_delete' => \App\Domain\Careers\Services\CareerTrendGeneration::canDeleteDraft($row->status, $generation?->status, $row->cover_status),
+                'can_retry' => (in_array($row->status, ['failed','cancelled','pending_review'], true) && $row->trend_research_context && $row->generation_attempts < 6 && $row->trend_research_attempts < 6
+                    && (($generation?->status === 'completed' && in_array($generation->error_code, \App\Domain\Careers\Services\CareerTrendGeneration::EVIDENCE_DECISIONS, true)) || (! $row->request_id && $row->trend_research_error === 'TREND_NO_PUBLISH')))
+                    || in_array($row->status, ['failed', 'pending_review'], true) && (int) $row->generation_attempts < 6 && (($generation && ($generation->status === 'failed' || ($generation->status === 'completed' && in_array($generation->error_code, ['TREND_QUALITY_BELOW_MINIMUM', 'TREND_REPEATED_CONTENT'], true))) && (AiEditorialService::manualRetryable($generation->error_code) || in_array($generation->error_code, \App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, true))) || (! $row->request_id && $row->trend_research_error && $row->trend_research_error !== 'TREND_RESEARCH_OUTCOME_UNKNOWN' && $row->trend_research_attempts < 6)),
+            ] : [])]);
     }
 
     public function generateScenario(Request $request, AiAdminAccess $access,
@@ -166,9 +173,32 @@ final class AiEditorialController extends Controller
 
     public function approve(Request $request, int $draft, AiEditorialService $editorial): JsonResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:8', 'max:500']]);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:8', 'max:500'],
+            'publication_mode' => ['sometimes', 'in:immediate,schedule'],
+            'publication_at' => ['required_if:publication_mode,schedule', 'date_format:Y-m-d\TH:i'],
+            'editorial_checks' => ['required_with:publication_mode', 'array', 'size:4'],
+            'editorial_checks.*' => ['required', 'distinct', 'in:sources,headline,takeaway,disclosure'],
+        ]);
         try {
-            $editorial->approve($request->user(), $draft, $data['reason']);
+            if (isset($data['publication_mode'])) {
+                app(AiAdminAccess::class)->authorize($request->user(), 'ai.manage_editorial');
+                abort_unless(DB::table('ai_editorial_drafts')->where('id', $draft)->where('feature', 'trend_draft')->exists(), 404);
+                $publication = $data['publication_mode'] === 'schedule'
+                    ? \Illuminate\Support\Carbon::createFromFormat('!Y-m-d\TH:i', $data['publication_at'], app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['timezone']) : null;
+                $editorial->approve($request->user(), $draft, $data['reason'], trendPublication: $publication, releaseImmediately: $data['publication_mode'] === 'immediate');
+                if ($data['publication_mode'] === 'immediate') {
+                    try {
+                        $id = $editorial->publish($request->user(), $draft, $data['reason'], releaseTrendNow: true);
+                        return response()->json(['status' => 'published', 'subject_id' => $id]);
+                    } catch (AiFailure $e) {
+                        // Approval is already durable; do not claim publication if a release check fails.
+                        return response()->json(['status' => 'approved', 'release_code' => $e->safeCode]);
+                    }
+                }
+            } else {
+                $editorial->approve($request->user(), $draft, $data['reason']);
+            }
             return response()->json(['status' => 'approved']);
         } catch (AiFailure $e) {
             return response()->json(['code' => $e->safeCode, ...($e->safeCode === 'TREND_REPEATED_CONTENT' ? ['duplicate_fields' => $e->details['duplicate_fields'] ?? []] : [])], $e->httpStatus);

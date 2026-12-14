@@ -100,7 +100,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
         if (path.startsWith('/help-center/requests/')) return trail(help, {label:'My support requests',href:'/help-center/requests'}, current('Support request'));
         return trail(help, current(path.endsWith('/guides') ? 'Guides' : 'Contact support'));
     }
-    if (within('/pm-trends')) return path === '/pm-trends' ? trail(career, current('Career Trends')) : trail(career, {label:'Career Trends',href:'/pm-trends'}, current(fallback?.currentLabel ?? 'Report'));
+    if (within('/insights') || within('/pm-trends')) return ['/insights','/pm-trends'].includes(path) ? trail(career, current('Insights')) : trail(career, {label:'Insights',href:'/insights'}, current(fallback?.currentLabel ?? 'Article'));
     const publicLabels: Record<string, string> = {'/about':'About Us','/terms':'Terms and Conditions','/privacy':'Privacy Policy','/refund-policy':'Refund Policy','/contact':'Contact Us','/discover-pm':'Discover project management'};
     if (path === '/terms' || path === '/privacy') return trail(current(text(field(field(props.legalPage, 'content'), 'title'), publicLabels[path])));
     if (publicLabels[path]) return trail(current(publicLabels[path]));

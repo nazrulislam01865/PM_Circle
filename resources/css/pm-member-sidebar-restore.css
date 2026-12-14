@@ -189,10 +189,11 @@
 .pm-member-restored-sidebar .pm-dash-nav-link .pm-member-parent-label {
     flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: normal;
 }
+.pm-member-ai-badge,
 .pm-member-restored-sidebar .pm-dash-nav-link .pm-member-ai-badge {
     display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
     gap: calc(var(--s1) / 2); padding: 0 var(--s1); border-radius: var(--radius-pill);
-    background: var(--blue-soft); color: var(--blue); white-space: nowrap; margin-inline-start: calc(-1 * var(--s1));
+    background: var(--blue-soft); color: var(--blue); white-space: nowrap; letter-spacing: normal;
     font: var(--semibold) var(--pm-member-ai-badge-text)/var(--line-ui) var(--font-ui);
 }
 .pm-member-ai-badge svg { flex: none; width: var(--pm-member-ai-badge-icon); height: var(--pm-member-ai-badge-icon); }
@@ -518,3 +519,4 @@
 .pm-member-access-locked:not(.pm-dash-nav-link) .pm-member-access-lock { display: inline-block; flex-shrink: 0; margin-inline-start: var(--s1); vertical-align: middle; }
 .pm-member-breadcrumb .pm-member-access-locked { font: inherit; padding: 0; color: var(--pm-guide-blue); text-decoration: underline; }
 .pm-member-access-locked:focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: 2px; }
+

@@ -11,6 +11,7 @@ use App\Http\Requests\Learning\CheckAnswerRequest;
 use App\Http\Requests\Learning\CompleteActivityRequest;
 use App\Models\LearningPath;
 use App\Services\Learning\CourseLessonProgress;
+use App\Support\Admin\CourseMasterData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ final class LearningController extends Controller
             'paths' => $learning['paths'],
             'practiceModules' => $learning['courses'],
             'courses' => $catalog->all($joined ? $user : null, includeTopicTags: ! $legacyTab),
+            'courseCategories' => fn () => $legacyTab ? [] : CourseMasterData::categoryOptions(),
             'catalogSettings' => $legacyTab ? null : app(\App\Services\Learning\CatalogSettings::class)->get(),
             'isMember' => (bool) $joined,
             'memberTier' => $joined ? $plans->code($user) : 'free',

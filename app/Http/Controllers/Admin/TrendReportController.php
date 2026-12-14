@@ -6,6 +6,7 @@ use App\Domain\Trends\TrendReports;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveTrendReportRequest;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,13 +17,59 @@ final class TrendReportController extends Controller
 {
     public function index(): Response
     {
-        return Inertia::render('admin/TrendReports', ['reports' => DB::table('trend_articles')->orderByDesc('id')->paginate(25, ['id', 'slug', 'title', 'category', 'status', 'listed', 'ai_generated'])]);
+        return Inertia::render('admin/TrendReports', ['reports' => DB::table('trend_articles')->where('status', '!=', 'deleted')->orderByDesc('id')->paginate(25, ['id', 'slug', 'title', 'category', 'status', 'listed', 'ai_generated'])]);
+    }
+
+    public function destroy(Request $request, int $report, \App\Domain\AI\Services\AiAdminAccess $access): RedirectResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        DB::transaction(function () use ($request, $report, $access): void {
+            $row = DB::table('trend_articles')->where('id', $report)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($row->status === 'deleted') return;
+            DB::table('trend_articles')->where('id', $report)->update(['status' => 'deleted', 'listed' => false, 'revision' => (int) $row->revision + 1, 'updated_at' => now()]);
+            $access->audit($request->user()->id, 'career_trends.report.delete', 'trend_articles', $report, ['status' => $row->status, 'listed' => (bool) $row->listed], ['status' => 'deleted', 'listed' => false], 'Administrator deleted an Insights report');
+        }, 3);
+        return back()->with('status', 'Insight report deleted.');
+    }
+
+    public function subscribers(Request $request): Response
+    {
+        $search = trim($request->validate(['search' => ['nullable', 'string', 'max:120']])['search'] ?? '');
+        $query = DB::table('trend_subscribers as s')->join('users as u', 'u.id', '=', 's.user_id');
+        if ($search !== '') {
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';
+            $query->where(fn ($q) => $q->whereRaw("lower(u.name) LIKE ? ESCAPE '!'", [$pattern])->orWhereRaw("lower(u.email) LIKE ? ESCAPE '!'", [$pattern]));
+        }
+        return Inertia::render('admin/InsightSubscribers', [
+            'subscribers' => $query->orderByDesc('s.created_at')->orderByDesc('s.user_id')->paginate(25, ['s.user_id', 'u.name', 'u.email', 'u.email_verified_at', 's.created_at'])->withQueryString(),
+            'search' => $search,
+        ]);
+    }
+
+    public function commentReports(): Response
+    {
+        $reports = DB::table('trend_comment_reports as r')->join('trend_comments as c','c.id','=','r.comment_id')->join('trend_articles as a','a.id','=','c.article_id')->join('users as u','u.id','=','r.user_id')->orderByDesc('r.id')->paginate(25,['r.id','r.reason','r.status','r.created_at','c.body','a.title','a.slug','u.name as reporter']);
+        return Inertia::render('admin/InsightCommentReports',['reports'=>$reports]);
+    }
+
+    public function reviewCommentReport(Request $request, int $report): RedirectResponse
+    {
+        $decision = $request->validate(['decision'=>['required','in:approved,rejected']])['decision'];
+        DB::transaction(function () use ($request,$report,$decision): void {
+            $row = DB::table('trend_comment_reports')->where('id',$report)->lockForUpdate()->first();
+            abort_unless($row,404);
+            if ($row->status !== 'pending') return;
+            if ($decision === 'approved') DB::table('trend_comments')->where(fn ($q)=>$q->where('id',$row->comment_id)->orWhere('parent_id',$row->comment_id))->update(['hidden_at'=>now()]);
+            DB::table('trend_comment_reports')->where('id',$report)->update(['status'=>$decision,'reviewed_by'=>$request->user()->id,'reviewed_at'=>now(),'updated_at'=>now()]);
+        });
+        return back();
     }
 
     public function edit(?int $report = null): Response
     {
         $row = $report === null ? null : DB::table('trend_articles')->where('id', $report)->first();
-        abort_if($report !== null && ! $row, 404);
+        abort_if($report !== null && (! $row || $row->status === 'deleted'), 404);
         $meta = $row ? TrendReports::presentation($row) : [];
         if ($row) $meta['readMinutes'] ??= TrendReports::readingMinutes($row->body_markdown);
         $verified = $row ? TrendReports::sources(collect([$row]))->get($row->id, collect())->values() : [];
@@ -40,7 +87,7 @@ final class TrendReportController extends Controller
         try {
             $id = DB::transaction(function () use ($data, $report, $request): int {
                 $row = $report === null ? null : DB::table('trend_articles')->where('id', $report)->lockForUpdate()->first();
-                abort_if($report !== null && ! $row, 404);
+                abort_if($report !== null && (! $row || $row->status === 'deleted'), 404);
                 if ((int) ($row->revision ?? 0) !== (int) $data['revision']) throw ValidationException::withMessages(['revision' => 'Report changed. Reload before saving.']);
                 if ($row && $row->slug !== $data['slug']) throw ValidationException::withMessages(['slug' => 'Existing report URLs cannot be changed.']);
                 $meta = $data['presentation'];

@@ -98,13 +98,20 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/legal/{document}', [\App\Http\Controllers\Admin\LegalPageController::class, 'update'])->whereIn('document', ['terms', 'privacy'])->middleware('throttle:20,1')->name('legal.update');
     Route::post('/legal/{document}/publish', [\App\Http\Controllers\Admin\LegalPageController::class, 'publish'])->whereIn('document', ['terms', 'privacy'])->middleware('throttle:5,1')->name('legal.publish');
     Route::get('/homepage', [HomepageController::class, 'edit'])->name('homepage.edit');
-    Route::get('/public-pages/{page}', [\App\Http\Controllers\Admin\PublicPageController::class, 'edit'])->whereIn('page', ['about', 'trends', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->name('public-pages.edit');
-    Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', ['about', 'trends', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->middleware('throttle:20,1')->name('public-pages.update');
-    Route::get('/trend-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'index'])->name('trend-reports.index');
-    Route::get('/trend-reports/create', [\App\Http\Controllers\Admin\TrendReportController::class, 'edit'])->name('trend-reports.create');
-    Route::get('/trend-reports/{report}/edit', [\App\Http\Controllers\Admin\TrendReportController::class, 'edit'])->whereNumber('report')->name('trend-reports.edit');
-    Route::post('/trend-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'save'])->middleware('throttle:20,1')->name('trend-reports.store');
-    Route::put('/trend-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'save'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.update');
+    Route::get('/public-pages/{page}', [\App\Http\Controllers\Admin\PublicPageController::class, 'edit'])->whereIn('page', ['about', 'trends', 'insights', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->name('public-pages.edit');
+    Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', ['about', 'trends', 'insights', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->middleware('throttle:20,1')->name('public-pages.update');
+    Route::get('/trend-reports/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
+        return redirect(\App\Support\ApplicationPath::url('/admin/insight-reports'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
+    })->where('path','[a-zA-Z0-9./-]+');
+    Route::get('/insight-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'index'])->name('trend-reports.index');
+    Route::delete('/insight-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'destroy'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.destroy');
+    Route::get('/insight-reports/subscribers', [\App\Http\Controllers\Admin\TrendReportController::class, 'subscribers'])->name('trend-reports.subscribers');
+    Route::get('/insight-reports/comment-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'commentReports'])->name('trend-reports.comment-reports');
+    Route::patch('/insight-reports/comment-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'reviewCommentReport'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.comment-reports.review');
+    Route::get('/insight-reports/create', [\App\Http\Controllers\Admin\TrendReportController::class, 'edit'])->name('trend-reports.create');
+    Route::get('/insight-reports/{report}/edit', [\App\Http\Controllers\Admin\TrendReportController::class, 'edit'])->whereNumber('report')->name('trend-reports.edit');
+    Route::post('/insight-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'save'])->middleware('throttle:20,1')->name('trend-reports.store');
+    Route::put('/insight-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'save'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.update');
 
     Route::get('/branding', [\App\Http\Controllers\Admin\SiteBrandingController::class, 'edit'])->name('branding.edit');
     Route::post('/branding', [\App\Http\Controllers\Admin\SiteBrandingController::class, 'update'])->middleware('throttle:10,1')->name('branding.update');
@@ -195,11 +202,25 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 // Public, browser-only career exploration; requires no account, API or database records.
 Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
 // Public Trends listing and report details use the existing editorial article store.
-Route::get('/pm-trends', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.index');
-Route::get('/pm-trends/{slug}/cover/{filename}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trendCover'])
+Route::get('/insights', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.index');
+Route::get('/insights/{slug}/cover/{filename}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trendCover'])
     ->where('slug', '[a-z0-9-]+')->where('filename', '[a-fA-F0-9-]{36}\.webp')->name('pm-trends.cover');
-Route::get('/pm-trends/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
+Route::get('/insights/{slug}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'show'])
     ->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.show');
+// Old published links remain resolvable, including cover images and query strings.
+Route::get('/pm-trends/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
+    return redirect(\App\Support\ApplicationPath::url('/insights'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301);
+})->where('path', '[a-zA-Z0-9./-]+');
+Route::get('/insights/{slug}/comments', [\App\Http\Controllers\PublicSite\InsightInteractionController::class, 'comments'])->middleware([\App\Http\Middleware\EnforceModuleAccess::class.':trends','throttle:60,1']);
+Route::middleware(['auth','pm.member','verified','pm.onboarded',\App\Http\Middleware\EnforceModuleAccess::class.':trends','throttle:40,1'])->group(function (): void {
+    $controller = \App\Http\Controllers\PublicSite\InsightInteractionController::class;
+    Route::post('/insights/subscription', [$controller,'subscription']);
+    Route::match(['POST','DELETE'],'/insights/{slug}/reaction', [$controller,'reaction']);
+    Route::match(['POST','DELETE'],'/insights/{slug}/bookmark', [$controller,'bookmark']);
+    Route::post('/insights/{slug}/comments', [$controller,'comment']);
+    Route::match(['POST','DELETE'],'/insights/{slug}/comments/{comment}/{action}', [$controller,'commentAction'])->whereNumber('comment')->whereIn('action',['like','reactions','report']);
+});
+Route::delete('/insights/subscription', [\App\Http\Controllers\PublicSite\InsightInteractionController::class, 'subscription'])->middleware(['auth','verified','throttle:40,1']);
 Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
 Route::get('/explore-ai', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'exploreAi'])->name('explore-ai');
 Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
@@ -287,7 +308,7 @@ Route::get('/exam-simulator/pmp', [PmpPublicPageController::class, 'catalog'])->
 // Keep the administrator-configured PMP samples and legacy exam landing accessible
 // from the catalog's PMP detail actions. Signed-in members continue to be redirected
 // to their authorized exam flow from this dedicated details page.
-Route::get('/exam-simulator/pmp/details', PmpPublicPageController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.public');
+Route::get('/exam-simulator/pmp/details', [PmpPublicPageController::class, 'details'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.public');
 // Public status pages only; actual simulator APIs remain member/entitlement protected.
 Route::inertia('/simulators/project', 'public/ComingSoon', ['title' => 'Project Simulator'])->name('simulators.project.public');
 Route::get('/simulators/scrum', [\App\Http\Controllers\Exam\ScrumSimulatorController::class, 'preview'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('simulators.scrum.public');
@@ -337,7 +358,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
 
     Route::get('/exams/scrum', \App\Http\Controllers\Exam\ScrumSimulatorController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_workspace')->name('exams.scrum.index');
     Route::get('/exams/pmp/enter', [PmpExamController::class, 'entry'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.entry');
-    Route::get('/exams/pmp/sample', PmpPublicPageController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_sample')->name('exams.pmp.sample');
+    Route::get('/exams/pmp/sample', [PmpPublicPageController::class, 'details'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_sample')->name('exams.pmp.sample');
     Route::get('/exams/pmp', [PmpExamController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_workspace')->name('exams.pmp.index');
     Route::get('/exams/pmp/ai-usage', \App\Http\Controllers\Exam\PmpAiUsageController::class)
         ->middleware('throttle:30,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':wallet')->name('exams.pmp.ai-usage');
@@ -537,18 +558,24 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::put('/allowances/plans', [$limits, 'savePlanAllowances'])->name('allowances.plans');
         Route::post('/allowances', [$limits, 'publishAllowance'])->name('allowances');
         $trends = \App\Http\Controllers\Admin\AI\CareerTrendSettingsController::class;
-        Route::get('/career-trends', [$trends, 'index'])->name('career-trends.index');
+        Route::get('/career-trends/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
+            return redirect(\App\Support\ApplicationPath::url('/admin/ai/insights'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
+        })->where('path','[a-zA-Z0-9./-]+');
+        Route::get('/insights', [$trends, 'index'])->name('career-trends.index');
         $trendWorkspace = \App\Http\Controllers\Admin\AI\CareerTrendWorkspaceController::class;
-        Route::get('/career-trends/drafts', [$trendWorkspace, 'index'])->name('career-trends.drafts');
-        Route::get('/career-trends/drafts/source-readiness', [$trendWorkspace, 'sourceReadiness'])->name('career-trends.source-readiness');
-        Route::post('/career-trends/drafts', [$trendWorkspace, 'generate'])->name('career-trends.generate');
-        Route::post('/career-trends/drafts/{draft}/retry', [$trendWorkspace, 'retry'])->whereNumber('draft')->name('career-trends.retry');
-        Route::post('/career-trends/drafts/{draft}/release', [$trendWorkspace, 'release'])->whereNumber('draft')->name('career-trends.release');
-        Route::post('/career-trends/drafts/{draft}/cover', [$trendWorkspace, 'cover'])->whereNumber('draft')->name('career-trends.cover');
-        Route::put('/career-trends', [$trends, 'update'])->name('career-trends.update');
-        Route::post('/career-trends/connection-test', [$trends, 'testConnection'])
+        Route::get('/insights/drafts', [$trendWorkspace, 'index'])->name('career-trends.drafts');
+        Route::post('/insights/drafts/source-test', [$trendWorkspace, 'testFeed'])->middleware('throttle:6,1')->name('career-trends.source-test');
+        Route::get('/insights/drafts/source-readiness', [$trendWorkspace, 'sourceReadiness'])->name('career-trends.source-readiness');
+        Route::post('/insights/drafts', [$trendWorkspace, 'generate'])->name('career-trends.generate');
+        Route::delete('/insights/drafts/{draft}', [$trendWorkspace, 'destroy'])->whereNumber('draft')->middleware('throttle:20,1')->name('career-trends.destroy');
+        Route::post('/insights/drafts/{draft}/retry', [$trendWorkspace, 'retry'])->whereNumber('draft')->name('career-trends.retry');
+        Route::post('/insights/drafts/{draft}/release', [$trendWorkspace, 'release'])->whereNumber('draft')->name('career-trends.release');
+        Route::get('/insights/drafts/{draft}/cover-preview', [$trendWorkspace, 'coverPreview'])->whereNumber('draft')->name('career-trends.cover-preview');
+        Route::post('/insights/drafts/{draft}/cover', [$trendWorkspace, 'cover'])->whereNumber('draft')->name('career-trends.cover');
+        Route::put('/insights', [$trends, 'update'])->name('career-trends.update');
+        Route::post('/insights/connection-test', [$trends, 'testConnection'])
             ->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic')->name('career-trends.connection-test');
-        Route::get('/career-trends/connection-test/{uuid}', [$trends, 'connectionTestStatus'])
+        Route::get('/insights/connection-test/{uuid}', [$trends, 'connectionTestStatus'])
             ->whereUuid('uuid')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-ai-diagnostic-status')->name('career-trends.connection-test.status');
         $featureSettings = \App\Http\Controllers\Admin\AI\FeatureSettingsController::class;
         Route::get('/pmp-settings', [$featureSettings, 'pmp'])->name('pmp-settings.index');

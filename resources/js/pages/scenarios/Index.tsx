@@ -4,7 +4,7 @@ import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Pagination } from '@/components/pm/Pagination';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowRight, List, MessageCircle, TrendingUp, UserRound } from 'lucide-react';
+import { ArrowRight, Bookmark, List, MessageCircle, TrendingUp, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ScenarioLibraryCard, type LibraryScenario } from '@/components/scenarios/ScenarioLibraryCard';
 import { ScenarioLibraryFilters, type ChallengeFilters } from '@/components/scenarios/ScenarioLibraryFilters';
@@ -25,6 +25,7 @@ const tabs = [
     { id: 'open', label: 'Open discussions', icon: MessageCircle },
     { id: 'discussed', label: 'Most discussed', icon: TrendingUp },
     { id: 'mine', label: 'My participation', icon: UserRound },
+    { id: 'saved', label: 'Saved scenarios', icon: Bookmark },
 ] as const;
 
 export default function Index({ scenarios, topics, todaySlug, filters, canInteract }: Props) {
@@ -61,6 +62,14 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
     const submitSearch = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); navigate({ search: search.trim() }); };
     const reset = () => { setSearch(''); navigate({ tab: 'library', search: '', topic: '', status: 'all', time: 'all', sort: 'latest' }); };
 
+    const emptyMessage = filters.tab === 'saved' && !auth?.user
+        ? { title: 'Sign in to see saved scenarios', description: 'Create an account or log in to save scenarios.' }
+        : filters.tab === 'mine' && !auth?.user
+            ? { title: 'Sign in to see your participation', description: 'Create an account or log in to track the challenges you respond to.' }
+            : filters.tab === 'saved' && !filters.search && !filters.topic && filters.status === 'all' && filters.time === 'all'
+                ? { title: 'No saved scenarios yet', description: 'Use Save on any scenario to find it here later.' }
+                : { title: 'No matching scenarios', description: 'Try a different topic, search, or time filter.' };
+
     const content = <>
         <Head title="Scenario Library · PMwaypoint" />
         <div className="pm-challenge-page">
@@ -79,8 +88,8 @@ export default function Index({ scenarios, topics, todaySlug, filters, canIntera
                     <div className="pm-challenge-results-list">
                         {scenarios.data.map(scenario => <ScenarioLibraryCard key={scenario.id} scenario={scenario} featured={scenario.slug === todaySlug && scenario.status === 'published'} canInteract={canInteract} onJoin={setJoinAction} hrefBase={hrefBase}/>)}
                         {scenarios.data.length === 0 && <div className="pm-challenge-empty">
-                            <h2>{filters.tab === 'mine' && !auth?.user ? 'Sign in to see your participation' : 'No matching scenarios'}</h2>
-                            <p>{filters.tab === 'mine' && !auth?.user ? 'Create an account or log in to track the challenges you respond to.' : 'Try a different topic, search, or time filter.'}</p>
+                            <h2>{emptyMessage.title}</h2>
+                            <p>{emptyMessage.description}</p>
                             <button type="button" className="pm-button pm-button-outline" onClick={reset}>Reset filters</button>
                         </div>}
                     </div>

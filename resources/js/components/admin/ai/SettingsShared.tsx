@@ -52,7 +52,7 @@ export function ConnectionPanel({ feature, connection, detail, dialogRef: extern
     const secondary = review || followup;
     const isTrend = feature === 'career-trends';
     const diagnostic = review ? 'daily-challenge-review' : followup ? 'pmp-followup' : feature;
-    const diagnosticUrl = isTrend ? '/admin/ai/career-trends/connection-test' : `/admin/ai/feature-connection/${diagnostic}`;
+    const diagnosticUrl = isTrend ? '/admin/ai/insights/connection-test' : `/admin/ai/feature-connection/${diagnostic}`;
     const lastOperation = useRef(operations[0].value);
     const onOperationState = useCallback((code: string, saved: Connection | null | undefined, canTest: boolean) => {
         setActiveOperation(code); setOperationConnection(saved ?? null); setOperationReady(canTest);

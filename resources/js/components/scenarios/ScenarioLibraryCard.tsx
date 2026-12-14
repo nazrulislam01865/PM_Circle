@@ -1,10 +1,13 @@
 import { applicationUrl } from '@/lib/application-url';
-import { Link, router } from '@inertiajs/react';
-import { ArrowRight, Clock, MessageCircle, Share2 } from 'lucide-react';
-import { useState } from 'react';
+import { Link } from '@inertiajs/react';
+import { ArrowRight, MessageCircle, Share2 } from 'lucide-react';
+import { SaveContentAction } from '@/components/community/SaveContentAction';
 import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
-import { ReactionGlyph } from '@/components/home/HomeEngagement';
+import { ReactionPicker, type ReactionType } from '@/components/home/HomeEngagement';
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
+import { ScenarioPublicationMeta } from './ScenarioPublicationMeta';
+import { useScenarioClosed } from './useScenarioDeadline';
+import { useScenarioBookmark } from './useScenarioBookmark';
 
 export type LibraryScenario = {
     id: number;
@@ -18,11 +21,10 @@ export type LibraryScenario = {
     daily_slot?: string | null;
     cover_image_path?: string | null;
     responses_count: number;
-    likes_count: number;
-    viewer_liked?: boolean;
+    reactions_count: number;
+    viewer_reaction?: ReactionType | null;
+    viewer_bookmarked?: boolean;
 };
-
-const publicationDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 
 export function ScenarioLibraryCard({ scenario, featured, canInteract, onJoin, hrefBase = '/scenarios' }: {
     scenario: LibraryScenario;
@@ -32,43 +34,33 @@ export function ScenarioLibraryCard({ scenario, featured, canInteract, onJoin, h
     hrefBase?: string;
 }) {
     const link = `${hrefBase}/${encodeURIComponent(scenario.slug)}`;
-    const published = new Date(scenario.published_at);
-    const validDate = !Number.isNaN(published.getTime());
-    const open = scenario.status === 'published' && (!scenario.expires_at || new Date(scenario.expires_at).getTime() > Date.now());
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const like = () => {
-        if (!canInteract) { onJoin('like this scenario'); return; }
-        if (busy) return;
-        setBusy(true);
-        setError('');
-        const options = { preserveScroll: true, preserveState: true, onError: () => setError('Unable to update your like. Please try again.'), onFinish: () => setBusy(false) };
-        const url = `/scenarios/${scenario.id}/reactions`;
-        if (scenario.viewer_liked) router.delete(applicationUrl(url), options);
-        else router.post(applicationUrl(url), { type: 'like' }, options);
-    };
-    return <article className={`pm-challenge-item${featured ? ' is-featured' : ''}`}>
+    const open = !useScenarioClosed(scenario.status, scenario.expires_at);
+    const saved = Boolean(scenario.viewer_bookmarked);
+    const bookmark = useScenarioBookmark(scenario.id, saved, canInteract, onJoin);
+    return <article className={`pm-challenge-item${featured && open ? ' is-featured' : ''}`}>
         <div className="pm-challenge-image" aria-hidden="true">
             <ScenarioImage scenario={scenario} loading={featured ? 'eager' : 'lazy'}/>
         </div>
         <div className="pm-challenge-item-content">
             <div className="pm-challenge-item-kicker">
-                {featured && <span className="pm-challenge-today">Today's scenario</span>}
+                {featured && open && <span className="pm-challenge-today">Today's scenario</span>}
                 {scenario.topics?.map(topic => <span className="pm-challenge-topic" key={topic}>{topic}</span>)}
                 <span>{open ? 'Open discussion' : 'Closed discussion'}</span>
             </div>
             <h2 className="pm-challenge-item-title"><Link href={applicationUrl(link)}>{scenario.title}</Link></h2>
-            <time className="pm-challenge-item-meta" dateTime={validDate ? published.toISOString() : undefined}><Clock size={15} aria-hidden="true"/>{validDate ? publicationDate.format(published) : 'Publication date unavailable'}</time>
+            <ScenarioPublicationMeta scenario={scenario}/>
             <p className="pm-challenge-item-summary">{scenario.summary}</p>
             <div className="pm-challenge-item-bottom">
                 <div className="pm-challenge-metrics">
-                    <button type="button" disabled={busy} className={scenario.viewer_liked ? 'is-selected' : ''} aria-pressed={!!scenario.viewer_liked} aria-label={scenario.viewer_liked ? 'Unlike scenario' : 'Like scenario'} onClick={like}><ReactionGlyph type="like" size={15}/><span>{scenario.likes_count} {scenario.likes_count === 1 ? 'like' : 'likes'}</span></button>
+                    <ReactionPicker endpoint={`/scenarios/${scenario.id}/reactions`} initial={scenario.viewer_reaction}
+                        total={scenario.reactions_count} canInteract={canInteract} onJoin={onJoin} label="scenario" showZeroCount/>
                     <Link href={applicationUrl(link)}><MessageCircle size={15} aria-hidden="true"/><span>{scenario.responses_count} {scenario.responses_count === 1 ? 'comment' : 'comments'}</span></Link>
                     <SocialShareDialog href={`/scenarios/${encodeURIComponent(scenario.slug)}`} title={scenario.title} trigger={<button type="button"><Share2 size={15} aria-hidden="true"/><span>Share</span></button>}/>
+                    <SaveContentAction saved={saved} busy={bookmark.busy} onToggle={bookmark.toggle} subject="scenario" className="" iconSize={15}/>
                 </div>
                 <Link className="pm-challenge-read" href={applicationUrl(link)}>Read full scenario <ArrowRight size={15} aria-hidden="true"/></Link>
             </div>
-            {error && <p className="pm-error" role="alert">{error}</p>}
+            {bookmark.error && <p className="pm-error" role="alert">{bookmark.error}</p>}
         </div>
     </article>;
 }

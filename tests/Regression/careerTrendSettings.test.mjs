@@ -108,9 +108,12 @@ test('Career Trends setup has scoped single focus ring and sticky actions on all
     const css = read('resources/css/pm-career-trend-settings.css');
     const history = read('resources/js/components/admin/career-trends/TrendDraftWorkspace.tsx');
     assert.doesNotMatch(page, /headingAction=/);
-    assert.match(page, /<Actions form="career-trends-settings"/);
-    assert.match(page, /\{actions\}\s*<\/form>/);
-    assert.match(history, /history&&<div className="pm-trend-setup-savebar[^>]*>[\s\S]*?button\('Refresh',reload\)/);
+    assert.match(page, /className="pm-trend-setup-savebar"/);
+    assert.match(page, /type="submit" className="pm-admin-button pm-admin-button-primary"/);
+    assert.match(page, /tab==='ai'&&actions/);
+    assert.match(page, /<SourceReadiness[^>]*actions=\{saveButton\}/);
+    assert.match(history, /history \? <div className="pm-dc-section-heading"[\s\S]*?button\('Refresh',reload\)/);
+    assert.match(history, /history&&<div className="pm-trend-setup-savebar[^>]*>[\s\S]*?button\('Previous'/);
     assert.match(css, /\.pm-trend-setup \.pm-trend-setup-savebar \{[\s\S]*?position: sticky;[\s\S]*?bottom: env/);
     assert.match(css, /\.pm-admin-creatable-control:focus-within \{[\s\S]*?outline: 2px solid var\(--focus\)/);
     assert.match(css, /\.pm-admin-creatable-control > input[^}]*outline: none;/);
@@ -130,16 +133,15 @@ test('Career Trends uses the Daily Challenge inline connection and image setting
 });
 
 
-test('compact content setup preserves advanced fields and saved sticky actions', () => {
+test('prototype source settings precede only required safeguards', () => {
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
-    assert.match(page, /<SettingsDisclosure title="Advanced options" hasError=/);
-    assert.match(page, /pm-trend-content-columns/);
-    for (const key of ['research_max_tool_calls','research_daily_limit','preferred_domains','excluded_domains','research_attempts','include_source_links','include_source_dates']) assert.ok(page.includes(key));
+    assert.match(page, /<SettingsPanel title="Data Source & Crawler Configuration">/);
+    assert.match(page, /<SettingsDisclosure title="Advanced source safeguards"/);
+    assert.match(page, /form\.data\.rss_enabled\|\|errorFor\('rss_urls'\)/);
+    assert.match(page, /<SettingsDisclosure title="Research budget and retries"/);
+    for (const key of ['rss_enabled','rss_urls','crawl_frequency','research_max_tool_calls','research_daily_limit','preferred_domains','excluded_domains','research_attempts']) assert.ok(page.includes(key));
     assert.doesNotMatch(page, /research_tool_price_usd|research_reserve_usd|pricingReady/);
-    assert.match(page, /<SettingsPanel title="Quality checks">/);
-    assert.doesNotMatch(page, /<SettingsPanel title="Content diversity">/);
 });
-
 
 test('generation and section guidance share one panel, followed by research and quality checks', () => {
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');

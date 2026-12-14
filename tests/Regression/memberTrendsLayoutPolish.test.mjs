@@ -14,22 +14,21 @@ test('member list has central controls, workspace heading and padded report card
     assert.match(listCss, /@container member-workspace \(max-width: 33\.75rem\)/);
     assert.match(list, /<LinkedPagination/);
 });
-test('member report uses Daily Challenge discussion and sidebar, guest keeps public article', () => {
-    assert.match(detail, /pm-two-column pm-scenario-detail-layout pm-member-report-layout/);
-    assert.match(detail, /pm-scenario-main-col pm-post-discussion pm-scenario-discussion/);
-    assert.match(detail, /pm-panel pm-scenario-detail-article pm-report-reading/);
-    assert.match(detail, /\{commentsSection\}/);
-    assert.match(detail, /pm-sidebar-card pm-scenario-related-card/);
-    assert.match(detail, /pm-member-report-back/);
+test('member and public article use the shared Insights detail layout', () => {
+    assert.match(detail, /pm-insight-detail-grid/);
+    assert.match(detail, /<InsightDiscussion/);
+    assert.match(detail, /<InsightSidebar/);
+    assert.match(detail, /pm-insight-back/);
     assert.match(detail, /<PublicLayout siteLayout homePrototype guideLayout/);
-    assert.match(detail, /\{source.description &&/);
+    assert.match(detail, /source.description/);
 });
-test('report icons have no border or fill, retain accessible names, and image preserves proportions', () => {
-    assert.match(detailCss, /\.pm-report-action-link\s*\{[^}]*border: 0;[^}]*background: transparent;/);
-    assert.match(detailCss, /\.pm-report-action-button:focus-visible/);
-    assert.match(detail, /aria-label="Share report"/);
-    assert.match(detail, /href="#report-comments"/);
-    assert.match(detailCss, /\.pm-member-trends \.pm-report-reading > \.pm-report-photo \{[^}]*height: auto;[^}]*max-height: 400px;[^}]*object-fit: contain;[^}]*aspect-ratio: auto;/);
+test('article actions are compact and include accessible labels', () => {
+    const css=read('resources/css/pm-insights.css');
+    const actions=read('resources/js/components/trends/InsightActions.tsx');
+    assert.match(css, /background:none; border:0/);
+    assert.match(actions, /Share Article/);
+    assert.match(actions, /href="#report-comments"/);
+    assert.match(detail, /<TrendCoverImage/);
 });
 test('all shared resume add buttons align right, with full-width narrow editor fallback', () => {
     const css = read('resources/css/pm-resume-assistant.css');
@@ -37,7 +36,10 @@ test('all shared resume add buttons align right, with full-width narrow editor f
     assert.match(css, /@container pm-resume-builder \(max-width: 33\.75rem\) \{ \.pm-resume-add \{ width: 100%; justify-self: stretch;/);
     assert.match(read('resources/js/components/profile/ResumeDocumentFields.tsx'), /pm-button pm-button-outline pm-resume-add/);
 });
-test('member report information rail sticks below the shared header only in a two-column workspace', () => {
-    assert.match(detail, /<aside className="pm-scenario-sidebar-col" aria-label="Report information">/);
-    assert.match(detailCss, /@container member-workspace \(width > 53\.125rem\)\s*\{\s*\.pm-member-trends \.pm-member-report-layout > \.pm-scenario-sidebar-col\s*\{[^}]*--pm-report-sidebar-top: calc\(var\(--header-height\) \+ var\(--pm-member-offer-top, 0px\) \+ var\(--s4\)\);[^}]*position: sticky;[^}]*top: var\(--pm-report-sidebar-top\);[^}]*align-self: start;[^}]*max-height: calc\(100dvh - var\(--pm-report-sidebar-top\) - var\(--s4\)\);[^}]*overflow-y: auto;/);
+test('article information rail sticks only in a wide member workspace', () => {
+    const sidebar=read('resources/js/components/trends/InsightSidebar.tsx');
+    const css=read('resources/css/pm-insights.css');
+    assert.match(sidebar, /<aside className="pm-insight-sidebar" aria-label="Insight information"/);
+    assert.match(css, /@container member-workspace \(width > 53\.125rem\).*position:sticky/);
+    assert.match(css, /overflow-y:auto/);
 });

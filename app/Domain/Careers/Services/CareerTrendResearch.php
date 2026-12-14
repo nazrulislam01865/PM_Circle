@@ -64,7 +64,7 @@ final class CareerTrendResearch
         $description = $clean($row['description'] ?? '');
         $title = $clean($row['title'] ?? '');
         if ($description === '' || $title === '' || mb_strlen($title) > 300) { $rejection = 'missing_summary'; return null; }
-        return ['url'=>$canonical, 'publisher'=>$host, 'date'=>$date, 'excerpt'=>mb_substr($title."\n".$description, 0, 700)];
+        return ['url'=>$canonical, 'publisher'=>$host, 'date'=>$date, 'excerpt'=>mb_substr($title."\n".$description, 0, 2200)];
     }
 
     /** Prefer publisher diversity without making a hidden publisher quota an admission rule. */
@@ -78,7 +78,7 @@ final class CareerTrendResearch
         return [...array_values($first), ...$remaining];
     }
 
-    public function discover(array $settings, ?string $brief, int $draft, bool $enrich = false): array
+    public function discover(array $settings, ?string $brief, int $draft, bool $enrich = false, array $excludedEvidenceUrls = []): array
     {
         // Resolve execution limits and the current assigned AI connection on every attempt.
         $current = app(CareerTrendSettings::class)->get();
@@ -88,23 +88,31 @@ final class CareerTrendResearch
         $previous = json_decode(DB::table('ai_editorial_drafts')->where('id',$draft)->value('source_refs_json') ?? '[]', true) ?: [];
         $ids = [];
         $known = [];
+        $excludedEvidence = array_fill_keys(array_filter(array_map([self::class, 'canonicalUrl'], $excludedEvidenceUrls)), true);
         // Reuse only evidence already found for this draft, under its saved policy.
         $stored = $previous ? DB::table('trend_sources')->whereIn('id', $previous)->whereIn('rights_status', ['verified','research'])->get(['id','canonical_url','published_at','research_page_date','rights_status']) : [];
         foreach ($stored as $source) {
             $url = self::canonicalUrl($source->canonical_url);
-            if ($url === null || ! self::eligibleStoredSource($source, $settings)) continue;
+            if ($url === null || isset($excludedEvidence[$url]) || ! self::eligibleStoredSource($source, $settings)) continue;
             if (isset($known[$url])) continue;
             $known[$url] = true;
             $ids[] = (int)$source->id;
             if (count($ids) >= $max) break;
         }
+        if (! empty($settings['rss_enabled']) && count($ids) < $max) {
+            foreach (app(CareerTrendSourceSelector::class)->feedEvidence($settings, $max) as $item) {
+                if (isset($known[$item['url']]) || isset($excludedEvidence[$item['url']])) continue;
+                $ids[] = $item['id']; $known[$item['url']] = true;
+                if (count($ids) >= $max) break;
+            }
+        }
         $carried = count($ids);
-        if ($carried >= $minimum && (! $enrich || $carried >= $max)) {
+        if (empty($settings['automatic_research']) || ($carried >= $minimum && (! $enrich || $carried >= $max))) {
             $this->saveProgress($draft, $ids, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried,'search_calls'=>0]);
             return $ids;
         }
         try {
-            $result = app(OpenAiTrendResearchProvider::class)->search($settings, $brief, $draft, array_keys($known));
+            $result = app(OpenAiTrendResearchProvider::class)->search($settings, $brief, $draft, array_keys($known), array_keys($excludedEvidence));
         } catch (AiFailure $failure) {
             $stats = array_replace($failure->details, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried]);
             $this->saveProgress($draft, $ids, $stats);
@@ -121,6 +129,10 @@ final class CareerTrendResearch
             $reason = null;
             if (! ($item = self::candidate($row, $settings, $reason))) {
                 $stats[$reason] = ($stats[$reason] ?? 0) + 1;
+                continue;
+            }
+            if (isset($excludedEvidence[$item['url']])) {
+                $stats['previously_unsuitable'] = ($stats['previously_unsuitable'] ?? 0) + 1;
                 continue;
             }
             if (isset($candidates[$item['url']])) {

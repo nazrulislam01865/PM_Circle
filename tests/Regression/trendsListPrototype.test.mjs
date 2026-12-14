@@ -21,7 +21,7 @@ test('approved public list has the three exact report titles, topics, date and l
         assert.equal(report.date, '22 Nov 2026');
         assert.ok(existsSync(new URL(`../../public${report.thumbnail}`, import.meta.url)));
         assert.ok(report.sources?.length);
-        assert.equal(trendArticleHref(report.slug), `/pm-trends/${report.slug}`);
+        assert.equal(trendArticleHref(report.slug), `/insights/${report.slug}`);
     }
     assert.equal(new Set([...trendArticles, ...sampleTrendReports].map(r => r.slug)).size, trendArticles.length + sampleTrendReports.length);
 });
@@ -40,14 +40,14 @@ test('search and topic filters are server-backed and use bounded pages and share
 });
 
 test('uses the shared homepage layout, banner, form controls, images and accessible result count', () => {
-    assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout active="\/pm-trends" banner=\{\{[^\n]*\}\}>/);
+    assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout active="\/insights">/);
     assert.match(page, /pm-terms-banner/);
     assert.match(page, /listing.searchPlaceholder/);
     assert.match(page, /role="status"/);
     const shared = read('resources/js/components/trends/TrendShared.tsx');
-    assert.match(shared, /<HomePhoto photo=\{fallback\} source=\{article.thumbnail\}/);
-    assert.match(shared, /rel="noopener noreferrer"/);
-    assert.match(read('routes/web.php'), /Route::get\('\/pm-trends', \[.*ContentPagesController::class, 'trends'\]\)/);
+    assert.match(shared, /<TrendCoverImage source=\{article.thumbnail\}/);
+    assert.match(shared, /InsightActions/);
+    assert.match(read('routes/application.php'), /Route::get\('\/insights', \[.*ContentPagesController::class, 'trends'\]\)/);
 });
 
 test('page typography, controls and palette consume centralized tokens, with responsive layout isolated to the list', () => {

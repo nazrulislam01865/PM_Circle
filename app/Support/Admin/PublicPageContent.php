@@ -22,9 +22,9 @@ final class PublicPageContent
                 'company' => ['enabled' => true, 'title' => 'Developed by ITQAN Consulting', 'description' => 'The platform draws on ITQAN’s work in project delivery, consulting and training. AI tools support activities like résumé review and interview practice, while practical examples and peer discussion help members put ideas to work.', 'linkLabel' => 'Visit ITQAN Consulting', 'href' => 'https://www.itqanconsulting.com/'],
             ],
             'trends' => [
-                'banner' => ['title' => 'Trends', 'description' => 'Weekly reports on project management, business analysis, technology, AI and other topics shaping how we work.'],
-                'listing' => ['searchLabel' => 'Search reports', 'searchPlaceholder' => 'Search titles or topics', 'topicLabel' => 'Topic', 'allTopics' => 'All topics', 'searchAction' => 'Search', 'clearAction' => 'Clear filters', 'emptyText' => 'No reports match your filters.'],
-                'detail' => ['noticeTitle' => 'Note', 'sourceTitle' => 'Source', 'sampleNoticeTitle' => 'AI-generated sample report', 'sampleNoticeText' => 'This article is illustrative. It may contain inaccuracies. Verify claims against current job listings, employer information and original sources before making career decisions.', 'noticeText' => 'This article is provided for learning and information purposes. Please verify key information from the original sources before making career or business decisions.', 'relatedTitle' => 'More from Trends', 'allReportsLabel' => 'All career reports', 'relatedEnabled' => true, 'commentsEnabled' => true, 'saveEnabled' => true, 'shareEnabled' => true],
+                'banner' => ['title' => 'Insights', 'description' => 'AI-curated news, trends, and career insights shaping how we work.'],
+                'listing' => ['searchLabel' => 'Search news', 'searchPlaceholder' => 'Search news, trends, or topics', 'topicLabel' => 'Topic', 'allTopics' => 'All topics', 'searchAction' => 'Search', 'clearAction' => 'Clear filters', 'emptyText' => 'No reports match your filters.'],
+                'detail' => ['noticeTitle' => 'Note', 'sourceTitle' => 'Source', 'sampleNoticeTitle' => 'AI-generated sample report', 'sampleNoticeText' => 'This article is illustrative. It may contain inaccuracies. Verify claims against current job listings, employer information and original sources before making career decisions.', 'noticeText' => 'This article is provided for learning and information purposes. Please verify key information from the original sources before making career or business decisions.', 'relatedTitle' => 'Related News & Reports', 'allReportsLabel' => 'All career reports', 'relatedEnabled' => true, 'commentsEnabled' => true, 'saveEnabled' => true, 'shareEnabled' => true],
             ],
         };
     }
@@ -40,6 +40,12 @@ final class PublicPageContent
         $defaults = self::defaults($page);
         foreach ($defaults as $section => $fields) {
             if (is_array($stored[$section] ?? null)) $defaults[$section] = array_replace($fields, array_intersect_key($stored[$section], $fields));
+        }
+        if ($page === 'trends') {
+            $defaults['banner']['title'] = 'Insights';
+            if ($defaults['banner']['description'] === 'Weekly reports on project management, business analysis, technology, AI and other topics shaping how we work.') $defaults['banner']['description'] = 'AI-curated news, trends, and career insights shaping how we work.';
+            if ($defaults['listing']['searchLabel'] === 'Search reports') $defaults['listing']['searchLabel'] = 'Search news';
+            if ($defaults['listing']['searchPlaceholder'] === 'Search titles or topics') $defaults['listing']['searchPlaceholder'] = 'Search news, trends, or topics';
         }
         return $defaults;
     }

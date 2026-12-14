@@ -35,5 +35,5 @@ test('topic tags wrap and preserve clickable and keyboard accessible links', () 
     assert.match(detailCss, /\.pm-course-detail-tags a \{[^}]*max-width: 100%[^}]*overflow-wrap: anywhere/);
     assert.doesNotMatch(detailCss, /\.pm-course-detail-tags li \+ li::before/);
     assert.match(detailCss, /\.pm-course-detail-tags a:focus-visible/);
-    assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /<Link href=\{courseTopicHref\(catalogRoot, topic\)\}>\{topic\}<\/Link>/);
+    assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /<Link href=\{applicationUrl\(courseTopicHref\(catalogRoot, topic\)\)\}>\{topic\}<\/Link>/);
 });

@@ -1,6 +1,7 @@
 import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
 import type { ReactNode } from 'react';
 import { MessageCircle } from 'lucide-react';
+import { ScenarioPublicationMeta } from './ScenarioPublicationMeta';
 
 type ScenarioStory = {
     id: number;
@@ -16,33 +17,19 @@ type ScenarioStory = {
     ai_generated: boolean;
 };
 
-const formatDate = (value: string) => new Date(value).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Dhaka',
-});
-
 /** Shared, presentation-only scenario article. No fetching or interaction state. */
 export function ScenarioStoryContent({ scenario, actions }: { scenario: ScenarioStory; actions?: ReactNode }) {
     const isToday = scenario.daily_slot === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    const isClosed = scenario.status === 'closed' || Boolean(scenario.expires_at && new Date(scenario.expires_at).getTime() <= Date.now());
 
     return <>
         <div className="pm-scenario-story-heading"><p className="pm-scenario-detail-kicker">{isToday ? "TODAY'S SCENARIO" : 'DAILY CHALLENGE'}</p>{actions}</div>
         <h1 className="pm-scenario-detail-title">{scenario.title}</h1>
         <div className="pm-scenario-detail-meta">
-            <span>PMwaypoint Editorial</span>
-            <span aria-hidden="true">·</span>
-            <time dateTime={scenario.published_at}>{formatDate(scenario.published_at)}</time>
-            <span aria-hidden="true">·</span>
-            <span>4 min read</span>
-            {scenario.expires_at && <>
-                <span aria-hidden="true">·</span>
-                <span>{isClosed ? 'Discussion closed on' : 'Discussion closes on'} <time dateTime={scenario.expires_at}>{formatDate(scenario.expires_at)}</time></span>
-            </>}
-            {!scenario.expires_at && isClosed && <><span aria-hidden="true">·</span><span>Discussion closed</span></>}
-            {scenario.ai_generated && <><span aria-hidden="true">·</span><span>AI-generated educational scenario</span></>}
+            <ScenarioPublicationMeta scenario={scenario} detail/>
+            <p className="pm-scenario-editorial-meta">PMwaypoint Editorial · 4 min read{scenario.ai_generated && ' · AI-generated educational scenario'}</p>
         </div>
 
-        {scenario.topics?.length > 0 && <p className="pm-scenario-detail-topics">{scenario.topics.join(' · ')}</p>}
+        {scenario.topics?.length > 0 && <div className="pm-scenario-detail-topics" aria-label="Scenario topics">{scenario.topics.map(topic => <span key={topic}>{topic}</span>)}</div>}
 
         <ScenarioImage scenario={scenario} className="pm-scenario-detail-image" />
 

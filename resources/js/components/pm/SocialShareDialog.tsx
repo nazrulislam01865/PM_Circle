@@ -1,6 +1,7 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Copy, Facebook, Linkedin, MessageCircle, Send } from 'lucide-react';
+import { Copy } from 'lucide-react';
+import { SocialBrandIcon } from './SocialBrandIcon';
 import { useState, type ReactElement } from 'react';
 
 /** Shares only a caller-supplied public route; no network calls or tracking. */
@@ -35,11 +36,11 @@ function ShareOptions({ href, title }: { href: string; title: string }) {
         }
     };
     const options = [
-        { name: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, icon: <Facebook size={22}/> },
-        { name: 'LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`, icon: <Linkedin size={22}/> },
-        { name: 'X', href: `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`, icon: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.9-7.4L5.4 22H2.2l7.2-8.3L1 2h6.4l4.4 6.7L18.9 2ZM17.8 20h1.7L6.4 4H4.6l13.2 16Z"/></svg> },
-        { name: 'WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, icon: <MessageCircle size={22}/> },
-        { name: 'Telegram', href: `https://t.me/share/url?url=${encodedUrl}&text=${encodedTitle}`, icon: <Send size={22}/> },
+        { name: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, icon: <SocialBrandIcon brand="facebook"/> },
+        { name: 'LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}`, icon: <SocialBrandIcon brand="linkedin"/> },
+        { name: 'X', href: `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`, icon: <SocialBrandIcon brand="x"/> },
+        { name: 'WhatsApp', href: `https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`, icon: <SocialBrandIcon brand="whatsapp"/> },
+        { name: 'Telegram', href: `https://t.me/share/url?url=${encodedUrl}&text=${encodedTitle}`, icon: <SocialBrandIcon brand="telegram"/> },
     ];
     return <>
         <div className="pm-social-share-options">

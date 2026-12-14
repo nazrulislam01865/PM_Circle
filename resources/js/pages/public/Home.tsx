@@ -31,7 +31,7 @@ export default function Home({ content, posts, members, rewardPromotion, courses
     const user = auth?.user;
     const canInteract = Boolean(user && !user.is_admin && user.onboarding_step >= 3 && (!emailVerificationRequired || user.email_verified_at));
     const { available } = usePageVisibility();
-    const destinations: Partial<Record<keyof HomepagePresentation, string>> = { courses: '/learning', community: '/community', members: '/members', resume: '/ai-resume-assistant', trends: '/pm-trends', events: '/events', certification: '/simulators', ai_features: '/explore-ai' };
+    const destinations: Partial<Record<keyof HomepagePresentation, string>> = { courses: '/learning', community: '/community', members: '/members', resume: '/ai-resume-assistant', trends: '/insights', events: '/events', certification: '/simulators', ai_features: '/explore-ai' };
     const visible = (section: keyof HomepagePresentation) => content[section].enabled && (!destinations[section] || available(destinations[section]!));
     const showCommunity = ['community', 'members', 'skills'].some(section => visible(section as keyof HomepagePresentation));
 

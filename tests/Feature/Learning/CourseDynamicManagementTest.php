@@ -197,15 +197,68 @@ final class CourseDynamicManagementTest extends TestCase
     {
         $course = $this->createCourse();
         $catalog = app(\App\Domain\Learning\Queries\DemoCourseCatalog::class);
-        $card = collect($catalog->all(null, includeTopicTags: true))->firstWhere('slug', $course->slug);
+        DB::enableQueryLog();
+        try {
+            DB::flushQueryLog();
+            $compact = collect($catalog->all(null))->firstWhere('slug', $course->slug);
+            $compactQueries = count(DB::getQueryLog());
+            DB::flushQueryLog();
+            $card = collect($catalog->all(null, includeTopicTags: true))->firstWhere('slug', $course->slug);
+            $this->assertSame($compactQueries, count(DB::getQueryLog()));
+        } finally {
+            DB::disableQueryLog();
+        }
+        $this->assertSame(2, $card['lessonCount']);
+        $this->assertArrayNotHasKey('lessonCount', $compact);
         $this->assertSame(['Planning'], $card['topicTags']);
+        $this->assertSame($course->objectives ?? [], $card['objectives']);
+        $this->assertArrayNotHasKey('objectives', $compact);
+        $course->update(['objectives' => ['Apply scheduling methods']]);
+        $this->assertSame(['Apply scheduling methods'], collect($catalog->all(null, includeTopicTags: true))->firstWhere('slug', $course->slug)['objectives']);
         $this->assertArrayNotHasKey('presentation', $card);
         $this->assertArrayNotHasKey('lessons', $card);
-        $this->assertArrayNotHasKey('topicTags', collect($catalog->all(null))->firstWhere('slug', $course->slug));
+        $this->assertArrayNotHasKey('topicTags', $compact);
+        $course->update(['lessons' => array_slice($course->lessons, 0, 1)]);
+        $this->assertSame(1, collect($catalog->all(null, includeTopicTags: true))->firstWhere('slug', $course->slug)['lessonCount']);
+        $course->update(['lessons' => []]);
+        $this->assertSame(0, collect($catalog->all(null, includeTopicTags: true))->firstWhere('slug', $course->slug)['lessonCount']);
         auth()->logout();
 
         $this->get('/learning?search=Planning')->assertInertia(fn (Assert $page) => $page
             ->component('learning/Catalog')->where('courses', fn ($courses) => collect($courses)->firstWhere('slug', $course->slug)['topicTags'] === ['Planning']));
+    }
+
+    public function test_browse_metadata_tracks_current_course_and_member_activity(): void
+    {
+        $course = $this->createCourse();
+        $member = $this->member();
+        $second = $this->member();
+        $catalog = app(\App\Domain\Learning\Queries\DemoCourseCatalog::class);
+        $card = fn (?User $viewer) => collect($catalog->all($viewer, includeTopicTags: true))->firstWhere('slug', $course->slug);
+
+        $this->assertSame(90, $card(null)['minutes']);
+        $this->assertSame(2, $card(null)['lessonCount']);
+        $this->assertNull($card(null)['rating']);
+        $this->assertSame(0, $card(null)['reviewCount']);
+        $this->assertSame(0, $card(null)['recommendCount']);
+
+        $course->update(['minutes' => 276, 'lessons' => array_slice($course->lessons, 0, 1)]);
+        $course->reviews()->create(['user_id' => $member->id, 'rating' => 5, 'body' => '', 'is_published' => true]);
+        $course->reviews()->create(['user_id' => $second->id, 'rating' => 4, 'body' => '', 'is_published' => false]);
+        $course->recommendations()->attach($member->id, ['created_at' => now()]);
+
+        foreach ([null, $member] as $viewer) {
+            $data = $card($viewer);
+            $this->assertSame(276, $data['minutes']);
+            $this->assertSame(1, $data['lessonCount']);
+            $this->assertSame(4.5, $data['rating']);
+            $this->assertSame(2, $data['reviewCount']);
+            $this->assertSame(1, $data['recommendCount']);
+            $this->assertArrayNotHasKey('lessons', $data);
+        }
+
+        $course->recommendations()->detach($member->id);
+        $this->assertSame(0, $card($member)['recommendCount']);
     }
 
     public function test_homepage_reuses_bounded_public_catalog_card_data_and_label(): void

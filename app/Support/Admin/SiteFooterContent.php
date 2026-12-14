@@ -147,6 +147,19 @@ final class SiteFooterContent
     /** Resolve former public-page placeholders in saved footer configurations. */
     public static function resolvePurchaseGuide(array $footer): array
     {
+        $rename = static function (array $links): array {
+            foreach ($links as &$link) {
+                if (in_array($link['href'] ?? '', ['/pm-trends','/home/pm-trends'], true)) {
+                    $link['href'] = '/insights';
+                    $link['label'] = 'Insights';
+                }
+            }
+            return $links;
+        };
+        foreach ($footer['columns'] ?? [] as $i => $column) {
+            if (isset($column['links'])) $footer['columns'][$i]['links'] = $rename($column['links']);
+        }
+        foreach (['bottom_links','member_links'] as $key) if (isset($footer[$key])) $footer[$key] = $rename($footer[$key]);
         foreach ($footer['columns'] ?? [] as $columnIndex => $column) {
             foreach ($column['links'] ?? [] as $linkIndex => $link) {
                 if (($link['label'] ?? null) === 'How to Purchase' && ($link['href'] ?? null) === '/pricing') {
@@ -168,7 +181,7 @@ final class SiteFooterContent
         $legal = $legacy['show_legal'] !== false;
         $columns = [
             ['title' => 'Company', 'visible' => true, 'links' => [
-                ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Trends', '/pm-trends')] : [])] : []),
+                ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Insights', '/insights')] : [])] : []),
                 ...($support ? [$link('Help Centre', '/help-center'), ...self::PUBLIC_LINK_ADDITIONS['Company']] : []),
             ]],
             ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('Explore AI', '/explore-ai'), ...self::PUBLIC_LINK_ADDITIONS['Learning']] : []],

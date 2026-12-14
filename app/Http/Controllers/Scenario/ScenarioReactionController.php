@@ -18,7 +18,7 @@ class ScenarioReactionController extends Controller
     /** The existing save reaction is independent of emoji reactions. */
     public function bookmark(Request $request, Scenario $scenario): RedirectResponse
     {
-        abort_unless(in_array($scenario->status, ['published', 'closed'], true), 404);
+        abort_unless(in_array($scenario->status, ['published', 'closed'], true) && $scenario->published_at?->lte(now()), 404);
         DB::table('scenario_reactions')->insertOrIgnore([
             'scenario_id' => $scenario->id,
             'user_id' => $request->user()->id,
@@ -32,7 +32,7 @@ class ScenarioReactionController extends Controller
 
     public function unbookmark(Request $request, Scenario $scenario): RedirectResponse
     {
-        abort_unless(in_array($scenario->status, ['published', 'closed'], true), 404);
+        abort_unless(in_array($scenario->status, ['published', 'closed'], true) && $scenario->published_at?->lte(now()), 404);
         $scenario->reactions()->where('user_id', $request->user()->id)->where('type', 'save')->delete();
 
         return back();

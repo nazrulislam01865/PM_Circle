@@ -7,9 +7,10 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import {
     Award, Bookmark, BookOpen, CalendarDays, ClipboardCheck, FileCheck2,
     ChevronDown, ChevronLeft, ClipboardList, Crown, History,
-    Home, Info, LayoutGrid, CirclePlay, MessagesSquare, Mic, Settings, Sparkle, Sparkles,
-    UserRound, UsersRound, Newspaper, X,
+    Home, Info, LayoutGrid, CirclePlay, MessagesSquare, Mic, Settings, Sparkles,
+    UserRound, UsersRound, TrendingUp, X,
 } from 'lucide-react';
+import { AiBadge } from '@/components/pm/AiBadge';
 import { Brand } from '@/components/pm/Brand';
 import { MemberAccessLink } from './MemberAccessLink';
 import { memberRouteAllowed } from './memberAccess';
@@ -18,12 +19,8 @@ import { memberSidebarActive, memberSidebarContains, memberSidebarGroups, member
 
 const icons = { home: Home, learning: CirclePlay, 'course-group': BookOpen, courses: LayoutGrid, certificates: Award, exams: ClipboardList, pmp: ClipboardCheck, scrum: FileCheck2,
     challenge: CalendarDays, profile: UserRound,
-    resume: Sparkles, interview: Mic, trends: Newspaper, badges: Award, community: MessagesSquare, members: UsersRound,
+    resume: Sparkles, interview: Mic, trends: TrendingUp, badges: Award, community: MessagesSquare, members: UsersRound,
     saved: Bookmark, 'saved-courses': Bookmark, plan: Crown, settings: Settings, activity: History, help: Info };
-
-function AiBadge() {
-    return <span className="pm-member-ai-badge" aria-hidden="true"><Sparkle aria-hidden="true"/>AI</span>;
-}
 
 function SidebarLabel({ item }: { item: Pick<MemberSidebarItem, 'id' | 'label'> }) {
     const hasAi = memberSidebarHasAi(item.id);

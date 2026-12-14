@@ -50,6 +50,16 @@ final class CourseMasterData
         return $result;
     }
 
+    /** @return array<int, array{value:string,label:string}> */
+    public static function categoryOptions(): array
+    {
+        return MasterDataOption::query()->where('category', 'course_category')
+            ->where('is_active', true)->orderBy('sort_order')->orderBy('id')
+            ->get(['value', 'label'])->map(fn (MasterDataOption $row) => [
+                'value' => $row->value, 'label' => $row->label,
+            ])->all();
+    }
+
     /** Retain historic types on existing lessons without making them new authoring choices. */
     public static function historicalTakeawayTypes(array $lesson): array
     {

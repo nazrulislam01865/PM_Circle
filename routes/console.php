@@ -260,3 +260,11 @@ Artisan::command('errors:sync-branding', function (): void {
     \App\Support\ErrorPages::syncBranding();
     $this->info('Error page branding snapshot updated.');
 })->purpose('Refresh the local error page branding without requiring database access during errors');
+
+// Weekly opt-in digest; each recipient/week is claimed once before mail transport.
+Schedule::call(function (): void {
+    $week = now('Asia/Dhaka')->startOfWeek()->toDateString();
+    \Illuminate\Support\Facades\DB::table('trend_subscribers')->orderBy('user_id')->chunkById(200, function ($rows) use ($week): void {
+        foreach ($rows as $row) \App\Jobs\DeliverInsightWeekly::dispatch((int)$row->user_id,$week)->onQueue('default');
+    }, 'user_id');
+})->name('insights:weekly-digest')->weeklyOn(1,'08:00')->timezone('Asia/Dhaka')->withoutOverlapping();

@@ -3,7 +3,7 @@ import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
 import { AiChatMessage } from '@/components/ai/AiChatTranscript';
 import { ContentActionMenu } from '@/components/community/ContentActionMenu';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Bookmark,
     Check,
@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
+import { useScenarioClosed } from '@/components/scenarios/useScenarioDeadline';
+import { useScenarioBookmark } from '@/components/scenarios/useScenarioBookmark';
 import { ScenarioStoryContent } from '@/components/scenarios/ScenarioStoryContent';
 import { ScenarioDetailsAside, type AssessmentCriterion } from '@/components/scenarios/ScenarioDetailsAside';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
@@ -30,6 +32,7 @@ import { EngagementActionBar } from '@/components/community/EngagementActionBar'
 import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
 import { CommentMentionText } from '@/components/community/CommentMentionText';
 import type { CommentMention } from '@/components/community/commentMentions';
+import { SaveContentAction } from '@/components/community/SaveContentAction';
 import { CommentComposer } from '@/components/community/CommentComposer';
 import { JoinCommunityDialog, ReactionPicker, type ReactionType } from '@/components/home/HomeEngagement';
 
@@ -157,12 +160,9 @@ export default function Show({ scenario, responses, related, assessmentCriteria 
     const memberView = Boolean(memberShell && auth?.user && !auth.user.is_admin && auth.user.onboarding_step >= 3);
     const libraryRoot = memberView ? '/dashboard/daily-challenge' : '/daily-challenge';
     const isGuest = !auth?.user;
-    const expired = Boolean(scenario.expires_at && new Date(scenario.expires_at).getTime() <= Date.now());
+    const expired = useScenarioClosed(scenario.status, scenario.expires_at);
     const canRespond = Boolean(auth?.user && auth.user.onboarding_step >= 3
         && scenario.status === 'published' && !expired);
-
-    // Independent form state prevents typing in a reply from changing the main response.
-    const form = useForm({ body: '' });
 
     // Local state for expandable AI feedback boxes (first item expanded by default as in pm2.png)
     const [expandedFeedback, setExpandedFeedback] = useState<Record<number, boolean>>({
@@ -178,22 +178,10 @@ export default function Show({ scenario, responses, related, assessmentCriteria 
 
     const canReact = Boolean(auth?.user && auth.user.onboarding_step >= 3);
     const [joinAction, setJoinAction] = useState<string | null>(null);
-    const [bookmarked, setBookmarked] = useState(Boolean(scenario.viewer_bookmarked));
-    const [bookmarkBusy, setBookmarkBusy] = useState(false);
+    const bookmarked = Boolean(scenario.viewer_bookmarked);
+    const { busy: bookmarkBusy, error: bookmarkError, toggle: toggleBookmark } = useScenarioBookmark(scenario.id, bookmarked, canReact, setJoinAction);
     const scenarioUrl = `/scenarios/${encodeURIComponent(scenario.slug)}`;
     const [shareOpen, setShareOpen] = useState(false);
-    const toggleBookmark = () => {
-        if (!canReact) { setJoinAction('save a scenario'); return; }
-        if (bookmarkBusy) return;
-        setBookmarkBusy(true);
-        const options = {
-            preserveScroll: true,
-            onSuccess: () => setBookmarked(previous => !previous),
-            onFinish: () => setBookmarkBusy(false),
-        };
-        if (bookmarked) router.delete(applicationUrl(`/scenarios/${scenario.id}/bookmark`), options);
-        else router.post(applicationUrl(`/scenarios/${scenario.id}/bookmark`), {}, options);
-    };
 
     const toggleFeedback = (id: number) => {
         setExpandedFeedback((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -231,15 +219,20 @@ export default function Show({ scenario, responses, related, assessmentCriteria 
         setReplyingTo(null);
     };
 
-    const handleSubmitResponse = (e: React.FormEvent) => {
-        e.preventDefault();
-        form.post(applicationUrl(`/scenarios/${scenario.id}/responses`), {
+    const submitScenarioResponse = (body: string): Promise<void> => new Promise((resolve, reject) => {
+        if (!canRespond) { reject(new Error('This discussion is no longer open for responses.')); return; }
+        const fail = (message: string) => reject(new Error(message));
+        router.post(applicationUrl(`/scenarios/${scenario.id}/responses`), { body }, {
             preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-            },
+            preserveState: true,
+            onSuccess: () => resolve(),
+            onError: errors => fail(errors.body ?? Object.values(errors)[0] ?? 'Unable to submit your response.'),
+            onHttpException: response => { fail(response.status === 419 ? 'Session expired. Refresh and try again.' : response.status === 429 ? 'Too many requests. Try again shortly.' : 'Unable to submit your response.'); return false; },
+            onNetworkError: () => { fail('Connection failed. Please try again.'); return false; },
+            onCancel: () => fail('Submission was cancelled.'),
+            onFinish: () => fail('Submission could not be confirmed. Please check your responses.'),
         });
-    };
+    });
 
     const content = (
         <>
@@ -278,12 +271,9 @@ export default function Show({ scenario, responses, related, assessmentCriteria 
                                         document.getElementById('scenario-responses')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                     }}><MessageCircle size={19} aria-hidden="true"/> {responseCount} {responseCount === 1 ? 'response' : 'responses'}</button>
                                     <button type="button" className="pm-home-action pm-post-desktop-action" onClick={() => setShareOpen(true)}><Share2 size={19} aria-hidden="true"/>Share</button>
-                                    <button type="button" className="pm-home-action pm-post-desktop-action" disabled={bookmarkBusy}
-                                        aria-pressed={bookmarked} onClick={toggleBookmark}>
-                                        <Bookmark size={19} fill={bookmarked ? 'currentColor' : 'none'} aria-hidden="true"/>
-                                        {bookmarked ? 'Saved' : 'Save'}
-                                    </button>
+                                    <SaveContentAction saved={bookmarked} busy={bookmarkBusy} onToggle={toggleBookmark} subject="scenario" className="pm-home-action pm-post-desktop-action" iconSize={19}/>
                                 </EngagementActionBar>
+                                {bookmarkError && <p className="pm-error" role="alert">{bookmarkError}</p>}
                             </div>
                         </article>
 
@@ -291,26 +281,10 @@ export default function Show({ scenario, responses, related, assessmentCriteria 
                         <section className="pm-post-comments-panel pm-scenario-discussion-panel" id="scenario-responses" aria-label="Community responses">
                         <div className="pm-scenario-submit-card">
                             <h3 id="scenario-response-heading">What would you do?</h3>
-                            <form onSubmit={handleSubmitResponse}>
-                                {canRespond&&<div className="pm-comment-compose"><Avatar name={auth.user?.name??'Member'} src={auth.user?.avatar_path} size={40}/><div className="pm-scenario-root-field"><textarea
-                                    className="pm-response-textarea"
-                                    aria-invalid={Boolean(form.errors.body)}
-                                    aria-labelledby="scenario-response-heading"
-                                    aria-describedby={form.errors.body ? "scenario-response-error" : undefined}
-                                    value={form.data.body}
-                                    onChange={(e) => form.setData('body', e.target.value)}
-                                    placeholder="Share your approach and explain why..."
-                                    minLength={2}
-                                    maxLength={10000}
-                                    disabled={!canRespond}
-                                    required
-                                /></div></div>}
-
-                                {form.errors.body && (
-                                    <p id="scenario-response-error" className="pm-error" role="alert" style={{ marginTop: 'var(--s2)' }}>
-                                        {form.errors.body}
-                                    </p>
-                                )}
+                            {canRespond && <CommentComposer key={scenario.id} avatarName={auth.user?.name ?? 'Member'} avatarSrc={auth.user?.avatar_path}
+                                canInteract onJoin={setJoinAction} allowMedia={false} allowMentions={false} maxLength={10000}
+                                placeholder="Share your approach and explain why..." submitLabel="Submit response & get AI evaluation"
+                                onSubmitText={submitScenarioResponse}/>}
 
                                 {scenario.status === 'closed' || expired ? (
                                     <p className="pm-submit-lock-notice">This discussion is closed. You can still read previous responses.</p>
@@ -328,18 +302,7 @@ export default function Show({ scenario, responses, related, assessmentCriteria 
                                             </Link>
                                         </div>
                                     </div>
-                                ) : (
-                                    <div style={{ marginTop: 'var(--s3)', display: 'flex', justifyContent: 'flex-end' }}>
-                                        <button
-                                            type="submit"
-                                            className="pm-button pm-button-sm"
-                                            disabled={!canRespond || form.processing || form.data.body.trim().length < 2}
-                                        >
-                                            Submit response & get AI evaluation
-                                        </button>
-                                    </div>
-                                )}
-                            </form>
+                                ) : null}
                         </div>
 
                         <div className="pm-community-responses-block">

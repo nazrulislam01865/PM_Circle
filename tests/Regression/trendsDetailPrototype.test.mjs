@@ -23,45 +23,27 @@ test('first report retains the approved title, content order, date, metadata and
     assert.equal(report.sources[0].reportTitle, 'Apply AI for Project Management');
 });
 
-test('report details use homepage layout, shared banner, controls, photos and the shared full-width article rail', () => {
-    assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout active="\/pm-trends" banner=\{\{[^\n]*\}\}>/);
-    assert.match(page, /pm-terms-banner/);
-    assert.match(page, /pm-public-trends-wrap pm-report-main/);
-    assert.match(page, /pm-guide-button is-outline/);
-    assert.match(page, /<HomePhoto photo=\{fallback\}/);
-    const readingRule = css.match(/\.pm-report-reading\s*\{([^}]+)\}/)?.[1] ?? '';
-    assert.match(readingRule, /width:\s*100%/);
-    assert.doesNotMatch(readingRule, /max-width|margin-inline/);
-    const sharedCss = read('resources/css/pm-trends-public.css');
-    assert.match(sharedCss, /\.pm-public-trends-wrap\s*\{[^}]*width:\s*var\(--pm-v2-container-width\)/);
-    assert.match(page, /<div className="pm-public-trends-wrap pm-report-main">\s*<article className="pm-report-reading">/);
-    assert.match(css, /aspect-ratio: 2 \/ 1/);
-    assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|font-size:\s*(?:[0-9.]|clamp\()/);
-    for (const [, token] of css.matchAll(/var\((--[\w-]+)/g)) assert.ok(tokens.includes(`${token}:`), token);
+test('article detail uses the shared shell and the approved two-column reading layout', () => {
+    assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout active="\/insights">/);
+    assert.match(page, /pm-insight-detail-grid/);
+    assert.match(page, /<TrendCoverImage/);
+    assert.match(page, /<InsightSidebar/);
+    assert.match(page, /<InsightActions/);
+    assert.match(read('resources/css/pm-insights.css'), /Georgia, 'Times New Roman', serif/);
 });
-
-test('existing report URLs and bookmark storage contract are preserved; share failures are handled', () => {
+test('canonical URLs and persistent reading list replace local bookmarks', () => {
     assert.match(read('app/Http/Controllers/PublicSite/ContentPagesController.php'), /TrendReports::published\(\)->where\('slug', \$slug\)/);
     assert.match(page, /<ReportDetail key=\{article.slug\}/);
-    assert.match(page, /window\.localStorage\.setItem\(`pm-trend-bookmark-\$\{slug\}`/);
-    assert.match(page, /Could not update saved reports/);
-    assert.match(page, /navigator\.share/);
-    assert.match(page, /navigator\.clipboard\.writeText/);
-    assert.match(page, /AbortError/);
-    assert.match(read('app/Http/Controllers/PublicSite/ContentPagesController.php'), /abort_unless\(\$row, 404\)/);
-    for (const report of [...sampleTrendReports, ...trendArticles]) assert.equal(trendArticleHref(report.slug), `/pm-trends/${report.slug}`);
+    const actions=read('resources/js/components/trends/InsightActions.tsx');
+    assert.match(actions, /SocialShareDialog/);
+    assert.match(actions, /\/bookmark/);
+    assert.doesNotMatch(actions+page, /localStorage/);
+    for (const report of [...sampleTrendReports, ...trendArticles]) assert.equal(trendArticleHref(report.slug), `/insights/${report.slug}`);
 });
-
-test('prototype comments are browser-local, bounded, plain-text and gated by the existing sign-in state', () => {
-    assert.match(page, /if \(!auth\?\.user\) return/);
-    assert.match(page, /Log in to comment/);
-    assert.match(page, /Comments you post in this prototype are visible only in this browser/);
-    assert.match(page, /maxLength=\{2000\}/);
-    assert.match(page, /slice\(-100\)/);
-    assert.match(page, /Could not save your comment/);
-    assert.match(page, /href="#report-comments"/);
-    assert.match(page, /\{comment\.text\}/);
-    assert.doesNotMatch(page, /fetch\(|axios\.|router\.post\(/);
-    assert.match(page, /settings.relatedTitle/);
+test('persistent discussion validates comments and preserves sanitized article rendering', () => {
+    const discussion=read('resources/js/components/trends/InsightDiscussion.tsx');
+    assert.match(discussion, /Log in to comment/);
+    assert.match(discussion, /maxLength=\{2000\}/);
+    assert.match(discussion, /request_key/);
     assert.match(read('app/Domain/Trends/TrendReports.php'), /'html_input' => 'strip', 'allow_unsafe_links' => false/);
 });

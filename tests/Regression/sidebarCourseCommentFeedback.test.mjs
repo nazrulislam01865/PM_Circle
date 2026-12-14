@@ -62,9 +62,9 @@ test('new comments publish directly while historical restrictions remain enforce
 });
 
 
-test('AI markers are limited to the five approved sidebar destinations and smaller than menu labels', () => {
+test('AI markers are limited to approved sidebar destinations and smaller than menu labels', () => {
     const entries = memberSidebarGroups.flatMap(group => group.items.flatMap(item => 'children' in item ? [item, ...item.children] : [item]));
-    assert.deepEqual(entries.filter(item => memberSidebarHasAi(item.id)).map(item => item.id), ['course-group', 'exams', 'challenge', 'resume', 'interview']);
+    assert.deepEqual(entries.filter(item => memberSidebarHasAi(item.id)).map(item => item.id), ['course-group', 'exams', 'challenge', 'resume', 'interview', 'trends']);
     assert.equal(memberSidebarHasAi('home'), false);
     assert.equal(memberSidebarHasAi('help'), false);
     const tokens = read('resources/css/pm-design-tokens.css');

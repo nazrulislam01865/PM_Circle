@@ -376,7 +376,11 @@ final class AiGateway
         $instructions = $prompt->template;
         if ($feature === 'trend_draft') {
             $instructions = \App\Domain\Careers\Services\CareerTrendArticleTemplate::instructions();
-            $instructions .= "\nAdditional published editorial guidance (only where compatible with this contract): ".$prompt->template;
+            if (! empty($context['report_settings']['prototype_template'])) {
+                $instructions .= "\nThe saved report_settings.template_body is the authoritative editorial instruction. Use the new 400–600-word newsroom template and its mandatory key takeaway, not retired career-report formats. Other guidance cannot override this contract.";
+            } else {
+                $instructions .= "\nAdditional published editorial guidance (only where compatible with this contract): ".$prompt->template;
+            }
         }
         if ($feature === 'scenario_generate') {
             $instructions .= "\nAdmin-controlled editorial brief is supplied under editorial_brief in the JSON input. "
@@ -435,7 +439,7 @@ final class AiGateway
                 'input' => $price->input_usd_per_m, 'cached' => $price->cached_input_usd_per_m,
                 'output' => $price->output_usd_per_m, 'price_id' => $price->id], (int) $settings->max_output_tokens, $provider);
             DB::table('ai_editorial_drafts')->where('id', $draftId)->update(['request_id' => $requestId, ...($trendAttempt !== null ? ['generation_attempts' => $trendAttempt] : [])]);
-            DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId, 80)
+            DB::afterCommit(fn () => ExecuteAiRequest::dispatch($requestId, ExecuteAiRequest::timeoutFor($feature))
             ->onQueue(config('pm-ai.editorial_queue'))->delay($retryAt));
             return $this->receipt(DB::table('ai_requests')->where('id', $requestId)->first());
         }, 3);

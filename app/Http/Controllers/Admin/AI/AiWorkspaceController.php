@@ -159,7 +159,7 @@ final class AiWorkspaceController extends Controller
             $daily = in_array($code, ['scenario_generate', 'daily_challenge_review'], true);
             $provider = $code === 'trend_draft' ? ($trends ?? AiFeatureRouting::primaryProvider($code, $row?->model)) : AiFeatureRouting::primaryProvider($code, $row?->model);
             $slot = AiFeatureRouting::slot($code, $provider);
-            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/career-trends' : '/admin/ai/usage-management'));
+            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/insights' : '/admin/ai/usage-management'));
             if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
             if (in_array($code, self::FEATURE_SETTINGS['resume-assistant'], true)) $href = '/admin/ai/workspace/resume-assistant';
             if ($code === 'interview_answer_review') $href = '/admin/ai/workspace/interview-assistant';

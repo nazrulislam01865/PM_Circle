@@ -23,10 +23,20 @@ final class DemoCourseCatalog
             ->where('user_id', $user->id)->pluck('course_slug')->flip() : collect();
 
         return $this->catalogQuery()
-            ->when($includeTopicTags, fn ($query) => $query->addSelect('learning_courses.presentation'))
+            ->when($includeTopicTags, function (Builder $query): void {
+                // Browse needs the count, never the restricted lesson bodies. Both
+                // PostgreSQL (json column) and the SQLite test database support array length.
+                $type = $query->getModel()->getConnection()->getDriverName() === 'sqlite' ? 'json_type' : 'json_typeof';
+                $query->addSelect('learning_courses.presentation', 'learning_courses.objectives')
+                    ->selectRaw("CASE WHEN {$type}(learning_courses.lessons) = 'array' THEN json_array_length(learning_courses.lessons) ELSE 0 END AS lesson_count");
+            })
             ->when($limit !== null, fn ($query) => $query->limit($limit))->get()->map(fn (LearningCourse $course) => [
             ...$course->catalogData(),
-            ...($includeTopicTags ? ['topicTags' => $course->presentationData()['tags']] : []),
+            ...($includeTopicTags ? [
+                'topicTags' => $course->presentationData()['tags'],
+                'objectives' => $course->objectives ?? [],
+                'lessonCount' => (int) $course->getAttribute('lesson_count'),
+            ] : []),
             'learnerCount' => (int) $course->getAttribute('learner_count'),
             'enrolled' => $enrolled->has($course->slug),
             'saved' => $saved->has($course->slug),

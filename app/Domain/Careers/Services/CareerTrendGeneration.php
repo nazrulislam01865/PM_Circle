@@ -7,6 +7,25 @@ final class CareerTrendGeneration
 {
     public const RETRYABLE = ['OUTPUT_TRUNCATED', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE', 'TREND_QUALITY_BELOW_MINIMUM', 'TREND_REPEATED_CONTENT', 'UNVERIFIED_SOURCES', 'TREND_TEMPLATE_MISMATCH', 'INCOMPLETE_AI_RESPONSE', 'PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_UNAVAILABLE'];
 
+    public const EVIDENCE_DECISIONS = ['TREND_NO_PUBLISH', 'TREND_NEEDS_REVIEW'];
+
+    /** A refusal to write is not a writing error. Only new evidence can justify another attempt. */
+    public static function canResearchDecision(array $current, array $snapshot, int $generationAttempts, int $researchAttempts, bool $alreadyRefreshed): bool
+    {
+        $limit = min(3, max(1, (int) ($current['research_attempts'] ?? 1)), max(1, (int) ($snapshot['research_attempts'] ?? 1)));
+        return ! $alreadyRefreshed && ! empty($current['automatic_research']) && ! empty($snapshot['automatic_research'])
+            && ! empty($current['research_retry']) && ! empty($snapshot['research_retry'])
+            && $generationAttempts < $limit && $researchAttempts < $limit;
+    }
+
+    /** Archive uncertain, inactive drafts without settling their provider requests. */
+    public static function canDeleteDraft(string $status, ?string $requestStatus, ?string $coverStatus): bool
+    {
+        if (in_array($requestStatus, ['reserved', 'queued', 'running'], true) || in_array($coverStatus, ['queued', 'running'], true)) return false;
+        return in_array($status, ['failed', 'cancelled', 'pending_review', 'scheduled', 'approved'], true)
+            || ($status === 'queued' && $requestStatus === 'provider_status_unknown');
+    }
+
     public static function canCorrect(array $settings, int $attempt, string $code, bool $fallback = false): bool
     {
         // Rate and quota errors are not content defects. Require an explicit retry after recovery.
@@ -78,7 +97,8 @@ final class CareerTrendGeneration
         'section_order' => 'Use opening, key_findings, why_it_matters, then enabled optional local_relevance and next_steps in that order. Put sources in the separate sources array.',
         'section_format' => 'Opening has null heading and 1–2 paragraphs; key findings has 2–4; impact/local relevance and next steps have 1–3. Other headings must be nonempty and at most 140 characters.',
         'optional_section' => 'Omit optional section kinds absent from report_settings.sections.',
-        'body_length' => 'Count only section paragraphs: standard 250–400 words (aim 300–330), brief 120–200 words (aim 150–170).',
+        'key_takeaway' => 'Finish the implications section with a separate 25–60-word evidence-based takeaway after at least one explanatory paragraph.',
+        'body_length' => 'Count only section paragraphs: standard 250–400 words (aim 300–330), brief 120–200 words (aim 150–170), editorial 400–600 words (aim 450–550).',
         'cover_fields' => 'When cover_enabled is true provide nonempty image_brief (max 1000 characters) and image_alt (max 300).',
         'headline' => 'Headline must contain 8–16 words and at most 180 characters, plain text. Aim for 10–13 words.',
         'summary' => 'Summary must contain 25–45 words in plain text. Aim for 30–38 words.',
@@ -128,6 +148,9 @@ final class CareerTrendGeneration
             'stage' => in_array($stage, ['input','generation','output','validation'], true) ? $stage : 'validation',
             'reason' => in_array($reason, ['max_output_tokens','content_filter','MAX_TOKENS','SAFETY','classifier_denied'], true) ? $reason : null,
             'code' => $code,
+            'cause' => in_array($details['cause'] ?? null, ['CONNECTION_TIMEOUT_OR_TRANSPORT', 'UPSTREAM_HTTP_ERROR', 'MISSING_OR_INVALID_USAGE'], true) ? $details['cause'] : null,
+            'timeout_seconds' => isset($details['timeout_seconds']) ? max(0, min(300, (int) $details['timeout_seconds'])) : null,
+            'http_status' => isset($details['http_status']) && (int) $details['http_status'] >= 100 && (int) $details['http_status'] <= 599 ? (int) $details['http_status'] : null,
             ...(in_array($code, ['TREND_TEMPLATE_MISMATCH', 'UNVERIFIED_SOURCES'], true) && isset(self::TEMPLATE_RULES[$details['template_rule'] ?? '']) ? ['template_rule' => $details['template_rule'], 'template_feedback' => self::TEMPLATE_RULES[$details['template_rule']]] : []),
             ...($code === 'TREND_TEMPLATE_MISMATCH' && ($details['template_rule'] ?? '') === 'body_length' && isset($details['observed_words']) ? ['observed_words' => max(0, (int) $details['observed_words'])] : []),
             'output_tokens' => isset($details['output_tokens']) ? (int) $details['output_tokens'] : null,

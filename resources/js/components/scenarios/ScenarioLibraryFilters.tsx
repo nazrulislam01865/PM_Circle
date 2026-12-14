@@ -3,7 +3,7 @@ import { PMDropdown } from '@/components/pm/PMDropdown';
 import type { FormEvent } from 'react';
 
 export type ChallengeFilters = {
-    tab: 'library' | 'open' | 'discussed' | 'mine';
+    tab: 'library' | 'open' | 'discussed' | 'mine' | 'saved';
     search: string;
     topic: string;
     status: 'all' | 'open' | 'closed';

@@ -12,12 +12,12 @@ test('public home shows four simulator and five catalog cards per wide desktop r
     assert.match(responsive, /@media \(max-width: 1279px\) \{[^}]*\/ 4\)/);
     assert.match(responsive, /\.pm-v2-exam-track, \.pm-home-v2 \.pm-v2-course-track \{ grid-auto-columns: 100%/);
 });
-test('homepage uses the unchanged catalog component and its shared style scope and links', () => {
+test('homepage retains the compact catalog component; Browse uses its own approved card', () => {
     assert.match(home, /import \{ CatalogCourseTile \} from '@\/components\/learning\/CatalogCourseTile'/);
     assert.match(home, /className="pm-guide-public-shell">\s*<div className="pm-v2-card-track pm-v2-course-track pm-learn-v3"/);
     assert.match(home, /<CatalogCourseTile[^>]*course=\{course\}[^>]*demoCourseHref\(course.slug\)[^>]*buttonLabel=\{buttonLabel\}/s);
     assert.doesNotMatch(home, /pm-v2-course-card|formatCourseTime/);
-    assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'), /<CatalogCourseTile key=\{course.slug\}/);
+    assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'), /<BrowseCourseCard key=\{course.slug\}/);
     assert.match(home, /isDemo && courses.length === 0/);
 });
 test('homepage uses actual published course metrics and shared catalog action label', () => {

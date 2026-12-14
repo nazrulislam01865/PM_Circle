@@ -26,14 +26,17 @@ test('removed simulator count, prototype disclaimer and invented ratings have no
     assert.match(simCss, /\.pm-sim-filters \{[^}]*margin-bottom: var\(--pm-guide-s4\)/);
 });
 
-test('public course pagination and wide grid show five while member catalog remains four', () => {
+test('public and member Browse use a shared eight-course page and four desktop columns', () => {
     assert.match(read('resources/js/pages/learning/Catalog.tsx'), /isMember=\{props.isMember\}/);
-    assert.match(catalog, /const MEMBER_PAGE_SIZE = 4;/);
-    assert.match(catalog, /const PUBLIC_PAGE_SIZE = 5;/);
-    assert.match(catalog, /const pageSize = isMember \? MEMBER_PAGE_SIZE : PUBLIC_PAGE_SIZE/);
+    assert.match(catalog, /const BROWSE_PAGE_SIZE = 8;/);
+    assert.match(catalog, /const pageSize = BROWSE_PAGE_SIZE;/);
+    assert.doesNotMatch(catalog, /MEMBER_PAGE_SIZE|PUBLIC_PAGE_SIZE/);
     assert.match(catalog, /Math\.ceil\(filtered\.length \/ pageSize\)/);
     assert.match(catalog, /filtered\.slice\(\(currentPage - 1\) \* pageSize, currentPage \* pageSize\)/);
     assert.match(catalog, /isMember \? '' : ' pm-learn-v3-results--public'/);
-    assert.match(courseCss, /@container learning-catalog \(min-width: 70rem\) \{\s*\.pm-learn-v3-results--public \.pm-learn-v3-rows \{ grid-template-columns: repeat\(5,minmax\(0,1fr\)\)/);
+    assert.match(courseCss, /\.pm-browse-course-grid \{ grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
+    assert.doesNotMatch(courseCss, /\.pm-learn-v3-results--public \.pm-learn-v3-rows \{ grid-template-columns/);
+    assert.match(courseCss, /@container learning-catalog \(max-width: 43\.75rem\) \{\s*\.pm-learn-v3-rows, \.pm-learn-v3-sidebar, \.pm-learn-v3-rows\.pm-browse-course-grid \{ grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+    assert.match(courseCss, /@container learning-catalog \(max-width: 28rem\) \{\s*\.pm-learn-v3-rows, \.pm-learn-v3-sidebar, \.pm-learn-v3-rows\.pm-browse-course-grid \{ grid-template-columns: minmax\(0,1fr\)/);
     assert.match(courseCss, /\.pm-learn-v3-rows \{ display: grid; grid-template-columns: repeat\(4,minmax\(0,1fr\)\)/);
 });

@@ -22,6 +22,14 @@ final class PrepareCareerTrends extends Command
     {
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return self::SUCCESS;
         $settings = $policy->get();
+        if ($settings['rss_enabled'] && \App\Domain\Careers\Services\InsightFeedIngestion::urls($settings)) {
+            $period = now('UTC')->format($settings['crawl_frequency'] === 'hourly' ? 'YmdH' : 'Ymd');
+            $key = 'pm:insights:rss-slot:'.$settings['crawl_frequency'].':'.$period;
+            if (\Illuminate\Support\Facades\Cache::add($key, true, now()->addDays(2))) {
+                try { \App\Domain\Careers\Jobs\IngestInsightFeeds::dispatch()->onQueue(config('pm-ai.editorial_queue')); }
+                catch (Throwable $failure) { \Illuminate\Support\Facades\Cache::forget($key); report(new \RuntimeException('Insights feed ingestion could not be queued.')); }
+            }
+        }
         app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->recover();
         app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->retryRejectedOutput();
         if ($settings['cover_enabled']) {
@@ -38,10 +46,8 @@ final class PrepareCareerTrends extends Command
                 if ($row->status !== 'published' || $articleId) $covers->dispatch((int) $row->id, $articleId);
             }
         }
-        if (! $settings['automation_enabled']) return self::SUCCESS;
-
         // Opt-in automatic release is restricted to unedited, validated scheduled drafts.
-        if ($settings['publishing_mode'] === 'automatic' && ! empty($settings['auto_publish_by'])) {
+        if ($settings['automation_enabled'] && $settings['publishing_mode'] === 'automatic' && ! empty($settings['auto_publish_by'])) {
             $actor = User::find($settings['auto_publish_by']);
             if ($actor && $access->allows($actor, 'ai.manage_editorial')) {
                 $ready = DB::table('ai_editorial_drafts as d')->join('ai_requests as r', 'r.id', '=', 'd.request_id')
@@ -61,7 +67,7 @@ final class PrepareCareerTrends extends Command
 
         // Previously human-approved scheduled drafts retain their established release path.
         $approved = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
-            ->where('slot_key', 'like', 'trend-scheduled:%')->where('status', 'approved')
+            ->where('status', 'approved')->whereNotNull('publication_at')
             ->where('publication_at', '<=', now())->orderBy('id')->limit(20)->get(['id', 'reviewed_by']);
         foreach ($approved as $draft) {
             $actor = User::find($draft->reviewed_by);
@@ -75,15 +81,17 @@ final class PrepareCareerTrends extends Command
             }
         }
 
-        $publication = CareerTrendSchedule::due($settings, now());
-        if (! $publication) return self::SUCCESS;
-        $slots = CareerTrendSchedule::slots($settings, $publication);
+        if (! $settings['automation_enabled']) return self::SUCCESS;
+        $due = CareerTrendSchedule::dueSlots($settings, now());
+        if (! $due) return self::SUCCESS;
+        $slots = array_keys($due);
         $existing = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->whereIn('slot_key', $slots)->get(['slot_key','status']);
         // Generate one article at a time, including research/correction; the next article sees the preceding draft.
         if ($existing->contains(fn ($draft) => in_array($draft->status, ['research_queued','researching','queued'], true))) return self::SUCCESS;
         $remaining = array_values(array_diff($slots, $existing->pluck('slot_key')->all()));
         if (! $remaining) return self::SUCCESS;
         $slot = $remaining[0];
+        $publication = $due[$slot];
         if ($settings['automatic_research']) {
             try { app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit($slot, null, $publication); }
             catch (AiFailure $failure) { $this->warn($failure->safeCode); }
@@ -96,7 +104,7 @@ final class PrepareCareerTrends extends Command
             return self::SUCCESS;
         }
         try {
-            $editorial->createTrendDraft($sources, $slot, null, $publication);
+            $editorial->createTrendDraft($sources, $slot, null, $publication, $settings['rss_enabled'] ? $settings : null);
             $this->info('Prepared '.$slot);
         } catch (AiFailure $failure) {
             $this->warn($failure->safeCode);

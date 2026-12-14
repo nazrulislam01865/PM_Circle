@@ -19,10 +19,10 @@ test('catalog finds real categories and tags, with no fabricated results', () =>
     assert.equal(matchesCourseSearch({...course, topicTags: undefined}, 'PMP®'), false);
 });
 test('detail and catalog connect to the existing routes and minimal tag data', () => {
-    assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /<Link href=\{courseTopicHref\(catalogRoot, topic\)\}>\{topic\}<\/Link>/);
+    assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /<Link href=\{applicationUrl\(courseTopicHref\(catalogRoot, topic\)\)\}>\{topic\}<\/Link>/);
     assert.match(read('resources/js/pages/learning/CourseShow.tsx'), /catalogRoot=\{root\}/);
     assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'), /get\('search'\)/);
     assert.match(read('resources/js/components/learning/PublicCourseCatalog.tsx'), /matchesCourseSearch\(course, search\)/);
-    assert.match(read('app/Domain/Learning/Queries/DemoCourseCatalog.php'), /\['topicTags' => \$course->presentationData\(\)\['tags'\]\]/);
+    assert.match(read('app/Domain/Learning/Queries/DemoCourseCatalog.php'), /'topicTags' => \$course->presentationData\(\)\['tags'\],/);
     assert.match(read('app/Http/Controllers/Learning/LearningController.php'), /includeTopicTags: ! \$legacyTab/);
 });

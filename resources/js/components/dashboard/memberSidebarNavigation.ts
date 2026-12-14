@@ -20,7 +20,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
         { id: 'profile', label: 'My profile', href: '/settings/profile' },
         { id: 'resume', label: 'AI Resume Assistant', href: '/dashboard/resume-assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
-        { id: 'trends', label: 'Career Trends', href: '/pm-trends' },
+        { id: 'trends', label: 'Insights', href: '/insights' },
         { id: 'badges', label: 'Achievements', href: '/dashboard/features/achievements', premium: true },
     ] },
     { title: 'Community', items: [
@@ -36,7 +36,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
 ];
 
 /** Presentation-only marker for modules that include AI functionality. */
-const aiSidebarIds: ReadonlySet<MemberSidebarId> = new Set(['course-group', 'exams', 'challenge', 'resume', 'interview']);
+const aiSidebarIds: ReadonlySet<MemberSidebarId> = new Set(['course-group', 'exams', 'challenge', 'resume', 'interview', 'trends']);
 
 export function memberSidebarHasAi(id: MemberSidebarId): boolean {
     return aiSidebarIds.has(id);
@@ -63,7 +63,7 @@ export function memberSidebarActive(url: string): MemberSidebarId | undefined {
     if (within('/exams/scrum') || within('/simulators/scrum') || path === '/dashboard/features/scrum') return 'scrum';
     if (within('/settings/profile')) return parsed.searchParams.get('tab') === 'assistant' ? 'resume' : 'profile';
     if (within('/dashboard/resume-assistant') || within('/ai-resume-assistant') || path === '/dashboard/features/resume') return 'resume';
-    if (within('/pm-trends')) return 'trends';
+    if (within('/insights') || within('/pm-trends')) return 'trends';
     if (within('/interview-preparation')) return 'interview';
     if (path === '/dashboard/features/achievements') return 'badges';
     if (within('/community') || within('/posts')) return 'community';

@@ -18,9 +18,10 @@ export function CommentThreadHeading({ count, id }: { count: number; id?: string
 }
 
 /** Shared presentation only. The caller supplies its own authorized actions and persistence. */
-export function CommentThreadEntry({ id, authorName, avatarSrc, authorHref, createdAt, body, mentions, nested = false, tombstone = false, authorBadge = false, menu, children, branch }: {
+export function CommentThreadEntry({ id, authorName, authorRole, avatarSrc, authorHref, createdAt, body, mentions, nested = false, tombstone = false, authorBadge = false, menu, children, branch }: {
     id?: string;
     authorName: string;
+    authorRole?: string | null;
     avatarSrc?: string | null;
     authorHref?: string | null;
     createdAt: string;
@@ -38,7 +39,7 @@ export function CommentThreadEntry({ id, authorName, avatarSrc, authorHref, crea
         {!tombstone && <div className="pm-thread-portrait"><PostAuthorLink href={authorHref} name={authorName} avatar><Avatar name={authorName} src={avatarSrc} size={nested ? 32 : 38}/></PostAuthorLink></div>}
         <div className="pm-thread-body">
             {tombstone ? <p>Comment deleted</p> : <>
-                <div className="pm-thread-author"><strong><PostAuthorLink href={authorHref} name={authorName}>{authorName}</PostAuthorLink></strong>{authorBadge && <span className="pm-author-chip">Author</span>}{elapsed && <span>· <time dateTime={createdAt} title={createdAt}>{elapsed}</time></span>}{menu}</div>
+                <div className="pm-thread-author"><strong><PostAuthorLink href={authorHref} name={authorName}>{authorName}</PostAuthorLink></strong>{authorRole && <span className="pm-thread-author-role">· {authorRole}</span>}{authorBadge && <span className="pm-author-chip">Author</span>}{elapsed && <span>· <time dateTime={createdAt} title={createdAt}>{elapsed}</time></span>}{menu}</div>
                 {body && <p><CommentMentionText body={body} mentions={mentions}/></p>}
                 {children}
             </>}

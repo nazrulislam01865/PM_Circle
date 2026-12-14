@@ -22,10 +22,10 @@ use Inertia\Response;
 class ScenarioController extends Controller
 {
     /** Public, paginated scenario library. Topics are calculated in one grouped query. */
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $filters = $request->validate([
-            'tab' => ['nullable', 'in:library,open,discussed,mine'],
+            'tab' => ['nullable', 'in:library,open,discussed,mine,saved'],
             'search' => ['nullable', 'string', 'max:80'],
             'topic' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:all,open,closed'],
@@ -41,13 +41,14 @@ class ScenarioController extends Controller
         $search = trim($filters['search'] ?? '');
         $topic = $filters['topic'] ?? '';
         $viewerId = $request->user()?->id;
+        $reactionTypes = ReactionIconCatalog::allTypes();
 
         $query = Scenario::query()->whereIn('status', ['published', 'closed'])
             ->whereNotNull('published_at')->where('published_at', '<=', now())
             ->select(['id', 'slug', 'title', 'summary', 'topics', 'status', 'published_at', 'expires_at', 'daily_slot', 'cover_image_path'])
             ->withCount([
                 'responses as responses_count' => fn ($q) => $q->whereNull('parent_id'),
-                'reactions as likes_count' => fn ($q) => $q->where('type', 'like'),
+                'reactions as reactions_count' => fn ($q) => $q->whereIn('type', $reactionTypes),
             ])
             ->when($search !== '', fn ($q) => $q->where(fn ($inner) => $inner
                 ->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($search).'%'])
@@ -62,13 +63,20 @@ class ScenarioController extends Controller
                 $q->when($viewerId, fn ($items) => $items->whereHas('responses', fn ($responses) => $responses->where('user_id', $viewerId)->where(fn ($branch) => $branch->whereNull('parent_id')->orWhereHas('parent'))),
                     fn ($items) => $items->whereRaw('1 = 0'));
             })
+            ->when($tab === 'saved', fn ($q) => $q->when($viewerId,
+                fn ($items) => $items->whereHas('reactions', fn ($reactions) => $reactions->where('user_id', $viewerId)->where('type', 'save')),
+                fn ($items) => $items->whereRaw('1 = 0')))
             ->when($time === '30d', fn ($q) => $q->where('published_at', '>=', now()->subDays(30)))
             ->when($time === '3m', fn ($q) => $q->where('published_at', '>=', now()->subMonths(3)))
             ->when($time === 'year', fn ($q) => $q->where('published_at', '>=', now()->startOfYear()));
 
         if ($viewerId) {
-            $query->withExists([
-                'reactions as viewer_liked' => fn ($q) => $q->where('user_id', $viewerId)->where('type', 'like'),
+            $query->addSelect([
+                'viewer_reaction' => DB::table('scenario_reactions')->select('type')
+                    ->whereColumn('scenario_id', 'scenarios.id')->where('user_id', $viewerId)
+                    ->whereIn('type', $reactionTypes)->orderByDesc('id')->limit(1),
+            ])->withExists([
+                'reactions as viewer_bookmarked' => fn ($q) => $q->where('user_id', $viewerId)->where('type', 'save'),
             ]);
         }
 
@@ -76,6 +84,11 @@ class ScenarioController extends Controller
             ? $query->orderByDesc('responses_count')->orderByDesc('published_at')
             : ($sort === 'oldest' ? $query->orderBy('published_at') : $query->orderByDesc('published_at')))
             ->orderByDesc('id')->paginate(10)->withQueryString();
+
+        // Removing the final saved item on a later page must not strand the viewer.
+        if ($tab === 'saved' && $scenarios->currentPage() > $scenarios->lastPage()) {
+            return redirect()->to($request->fullUrlWithQuery(['page' => $scenarios->lastPage()]));
+        }
 
         // JSON arrays are expanded by the database, not loaded into PHP or queried per row.
         $topicSource = DB::getDriverName() === 'pgsql'

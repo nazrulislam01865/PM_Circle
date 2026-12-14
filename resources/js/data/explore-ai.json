@@ -161,7 +161,7 @@
         "prompt": "Which skills should I prioritise for my next project management role?",
         "next": "Read a trend report and choose one skill to develop.",
         "action": "Explore Career Trends",
-        "href": "/pm-trends",
+        "href": "/insights",
         "sourceLabel": "World Economic Forum",
         "sourceHref": "https://www.weforum.org/publications/the-future-of-jobs-report-2025/3-skills-outlook",
         "promptLabel": "Try asking",

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 const catalog = readFileSync('resources/js/pages/learning/Catalog.tsx', 'utf8');
 const publicPage = readFileSync('resources/js/components/learning/PublicCourseCatalog.tsx', 'utf8');
 const tile = readFileSync('resources/js/components/learning/CatalogCourseTile.tsx', 'utf8');
+const browse = readFileSync('resources/js/components/learning/BrowseCourseCard.tsx', 'utf8');
 const startingPoint = readFileSync('resources/js/components/learning/StartingPoint.tsx', 'utf8');
 const css = readFileSync('resources/css/pm-learning-public.css', 'utf8');
 const tokens = readFileSync('resources/css/pm-design-tokens.css', 'utf8');
@@ -12,7 +13,7 @@ const routes = readFileSync('routes/web.php', 'utf8');
 const data = readFileSync('app/Domain/Learning/Queries/DemoCourseCatalog.php', 'utf8');
 
 test('public and member Browse courses share the prototype; other member tabs remain available', () => {
-    assert.match(catalog, /legacyTab \? <LegacyCatalog key=\{tab\} \{\.\.\.props\} \/> : <PublicCourseCatalog courses=\{props\.courses\} memberView=\{memberView\} isMember=\{props\.isMember\} settings=\{props\.catalogSettings!\} \/>/);
+    assert.match(catalog, /legacyTab \? <LegacyCatalog key=\{tab\} \{\.\.\.props\} \/> : <PublicCourseCatalog courses=\{props\.courses\} courseCategories=\{props\.courseCategories\} memberView=\{memberView\} isMember=\{props\.isMember\} settings=\{props\.catalogSettings!\} \/>/);
     for (const tab of ['paths', 'practice', 'exams']) assert.ok(catalog.includes(`tab === '${tab}'`));
     assert.match(readFileSync('app/Http/Controllers/Learning/LearningController.php', 'utf8'), /\$request->query\('tab'\) === 'my-learning'/);
     assert.match(catalog, /router\.visit\(`\$\{catalogRoot\}\?tab=courses`\)/);
@@ -24,10 +25,10 @@ test('public and member Browse courses share the prototype; other member tabs re
     assert.doesNotMatch(css, /pm-learn-v3-course-note/);
 });
 
-test('filters, pagination, five-field AI recommendation and empty state are functional', () => {
-    assert.match(publicPage, /const PUBLIC_PAGE_SIZE = 5/);
+test('filters, pagination, starting-point catalog filtering and empty state are functional', () => {
+    assert.match(publicPage, /const BROWSE_PAGE_SIZE = 8/);
     assert.equal((startingPoint.match(/<AdminChoice /g) ?? []).length, 5);
-    assert.match(startingPoint, /Get AI recommendation/);
+    assert.match(startingPoint, /Apply filters/);
     for (const token of ['Search courses', 'Career level', 'All courses', 'Sort by', 'Clear filters', 'settings.empty_title']) assert.ok(publicPage.includes(token), token);
     assert.match(publicPage, /courses\.filter\(course =>/);
     assert.match(publicPage, /setPage\(1\)/);
@@ -38,7 +39,6 @@ test('published courses use existing DB-backed query, public details and safe as
     assert.match(data, /LearningCourse::query\(\)->where\('is_published', true\)/);
     assert.match(publicPage, /demoCourseHref\(slug\)/);
     assert.match(publicPage, /`\/dashboard\/learning\/courses\/\$\{encodeURIComponent\(slug\)\}`/);
-    assert.match(startingPoint, /href=\{courseHref\(course\.slug\)\}/);
     assert.match(publicPage, /const fallback = `\/images\/learning\/course-\$\{course\.thumbnail\}\.webp`/);
     assert.match(publicPage, /src=\{course\.coverUrl \|\| fallback\}/);
     assert.match(publicPage, /onError=\{event =>/);
@@ -56,8 +56,8 @@ test('guide typography, layout rail, colors, buttons and focus are centrally sou
     assert.match(startingPoint, /className="pm-guide-button"/);
 });
 
-test('prototype uses horizontal controls, four equal-height tiles and bounded responsive grids', () => {
-    assert.match(publicPage, /<CatalogCourseTile key=\{course.slug\}/);
+test('prototype uses horizontal controls, aligned Browse cards and bounded responsive grids', () => {
+    assert.match(publicPage, /<BrowseCourseCard key=\{course.slug\}/);
     for (const id of ['level','topic','access','sort']) assert.ok(publicPage.includes(`<AdminChoice id="pm-learn-${id}"`));
     assert.doesNotMatch(publicPage, /<select\b/);
     assert.match(publicPage, /<MobileFilterPanel[\s\S]*?pm-learn-v3-clear/);
@@ -76,8 +76,8 @@ test('compact shared course tiles use central roles and the published review met
     assert.match(css, /\.pm-learn-v3-course h3 \{ font-size: var\(--pm-guide-text-h3\)/);
     assert.match(css, /\.pm-learn-v3-course-body > p \{[^}]*font-size: var\(--pm-guide-text-body\)/);
     assert.match(css, /\.pm-learn-v3-detail-link\.is-outline \{[^}]*border-color: var\(--pm-guide-hover-border\)/);
-    assert.match(publicPage, /course\.rating\.toFixed\(1\)/);
-    assert.match(publicPage, /course\.reviewCount/);
+    assert.match(browse, /course\.rating!\.toLocaleString/);
+    assert.match(browse, /course\.reviewCount/);
     assert.doesNotMatch(publicPage, /sampleMetrics|learners \(sample\)/);
     assert.doesNotMatch(publicPage, /Ratings and learner counts are sample data|pm-learn-v3-result-count/);
 });

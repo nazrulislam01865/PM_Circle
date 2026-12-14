@@ -21,7 +21,7 @@ final class PmpPublicPageController extends Controller
         return Inertia::render('exam/Browse');
     }
 
-    public function __invoke(Request $request, PmpExamSettings $examSettings): Response|RedirectResponse
+    public function details(Request $request, PmpExamSettings $examSettings): Response|RedirectResponse
     {
         // The public marketing page is never the fallback for a signed-in member.
         if ($request->user()?->is_admin) return to_route('admin.dashboard');

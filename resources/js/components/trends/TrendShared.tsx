@@ -1,10 +1,10 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, CalendarDays, Clock3, ExternalLink, Sparkles } from 'lucide-react';
-import { HomePhoto } from '@/components/home/v2/HomePhoto';
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import type { ReferencePhotoKey } from '@/components/home/v2/reference';
+import { InsightActions, InsightLabels, InsightPublication, useInsightBookmark } from './InsightActions';
+import type { TrendDetailSettings } from '@/types/public-content';
 import { type TrendArticle, trendArticleHref } from '@/data/pm-trends';
 
 /** A generated cover must never be silently replaced with a prototype photograph. */
@@ -46,17 +46,18 @@ export function TrendCard({ article }: { article: TrendArticle }) {
 }
 
 /** Shared public report row, deliberately independent of the legacy detail/card styling. */
-export function TrendReportRow({ article }: { article: TrendArticle }) {
-    const fallback: ReferencePhotoKey = article.category === 'AI at Work' ? 'tutor' : article.category === 'Career Paths' ? 'stakeholder' : 'scrum';
-    return <article className="pm-public-trends-row">
+export function TrendReportRow({ article, settings, onBookmarkChanged }: { article: TrendArticle; settings: TrendDetailSettings; onBookmarkChanged?: (saved:boolean)=>void }) {
+    const bookmark=useInsightBookmark(article,onBookmarkChanged);
+    return <article className="pm-public-trends-row pm-insight-row">
         <Link className="pm-public-trends-image" href={applicationUrl(trendArticleHref(article.slug))} aria-label={`Read ${article.title}`}>
-            {article.classification==='AI Analysis'&&!article.sample?<TrendCoverImage source={article.thumbnail} alt={article.imageAlt ?? ""}/>:<HomePhoto photo={fallback} source={article.thumbnail} alt=""/>}
+            <TrendCoverImage source={article.thumbnail} alt={article.imageAlt ?? ''}/>
         </Link>
         <div className="pm-public-trends-copy">
-            <p className="pm-public-trends-meta"><strong>{article.category}</strong><span> · {article.sample ? 'Sample report' : (article.articleType ? `${article.articleType} · ${article.classification}` : article.classification)}{article.articleType ? ` · ${article.readMinutes} min read` : ''}</span></p>
+            <InsightLabels article={article}/>
+            <InsightPublication article={article}/>
             <h2><Link href={applicationUrl(trendArticleHref(article.slug))}>{article.title}</Link></h2>
             <p className="pm-public-trends-summary">{article.summary}</p>
-            <p className="pm-public-trends-meta">Published on PMwaypoint {article.date}{article.sources?.length ? <> · Source: {article.sources.map((source, index) => <span key={source.url}>{index > 0 ? ', ' : ''}<a href={applicationUrl(source.url)} target="_blank" rel="noopener noreferrer">{source.title}</a></span>)}</> : null}</p>
+            <div className="pm-insight-row-footer"><InsightActions article={article} settings={settings} bookmark={bookmark}/><Link className="pm-insight-read" href={applicationUrl(trendArticleHref(article.slug))}>Read full story <ArrowRight size={16}/></Link></div>
         </div>
     </article>;
 }

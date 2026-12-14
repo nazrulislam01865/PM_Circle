@@ -118,7 +118,7 @@ final class OpenAiResponsesProvider implements AiProvider
             }
             $timeout = min(45, max(8, (int) $savedTimeout));
         }
-        if ($feature === 'trend_draft' && ! $diagnostic) $timeout = (int) config('pm-ai.trend_generation_timeout_seconds', 40);
+        if ($feature === 'trend_draft' && ! $diagnostic) $timeout = (int) config('pm-ai.trend_generation_timeout_seconds', 65);
         if ($feature === \App\Domain\AI\Services\AiFeatureCatalog::LESSON_ASSISTANT) $timeout = min(30, $timeout);
         $client = AiHttp::client(feature: $feature ?: 'unclassified', operation: $diagnostic ? 'diagnostic' : ($safetyCall ? 'safety' : 'generation'))->withToken($key)->acceptJson()->timeout($timeout);
         if ($careerReview) {
@@ -128,7 +128,7 @@ final class OpenAiResponsesProvider implements AiProvider
         // HTTP allowance (15 + 35 + 15) below its 80-second job timeout.
         $callTimeout = $feature === 'daily_challenge_review'
             ? ($safetyCall ? 15 : 35)
-            : ($safetyCall ? 10 : (in_array($feature, ['scenario_generate','trend_draft'], true) ? $timeout : min(35, $timeout)));
+            : ($safetyCall ? ($feature === 'trend_draft' && ! $diagnostic ? 15 : 10) : (in_array($feature, ['scenario_generate','trend_draft'], true) ? $timeout : min(35, $timeout)));
         $client->withoutRedirecting()->connectTimeout(4)->timeout($callTimeout);
         $workspaceGeneration = $feature === 'scenario_generate' && ! $safetyCall
             && isset($schema['properties']['template_issues']);

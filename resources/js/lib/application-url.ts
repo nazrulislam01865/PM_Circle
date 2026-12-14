@@ -4,7 +4,7 @@ const roots = new Set([
     'community', 'contact', 'daily-challenge', 'dashboard', 'discover-pm', 'email',
     'events', 'exam-simulator', 'exams', 'explore-ai', 'forgot-password', 'help-center',
     'how-to-purchase', 'interview-preparation', 'join', 'learning', 'login', 'logout',
-    'members', 'membership', 'notifications', 'passkeys', 'pm-trends', 'post-media',
+    'members', 'membership', 'notifications', 'passkeys', 'pm-trends', 'insights', 'post-media',
     'posts', 'pricing', 'privacy', 'profile-media', 'refund-policy', 'register',
     'reset-password', 'saved-courses', 'saved-posts', 'scenarios', 'settings', 'simulators',
     'terms', 'two-factor-challenge', 'user',
@@ -34,7 +34,7 @@ function isApplicationPath(path: string): boolean {
 
 /** Prefix known application URLs only. Assets, anchors, external URLs, and machine endpoints are unchanged. */
 function mapPath(path: string): string {
-    const logical = canonicalPath(path);
+    const logical = canonicalPath(path).replace(/^\/pm-trends(?=\/|[?#]|$)/, '/insights');
     if (!isApplicationPath(logical)) return path;
     const prefix = applicationPrefix();
     if (!prefix) return logical;

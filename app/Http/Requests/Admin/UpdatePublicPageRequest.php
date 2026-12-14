@@ -40,7 +40,7 @@ final class UpdatePublicPageRequest extends FormRequest
 
     public function rules(): array
     {
-        $page = $this->route('page');
+        $page = $this->route('page') === 'insights' ? 'trends' : $this->route('page');
         $section = $this->route('section');
         $text = ['required', 'string', 'max:180'];
         $body = ['required', 'string', 'max:4000'];

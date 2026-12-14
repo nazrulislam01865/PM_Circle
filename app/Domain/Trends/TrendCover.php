@@ -22,7 +22,7 @@ final class TrendCover
     {
         if (! $source || $source === self::LEGACY_PLACEHOLDER) return null;
         $path = self::storedPath($source);
-        return $path ? '/pm-trends/'.rawurlencode($slug).'/cover/'.basename($path) : $source;
+        return $path ? '/insights/'.rawurlencode($slug).'/cover/'.basename($path) : $source;
     }
 
     /** Only the exact article created by the editorial publish transaction is eligible. */

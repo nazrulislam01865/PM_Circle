@@ -74,11 +74,11 @@ export function JoinCommunityDialog({ action, onClose, hasAccount }: {
     </Dialog>;
 }
 
-export function ReactionPicker({ endpoint, initial, total, version, canInteract, onJoin, label = 'post', onChanged, showCount = true, buttonLabel, prototypeIcon = false }: {
+export function ReactionPicker({ endpoint, initial, total, version, canInteract, onJoin, label = 'post', onChanged, showCount = true, showZeroCount = false, buttonLabel, prototypeIcon = false }: {
     endpoint: string; initial?: ReactionType | null; total?: number; version?: number | null;
     canInteract: boolean; onJoin: RequestToJoin; label?: string;
     onChanged?: (reaction: ReactionType | null, count: number, breakdown?: Record<string, number>, version?: number | null) => void;
-    showCount?: boolean; buttonLabel?: string; prototypeIcon?: boolean;
+    showCount?: boolean; showZeroCount?: boolean; buttonLabel?: string; prototypeIcon?: boolean;
 }) {
     const [active, setActive] = useState<ReactionType | null>(initial ?? null);
     const [count, setCount] = useState(total ?? 0);
@@ -197,7 +197,7 @@ export function ReactionPicker({ endpoint, initial, total, version, canInteract,
             onClick={() => { if (touch.current) { setOpen(value => !value); touch.current = false; } else void react(desired.current ?? 'like'); }}>
             <ReactionGlyph type={selectedType} size={19} prototypeLikeIcon={prototypeIcon && !active}/>
             <span className="pm-home-reaction-label">{chosen?.label ?? buttonLabel ?? 'Like'}</span>
-            {showCount && count > 0 && <span className="pm-home-reaction-count">{count}</span>}
+            {showCount && (count > 0 || showZeroCount) && <span className="pm-home-reaction-count">{count}</span>}
         </button>
         <div className="pm-home-reaction-options" data-many={options.length > 7 || archivedSelection ? 'true' : undefined} role="group" aria-label={`Choose reaction to ${label}`}>
             {options.map(({ type, label: name }) => <button key={type} type="button"

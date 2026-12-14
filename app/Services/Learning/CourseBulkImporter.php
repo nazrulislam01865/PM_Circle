@@ -17,9 +17,9 @@ final class CourseBulkImporter
 {
     public function __construct(private CourseAuthoring $authoring, private CourseSlugAllocator $slugs) {}
 
-    public function import(UploadedFile $file, array $defaults = []): int
+    public function import(UploadedFile $file, array $defaults = [], ?int $creatorId = null): int
     {
-        return count($this->createDrafts($this->validateFile($file, $defaults)));
+        return count($this->createDrafts($this->validateFile($file, $defaults), $creatorId));
     }
 
     public function validateFile(UploadedFile $file, array $defaults = []): array
@@ -100,13 +100,13 @@ final class CourseBulkImporter
         return $validated;
     }
 
-    public function createDrafts(array $validated): array
+    public function createDrafts(array $validated, ?int $creatorId = null): array
     {
         try {
-            return DB::transaction(function () use ($validated): array {
+            return DB::transaction(function () use ($validated, $creatorId): array {
                 $ids = [];
                 foreach ($validated as [$slug, $data, $attachments]) {
-                    $course = LearningCourse::query()->create([...$data, 'slug' => $slug]);
+                    $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'created_by' => $creatorId]);
                     $this->authoring->attach($course, $attachments);
                     $ids[] = $course->id;
                 }

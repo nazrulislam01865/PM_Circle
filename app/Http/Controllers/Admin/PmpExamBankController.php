@@ -201,9 +201,10 @@ final class PmpExamBankController extends Controller
     public function update(SavePmpExamQuestionRequest $request, int $question): RedirectResponse
     {
         $data = $request->validated();
-        DB::transaction(function () use ($question, $data): void {
+        DB::transaction(function () use ($question, $data, $request): void {
             $existing = DB::table('pmp_exam_questions')->where('id', $question)->lockForUpdate()->first();
             abort_unless($existing, 404);
+            if ($existing->is_active || $existing->review_status === 'Approved') abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'pmp_bank.publish'), 403);
             // Existing test results must not be rescored using an edited answer key.
             if (DB::table('pmp_exam_attempts')->whereJsonContains('question_ids', $question)->exists()) {
                 throw ValidationException::withMessages(['question' => 'This question is used by an attempt. Deactivate it and create a new question code instead of changing its content or answer.']);

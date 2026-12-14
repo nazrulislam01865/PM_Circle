@@ -14,6 +14,7 @@ use App\Domain\AI\Services\LessonAiContext;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -181,6 +182,7 @@ final class AiUsageDashboardController extends Controller
         // Administrators may also use member AI and already support audited manual grants.
         // Include their accounts in lookup, but do not change automatic grant eligibility.
         $members = DB::table('users')
+            ->when(! StaffAccess::unrestricted($request->user()), fn ($query) => $query->where('is_admin', false))
             ->where(function ($query) use ($pattern): void {
                 $query->whereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$pattern])
                     ->orWhereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$pattern]);
@@ -206,6 +208,7 @@ final class AiUsageDashboardController extends Controller
     {
         $canCredits = $this->authorizeMemberLookup($request, $access);
         $member = User::query()->findOrFail($user);
+        abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member), 403);
         $membership = $plans->details($member);
         $plan = $membership['code'];
         $planLimit = AiMemberConcurrency::planLimit(AiMemberConcurrency::current([$plan]), AiMemberConcurrency::hardLimit());

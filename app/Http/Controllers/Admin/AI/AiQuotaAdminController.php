@@ -6,6 +6,8 @@ use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiAllowancePolicy;
 use App\Domain\AI\Services\AiMemberConcurrency;
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +39,8 @@ final class AiQuotaAdminController extends Controller
             'feature' => ['required', Rule::in(['pmp', 'ask_ai'])],
             'conversation_id' => ['nullable', 'integer', 'min:1'],
         ]);
-        $member = \App\Models\User::findOrFail($data['user_id']);
+        $member = User::findOrFail($data['user_id']);
+        abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member), 403);
         try {
             $result = $quotas->summary($member,
                 $data['feature'] === 'pmp' ? 'pmp_explain' : 'ask_ai',
@@ -75,7 +78,8 @@ final class AiQuotaAdminController extends Controller
         ]);
         DB::transaction(function () use ($request, $user, $access, $plans, $data): void {
             // Serialize with wallet-funded request admission and other overrides for this user.
-            $member = \App\Models\User::query()->whereKey($user)->lockForUpdate()->firstOrFail();
+            $member = User::query()->whereKey($user)->lockForUpdate()->firstOrFail();
+            abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member), 403);
             $plan = $plans->code($member);
             $maximum = AiMemberConcurrency::planLimit(AiMemberConcurrency::current([$plan]), AiMemberConcurrency::hardLimit());
             if ((int) $data['max_concurrent'] > $maximum) {
@@ -147,7 +151,8 @@ final class AiQuotaAdminController extends Controller
         DB::transaction(function () use ($request, $override, $access, $data): void {
             $userId = DB::table('ai_chat_user_overrides')->where('id', $override)->value('user_id');
             abort_unless($userId, 404);
-            DB::table('users')->where('id', $userId)->lockForUpdate()->first(['id']);
+            $member = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member), 403);
             $row = DB::table('ai_chat_user_overrides')->where('id', $override)
                 ->lockForUpdate()->first();
             abort_unless($row, 404);

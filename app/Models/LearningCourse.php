@@ -12,7 +12,7 @@ final class LearningCourse extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'slug', 'title', 'summary', 'overview', 'category', 'level', 'minutes',
+        'created_by', 'slug', 'title', 'summary', 'overview', 'category', 'level', 'minutes',
         'thumbnail', 'cover_path', 'access_tier', 'objectives', 'outline',
         'lessons', 'is_published', 'sort_order', 'presentation',
         'practice_question_count', 'practice_duration_minutes', 'practice_enabled', 'certificate_enabled',

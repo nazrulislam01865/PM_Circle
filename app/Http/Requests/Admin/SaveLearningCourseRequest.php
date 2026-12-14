@@ -12,7 +12,7 @@ final class SaveLearningCourseRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->is_admin;
+        return (bool) $this->user()?->is_admin && (! $this->boolean('is_published') || \App\Support\Admin\StaffAccess::allows($this->user(), 'courses.publish'));
     }
 
     protected function prepareForValidation(): void

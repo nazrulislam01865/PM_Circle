@@ -11,11 +11,11 @@ const fallback = read('app/Domain/DailyChallenge/Services/WorkspaceFallback.php'
 test('status table retains safe retry and archive recovery actions', () => {
     assert.match(controller, /'retryableErrors' => AiEditorialService::SCENARIO_RETRYABLE_ERRORS/);
     assert.match(controller, /AiEditorialService::manualRetryable\(\$row->error_code\)/);
-    assert.match(page, /Retry this draft/);
+    assert.match(page, /Retry draft/);
     assert.match(page, /remaining\(row.retry_at,now\)/);
     assert.match(controller, /public function retry\(/);
-    assert.match(page, /\/release`\)}>Release/);
-    assert.match(page, /JSON\.stringify\(content\)===savedContent/);
+    assert.match(page, /label="Release challenge"[^\n]*onClick=\{\(\)=>perform\(\x27post\x27,`[^`]*\/release`\)\}/);
+    assert.match(page, /JSON\.stringify\(content\)!==JSON\.stringify\(row.review_content\)/);
     assert.doesNotMatch(page, /Release approved draft/);
     assert.match(page, /archive_recovery:/);
     assert.match(page, /provider_status_unknown/);

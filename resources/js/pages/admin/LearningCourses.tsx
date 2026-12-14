@@ -1,3 +1,4 @@
+import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -11,7 +12,7 @@ import { AdminLayout } from '@/layouts/admin/AdminLayout';
 type CourseRow = {
     id: number; slug: string; title: string; summary: string; category: string | null;
     level: string; minutes: number; accessTier: 'free' | 'paid' | 'pro' | null;
-    thumbnail: number; coverUrl: string | null; isPublished: boolean; updatedAt: string;
+    thumbnail: number; coverUrl: string | null; isPublished: boolean; owned: boolean; updatedAt: string;
 };
 type Pagination = {
     data: CourseRow[]; total: number; from: number | null; to: number | null;
@@ -24,6 +25,13 @@ type Props = {
 };
 
 export default function LearningCourses({ courses, filters, stats }: Props) {
+    const { can } = useAdminAccess();
+    const create = can('courses.create');
+    const upload = can('courses.upload');
+    const edit = (course:CourseRow) => (can('courses.edit_all') || (can('courses.edit_own') && course.owned));
+    const publish = can('courses.publish');
+    const remove = can('courses.delete');
+    const reviews = can('courses.manage');
     const [search, setSearch] = useState(filters.search);
     const [status, setStatus] = useState(filters.status);
     const [changing, setChanging] = useState<number | null>(null);
@@ -56,7 +64,7 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
         <section className="pm-admin-panel pm-course-admin-panel" aria-labelledby="course-bank-title">
             <div className="pm-course-admin-heading">
                 <div><h2 id="course-bank-title">All courses</h2><p>Published courses appear in the member library. Drafts remain private.</p></div>
-                <div className="pm-admin-editor-actions pm-course-library-actions"><Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/learning/courses/catalog-settings")}>Browse Courses settings</Link><Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/learning/courses/import")}><Upload size={17} aria-hidden="true"/> Bulk import</Link><Link className="pm-admin-button pm-admin-button-primary" href={applicationUrl("/admin/learning/courses/create")}><Plus size={17}/> Add course</Link></div>
+                <div className="pm-admin-editor-actions pm-course-library-actions">{can('courses.manage') && <Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/learning/courses/catalog-settings")}>Browse Courses settings</Link>}{upload && create && <Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl("/admin/learning/courses/import")}><Upload size={17} aria-hidden="true"/> Bulk import</Link>}{create && <Link className="pm-admin-button pm-admin-button-primary" href={applicationUrl("/admin/learning/courses/create")}><Plus size={17}/> Add course</Link>}</div>
             </div>
             <form className="pm-course-admin-filters" onSubmit={applyFilters} role="search">
                 <label className="pm-admin-field"><span>Search courses</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Title, category or course link"/></label>
@@ -79,13 +87,13 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                         <td><DropdownMenu>
                             <DropdownMenuTrigger asChild><button type="button" className="pm-admin-button pm-admin-button-quiet pm-course-actions-trigger" disabled={changing !== null || deleting !== null} aria-label={`Actions for ${course.title}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="pm-course-actions-menu">
-                                <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/edit`)}><Pencil/> Edit</Link></DropdownMenuItem>
+                                {edit(course) && (!course.isPublished || publish) && <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/edit`)}><Pencil/> Edit</Link></DropdownMenuItem>}
 
-                                <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/reviews`)}><Star/> Reviews</Link></DropdownMenuItem>
+                                {reviews && <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/reviews`)}><Star/> Reviews</Link></DropdownMenuItem>}
                                 {course.isPublished && <DropdownMenuItem asChild><Link href={applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}`)}><Eye/> View course</Link></DropdownMenuItem>}
-                                <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>
-                                <DropdownMenuSeparator/>
-                                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem>
+                                {publish && <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>}
+                                {remove && <><DropdownMenuSeparator/>
+                                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem></>}
                             </DropdownMenuContent>
                         </DropdownMenu></td>
                     </tr>)}</tbody>

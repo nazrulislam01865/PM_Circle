@@ -63,7 +63,7 @@ final class WorkspaceFallback
             if (DB::table('ai_audit_events')->where('action','daily_challenge.slot.missed')->where('reason',$reason)->exists()) return;
             app(AiAdminAccess::class)->audit(null,'daily_challenge.slot.missed','daily_challenge_settings',1,null,['date'=>$date],$reason);
             if (WorkspaceRules::get($settings)['notify'] === 'Disabled') return;
-            User::query()->where('is_admin',true)->where('status','active')->whereNotNull('email_verified_at')->select('id')->chunkById(100,function ($users) use ($date,$reason): void {
+            User::query()->where('is_admin',true)->where(fn ($query) => $query->whereNull('admin_role_id')->orWhereHas('adminRole', fn ($role) => $role->where('is_system', true)))->where('status','active')->whereNotNull('email_verified_at')->select('id')->chunkById(100,function ($users) use ($date,$reason): void {
                 $rows = $users->map(fn ($user) => ['id'=>(string) Str::uuid(),'type'=>'daily_challenge_missed','notifiable_type'=>User::class,'notifiable_id'=>$user->id,'event_key'=>'daily-challenge-missed:'.$date,'data'=>json_encode(['title'=>'Daily Challenge publication missed','message'=>$reason,'url'=>'/admin/ai/daily-challenge/workspace?section=setup&tab=history'],JSON_THROW_ON_ERROR),'in_app'=>true,'read_at'=>null,'created_at'=>now(),'updated_at'=>now()])->all();
                 DB::table('notifications')->insertOrIgnore($rows);
             });

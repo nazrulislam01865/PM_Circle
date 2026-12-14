@@ -210,6 +210,8 @@ final class PostModerationController extends Controller
     public function update(Request $request, int $report): RedirectResponse
     {
         $data = $request->validate(['decision' => ['required', Rule::in(['approve_report', 'dismiss_report', 'approve', 'reject', 'keep', 'delete'])], 'decision_reason' => ['required', 'string', 'min:3', 'max:1000']]);
+        $action = in_array($data['decision'], ['approve_report', 'reject', 'delete'], true) ? 'delete' : 'manage';
+        abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'moderation.'.$action), 403);
         $target = DB::table('post_reports')->where('id', $report)->first();
         abort_unless($target, 404);
         DB::transaction(function () use ($request, $data, $target): void {

@@ -27,7 +27,7 @@ final class AiCredentialHealth
             else app(AiWorkspaceCredentials::class)->recordEnvironmentHealth(substr($ref, strlen('credential:env:')), $safe);
             app(AiAdminAccess::class)->audit(null, 'credential.runtime.failure', 'ai_workspace_credentials', $id, null, ['code' => $safe], ($id ? ($name ?? 'Credential') : 'Environment credential '.substr($ref, strlen('credential:env:'))).': '.$safe);
             // Notify only active verified administrators; no prompt, secret or upstream response.
-            User::query()->where('is_admin', true)->where('status', 'active')->whereNotNull('email_verified_at')->select('id')->chunkById(100, function ($admins) use ($ref, $safe, $name): void {
+            User::query()->where('is_admin', true)->where(fn ($query) => $query->whereNull('admin_role_id')->orWhereHas('adminRole', fn ($role) => $role->where('is_system', true)))->where('status', 'active')->whereNotNull('email_verified_at')->select('id')->chunkById(100, function ($admins) use ($ref, $safe, $name): void {
                 $rows = $admins->map(fn ($admin) => ['id' => (string) Str::uuid(), 'type' => 'ai_health', 'notifiable_type' => User::class, 'notifiable_id' => $admin->id,
                     'event_key' => 'ai-health:'.hash('sha256', $ref.'|'.$safe.'|'.intdiv(now()->timestamp, 1800)), 'data' => json_encode(['message' => ($name ?? 'AI credential').' requires attention. '.AiFailureMessage::describe($safe), 'url' => '/admin/ai/workspace/health']), 'created_at' => now(), 'updated_at' => now()])->all();
                 DB::table('notifications')->insertOrIgnore($rows);

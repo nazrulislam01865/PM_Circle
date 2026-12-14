@@ -12,6 +12,7 @@ use App\Services\Learning\CourseEditorDraftMedia;
 use App\Services\Learning\CourseSlugAllocator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use App\Support\Admin\CourseMasterData;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ final class LearningCourseController extends Controller
 
         $query = LearningCourse::query()->select([
             'id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail',
-            'cover_path', 'access_tier', 'is_published', 'updated_at',
+            'cover_path', 'access_tier', 'is_published', 'updated_at', 'created_by',
         ]);
         if ($search !== '') {
             $query->where(fn ($builder) => $builder
@@ -54,6 +55,7 @@ final class LearningCourseController extends Controller
             'id' => $course->id,
             ...$course->catalogData(),
             'isPublished' => $course->is_published,
+            'owned' => (int) $course->created_by === (int) $request->user()->id,
             'updatedAt' => $course->updated_at?->format('M j, Y'),
         ]);
         $stats = LearningCourse::query()->selectRaw(
@@ -172,7 +174,7 @@ final class LearningCourseController extends Controller
         try {
             $course = DB::transaction(function () use ($data, $attachments, $slug, $cover, $authoring, $images, $request, $draftMedia): LearningCourse {
                 $data = $images->apply($data, $request->file('lesson_images', []));
-                $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'cover_path' => $cover]);
+                $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'cover_path' => $cover, 'created_by' => $request->user()->id]);
                 $promoted = $draftMedia->promote($data, (int) $request->user()->id, $course->id);
                 if ($promoted !== $data) $course->update($promoted);
                 $authoring->attach($course, $attachments);
@@ -191,6 +193,9 @@ final class LearningCourseController extends Controller
         }
 
         $draftMedia->commit();
+        if (! StaffAccess::allows($request->user(), 'courses.edit_all') && ! StaffAccess::allows($request->user(), 'courses.edit_own')) {
+            return redirect()->route('admin.learning-courses.index')->with('status', 'Course created.');
+        }
         return redirect()->route('admin.learning-courses.edit', $this->editorDestination($request, $course, 'course-lessons', $course->lessons ?? []))->with('status', 'Course created. You can now manage lesson questions and resources.');
     }
 

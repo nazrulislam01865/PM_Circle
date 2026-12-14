@@ -8,7 +8,7 @@ test('private test generation restored without changing direct release',()=>{
     assert.match(page,/onClick=\{generateTest\}>\{testSubmitting\?.*Generate test drafts/);
     assert.match(page,/mode:'test',key:testKey\.current,count:1/);
     assert.match(controller,/\$mode === 'test' \? 'daily-test:'/);
-    assert.match(page,/\/release`\)\}>Release/);
+    assert.match(page,/label="Release challenge"[^\n]*onClick=\{\(\)=>perform\(\x27post\x27,`[^`]*\/release`\)\}/);
     assert.doesNotMatch(page,/Release approved draft|Publish now|Generate for date/);
 });
 test('answer review has its own configuration and actual diagnostic',()=>{

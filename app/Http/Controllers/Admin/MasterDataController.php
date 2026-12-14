@@ -69,6 +69,8 @@ final class MasterDataController extends Controller
     public function update(UpdateMasterDataOptionRequest $request, MasterDataOption $masterDataOption): RedirectResponse
     {
         $groups = $request->routeIs('admin.navigation.update') ? HomepageMasterData::NAVIGATION_GROUPS : HomepageMasterData::editableDropdownGroups();
+        abort_unless(array_key_exists($masterDataOption->category, $groups), 403);
+        $groups = $request->routeIs('admin.navigation.update') ? HomepageMasterData::NAVIGATION_GROUPS : HomepageMasterData::editableDropdownGroups();
         abort_unless(array_key_exists($masterDataOption->category, $groups), 404);
         $values = $request->validated();
         if (isset(InterviewMasterData::GROUPS[$masterDataOption->category]) && ! $values['is_active']) {

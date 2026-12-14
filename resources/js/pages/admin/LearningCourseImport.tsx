@@ -1,3 +1,4 @@
+import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowDown, ArrowLeft, ArrowRight, FileSpreadsheet, Upload } from 'lucide-react';
@@ -8,6 +9,7 @@ import { ImportSteps, ImportMetrics, ImportErrorNotice, importRequest, importRoo
 
 type Validated = { token: string; filename: string; count: number; stats: ImportStats };
 export default function LearningCourseImport({ dropdowns, drafts = [] }: { dropdowns: Record<string, {value:string;label:string}[]>; drafts?: ImportDraft[] }) {
+    const { can } = useAdminAccess();
     const [category, setCategory] = useState('');
     const [access, setAccess] = useState('');
     const [file, setFile] = useState<File | null>(null);
@@ -37,7 +39,7 @@ export default function LearningCourseImport({ dropdowns, drafts = [] }: { dropd
         catch (error) { setErrors(error as ImportErrors); lock.current = false; setBusy(false); }
     }
     function reset() { setValidated(null); setFile(null); setErrors({}); if (input.current) input.current.value=''; }
-    return <AdminLayout active={importRoot} title="Bulk upload course" subtitle="Import a workbook, review the content and finalize your course." breadcrumb={['PMwaypoint','Administration','Courses','Bulk upload']}>
+    return <AdminLayout active={importRoot} title="Bulk upload course" subtitle={can('courses.publish') ? "Import a workbook, review the content and finalize your course." : "Import a workbook and prepare draft courses for publication review."} breadcrumb={['PMwaypoint','Administration','Courses','Bulk upload']}>
         <Head title="Bulk upload course | PMwaypoint Admin"/>
         <div className="pm-import-workflow">
             <ImportSteps step={validated ? 2 : 1}/>
@@ -46,7 +48,7 @@ export default function LearningCourseImport({ dropdowns, drafts = [] }: { dropd
                 <div className="pm-import-file"><FileSpreadsheet size={18}/><span>{validated.filename}</span></div>
                 <div className="pm-admin-notice pm-admin-notice-success" role="status">Sheet headers, parent IDs, reading references and answer keys passed the checks.{validated.count > 1 && ` ${validated.count} courses validated.`}</div>
                 <ImportMetrics stats={validated.stats}/><ImportErrorNotice errors={errors}/>
-                <div className="pm-import-actions"><button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy} onClick={reset}><ArrowLeft size={16}/> Replace workbook</button><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={busy} onClick={createDraft}>{busy?'Creating drafts…':validated.count===1?'Create draft':'Create drafts'}<ArrowRight size={16}/></button></div>
+                <div className="pm-import-actions"><button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy} onClick={reset}><ArrowLeft size={16}/> Replace workbook</button><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={busy||!can('courses.create')} onClick={createDraft}>{busy?'Creating drafts…':validated.count===1?'Create draft':'Create drafts'}<ArrowRight size={16}/></button></div>
             </section> : <>
                 <div className="pm-import-upload-grid">
                     <section className="pm-admin-panel pm-import-stack"><h2>Upload an Excel workbook</h2>
@@ -63,7 +65,7 @@ export default function LearningCourseImport({ dropdowns, drafts = [] }: { dropd
                         <h2>Start with a template</h2>
                         <p>Download the template and fill in your course content. Keep the existing sheet names and column headers.</p>
                         <p>Upload the completed workbook, then review and edit your course before publishing.</p>
-                        <div><a className="pm-admin-button pm-admin-button-quiet" href={applicationUrl(`${importRoot}/template`)}>Download template <ArrowDown size={16}/></a></div>
+                        {can('courses.export')&&<div><a className="pm-admin-button pm-admin-button-quiet" href={applicationUrl(`${importRoot}/template`)}>Download template <ArrowDown size={16}/></a></div>}
                     </section>
                 </div>
                 {drafts.length>0&&<section className="pm-admin-panel pm-import-stack"><h2>Resume draft review</h2>{drafts.map(draft=><Link key={draft.id} href={applicationUrl(`${importRoot}/${draft.id}/review`)} className="pm-admin-button pm-admin-button-quiet">{draft.title}<ArrowRight size={16}/></Link>)}</section>}

@@ -278,3 +278,21 @@
 .pm-dc-review-confirm {display:flex;align-items:flex-start;gap:var(--s2);}
 .pm-dc-review-confirm input {flex-shrink:0;margin-top:0.15em;}
 .pm-dc-review-reconciliation .pm-career-settings-dialog-actions {justify-content:flex-end;}
+
+/* Daily Challenge draft review reuses the Insights page shell and sticky actions. */
+.pm-dc-draft-review .pm-dc-section-heading > div {display:grid;gap:var(--s2);min-width:0;}
+.pm-dc-draft-review .pm-dc-section-heading > div > .pm-admin-button {justify-self:start;}
+.pm-dc-draft-review .pm-insight-preview-content > .pm-insight-draft-cover {width:min(100%,16rem);height:auto;aspect-ratio:auto;object-fit:contain;flex:0 0 auto;}
+.pm-dc-draft-review .pm-insight-preview-text > p {margin:0;}
+.pm-dc-draft-review .pm-insight-article-text > h4:first-child {margin-block-start:0;}
+.pm-dc-draft-review .pm-insight-sticky-actions > .pm-admin-button {display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);}
+@media(max-width:40rem){.pm-dc-draft-review .pm-insight-preview-content > .pm-insight-draft-cover {width:100%;}}
+
+/* Match the Insights row action controls without changing setup or review buttons. */
+.pm-dc-list .pm-insight-row-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--s1)}
+.pm-dc-list th:last-child {text-align:right}
+.pm-dc-list td:last-child {vertical-align:middle;min-width:9rem}
+@container (max-width:56rem) {
+    .pm-dc-list td:last-child {min-width:0}
+    .pm-dc-list .pm-insight-row-actions {justify-content:flex-start}
+}

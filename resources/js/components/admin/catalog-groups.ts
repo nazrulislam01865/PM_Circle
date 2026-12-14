@@ -5,6 +5,7 @@ export const navigationGroups = [
 
 /** Master data manages non-icon selections; homepage icons are uploaded per item. */
 export const dropdownGroups = [
+    { key: 'admin_role', label: 'Roles' },
     { key: 'career_trend_topic', label: 'Career Trends topics' },
     { key: 'career_trend_target_level', label: 'Career Trends target levels' },
     { key: 'editorial_image_ratio', label: 'Editorial image aspect ratios' },

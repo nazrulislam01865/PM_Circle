@@ -55,6 +55,15 @@ Route::post('/admin/logout', [AuthenticatedSessionController::class, 'destroy'])
 // Administration is isolated from public/member areas and authorized on every request.
 Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', AdminDashboardController::class)->name('dashboard');
+    Route::get('/staff-access', [\App\Http\Controllers\Admin\StaffAccessController::class, 'index'])->name('staff-access.index');
+    Route::get('/master-data/roles', [\App\Http\Controllers\Admin\StaffAccessController::class, 'roles'])->name('staff-access.roles.index');
+    Route::post('/master-data/roles', [\App\Http\Controllers\Admin\StaffAccessController::class, 'storeRole'])->middleware('throttle:20,1')->name('staff-access.roles.store');
+    Route::patch('/master-data/roles/{role}', [\App\Http\Controllers\Admin\StaffAccessController::class, 'renameRole'])->whereNumber('role')->middleware('throttle:20,1')->name('staff-access.roles.rename');
+    Route::delete('/master-data/roles/{role}', [\App\Http\Controllers\Admin\StaffAccessController::class, 'destroyRole'])->whereNumber('role')->middleware('throttle:20,1')->name('staff-access.roles.destroy');
+    Route::get('/staff-users', [\App\Http\Controllers\Admin\StaffAccessController::class, 'users'])->name('staff-access.users.index');
+    Route::put('/staff-access/roles/{role}', [\App\Http\Controllers\Admin\StaffAccessController::class, 'updateRole'])->whereNumber('role')->middleware('throttle:20,1')->name('staff-access.roles.update');
+    Route::post('/staff-users', [\App\Http\Controllers\Admin\StaffAccessController::class, 'storeUser'])->middleware('throttle:10,1')->name('staff-access.users.store');
+    Route::put('/staff-users/{staff}', [\App\Http\Controllers\Admin\StaffAccessController::class, 'updateUser'])->whereNumber('staff')->middleware('throttle:20,1')->name('staff-access.users.update');
     Route::get('/coming-soon', [\App\Http\Controllers\Admin\ComingSoonController::class, 'index'])->name('coming-soon.index');
     Route::put('/coming-soon', [\App\Http\Controllers\Admin\ComingSoonController::class, 'update'])->middleware('throttle:10,1')->name('coming-soon.update');
     Route::get('/events', [CommunityEventController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':event_browse')->name('events.index');
@@ -102,7 +111,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', ['about', 'trends', 'insights', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->middleware('throttle:20,1')->name('public-pages.update');
     Route::get('/trend-reports/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
         return redirect(\App\Support\ApplicationPath::url('/admin/insight-reports'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
-    })->where('path','[a-zA-Z0-9./-]+');
+    })->where('path','[a-zA-Z0-9./-]+')->name('trend-reports.legacy');
     Route::get('/insight-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'index'])->name('trend-reports.index');
     Route::delete('/insight-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'destroy'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.destroy');
     Route::get('/insight-reports/subscribers', [\App\Http\Controllers\Admin\TrendReportController::class, 'subscribers'])->name('trend-reports.subscribers');
@@ -560,7 +569,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         $trends = \App\Http\Controllers\Admin\AI\CareerTrendSettingsController::class;
         Route::get('/career-trends/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
             return redirect(\App\Support\ApplicationPath::url('/admin/ai/insights'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
-        })->where('path','[a-zA-Z0-9./-]+');
+        })->where('path','[a-zA-Z0-9./-]+')->name('career-trends.legacy');
         Route::get('/insights', [$trends, 'index'])->name('career-trends.index');
         $trendWorkspace = \App\Http\Controllers\Admin\AI\CareerTrendWorkspaceController::class;
         Route::get('/insights/drafts', [$trendWorkspace, 'index'])->name('career-trends.drafts');
@@ -593,6 +602,9 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::put('/daily-challenge/workspace/settings', [$workspaceDaily, 'settings'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.settings');
         Route::post('/daily-challenge/workspace/drafts', [$workspaceDaily, 'create'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.create');
         Route::get('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'show'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.show');
+        Route::get('/daily-challenge/workspace/drafts/{draft}/cover-preview', [$workspaceDaily, 'coverPreview'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.cover-preview');
+        Route::delete('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'destroyDraft'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.destroy-draft');
+        Route::delete('/daily-challenge/workspace/published/{scenario}', [$workspaceDaily, 'destroyPublished'])->whereNumber('scenario')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.destroy-published');
         Route::put('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'edit'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.edit');
         Route::post('/daily-challenge/workspace/drafts/{draft}/approve', [$workspaceDaily, 'approve'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.approve');
         Route::post('/daily-challenge/workspace/drafts/{draft}/retry', [$workspaceDaily, 'retry'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.retry');

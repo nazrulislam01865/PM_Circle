@@ -69,6 +69,7 @@ final class AchievementBadgeController extends Controller
             DB::transaction(function () use ($request, $badge, $data, $metrics, $targets, $labels, $path): void {
                 $current = $badge ? DB::table('achievement_badges')->where('id', $badge)->lockForUpdate()->first() : null;
                 abort_if($badge && ! $current, 404);
+                if ($current && $current->status === 'active') abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'achievements.publish'), 403);
                 if ($current && (int) $current->version !== (int) ($data['version'] ?? 0)) throw ValidationException::withMessages(['version' => 'This badge changed. Reload before saving.']);
                 $old = $current ? json_decode($current->definition, true, 512, JSON_THROW_ON_ERROR) : [];
                 $id = $badge ?? (string) Str::uuid();

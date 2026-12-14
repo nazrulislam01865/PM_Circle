@@ -112,7 +112,7 @@ final class DailyChallengeController extends Controller
         ]);
         DB::transaction(function () use ($scenario, $request, $data, $access): void {
             $row = DB::table('scenarios')->where('id', $scenario)->lockForUpdate()->first();
-            abort_unless($row && $row->daily_slot, 404);
+            abort_unless($row && $row->daily_slot && in_array($row->status, ['published', 'closed'], true), 404);
             $expiry = Carbon::parse($data['expires_at']);
             if ($expiry->lt(Carbon::parse($row->published_at))) {
                 throw ValidationException::withMessages(['expires_at' => 'Expiration cannot precede publication.']);

@@ -8,6 +8,8 @@ use App\Domain\AI\Services\AiExecutionService;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Payments\Services\PaymentGatewayManager;
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -121,6 +123,10 @@ final class AiCreditAdminController extends Controller
             'reason' => ['required', 'string', 'max:500'],
         ]);
         $created = DB::transaction(function () use ($request, $access, $credits, $data): bool {
+            if (! StaffAccess::unrestricted($request->user())) {
+                $member = User::query()->whereKey($data['user_id'])->lockForUpdate()->firstOrFail();
+                abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member), 403);
+            }
             $created = $credits->grant($data['user_id'], 'admin_adjustment',
                 $data['external_reference'], $data['credits'],
                 isset($data['expires_at']) ? \Illuminate\Support\Carbon::parse($data['expires_at']) : null);
@@ -179,6 +185,10 @@ final class AiCreditAdminController extends Controller
             $record = DB::table('ai_requests')->where('request_uuid', $uuid)
                 ->where('status', 'provider_status_unknown')->lockForUpdate()->first();
             abort_unless($record, 404);
+            if ($record->user_id !== null && ! StaffAccess::unrestricted($request->user())) {
+                $member = User::query()->findOrFail($record->user_id);
+                abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member), 403);
+            }
             // Hold the request lock through settlement and the audit write; never release
             // a request that changed status after the administrator reviewed it.
             $executor->fail($record->id, 'RECONCILED_NO_DELIVERABLE');

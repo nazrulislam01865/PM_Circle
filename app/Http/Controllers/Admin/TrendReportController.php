@@ -88,6 +88,7 @@ final class TrendReportController extends Controller
             $id = DB::transaction(function () use ($data, $report, $request): int {
                 $row = $report === null ? null : DB::table('trend_articles')->where('id', $report)->lockForUpdate()->first();
                 abort_if($report !== null && (! $row || $row->status === 'deleted'), 404);
+                if ($row && ($row->status === 'published' || $row->listed)) abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'insights.publish'), 403);
                 if ((int) ($row->revision ?? 0) !== (int) $data['revision']) throw ValidationException::withMessages(['revision' => 'Report changed. Reload before saving.']);
                 if ($row && $row->slug !== $data['slug']) throw ValidationException::withMessages(['slug' => 'Existing report URLs cannot be changed.']);
                 $meta = $data['presentation'];

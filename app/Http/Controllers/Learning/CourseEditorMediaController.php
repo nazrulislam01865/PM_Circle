@@ -63,7 +63,7 @@ final class CourseEditorMediaController extends Controller
     public function show(Request $request, LearningCourse $course, string $scope, string $filename, CourseAccess $access, CurrentMemberPlan $plans): StreamedResponse
     {
         abort_unless(in_array($scope, ['public', 'lesson'], true) && preg_match('/^[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/D', $filename), 404);
-        $admin = $request->user()?->is_admin && $request->user()->hasVerifiedEmail();
+        $admin = \App\Support\Admin\StaffAccess::allows($request->user(), 'courses.view');
         abort_unless($admin || ($course->is_published && ($scope === 'public' || $access->canRead($request, $course, $plans))), 404);
         $path = "learning/editor-media/{$course->id}/{$scope}/{$filename}";
         $disk = Storage::disk('local');

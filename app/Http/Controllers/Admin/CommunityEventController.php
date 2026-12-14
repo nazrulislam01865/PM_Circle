@@ -21,7 +21,7 @@ final class CommunityEventController extends Controller
     {
         $status = $request->validate(['status' => ['nullable', 'in:pending,published,unpublished,rejected,all']])['status'] ?? 'all';
         return Inertia::render('admin/Events', ['events' => CommunityEvent::query()->when($status !== 'all', fn ($query) => $query->where('status', $status))
-            ->latest('id')->paginate(15, ['id', 'title', 'slug', 'status', 'starts_at', 'host'])->withQueryString(), 'status' => $status,
+            ->latest('id')->paginate(15, ['id', 'title', 'slug', 'status', 'starts_at', 'host', 'creator_id'])->withQueryString()->through(fn (CommunityEvent $event) => [...$event->only(['id', 'title', 'slug', 'status', 'starts_at', 'host']), 'owned' => $event->creator_id !== null && (int) $event->creator_id === (int) $request->user()->id]), 'status' => $status,
             'notice' => $request->session()->get('event_notice')]);
     }
 

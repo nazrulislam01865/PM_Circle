@@ -53,6 +53,7 @@ class HandleInertiaRequests extends Middleware
             // Do not issue individual coupons here; the reward itself remains member-scoped.
             'rewardPromotion' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') || $request->user()?->is_admin === true
                 ? null : app(\App\Domain\Billing\Services\ProfileCompletionRewardService::class)->publicPromotion(),
+            'adminAccess' => \Inertia\Inertia::always(fn () => \App\Support\Admin\StaffAccess::shared($request->user())),
             'auth' => [
                 'user' => $request->user() ? [
                     ...$request->user()->only(['id', 'name', 'email', 'email_verified_at', 'onboarding_step', 'created_at', 'updated_at']),

@@ -18,7 +18,7 @@ test('publication countdown is attached to each draft, based on ISO timestamp, n
 });
 test('status refresh is bounded, active-tab only, and paused when editing or hidden', () => {
     assert.match(page, /nearPublication\?3000:activeGeneration\?2000:15000/);
-    assert.match(page, /if\(section!=='challenges'\|\|dialogOpen\|\|busy\)return/);
+    assert.match(page, /if\(section!=='challenges'\|\|reviewId\|\|dialogOpen\|\|busy\)return/);
     assert.match(page, /document\.hidden\|\|actionLock\.current\|\|pollInFlight\.current/);
     assert.match(page, /onFinish:\(\)=>\{pollInFlight\.current=false;\}/);
     assert.match(page, /only:challengeList==='published'\?\['published'/);

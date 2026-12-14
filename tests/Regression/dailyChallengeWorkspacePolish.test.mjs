@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/admin/DailyChallenge.tsx');
 const controller = read('app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php');
-const routes = read('routes/web.php');
+const routes = read('routes/application.php');
 const limits = read('app/Providers/AppServiceProvider.php');
 test('paid generation is isolated from ordinary admin and workspace reads', () => {
     assert.match(routes, /workspace\/drafts', \[\$workspaceDaily, 'create'\]\)->withoutMiddleware\('throttle:60,1'\)->middleware\('throttle:admin-daily-generation'\)/);
@@ -16,7 +16,8 @@ test('paid generation is isolated from ordinary admin and workspace reads', () =
 });
 test('pending editorial approval is discoverable and saves the reviewed content atomically', () => {
     assert.match(page, /status=pending_approval/);
-    assert.match(page, /saveDraft\(true\)}>Save draft/);
+    assert.match(page, /const saveDraft=\(\)=>perform\('put',[^\n]*approve:true/);
+    assert.match(page, /Save & approve/);
     assert.match(controller, /if \(\$status === 'pending_approval'\) \$drafts->whereNotNull/);
     assert.match(controller, /DB::transaction\(function \(\) use \(\$request, \$draft, \$data, \$editorial\)[\s\S]*\$editorial->edit[\s\S]*\$editorial->approve/);
     assert.match(controller, /Assessment criteria must total exactly 10 points/);

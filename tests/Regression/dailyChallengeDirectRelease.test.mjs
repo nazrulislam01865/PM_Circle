@@ -17,8 +17,8 @@ test('manual release is authorized, atomic, approved and independent of automati
   assert.match(service, /\$expires = \$manualReleaseDate === null/);
 });
 test('one-click release replaces the old date dialog and preserves manual labeling', () => {
-  assert.match(page, /\/release`\)}>Release/);
-  assert.match(page, /saveDraft\(true\)}>Save draft/);
+  assert.match(page, /label="Release challenge"[^\n]*onClick=\{\(\)=>perform\(\x27post\x27,`[^`]*\/release`\)\}/);
+  assert.match(page, /const saveDraft=\(\)=>perform\('put',[^\n]*approve:true/);
   assert.match(page, /Create manual/);
   assert.match(page, /row.created_by_ai\?'AI generated':'Manual'/);
   assert.doesNotMatch(page, /Release approved draft|Publish now|Generate for date|New draft/);

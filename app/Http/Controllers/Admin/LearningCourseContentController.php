@@ -96,7 +96,7 @@ final class LearningCourseContentController extends Controller
             'publish_all' => ['required', 'boolean'],
             'lesson_uid' => ['nullable', 'uuid'],
         ]);
-        $count = $importer->import($course, $data['file'], (bool) $data['publish_all'], $data['lesson_uid'] ?? null);
+        $count = $importer->import($course, $data['file'], (bool) $data['publish_all'], $data['lesson_uid'] ?? null, \App\Support\Admin\StaffAccess::allows($request->user(), 'courses.publish'));
         return back()->with('status', "Imported {$count} questions successfully.");
     }
 

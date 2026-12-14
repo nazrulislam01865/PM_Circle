@@ -1,3 +1,4 @@
+import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { Check } from 'lucide-react';
 
@@ -7,7 +8,9 @@ export type ImportDraft = { id: number; title: string };
 export type ImportErrors = Record<string, string>;
 
 export function ImportSteps({ step }: { step: number }) {
-    return <ol className="pm-import-steps" aria-label="Bulk upload progress">{['Upload workbook', 'Validate', 'Review & edit', 'Finalize'].map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className={step === index + 1 ? 'is-active' : step > index + 1 ? 'is-complete' : ''}><span className="pm-import-step-number">{step > index + 1 ? <Check size={16} aria-label="Completed"/> : index + 1}</span><span>{label}</span></li>)}</ol>;
+    const { can } = useAdminAccess();
+    const labels = can('courses.publish') ? ['Upload workbook', 'Validate', 'Review & edit', 'Finalize'] : ['Upload workbook', 'Validate', 'Review & save draft'];
+    return <ol className="pm-import-steps" aria-label="Bulk upload progress">{labels.map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className={step === index + 1 ? 'is-active' : step > index + 1 ? 'is-complete' : ''}><span className="pm-import-step-number">{step > index + 1 ? <Check size={16} aria-label="Completed"/> : index + 1}</span><span>{label}</span></li>)}</ol>;
 }
 
 export function ImportMetrics({ stats }: { stats: ImportStats }) {

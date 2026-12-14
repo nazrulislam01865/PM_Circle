@@ -1,3 +1,4 @@
+import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
@@ -11,6 +12,8 @@ type Feature = { enabled: boolean; model: string; min_plan: string; max_output_t
 type Props = { feature: Feature | null; connection: Connection; gatewayEnabled: boolean };
 
 export default function CourseAssistantSettings({ feature, connection, gatewayEnabled }: Props) {
+    const { can } = useAdminAccess();
+    const canManageConnection = can('ai_workspace.view') && can('ai_workspace.link') && can('ai_workspace.manage');
     const form = useForm({
         enabled: Boolean(feature?.enabled),
         min_plan: feature?.min_plan ?? 'plus',
@@ -27,11 +30,11 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
             <Notices saved={form.recentlySuccessful} errors={form.errors}/>
             {!feature && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Course AI configuration is missing. Run the existing course AI migration first.</p>}
             {!gatewayEnabled && <p role="alert" className="pm-admin-notice pm-admin-notice-error">The AI gateway is disabled on the server. Enable PM_AI_ENABLED before testing or member use.</p>}
-            {feature && <ConnectionPanel key={`${feature.enabled}-${feature.max_output_tokens}`} inline feature="lesson_ai_assistant" connection={connection} allowTest={gatewayEnabled} refreshHealth={false}>
+            {feature && (canManageConnection ? <ConnectionPanel key={`${feature.enabled}-${feature.max_output_tokens}`} inline feature="lesson_ai_assistant" connection={connection} allowTest={gatewayEnabled} refreshHealth={false}>
                 <div className="pm-course-ai-connection-footer">
                     <div className="pm-ai-connection-links"><Link href={applicationUrl("/admin/ai/workspace/keys")}><KeyRound aria-hidden="true"/>Manage API keys</Link><Link href={applicationUrl("/admin/ai/workspace/models")}><Tags aria-hidden="true"/>Models &amp; prices</Link></div>
                 </div>
-            </ConnectionPanel>}
+            </ConnectionPanel> : <Panel title="AI connection"><p className="pm-admin-meta">{connection.message || (connection.connected ? 'Connected' : 'Not connected')}</p><p className="pm-admin-hint">Shared connection settings require AI workspace access.</p></Panel>)}
             <form id="course-assistant-settings" className="pm-career-settings-column" onSubmit={submit}>
                 <Panel title="Assistant configuration" action={feature && <span className={`pm-career-settings-status ${feature.enabled ? 'is-configured' : 'is-disconnected'}`}><i aria-hidden="true"/>{feature.enabled ? 'Enabled' : 'Disabled'}</span>}>
                     <div className="pm-course-ai-access-grid">
@@ -47,14 +50,14 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
                     </div>
                 </Panel>
             </form>
-            <Panel title="Central AI controls">
+            {(can('ai_usage.view') || can('ai_workspace.view')) && <Panel title="Central AI controls">
                 <p className="pm-admin-hint">Manage advanced settings in AI Management.</p>
                 <div className="pm-course-ai-central-grid">
-                    <Link href={applicationUrl("/admin/ai/usage-management?feature=lesson_ai_assistant#feature-limits")}><Gauge aria-hidden="true"/><span><strong>Response limits &amp; credits</strong><small>Token limits and member allowances</small></span><ChevronRight aria-hidden="true"/></Link>
-                    <Link href={applicationUrl("/admin/ai/workspace/features")}><Route aria-hidden="true"/><span><strong>Backup routing</strong><small>Fallback models and connections</small></span><ChevronRight aria-hidden="true"/></Link>
-                    <Link href={applicationUrl("/admin/ai/workspace/features?view=prompts#lesson-assistant-instructions")}><FileText aria-hidden="true"/><span><strong>Assistant instructions</strong><small>Manage the lesson prompt</small></span><ChevronRight aria-hidden="true"/></Link>
+                    {can('ai_usage.view') && <Link href={applicationUrl("/admin/ai/usage-management?feature=lesson_ai_assistant#feature-limits")}><Gauge aria-hidden="true"/><span><strong>Response limits &amp; credits</strong><small>Token limits and member allowances</small></span><ChevronRight aria-hidden="true"/></Link>}
+                    {can('ai_workspace.view') && <Link href={applicationUrl("/admin/ai/workspace/features")}><Route aria-hidden="true"/><span><strong>Backup routing</strong><small>Fallback models and connections</small></span><ChevronRight aria-hidden="true"/></Link>}
+                    {can('ai_workspace.view') && <Link href={applicationUrl("/admin/ai/workspace/features?view=prompts#lesson-assistant-instructions")}><FileText aria-hidden="true"/><span><strong>Assistant instructions</strong><small>Manage the lesson prompt</small></span><ChevronRight aria-hidden="true"/></Link>}
                 </div>
-            </Panel>
+            </Panel>}
         </div>
     </AdminLayout>;
 }

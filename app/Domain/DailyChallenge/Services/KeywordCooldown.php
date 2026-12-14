@@ -53,7 +53,7 @@ final class KeywordCooldown
                 if ($draft->content_payload) $collect(json_decode(Crypt::decryptString($draft->content_payload), true, 512, JSON_THROW_ON_ERROR));
             } catch (\Throwable $e) {
                 // Fail closed: unreadable history cannot prove that a keyword is available.
-                if ($draft->status !== 'published') throw new AiFailure('COOLDOWN_HISTORY_UNAVAILABLE', 503);
+                if (! in_array($draft->status, ['published', 'deleted'], true)) throw new AiFailure('COOLDOWN_HISTORY_UNAVAILABLE', 503);
             }
         }
         return array_values(array_unique(array_map('mb_strtolower', $used)));

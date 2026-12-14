@@ -84,18 +84,26 @@ final class WorkspaceController extends Controller
             if ($list === 'drafts' && in_array($status, ['published','closed','failed'], true)) $status = 'all';
             if ($list === 'failed') $status = 'failed';
             $props['challengeList'] = $list;
+            $reviewDraft = $request->query('draft');
+            abort_unless($reviewDraft === null || (is_string($reviewDraft) && ctype_digit($reviewDraft) && (int) $reviewDraft > 0 && $list !== 'published'), 404);
+            $reviewId = $reviewDraft === null ? null : (int) $reviewDraft;
+            if ($reviewId !== null) {
+                $props['reviewDraftId'] = $reviewId;
+                $props['reviewReturnPage'] = max(1, $request->integer('draft_page', 1));
+            }
             // Query only the active tab; each list has independent pagination.
-            $drafts = $this->drafts()->leftJoin('ai_requests as r','r.id','=','ai_editorial_drafts.request_id')->where('ai_editorial_drafts.status', '!=', 'published');
+            $drafts = $this->drafts()->leftJoin('ai_requests as r','r.id','=','ai_editorial_drafts.request_id')->whereNotIn('ai_editorial_drafts.status', ['published', 'deleted']);
             // The test filter is a run history: retain failures so an accepted test never disappears.
-            if ($list === 'drafts' && $status !== 'test') $drafts->where('ai_editorial_drafts.status', '!=', 'failed');
-            $published = DB::table('scenarios')->whereNotNull('daily_slot');
-            if ($status === 'pending_approval') $drafts->whereNotNull('ai_editorial_drafts.payload_encrypted')->whereIn('ai_editorial_drafts.status', $settings->auto_publish ? ['pending_review'] : ['pending_review','scheduled']);
+            if ($reviewId === null && $list === 'drafts' && $status !== 'test') $drafts->where('ai_editorial_drafts.status', '!=', 'failed');
+            $published = DB::table('scenarios')->whereNotNull('daily_slot')->whereIn('status', ['published', 'closed']);
+            if ($reviewId !== null) $drafts->where('ai_editorial_drafts.id', $reviewId);
+            elseif ($status === 'pending_approval') $drafts->whereNotNull('ai_editorial_drafts.payload_encrypted')->whereIn('ai_editorial_drafts.status', $settings->auto_publish ? ['pending_review'] : ['pending_review','scheduled']);
             elseif ($status === 'draft') $drafts->whereIn('ai_editorial_drafts.status', ['pending_review','scheduled']);
             elseif ($status === 'scheduled') $drafts->where(fn ($q) => $q->where('ai_editorial_drafts.status', 'scheduled')->orWhere(fn ($q) => $q->where('ai_editorial_drafts.status', 'approved')->whereNotNull('publication_at')));
             elseif ($status === 'backup') $drafts->where('slot_key', 'like', 'daily-backup:%');
             elseif ($status === 'test') $drafts->where('slot_key', 'like', 'daily-test:%');
             elseif ($status !== 'all') $drafts->where('ai_editorial_drafts.status', $status);
-            $props['drafts'] = $list === 'published' ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.created_by_ai','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','reviewed_by','archive_recovery','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_image_path','cover_error_code','r.error_code','r.generation_diagnostics','r.status as request_status','r.payload_encrypted as request_payload','r.created_at as request_created_at','r.updated_at as request_updated_at','r.completed_at as request_completed_at','r.lease_until','ai_editorial_drafts.updated_at as draft_updated_at'], 'draft_page')->withQueryString()->through(function ($row) use ($settings) {
+            $props['drafts'] = $list === 'published' ? null : $drafts->orderByDesc('ai_editorial_drafts.id')->paginate(10, ['ai_editorial_drafts.id','slot_key','ai_editorial_drafts.created_by_ai','ai_editorial_drafts.status','ai_editorial_drafts.payload_encrypted','publication_at','reviewed_by','archive_recovery','ai_editorial_drafts.created_at','generation_attempts','request_id','cover_status','cover_image_path','cover_error_code','r.error_code','r.generation_diagnostics','r.status as request_status','r.payload_encrypted as request_payload','r.created_at as request_created_at','r.updated_at as request_updated_at','r.completed_at as request_completed_at','r.lease_until','ai_editorial_drafts.updated_at as draft_updated_at'], 'draft_page', $reviewId !== null ? 1 : null)->withQueryString()->through(function ($row) use ($settings, $reviewId) {
                 $content = $this->content($row);
                 $brief = [];
                 $context = [];
@@ -140,8 +148,9 @@ final class WorkspaceController extends Controller
                     'completed_at'=>$iso($row->request_completed_at),'lease_until'=>$iso($row->lease_until),
                     'retry_at'=>$retryAt,'can_retry'=>$canRetry,'correction_at'=>$context['corrective_generation']['retry_at'] ?? null,'keywords'=>$brief['keywords'] ?? [],
                     'timeout_seconds'=>(int) ($brief['timeout_seconds'] ?? WorkspaceRules::get($settings)['timeout']),
-                    'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'generation_diagnostics'=>$row->generation_diagnostics,'request_status'=>$row->request_status,'cover_status'=>$row->cover_status,'cover_ready'=>$row->cover_status === 'ready' && (bool) $row->cover_image_path,'cover_error_code'=>$row->cover_error_code];
+                    'has_payload'=>(bool) $content,'generation_attempts'=>$row->generation_attempts,'error_code'=>$row->error_code,'generation_diagnostics'=>$row->generation_diagnostics,'request_status'=>$row->request_status,'cover_status'=>$row->cover_status,'cover_ready'=>$row->cover_status === 'ready' && (bool) $row->cover_image_path,'cover_error_code'=>$row->cover_error_code] + ($reviewId !== null ? ['review_content' => $content] : []);
             });
+            if ($reviewId !== null) abort_unless($props['drafts']->getCollection()->isNotEmpty(), 404);
             if ($props['drafts']) {
                 // One bounded query for the current page, including attempts no longer referenced by request_id.
                 $attempts = DB::table('ai_requests')->where('feature_code','scenario_generate')->where('subject_type','editorial_draft')
@@ -415,17 +424,78 @@ final class WorkspaceController extends Controller
         return back()->with('status', 'Retry queued on the same draft.');
     }
 
+    /** Retain the slot, versions and provider accounting, but remove the draft from all challenge lists. */
+    public function destroyDraft(Request $request, int $draft, AiAdminAccess $access): \Illuminate\Http\RedirectResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        DB::transaction(function () use ($request, $draft, $access): void {
+            DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->firstOrFail();
+            $row = $this->drafts()->where('id', $draft)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($row->status === 'deleted') return;
+            abort_unless(in_array($row->status, ['queued', 'failed', 'cancelled', 'pending_review', 'scheduled', 'approved'], true), 409, 'Published challenges must be removed from the Published tab.');
+            $active = DB::table('ai_requests')->where('feature_code', 'scenario_generate')
+                ->where('subject_type', 'editorial_draft')->where('subject_id', $draft)
+                ->whereNotIn('status', ['completed', 'failed', 'cancelled', 'provider_status_unknown'])->exists();
+            abort_if($active || in_array($row->cover_status, ['queued', 'running'], true), 409, 'Wait for active AI generation to finish before deleting this draft.');
+            $this->drafts()->where('id', $draft)->update(['status' => 'deleted', 'updated_at' => now()]);
+            $access->audit($request->user()->id, 'daily_challenge.draft.delete', 'ai_editorial_drafts', $draft,
+                ['status' => $row->status], ['status' => 'deleted'], 'Administrator removed a Daily Challenge draft; provider usage and reservations retained');
+        }, 3);
+
+        return back()->with('status', 'Daily Challenge draft deleted.');
+    }
+
+    /** Like Insights, remove publication without cascading through member responses or AI records. */
+    public function destroyPublished(Request $request, int $scenario, AiAdminAccess $access): \Illuminate\Http\RedirectResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        DB::transaction(function () use ($request, $scenario, $access): void {
+            DB::table('daily_challenge_settings')->where('id', 1)->lockForUpdate()->firstOrFail();
+            $candidate = DB::table('scenarios')->whereNotNull('daily_slot')->where('id', $scenario)->first();
+            abort_unless($candidate, 404);
+            // Follow the cover worker's lock order (draft, then scenario).
+            $draft = preg_match('/-(\d+)$/D', $candidate->slug, $match)
+                ? $this->drafts()->where('id', (int) $match[1])->lockForUpdate()->first() : null;
+            $row = DB::table('scenarios')->whereNotNull('daily_slot')->where('id', $scenario)->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($row->status === 'deleted') return;
+            abort_unless(in_array($row->status, ['published', 'closed'], true), 409, 'Only published or closed Daily Challenges can be removed here.');
+            if ($draft && DailyChallengeCoverWorkflow::targetMatches($draft, $row)) {
+                abort_if(in_array($draft->cover_status, ['queued', 'running'], true), 409, 'Wait for active cover generation to finish before deleting this challenge.');
+                // Preserve the published source draft and its history; it cannot be published again.
+            }
+            DB::table('scenarios')->where('id', $scenario)->update(['status' => 'deleted', 'updated_at' => now()]);
+            $access->audit($request->user()->id, 'daily_challenge.publication.delete', 'scenarios', $scenario,
+                ['status' => $row->status], ['status' => 'deleted'], 'Administrator removed a published Daily Challenge; responses and history retained');
+        }, 3);
+
+        return back()->with('status', 'Published Daily Challenge deleted.');
+    }
+
     public function show(Request $request, int $draft, AiAdminAccess $access)
     {
         $access->authorize($request->user(),'ai.manage_editorial');
-        $row = $this->drafts()->where('id',$draft)->firstOrFail();
+        $row = $this->drafts()->where('id',$draft)->where('status', '!=', 'deleted')->firstOrFail();
         return response()->json(['content'=>$this->content($row),'status'=>$row->status]);
+    }
+
+    public function coverPreview(Request $request, int $draft, AiAdminAccess $access): \Symfony\Component\HttpFoundation\Response
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        $path = $this->drafts()->where('id', $draft)->where('status', '!=', 'deleted')->where('cover_status', 'ready')->value('cover_image_path');
+        abort_unless(is_string($path) && str_starts_with($path, 'daily-challenges/'), 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        $mime = $disk->mimeType($path);
+        abort_unless(in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true), 404);
+        return $disk->response($path, null, ['Content-Type' => $mime, 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function edit(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)
     {
         $access->authorize($request->user(),'ai.manage_editorial');
-        $row = $this->drafts()->where('id',$draft)->firstOrFail();
+        $row = $this->drafts()->where('id',$draft)->where('status', '!=', 'deleted')->firstOrFail();
         $existing = $this->content($row);
         $fixed = WorkspaceRules::get(app(DailyChallengeSettings::class)->get())['fixed_rubric'];
         if (! $existing && ! $fixed) {
@@ -470,7 +540,7 @@ final class WorkspaceController extends Controller
     public function approve(Request $request, int $draft, AiAdminAccess $access, AiEditorialService $editorial)
     {
         $access->authorize($request->user(),'ai.manage_editorial');
-        $row = $this->drafts()->where('id',$draft)->firstOrFail();
+        $row = $this->drafts()->where('id',$draft)->where('status', '!=', 'deleted')->firstOrFail();
         try { $editorial->approve($request->user(),$draft,'Daily Challenge editor approval', allowPrivateTestReview: true); }
         catch (AiFailure $e) { throw ValidationException::withMessages(['action'=>AiFailureMessage::describe($e->safeCode)]); }
         return back()->with('status', str_starts_with($row->slot_key, 'daily-test:') ? 'Test draft approved. Release when the required cover is ready.' : 'Draft approved.');

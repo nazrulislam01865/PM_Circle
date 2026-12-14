@@ -36,7 +36,7 @@ final class GenerationFailureNotifier
         if (WorkspaceRules::get($settings)['notify'] === 'Disabled') return;
         // A scheduler can encounter the same blocked admission every minute.
         if (str_starts_with($event,'daily-challenge-admission:') && DB::table('notifications')->where('event_key',$event)->exists()) return;
-        User::query()->where('is_admin', true)->where('status', 'active')->whereNotNull('email_verified_at')->select('id')->chunkById(100, function ($admins) use ($event, $message): void {
+        User::query()->where('is_admin', true)->where(fn ($query) => $query->whereNull('admin_role_id')->orWhereHas('adminRole', fn ($role) => $role->where('is_system', true)))->where('status', 'active')->whereNotNull('email_verified_at')->select('id')->chunkById(100, function ($admins) use ($event, $message): void {
                 foreach ($admins as $admin) {
                     $inserted = DB::table('notifications')->insertOrIgnore(['id'=>(string) Str::uuid(),'type'=>'daily_challenge_failed','notifiable_type'=>User::class,'notifiable_id'=>$admin->id,'event_key'=>$event,'data'=>json_encode(['title'=>'Daily Challenge generation failed','message'=>$message,'url'=>'/admin/ai/daily-challenge/workspace?section=challenges&list=failed'], JSON_THROW_ON_ERROR),'in_app'=>true,'read_at'=>null,'created_at'=>now(),'updated_at'=>now()]);
                     if ($inserted) BroadcastNotificationUpdate::dispatch($admin->id)->onQueue('default');

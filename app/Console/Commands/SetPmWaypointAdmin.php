@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Models\AdminRole;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Console\Command;
 
 final class SetPmWaypointAdmin extends Command
@@ -34,7 +36,11 @@ final class SetPmWaypointAdmin extends Command
             return self::SUCCESS;
         }
 
-        $user->forceFill(['is_admin' => ! $revoke])->save();
+        DB::transaction(function () use ($user, $revoke): void {
+            $role = AdminRole::query()->where('is_system', true)->lockForUpdate()->sole();
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $locked->forceFill(['is_admin' => ! $revoke, 'admin_role_id' => $revoke ? null : $role->id])->save();
+        });
         $this->info($revoke ? 'Administrator access revoked.' : 'Administrator access granted.');
 
         return self::SUCCESS;

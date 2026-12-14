@@ -26,7 +26,7 @@ final class CourseQuestionImporter
     public const HEADERS = [...self::PREVIOUS_HEADERS, 'Option A Explanation', 'Option B Explanation', 'Option C Explanation', 'Option D Explanation'];
     public const LESSON_HEADERS = [...self::HEADERS, 'Scenario Text', 'Scenario Video URL'];
 
-    public function import(LearningCourse $course, UploadedFile $file, bool $publishAll, ?string $lessonUid = null): int
+    public function import(LearningCourse $course, UploadedFile $file, bool $publishAll, ?string $lessonUid = null, bool $allowPublication = true): int
     {
         $rows = match (strtolower($file->getClientOriginalExtension())) {
             'csv' => $this->csv($file->getRealPath()),
@@ -98,7 +98,7 @@ final class CourseQuestionImporter
                 'options' => ['A' => $a, 'B' => $b, 'C' => $c, 'D' => $d],
                 'correct_option' => $correct,
                 'explanation' => $explanation ?: null,
-                'is_published' => $publishAll || in_array($publish, ['yes', '1'], true),
+                'is_published' => $allowPublication && ($publishAll || in_array($publish, ['yes', '1'], true)),
             ];
             if (! $legacy && isset($named['Option A Explanation']) && QuestionAnswers::choices($data['question_type'])) {
                 $data['option_explanations'] = [];

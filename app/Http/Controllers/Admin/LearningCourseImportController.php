@@ -8,6 +8,7 @@ use App\Models\LearningCourse;
 use App\Services\Learning\CourseBulkImporter;
 use App\Services\Learning\CourseDraftReview;
 use App\Support\Admin\CourseMasterData;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ final class LearningCourseImportController extends Controller
     public function store(Request $request, CourseBulkImporter $importer): RedirectResponse
     {
         $data = $request->validate(['file' => ['required', 'file', 'extensions:json,xlsx', 'mimes:json,txt,xlsx', 'max:5120'], 'category' => ['nullable', 'string', 'max:100'], 'access_tier' => ['nullable', 'string', 'max:20']]);
-        $count = $importer->import($data['file'], array_filter(['category' => $data['category'] ?? '', 'access_tier' => $data['access_tier'] ?? '']));
+        $count = $importer->import($data['file'], array_filter(['category' => $data['category'] ?? '', 'access_tier' => $data['access_tier'] ?? '']), $request->user()->id);
         return redirect()->route('admin.learning-courses.index', ['status' => 'draft'])->with('status', "Imported {$count} draft courses. Review each course before publishing.");
     }
 
@@ -75,12 +76,15 @@ final class LearningCourseImportController extends Controller
         if ($request->session()->get('course_import_token') !== $token || ! ($validated = Cache::get($key))) {
             throw ValidationException::withMessages(['file' => 'Validation expired. Upload and validate the workbook again.']);
         }
-        $ids = $importer->createDrafts($validated);
+        $ids = $importer->createDrafts($validated, $request->user()->id);
         $drafts = $request->session()->get('course_import_drafts', []);
         foreach ($ids as $index => $id) $drafts[$id] = ['owner' => $request->user()->id, 'reviewed' => null, 'sourceIds' => $validated[$index][3] ?? []];
         $request->session()->put('course_import_drafts', $drafts);
         $request->session()->forget('course_import_token');
         Cache::forget($key);
+        if (! StaffAccess::allows($request->user(), 'courses.edit_all') && ! StaffAccess::allows($request->user(), 'courses.edit_own')) {
+            return response()->json(['url' => route('admin.learning-courses.index', ['status' => 'draft'], false)]);
+        }
         return response()->json(['url' => route('admin.learning-courses.import.review', $ids[0], false)]);
     }
 

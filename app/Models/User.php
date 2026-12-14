@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -22,7 +23,7 @@ use RuntimeException;
 use Throwable;
 
 #[Fillable(['name', 'email', 'password', 'onboarding_step', 'accepted_terms_version', 'accepted_privacy_version', 'legal_accepted_at'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'accepted_terms_version', 'accepted_privacy_version', 'account_preferences'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'accepted_terms_version', 'accepted_privacy_version', 'account_preferences', 'admin_role_id'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -37,6 +38,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'legal_accepted_at' => 'datetime',
             'onboarding_step' => 'integer',
             'is_admin' => 'boolean',
+            'admin_role_id' => 'integer',
             'account_preferences' => 'array',
         ];
     }
@@ -97,6 +99,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             return $deleted;
         }, 3);
     }
+
+    public function adminRole(): BelongsTo { return $this->belongsTo(AdminRole::class); }
 
     public function profile(): HasOne { return $this->hasOne(Profile::class); }
     public function certifications(): HasMany { return $this->hasMany(Certification::class); }

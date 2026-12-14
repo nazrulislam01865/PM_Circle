@@ -22,7 +22,7 @@ function RoleRow({ role }: { role: StaffRole }) {
         <td>{role.is_system ? 'Full access' : role.permissions.length}</td>
         <td><div className="pm-role-actions">
             {role.is_system ? <span className="pm-admin-meta">System role · protected</span> : editing && editable ? <>
-                <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={!form.isDirty || form.processing} onClick={() => form.patch(applicationUrl(`/admin/master-data/roles/${role.id}`), { preserveScroll: true, onSuccess: () => { form.defaults({ name: form.data.name, level: form.data.level }); setEditing(false); } })}><Save size={16}/> Save</button>
+                <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={!form.isDirty || form.processing} onClick={() => form.patch(applicationUrl(`/admin/master-data/roles/${role.id}`), { preserveScroll: true, onSuccess: () => { form.setDefaults({ name: form.data.name, level: form.data.level }); setEditing(false); } })}><Save size={16}/> Save</button>
                 <button type="button" className="pm-admin-button" disabled={form.processing} onClick={() => { form.reset(); form.clearErrors(); setEditing(false); }}><X size={16}/> Cancel</button>
             </> : confirmDelete && deletable ? <>
                 <span className="pm-admin-meta">Delete this role?</span><button type="button" className="pm-admin-button pm-role-delete" disabled={removal.processing} onClick={() => removal.delete(applicationUrl(`/admin/master-data/roles/${role.id}`), { preserveScroll: true, onFinish: () => setConfirmDelete(false) })}>Confirm delete</button>

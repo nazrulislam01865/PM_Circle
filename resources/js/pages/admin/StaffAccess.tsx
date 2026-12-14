@@ -37,7 +37,7 @@ export default function StaffAccess({ modules, roles }: { modules: Record<string
         setSelected(id);
         const keys = roles.find(item => item.id === id)?.permissions ?? [];
         form.setData('permissions', keys);
-        form.defaults('permissions', keys);
+        form.setDefaults('permissions', keys);
         form.clearErrors();
     }
     function toggle(keys: string[], checked: boolean) {
@@ -68,7 +68,7 @@ export default function StaffAccess({ modules, roles }: { modules: Record<string
     const totalModules = allRows.filter(([, m]) => current?.is_system || Object.values(m.grants).flat().some(key => selectedKeys.has(key))).length;
     return <AdminLayout active="/admin/staff-access" title="Access Roles & Permissions" breadcrumb={['PMwaypoint', 'Settings', 'Access Roles & Permissions']} subtitle="Select a role and configure its access to each module.">
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status">{flash.status}</p>}
-        <form className="pm-admin-panel pm-course-admin-section pm-access-panel" onSubmit={e => { e.preventDefault(); if (editable && selected !== null) form.put(applicationUrl(`/admin/staff-access/roles/${selected}`), { preserveScroll: true, onSuccess: () => form.defaults('permissions', form.data.permissions) }); }}>
+        <form className="pm-admin-panel pm-course-admin-section pm-access-panel" onSubmit={e => { e.preventDefault(); if (editable && selected !== null) form.put(applicationUrl(`/admin/staff-access/roles/${selected}`), { preserveScroll: true, onSuccess: () => form.setDefaults('permissions', form.data.permissions) }); }}>
             <div className="pm-course-admin-section-heading"><h2>Permission matrix</h2><p>Only actions available in each module are listed. Selecting an action also grants its required View access.</p></div>
             <div className="pm-access-toolbar pm-access-filters">
                 <AdminChoice id="staff-access-role" label="Select role" value={selected === null ? '' : String(selected)} options={roles.map(item => ({ value: String(item.id), label: item.name }))} onChange={value => choose(value ? Number(value) : null)} placeholder="Choose a role" disabled={form.processing}/>

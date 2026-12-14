@@ -537,7 +537,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::get('/workspace/connection/{feature}', [$workspace, 'connectionOptions'])->name('workspace.connection.options');
         Route::put('/workspace/connection/{feature}', [$workspace, 'saveConnectionPrimary'])->name('workspace.connection.save');
         Route::put('/workspace/features/{feature}', [$workspace, 'saveFeatureRoute'])->name('workspace.features.save');
-        Route::put('/workspace/assistant-settings/{section}', [$workspace, 'saveAssistantSettings'])->whereIn('section', ['resume-assistant', 'interview-assistant'])->name('workspace.assistant-settings.save');
+        Route::put('/workspace/assistant-settings/{section}', [$workspace, 'saveAssistantSettings'])->whereIn('section', ['course-assistant', 'resume-assistant', 'interview-assistant'])->name('workspace.assistant-settings.save');
         Route::put('/workspace/budget', [$workspace, 'saveBudget'])->name('workspace.budget.save');
 
         Route::get('/usage', [$management, 'usage'])->name('usage');

@@ -26,6 +26,7 @@ final class AiWorkspaceController extends Controller
     public const PAGES = ['overview', 'providers', 'keys', 'models', 'features', 'budget', 'usage', 'health', 'audit', 'course-assistant', 'resume-assistant', 'interview-assistant', 'connections', 'assistants', 'limits', 'advanced'];
 
     private const FEATURE_SETTINGS = [
+        'course-assistant' => [AiFeatureCatalog::LESSON_ASSISTANT, AiFeatureCatalog::STARTING_POINT],
         'resume-assistant' => ['resume_analyze', 'resume_rewrite', 'resume_extract'],
         'interview-assistant' => ['interview_answer_review'],
     ];
@@ -66,16 +67,26 @@ final class AiWorkspaceController extends Controller
             }
         }
         if ($featureSettings !== null || in_array($section, ['overview', 'providers', 'keys', 'features', 'budget', 'usage'], true) || ($section === 'health' && $data['healthView'] === 'connections')) {
-            $slots = match ($section) {
-                'resume-assistant' => array_values(array_unique([...AiFeatureRouting::compatibleSlots('resume_analyze'), ...AiFeatureRouting::compatibleSlots('resume_extract')])),
-                'interview-assistant' => AiFeatureRouting::compatibleSlots('interview_answer_review'),
-                default => null,
-            };
-            $data['credentials'] = $credentials->rows($data['providerProfiles'] ?? null, $slots);
+            // Do not discard saved keys at the database boundary on assistant settings.
+            // Show the administrator why a key is unavailable, rather than hiding it.
+            $data['credentials'] = $credentials->rows($data['providerProfiles'] ?? null);
+            if ($featureSettings !== null) {
+                foreach ($data['credentials'] as &$credential) {
+                    if ($credential['source'] !== 'registry') continue;
+                    $credential['selection_issues'] = [];
+                    foreach ($featureSettings as $code) {
+                        $credential['selection_issues'][$code] = AiWorkspaceCredentials::selectionIssue($credential, $code);
+                    }
+                }
+                unset($credential);
+            }
             if (in_array($section, ['overview', 'keys', 'budget', 'usage'], true)) $data['credentials'] = $this->credentialUsage($data['credentials']);
         }
-        if ($featureSettings !== null || in_array($section, ['overview', 'features', 'budget'], true)) {
-            $data['features'] = $this->features($featureSettings);
+        if ($featureSettings !== null || in_array($section, ['overview', 'features', 'budget', 'keys'], true)) {
+            // Show saved assistant models alongside their keys, without running diagnostics on page load.
+            $data['features'] = $section === 'keys'
+                ? $this->features(array_merge(...array_values(self::FEATURE_SETTINGS)))
+                : $this->features($featureSettings);
             if ($featureSettings !== null) {
                 // Reuse saved diagnostics; rendering settings never runs a paid test.
                 $diagnostics = app(\App\Domain\AI\Services\FeatureConnectionStatus::class);
@@ -342,15 +353,19 @@ final class AiWorkspaceController extends Controller
         $slot = $operation['slot'];
         $selected = $operation['primary_credential_id'];
         $profiles = app(AiWorkspaceProviders::class)->rows();
-        $rows = collect($credentials->rows($profiles, AiFeatureRouting::compatibleSlots($feature)));
+        $courseRecovery = $feature === AiFeatureCatalog::LESSON_ASSISTANT;
+        $rows = collect($credentials->rows($profiles, $courseRecovery ? null : AiFeatureRouting::compatibleSlots($feature)));
         $default = $rows->first(fn ($row) => $row['slot'] === $slot && $row['slot_active'] && $row['enabled'] && $row['provider_status'] === 'Active' && empty($row['legacy_image_only']));
-        $options = $rows->filter(fn ($row) => $row['source'] === 'registry' && $row['enabled'] && $row['provider_status'] === 'Active' && empty($row['legacy_image_only']))
-            ->map(fn ($row) => [
-                'id' => (string) $row['id'], 'name' => $row['name'], 'provider' => $row['provider_name'], 'provider_id' => (string) $row['provider_id'],
+        $options = $rows->where('source', 'registry')->map(function ($row) use ($feature) {
+            $issue = AiWorkspaceCredentials::selectionIssue($row, $feature);
+            return [
+                'id' => (string) $row['id'], 'name' => $row['name'], 'provider' => $row['provider_name'] ?? $row['provider'], 'provider_id' => (string) $row['provider_id'],
                 'suffix' => $row['suffix'], 'health_code' => $row['health_code'], 'checked_at' => $row['checked_at'],
-                'routing_target' => $row['routing_target'], 'shared' => $row['slot'] !== AiFeatureRouting::slot($feature, $row['provider']),
-                'eligible' => $row['health_code'] === 'OPERATION_VERIFIED' && $row['checked_at'] && \Illuminate\Support\Carbon::parse($row['checked_at'])->gt(now()->subMinutes(15)),
-            ])->values()->all();
+                'routing_target' => $row['routing_target'], 'shared' => $issue === null && $row['slot'] !== AiFeatureRouting::slot($feature, $row['provider']),
+                'selection_issue' => $issue,
+                'eligible' => $issue === null && $row['health_code'] === 'OPERATION_VERIFIED' && $row['checked_at'] && \Illuminate\Support\Carbon::parse($row['checked_at'])->gt(now()->subMinutes(15)),
+            ];
+        })->filter(fn ($row) => $courseRecovery || $row['selection_issue'] === null)->values()->all();
         $providerModels = [];
         foreach (AiWorkspaceProviders::supported() as $adapter) {
             if (AiFeatureRouting::supportsAdapter($feature, $adapter)) $providerModels[$adapter] = $this->connectionModelOptions($feature, AiFeatureRouting::slot($feature, $adapter), $routing);
@@ -676,7 +691,7 @@ final class AiWorkspaceController extends Controller
             abort_unless(in_array($data['feature'], AiFeatureRouting::codes(), true), 404);
             $routing = app(AiFeatureRouting::class);
             $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p','p.id','=','c.provider_id')->where('c.id', $id)->first(['c.slot','p.adapter','p.status']);
-            abort_unless($key && $key->status === 'Active' && in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots(AiFeatureRouting::slot($data['feature'], $key->adapter)), true)
+            abort_unless($key && $key->status === 'Active' && AiFeatureRouting::supportsAdapter($data['feature'], $key->adapter) && in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots(AiFeatureRouting::slot($data['feature'], $key->adapter)), true)
                 && $routing->compatible($data['feature'], $key->adapter, $data['model']) && AiFeatureRouting::price($data['model']), 422, 'Choose a compatible credential and a model with approved pricing.');
             $target = [$data['feature'], $data['model']];
         }
@@ -688,7 +703,21 @@ final class AiWorkspaceController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_features');
         abort_unless(array_key_exists($slot, AiRuntimeSettings::slots()), 404);
-        $code = $credentials->testEnvironment($slot, $request->user()->id, $access);
+        $data = $request->validate([
+            'feature' => ['required_with:model', 'string', 'max:80'],
+            'model' => ['required_with:feature', 'string', 'max:80'],
+        ]);
+        $target = null;
+        if (isset($data['feature'], $data['model'])) {
+            abort_unless(in_array($data['feature'], AiFeatureRouting::codes(), true), 404);
+            $adapter = AiRuntimeSettings::slots()[$slot]['provider'];
+            abort_unless(AiFeatureRouting::supportsAdapter($data['feature'], $adapter)
+                && $slot === AiFeatureRouting::slot($data['feature'], $adapter)
+                && app(AiFeatureRouting::class)->compatible($data['feature'], $adapter, $data['model'])
+                && AiFeatureRouting::price($data['model']), 422, 'Choose a compatible credential and a model with approved pricing.');
+            $target = [$data['feature'], $data['model']];
+        }
+        $code = $credentials->testEnvironment($slot, $request->user()->id, $access, $target);
         return response()->json(['code' => $code, 'message' => \App\Domain\AI\Services\AiCredentialDiagnostic::message($code)]);
     }
 

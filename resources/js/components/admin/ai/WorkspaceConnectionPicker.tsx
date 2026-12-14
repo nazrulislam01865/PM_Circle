@@ -7,7 +7,7 @@ import { Link } from '@inertiajs/react';
 import { type ConnectionDisplay, ConnectionStatus } from './ConnectionControls';
 
 type Operation = { value: string; label: string };
-type Credential = { id: string; name: string; provider: string; provider_id: string; suffix: string | null; health_code: string | null; eligible: boolean; routing_target: string; shared: boolean };
+type Credential = { id: string; name: string; provider: string; provider_id: string; suffix: string | null; health_code: string | null; eligible: boolean; routing_target: string; shared: boolean; selection_issue?: string | null };
 type ProviderOption = Operation & {adapter: string; disabled?: boolean; models: string[]; unpriced_models: string[]; default_name: string | null};
 type Options = { feature: string; model: string | null; models: string[]; unpriced_models?: string[]; slot: string; selected: string; default_name: string | null; default_provider_id?: string | null; credential_name: string | null; credentials: Credential[]; providers: ProviderOption[]; current_adapter: string; connection?: (ConnectionDisplay & { configured: boolean; request_id?: string }) | null };
 const base = '/admin/ai/workspace';
@@ -52,17 +52,20 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
         return () => controller.abort();
     }, [operation, refresh]);
     const isCourseInline = inline && operation === 'lesson_ai_assistant';
-    const selected = data?.credentials.find(k => k.id === selection);
+    const selected = data?.credentials.find(k => k.id === selection && !k.selection_issue);
     const changed = !!data && (selection !== data.selected || model !== data.model);
     const providerOption = data?.providers.find(p => p.value === provider);
     const availableModels = providerOption?.models ?? [];
     const unpricedModels = providerOption?.unpriced_models ?? [];
-    const visibleCredentials = data?.credentials.filter(k => k.provider_id === provider) ?? [];
+    // Course text keys are compatible across active profiles using the same adapter.
+    // Selecting a key still binds its exact provider profile, never a different key.
+    const visibleCredentials = data?.credentials.filter(k => !k.selection_issue && (k.provider_id === provider || (isCourseInline && !!providerOption && data.providers.some(p => p.value === k.provider_id && !p.disabled && p.adapter === providerOption.adapter)))) ?? [];
+    const unavailableCredentials = isCourseInline ? (data?.credentials.filter(k => !visibleCredentials.some(visible => visible.id === k.id)) ?? []) : [];
     const showDefault = !!providerOption?.default_name;
     const changeProvider = (value: string) => {
         setProvider(value); setNotice('');
         const next = data?.providers.find(p => p.value === value && !p.disabled);
-        setSelection(next?.default_name ? 'default' : data?.credentials.find(k => k.provider_id === value && k.eligible)?.id ?? data?.credentials.find(k => k.provider_id === value)?.id ?? '');
+        setSelection(next?.default_name ? 'default' : data?.credentials.find(k => k.provider_id === value && k.eligible)?.id ?? data?.credentials.find(k => k.provider_id === value && !k.selection_issue)?.id ?? '');
         setModel(previous => next?.models.includes(previous) ? previous : '');
     };
     const locked = disabled || busy || loading;
@@ -134,8 +137,10 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
             <AdminChoice id={`${idPrefix}-credential`} label={inline ? "API credential" : "Primary API credential"} value={selection} options={[
                 ...(showDefault ? [{value: 'default', label: providerOption?.default_name ? `Workspace default — ${providerOption.default_name}` : 'Workspace default — not configured'}] : []),
                 ...visibleCredentials.map(k => ({value:k.id,label:`${k.name} · ${k.provider}${k.shared ? ' (shared)' : ''}${k.eligible ? '' : ' · Test required'}`})),
+                ...unavailableCredentials.map(k => ({value:k.id,label:`${k.name} · ${k.provider} · ${k.selection_issue ?? 'Choose matching provider'}`,disabled:true})),
                 ...(data.selected !== 'default' && !data.credentials.some(k => k.id === data.selected) ? [{value:data.selected,label:'Saved credential — unavailable'}] : [])
-            ]} portalContainer={portalContainer} disabled={locked} onChange={v => {setSelection(v); setNotice('');}}/></div>
+            ]} portalContainer={portalContainer} disabled={locked} onChange={v => {if(v !== 'default' && !visibleCredentials.some(k => k.id === v)) return; setSelection(v); if(isCourseInline && v !== 'default') {const key=data.credentials.find(k=>k.id===v); if(key) setProvider(key.provider_id);} setNotice('');}}/></div>
+            {isCourseInline && <div className="pm-ai-assistant-actions"><small className="pm-admin-hint">{visibleCredentials.length} compatible saved keys · {unavailableCredentials.length} unavailable. Previous failed tests do not hide saved keys.</small><button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || changed} onClick={() => setRefresh(v => v + 1)}>Refresh saved keys</button></div>}
             {selected && (!inline || changed) && <div className="pm-ai-connection-selection"><strong>{selected.name}{selected.suffix ? ` · ••••${selected.suffix}` : ''}</strong><small className="pm-admin-hint">{selected.routing_target}{selected.shared ? ' · Explicitly shared with this operation' : ''}</small><ConnectionStatus connection={{connected:selected.eligible, configured:true, model, checked_at:null, code:selected.eligible?'OPERATION_VERIFIED':selected.health_code??'NOT_TESTED', message:'Latest credential check', verification:'model'}}/></div>}
             {selected && !selected.eligible && (!inline || changed) && !isCourseInline && <p className="pm-admin-hint">Test the selected key with this model before saving.</p>}
             {selection === 'default' && !providerOption?.default_name && <p className="pm-admin-hint">No default credential is configured. Select a saved API key above.</p>}
@@ -145,7 +150,7 @@ export function WorkspaceConnectionPicker({ operations, portalContainer, disable
             {!availableModels.includes(model) && <p className="pm-admin-error">The model needs approved pricing and configuration in AI Workspace. <Link href={applicationUrl(`${base}/models`)}>Manage models &amp; prices</Link>.</p>}
             {isCourseInline && <p className="pm-admin-hint pm-course-ai-connection-help">{changed ? selected && !selected.eligible ? 'Verify the selected API key before saving your connection.' : 'Save connection changes before running a connection test.' : selected && !selected.eligible ? 'API key verification and saved connection testing are separate checks.' : 'Test the saved connection when needed.'}</p>}
             <div className="pm-career-settings-dialog-actions pm-ai-connection-actions">
-                {selected && !selected.eligible && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0 || !availableModels.includes(model)} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : isCourseInline ? 'Verify API key' : 'Test credential'}</button>}
+                {selected && (!selected.eligible || (isCourseInline && changed)) && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={locked || retrySeconds > 0 || !availableModels.includes(model)} onClick={testCredential}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : isCourseInline ? 'Verify API key' : 'Test credential'}</button>}
                 {inline && operationTestAction}
                 <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={locked || !canSave} onClick={save}>{busy ? 'Working…' : 'Save connection'}</button>
             </div>

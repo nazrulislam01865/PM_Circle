@@ -38,6 +38,7 @@ final class AiWorkspaceCredentials
             'status' => ! $row->enabled ? 'Disabled' : ((int) $assignments->get($row->slot) === (int) $row->id || (int) $imageCredential === (int) $row->id || $primaries->has($row->id) ? 'Active' : 'Standby'),
             'primary_features' => [...$labels($primaries->get($row->id)), ...((int) $imageCredential === (int) $row->id ? ['Editorial cover images'] : [])], 'backup_features' => $labels($backups->get($row->id)),
             'provider_name' => $byId->get($row->provider_id)?->name, 'provider_status' => $byId->get($row->provider_id)?->status,
+            'provider_adapter' => $byId->get($row->provider_id)?->adapter,
             'image_assigned' => (int) $imageCredential === (int) $row->id,
             'legacy_image_only' => $row->slot !== EditorialImageConnection::SLOT && (int) $imageCredential === (int) $row->id && ! $assignments->except(EditorialImageConnection::SLOT)->contains($row->id) && ! $primaries->has($row->id) && ! $backups->has($row->id),
             'slot_active' => (int) $assignments->get($row->slot) === (int) $row->id, 'source' => 'registry', 'provider' => AiRuntimeSettings::slots()[$row->slot]['provider'],
@@ -52,6 +53,21 @@ final class AiWorkspaceCredentials
                 'slot_active' => $configured && ! $assignments->get($slot) && $default?->status === 'Active', 'source' => 'environment', 'routing_target' => $metadata['name'], ...($configured ? Cache::get($this->environmentCacheKey($slot), ['health_code' => null, 'checked_at' => null]) : ['health_code' => null, 'checked_at' => null])];
         }
         return $rows;
+    }
+
+    /** Configuration eligibility is independent of the last provider diagnostic. */
+    public static function selectionIssue(array $row, string $feature): ?string
+    {
+        if (! $row['enabled']) return 'Credential disabled';
+        if (! isset($row['provider_adapter'])) return 'Provider profile missing';
+        if ($row['provider_status'] !== 'Active') return 'Provider profile not active';
+        if ($row['provider_adapter'] !== $row['provider']) return 'Provider and routing pool mismatch';
+        if (! empty($row['legacy_image_only']) || $row['slot'] === EditorialImageConnection::SLOT) return 'Image-only credential';
+        if (! AiFeatureRouting::supportsAdapter($feature, $row['provider'])) return 'Provider not supported for this operation';
+        if (! in_array($row['slot'], AiRuntimeSettings::explicitCredentialSlots(AiFeatureRouting::slot($feature, $row['provider'])), true)) {
+            return $row['slot'] === 'resume_extract_api_key' ? 'Private resume extraction only' : 'Different routing pool';
+        }
+        return null;
     }
 
     /** Safe health metadata for the effective route, independent of feature diagnostics. */

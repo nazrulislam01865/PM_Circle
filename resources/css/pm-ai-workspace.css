@@ -258,3 +258,11 @@
 .pm-ai-log-table--usage-audit th:nth-child(2){width:18%}
 .pm-ai-log-table--usage-audit th:nth-child(3){width:23%}
 .pm-ai-log-table--usage-audit th:nth-child(4){width:40%}
+
+/* Assigned assistant models: keep the current model and edit affordance together. */
+.pm-ai-credential-model{display:grid;gap:var(--s1);margin-block:var(--s2);min-width:0}
+.pm-ai-credential-model-value{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);min-width:0}
+.pm-ai-credential-model-value strong{overflow-wrap:anywhere;font-weight:var(--semibold)}
+.pm-ai-credential-model-value .pm-admin-button{min-width:0;max-width:100%;white-space:normal}
+.pm-ai-credential-model-summary{display:grid;gap:var(--s2);min-width:0}
+.pm-ai-credential-model-summary>div{display:grid;gap:var(--s1);overflow-wrap:anywhere}

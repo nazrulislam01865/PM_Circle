@@ -355,7 +355,10 @@ final class AiFeatureRouting
                     } catch (ValidationException $e) {
                         $name = match ($feature) {
                             'resume_analyze' => 'Resume analysis', 'resume_rewrite' => 'Writing suggestions',
-                            'resume_extract' => 'Resume extraction', default => 'Interview answer review',
+                            'resume_extract' => 'Resume extraction',
+                            AiFeatureCatalog::LESSON_ASSISTANT => 'Course AI Assistant',
+                            AiFeatureCatalog::STARTING_POINT => 'Course Starting Point',
+                            default => 'Interview answer review',
                         };
                         throw ValidationException::withMessages(['changes' => $name.': '.implode(' ', array_merge(...array_values($e->errors())))]);
                     }

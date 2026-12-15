@@ -47,3 +47,6 @@ yarn-error.log
 /storage/framework/views/*
 /storage/framework/cache/*
 /storage/framework/sessions/*
+
+# Project backup archives
+*.zip

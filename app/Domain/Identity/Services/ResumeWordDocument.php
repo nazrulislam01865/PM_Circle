@@ -45,7 +45,7 @@ final class ResumeWordDocument
         return '<w:tbl><w:tblPr><w:tblW w:w="'.array_sum($widths).'" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'.implode('', array_map(fn ($width) => '<w:gridCol w:w="'.$width.'"/>', $widths)).'</w:tblGrid>'.implode('', $rows).'</w:tbl>';
     }
 
-    public static function parts(array $fields, array $document, string $date): array
+    public static function parts(array $fields, array $document, string $date, ?array $sections = null, string $templateStyle = 'classic'): array
     {
         $body = self::text((string) (($fields['name'] ?? '') ?: 'Your name'), 'Candidate');
         foreach ([['Headline', ($document['headline'] ?? '') ?: ($fields['role'] ?? '')], ['Location', $fields['location'] ?? '']] as [$style, $value]) {
@@ -56,7 +56,7 @@ final class ResumeWordDocument
         if (trim((string) ($fields['summary'] ?? '')) !== '') {
             $body .= self::text('Personal Profile', 'Section').self::text((string) $fields['summary']);
         }
-        foreach (ResumeExport::SECTIONS as $section => $title) {
+        foreach (($sections ?? ResumeExport::SECTIONS) as $section => $title) {
             $rows = ResumeExport::rows($document, $section);
             if (!$rows) continue;
             $body .= self::text($title, 'Section');
@@ -71,6 +71,7 @@ final class ResumeWordDocument
             foreach ($rows as $row) {
                 $details = ResumeExport::details($row);
                 $left = $right = '';
+                if (!empty($row['employment_type'])) $row['subtitle'] = implode(' · ', array_filter([$row['subtitle'] ?? '', $row['employment_type']]));
                 foreach (['title' => 'Entry', 'subtitle' => 'Subtitle'] as $key => $style) {
                     if (trim((string) ($row[$key] ?? '')) !== '') $left .= self::text((string) $row[$key], $style, $details ? '<w:keepNext/>' : '');
                 }
@@ -106,6 +107,13 @@ final class ResumeWordDocument
             'Footer' => [16, '777777', '', '', 0, 0],
         ];
         $styleXml = '';
+        if ($templateStyle === 'modern') {
+            $styles['Candidate'] = [44, '183B63', '<w:b/>', 'left', 0, 20];
+            $styles['Headline'][3] = 'left'; $styles['Location'][3] = 'left'; $styles['Contacts'][3] = 'left';
+            $styles['Section'][1] = '183B63';
+        } elseif ($templateStyle === 'minimal') {
+            $styles['Candidate'][2] = '<w:b/>'; $styles['Section'][0] = 26;
+        }
         foreach ($styles as $id => [$size, $color, $emphasis, $align, $before, $after]) {
             $p = ($id === 'Section' ? '<w:keepNext/><w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="10540"/></w:tabs>' : '')
                 .'<w:spacing w:before="'.$before.'" w:after="'.$after.'" w:line="300" w:lineRule="auto"/>'

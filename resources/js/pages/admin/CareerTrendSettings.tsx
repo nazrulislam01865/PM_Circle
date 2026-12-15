@@ -15,6 +15,7 @@ import { settingsMatch } from '@/components/admin/career-trends/settingsState';
 
 type Provider = string;
 type TrendConnection = Omit<Connection, 'configured'> & { provider: Provider; label: string };
+const CONFIG_TEXT_MAX_LENGTH = 10000;
 const sectionGuidance = [
     ['template_title', 'Headline (8–16 words)'],
     ['template_summary', 'Summary (25–45 words)'],
@@ -91,7 +92,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
     const choice = (key: SelectKey, label: string) => <AdminChoice id={`career-trends-${key}`} label={label} value={form.data[key]}
         options={key === 'publish_time' ? (timeOptions.some(item => item.value === form.data.publish_time) ? timeOptions : [...timeOptions, { value: form.data.publish_time, label: form.data.publish_time }]) : options[key]}
         onChange={value => { if (key === 'article_type') { form.setData(data => ({...data, article_type: value, lookback_days: value === 'News Update' ? '3' : value === 'Research Insight' ? '365' : '30', evergreen_override: value === 'Research Insight' && data.evergreen_override})); } else if (key==='frequency'&&value==='weekly'&&form.data.generation_mode==='multiple'&&form.data.publish_times.length===1) {form.setData(data=>({...data,frequency:value,publish_times:resizePublicationTimes(data.publish_times,Number(data.articles_per_day))}));} else form.setData(key, value); }} error={errorFor(key)} required/>;
-    const instruction = (key: SectionGuidanceKey | 'rss_urls' | 'preferred_tags' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'report_guidance', label: string, maxLength = 1000, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={maxLength} value={form.data[key]??''} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
+    const instruction = (key: SectionGuidanceKey | 'rss_urls' | 'preferred_tags' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'report_guidance', label: string, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={CONFIG_TEXT_MAX_LENGTH} value={form.data[key]??''} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
     const numeric = (key:'topic_cooldown'|'similarity_threshold'|'beginner'|'intermediate'|'advanced', label:string, min:number, max:number) => <Field id={`insight-${key}`} label={label} error={errorFor(key)}><input id={`insight-${key}`} type="number" min={min} max={max} step={1} value={form.data[key]} onChange={event=>form.setData(key,Number(event.target.value))}/></Field>;
     const connection = connections[settings.ai_provider];
     const legacyBatch = !settings.custom_schedule && settings.generation_mode==='multiple' && form.data.generation_mode==='multiple' && form.data.publish_times.length===1 && form.data.frequency==='daily';
@@ -120,10 +121,10 @@ export default function CareerTrendSettings({ settings, options, connections, co
             {tab === 'content' && <div className="pm-dc-stack pm-trend-content-compact">
                 <SettingsPanel title="Data Source & Crawler Configuration">
                     <p className="pm-admin-hint" role="status">Worldwide web research is always enabled for Insights. {researchConfigured?'The saved AI research connection is configured.':'Check the assigned web-search-capable AI connection before generating.'}</p>
-                    {instruction('preferred_domains','Suggested sources (optional, publisher domains)',1500,3)}
+                    {instruction('preferred_domains','Suggested sources (optional, publisher domains)',3)}
                     <p className="pm-admin-hint">Add publisher domains separated by commas or new lines. AI may use them as research leads, but can discover and use any credible source worldwide. Leave empty for unrestricted discovery.</p>
                     {choice('crawl_frequency','Crawl frequency (RSS)')}
-                    <SettingsDisclosure title="Optional RSS feed URLs" hasError={!!errorFor('rss_urls')}>{instruction('rss_urls','RSS / Atom feed URLs (one HTTPS URL per line)',4100,3)}<p className="pm-admin-hint">Optional public feeds supplement global web research. Up to eight HTTPS feed URLs; leave empty to use web research alone.</p></SettingsDisclosure>
+                    <SettingsDisclosure title="Optional RSS feed URLs" hasError={!!errorFor('rss_urls')}>{instruction('rss_urls','RSS / Atom feed URLs (one HTTPS URL per line)',3)}<p className="pm-admin-hint">Optional public feeds supplement global web research. Up to eight HTTPS feed URLs; leave empty to use web research alone.</p></SettingsDisclosure>
                 </SettingsPanel>
                 <SettingsDisclosure title="Advanced source safeguards" hasError={['lookback_days','minimum_sources','max_sources','research_max_tool_calls','research_daily_limit','research_attempts'].some(key=>!!errorFor(key as keyof Settings))}>
                     <div className="pm-admin-field-grid">{choice('lookback_days','Source freshness')}{choice('minimum_sources','Minimum verified sources')}{choice('max_sources','Maximum sources')}</div>
@@ -138,31 +139,31 @@ export default function CareerTrendSettings({ settings, options, connections, co
                 <div><h2>Topics &amp; content</h2><p className="pm-admin-hint">Choose what Insights researches, writes and illustrates.</p></div>
                 <nav className="pm-dc-tabs pm-dc-subtabs" aria-label="Insights content settings">{([['model','AI model'],['topics','Topic rotation & keywords'],['template','Generation template'],['publishing','Publishing & scheduling']] as const).map(([key,label])=><button key={key} type="button" className={contentTab===key?'is-active':''} aria-pressed={contentTab===key} onClick={()=>setContentTab(key)} disabled={form.processing||testing}>{label}</button>)}</nav>
                 {contentTab==='topics'&&<SettingsPanel title="Topic rotation & keywords">
-                    {instruction('keywords','Keywords · optional, comma-separated',1000,3)}
+                    {instruction('keywords','Keywords · optional, comma-separated',3)}
                     <Field id="insight-topics" label="Enabled topics · one per line" error={errorFor('topics')}><textarea id="insight-topics" rows={5} value={form.data.topics.join('\n')} onChange={event=>form.setData('topics',event.target.value.split(/\r?\n/))}/></Field>
                     <div className="pm-admin-field-grid">{numeric('topic_cooldown','Topic cooldown (days)',0,30)}{numeric('similarity_threshold','Similarity review threshold (%)',50,100)}</div>
                     <p className="pm-admin-hint">Each new report reserves one eligible topic or keyword. Generation waits when all topics are in cooldown. Similar headlines and summaries are held for review.</p>
                     <h3>Difficulty mix (reading depth)</h3><div className="pm-dc-mix">{numeric('beginner','Beginner (%)',0,100)}{numeric('intermediate','Intermediate (%)',0,100)}{numeric('advanced','Advanced (%)',0,100)}</div>
                     <p className={mixTotal===100?'pm-admin-hint':'pm-admin-error'} aria-live="polite">Total: {mixTotal}%{mixTotal!==100?' · Must equal 100%.':''}</p>
-                    {instruction('template_tone','Language and tone (English)',1000,3)}
-                    {instruction('report_guidance','Report guidance',2000,4)}
-                    {instruction('excluded_topics','Excluded topics',1000,2)}
-                    {instruction('template_body','System Prompt / Editorial Instruction',2000,10)}
+                    {instruction('template_tone','Language and tone (English)',3)}
+                    {instruction('report_guidance','Report guidance',4)}
+                    {instruction('excluded_topics','Excluded topics',2)}
+                    {instruction('template_body','System Prompt / Editorial Instruction',10)}
                     <h3>Taxonomy & Tagging Rules</h3>
                     {choice('primary_category','Topic / Category')}
-                    {instruction('preferred_tags','Tags',400,2)}
+                    {instruction('preferred_tags','Tags',2)}
                     <p className="pm-admin-hint">Prefer these tags when relevant to the verified evidence.</p>
                     <p className="pm-admin-hint">AI Badge: AI Generated (required disclosure) · Reading time: Automatically calculated</p>
                     <p className="pm-admin-hint">Worldwide research requires the existing OpenAI Responses web-search-compatible connection.</p>
                 </SettingsPanel>}
                 {contentTab==='template'&&<SettingsPanel title="Generation template">
                     <p className="pm-admin-hint">Instructions for each generated field. Evidence and the 400–600-word article contract remain mandatory.</p>
-                    <div className="pm-dc-template-grid">{sectionGuidance.filter(([key])=>key!=='template_image').map(([key,label])=><div key={key}>{instruction(key,label,1000,3)}</div>)}</div>
+                    <div className="pm-dc-template-grid">{sectionGuidance.filter(([key])=>key!=='template_image').map(([key,label])=><div key={key}>{instruction(key,label,3)}</div>)}</div>
                     <h3>Image Prompting Rule</h3>
                     <Field id="trend-cover-prompt" label="Image instructions (optional)" error={errorFor('cover_prompt')}>
-                        <textarea id="trend-cover-prompt" rows={3} maxLength={1000} value={form.data.cover_prompt} onChange={event=>form.setData('cover_prompt',event.target.value)} aria-invalid={!!errorFor('cover_prompt')||undefined} placeholder="Professional editorial illustration, realistic workplace, no text"/>
+                        <textarea id="trend-cover-prompt" rows={3} maxLength={CONFIG_TEXT_MAX_LENGTH} value={form.data.cover_prompt} onChange={event=>form.setData('cover_prompt',event.target.value)} aria-invalid={!!errorFor('cover_prompt')||undefined} placeholder="Professional editorial illustration, realistic workplace, no text"/>
                     </Field>
-                    {instruction('template_image','Cover image brief & alt text',1000,3)}
+                    {instruction('template_image','Cover image brief & alt text',3)}
                 </SettingsPanel>}
                 {contentTab==='model'&&<>
                 <SettingsPanel title="AI Model Settings">

@@ -3,7 +3,7 @@ import type { ResumeDocument, ResumeEntry, ResumeLongField, ResumeSectionId } fr
 type Target = { kind: 'summary' } | { kind: 'entry'; section: ResumeSectionId; index: number; field: ResumeLongField };
 const sections: ResumeSectionId[] = ['education', 'experience', 'research', 'projects', 'skills', 'achievements', 'interests', 'languages', 'certifications'];
 const fields: [keyof ResumeEntry, string][] = [
-    ['title', 'Title'], ['subtitle', 'Role / qualification'], ['period', 'Period'],
+    ['title', 'Title'], ['subtitle', 'Role / qualification'], ['period', 'Period'], ['employment_type', 'Employment type'],
     ['description', 'Details'], ['courses', 'Courses'], ['technical', 'Technical skills'], ['soft', 'Soft skills'],
 ];
 const clip = (value: string, limit: number) => Array.from(value).slice(0, Math.max(0, limit)).join('');

@@ -34,7 +34,7 @@ final class DailyChallengeGenerationBrief
             'enforce_approved_tags' => true,
             'timeout_seconds' => (int) $rules['timeout'],
             'corrective_retry_limit' => min(5, max(0, (int) $rules['retries'])),
-            'workspace_template' => array_intersect_key($rules, array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria','fixed_rubric'])),
+            'workspace_template' => GenerationTemplate::snapshot($rules),
         ];
     }
 
@@ -133,7 +133,7 @@ final class DailyChallengeGenerationBrief
                 'enforce_approved_tags' => $workspaceActive,
                 'timeout_seconds' => (int) $rules['timeout'],
                 'corrective_retry_limit' => min(5, max(0, (int) $rules['retries'])),
-                'workspace_template' => array_intersect_key($rules,array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria','fixed_rubric'])),
+                'workspace_template' => GenerationTemplate::snapshot($rules),
             ];
         }
         return $briefs;

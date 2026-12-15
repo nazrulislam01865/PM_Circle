@@ -14,6 +14,26 @@ final class GenerationTemplate
         'INVALID_TITLE', 'INVALID_TAKEAWAY', 'INVALID_SCENARIO', 'INVALID_DECISION_QUESTION', 'INVALID_KEY_FACTS',
         'INVALID_TAGS', 'KEYWORD_VIOLATION', 'INVALID_ASSESSMENT_CRITERIA', 'REPEATED_CONTENT'];
 
+    /** The same complete editorial snapshot is used at admission and publication. */
+    public static function snapshot(array $rules): array
+    {
+        $template = array_intersect_key($rules, array_flip([
+            'tone', 'guidance', 'tags', 'title', 'situation', 'question',
+            'takeaway', 'facts', 'tag_instruction', 'criteria', 'fixed_rubric',
+        ]));
+        ksort($template);
+
+        return $template;
+    }
+
+    public static function matchesSnapshot(mixed $pinned, array $rules): bool
+    {
+        if (! is_array($pinned) || $pinned === []) return false;
+        ksort($pinned);
+
+        return $pinned === self::snapshot($rules);
+    }
+
     public static function qualityIssues(array $issues): array
     {
         $safe = [];

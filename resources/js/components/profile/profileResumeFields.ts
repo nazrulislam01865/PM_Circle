@@ -23,7 +23,7 @@ export type ProfileData = {
     editor_details?: ProfileEditorDetails;
 };
 
-const employmentTypes = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Internship', 'Temporary', 'Volunteer'];
+export const employmentTypes = ['Full-time', 'Part-time', 'Contract', 'Freelance', 'Internship', 'Temporary', 'Volunteer'];
 const workArrangements = ['On-site', 'Remote', 'Hybrid'];
 const text = (key: string, label: string, required = false): Field => ({ key, label, required });
 export const area = (key: string, label: string): Field => ({ key, label, type: 'textarea', full: true });

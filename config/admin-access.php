@@ -19,6 +19,7 @@ return [
         'insights' => ['label' => 'Insights', 'group' => 'Editorial', 'href' => '/admin/insight-reports', 'actions' => ['view', 'create', 'edit_all', 'delete', 'manage', 'upload', 'publish']],
         'branding' => ['label' => 'Site branding', 'group' => 'Website', 'href' => '/admin/branding', 'actions' => ['view', 'edit_all']],
         'footer' => ['label' => 'Footer control', 'group' => 'Website', 'href' => '/admin/footer', 'actions' => ['view', 'edit_all']],
+        'resume_templates' => ['label' => 'Resume templates', 'group' => 'Learning', 'href' => '/admin/resume-templates', 'actions' => ['view', 'upload', 'publish']],
         'interview' => ['label' => 'Interview preparation', 'group' => 'Learning', 'href' => '/admin/interview-preparation', 'actions' => ['view', 'create', 'edit_all', 'delete', 'export', 'manage', 'upload']],
         'pmp_bank' => ['label' => 'PMP Exam Simulator', 'group' => 'Learning', 'href' => '/admin/exam-simulator/pmp/questions', 'actions' => ['view', 'create', 'edit_all', 'export', 'manage', 'upload', 'publish']],
         'visibility' => ['label' => 'Page visibility', 'group' => 'Website', 'href' => '/admin/page-visibility', 'actions' => ['view', 'manage']],
@@ -47,6 +48,8 @@ return [
         'ai_management' => ['label' => 'AI Management', 'group' => 'AI', 'modules' => ['ai_workspace', 'ai_usage', 'ai_credits', 'editorial']],
     ],
     'routes' => [
+        'admin.resume-templates.index' => 'resume_templates.view',
+        'admin.resume-templates.store' => 'resume_templates.upload',
         'admin.dashboard' => 'dashboard.view',
         'admin.coming-soon.index' => 'coming_soon.view',
         'admin.coming-soon.update' => 'coming_soon.manage',

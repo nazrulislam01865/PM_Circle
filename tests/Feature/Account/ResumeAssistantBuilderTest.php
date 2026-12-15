@@ -35,6 +35,25 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->post('/dashboard/resume-assistant', [...$payload, 'action' => 'submit'])->assertSessionHasErrors('version');
     }
 
+    public function test_builder_template_choice_and_completion_are_private_session_draft_metadata(): void
+    {
+        $user = $this->member();
+        $snapshot = app(ResumeAssistantProfile::class)->snapshot($user);
+        $document = $snapshot['document'];
+        $document['research'] = [['title' => 'Hidden research sentinel']];
+        $document['experience'] = [['title' => 'Company', 'subtitle' => 'Engineer', 'soft' => 'Hidden skill sentinel']];
+        $payload = [...$snapshot['fields'], 'version' => $snapshot['version'], 'document' => $document, 'action' => 'draft', 'template_id' => 'essential-minimal', 'completed_groups' => ['experience', 'additional']];
+        $this->actingAs($user)->post('/dashboard/resume-assistant', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/dashboard/resume-assistant')->assertInertia(fn ($page) => $page->has('templates', 6)->where('draft.template_id', 'essential-minimal')->where('draft.completed_groups', ['experience', 'additional'])->where('draft.document.research.0.title', 'Hidden research sentinel'));
+        $this->assertNull($user->fresh()->profile?->private_resume_document);
+        $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'pdf'])->assertOk()->assertDontSee('Hidden research sentinel')->assertDontSee('Hidden skill sentinel')->assertSee('Company');
+        $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'pdf', 'template_id' => 'oxford-classic'])->assertOk()->assertSee('Hidden research sentinel');
+        $this->post('/dashboard/resume-assistant', [...$payload, 'template_id' => 'unknown'])->assertSessionHasErrors('template_id');
+        $document['experience'] = [['description' => 'Incomplete entry']];
+        $this->post('/dashboard/resume-assistant', [...$payload, 'document' => $document])->assertSessionHasErrors(['document.experience.0.title', 'document.experience.0.subtitle']);
+        $this->post('/dashboard/resume-assistant', [...$payload, 'document' => $document, 'completed_groups' => ['additional']])->assertSessionHasNoErrors();
+    }
+
     public function test_free_member_can_save_or_submit(): void
     {
         $user = $this->member('free');

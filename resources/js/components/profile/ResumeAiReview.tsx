@@ -3,14 +3,20 @@ import { requestKey as newRequestKey } from '@/lib/request-key';
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { FormField } from '@/components/pm/FormField';
-import { CheckCircle2, CircleAlert, LoaderCircle, Sparkles } from 'lucide-react';
+import { CheckCircle2, CircleAlert, LoaderCircle, Sparkles, X, RefreshCw, Pencil } from 'lucide-react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 
 import { resumeReviewMessage, resumeReviewPending, resumeReviewSections } from './resumeReviewPresentation';
 
+function ResumeComparisonText({text,bullets,enhanced=false}:{text:string;bullets:boolean;enhanced?:boolean}) {
+    const lines=text.split(/\r?\n/).filter(line=>line.trim());
+    if(!bullets||lines.length<2) return <p className="pm-resume-comparison-text">{text}</p>;
+    return <ul className={`pm-resume-comparison-list${enhanced?' is-enhanced':''}`}>{lines.map((line,index)=><li key={index}>{enhanced&&<CheckCircle2 aria-hidden="true"/>}<span>{line.replace(/^\s*(?:[-*•]\s+|\d+[.)]\s+)/,'')}</span></li>)}</ul>;
+}
+
 export type ResumeReviewReceipt = {request_id: string; status: string; code?: string; message?: string; credits_charged?: number; result?: Record<string, string | string[]>};
 export type ResumeAiProps = {resumes: {id:number; original_name:string}[]; features: {code:string; credits:number; max_input_chars?:number; credit_rate?:number; credit_hold_overhead?:number}[]};
-export function ResumeAiReview({resumes, features, initialSection = '', onSuggestion, currentDraft, draftOnly = false, cvContext = '', onKeepOriginal, onBusyChange, maxSuggestionLength = 4000, onClose, initialReceipt, onReceiptChange, reviewRequestKey, initialSource, onSourceChange}: ResumeAiProps & {initialSection?: string; onSuggestion?: (text: string) => void; currentDraft?: string; draftOnly?: boolean; cvContext?: string; onKeepOriginal?: () => void; onBusyChange?: (busy: boolean) => void; maxSuggestionLength?: number; onClose?: () => void; initialReceipt?: ResumeReviewReceipt | null; onReceiptChange?: (receipt: ResumeReviewReceipt | null) => void; reviewRequestKey?: RefObject<string | null>; initialSource?: string; onSourceChange?: (source: string) => void}) {
+export function ResumeAiReview({resumes, features, initialSection = '', onSuggestion, onPreviewSuggestion, currentDraft, draftOnly = false, bulletComparison = false, cvContext: baseContext = '', initialTailor = false, onKeepOriginal, onBusyChange, maxSuggestionLength = 4000, onClose, initialReceipt, onReceiptChange, reviewRequestKey, initialSource, onSourceChange}: ResumeAiProps & {initialSection?: string; onSuggestion?: (text: string) => void; onPreviewSuggestion?: (text: string|null) => void; currentDraft?: string; draftOnly?: boolean; bulletComparison?: boolean; cvContext?: string; initialTailor?: boolean; onKeepOriginal?: () => void; onBusyChange?: (busy: boolean) => void; maxSuggestionLength?: number; onClose?: () => void; initialReceipt?: ResumeReviewReceipt | null; onReceiptChange?: (receipt: ResumeReviewReceipt | null) => void; reviewRequestKey?: RefObject<string | null>; initialSource?: string; onSourceChange?: (source: string) => void}) {
     const { profileResumeImportsVisible } = usePage<{ profileResumeImportsVisible?: boolean }>().props;
     const [resume,setResume]=useState(initialSource ?? (currentDraft!==undefined?'draft':String(resumes[0]?.id ?? '')));
     const [feature]=useState(initialSection && features.some(f => f.code === 'resume_rewrite') ? 'resume_rewrite' : features.find(f=>f.code==='resume_analyze')?.code ?? features[0]?.code ?? '');
@@ -18,20 +24,28 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
     const [receipt,setReceipt]=useState<ResumeReviewReceipt|null>(initialReceipt ?? null); const [error,setError]=useState(''); const [busy,setBusy]=useState(false);
     const comparisonId = useId();
     const [editedSuggestion, setEditedSuggestion] = useState<string | null>(null);
+    const [editingSuggestion, setEditingSuggestion] = useState(false);
     const submitting=useRef(false); const localRequestKey=useRef<string|null>(null); const requestKey=reviewRequestKey ?? localRequestKey;
     const available=initialSection?features.filter(f=>f.code==='resume_rewrite'):features.filter(f=>f.code==='resume_analyze');
     const selected=available.find(f=>f.code===feature);
     const inputLimit = Math.min(selected?.max_input_chars ?? 5000, 5000);
+    const [rewriteStyle,setRewriteStyle]=useState('default');
+    const [tailor,setTailor]=useState(initialTailor);
+    const [jobDescription,setJobDescription]=useState('');
+    const job=tailor?jobDescription.trim():'';
+    const styleLength=rewriteStyle==='default'?0:rewriteStyle.length;
+    const cvContext=Array.from(baseContext).slice(0,Math.max(0,inputLimit-Array.from((currentDraft??'').trim()).length-Array.from(job).length-styleLength)).join('');
+    const consentContext=JSON.stringify([cvContext,rewriteStyle,job]);
     const metered = feature === 'resume_rewrite' && selected?.credit_rate !== undefined && selected.credit_hold_overhead !== undefined;
     // The server recomputes the hold from the authorized context. This is only the consent ceiling.
-    const contextBytes = !metered ? 0 : resume === 'draft' ? new TextEncoder().encode(JSON.stringify([(currentDraft ?? '').trim(), cvContext.trim()]).replace(/\//g, '\\/').replace(/\u2028|\u2029/g, '\\u2028')).length : 30000;
+    const contextBytes = !metered ? 0 : resume === 'draft' ? new TextEncoder().encode(JSON.stringify([(currentDraft ?? '').trim(), cvContext.trim(), rewriteStyle, job]).replace(/\//g, '\\/').replace(/\u2028|\u2029/g, '\\u2028')).length : 30000;
     const acceptedMax = metered ? Math.min(100000, Math.ceil(((selected?.credit_hold_overhead ?? 0) + 512 + contextBytes) * (selected?.credit_rate ?? 0) / 1000)) : (selected?.credits ?? 0);
     const [consentedContext, setConsentedContext] = useState<string | null>(null);
     const [submittedContext, setSubmittedContext] = useState<string | null>(null);
-    const approved = draftOnly ? consentedContext === cvContext : consent;
+    const approved = draftOnly ? consentedContext === consentContext : consent;
     const retryContext = useRef<string | null>(null);
-    const retryContextChanged = draftOnly && requestKey.current !== null && retryContext.current !== cvContext;
-    const inputTooLong = draftOnly && Array.from((currentDraft ?? '').trim()).length + Array.from(cvContext.trim()).length > inputLimit;
+    const retryContextChanged = draftOnly && requestKey.current !== null && retryContext.current !== consentContext;
+    const inputTooLong = draftOnly && Array.from((currentDraft ?? '').trim()).length + Array.from(cvContext.trim()).length + Array.from(job).length + styleLength > inputLimit;
     const pending=Boolean(receipt && resumeReviewPending(receipt.status));
     const [pollCycle, setPollCycle] = useState(0);
     const [pollPaused, setPollPaused] = useState(false);
@@ -70,25 +84,33 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
         return () => {controller.abort(); clearTimeout(timer);};
     }, [receipt?.request_id, shouldPoll, pollCycle, pollPaused]);
     const check = () => { if (!receipt || busy) return; setError(''); setPollPaused(false); setPollCycle(value=>value+1); };
-    const submit=async()=>{if(submitting.current||!selected||!resume||!approved||shouldPoll||inputTooLong||retryContextChanged)return;submitting.current=true;setBusy(true);setError('');setReceipt(null);setPollPaused(false);setEditedSuggestion(null);if(draftOnly)setSubmittedContext(cvContext);try{if (requestKey.current === null) { requestKey.current = newRequestKey(); retryContext.current = cvContext; }const r=await fetch(applicationUrl('/ai/requests'),{method:'POST',signal:AbortSignal.timeout(75000),headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:JSON.stringify({client_request_key:requestKey.current,feature,subject:{...(resume==='draft'?{draft:true}:{resume_id:Number(resume)}),...(feature==='resume_rewrite'?{section}: {}),...(draftOnly && feature==='resume_rewrite' && cvContext.trim()?{resume_context:cvContext.trim()}: {})},...(resume==='draft'?{message:draftOnly ? (currentDraft ?? '').trim() : Array.from(currentDraft??'').slice(0,Math.min(selected.max_input_chars??18000,feature==='resume_rewrite'?5000:18000)).join('')}:{}),consent:approved,accepted_max_credits:acceptedMax,...(metered?{accepted_credit_rate:selected.credit_rate}:{})})});if(!r.headers.get('content-type')?.includes('application/json')){if([401,419].includes(r.status))throw new Error('Your session has expired. Sign in again to continue.');throw new Error('The review service did not return a usable response. Try again to check the same request.');}const data=await r.json();if(!r.ok){if(r.status<500)requestKey.current=null;throw new Error(data.code ? resumeReviewMessage(data.code, data.message) : (data.message??'Unable to start the review.'));}requestKey.current=null;setReceipt(data);}catch(e){setError(e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'AbortError' && !(e instanceof TypeError) ? e.message : 'The connection was interrupted. Try again to check the same request.');}finally{submitting.current=false;setBusy(false);}};
+    const submit=async()=>{if(submitting.current||!selected||!resume||!approved||shouldPoll||inputTooLong||retryContextChanged||(draftOnly&&tailor&&!job))return;submitting.current=true;setBusy(true);setError('');setReceipt(null);setPollPaused(false);setEditedSuggestion(null);setEditingSuggestion(false);if(draftOnly)setSubmittedContext(consentContext);try{if (requestKey.current === null) { requestKey.current = newRequestKey(); retryContext.current = consentContext; }const r=await fetch(applicationUrl('/ai/requests'),{method:'POST',signal:AbortSignal.timeout(75000),headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:JSON.stringify({client_request_key:requestKey.current,feature,subject:{...(resume==='draft'?{draft:true}:{resume_id:Number(resume)}),...(feature==='resume_rewrite'?{section}: {}),...(draftOnly && feature==='resume_rewrite'?{...(cvContext.trim()?{resume_context:cvContext.trim()}:{}),...(rewriteStyle!=='default'?{rewrite_style:rewriteStyle}:{}),...(job?{job_description:job}:{})}: {})},...(resume==='draft'?{message:draftOnly ? (currentDraft ?? '').trim() : Array.from(currentDraft??'').slice(0,Math.min(selected.max_input_chars??18000,feature==='resume_rewrite'?5000:18000)).join('')}:{}),consent:approved,accepted_max_credits:acceptedMax,...(metered?{accepted_credit_rate:selected.credit_rate}:{})})});if(!r.headers.get('content-type')?.includes('application/json')){if([401,419].includes(r.status))throw new Error('Your session has expired. Sign in again to continue.');throw new Error('The review service did not return a usable response. Try again to check the same request.');}const data=await r.json();if(!r.ok){if(r.status<500)requestKey.current=null;throw new Error(data.code ? resumeReviewMessage(data.code, data.message) : (data.message??'Unable to start the review.'));}requestKey.current=null;setReceipt(data);}catch(e){setError(e instanceof Error && e.name !== 'TimeoutError' && e.name !== 'AbortError' && !(e instanceof TypeError) ? e.message : 'The connection was interrupted. Try again to check the same request.');}finally{submitting.current=false;setBusy(false);}};
+    const previewText=draftOnly&&receipt?.status==='completed'&&typeof receipt.result?.suggested_text==='string'&&submittedContext===consentContext ? (editedSuggestion??receipt.result.suggested_text) : null;
+    useEffect(()=>{onPreviewSuggestion?.(previewText);return()=>onPreviewSuggestion?.(null);},[previewText,onPreviewSuggestion]);
     if (draftOnly) {
         const result = receipt?.status === 'completed' && typeof receipt.result?.suggested_text === 'string' ? receipt.result.suggested_text : null;
         const suggested = editedSuggestion ?? result ?? '';
         const reason = typeof receipt?.result?.reason === 'string' ? receipt.result.reason : '';
         const ideas = reason.split(/\r?\n/).map(line => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
         const unchanged = result !== null && suggested.trim().replace(/[ \t]+/g, ' ').toLowerCase() === (currentDraft ?? '').trim().replace(/[ \t]+/g, ' ').toLowerCase();
-        const contextChanged = result !== null && submittedContext !== cvContext;
+        const contextChanged = result !== null && submittedContext !== consentContext;
         const waitingForResult = (receipt?.status === 'completed' && result === null) || needsResult;
-        const creditLabel = !selected ? '' : metered ? ` · up to ${acceptedMax} ${acceptedMax === 1 ? 'credit' : 'credits'}` : ` · ${selected.credits} ${selected.credits === 1 ? 'credit' : 'credits'} max`;
-        const canGenerate = Boolean(selected && approved && !busy && !shouldPoll && !waitingForResult && !inputTooLong && !retryContextChanged && (currentDraft ?? '').trim().length >= 2);
+        const canGenerate = Boolean(selected && approved && !busy && !shouldPoll && !waitingForResult && !inputTooLong && !retryContextChanged && (!tailor||job.length>0) && (currentDraft ?? '').trim().length >= 2);
+        const toneOptions = <div className="pm-resume-ai-options"><span className="pm-resume-inline-label">Writing style</span><div role="group" aria-label="Tone or style" className="pm-resume-builder-actions">{[['default','Default'],['metric','Metric-focused'],['action','Action-oriented'],['concise','Concise']].map(([value,label])=><button key={value} type="button" className="pm-resume-tone-option" aria-pressed={rewriteStyle===value} disabled={waiting||retryContextChanged} onClick={()=>setRewriteStyle(value)}>{label}</button>)}</div></div>;
         return <section className="pm-resume-inline-suggestion" aria-labelledby={`${comparisonId}-title`}>
-            <div className="pm-resume-builder-row"><h4 id={`${comparisonId}-title`}>Review suggested wording</h4><span className="pm-resume-inline-label">AI suggestion</span></div>
-            <div className="pm-resume-field-grid">
-                <FormField label="Your wording" htmlFor={`${comparisonId}-original`}><textarea className="pm-textarea" id={`${comparisonId}-original`} rows={5} readOnly value={currentDraft ?? ''}/></FormField>
-                <FormField label="Suggested wording" htmlFor={`${comparisonId}-suggested`}><textarea className="pm-textarea" id={`${comparisonId}-suggested`} rows={5} value={suggested} maxLength={maxSuggestionLength} readOnly={result === null || busy || Boolean(pending)} onChange={e=>setEditedSuggestion(e.target.value)} placeholder={busy || pending ? 'Generating suggestion…' : 'Your AI suggestion will appear here.'}/></FormField>
-            </div>
+            <div className="pm-resume-builder-row pm-resume-ai-heading"><h4 id={`${comparisonId}-title`}><Sparkles aria-hidden="true"/> AI Resume Assistant — {bulletComparison?'Optimizing Bullets':'Optimizing Wording'}</h4><button type="button" className="pm-resume-suggest" aria-label="Close AI suggestion" disabled={busy} onClick={onKeepOriginal}><X aria-hidden="true"/></button></div>
+            <div className="pm-resume-ai-original"><strong>Original Draft</strong><ResumeComparisonText text={currentDraft??''} bullets={bulletComparison}/></div>
+            {(result!==null||waiting)&&<div className="pm-resume-ai-enhanced">
+                <div className="pm-resume-builder-row"><h4><Sparkles aria-hidden="true"/> AI-Enhanced Suggestions</h4>{result!==null&&<button type="button" className="pm-resume-suggest" disabled={waiting} aria-pressed={editingSuggestion} onClick={()=>setEditingSuggestion(v=>!v)}><Pencil aria-hidden="true"/> {editingSuggestion?'Done editing':'Edit wording'}</button>}</div>
+                <div className="pm-resume-ai-result-box" aria-live={editingSuggestion?'off':'polite'}>
+                    {result===null?<p className="pm-resume-builder-meta">Preparing your suggestion…</p>:editingSuggestion?<div className="pm-resume-grow-text"><span aria-hidden="true">{suggested+'\n'}</span><textarea aria-label="Edit AI-enhanced suggestion" className="pm-textarea" value={suggested} maxLength={maxSuggestionLength} readOnly={waiting} onChange={e=>setEditedSuggestion(e.target.value)}/></div>:<ResumeComparisonText text={suggested} bullets={bulletComparison} enhanced/>}
+                </div>
+            </div>}
+            {(!bulletComparison||initialSection!=='Responsibilities'||initialTailor)&&<div className="pm-resume-tailor-options">{!initialTailor&&<button type="button" className="pm-resume-suggest" aria-expanded={tailor} disabled={waiting||retryContextChanged} onClick={()=>setTailor(v=>!v)}> {tailor?'Hide job description':'Tailor to job description'}</button>}{tailor&&<FormField label="Target job description" htmlFor={`${comparisonId}-job`}><div className="pm-resume-grow-text"><span aria-hidden="true">{jobDescription+'\n'}</span><textarea id={`${comparisonId}-job`} className="pm-textarea" maxLength={1500} rows={3} value={jobDescription} disabled={waiting||retryContextChanged} onChange={e=>setJobDescription(e.target.value)} placeholder="Paste the relevant job requirements"/></div></FormField>}</div>}
+            {result===null&&toneOptions}
             {!selected ? <p className="pm-resume-builder-meta">AI writing suggestions are not available for your current membership or configuration.</p> : <>
-                {(!approved || result === null) && <label className="pm-account-check pm-resume-consent"><input type="checkbox" checked={approved} disabled={busy || Boolean(pending)} onChange={e=>setConsentedContext(e.target.checked ? cvContext : null)}/><span>I agree to send the selected field and relevant information from my CV draft to the AI provider.</span></label>}
+                <div className="pm-resume-ai-permission"><p className="pm-resume-builder-meta">Up to {acceptedMax} AI {acceptedMax===1?'credit':'credits'} per generation.</p>
+                {(!approved || result === null) && <label className="pm-account-check pm-resume-consent"><input type="checkbox" checked={approved} disabled={busy || Boolean(pending)} onChange={e=>setConsentedContext(e.target.checked ? consentContext : null)}/><span>Allow sharing this field, relevant CV details and any job description with the AI provider.</span></label>}</div>
             </>}
             {retryContextChanged && <p role="alert" className="pm-error">Restore the previous CV context before retrying the pending request.</p>}
             {inputTooLong && <p role="alert" className="pm-error">The selected field exceeds the AI input limit. Shorten it before requesting a suggestion.</p>}
@@ -101,12 +123,14 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
             {receipt && ['failed','cancelled'].includes(receipt.status) && <p role="alert" className="pm-error">{resumeReviewMessage(receipt.code, receipt.message)}</p>}
             {error && <p role="alert" className="pm-error">{error}</p>}
             {pending && <p className="pm-resume-builder-meta">Keeping your original wording does not cancel a request already submitted.</p>}
-            <div className="pm-resume-builder-actions">
-                {result !== null ? <button type="button" className="pm-button" disabled={busy || contextChanged || unchanged || !suggested.trim() || suggested.length > maxSuggestionLength} onClick={()=>onSuggestion?.(suggested)}>Apply suggestion</button> : <button type="button" className="pm-button" disabled={!canGenerate} onClick={submit}>{busy?'Working…':pending?'Generating…':`Generate suggestion${creditLabel}`}</button>}
-                <button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={onKeepOriginal}>Keep original</button>
-                {result !== null && <button type="button" className="pm-resume-suggest" disabled={!canGenerate} onClick={submit}>Regenerate{creditLabel}</button>}
+            <div className="pm-resume-builder-actions pm-resume-ai-actions">
+                {result !== null ? <button type="button" className="pm-button" disabled={busy || contextChanged || unchanged || !suggested.trim() || suggested.length > maxSuggestionLength} onClick={()=>onSuggestion?.(suggested)}>{editingSuggestion?'Accept Changes':'Apply & Insert'} <Sparkles aria-hidden="true"/></button> : <button type="button" className="pm-button" disabled={!canGenerate} onClick={submit}>{busy?'Working…':pending?'Generating…':'Generate suggestion'}</button>}
+                {result !== null && <button type="button" className="pm-button pm-button-outline" disabled={!canGenerate} onClick={submit}>Try Another Version <RefreshCw aria-hidden="true"/></button>}
+                <button type="button" className="pm-resume-suggest" disabled={busy} onClick={onKeepOriginal}>Cancel</button>
                 {(pending || waitingForResult) && <button type="button" className="pm-resume-suggest" disabled={busy} onClick={check}>Check status</button>}
             </div>
+            {result!==null&&toneOptions}
+            {previewText!==null&&<p className="pm-resume-ai-preview-note" role="status"><CheckCircle2 aria-hidden="true"/> AI suggestions generated. Previewing changes in your live résumé.</p>}
         </section>;
     }
     const completed = receipt?.status === 'completed' && Boolean(receipt.result);

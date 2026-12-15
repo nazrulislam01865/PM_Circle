@@ -17,10 +17,11 @@ type BrowseCourseCardProps = {
     included: boolean;
     locked: boolean;
     bookmark: BookmarkControl;
+    detailsLabel?: string;
 };
 
-/** Browse-only presentation; compact homepage and saved-course tiles remain unchanged. */
-export function BrowseCourseCard({ course, href, included, locked, bookmark }: BrowseCourseCardProps) {
+/** Shared public homepage and Browse Courses presentation. Saved-course tiles remain separate. */
+export function BrowseCourseCard({ course, href, included, locked, bookmark, detailsLabel = 'View Details' }: BrowseCourseCardProps) {
     const Link = usePrimaryNavigationLink();
     const detailsHref = applicationUrl(href);
     const free = course.accessTier === 'free';
@@ -67,7 +68,7 @@ export function BrowseCourseCard({ course, href, included, locked, bookmark }: B
             </div>
             <div className="pm-browse-course-footer">
                 <span className={`pm-browse-course-access${free && !locked ? ' is-free' : ''}`}>{accessLabel}</span>
-                <Link href={detailsHref} className="pm-guide-button pm-browse-course-details">View Details<ArrowRight aria-hidden="true"/></Link>
+                <Link href={detailsHref} className="pm-guide-button pm-browse-course-details">{detailsLabel}<ArrowRight aria-hidden="true"/></Link>
                 {bookmark && 'onToggle' in bookmark && bookmark.error && <p className="pm-browse-course-error" role="alert">{bookmark.error}</p>}
             </div>
         </div>

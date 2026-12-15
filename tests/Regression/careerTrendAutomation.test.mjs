@@ -33,7 +33,7 @@ test('scheduler is opt-in, uses verified dated sources and idempotent slots', ()
 });
 test('daily keywords rotate while career trend keywords remain persistent', () => {
     const settings=read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php');
-    assert.match(settings,/'keywords' => \['sometimes', 'nullable', 'string', 'max:1000'\]/);
+    assert.match(settings,/'keywords' => \['sometimes', 'nullable', 'string', 'max:10000'\]/);
     assert.match(settings,/'template_body'/);
     const brief=read('app/Domain/DailyChallenge/Services/DailyChallengeGenerationBrief.php');
     assert.match(brief,/if \(\$workspaceActive\)/);

@@ -1,0 +1,9 @@
+{
+  "id": "custom-delivery-manager-v1",
+  "name": "Delivery Manager",
+  "category": "Professional",
+  "description": "Experience-first resume for delivery professionals",
+  "style": "modern",
+  "sections": ["experience", "projects", "skills", "education", "certifications"],
+  "hiddenFields": {"experience": ["soft"], "projects": ["team"]}
+}

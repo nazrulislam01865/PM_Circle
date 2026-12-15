@@ -90,7 +90,11 @@
 .pm-v2-card-content p { margin: 0; flex: 1; color: var(--muted); font-size: var(--pm-v2-font-body); line-height: var(--pm-guide-line-body); }
 .pm-v2-card-content .pm-v2-button { margin-top: var(--s3); }
 .pm-v2-course-section { padding-top: 3.375rem; padding-bottom: 4rem !important; }
-.pm-v2-course-section .pm-v2-course-track { grid-auto-columns: calc((100% - 4 * var(--pm-guide-card-gap)) / 5); gap: var(--pm-guide-card-gap); background: transparent; }
+.pm-v2-course-section .pm-v2-course-track { grid-auto-columns: calc((100% - 3 * var(--pm-guide-card-gap)) / 4); gap: var(--pm-guide-card-gap); background: transparent; }
+.pm-v2-course-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); margin: var(--s5) 0 var(--s3); }
+.pm-v2-course-toolbar .pm-v2-filter-row { margin: 0; }
+.pm-v2-course-toolbar .pm-v2-arrows { margin: 0 0 0 auto; }
+.pm-v2-course-toolbar .pm-v2-arrows > button:disabled { opacity: .4; cursor: default; background: var(--surface); }
 .pm-v2-filter-row { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s5) 0; }
 .pm-v2-filter-row button { min-height: var(--pm-v2-button-height); padding: var(--s2) var(--s5); border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); font-size: var(--pm-v2-font-body); cursor: pointer; }
 .pm-v2-filter-row button.is-active { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }

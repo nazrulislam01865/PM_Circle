@@ -48,7 +48,7 @@ final class ResumeProfileSync
 
         $specs = [
             'education' => ['educations', 'educations', ['title' => 'institution', 'subtitle' => 'degree', 'description' => 'honours'], ['institution', 'degree'], ['institution' => 180, 'degree' => 180], ['institution' => 'institution', 'degree' => 'degree', 'end_month' => 'year']],
-            'experience' => ['experiences', 'experiences', ['title' => 'organization', 'subtitle' => 'job_title', 'description' => 'responsibilities'], ['organization', 'job_title'], ['organization' => 150, 'job_title' => 150], ['organization' => 'organization', 'job_title' => 'job_title', 'responsibilities' => 'responsibilities', 'start_month' => 'start_date', 'end_month' => 'end_date', 'is_current' => 'is_current']],
+            'experience' => ['experiences', 'experiences', ['title' => 'organization', 'subtitle' => 'job_title', 'description' => 'responsibilities'], ['organization', 'job_title'], ['organization' => 150, 'job_title' => 150], ['organization' => 'organization', 'job_title' => 'job_title', 'employment_type' => 'employment_type', 'responsibilities' => 'responsibilities', 'start_month' => 'start_date', 'end_month' => 'end_date', 'is_current' => 'is_current']],
             'projects' => ['projects', 'profileProjects', ['subtitle' => 'organization', 'description' => 'scope'], ['title'], ['title' => 180], ['title' => 'title', 'scope' => 'summary']],
             'certifications' => ['certifications', 'certifications', ['title' => 'name', 'subtitle' => 'issuing_organization', 'description' => 'details'], ['name'], ['name' => 100], ['name' => 'name', 'expiry_month' => 'valid_until']],
         ];

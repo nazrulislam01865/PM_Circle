@@ -25,7 +25,7 @@ test('only independently checked and current content is automatically published'
     assert.match(worker,/GenerationTemplate::inspect/);
     assert.match(worker,/\$result\['template_verified'\] \?\? false/);
     assert.match(worker,/\$settings->auto_publish && ! \$templateReview/);
-    assert.match(editorial,/\$pinned != \$current/);
+    assert.match(editorial,/! GenerationTemplate::matchesSnapshot\(\$pinned, WorkspaceRules::get\(\$settings\)\)/);
 });
 test('batch is bounded, idempotent, isolated and uses the saved topic pool once',()=>{
     assert.match(controller,/'count'=>'sometimes\|integer\|between:1,5'/);

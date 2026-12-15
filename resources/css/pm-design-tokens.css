@@ -193,6 +193,7 @@
     --pm-guide-s12: 3rem;
     --pm-guide-radius-sm: var(--radius-control);
     --pm-guide-radius-card: .875rem;
+    --pm-guide-radius-dialog: 1.125rem;
     --pm-guide-card-padding: var(--pm-guide-s4);
     --pm-guide-card-gap: var(--pm-guide-s4);
     /* Approved Browse course card prototype; no changes to other card or button roles. */

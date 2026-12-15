@@ -13,7 +13,8 @@ test('CSS projection preserves cascade, unknown classes, negative selectors and 
 test('guest inventory retains shared tiles, dialog classes and initial loading but not the member layout',()=>{
     const inventory=guestInventory();
     const files=inventory.files.join('\n');
-    for(const name of ['CatalogCourseTile.tsx','PostReactionDialog.tsx','initial-loading.blade.php']) assert.ok(files.includes(name),name);
+    for(const name of ['BrowseCourseCard.tsx','PostReactionDialog.tsx','initial-loading.blade.php']) assert.ok(files.includes(name),name);
+    for (const name of ['pm-browse-course-card', 'pm-browse-course-cover', 'pm-browse-course-metrics', 'pm-browse-course-footer', 'pm-browse-course-details']) assert.ok(inventory.used.has(name), name);
     assert.doesNotMatch(files,/MemberDashboardLayout\.tsx/);
 });
 test('guest entry retains original routes and interaction-only imports',()=>{

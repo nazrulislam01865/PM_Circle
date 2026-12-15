@@ -8,10 +8,10 @@ const server = read('app/Http/Controllers/Account/ResumeAssistantController.php'
 const exporter = read('app/Domain/Identity/Services/ResumeExport.php');
 const css = read('resources/css/pm-resume-assistant.css');
 test('full preview and exports use live draft state, not saved-profile links',()=>{
-    assert.match(page,/exportResumeDraft\(data,cv,format\)/);
-    assert.match(page,/<ResumeDraftPreview data=\{data\} document=\{cv\}/);
+    assert.match(page,/exportResumeDraft\(data,cv,format,template.id\)/);
+    assert.match(page,/<ResumeDraftPreview data=\{data\} document=\{visibleResumeDocument\(cv,template\)\}/);
     assert.doesNotMatch(page,/\/settings\/profile\/resume\/export\?format=/);
-    assert.match(client,/JSON.stringify\(\{ name, email, role, location, summary, document: cv, format \}\)/);
+    assert.match(client,/JSON.stringify\(\{ name, email, role, location, summary, document: cv, format, template_id: templateId \}\)/);
     assert.match(client,/response.status === 429/);
     assert.match(client,/X-CSRF-TOKEN/);
     assert.match(server,/\$data\['document'\], \$data\['format'\]/);
@@ -33,7 +33,7 @@ test('editor footer owns actions and aligns them to the right',()=>{
     const editor=page.split('<div className="pm-resume-builder-card pm-resume-editor">')[1].split('<aside')[0];
     const aside=page.split('<aside className="pm-resume-builder-aside"')[1].split('</aside>')[0];
     assert.match(editor,/pm-resume-editor-footer/);
-    assert.match(editor,/>Save draft</);assert.match(editor,/Submit profile/);
+    assert.match(editor,/>Save Draft</);assert.match(editor,/Submit profile/);
     assert.doesNotMatch(aside,/Save draft|Submit profile/);
     assert.match(css,/\.pm-resume-editor-footer \.pm-resume-builder-actions \{[^}]*justify-content: flex-end/);
     assert.doesNotMatch(aside,/ResumeQuality/);assert.match(aside,/ResumeDraftPreview/);

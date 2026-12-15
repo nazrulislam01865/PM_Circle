@@ -30,7 +30,7 @@ test('inline connection selection uses actual workspace provider, model and cred
     assert.doesNotMatch(page, /id="secret" readOnly/);
 });
 test('generation carries template and timeout into the provider request', () => {
-    assert.match(brief, /'workspace_template'\s*=>\s*array_intersect_key/);
+    assert.equal([...brief.matchAll(/'workspace_template'\s*=>\s*GenerationTemplate::snapshot\(\$rules\)/g)].length, 2);
     assert.match(brief, /'timeout_seconds'\s*=>/);
     assert.match(gateway, /authoritative editorial guidance/);
     assert.match(worker, /WorkspaceRules::generatedTags/);

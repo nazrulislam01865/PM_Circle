@@ -282,7 +282,7 @@ final class CourseDynamicManagementTest extends TestCase
         $this->get('/')->assertInertia(fn (Assert $page) => $page->component('public/Home')
             ->has('courses', 1)->where('courseCardButton', 'Explore course')
             ->where('courses.0.slug', $course->slug)->where('courses.0.learnerCount', 1)
-            ->where('courses.0.reviewCount', 2)->where('courses.0.rating', 3)
+            ->where('courses.0.reviewCount', 2)->where('courses.0.rating', 3)->where('courses.0.lessonCount', 2)
             ->where('courses.0.saved', false)->where('courses.0.enrolled', false)
             ->missing('courses.0.lessons')->missing('courses.0.user_id'));
     }

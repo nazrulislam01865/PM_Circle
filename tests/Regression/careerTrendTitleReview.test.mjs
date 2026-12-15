@@ -8,7 +8,7 @@ test('title guidelines are configurable, previewed and fixed-language UI has no 
  assert.match(page,/sectionGuidance\.map\(\(\[key, label\]\)/);
  assert.match(page,/form\.data\.template_title/);
  assert.doesNotMatch(page,/choice\('language'/);
- assert.match(read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php'),/'template_title' => \['sometimes', 'required', 'string', 'max:1000'\]/);
+ assert.match(read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php'),/'template_title' => \['sometimes', 'required', 'string', 'max:10000'\]/);
 });
 test('unique generation excludes the fixed pattern and manual correction reuses latest guidance',()=>{
  const settings=read('app/Domain/Careers/Services/CareerTrendSettings.php');

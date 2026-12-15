@@ -34,9 +34,9 @@ test('existing saved private CV is not written by profile editing and new sectio
     assert.match(read('app/Domain/Identity/Services/ProfileFieldPrivacy.php'), /'research_work' => 'private', 'interests' => 'private'/);
     assert.match(projection, /\$includeSections && \$can\(\$privacy\)/);
 });
-test('both workspaces reuse one token-based jump panel with actual scroll offsets', () => {
+test('profile retains its jump panel while builder uses its five-group stepper', () => {
     assert.match(edit, /<ProfileSectionJump sections={navigation} targetPrefix="editor-"/);
-    assert.match(assistant, /<ProfileSectionJump sections={jumpSections} targetPrefix="resume-"/);
+    assert.match(assistant, /<ResumeBuilderStepper active=\{activeGroup\}/);
     assert.match(jump, /scrollIntoView/);
     assert.match(jump, /prefers-reduced-motion/);
     assert.match(jump, /scrollMarginTop/);

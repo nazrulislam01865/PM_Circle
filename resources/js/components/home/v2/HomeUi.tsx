@@ -22,14 +22,14 @@ export function HomeAction({ children, href, primary = false, className = '' }: 
     return <Link href={applicationUrl(href)} className={`pm-v2-button ${primary ? 'pm-v2-button-primary' : ''} ${className}`.trim()}>{children}</Link>;
 }
 
-export function HomeCarouselControls({ label, previous, next }: {
-    label: string; previous: () => void; next: () => void;
+export function HomeCarouselControls({ label, previous, next, previousDisabled = false, nextDisabled = false }: {
+    label: string; previous: () => void; next: () => void; previousDisabled?: boolean; nextDisabled?: boolean;
 }) {
-    return <div className="pm-v2-arrows"><button type="button" onClick={previous} aria-label={`Previous ${label}`}><ChevronLeft aria-hidden="true"/></button>
-        <button type="button" onClick={next} aria-label={`Next ${label}`}><ChevronRight aria-hidden="true"/></button></div>;
+    return <div className="pm-v2-arrows"><button type="button" onClick={previous} disabled={previousDisabled} aria-label={`Previous ${label}`}><ChevronLeft aria-hidden="true"/></button>
+        <button type="button" onClick={next} disabled={nextDisabled} aria-label={`Next ${label}`}><ChevronRight aria-hidden="true"/></button></div>;
 }
 
-export function moveCard(scroller: RefObject<HTMLDivElement | null>, direction: number): void {
+export function moveCard(scroller: RefObject<HTMLDivElement | null>, direction: number, wrap = true): void {
     const node = scroller.current;
     if (!node) return;
     const card = node.firstElementChild;
@@ -37,7 +37,7 @@ export function moveCard(scroller: RefObject<HTMLDivElement | null>, direction: 
     const gap = Number.parseFloat(getComputedStyle(node).columnGap) || 0;
     const step = card.getBoundingClientRect().width + gap;
     const max = node.scrollWidth - node.clientWidth;
-    const target = direction > 0 && node.scrollLeft >= max - 4 ? 0 :
-        direction < 0 && node.scrollLeft <= 4 ? max : node.scrollLeft + direction * step;
+    const target = wrap && direction > 0 && node.scrollLeft >= max - 4 ? 0 :
+        wrap && direction < 0 && node.scrollLeft <= 4 ? max : Math.max(0, Math.min(max, node.scrollLeft + direction * step));
     node.scrollTo({ left: target, behavior: 'smooth' });
 }

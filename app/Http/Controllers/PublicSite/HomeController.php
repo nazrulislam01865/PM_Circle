@@ -55,7 +55,7 @@ class HomeController extends Controller
         }
 
         return Inertia::render('public/Home', [
-            'courses' => fn () => $visible('courses') ? PublicHomepageCache::preview('courses', [$courseLimit], fn () => app(DemoCourseCatalog::class)->all(null, $courseLimit)) : [],
+            'courses' => fn () => $visible('courses') ? PublicHomepageCache::preview('courses', [$courseLimit, 'lesson-count-v1'], fn () => app(DemoCourseCatalog::class)->all(null, $courseLimit)) : [],
             'courseCardButton' => fn () => $visible('courses') ? app(CatalogSettings::class)->get()['detail_button'] : null,
             'events' => fn () => $visible('events') ? $this->events($eventLimit) : [],
             'content' => $presentation,

@@ -34,7 +34,7 @@ test('homepage reads only bounded published catalog and upcoming event data', ()
     const controller = read('app/Http/Controllers/PublicSite/HomeController.php');
     const catalog = read('app/Domain/Learning/Queries/DemoCourseCatalog.php');
     assert.match(controller, /\$courseLimit = \(int\) \$presentation\['courses'\]\['limit'\]/);
-    assert.match(controller, /PublicHomepageCache::preview\('courses', \[\$courseLimit\], fn \(\) => app\(DemoCourseCatalog::class\)->all\(null, \$courseLimit\)\)/);
+    assert.match(controller, /PublicHomepageCache::preview\('courses', \[\$courseLimit, 'lesson-count-v1'\], fn \(\) => app\(DemoCourseCatalog::class\)->all\(null, \$courseLimit\)\)/);
     assert.match(catalog, /LearningCourse::query\(\)->where\('is_published', true\)/);
     assert.match(catalog, /->when\(\$limit !== null, fn \(\$query\) => \$query->limit\(\$limit\)\)->get\(\)/);
     assert.match(catalog, /->catalogData\(\)/);
@@ -60,7 +60,7 @@ test('source files, local fallback media and centrally selected prototype typefa
     const layout = read('resources/css/pm-home-v2-layout.css');
     assert.match(layout, /pm-v2-section-heading-font/);
     assert.match(layout, /pm-v2-exam-card\s+\.pm-v2-card-image/);
-    assert.match(read('resources/js/components/home/v2/HomeLearning.tsx'), /<CatalogCourseTile/);
+    assert.match(read('resources/js/components/home/v2/HomeLearning.tsx'), /<BrowseCourseCard/);
     assert.match(read('resources/css/app.css'), /@import '\.\/pm-home-v2-layout\.css';/);
 });
 
@@ -73,7 +73,7 @@ test('public-home proportions use reference public rail and preserve internal ca
     assert.match(tokens, /\.pm-app\.pm-page-shell\.pm-guest-public-shell,\s*\.pm-app\.pm-auth-shell\s*\{[^}]*--pm-v2-container-width: var\(--pm-public-reference-rail\)/s);
     assert.doesNotMatch(responsive, /--pm-v2-container-width\s*:/);
     assert.match(layout, /pm-v2-exam-card \.pm-v2-card-content \{ min-height: 205px/);
-    assert.match(layout, /pm-v2-course-section \.pm-v2-course-track \{ grid-auto-columns: calc\(\(100% - 4 \* var\(--pm-guide-card-gap\)\) \/ 5\)/);
+    assert.match(layout, /pm-v2-course-section \.pm-v2-course-track \{ grid-auto-columns: calc\(\(100% - 3 \* var\(--pm-guide-card-gap\)\) \/ 4\)/);
     assert.match(read('resources/css/pm-unified-engagement.css'), /\.pm-v2-post-actions[^\n]*\.pm-engagement-actions\.pm-post-engagement-row \.pm-home-action/);
     assert.match(sections, /pm-v2-scenario-card, \.pm-v2-post-card[^}]*overflow: visible/);
     assert.match(tokens, /--pm-v2-font-section-heading: var\(--pm-guide-text-h2\)/);

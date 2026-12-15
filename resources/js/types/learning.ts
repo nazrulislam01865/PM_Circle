@@ -25,7 +25,7 @@ export type DemoCourseData = {
     rating?: number | null; reviewCount?: number; learnerCount?: number; recommendCount?: number;
     topicTags?: string[];
     objectives?: string[]; // Public course objectives for Browse learning-goal filters.
-    lessonCount?: number; // Browse projection; restricted lesson content is never sent.
+    lessonCount?: number; // Public card projection; restricted lesson content is never sent.
     enrolled: boolean;
     saved: boolean;
 };

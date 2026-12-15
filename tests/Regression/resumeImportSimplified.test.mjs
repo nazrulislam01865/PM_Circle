@@ -6,10 +6,10 @@ const page = read('resources/js/pages/account/ResumeAssistant.tsx');
 const preview = read('resources/js/components/profile/ResumeDraftPreview.tsx');
 const css = read('resources/css/pm-resume-assistant.css');
 const panel = page.split('aria-labelledby="resume-import-title"')[1].split('</section>')[0];
-test('quality progress stays live but redundant score explanation is removed', () => {
-    assert.match(page, /completion=\{qualityScore\} completionMax=\{checks.length\}/);
+test('group progress and local quality remain distinct', () => {
+    assert.match(page, /<progress aria-label="Completed resume groups" max=\{resumeBuilderGroups.length\} value=\{completed.length\}/);
     assert.doesNotMatch(page + preview, /ResumeQualityDetails|All ten template completeness checks are satisfied|How the score is calculated/);
-    assert.doesNotMatch(css, /\.pm-resume-quality/);
+    assert.match(page, /not an AI or ATS score/);
 });
 test('import panel prioritizes real uploads and keeps accessible secondary actions', () => {
     assert.match(panel, /PDF or DOCX · Up to 5 MB/);

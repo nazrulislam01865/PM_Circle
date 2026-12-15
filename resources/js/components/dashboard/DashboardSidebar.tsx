@@ -69,7 +69,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
         const content = <><Icon className="pm-member-nav-icon" size={20} strokeWidth={1.9} aria-hidden="true"/><SidebarLabel item={item}/></>;
         if (locked) return <MemberAccessLink key={item.id} href={item.href} label={item.label} className={className} access={access} locked sample={item.id === 'exams' || item.id === 'pmp'} results={item.id === 'interview'} onClick={close}>{content}</MemberAccessLink>;
         return <Link key={item.id} href={applicationUrl(item.href)} onClick={closeOnVisit} className={className}
-            aria-current={selected ? 'page' : undefined} aria-label={item.label} aria-description={memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={compact ? item.label : undefined}>{content}</Link>;
+            aria-current={selected ? 'page' : undefined} aria-label={item.label} aria-description={item.id === 'resume' ? 'AI-assisted' : memberSidebarHasAi(item.id) ? 'Includes AI features' : undefined} title={compact ? item.label : undefined}>{content}</Link>;
     };
     const renderEntry = (entry: MemberSidebarEntry) => {
         if (!('children' in entry)) return renderItem(entry);
@@ -82,7 +82,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
         const submenuId = `pm-member-${entry.id}-submenu`;
         return <div className="pm-member-exam-group" key={entry.id}>
             <button type="button" className={`pm-dash-nav-link pm-member-exam-toggle${(active === entry.id || (selected && !expanded)) ? ' is-active' : ''}`}
-                aria-label={entry.label} aria-description={memberSidebarHasAi(entry.id) ? 'Includes AI features' : undefined} title={compact ? entry.label : undefined}
+                aria-label={entry.label} aria-description={entry.id === 'resume' ? 'AI-assisted' : memberSidebarHasAi(entry.id) ? 'Includes AI features' : undefined} title={compact ? entry.label : undefined}
                 aria-expanded={expanded} aria-controls={submenuId}
                 onClick={() => setExpandedSubmenus(previous => ({ ...previous, [entry.id]: !expanded }))}>
                 <Icon className="pm-member-nav-icon" size={20} strokeWidth={1.9} aria-hidden="true"/>

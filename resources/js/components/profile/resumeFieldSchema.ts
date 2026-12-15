@@ -1,6 +1,6 @@
 export const resumeSections = [
     { id: 'education', title: 'Education', fields: [['title','Institution'],['location','Location'],['subtitle','Degree or qualification'],['period','Study period'],['description','Highlights'],['courses','Courses']] },
-    { id: 'experience', title: 'Work Experience', fields: [['title','Company'],['location','Location'],['subtitle','Job title'],['period','Employment period'],['description','Responsibilities and achievements'],['technical','Technical skills'],['soft','Soft skills']] },
+    { id: 'experience', title: 'Work Experience', fields: [['title','Company'],['location','Location'],['subtitle','Job title'],['employment_type','Employment type'],['period','Employment period'],['description','Responsibilities and achievements'],['technical','Technical skills'],['soft','Soft skills']] },
     { id: 'research', title: 'Research Work', fields: [['title','Research title'],['location','Location'],['subtitle','Role / research team'],['period','Research period'],['description','Research details'],['technical','Technical skills'],['soft','Soft skills']] },
     { id: 'projects', title: 'Projects', fields: [['title','Project title'],['location','Location'],['subtitle','University / organisation'],['period','Project period'],['description','Project details'],['technical','Technical skills'],['soft','Soft skills'],['team','Team members']] },
     { id: 'skills', title: 'Skills', fields: [['title','Skill category'],['description','Skills']] },
@@ -19,7 +19,7 @@ export const extraResumeSections = [
 export const privateResumeSections = [...resumeSections, ...extraResumeSections] as const;
 export type ResumeSectionId = typeof resumeSections[number]['id'];
 export type PrivateResumeSectionId = typeof privateResumeSections[number]['id'];
-export type ResumeEntry = Partial<Record<'title'|'location'|'subtitle'|'period'|'description'|'courses'|'technical'|'soft'|'team', string | null>>;
+export type ResumeEntry = Partial<Record<'title'|'location'|'subtitle'|'period'|'description'|'courses'|'technical'|'soft'|'team'|'employment_type', string | null>>;
 export type ResumeContactKey = 'headline'|'phone'|'portfolio'|'github'|'linkedin';
 export type ResumeDocument = Record<ResumeContactKey,string|null> & Record<ResumeSectionId,ResumeEntry[]> & Partial<Record<Exclude<PrivateResumeSectionId, ResumeSectionId>,ResumeEntry[]>>;
 export const contactFields = [['headline','Professional headline'],['phone','Phone'],['portfolio','Portfolio URL or label'],['github','GitHub username or URL'],['linkedin','LinkedIn username or URL']] as const;

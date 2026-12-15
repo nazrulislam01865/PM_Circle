@@ -1,7 +1,4 @@
 /* Responsive refinements for exactly the same public-home composition. */
-@media (max-width: 1279px) {
-    .pm-home-v2 .pm-v2-course-track { grid-auto-columns: calc((100% - 3 * var(--pm-guide-card-gap)) / 4); }
-}
 @media (max-width: 1050px) {
     .pm-home-v2 .pm-v2-exam-track { grid-auto-columns: calc((100% - 2 * var(--pm-v2-gap)) / 3); }
     .pm-home-v2 .pm-v2-course-track { grid-auto-columns: calc((100% - 2 * var(--pm-guide-card-gap)) / 3); }

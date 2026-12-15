@@ -55,6 +55,8 @@ Route::post('/admin/logout', [AuthenticatedSessionController::class, 'destroy'])
 // Administration is isolated from public/member areas and authorized on every request.
 Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', AdminDashboardController::class)->name('dashboard');
+    Route::get('/resume-templates', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'index'])->name('resume-templates.index');
+    Route::post('/resume-templates', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'store'])->middleware('throttle:10,1')->name('resume-templates.store');
     Route::get('/staff-access', [\App\Http\Controllers\Admin\StaffAccessController::class, 'index'])->name('staff-access.index');
     Route::get('/master-data/roles', [\App\Http\Controllers\Admin\StaffAccessController::class, 'roles'])->name('staff-access.roles.index');
     Route::post('/master-data/roles', [\App\Http\Controllers\Admin\StaffAccessController::class, 'storeRole'])->middleware('throttle:20,1')->name('staff-access.roles.store');

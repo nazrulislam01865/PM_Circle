@@ -37,7 +37,7 @@ final class ResumeAssistantController extends Controller
         if ($encrypted = $request->session()->get('resume_assistant.'.$request->user()->id)) {
             try { $draft = json_decode(Crypt::decryptString($encrypted), true, flags: JSON_THROW_ON_ERROR); } catch (\Throwable) { $request->session()->forget('resume_assistant.'.$request->user()->id); }
         }
-        return Inertia::render('account/ResumeAssistant', ['profile' => $snapshot, 'draft' => $draft, 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
+        return Inertia::render('account/ResumeAssistant', ['profile' => $snapshot, 'draft' => $draft, 'templates' => \App\Domain\Identity\Services\ResumeBuilderTemplates::catalog(), 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
     }
     public function extract(Request $request, \App\Services\Resume\ResumeTextExtractor $reader, \App\Services\Resume\ResumeTemplateParser $parser): \Illuminate\Http\JsonResponse
     {
@@ -129,7 +129,7 @@ final class ResumeAssistantController extends Controller
     {
         $data = $request->validated();
         // Export the reviewed editor snapshot only; never save or modify a profile.
-        return $exports->render(array_intersect_key($data, array_flip(['name', 'email', 'role', 'location', 'summary'])), $data['document'], $data['format']);
+        return $exports->render(array_intersect_key($data, array_flip(['name', 'email', 'role', 'location', 'summary'])), $data['document'], $data['format'], $data['template_id'] ?? null);
     }
 
     public function save(ResumeAssistantRequest $request, ResumeAssistantProfile $profiles)

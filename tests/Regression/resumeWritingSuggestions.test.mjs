@@ -58,8 +58,8 @@ test('optional evidence is consented, bounded, encrypted, and included in the ex
 test('inline display hides CV context, separates coaching ideas and requires renewed consent if context changes', () => {
     const ui = read('resources/js/components/profile/ResumeAiReview.tsx');
     assert.doesNotMatch(ui, /Related facts \(optional\)/);
-    assert.match(ui, /consentedContext === cvContext/);
-    assert.match(ui, /draftOnly && feature==='resume_rewrite' && cvContext.trim\(\)/);
+    assert.match(ui, /consentedContext === consentContext/);
+    assert.match(ui, /draftOnly && feature==='resume_rewrite'\?\{\.\.\.\(cvContext.trim\(\)/);
     assert.match(ui, /Ways to strengthen this section/);
     assert.match(ui, /These ideas are not inserted into your résumé/);
     assert.match(ui, /contextChanged \|\| unchanged/);

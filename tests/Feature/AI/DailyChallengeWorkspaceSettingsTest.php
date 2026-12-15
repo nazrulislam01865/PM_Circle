@@ -371,6 +371,35 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->assertDatabaseCount('scenarios',0);
     }
 
+    public function test_unchanged_scheduled_template_publishes_automatically(): void
+    {
+        $this->assignCredential('scenario_generate');
+        DB::table('daily_challenge_settings')->where('id',1)->update(['enabled'=>true,'auto_publish'=>true,'generate_time'=>'06:00','publish_time'=>'08:00',
+            'workspace_rules'=>json_encode(array_replace(WorkspaceRules::defaults(), ['topics'=>'Procurement','beginner'=>100,'intermediate'=>0,'advanced'=>0,'cover_enabled'=>false]))]);
+        $slot = app(AiEditorialService::class)->queueScenarioSlot('2026-11-30');
+        $draft = DB::table('ai_editorial_drafts')->find($slot['draft_id']);
+        $output = ['title'=>'Supplier delay','summary'=>'Compare options.','situation'=>'A supplier faces a delay.',
+            'known_facts'=>['A deadline exists','Negotiation is possible'],'topics'=>['Planning','Risk'],
+            'difficulty'=>'Beginner','focus'=>'Procurement','learner_prompt'=>'Which approach would you choose?',
+            'rubric_criteria'=>\Tests\Support\AiResponsesFixture::rubric(),'template_issues'=>[]];
+        Http::fake(function ($http) use ($output) {
+            $properties = $http['text']['format']['schema']['properties'];
+            $result = isset($properties['allowed']) ? ['allowed'=>true] : $output;
+            if (isset($properties['template_compliant'])) { $result['template_compliant'] = true; $result['template_issues'] = []; }
+            return Http::response(['id'=>'synthetic-template-verified','status'=>'completed','output'=>[['content'=>[['type'=>'output_text','text'=>json_encode($result)]]]],'usage'=>['input_tokens'=>100,'output_tokens'=>100]]);
+        });
+        app(AiExecutionService::class)->execute($draft->request_id);
+        $this->assertDatabaseHas('ai_editorial_drafts', ['id'=>$draft->id,'status'=>'scheduled']);
+        $this->assertDatabaseHas('ai_requests', ['id'=>$draft->request_id,'status'=>'completed','error_code'=>null]);
+        $this->travelTo(Carbon::parse('2026-11-30 09:00:00','Asia/Dhaka'));
+        $scenarioId = app(AiEditorialService::class)->publishAutomatedScenario($draft->id);
+        $this->assertNotNull($scenarioId);
+        $this->assertDatabaseHas('ai_editorial_drafts', ['id'=>$draft->id,'status'=>'published']);
+        $this->assertDatabaseHas('scenarios', ['id'=>$scenarioId,'daily_slot'=>'2026-11-30','status'=>'published']);
+        $this->assertNull(app(AiEditorialService::class)->publishAutomatedScenario($draft->id));
+        $this->assertDatabaseCount('scenarios',1);
+    }
+
     public function test_content_rules_accept_six_thousand_characters_per_field(): void
     {
         // Distinct list entries keep the existing 80-character per-item rule intact.

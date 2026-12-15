@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Domain\Identity\Services;
+
+/** Trusted layout presets; never accept a client-supplied visibility or style definition. */
+final class ResumeBuilderTemplates
+{
+    public const DEFAULT = 'oxford-classic';
+
+    private static function builtIns(): array
+    {
+        $all = array_keys(ResumeDocument::SECTIONS);
+        return [
+            ['id' => self::DEFAULT, 'name' => 'Oxford Classic', 'category' => 'Professional', 'description' => 'Traditional, complete professional CV', 'style' => 'classic', 'sections' => $all, 'hiddenFields' => (object) []],
+            ['id' => 'modern-professional', 'name' => 'Modern Professional', 'category' => 'Professional', 'description' => 'Experience-first project management CV', 'style' => 'modern', 'sections' => ['experience', 'projects', 'skills', 'education', 'certifications', 'achievements', 'leadership', 'languages', 'additional'], 'hiddenFields' => (object) ['projects' => ['team']]],
+            ['id' => 'agile-technical', 'name' => 'Agile Technical', 'category' => 'Tech & Agile', 'description' => 'Technical skills and delivery experience', 'style' => 'modern', 'sections' => ['experience', 'skills', 'projects', 'certifications', 'education', 'achievements', 'research', 'languages', 'additional'], 'hiddenFields' => (object) ['experience' => ['soft'], 'projects' => ['soft', 'team']]],
+            ['id' => 'executive-minimal', 'name' => 'Executive Minimal', 'category' => 'Executive', 'description' => 'Leadership and business outcomes', 'style' => 'minimal', 'sections' => ['experience', 'leadership', 'achievements', 'education', 'certifications', 'skills', 'projects', 'additional'], 'hiddenFields' => (object) ['experience' => ['technical', 'soft'], 'projects' => ['technical', 'soft', 'team'], 'education' => ['courses']]],
+            ['id' => 'essential-minimal', 'name' => 'Essential Minimal', 'category' => 'Minimal', 'description' => 'Focused single-column résumé', 'style' => 'minimal', 'sections' => ['experience', 'education', 'skills', 'certifications', 'projects'], 'hiddenFields' => (object) ['experience' => ['technical', 'soft'], 'education' => ['courses'], 'projects' => ['technical', 'soft', 'team']]],
+            ['id' => 'academic-research', 'name' => 'Academic Research', 'category' => 'Academic', 'description' => 'Research, publications and education', 'style' => 'classic', 'sections' => ['education', 'research', 'publications', 'competitions', 'projects', 'experience', 'skills', 'achievements', 'certifications', 'leadership', 'languages', 'references', 'additional', 'interests'], 'hiddenFields' => (object) []],
+        ];
+    }
+
+    public static function catalog(): array
+    {
+        $builtIns = self::builtIns();
+        // Standalone regression tests exercise the trusted presets without Laravel.
+        if (! function_exists('app')) {
+            return $builtIns;
+        }
+
+        // Memoize only on the current HTTP request (also safe for long-lived workers).
+        $request = app()->bound('request') ? request() : null;
+        $key = 'pm.resume_builder_templates.catalog';
+        $uploaded = $request?->attributes->get($key);
+        if ($uploaded === null) {
+            $uploaded = \Illuminate\Support\Facades\DB::table('resume_builder_templates')
+                ->orderBy('id')->get(['definition'])->map(static function ($row): array {
+                    $definition = json_decode($row->definition, true, 16, JSON_THROW_ON_ERROR);
+                    $definition['hiddenFields'] = (object) $definition['hiddenFields'];
+                    return $definition;
+                })->all();
+            $request?->attributes->set($key, $uploaded);
+        }
+
+        return [...$builtIns, ...$uploaded];
+    }
+
+    /** Only data for the existing shared renderers is allowed; no HTML/CSS or executable uploads. */
+    public static function validateDefinition(array $input): array
+    {
+        $keys = ['id', 'name', 'category', 'description', 'style', 'sections', 'hiddenFields'];
+        if (array_diff(array_keys($input), $keys) || array_diff($keys, array_keys($input))) {
+            throw new \InvalidArgumentException('The template must contain exactly the supported configuration keys.');
+        }
+        foreach (['name' => 80, 'category' => 60, 'description' => 180] as $key => $limit) {
+            if (! is_string($input[$key]) || trim($input[$key]) === '' || strlen($input[$key]) > $limit || preg_match('/[<>\x00-\x1f]/', $input[$key])) {
+                throw new \InvalidArgumentException('Invalid template '.$key.'.');
+            }
+            $input[$key] = trim($input[$key]);
+        }
+        if (! is_string($input['id']) || ! preg_match('/^custom-[a-z0-9]+(?:-[a-z0-9]+)*$/D', $input['id']) || strlen($input['id']) > 80) {
+            throw new \InvalidArgumentException('Use a unique lowercase template id beginning with custom-.');
+        }
+        if (! in_array($input['style'], ['classic', 'modern', 'minimal'], true)) {
+            throw new \InvalidArgumentException('Choose a supported style: classic, modern or minimal.');
+        }
+        $sections = $input['sections'];
+        if (! is_array($sections) || ! array_is_list($sections) || ! $sections || count($sections) > count(ResumeDocument::SECTIONS)) {
+            throw new \InvalidArgumentException('Provide an ordered list of supported sections.');
+        }
+        foreach ($sections as $section) {
+            if (! is_string($section) || ! array_key_exists($section, ResumeDocument::SECTIONS)) {
+                throw new \InvalidArgumentException('Unknown résumé section.');
+            }
+        }
+        if (count(array_unique($sections)) !== count($sections)) {
+            throw new \InvalidArgumentException('Duplicate sections are not allowed.');
+        }
+        if (! is_array($input['hiddenFields'])) {
+            throw new \InvalidArgumentException('Hidden fields must be an object keyed by section.');
+        }
+        foreach ($input['hiddenFields'] as $section => $fields) {
+            if (! in_array($section, $sections, true) || ! is_array($fields) || ! array_is_list($fields)) {
+                throw new \InvalidArgumentException('Invalid hidden field configuration.');
+            }
+            foreach ($fields as $field) {
+                if (! is_string($field) || ! in_array($field, ResumeDocument::SECTIONS[$section], true) || $field === 'title' || ($field === 'subtitle' && in_array($section, ['education', 'experience'], true))) {
+                    throw new \InvalidArgumentException('Unknown or required hidden field.');
+                }
+            }
+            if (count(array_unique($fields)) !== count($fields)) {
+                throw new \InvalidArgumentException('Duplicate hidden fields are not allowed.');
+            }
+        }
+        $input['hiddenFields'] = (object) $input['hiddenFields'];
+
+        return $input;
+    }
+
+    public static function ids(): array
+    {
+        return array_column(self::catalog(), 'id');
+    }
+
+    public static function get(?string $id = null): array
+    {
+        foreach (self::builtIns() as $template) {
+            if ($template['id'] === ($id ?? self::DEFAULT)) return $template;
+        }
+        foreach (self::catalog() as $template) {
+            if ($template['id'] === ($id ?? self::DEFAULT)) return $template;
+        }
+        return self::builtIns()[0];
+    }
+
+    /** Presentation-only projection; never use this to save a draft or update a profile. */
+    public static function project(array $document, array $template): array
+    {
+        $visible = array_intersect_key($document, array_flip(ResumeDocument::CONTACT));
+        $hidden = (array) $template['hiddenFields'];
+        foreach ($template['sections'] as $section) {
+            $allowed = array_diff(ResumeDocument::SECTIONS[$section], $hidden[$section] ?? []);
+            $visible[$section] = array_map(fn ($row) => array_intersect_key($row, array_flip($allowed)), $document[$section] ?? []);
+        }
+        return $visible;
+    }
+}

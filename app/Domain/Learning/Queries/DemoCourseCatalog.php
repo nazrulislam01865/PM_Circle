@@ -48,7 +48,11 @@ final class DemoCourseCatalog
     {
         $selected = LearningCourse::query()->where('is_published', true)
             ->orderBy('sort_order')->orderBy('id')->limit($limit)
-            ->select(['id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier', 'sort_order'])
+            ->select(['id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier', 'sort_order']);
+
+        // Same scalar lesson count as Browse; do not select restricted lesson JSON.
+        $type = $selected->getModel()->getConnection()->getDriverName() === 'sqlite' ? 'json_type' : 'json_typeof';
+        $selected = $selected->selectRaw("CASE WHEN {$type}(learning_courses.lessons) = 'array' THEN json_array_length(learning_courses.lessons) ELSE 0 END AS lesson_count")
             ->toBase();
 
         // The CTE is reused by each aggregate in one statement/snapshot. The selected
@@ -84,6 +88,7 @@ final class DemoCourseCatalog
 
         return LearningCourse::hydrate($rows)->map(static fn (LearningCourse $course): array => [
             ...$course->catalogData(),
+            'lessonCount' => (int) $course->getAttribute('lesson_count'),
             'learnerCount' => (int) $course->getAttribute('learner_count'),
             'enrolled' => false,
             'saved' => false,

@@ -18,7 +18,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
     ] },
     { title: 'Profile & career', items: [
         { id: 'profile', label: 'My profile', href: '/settings/profile' },
-        { id: 'resume', label: 'AI Resume Assistant', href: '/dashboard/resume-assistant' },
+        { id: 'resume', label: 'Resume Builder', href: '/dashboard/resume-assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
         { id: 'trends', label: 'Insights', href: '/insights' },
         { id: 'badges', label: 'Achievements', href: '/dashboard/features/achievements', premium: true },

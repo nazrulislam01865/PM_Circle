@@ -8,6 +8,7 @@ use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
 use App\Domain\DailyChallenge\Services\KeywordCooldown;
 use App\Domain\DailyChallenge\Services\WorkspaceRules;
 use App\Domain\DailyChallenge\Services\DailyChallengeGenerationBrief;
+use App\Domain\DailyChallenge\Services\GenerationTemplate;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -537,8 +538,8 @@ final class AiEditorialService
                 try {
                     if ($generation?->payload_encrypted) $pinned = json_decode(Crypt::decryptString($generation->payload_encrypted), true, 512, JSON_THROW_ON_ERROR)['context']['context']['editorial_brief']['workspace_template'] ?? [];
                 } catch (\Throwable) { /* An unverifiable snapshot requires review. */ }
-                $current = array_intersect_key(\App\Domain\DailyChallenge\Services\WorkspaceRules::get($settings), array_flip(['tone','guidance','tags','title','situation','question','takeaway','facts','tag_instruction','criteria']));
-                if ((int) ($generation?->schema_version ?? 0) < \App\Domain\DailyChallenge\Services\GenerationTemplate::SCHEMA_VERSION || $generation?->error_code !== null || $pinned != $current) {
+                if ((int) ($generation?->schema_version ?? 0) < GenerationTemplate::SCHEMA_VERSION || $generation?->error_code !== null
+                    || ! GenerationTemplate::matchesSnapshot($pinned, WorkspaceRules::get($settings))) {
                     DB::table('ai_editorial_drafts')->where('id', $id)->update(['status' => 'pending_review', 'updated_at' => now()]);
                     if ($generation && $generation->error_code === null) DB::table('ai_requests')->where('id', $draft->request_id)->update([
                         'error_code' => 'TEMPLATE_REVIEW_REQUIRED',

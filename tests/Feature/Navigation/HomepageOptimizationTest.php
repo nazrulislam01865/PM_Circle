@@ -97,7 +97,10 @@ final class HomepageOptimizationTest extends TestCase
             'slug' => 'optimization-fixture', 'title' => 'Optimization fixture', 'summary' => 'Summary',
             'overview' => 'Private material', 'category' => 'Project Management', 'level' => 'Beginner',
             'minutes' => 30, 'thumbnail' => 1, 'access_tier' => 'free', 'is_published' => true,
-            'sort_order' => 0, 'objectives' => [], 'outline' => [], 'lessons' => [],
+            'sort_order' => 0, 'objectives' => [], 'outline' => [], 'lessons' => [
+                ['title' => 'First lesson', 'body' => 'Private lesson body'],
+                ['title' => 'Second lesson', 'body' => 'Private lesson body'],
+            ],
         ]);
         DB::table('learning_demo_course_enrollments')->insert([
             'user_id' => $learner->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now(),
@@ -105,12 +108,15 @@ final class HomepageOptimizationTest extends TestCase
         $course->reviews()->create(['user_id' => $learner->id, 'rating' => 5, 'body' => 'Visible', 'is_published' => true]);
         $course->reviews()->create(['user_id' => $other->id, 'rating' => 1, 'body' => 'Hidden text', 'is_published' => false]);
         $course->recommendations()->attach($learner->id, ['created_at' => now()]);
-        $expected = array_slice($catalog->all(null), 0, 8);
+        $expected = array_map(static fn (array $card): array => array_diff_key($card, array_flip(['topicTags', 'objectives'])),
+            array_slice($catalog->all(null, includeTopicTags: true), 0, 8));
         $actual = [];
         $sql = $this->queries(function () use ($catalog, &$actual): void {
             $actual = $catalog->all(null, 8);
         });
         $this->assertSame($expected, $actual);
+        $this->assertSame(2, $actual[0]['lessonCount']);
+        $this->assertArrayNotHasKey('lessons', $actual[0]);
         $this->assertSame(1, $actual[0]['learnerCount']);
         $this->assertSame(3.0, $actual[0]['rating']);
         $this->assertSame(2, $actual[0]['reviewCount']);

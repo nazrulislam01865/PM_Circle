@@ -47,7 +47,25 @@ final class CareerTrendSettingsTest extends TestCase
         $this->assertSame($values['template_title'], app(CareerTrendSettings::class)->get()['template_title']);
         $this->put($url, $values + ['language' => 'Bangla'])->assertSessionHasNoErrors();
         $this->assertSame('English', json_decode(DB::table('career_trend_settings')->where('id', 1)->value('settings'), true)['language']);
-        $this->putJson($url, array_replace($values, ['template_title' => str_repeat('a', 1001)]))->assertUnprocessable()->assertJsonValidationErrors('template_title');
+        $this->putJson($url, array_replace($values, ['template_title' => str_repeat('a', 10001)]))->assertUnprocessable()->assertJsonValidationErrors('template_title');
+    }
+
+    public function test_long_editorial_configuration_is_saved_without_truncation(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/insights';
+        $settings = app(CareerTrendSettings::class)->get();
+        $ai = array_intersect_key($settings, array_flip(CareerTrendSettings::sectionFields('ai')));
+        $fields = ['template_title', 'template_summary', 'template_tone', 'template_body', 'report_guidance', 'cover_prompt', ...array_keys(CareerTrendSettings::SECTION_GUIDANCE)];
+        $longText = str_repeat('a', 10000);
+        $ai = array_replace($ai, array_fill_keys($fields, $longText), ['settings_section' => 'ai']);
+        $this->actingAs($admin)->put($url, $ai)->assertSessionHasNoErrors();
+        $saved = app(CareerTrendSettings::class)->get();
+        foreach ($fields as $field) {
+            $this->assertSame($longText, $saved[$field]);
+        }
+        $this->putJson($url, array_replace($ai, ['template_body' => $longText.'a']))
+            ->assertUnprocessable()->assertJsonValidationErrors('template_body');
     }
 
     public function test_keyword_only_settings_do_not_require_legacy_topics(): void

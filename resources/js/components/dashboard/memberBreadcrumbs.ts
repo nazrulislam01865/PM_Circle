@@ -68,11 +68,12 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
     if (within('/simulators')) return trail(learn, {label:'Browse Exam Simulators',href:'/simulators'}, current(text(props.title, fallback?.title ?? 'Exam simulator')));
     if (within('/dashboard/daily-challenge') || within('/daily-challenge') || within('/scenarios')) return props.scenario && (path.startsWith('/scenarios/') || path.startsWith('/dashboard/daily-challenge/')) ? trail(learn, challenge, current(text(field(props.scenario, 'title'), 'Challenge details'))) : trail(learn, challenge);
     if (path === '/settings/profile') {
-        if (tab === 'assistant') return trail(career, current('AI Resume Assistant'));
+        if (tab === 'assistant') return trail(career, current('Resume Builder'));
         if (tab === 'edit' || tab === 'privacy') return trail(career, profile, current(tab === 'edit' ? 'Edit profile' : 'Privacy'));
         return trail(career, profile);
     }
-    if (path === '/dashboard/resume-assistant' || path === '/ai-resume-assistant') return trail(career, current('AI Resume Assistant'));
+    if (path === '/dashboard/resume-assistant') return trail(career, current('Resume Builder'));
+    if (path === '/ai-resume-assistant') return trail(career, current('AI Resume Assistant'));
     if (within('/interview-preparation')) {
         if (path.startsWith('/interview-preparation/sessions/')) return trail(career, interview, current('Practice interview'));
         if (path.startsWith('/interview-preparation/results/')) return trail(career, interview, {label:'Interview results',href:'/interview-preparation/results'}, current('Session results'));

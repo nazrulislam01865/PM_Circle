@@ -11,7 +11,7 @@ final class ResumeDocument
     public const EXTRA_SECTIONS = ['publications', 'competitions', 'leadership', 'references', 'additional'];
     public const SECTIONS = [
         'education' => ['title', 'location', 'subtitle', 'period', 'description', 'courses'],
-        'experience' => ['title', 'location', 'subtitle', 'period', 'description', 'technical', 'soft'],
+        'experience' => ['title', 'location', 'subtitle', 'employment_type', 'period', 'description', 'technical', 'soft'],
         'research' => ['title', 'location', 'subtitle', 'period', 'description', 'technical', 'soft'],
         'projects' => ['title', 'location', 'subtitle', 'period', 'description', 'technical', 'soft', 'team'],
         'skills' => ['title', 'description'],
@@ -37,7 +37,7 @@ final class ResumeDocument
             $rules['document.'.$section] = ['array', 'max:20', 'list'];
             $rules['document.'.$section.'.*'] = ['array:'.implode(',', $fields)];
             foreach ($fields as $field) {
-                $rules['document.'.$section.'.*.'.$field] = ['nullable', 'string', 'max:'.(in_array($field, ['description', 'courses'], true) ? 4000 : 255)];
+                $rules['document.'.$section.'.*.'.$field] = ['nullable', 'string', 'max:'.(in_array($field, ['description', 'courses'], true) ? 4000 : ($field === 'employment_type' ? 50 : 255))];
             }
         }
         return $rules;
@@ -70,7 +70,7 @@ final class ResumeDocument
         })->values()->all();
         $document['experience'] = $user->experiences->map(function ($row) use ($experienceDetails, $period, $description) {
             $extra = $experienceDetails->get($row->id, []);
-            return ['title' => $row->organization, 'subtitle' => $row->job_title, 'location' => $extra['location'] ?? '',
+            return ['title' => $row->organization, 'subtitle' => $row->job_title, 'employment_type' => $row->employment_type, 'location' => $extra['location'] ?? '',
                 'period' => $extra['period'] ?? $period($row->start_date, $row->end_date, $row->is_current),
                 'description' => $description($row->responsibilities, $extra['achievements'] ?? ''),
                 'technical' => $extra['technical'] ?? '', 'soft' => $extra['soft'] ?? ''];

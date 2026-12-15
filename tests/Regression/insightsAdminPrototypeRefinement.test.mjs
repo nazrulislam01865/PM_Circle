@@ -28,7 +28,7 @@ test('editorial word limits apply both to generated drafts and revision validati
     assert.match(template, /self::bodyLimits\(\$length\)/);
     assert.match(template, /self::bodyLimits\(\$meta\['articleLength'\]\)/);
     assert.match(template, /report_settings\.preferred_tags/);
-    assert.match(read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php'), /'preferred_tags' => \['sometimes', 'nullable', 'string', 'max:400'\]/);
+    assert.match(read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php'), /'preferred_tags' => \['sometimes', 'nullable', 'string', 'max:10000'\]/);
 });
 test('review checklist resets after edits and approval continues through audited existing API',()=>{
     const workspace=read('resources/js/components/admin/career-trends/TrendDraftWorkspace.tsx');

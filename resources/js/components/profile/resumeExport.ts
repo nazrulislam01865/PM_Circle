@@ -5,7 +5,7 @@ import type { ResumeFields } from './ResumeDraftPreview';
 export type ResumeExportFormat = 'pdf' | 'word';
 
 // Export the current editor snapshot, not the last saved account profile.
-export async function exportResumeDraft(data: ResumeFields, cv: ResumeDocument, format: ResumeExportFormat): Promise<void> {
+export async function exportResumeDraft(data: ResumeFields, cv: ResumeDocument, format: ResumeExportFormat, templateId?: string): Promise<void> {
     // Open synchronously during the click so popup blockers do not prevent printing.
     const printWindow = format === 'pdf' ? window.open('about:blank', '_blank') : null;
     if (format === 'pdf' && !printWindow) throw new Error('Allow popups for this site, then try printing again.');
@@ -19,7 +19,7 @@ export async function exportResumeDraft(data: ResumeFields, cv: ResumeDocument, 
         const response = await fetch(applicationUrl('/dashboard/resume-assistant/export'), {
             method: 'POST', cache: 'no-store', credentials: 'same-origin',
             headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
-            body: JSON.stringify({ name, email, role, location, summary, document: cv, format }),
+            body: JSON.stringify({ name, email, role, location, summary, document: cv, format, template_id: templateId }),
             signal: AbortSignal.timeout(45000),
         });
         if (response.status === 429) {

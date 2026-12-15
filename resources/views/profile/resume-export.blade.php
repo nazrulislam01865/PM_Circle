@@ -39,12 +39,17 @@
         .cv-year { width: 12%; }.cv-issuer { width: 20%; text-align: right; }
         button { font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); min-height: var(--control-touch); color: var(--surface); background: var(--blue); border: 0; border-radius: var(--radius-control); padding: var(--s2) var(--s4); cursor: pointer; }
         .entry:not(:has(.entry-side)) { grid-template-columns: minmax(0, 1fr); }
+        .cv-sheet.resume-modern header { text-align: left; }
+        .cv-sheet.resume-modern h1 { font-weight: bold; color: #183b63; }
+        .cv-sheet.resume-modern h2 { color: #183b63; }
+        .cv-sheet.resume-minimal h1 { font-weight: bold; }
+        .cv-sheet.resume-minimal h2 { font-size: 13pt; }
         @media print { .cv-toolbar { display: none; } body { margin: 0; background: white; } .cv-sheet { width: auto; min-height: 0; margin: 0; padding: 0; } }
     </style>
 </head>
 <body>
 <div class="cv-toolbar"><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
-<main class="cv-sheet">
+<main class="cv-sheet resume-{{ $template['style'] ?? 'classic' }}">
 <header>
     <h1>{{ ($fields['name'] ?? '') ?: 'Your name' }}</h1>
     @if(($headline = (($document['headline'] ?? '') ?: ($fields['role'] ?? ''))) && trim($headline) !== trim($fields['location'] ?? ''))<div class="headline">{{ ($document['headline'] ?? '') ?: ($fields['role'] ?? '') }}</div>@endif
@@ -52,7 +57,7 @@
     <div class="contacts">@foreach(\App\Domain\Identity\Services\ResumeExport::contactValues($fields, $document) as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
 </header>
 @if(!empty($fields['summary']))<h2>Personal Profile</h2><p>{{ $fields['summary'] }}</p>@endif
-@foreach(\App\Domain\Identity\Services\ResumeExport::SECTIONS as $section => $title)
+@foreach(($sections ?? \App\Domain\Identity\Services\ResumeExport::SECTIONS) as $section => $title)
     @php($rows = \App\Domain\Identity\Services\ResumeExport::rows($document, $section))
     @if(count($rows))
         <h2>{{ $title }}</h2>
@@ -66,7 +71,7 @@
                 <div class="entry" @if(!$details) style="break-after:auto" @endif>
                     <div class="entry-main">
                         <strong>{{ $row['title'] ?? '' }}</strong>
-                        @if(!empty($row['subtitle']))<div class="subtitle">{{ $row['subtitle'] ?? '' }}</div>@endif
+                        @if(!empty($row['subtitle']) || !empty($row['employment_type']))<div class="subtitle">{{ implode(' · ', array_filter([$row['subtitle'] ?? '', $row['employment_type'] ?? ''])) }}</div>@endif
                     </div>
                     @if(!empty($row['location']) || !empty($row['period']))
                         <div class="entry-side">

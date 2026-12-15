@@ -60,6 +60,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         ...aiManagementGroups.filter(item => item.key !== 'overview').map(item => ({ title: `AI: ${item.title}`, href: item.href })),
         ...aiSettingsLinks,
         ...aiWorkspaceLinks,
+        { title: 'Resume templates', href: '/admin/resume-templates' },
         { title: 'Interview preparation', href: '/admin/interview-preparation' },
         { title: 'Course library', href: '/admin/learning/courses' },
         { title: 'Bulk upload', href: '/admin/learning/courses/import' },
@@ -292,6 +293,10 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                         return <Link key={key} href={applicationUrl(`/admin/ai/daily-challenge/workspace?section=${key}`)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;
                     })}
                 </div>}
+                <Link href={applicationUrl("/admin/resume-templates")} aria-current={active === '/admin/resume-templates' ? 'page' : undefined}
+                    className={`pm-admin-nav-link ${active === '/admin/resume-templates' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
+                    <PanelTop size={18} aria-hidden="true"/><span>Resume templates</span>
+                </Link>
                 <Link href={applicationUrl("/admin/interview-preparation")} aria-current={active === '/admin/interview-preparation' ? 'page' : undefined}
                     className={`pm-admin-nav-link ${active === '/admin/interview-preparation' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                     <MessageSquareMore size={18} aria-hidden="true"/><span>Interview preparation</span>

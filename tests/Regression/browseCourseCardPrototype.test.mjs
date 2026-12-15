@@ -19,7 +19,8 @@ test('both access variants use the same card and actual metadata in prototype or
 });
 
 test('both Free and Premium Browse cards always use the identical details CTA', () => {
-    assert.match(card, /className="pm-guide-button pm-browse-course-details">View Details<ArrowRight/);
+    assert.match(card, /className="pm-guide-button pm-browse-course-details">\{detailsLabel\}<ArrowRight/);
+    assert.match(card, /detailsLabel = 'View Details'/);
     assert.doesNotMatch(card, /View Course Details|buttonLabel/);
     assert.doesNotMatch(browse, /<BrowseCourseCard[^>]*buttonLabel=/s);
 });
@@ -55,7 +56,7 @@ test('card styling is isolated and aligns study, activity and footer rows', () =
     assert.match(css, /\.pm-browse-course-cover \.pm-learn-v3-course-image \{ aspect-ratio: var\(--pm-browse-course-cover-ratio\)/);
     const tokens = read('resources/css/pm-design-tokens.css');
     for (const [, name] of css.matchAll(/var\((--pm-browse-course-[\w-]+)\)/g)) assert.ok(tokens.includes(`${name}:`), name);
-    assert.match(read('resources/js/components/home/v2/HomeLearning.tsx'), /<CatalogCourseTile/);
+    assert.match(read('resources/js/components/home/v2/HomeLearning.tsx'), /<BrowseCourseCard/);
     assert.match(read('resources/js/pages/learning/SavedCourses.tsx'), /<CatalogCourseTile/);
 });
 

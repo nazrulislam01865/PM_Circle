@@ -104,14 +104,19 @@ final class AiSubjectContext
                 if ($facts !== '' && $cvContext !== '') {
                     throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 422);
                 }
-                $inputLength = mb_strlen($text) + mb_strlen($facts) + mb_strlen($cvContext);
+                $style = $feature === 'resume_rewrite' ? (string) ($subject['rewrite_style'] ?? 'default') : 'default';
+                $job = $feature === 'resume_rewrite' ? trim((string) ($subject['job_description'] ?? '')) : '';
+                if (!in_array($style, ['default', 'metric', 'action', 'concise'], true) || mb_strlen($job) > 1500) throw new AiFailure('MESSAGE_TOO_LONG', 422);
+                $inputLength = mb_strlen($text) + mb_strlen($facts) + mb_strlen($cvContext) + mb_strlen($job) + ($style === 'default' ? 0 : strlen($style));
                 if (mb_strlen($text) < 2 || mb_strlen($facts) > 1500 || mb_strlen($cvContext) > 4998 || $inputLength > $limit) {
                     throw new AiFailure('MESSAGE_TOO_LONG', 422);
                 }
                 return ['subject_type' => 'resume_editor_draft', 'subject_id' => null,
                     'context' => ['resume_excerpt' => $text, 'estimated_input_chars' => $inputLength, 'section' => $section,
                         ...($facts !== '' ? ['related_resume_facts' => $facts] : []),
-                        ...($cvContext !== '' ? ['whole_resume_context' => $cvContext] : [])], 'message' => null];
+                        ...($cvContext !== '' ? ['whole_resume_context' => $cvContext] : []),
+                        ...($style !== 'default' ? ['rewrite_style' => $style] : []),
+                        ...($job !== '' ? ['target_job_description' => $job] : [])], 'message' => null];
             }
             $resume = ProfileResume::query()->where('user_id', $user->id)
                 ->find((int) ($subject['resume_id'] ?? 0));

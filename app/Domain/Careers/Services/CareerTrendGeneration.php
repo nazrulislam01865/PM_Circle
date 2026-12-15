@@ -96,6 +96,9 @@ final class CareerTrendGeneration
         'source_date_precision' => 'News source dates must be full YYYY-MM-DD dates.',
         'source_publisher_match' => 'Copy the publisher verbatim from the matching supplied source.',
         'source_title_match' => 'Copy the report title verbatim from the matching supplied source; do not paraphrase it.',
+        'article_structure' => 'Return one or more article_body blocks followed by at most one optional key_takeaway block.',
+        'article_block' => 'Each article_body block needs nonempty paragraphs; headings are optional and must be concise when used.',
+        'takeaway_format' => 'Omit the takeaway or use one final paragraph with null heading and only IDs already cited in the body.',
         'section_order' => 'Use opening, key_findings, why_it_matters, then enabled optional local_relevance and next_steps in that order. Put sources in the separate sources array.',
         'section_format' => 'Opening has null heading and 1–2 paragraphs; key findings has 2–4; impact/local relevance and next steps have 1–3. Other headings must be nonempty and at most 140 characters.',
         'optional_section' => 'Omit optional section kinds absent from report_settings.sections.',
@@ -112,8 +115,14 @@ final class CareerTrendGeneration
         'editor_paragraph' => 'Do not leave an empty paragraph.',
     ];
 
-    public static function corrective(string $code, ?string $templateRule = null): string
+    public static function corrective(string $code, ?string $templateRule = null, bool $unified = false): string
     {
+        if ($unified && in_array($templateRule, ['section_order', 'section_format', 'optional_section', 'key_takeaway'], true)) {
+            $templateRule = 'article_structure';
+        }
+        if ($unified && $templateRule === 'body_length' && $code === 'TREND_TEMPLATE_MISMATCH') {
+            return 'Use 400–600 words in article_body paragraphs only; aim for 450–520. Exclude optional takeaway, headings, summary and citations from the count.';
+        }
         return match ($code) {
             'OUTPUT_TRUNCATED', 'INCOMPLETE_AI_RESPONSE', 'TREND_SAFETY_TRUNCATED', 'INVALID_AI_RESPONSE' => 'Keep every selected section concise. Complete the entire JSON object, including required citations and assessment, before ending.',
             'TREND_TEMPLATE_MISMATCH' => 'Follow the required headline, summary, metadata, sections, word limits and source IDs exactly. Return needs_review or no_publish if evidence is insufficient. '.(self::TEMPLATE_RULES[$templateRule ?? ''] ?? ''),

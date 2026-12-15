@@ -24,15 +24,16 @@ final class CareerTrendResearchTest extends TestCase
             'published_date' => substr((string) $row->published_at, 0, 10), 'url' => $row->canonical_url,
         ])->all();
         $ids = array_column($sources, 'id');
-        $paragraph = str_repeat('Project delivery teams can use evidence to improve planning and communication across responsibilities. ', 5);
+        $pinned = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->latest('id')->value('trend_research_context');
+        $topic = $pinned ? (json_decode(\Illuminate\Support\Facades\Crypt::decryptString($pinned), true)['settings']['rotation_topic'] ?? null) : null;
+        $tags = array_values(array_unique(array_filter(['Planning','Communication','Delivery',$topic])));
+        $paragraph = trim(str_repeat('Project delivery teams can use evidence to improve planning and communication across responsibilities. ', 7));
         $sections = [
-            ['kind'=>'opening','heading'=>null,'paragraphs'=>[trim($paragraph)],'source_ids'=>$ids],
-            ['kind'=>'key_findings','heading'=>'Key findings','paragraphs'=>[trim($paragraph),trim($paragraph)],'source_ids'=>$ids],
-            ['kind'=>'why_it_matters','heading'=>'Why it matters','paragraphs'=>[trim($paragraph)],'source_ids'=>$ids],
+            ['kind'=>'article_body','heading'=>null,'paragraphs'=>[$paragraph,$paragraph,$paragraph,$paragraph,$paragraph],'source_ids'=>$ids],
         ];
         return ['status'=>'ready','reason'=>null,'article'=>[
             'title'=>$report['title'],'summary'=>$report['summary'],'category'=>'Career Trends','article_type'=>'Trend Analysis',
-            'geography'=>['Global'],'language'=>'en','event_date'=>now('UTC')->toDateString(),'tags'=>['Planning','Communication','Delivery'],
+            'geography'=>['Global'],'language'=>'en','event_date'=>now('UTC')->toDateString(),'tags'=>$tags,
             'sections'=>$sections,'sources'=>$sources,'image_brief'=>null,'image_alt'=>null,
         ], ...($quality === null ? [] : ['quality'=>$quality])];
     }

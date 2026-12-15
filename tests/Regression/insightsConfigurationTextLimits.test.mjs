@@ -7,11 +7,13 @@ test('Insights configuration text supports 10000 characters in the editor and re
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
     const request = read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php');
     assert.match(page, /const CONFIG_TEXT_MAX_LENGTH = 10000;/);
-    assert.equal((page.match(/maxLength=\{CONFIG_TEXT_MAX_LENGTH\}/g) ?? []).length, 2);
+    assert.match(page, /maxLength=\{key==='template_article_body'\|\|key==='template_key_takeaway'\?undefined:CONFIG_TEXT_MAX_LENGTH\}/);
     for (const field of ['rss_urls', 'preferred_domains', 'report_guidance', 'quality_instructions', 'cover_prompt', 'keywords', 'preferred_tags', 'excluded_topics', 'template_title', 'template_tone', 'template_summary', 'template_body']) {
         assert.match(request, new RegExp(`'${field}' => \\[[^\\n]*'max:10000'\\]`));
     }
-    assert.match(request, /foreach \(CareerTrendSettings::SECTION_GUIDANCE[\s\S]*?\$rules\[\$key\] = \['sometimes', 'required', 'string', 'max:10000'\]/);
+    assert.match(request, /'template_article_body' => \['sometimes', 'required', 'string'\]/);
+    assert.match(request, /'template_key_takeaway' => \['sometimes', 'nullable', 'string'\]/);
+    assert.match(request, /default => \['sometimes', 'required', 'string', 'max:10000'\]/);
     assert.match(request, /'max:160', 'distinct:ignore_case'/);
     assert.match(request, /'min:50','max:100'/);
     assert.match(page, /id="insight-topics" rows=\{5\} value=/);

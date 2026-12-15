@@ -48,8 +48,8 @@ check(array_diff(Template::REQUIRED,Settings::normalize(['sections'=>['actions']
 // Section settings remain individually editable and are sent to the existing writer.
 $custom = [];
 foreach (Settings::SECTION_GUIDANCE as $key => $default) $custom[$key] = 'Custom '.$key;
-$normalized = Settings::generationSettings($custom);
-foreach ($custom as $key => $value) check($normalized[$key] === $value && str_contains(Template::instructions(), $key), 'Configured '.$key.' reaches the writer');
+$normalized = Settings::generationSettings(Settings::current($custom));
+foreach ($custom as $key => $value) check($normalized[$key] === $value && str_contains(Template::instructions($normalized), $key), 'Configured '.$key.' reaches the writer');
 $bad = $ready; [$bad['article']['sections'][1],$bad['article']['sections'][2]] = [$bad['article']['sections'][2],$bad['article']['sections'][1]]; reject(fn()=>$prepare($bad),'Reject incorrect article section order');
 $bad = $ready; $bad['article']['sections'][1]['heading']=''; reject(fn()=>$prepare($bad),'Reject blank section headings');
 $bad = $ready; $bad['article']['sections'][]=['kind'=>'next_steps','heading'=>'Next steps','paragraphs'=>['Use a practical delivery plan.'],'source_ids'=>['S1']];

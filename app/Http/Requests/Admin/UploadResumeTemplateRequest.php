@@ -16,6 +16,14 @@ final class UploadResumeTemplateRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['template' => ['required', 'file', 'extensions:json', 'max:32']];
+        if ($this->routeIs('admin.resume-templates.analyze')) {
+            return ['template' => ['required', 'file', 'extensions:json,docx', 'max:5120']];
+        }
+
+        // Keep the original JSON upload API and allow a reviewed definition.
+        return [
+            'template' => ['required_without:definition', 'prohibits:definition', 'file', 'extensions:json', 'max:32'],
+            'definition' => ['required_without:template', 'prohibits:template', 'string', 'max:32768'],
+        ];
     }
 }

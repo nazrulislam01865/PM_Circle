@@ -10,11 +10,11 @@ use App\Domain\Careers\Services\CareerTrendArticleTemplate as Template;
 use App\Domain\Careers\Services\CareerTrendSettings as Settings;
 function check(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); echo "PASS: $message\n"; }
 function reject(callable $fn, string $rule): void { try { $fn(); } catch (AiFailure $failure) { check(($failure->details['template_rule'] ?? '') === $rule, 'Rejected '.$rule); return; } throw new RuntimeException('Accepted invalid '.$rule); }
-$settings = Settings::generationSettings(Settings::current(['minimum_sources'=>'1','cover_enabled'=>false]));
-check($settings['prototype_template'] && $settings['article_length']==='editorial', 'New admissions use editorial contract');
+$settings = Settings::generationSettings(['prototype_template'=>true,'minimum_sources'=>'1','cover_enabled'=>false]);
+check($settings['prototype_template'] && $settings['article_length']==='editorial', 'Legacy editorial snapshot retains original contract');
 $legacy = Settings::generationSettings(['article_length'=>'brief','market'=>'Global','minimum_sources'=>'1']);
 $retry = Settings::manualTemplateSettings($legacy, Settings::current(['template_body'=>'legacy']));
-check($retry['prototype_template'] && $retry['article_length']==='editorial' && $retry['template_body']==='legacy', 'Manual retry upgrades retired template');
+check($retry['editorial_template_version']===2 && $retry['prototype_template'] && $retry['article_length']==='editorial' && $retry['template_body']==='legacy', 'Manual retry upgrades retired template');
 check($retry['market']==='Global' && $retry['minimum_sources']==='1' && !$legacy['prototype_template'], 'Retains evidence policy and original snapshot');
 $source = ['id'=>'S1','publisher'=>'PMI','title'=>'Project delivery research','published_date'=>'2026-12-10','url'=>'https://pmi.org/research'];
 $context = ['research_date'=>'2026-12-11','report_settings'=>$settings,'verified_sources'=>[['id'=>'S1','url'=>$source['url'],'publisher'=>'PMI','title'=>$source['title'],'published_at'=>'2026-12-10 00:00:00']]];

@@ -11,13 +11,12 @@ test('original editorial prompt and taxonomy are available once in the topic rot
     assert.match(page, /useState<'topics'\|'template'\|'model'\|'publishing'>\('model'\)/);
     assert.match(topics, /instruction\('template_body','System Prompt \/ Editorial Instruction'/);
     assert.match(topics, /Taxonomy & Tagging Rules/);
-    assert.match(topics, /choice\('primary_category','Topic \/ Category'\)/);
+    assert.doesNotMatch(page, /primary_category|Topic \/ Category/);
     assert.match(topics, /instruction\('preferred_tags','Tags'/);
     assert.doesNotMatch(model, /template_body|primary_category|preferred_tags|Taxonomy & Tagging Rules/);
     assert.match(model, /<ConnectionPanel/);
     assert.match(topics, /AI Badge: AI Generated/);
     assert.match(topics, /Worldwide research requires/);
-    assert.equal([...page.matchAll(/choice\('primary_category'/g)].length, 1);
     assert.equal([...page.matchAll(/instruction\('template_body'/g)].length, 1);
     assert.equal([...page.matchAll(/instruction\('preferred_tags'/g)].length, 1);
 });
@@ -62,4 +61,18 @@ test('custom rubric is retired without removing original publication quality saf
     assert.match(page, /quality_enabled:value==='automatic'\?true:data\.quality_enabled/);
     assert.doesNotMatch(read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php'), /quality_rubric/);
     assert.doesNotMatch(read('app/Http/Controllers/Admin/AI/CareerTrendSettingsController.php'), /quality_rubric/);
+});
+
+
+test('keywords and enabled topics share a 200-entry limit, and research has no fixed category', () => {
+    const settings = read('app/Domain/Careers/Services/CareerTrendSettings.php');
+    const request = read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php');
+    const research = read('app/Domain/AI/Providers/OpenAiTrendResearchProvider.php');
+    assert.match(settings, /MAX_ROTATION_ENTRIES = 200/);
+    assert.match(request, /count\(CareerTrendSettings::keywords[\s\S]*?> CareerTrendSettings::MAX_ROTATION_ENTRIES/);
+    assert.match(request, /'max:'\.CareerTrendSettings::MAX_ROTATION_ENTRIES/);
+    assert.match(page, /Up to 200 distinct keywords/);
+    assert.match(page, /Up to 200 enabled topics/);
+    assert.doesNotMatch(research, /primary_category|Respect the primary category/);
+    assert.match(settings, /\$settings\['categories'\] = CareerTrendArticleTemplate::CATEGORIES/);
 });

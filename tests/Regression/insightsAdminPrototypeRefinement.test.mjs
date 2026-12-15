@@ -35,7 +35,7 @@ test('review checklist resets after edits and approval continues through audited
     assert.match(workspace, /<ReviewChecklist checked=\{checks\}/);
     assert.match(workspace, /checks\.length!==4\|\|qualityHeld/);
     assert.match(workspace, /setChecks\(\[\]\);setContent/);
-    assert.match(workspace, /Editor confirmed: source links, headline, key takeaway and AI disclosure/);
+    assert.match(workspace, /Editor confirmed: source links, headline, key takeaway \(if present\) and AI disclosure/);
     assert.match(workspace, /\$\{editorial\}\/\$\{draft.id\}\/approve/);
     assert.match(workspace, /\$\{base\}\/\$\{row.id\}\/release/);
 });

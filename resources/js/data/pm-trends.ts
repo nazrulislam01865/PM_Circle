@@ -15,7 +15,7 @@ export type TrendArticle = {
     articleLead?: string;
     articleCategoryLabel?: string;
     summary: string;
-    keyTakeaway?: string;
+    keyTakeaway?: string | null;
     date: string;
     listingDate?: string;
     readMinutes: number;

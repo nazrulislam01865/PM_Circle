@@ -72,6 +72,7 @@ final class TrendReports
             // Markdown is rendered as sanitized HTML; raw HTML and unsafe protocols are disabled.
             $markdown = $row->body_markdown;
             // New editorial drafts store the exact takeaway block, so editing the article updates the box too.
+            if ($row->ai_generated && ($meta['editorialTemplateVersion'] ?? 1) === 2) $result['keyTakeaway'] = null;
             if ($row->ai_generated && isset($meta['keyTakeawayBlock'])) {
                 $blocks = preg_split('/\n[ \t]*\n/', trim(str_replace(["\r\n", "\r"], "\n", $markdown)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
                 $index = $meta['keyTakeawayBlock'];

@@ -97,7 +97,7 @@ final class TrendReportController extends Controller
                 // Preserve the provenance flag and verified AI source relationships.
                 $meta['sample'] = (bool) ($old['sample'] ?? false);
                 // Retain generated editorial metadata when using the existing report editor.
-                $meta += array_intersect_key($old, array_flip(['articleType','geography','tags','eventDate','language','articleSources','imageAlt','articleLength','sectionKinds']));
+                $meta += array_intersect_key($old, array_flip(['articleType','geography','tags','eventDate','language','articleSources','imageAlt','articleLength','sectionKinds','editorialTemplateVersion','keyTakeawayBlock']));
                 if ($row && DB::table('trend_article_sources')->where('article_id', $row->id)->exists()) $meta['sources'] = [];
                 $markdown = $data['body_markdown'] ?? '';
                 if ($row && isset($old['articleLength'])) {

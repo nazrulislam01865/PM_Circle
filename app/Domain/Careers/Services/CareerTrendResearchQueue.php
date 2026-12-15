@@ -64,7 +64,7 @@ final class CareerTrendResearchQueue
                 if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
                 $current = app(CareerTrendSettings::class)->get();
                 $input = json_decode(Crypt::decryptString($last->payload_encrypted),true,512,JSON_THROW_ON_ERROR)['context']['context'];
-                $settings = CareerTrendSettings::normalize(array_replace($current, ['prototype_template' => false], $input['report_settings'] ?? []));
+                $settings = CareerTrendSettings::normalize(array_replace($current, ['prototype_template' => false, 'editorial_template_version' => 1], $input['report_settings'] ?? []));
                 if ($manual) {
                     $settings = CareerTrendSettings::manualTemplateSettings($settings, $current);
                 }
@@ -178,6 +178,7 @@ final class CareerTrendResearchQueue
             if (empty($settings['automatic_research']) && empty($settings['rss_enabled'])) return false;
             if (empty($settings['rss_enabled'])) app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
             // A changed research target must not inherit evidence from the previous target.
+            // Keep the retired primary_category key here only to invalidate evidence from an old fixed-category snapshot.
             $policyKeys = array_flip(['keywords','excluded_topics','primary_category','article_type','topics','market','language','lookback_days','evergreen_override','report_guidance']);
             $policyChanged = array_intersect_key($input['settings'], $policyKeys) !== array_intersect_key($settings, $policyKeys);
             $input['settings'] = array_replace($settings, array_intersect_key($input['settings'], array_flip(['rotation_topic','rotation_depth'])));

@@ -168,7 +168,7 @@ export function TrendDraftWorkspace({coverEnabled,timezone,history=false,initial
         void run(async()=>{
             if(kind==='save')await api(`${editorial}/${draft.id}`,{content,reason:auditReason},'PATCH');
             else {
-                const result=await api<{status:string;release_code?:string}>(`${editorial}/${draft.id}/approve`,{reason: `${auditReason.slice(0,370)} | Editor confirmed: source links, headline, key takeaway and AI disclosure.`,editorial_checks:checks,publication_mode:publicationMode,...(publicationMode==='schedule'?{publication_at:publicationAt}:{})});
+                const result=await api<{status:string;release_code?:string}>(`${editorial}/${draft.id}/approve`,{reason: `${auditReason.slice(0,370)} | Editor confirmed: source links, headline, key takeaway (if present) and AI disclosure.`,editorial_checks:checks,publication_mode:publicationMode,...(publicationMode==='schedule'?{publication_at:publicationAt}:{})});
                 if(result.release_code){await openDraft(draft.id);setError(`Draft approved but not published: ${trendFailure(result.release_code)}`);reload();return;}
                 await openDraft(draft.id);setNotice(result.status==='published'?'Article published.':'Draft approved for scheduled publication.');
             }

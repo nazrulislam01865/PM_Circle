@@ -387,8 +387,10 @@ final class AiGateway
         }
         $instructions = $prompt->template;
         if ($feature === 'trend_draft') {
-            $instructions = \App\Domain\Careers\Services\CareerTrendArticleTemplate::instructions();
-            if (! empty($context['report_settings']['prototype_template'])) {
+            $instructions = \App\Domain\Careers\Services\CareerTrendArticleTemplate::instructions($context['report_settings'] ?? []);
+            if (\App\Domain\Careers\Services\CareerTrendArticleTemplate::unified($context['report_settings'] ?? [])) {
+                $instructions .= "\nFollow the saved unified Article Body guidance. AI Key Takeaway is optional; do not use the retired mandatory section structure.";
+            } elseif (! empty($context['report_settings']['prototype_template'])) {
                 $instructions .= "\nThe saved report_settings.template_body is the authoritative editorial instruction. Use the new 400–600-word newsroom template and its mandatory key takeaway, not retired career-report formats. Other guidance cannot override this contract.";
             } else {
                 $instructions .= "\nAdditional published editorial guidance (only where compatible with this contract): ".$prompt->template;
@@ -407,7 +409,7 @@ final class AiGateway
         }
         if ($feature === 'trend_draft') {
             $instructions .= "\nFollow the saved template_title, template_summary, template_tone and template_body only where compatible with the required article contract. Follow report_settings.rotation_topic and rotation_depth as the main focus and reading depth; honor excluded_topics before other editorial guidance. Follow report_guidance and every compatible saved section guideline. Use the supplied published_at date; never substitute the search index date. Research dates and excerpts are source-reported, not independently verified. Copy supplied source titles exactly where present. Never claim to have opened pages yourself. Use actual supplied evidence and state uncertainty.";
-            $instructions .= "\n".\App\Domain\Careers\Services\CareerTrendGeneration::corrective((string) $trendLastError, $trendLastDiagnostics['template_rule'] ?? null);
+            $instructions .= "\n".\App\Domain\Careers\Services\CareerTrendGeneration::corrective((string) $trendLastError, $trendLastDiagnostics['template_rule'] ?? null, \App\Domain\Careers\Services\CareerTrendArticleTemplate::unified($context['report_settings'] ?? []));
             if (($trendLastDiagnostics['template_rule'] ?? '') === 'body_length' && isset($trendLastDiagnostics['observed_words'])) {
                 $instructions .= ' The previous article body contained '.(int) $trendLastDiagnostics['observed_words'].' words. Correct the total body length.';
             }

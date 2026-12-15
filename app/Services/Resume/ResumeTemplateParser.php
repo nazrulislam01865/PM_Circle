@@ -21,6 +21,15 @@ final class ResumeTemplateParser
         'employment history' => 'experience', 'education & qualifications' => 'education', 'professional certifications' => 'certifications', 'certification' => 'certifications', 'training & certifications' => 'certifications', 'selected publications' => 'publications', 'honors & awards' => 'achievements', 'honours & awards' => 'achievements', 'additional information' => 'additional',
     ];
 
+    /** Shared heading aliases for resume content and catalog template imports. */
+    public static function sectionForHeading(string $heading): ?string
+    {
+        $heading = strtolower(trim($heading, " \t:"));
+        $heading = preg_replace('/\s+/u', ' ', $heading);
+
+        return self::HEADINGS[$heading] ?? null;
+    }
+
     public function parse(string $text): array
     {
         $groups = ['header' => []];

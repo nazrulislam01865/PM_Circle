@@ -43,4 +43,4 @@ check(count(Feed::keys($policy))===2,'deduplicate feed identities without publis
 check(in_array('generation_mode',Settings::sectionFields('ai'),true) && in_array('publish_times',Settings::sectionFields('ai'),true),'AI configuration owns schedule fields');
 check(!in_array('publishing_mode',Settings::sectionFields('content'),true),'source configuration does not update publishing policy');
 
-check(Settings::current([])['template_body']===Settings::PROTOTYPE_PROMPT,'New installations receive the approved default prompt');
+check(Settings::current([])['template_body']===Settings::BODY_GUIDANCE,'New installations receive the approved default prompt');

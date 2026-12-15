@@ -611,3 +611,34 @@
 .pm-resume-template-page-controls button:disabled { opacity:var(--pm-disabled-opacity,.6); cursor:default; }
 @container pm-resume-builder (max-width:52rem) { .pm-resume-builder .pm-resume-header-actions { justify-content:flex-start; } }
 @container pm-resume-builder (max-width:33.75rem) { .pm-resume-period-dates { grid-template-columns:minmax(0,1fr); } .pm-resume-builder .pm-resume-header-tools { gap:var(--s1); } }
+
+/* Admin catalog import and review; reuse shared admin controls and tokens. */
+.pm-resume-admin-upload,.pm-resume-admin-catalog,.pm-resume-admin-review,.pm-resume-admin-review-fields { display:grid; gap:var(--s4); min-width:0; }
+.pm-resume-admin-heading { margin-bottom:0; flex-wrap:wrap; }
+.pm-resume-admin-heading h2 { font-size:var(--text-h3); line-height:var(--line-h3); }
+.pm-resume-admin-import-grid { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:var(--s4); }
+.pm-resume-admin-drop { display:grid; justify-items:center; align-content:center; text-align:center; gap:var(--s2); padding:var(--s6); border:1px dashed var(--control-border); background:var(--canvas); border-radius:var(--radius-control); min-width:0; overflow-wrap:anywhere; }
+.pm-resume-admin-drop.is-dragging { border-color:var(--blue); background:var(--blue-soft); }
+.pm-resume-admin-drop > svg { color:var(--blue); }
+.pm-resume-admin-help,.pm-resume-admin-reference { display:grid; gap:var(--s2); min-width:0; }
+.pm-resume-admin-help p,.pm-resume-admin-reference p,.pm-resume-admin-warnings p { font-size:var(--text-ui); line-height:var(--line-ui); overflow-wrap:anywhere; }
+.pm-resume-admin-reference { border-top:1px solid var(--border); padding-top:var(--s3); }
+.pm-resume-admin-reference summary,.pm-resume-admin-section summary { cursor:pointer; color:var(--blue); }
+.pm-resume-admin-reference[open] > * + * { margin-top:var(--s3); }
+.pm-resume-admin-review { border-top:1px solid var(--border); padding-top:var(--s4); }
+.pm-resume-admin-review-fields { padding:0; border:0; margin:0; min-inline-size:0; }
+.pm-resume-admin-warnings { display:grid; gap:var(--s2); padding:var(--s3); background:var(--canvas); border-radius:var(--radius-control); color:var(--muted); }
+.pm-resume-admin-section-list { display:grid; }
+.pm-resume-admin-section { border-bottom:1px solid var(--border); padding:var(--s2) 0; min-width:0; }
+.pm-resume-admin-section-row,.pm-resume-admin-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--s2); }
+.pm-resume-admin-actions { justify-content:flex-end; }
+.pm-resume-admin-actions > span { margin-inline-end:auto; }
+.pm-resume-admin-section-row .pm-admin-switch,.pm-resume-admin-field-options .pm-admin-switch { white-space:normal; overflow-wrap:anywhere; }
+.pm-resume-admin-order { display:flex; gap:var(--s1); }
+.pm-resume-admin-order .pm-admin-button { padding:var(--s1) var(--s2); min-height:var(--control-compact); }
+.pm-resume-admin-field-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--s2); padding:var(--s3); }
+.pm-resume-admin-catalog .pm-resume-template-tile > button { justify-self:start; align-self:end; }
+.pm-resume-admin-catalog .pm-resume-template-tile { grid-template-rows:auto auto auto 1fr auto; }
+@media(max-width:45rem) { .pm-resume-admin-import-grid,.pm-resume-admin-field-options { grid-template-columns:minmax(0,1fr); } }
+
+.pm-resume-admin-upload label.pm-admin-field,.pm-resume-admin-catalog label.pm-admin-field { font:var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); }

@@ -66,6 +66,12 @@ final class CareerTrendSettingsTest extends TestCase
         }
         $this->putJson($url, array_replace($ai, ['template_body' => $longText.'a']))
             ->assertUnprocessable()->assertJsonValidationErrors('template_body');
+        $unlimited = str_repeat('Editorial guidance. ', 1000);
+        $this->put($url, array_replace($ai, ['template_article_body' => $unlimited, 'template_key_takeaway' => $unlimited]))->assertSessionHasNoErrors();
+        $this->assertSame($unlimited, app(CareerTrendSettings::class)->get()['template_article_body']);
+        $this->assertSame($unlimited, app(CareerTrendSettings::class)->get()['template_key_takeaway']);
+        $this->put($url, array_replace($ai, ['template_key_takeaway' => '']))->assertSessionHasNoErrors();
+        $this->assertSame('', app(CareerTrendSettings::class)->get()['template_key_takeaway']);
     }
 
     public function test_keyword_only_settings_do_not_require_legacy_topics(): void
@@ -80,6 +86,29 @@ final class CareerTrendSettingsTest extends TestCase
         $this->assertSame(['Risk management', 'Communication'], CareerTrendSettings::keywords($saved));
         $this->assertSame([], $saved['topics']);
         $this->putJson($url, array_replace($values, ['keywords' => ', ,']))
+            ->assertUnprocessable()->assertJsonValidationErrors('topics');
+    }
+
+    public function test_automatic_category_and_two_hundred_rotation_entries(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/insights';
+        $settings = app(CareerTrendSettings::class)->get();
+        DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode(array_replace($settings, ['primary_category' => 'AI & Technology']))]);
+        $ai = array_intersect_key($settings, array_flip(CareerTrendSettings::sectionFields('ai')));
+        $keywords = array_map(fn ($n) => 'Keyword '.$n, range(1, 200));
+        $topics = array_map(fn ($n) => 'Topic '.$n, range(1, 200));
+        $ai = array_replace($ai, ['settings_section' => 'ai', 'keywords' => implode(', ', $keywords), 'topics' => $topics, 'primary_category' => 'Career Trends']);
+        $this->actingAs($admin)->putJson($url, $ai)->assertRedirect();
+        $saved = app(CareerTrendSettings::class)->get();
+        $this->assertArrayNotHasKey('primary_category', $saved);
+        $this->assertArrayNotHasKey('primary_category', json_decode(DB::table('career_trend_settings')->where('id', 1)->value('settings'), true));
+        $this->assertSame($keywords, CareerTrendSettings::keywords($saved));
+        $this->assertSame($topics, $saved['topics']);
+        $this->assertSame(\App\Domain\Careers\Services\CareerTrendArticleTemplate::CATEGORIES, CareerTrendSettings::generationSettings($saved)['categories']);
+        $this->putJson($url, array_replace($ai, ['keywords' => implode(', ', [...$keywords, 'Keyword 201'])]))
+            ->assertUnprocessable()->assertJsonValidationErrors('keywords');
+        $this->putJson($url, array_replace($ai, ['topics' => [...$topics, 'Topic 201']]))
             ->assertUnprocessable()->assertJsonValidationErrors('topics');
     }
 

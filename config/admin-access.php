@@ -49,6 +49,7 @@ return [
     ],
     'routes' => [
         'admin.resume-templates.index' => 'resume_templates.view',
+        'admin.resume-templates.analyze' => 'resume_templates.upload',
         'admin.resume-templates.store' => 'resume_templates.upload',
         'admin.dashboard' => 'dashboard.view',
         'admin.coming-soon.index' => 'coming_soon.view',

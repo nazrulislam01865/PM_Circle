@@ -21,11 +21,8 @@ const sectionGuidance = [
     ['template_summary', 'Summary (25–45 words)'],
     ['template_image', 'Cover image brief & alt text'],
     ['template_metadata', 'Metadata'],
-    ['template_opening', 'Opening'],
-    ['template_key_findings', 'Key findings'],
-    ['template_why_it_matters', 'Why it matters'],
-    ['template_local_relevance', 'Local relevance (conditional)'],
-    ['template_next_steps', 'What to watch / practical next steps (optional)'],
+    ['template_article_body', 'Article Body / Editorial Content'],
+    ['template_key_takeaway', 'AI Key Takeaway (optional)'],
     ['template_sources', 'Sources & links'],
 ] as const;
 type SectionGuidanceKey = typeof sectionGuidance[number][0];
@@ -36,7 +33,7 @@ type Settings = Record<SectionGuidanceKey, string> & {
     evergreen_override: boolean; articles_per_day: string;
     frequency: string; publish_day: string; publish_time: string; timezone: string; generation_mode: string; publish_days: string[]; publish_times: string[]; prototype_template: boolean;
     lead_hours: string; publishing_mode: string; topics: string[]; topic_cooldown:number; similarity_threshold:number; beginner:number; intermediate:number; advanced:number; report_guidance:string;
-    market: string; primary_category: string; article_type: string; article_length: string; title_pattern: string; sections: string[];
+    market: string; article_type: string; article_length: string; title_pattern: string; sections: string[];
     source_policy: string; lookback_days: string; minimum_sources: string;
     research_max_tool_calls:string; research_daily_limit:string; automatic_research:boolean; research_retry:boolean; quality_enabled:boolean; unique_titles:boolean; max_sources:string; history_days:string; quality_minimum:string; research_attempts:string; preferred_domains:string; quality_instructions:string;
     include_source_links: boolean; include_source_dates: boolean; insufficient_sources: string;
@@ -92,7 +89,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
     const choice = (key: SelectKey, label: string) => <AdminChoice id={`career-trends-${key}`} label={label} value={form.data[key]}
         options={key === 'publish_time' ? (timeOptions.some(item => item.value === form.data.publish_time) ? timeOptions : [...timeOptions, { value: form.data.publish_time, label: form.data.publish_time }]) : options[key]}
         onChange={value => { if (key === 'article_type') { form.setData(data => ({...data, article_type: value, lookback_days: value === 'News Update' ? '3' : value === 'Research Insight' ? '365' : '30', evergreen_override: value === 'Research Insight' && data.evergreen_override})); } else if (key==='frequency'&&value==='weekly'&&form.data.generation_mode==='multiple'&&form.data.publish_times.length===1) {form.setData(data=>({...data,frequency:value,publish_times:resizePublicationTimes(data.publish_times,Number(data.articles_per_day))}));} else form.setData(key, value); }} error={errorFor(key)} required/>;
-    const instruction = (key: SectionGuidanceKey | 'rss_urls' | 'preferred_tags' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'report_guidance', label: string, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={CONFIG_TEXT_MAX_LENGTH} value={form.data[key]??''} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
+    const instruction = (key: SectionGuidanceKey | 'rss_urls' | 'preferred_tags' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'report_guidance', label: string, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={key==='template_article_body'||key==='template_key_takeaway'?undefined:CONFIG_TEXT_MAX_LENGTH} value={form.data[key]??''} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
     const numeric = (key:'topic_cooldown'|'similarity_threshold'|'beginner'|'intermediate'|'advanced', label:string, min:number, max:number) => <Field id={`insight-${key}`} label={label} error={errorFor(key)}><input id={`insight-${key}`} type="number" min={min} max={max} step={1} value={form.data[key]} onChange={event=>form.setData(key,Number(event.target.value))}/></Field>;
     const connection = connections[settings.ai_provider];
     const legacyBatch = !settings.custom_schedule && settings.generation_mode==='multiple' && form.data.generation_mode==='multiple' && form.data.publish_times.length===1 && form.data.frequency==='daily';
@@ -140,7 +137,9 @@ export default function CareerTrendSettings({ settings, options, connections, co
                 <nav className="pm-dc-tabs pm-dc-subtabs" aria-label="Insights content settings">{([['model','AI model'],['topics','Topic rotation & keywords'],['template','Generation template'],['publishing','Publishing & scheduling']] as const).map(([key,label])=><button key={key} type="button" className={contentTab===key?'is-active':''} aria-pressed={contentTab===key} onClick={()=>setContentTab(key)} disabled={form.processing||testing}>{label}</button>)}</nav>
                 {contentTab==='topics'&&<SettingsPanel title="Topic rotation & keywords">
                     {instruction('keywords','Keywords · optional, comma-separated',3)}
+                    <p className="pm-admin-hint">Up to 200 distinct keywords.</p>
                     <Field id="insight-topics" label="Enabled topics · one per line" error={errorFor('topics')}><textarea id="insight-topics" rows={5} value={form.data.topics.join('\n')} onChange={event=>form.setData('topics',event.target.value.split(/\r?\n/))}/></Field>
+                    <p className="pm-admin-hint">Up to 200 enabled topics, one per line.</p>
                     <div className="pm-admin-field-grid">{numeric('topic_cooldown','Topic cooldown (days)',0,30)}{numeric('similarity_threshold','Similarity review threshold (%)',50,100)}</div>
                     <p className="pm-admin-hint">Each new report reserves one eligible topic or keyword. Generation waits when all topics are in cooldown. Similar headlines and summaries are held for review.</p>
                     <h3>Difficulty mix (reading depth)</h3><div className="pm-dc-mix">{numeric('beginner','Beginner (%)',0,100)}{numeric('intermediate','Intermediate (%)',0,100)}{numeric('advanced','Advanced (%)',0,100)}</div>
@@ -150,15 +149,14 @@ export default function CareerTrendSettings({ settings, options, connections, co
                     {instruction('excluded_topics','Excluded topics',2)}
                     {instruction('template_body','System Prompt / Editorial Instruction',10)}
                     <h3>Taxonomy & Tagging Rules</h3>
-                    {choice('primary_category','Topic / Category')}
                     {instruction('preferred_tags','Tags',2)}
                     <p className="pm-admin-hint">Prefer these tags when relevant to the verified evidence.</p>
                     <p className="pm-admin-hint">AI Badge: AI Generated (required disclosure) · Reading time: Automatically calculated</p>
                     <p className="pm-admin-hint">Worldwide research requires the existing OpenAI Responses web-search-compatible connection.</p>
                 </SettingsPanel>}
                 {contentTab==='template'&&<SettingsPanel title="Generation template">
-                    <p className="pm-admin-hint">Instructions for each generated field. Evidence and the 400–600-word article contract remain mandatory.</p>
-                    <div className="pm-dc-template-grid">{sectionGuidance.filter(([key])=>key!=='template_image').map(([key,label])=><div key={key}>{instruction(key,label,3)}</div>)}</div>
+                    <p className="pm-admin-hint">Configure the article as a unified editorial narrative. The AI may use natural headings when useful. Evidence and the 400–600-word article contract remain mandatory. Leave takeaway guidance blank to allow the AI to omit it.</p>
+                    <div className="pm-dc-template-grid">{sectionGuidance.filter(([key])=>key!=='template_image').map(([key,label])=><div key={key}>{instruction(key,label,key==='template_article_body'?8:3)}</div>)}</div>
                     <h3>Image Prompting Rule</h3>
                     <Field id="trend-cover-prompt" label="Image instructions (optional)" error={errorFor('cover_prompt')}>
                         <textarea id="trend-cover-prompt" rows={3} maxLength={CONFIG_TEXT_MAX_LENGTH} value={form.data.cover_prompt} onChange={event=>form.setData('cover_prompt',event.target.value)} aria-invalid={!!errorFor('cover_prompt')||undefined} placeholder="Professional editorial illustration, realistic workplace, no text"/>

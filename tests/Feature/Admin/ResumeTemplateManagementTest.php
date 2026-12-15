@@ -55,11 +55,32 @@ final class ResumeTemplateManagementTest extends TestCase
         $this->getJson('/admin/resume-templates')->assertForbidden();
     }
 
+    public function test_admin_can_review_a_word_template_before_publishing(): void
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            $this->markTestSkipped('DOCX analysis requires PHP ZipArchive.');
+        }
+        $this->withoutVite();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
+        $file = new UploadedFile(public_path('downloads/pmwaypoint-resume-template.docx'), 'project-manager.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true);
+        $response = $this->actingAs($admin)->postJson('/admin/resume-templates/analyze', ['template' => $file]);
+        $response->assertOk()->assertJsonPath('mode', 'variables')->assertJsonPath('definition.sections', ['experience', 'projects', 'education', 'skills', 'certifications']);
+        $this->assertDatabaseCount('resume_builder_templates', 0);
+        $definition = $response->json('definition');
+        $definition['style'] = 'modern';
+        $definition['name'] = 'Project Manager';
+        $this->post('/admin/resume-templates', ['definition' => json_encode($definition, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('resume_builder_templates', ['template_key' => $definition['id']]);
+        $this->get('/admin/resume-templates')->assertInertia(fn ($page) => $page->has('templates', 7)->where('templates.6.style', 'modern'));
+    }
+
     public function test_delegated_course_contributor_cannot_upload_templates(): void
     {
         $role = AdminRole::query()->where('name', 'Course Contributor')->sole();
         $staff = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now(), 'admin_role_id' => $role->id]);
         $this->actingAs($staff)->postJson('/admin/resume-templates', ['template' => $this->file($this->definition())])->assertForbidden();
+        $this->postJson('/admin/resume-templates/analyze', ['template' => $this->file($this->definition())])->assertForbidden();
+        $this->postJson('/admin/resume-templates', ['definition' => json_encode($this->definition(), JSON_THROW_ON_ERROR)])->assertForbidden();
         $this->assertDatabaseCount('resume_builder_templates', 0);
     }
 }

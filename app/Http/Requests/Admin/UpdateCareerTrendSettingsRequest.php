@@ -23,6 +23,10 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator): void {
+            if (in_array($this->input('settings_section'), [null, 'ai'], true) && $this->has('keywords') && ! $validator->errors()->has('keywords')
+                && count(CareerTrendSettings::keywords(['keywords' => (string) $this->input('keywords')])) > CareerTrendSettings::MAX_ROTATION_ENTRIES) {
+                $validator->errors()->add('keywords', 'Enter up to '.CareerTrendSettings::MAX_ROTATION_ENTRIES.' distinct keywords.');
+            }
             if ($this->input('settings_section') === 'ai' && ! $validator->errors()->any()) {
                 if ($this->has(['beginner','intermediate','advanced']) && array_sum($this->only(['beginner','intermediate','advanced'])) !== 100) $validator->errors()->add('beginner', 'The difficulty mix must total 100%.');
                 if ($this->has('topics') && ! $this->input('topics') && ! CareerTrendSettings::keywords(['keywords'=>(string) $this->input('keywords')])) $validator->errors()->add('topics', 'Add at least one topic or keyword.');
@@ -78,20 +82,24 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'include_source_dates' => ['required', 'boolean'],
         ];
         foreach (CareerTrendSettings::SECTION_GUIDANCE as $key => $default) {
-            $rules[$key] = ['sometimes', 'required', 'string', 'max:10000'];
+            $rules[$key] = match ($key) {
+                'template_article_body' => ['sometimes', 'required', 'string'],
+                'template_key_takeaway' => ['sometimes', 'nullable', 'string'],
+                default => ['sometimes', 'required', 'string', 'max:10000'],
+            };
         }
         foreach (CareerTrendSettings::OPTIONS as $key => $choices) {
             if ($key === 'topics') {
-                $rules[$key] = ['sometimes', 'array', 'list', 'max:500'];
+                $rules[$key] = ['sometimes', 'array', 'list', 'max:'.CareerTrendSettings::MAX_ROTATION_ENTRIES];
                 $rules[$key.'.*'] = ['required', 'string', 'max:160', 'distinct:ignore_case', 'regex:/^[^\p{C}<>]*[\p{L}\p{N}][^\p{C}<>]*$/uD'];
                 continue;
             }
             $allowed = Rule::in(array_map('strval', array_keys($choices)));
             if ($key === 'sections') {
-                $rules[$key] = ['required', 'array', 'min:1', 'max:'.count($choices)];
-                $rules[$key.'.*'] = ['required', 'string', 'distinct', Rule::in([...array_keys($choices), 'executive_summary', 'hiring_signals', 'skills', 'actions'])];
+                $rules[$key] = ['required', 'array', 'min:1', 'max:6'];
+                $rules[$key.'.*'] = ['required', 'string', 'distinct', Rule::in([...array_keys($choices), 'opening', 'key_findings', 'why_it_matters', 'local_relevance', 'next_steps', 'executive_summary', 'hiring_signals', 'skills', 'actions'])];
             } else {
-                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts','article_type','article_length','primary_category','articles_per_day','generation_mode','crawl_frequency'], true) ? 'sometimes' : 'required', 'string', $allowed];
+                $rules[$key] = [in_array($key, ['max_sources','history_days','quality_minimum','research_attempts','article_type','article_length','articles_per_day','generation_mode','crawl_frequency'], true) ? 'sometimes' : 'required', 'string', $allowed];
             }
         }
 

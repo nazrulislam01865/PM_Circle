@@ -31,7 +31,7 @@ test('removed toolbar destinations remain reachable from administration',()=>{
     for(const path of ['/admin/public-pages/insights','/admin/insight-reports/subscribers','/admin/insight-reports/comment-reports']) assert.ok(layout.includes(path),path);
 });
 test('prototype instructions supersede legacy prompts and manual retries use current template',()=>{
-    assert.match(read('app/Domain/AI/Services/AiGateway.php'),/if \(! empty\(\$context\['report_settings'\]\['prototype_template'\]\)\)/);
+    assert.match(read('app/Domain/AI/Services/AiGateway.php'),/CareerTrendArticleTemplate::unified\(\$context\['report_settings'\]/);
     assert.match(read('app/Domain/Careers/Services/CareerTrendArticleTemplate.php'),/\$length = ! empty\(\$settings\['prototype_template'\]\) \? 'editorial'/);
     assert.match(read('app/Domain/Careers/Services/CareerTrendResearchQueue.php'),/manualTemplateSettings\(\$settings, \$current\)/);
     assert.match(read('app/Http/Controllers/Admin/AI/CareerTrendWorkspaceController.php'),/CareerTrendSettings::manualTemplateSettings/);

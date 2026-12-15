@@ -2,7 +2,7 @@ import { CheckField } from '@/components/admin/ai/SettingsShared';
 const items = [
     ['sources','Source links and dates verified'],
     ['headline','Headline fact-checked against the evidence'],
-    ['takeaway','Key takeaway accuracy confirmed'],
+    ['takeaway','Key takeaway checked if present'],
     ['disclosure','AI Generated disclosure confirmed'],
 ] as const;
 export function ReviewChecklist({checked,onChange,disabled}: {checked:string[];onChange:(values:string[])=>void;disabled:boolean}) {

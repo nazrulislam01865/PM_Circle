@@ -82,7 +82,7 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
         const submenuId = `pm-member-${entry.id}-submenu`;
         return <div className="pm-member-exam-group" key={entry.id}>
             <button type="button" className={`pm-dash-nav-link pm-member-exam-toggle${(active === entry.id || (selected && !expanded)) ? ' is-active' : ''}`}
-                aria-label={entry.label} aria-description={entry.id === 'resume' ? 'AI-assisted' : memberSidebarHasAi(entry.id) ? 'Includes AI features' : undefined} title={compact ? entry.label : undefined}
+                aria-label={entry.label} aria-description={memberSidebarHasAi(entry.id) ? 'Includes AI features' : undefined} title={compact ? entry.label : undefined}
                 aria-expanded={expanded} aria-controls={submenuId}
                 onClick={() => setExpandedSubmenus(previous => ({ ...previous, [entry.id]: !expanded }))}>
                 <Icon className="pm-member-nav-icon" size={20} strokeWidth={1.9} aria-hidden="true"/>

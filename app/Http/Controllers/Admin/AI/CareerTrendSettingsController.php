@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\TrendAiConnection;
-use App\Support\Admin\HomepageMasterData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
 use App\Domain\Careers\Services\CareerTrendSettings;
@@ -58,11 +57,6 @@ final class CareerTrendSettingsController extends Controller
             }
         }
 
-        $groups = ['topics' => 'career_trend_topic', 'target_levels' => 'career_trend_target_level'];
-        $master = HomepageMasterData::options(categories: array_values($groups));
-        foreach ($groups as $field => $category) {
-            $options[$field] = array_map(fn (array $row) => ['value' => $row['value'], 'label' => $row['label']], $master[$category] ?? []);
-        }
         return $options;
     }
 
@@ -128,7 +122,7 @@ final class CareerTrendSettingsController extends Controller
                 $values['auto_publish_by'] = $request->user()->id;
             } else unset($values['auto_publish_by']);
             foreach (['automatic_research','research_retry','quality_enabled','unique_titles'] as $flag) $values[$flag] = (bool)$values[$flag];
-            foreach (['preferred_domains','excluded_domains'] as $field) {
+            foreach (['preferred_domains'] as $field) {
                 $raw = preg_split('/[,\s]+/', trim((string)$values[$field]), -1, PREG_SPLIT_NO_EMPTY) ?: [];
                 $domains = \App\Domain\Careers\Services\CareerTrendResearch::domains($values[$field]);
                 if (count(array_unique(array_map('strtolower',$raw))) !== count($domains) || count($domains)>16) throw \Illuminate\Validation\ValidationException::withMessages([$field=>'Enter up to 16 valid publisher domains without URLs.']);
@@ -136,12 +130,14 @@ final class CareerTrendSettingsController extends Controller
             }
             $urls = \App\Domain\Careers\Services\InsightFeedIngestion::urls($values);
             if (count($urls) > 8 || ($values['rss_enabled'] && ! array_filter($urls, fn ($url) => \App\Domain\Careers\Services\InsightFeedIngestion::allowedUrl($url, $values))) || array_filter($urls, fn ($url) => \App\Domain\Careers\Services\CareerTrendResearch::canonicalUrl($url) === null)) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['rss_urls' => 'Enter up to eight HTTPS feed URLs from enabled publisher domains; RSS requires at least one feed.']);
+                throw \Illuminate\Validation\ValidationException::withMessages(['rss_urls' => 'Enter up to eight public HTTPS feed URLs; RSS requires at least one feed.']);
             }
             $values['rss_urls'] = implode("\n", $urls);
             unset($values['research_tool_price_usd'], $values['research_reserve_usd']); // Legacy per-feature pricing is no longer used.
             foreach (['research_max_tool_calls','research_daily_limit'] as $field) $values[$field] = (string) ($values[$field] ?? '');
             if ((int)$values['minimum_sources'] > (int)$values['max_sources']) throw \Illuminate\Validation\ValidationException::withMessages(['max_sources'=>'Maximum sources must be at least the minimum sources.']);
+            if ($values['beginner'] + $values['intermediate'] + $values['advanced'] !== 100) throw \Illuminate\Validation\ValidationException::withMessages(['beginner'=>'The difficulty mix must total 100%.']);
+            if (! \App\Domain\Careers\Services\CareerTrendTopicRotation::pool($values)) throw \Illuminate\Validation\ValidationException::withMessages(['topics'=>'Add at least one topic or keyword that is not excluded.']);
             $values['cover_prompt'] = trim((string) $values['cover_prompt']);
             $values['excluded_topics'] = implode(', ', \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) ($values['excluded_topics'] ?? ''), '/[,\r\n]+/'));
             $values['keywords'] = implode(', ', \App\Domain\DailyChallenge\Services\WorkspaceRules::list((string) ($values['keywords'] ?? ''), '/[,\r\n]+/'));

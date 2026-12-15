@@ -37,6 +37,7 @@ final class AiGatewayIntegrityTest extends TestCase
         config()->set('pm-ai.allowed_models', [self::TEST_MODEL]);
         config()->set('pm-ai.api_key', 'testing-never-used');
         config()->set('pm-ai.global_daily_budget_usd', 10);
+        config()->set('pm-ai.max_requests_per_minute', 6);
         config()->set('pm-ai.hard_chat_daily', 100);
         config()->set('pm-ai.hard_chat_cycle', 100);
         config()->set('pm-ai.hard_chat_conversation', 20);
@@ -143,6 +144,54 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertDatabaseCount('ai_pmp_token_allocations', 0);
         $this->assertDatabaseCount('ai_chat_usage_buckets', 0);
         $this->assertSame(1, \App\Domain\AI\Services\AiMemberConcurrency::pending($this->member->id));
+    }
+
+    public function test_pmp_http_help_retries_use_one_shared_wallet_reservation_and_settlement(): void
+    {
+        $this->member->update(['onboarding_step' => 3]);
+        $url = "/exams/pmp/attempts/{$this->attempt}/questions/{$this->question}/ai-help";
+        $input = $this->input();
+        $first = $this->actingAs($this->member)->postJson($url, $input)->assertStatus(202);
+        $requestId = $first->json('request_id');
+        $this->postJson($url, $input)->assertStatus(202)->assertJsonPath('request_id', $requestId);
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->assertDatabaseCount('ai_request_allocations', 1);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 3, 'reserved' => 2]);
+
+        $this->app->instance(AiProvider::class, new class implements AiProvider {
+            public function generate(string $model, string $instructions, array $context,
+                array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                return ['id' => 'resp_http_test', 'model' => $model,
+                    'result' => ['explanation' => 'Use the change-control process.', 'nextStep' => 'Review impact and approvals.'],
+                    'input_tokens' => 100, 'cached_tokens' => 20, 'output_tokens' => 50];
+            }
+        });
+        app(AiExecutionService::class)->execute((int) DB::table('ai_requests')->where('request_uuid', $requestId)->value('id'));
+        $this->postJson($url, $input)->assertOk()->assertJsonPath('request_id', $requestId)
+            ->assertJsonPath('status', 'completed')->assertJsonPath('credits_charged', 2);
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->assertDatabaseCount('ai_request_allocations', 1);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 3, 'reserved' => 0, 'spent_lifetime' => 2]);
+        $this->assertDatabaseCount('ai_pmp_token_allocations', 0);
+    }
+
+    public function test_admission_limit_blocks_new_requests_but_not_idempotent_retries(): void
+    {
+        config()->set('pm-ai.max_requests_per_minute', 1);
+        $gateway = app(AiGateway::class);
+        $input = $this->input();
+        $receipt = $gateway->submit($this->member, $input);
+        $this->assertSame($receipt['request_id'], $gateway->submit($this->member, $input)['request_id']);
+        try {
+            $gateway->submit($this->member, $this->input());
+            $this->fail('A new request must not bypass the admission limit.');
+        } catch (AiFailure $e) {
+            $this->assertSame('RATE_LIMITED', $e->safeCode);
+        }
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->assertDatabaseCount('ai_request_allocations', 1);
+        $this->assertSame(2, (int) DB::table('ai_credit_wallets')->where('user_id', $this->member->id)->value('reserved'));
     }
 
     public function test_a_validated_reply_settles_credits_and_one_chat_unit(): void
@@ -354,6 +403,51 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(0, \App\Domain\AI\Services\AiMemberConcurrency::pending($this->member->id));
     }
 
+    public function test_suspended_account_cannot_admit_or_execute_a_queued_ai_request(): void
+    {
+        $receipt = app(AiGateway::class)->submit($this->member, $this->input());
+        $id = (int) DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+        // Leave the authenticated model stale to exercise the locked account recheck.
+        DB::table('users')->where('id', $this->member->id)->update(['status' => 'suspended']);
+        try {
+            app(AiGateway::class)->submit($this->member, $this->input());
+            $this->fail('A suspended member must not admit new work.');
+        } catch (AiFailure $failure) {
+            $this->assertSame('NOT_ENTITLED', $failure->safeCode);
+        }
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->mock(AiProvider::class, fn ($mock) => $mock->shouldNotReceive('generate'));
+        Http::fake();
+        app(AiExecutionService::class)->execute($id);
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'failed', 'error_code' => 'NOT_ENTITLED']);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 5, 'reserved' => 0]);
+    }
+
+    public function test_existing_wallet_and_cycle_issuance_do_not_repeat_wallet_locks(): void
+    {
+        $credits = app(AiCreditService::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            DB::transaction(fn () => $credits->wallet($this->member->id));
+            $this->assertCount(1, DB::getQueryLog());
+            DB::flushQueryLog();
+            $this->assertTrue($credits->ensureCycle($this->member->id, 'subscription_cycle', 'test:cycle', 10, now()->addWeek()));
+            $walletReads = collect(DB::getQueryLog())->filter(fn ($q) => str_starts_with(strtolower($q['query']), 'select') && str_contains($q['query'], 'ai_credit_wallets'));
+            $this->assertCount(1, $walletReads);
+            DB::flushQueryLog();
+            $this->assertFalse($credits->ensureCycle($this->member->id, 'subscription_cycle', 'test:cycle', 10, now()->addWeek()));
+            $this->assertCount(1, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertTrue($credits->ensureCycle($this->member->id, 'subscription_cycle', 'test:cycle', 15, now()->addWeek()));
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 20, 'reserved' => 0]);
+        $this->assertSame(15, (int) DB::table('ai_credit_grants')->where('user_id', $this->member->id)->where('source', 'subscription_cycle')->sum('total'));
+    }
+
     public function test_subscription_cycle_grant_is_idempotent(): void
     {
         config()->set('pm-ai.subscription_grants_enabled', true);
@@ -513,7 +607,7 @@ final class AiGatewayIntegrityTest extends TestCase
     public function test_ten_mixed_paid_replies_share_wallet_and_record_physical_calls(): void
     {
         config(['pm-ai.shared_assistant_allowance' => true, 'pm-ai.pmp_external_moderation' => false,
-            'cache.default' => 'array']);
+            'cache.default' => 'array', 'pm-ai.max_requests_per_minute' => 10]);
         $this->enableFollowups();
         $this->member->forceFill(['onboarding_step' => 3, 'email_verified_at' => now(), 'status' => 'active', 'is_admin' => false])->save();
         $course = \App\Models\LearningCourse::query()->create([

@@ -173,6 +173,11 @@
         1,
         2
       ]
+    ],
+    "option_ids": [
+      "free_courses_previews",
+      "plus_courses",
+      "pro_courses"
     ]
   },
   {
@@ -287,6 +292,11 @@
         1,
         2
       ]
+    ],
+    "option_ids": [
+      "sample_sets",
+      "standard_sets",
+      "advanced_sets"
     ]
   },
   {
@@ -311,6 +321,11 @@
         1,
         2
       ]
+    ],
+    "option_ids": [
+      "sample_practice",
+      "standard_mocks",
+      "advanced_mocks"
     ]
   },
   {
@@ -349,6 +364,11 @@
       [
         2
       ]
+    ],
+    "option_ids": [
+      "sample_results",
+      "history_trends",
+      "detailed_analytics"
     ]
   },
   {
@@ -386,6 +406,10 @@
       [
         1
       ]
+    ],
+    "option_ids": [
+      "sample_scenarios",
+      "standard_library"
     ]
   },
   {
@@ -511,6 +535,10 @@
       [
         1
       ]
+    ],
+    "option_ids": [
+      "section_level_suggestions",
+      "advanced_tailoring"
     ]
   },
   {
@@ -535,6 +563,11 @@
         1,
         2
       ]
+    ],
+    "option_ids": [
+      "5_questions",
+      "10_questions",
+      "20_questions"
     ]
   },
   {

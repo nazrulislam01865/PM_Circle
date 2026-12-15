@@ -13,6 +13,11 @@ test('worker uses saved model and size, reports actual pixels, rejects before st
     const job = read('app/Domain/DailyChallenge/Jobs/GenerateDailyChallengeCover.php');
     assert.match(job, /\$configuration = \$connection->configuration\(\);/);
     assert.match(job, /\$size = \$configuration\['size'\];/);
+    assert.doesNotMatch(job, /cover_size|ratioMatches\(\$size, '16:10'\)/);
+    assert.match(job, /EditorialImageConnection::sizeError\(\$size, \$model\)/);
+    assert.match(job, /EditorialImageConnection::request\(\$model, \$prompt, \$size\)/);
+    assert.doesNotMatch(read('app/Http/Requests/Admin/UpdateCareerTrendSettingsRequest.php'), /'cover_size'/);
+    assert.doesNotMatch(read('app/Domain/Careers/Services/CareerTrendArticleTemplate.php'), /16:10/);
     assert.match(job, /'requested_size' => \$size/);
     assert.match(job, /'returned_size' => \$actualSize/);
     assert.match(job, /Required canvas:/);

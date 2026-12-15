@@ -1,9 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import { AdminTabLabel } from '@/components/admin/AdminTabLabel';
-import { AdminToggleSwitch } from '@/components/admin/AdminToggleSwitch';
-import { EditorialCoverSettings } from '@/components/admin/ai/EditorialCoverSettings';
 import { ConnectionPanel, Field, SettingsDisclosure, CheckField, type Connection } from '@/components/admin/ai/SettingsShared';
-import { SourceDomainChecklist } from '@/components/admin/career-trends/SourceDomainChecklist';
 import { SourceReadiness } from '@/components/admin/career-trends/SourceReadiness';
 import { insightReviewListPath } from '@/components/admin/career-trends/reviewState';
 import { TrendDraftWorkspace, queueInsightDraft } from '@/components/admin/career-trends/TrendDraftWorkspace';
@@ -12,7 +9,6 @@ import { FlaskConical, Save } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { AdminChoice } from '@/components/admin/AdminChoice';
-import { AdminCreatableMultiChoice } from '@/components/admin/AdminCreatableMultiChoice';
 import { EditorialImageConnectionPicker } from '@/components/admin/ai/EditorialImageConnectionPicker';
 import { publishingPreview, resizePublicationTimes, scheduleValidation } from '@/components/admin/career-trends/schedule';
 import { settingsMatch } from '@/components/admin/career-trends/settingsState';
@@ -36,18 +32,18 @@ type Settings = Record<SectionGuidanceKey, string> & {
     custom_schedule?: boolean;
     ai_provider: Provider; preferred_tags: string; rss_enabled: boolean; rss_urls: string; crawl_frequency: string;
     cover_enabled: boolean; cover_prompt: string; automation_enabled: boolean; keywords: string; excluded_topics: string; template_title: string; template_tone: string; template_summary: string; template_body: string;
-    cover_size: string; evergreen_override: boolean; articles_per_day: string;
+    evergreen_override: boolean; articles_per_day: string;
     frequency: string; publish_day: string; publish_time: string; timezone: string; generation_mode: string; publish_days: string[]; publish_times: string[]; prototype_template: boolean;
-    lead_hours: string; publishing_mode: string; topics: string[]; target_levels: string[];
+    lead_hours: string; publishing_mode: string; topics: string[]; topic_cooldown:number; similarity_threshold:number; beginner:number; intermediate:number; advanced:number; report_guidance:string;
     market: string; primary_category: string; article_type: string; article_length: string; title_pattern: string; sections: string[];
     source_policy: string; lookback_days: string; minimum_sources: string;
-    research_max_tool_calls:string; research_daily_limit:string; automatic_research:boolean; research_retry:boolean; quality_enabled:boolean; unique_titles:boolean; max_sources:string; history_days:string; quality_minimum:string; research_attempts:string; preferred_domains:string; excluded_domains:string; quality_instructions:string;
+    research_max_tool_calls:string; research_daily_limit:string; automatic_research:boolean; research_retry:boolean; quality_enabled:boolean; unique_titles:boolean; max_sources:string; history_days:string; quality_minimum:string; research_attempts:string; preferred_domains:string; quality_instructions:string;
     include_source_links: boolean; include_source_dates: boolean; insufficient_sources: string;
 };
 type Option = { value: string; label: string };
 type Props = { researchConfigured:boolean; tab?: string; coverModel: string; coverConnection: string; settings: Settings; options: Record<string, Option[]>; connections: Record<Provider, TrendConnection> };
 type StringSettingKey = { [K in keyof Settings]-?: Settings[K] extends string ? K : never }[keyof Settings];
-type SelectKey = Exclude<StringSettingKey, SectionGuidanceKey | 'rss_enabled' | 'rss_urls' | 'prototype_template' | 'publish_days' | 'publish_times' | 'preferred_tags' | 'cover_size' | 'evergreen_override' | 'ai_provider' | 'topics' | 'target_levels' | 'sections' | 'include_source_links' | 'include_source_dates' | 'title_pattern' | 'automation_enabled' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'cover_enabled' | 'cover_prompt' | 'automatic_research' | 'research_retry' | 'quality_enabled' | 'unique_titles' | 'preferred_domains' | 'excluded_domains' | 'quality_instructions' | 'research_max_tool_calls' | 'research_daily_limit'>;
+type SelectKey = Exclude<StringSettingKey, SectionGuidanceKey | 'rss_enabled' | 'rss_urls' | 'prototype_template' | 'publish_days' | 'publish_times' | 'preferred_tags' | 'evergreen_override' | 'ai_provider' | 'topics' | 'sections' | 'include_source_links' | 'include_source_dates' | 'title_pattern' | 'automation_enabled' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'cover_enabled' | 'cover_prompt' | 'automatic_research' | 'research_retry' | 'quality_enabled' | 'unique_titles' | 'preferred_domains' | 'research_max_tool_calls' | 'research_daily_limit' | 'report_guidance' | 'quality_instructions'>;
 
 function SettingsPanel({ title, children }: { title: string; children: ReactNode }) {
     return <section className="pm-admin-panel pm-career-settings-panel"><h2>{title}</h2>{children}</section>;
@@ -83,6 +79,8 @@ export default function CareerTrendSettings({ settings, options, connections, co
         publish_times: settings.publish_times,
     });
     const [savedSettings, setSavedSettings] = useState(settings);
+    const [contentTab, setContentTab] = useState<'topics'|'template'|'model'|'publishing'>('model');
+    const mixTotal = form.data.beginner + form.data.intermediate + form.data.advanced;
     const dirty = !settingsMatch(form.data, savedSettings);
     const [testing,setTesting] = useState(false);
     const [testError,setTestError] = useState('');
@@ -93,9 +91,8 @@ export default function CareerTrendSettings({ settings, options, connections, co
     const choice = (key: SelectKey, label: string) => <AdminChoice id={`career-trends-${key}`} label={label} value={form.data[key]}
         options={key === 'publish_time' ? (timeOptions.some(item => item.value === form.data.publish_time) ? timeOptions : [...timeOptions, { value: form.data.publish_time, label: form.data.publish_time }]) : options[key]}
         onChange={value => { if (key === 'article_type') { form.setData(data => ({...data, article_type: value, lookback_days: value === 'News Update' ? '3' : value === 'Research Insight' ? '365' : '30', evergreen_override: value === 'Research Insight' && data.evergreen_override})); } else if (key==='frequency'&&value==='weekly'&&form.data.generation_mode==='multiple'&&form.data.publish_times.length===1) {form.setData(data=>({...data,frequency:value,publish_times:resizePublicationTimes(data.publish_times,Number(data.articles_per_day))}));} else form.setData(key, value); }} error={errorFor(key)} required/>;
-    const instruction = (key: SectionGuidanceKey | 'rss_urls' | 'preferred_tags' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'excluded_domains' | 'quality_instructions', label: string, maxLength = 1000, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={maxLength} value={form.data[key]??''} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
-    const multi = (key: 'topics' | 'target_levels', label: string) => <AdminCreatableMultiChoice id={`career-trends-${key}`} label={label} options={options[key]}
-        value={form.data[key]} onChange={value => form.setData(key, value)} maxSelections={500} error={errorFor(key)}/>;
+    const instruction = (key: SectionGuidanceKey | 'rss_urls' | 'preferred_tags' | 'keywords' | 'excluded_topics' | 'template_title' | 'template_tone' | 'template_summary' | 'template_body' | 'preferred_domains' | 'report_guidance', label: string, maxLength = 1000, rows = 2) => <Field id={`career-trends-${key}`} label={label} error={errorFor(key)}><textarea id={`career-trends-${key}`} rows={rows} maxLength={maxLength} value={form.data[key]??''} aria-invalid={!!errorFor(key)} onChange={event => form.setData(key, event.target.value)}/></Field>;
+    const numeric = (key:'topic_cooldown'|'similarity_threshold'|'beginner'|'intermediate'|'advanced', label:string, min:number, max:number) => <Field id={`insight-${key}`} label={label} error={errorFor(key)}><input id={`insight-${key}`} type="number" min={min} max={max} step={1} value={form.data[key]} onChange={event=>form.setData(key,Number(event.target.value))}/></Field>;
     const connection = connections[settings.ai_provider];
     const legacyBatch = !settings.custom_schedule && settings.generation_mode==='multiple' && form.data.generation_mode==='multiple' && form.data.publish_times.length===1 && form.data.frequency==='daily';
     const scheduleError = legacyBatch ? '' : scheduleValidation(form.data);
@@ -107,8 +104,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
         catch(error){setTestError(error instanceof Error?error.message:'Test generation failed.');}
         finally{setTesting(false);}
     };
-    const saveButton = <button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={form.processing||testing||(tab==='ai'&&!validSchedule)}><Save size={16}/>{form.processing?'Saving…':tab==='content'?'Save Sources':'Save Configuration'}</button>;
-    const automaticSources=form.data.automatic_research||form.data.rss_enabled;
+    const saveButton = <button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={form.processing||testing||(tab==='ai'&&(!validSchedule||mixTotal!==100))}><Save size={16}/>{form.processing?'Saving…':tab==='content'?'Save Sources':'Save Configuration'}</button>;
     const cancelButton=<button type="button" className="pm-admin-button" disabled={form.processing||testing} onClick={()=>{const saved={...savedSettings,ai_provider:settings.ai_provider};form.setData(saved);form.setDefaults(saved);form.clearErrors();setTestError('');}}>Cancel</button>;
     const saveStatus = <>{form.recentlySuccessful && <span role="status" className="pm-trend-save-status">Settings saved successfully.</span>}{form.hasErrors && <span role="alert" className="pm-admin-error">Check the highlighted settings.</span>}</>;
     const actions = <div className="pm-trend-setup-savebar">{saveStatus}<div className="pm-career-settings-actions">{cancelButton}<button type="button" className="pm-admin-button" disabled={testing||form.processing||dirty} onClick={()=>void testPrompt()}><FlaskConical size={16}/>{testing?'Queuing…':'Test Prompt Generation'}</button>{saveButton}</div></div>;
@@ -119,24 +115,18 @@ export default function CareerTrendSettings({ settings, options, connections, co
         <div className="pm-dc-main pm-dc-setup pm-trend-setup">
         <nav className="pm-dc-tabs" aria-label="Insights setup">{[['content','Data sources & ingestion'],['ai','AI prompt & model'],['history','Run history']].map(([key,label]) => <Link key={key} href={applicationUrl(`/admin/ai/insights?section=setup&tab=${key}`)} preserveScroll preserveState={false} only={['tab']} onClick={event=>{if(key===tab||form.processing||testing||(dirty&&!window.confirm('Discard unsaved settings and switch tabs?')))event.preventDefault();}} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}</nav>
         {tab === 'history' ? <TrendDraftWorkspace key="history" history minimum={Number(settings.minimum_sources)} coverEnabled={settings.cover_enabled} timezone={settings.timezone}/> :
-        <form id="career-trends-settings" className="pm-career-settings" onSubmit={event => { event.preventDefault(); form.transform(data=>{const {generation_mode,publish_days,publish_times,custom_schedule,...other}=data;return {...other,...(tab==='content'?{automatic_research:automaticSources,rss_enabled:automaticSources&&Boolean(data.rss_urls?.trim())}:{}),settings_section:tab,...(tab==='ai'&&!legacyBatch?{generation_mode,publish_days:publish_days.length?publish_days:['0'],publish_times}:{})};}); form.put(applicationUrl('/admin/ai/insights'), { preserveScroll: true, onSuccess: page=>{const saved=page.props.settings as Settings|undefined;if(saved){setSavedSettings(saved);form.setData(saved);form.setDefaults(saved);setTestError('');}} }); }}>
+        <form id="career-trends-settings" className="pm-career-settings" onSubmit={event => { event.preventDefault(); form.transform(data=>{const {generation_mode,publish_days,publish_times,custom_schedule,...other}=data;return {...other,...(tab==='content'?{rss_enabled:Boolean(data.rss_urls?.trim())}:{topics:data.topics.map(topic=>topic.trim()).filter(Boolean)}),settings_section:tab,...(tab==='ai'&&!legacyBatch?{generation_mode,publish_days:publish_days.length?publish_days:['0'],publish_times}:{})};}); form.put(applicationUrl('/admin/ai/insights'), { preserveScroll: true, onSuccess: page=>{const saved=page.props.settings as Settings|undefined;if(saved){setSavedSettings(saved);form.setData(saved);form.setDefaults(saved);setTestError('');}} }); }}>
             {form.hasErrors && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Please correct the settings and try again. {Object.values(form.errors).join(' · ')}</p>}
             {tab === 'content' && <div className="pm-dc-stack pm-trend-content-compact">
                 <SettingsPanel title="Data Source & Crawler Configuration">
-                    <div className="pm-insight-source-toggle"><AdminToggleSwitch checked={automaticSources} label="Automatic Web Crawling & RSS Feeds" onChange={value=>form.setData(data=>({...data,automatic_research:value,rss_enabled:value&&Boolean(data.rss_urls?.trim())}))}/><span>Automatic Web Crawling &amp; RSS Feeds ({automaticSources?'Enabled':'Disabled'})</span></div>
-                    {form.data.automatic_research && <p className="pm-admin-hint" role="status">{!researchConfigured?'Save settings and check your assigned AI connection.':'Web research uses the saved AI connection. RSS runs only when feed URLs are configured.'}</p>}
-                    <SourceDomainChecklist allowed={form.data.preferred_domains} excluded={form.data.excluded_domains} onChange={(allowed,excluded)=>form.setData(data=>({...data,preferred_domains:allowed,excluded_domains:excluded}))} error={errorFor('preferred_domains')??errorFor('excluded_domains')}/>
-                    <h3>Filter & Keyword Rules</h3>
-                    {instruction('keywords','Keywords',1000,2)}
-                    {multi('target_levels','Job level')}
-                    {automaticSources&&choice('crawl_frequency','Crawl Frequency (RSS)')}
-                    {(automaticSources||errorFor('rss_urls'))&&<SettingsDisclosure title="Optional RSS feed URLs" hasError={!!errorFor('rss_urls')}>{instruction('rss_urls','RSS / Atom feed URLs (one HTTPS URL per line)',4100,3)}<p className="pm-admin-hint">RSS collects new items from publisher feeds at the selected frequency. Leave empty to use web research only. Up to eight public HTTPS feed URLs from allowed publishers.</p></SettingsDisclosure>}
+                    <p className="pm-admin-hint" role="status">Worldwide web research is always enabled for Insights. {researchConfigured?'The saved AI research connection is configured.':'Check the assigned web-search-capable AI connection before generating.'}</p>
+                    {instruction('preferred_domains','Suggested sources (optional, publisher domains)',1500,3)}
+                    <p className="pm-admin-hint">Add publisher domains separated by commas or new lines. AI may use them as research leads, but can discover and use any credible source worldwide. Leave empty for unrestricted discovery.</p>
+                    {choice('crawl_frequency','Crawl frequency (RSS)')}
+                    <SettingsDisclosure title="Optional RSS feed URLs" hasError={!!errorFor('rss_urls')}>{instruction('rss_urls','RSS / Atom feed URLs (one HTTPS URL per line)',4100,3)}<p className="pm-admin-hint">Optional public feeds supplement global web research. Up to eight HTTPS feed URLs; leave empty to use web research alone.</p></SettingsDisclosure>
                 </SettingsPanel>
-                <SettingsDisclosure title="Advanced source safeguards" hasError={['market','lookback_days','minimum_sources','max_sources','topics','excluded_topics','research_max_tool_calls','research_daily_limit','research_attempts'].some(key=>!!errorFor(key as keyof Settings))}>
-                    <div className="pm-admin-field-grid">{choice('market','Market')}{choice('lookback_days','Source freshness')}{choice('minimum_sources','Minimum verified sources')}{choice('max_sources','Maximum sources')}</div>
-                    {multi('topics','Fallback research topics (when keywords are empty)')}
-                    {instruction('excluded_topics','Excluded topics',1000,2)}
-                    {form.data.article_type==='Research Insight'&&<CheckField checked={form.data.evergreen_override} onChange={value=>form.setData('evergreen_override',value)}>Allow clearly dated evergreen research</CheckField>}
+                <SettingsDisclosure title="Advanced source safeguards" hasError={['lookback_days','minimum_sources','max_sources','research_max_tool_calls','research_daily_limit','research_attempts'].some(key=>!!errorFor(key as keyof Settings))}>
+                    <div className="pm-admin-field-grid">{choice('lookback_days','Source freshness')}{choice('minimum_sources','Minimum verified sources')}{choice('max_sources','Maximum sources')}</div>
                     <SettingsDisclosure title="Research budget and retries" hasError={['research_max_tool_calls','research_daily_limit','research_attempts'].some(key=>!!errorFor(key as keyof Settings))}>
                         <div className="pm-admin-field-grid">{([['research_max_tool_calls','Maximum tool calls per request'],['research_daily_limit','Daily research request limit']] as const).map(([key,label])=><Field key={key} id={`career-trends-${key}`} label={label} error={errorFor(key)}><input id={`career-trends-${key}`} type="number" min="1" max={key==='research_max_tool_calls'?10:100} value={form.data[key]} onChange={e=>form.setData(key,e.target.value)}/></Field>)}</div>
                         <CheckField checked={form.data.research_retry} onChange={value=>form.setData('research_retry',value)}>Retry eligible research and reports</CheckField>{choice('research_attempts','Maximum attempts')}
@@ -145,24 +135,55 @@ export default function CareerTrendSettings({ settings, options, connections, co
                 <SourceReadiness savedFeedUrls={settings.rss_enabled?(settings.rss_urls??'').split(/\r?\n/).filter(Boolean):[]} disabled={dirty||form.processing} actions={<>{cancelButton}{saveButton}</>} status={saveStatus}/>
             </div>}
             {tab === 'ai' && <div className="pm-dc-stack pm-trend-content-compact">
-                <SettingsPanel title="AI Model & Editorial Prompt Settings">
-                    <ConnectionPanel key={settings.ai_provider} inline refreshHealth={false} feature="career-trends" trendProvider={settings.ai_provider} connection={{ ...connection, configured: false }}/>
+                <div><h2>Topics &amp; content</h2><p className="pm-admin-hint">Choose what Insights researches, writes and illustrates.</p></div>
+                <nav className="pm-dc-tabs pm-dc-subtabs" aria-label="Insights content settings">{([['model','AI model'],['topics','Topic rotation & keywords'],['template','Generation template'],['publishing','Publishing & scheduling']] as const).map(([key,label])=><button key={key} type="button" className={contentTab===key?'is-active':''} aria-pressed={contentTab===key} onClick={()=>setContentTab(key)} disabled={form.processing||testing}>{label}</button>)}</nav>
+                {contentTab==='topics'&&<SettingsPanel title="Topic rotation & keywords">
+                    {instruction('keywords','Keywords · optional, comma-separated',1000,3)}
+                    <Field id="insight-topics" label="Enabled topics · one per line" error={errorFor('topics')}><textarea id="insight-topics" rows={5} value={form.data.topics.join('\n')} onChange={event=>form.setData('topics',event.target.value.split(/\r?\n/))}/></Field>
+                    <div className="pm-admin-field-grid">{numeric('topic_cooldown','Topic cooldown (days)',0,30)}{numeric('similarity_threshold','Similarity review threshold (%)',50,100)}</div>
+                    <p className="pm-admin-hint">Each new report reserves one eligible topic or keyword. Generation waits when all topics are in cooldown. Similar headlines and summaries are held for review.</p>
+                    <h3>Difficulty mix (reading depth)</h3><div className="pm-dc-mix">{numeric('beginner','Beginner (%)',0,100)}{numeric('intermediate','Intermediate (%)',0,100)}{numeric('advanced','Advanced (%)',0,100)}</div>
+                    <p className={mixTotal===100?'pm-admin-hint':'pm-admin-error'} aria-live="polite">Total: {mixTotal}%{mixTotal!==100?' · Must equal 100%.':''}</p>
+                    {instruction('template_tone','Language and tone (English)',1000,3)}
+                    {instruction('report_guidance','Report guidance',2000,4)}
+                    {instruction('excluded_topics','Excluded topics',1000,2)}
                     {instruction('template_body','System Prompt / Editorial Instruction',2000,10)}
                     <h3>Taxonomy & Tagging Rules</h3>
                     {choice('primary_category','Topic / Category')}
                     {instruction('preferred_tags','Tags',400,2)}
+                    <p className="pm-admin-hint">Prefer these tags when relevant to the verified evidence.</p>
                     <p className="pm-admin-hint">AI Badge: AI Generated (required disclosure) · Reading time: Automatically calculated</p>
+                    <p className="pm-admin-hint">Worldwide research requires the existing OpenAI Responses web-search-compatible connection.</p>
+                </SettingsPanel>}
+                {contentTab==='template'&&<SettingsPanel title="Generation template">
+                    <p className="pm-admin-hint">Instructions for each generated field. Evidence and the 400–600-word article contract remain mandatory.</p>
+                    <div className="pm-dc-template-grid">{sectionGuidance.filter(([key])=>key!=='template_image').map(([key,label])=><div key={key}>{instruction(key,label,1000,3)}</div>)}</div>
                     <h3>Image Prompting Rule</h3>
-                    <EditorialCoverSettings compact id="trend" enabled={form.data.cover_enabled} prompt={form.data.cover_prompt} model={coverModel} connection={coverConnection} onEnabled={value=>form.setData('cover_enabled',value)} onPrompt={value=>form.setData('cover_prompt',value)} error={errorFor('cover_prompt')} enabledError={errorFor('cover_enabled')}/>
-                    <p className="pm-admin-hint">The editorial template requires 400–600 words, evidence and a key takeaway.</p>
+                    <Field id="trend-cover-prompt" label="Image instructions (optional)" error={errorFor('cover_prompt')}>
+                        <textarea id="trend-cover-prompt" rows={3} maxLength={1000} value={form.data.cover_prompt} onChange={event=>form.setData('cover_prompt',event.target.value)} aria-invalid={!!errorFor('cover_prompt')||undefined} placeholder="Professional editorial illustration, realistic workplace, no text"/>
+                    </Field>
+                    {instruction('template_image','Cover image brief & alt text',1000,3)}
+                </SettingsPanel>}
+                {contentTab==='model'&&<>
+                <SettingsPanel title="AI Model Settings">
+                    <ConnectionPanel key={settings.ai_provider} inline refreshHealth={false} feature="career-trends" trendProvider={settings.ai_provider} connection={{ ...connection, configured: false }}/>
                 </SettingsPanel>
-                <SettingsDisclosure title="Advanced generation safeguards" hasError={['article_type','history_days','quality_minimum','quality_enabled','cover_size'].some(key=>!!errorFor(key as keyof Settings))}>
+                <EditorialImageConnectionPicker sharedWith="Daily Challenge" onSaved={()=>router.reload({only:['coverModel','coverConnection']})}/>
+                <SettingsPanel title="Insights cover settings">
+                    <CheckField checked={form.data.cover_enabled} onChange={value=>form.setData('cover_enabled',value)}>Generate AI cover images</CheckField>
+                    {errorFor('cover_enabled')&&<p role="alert" className="pm-admin-error">{errorFor('cover_enabled')}</p>}
+                    {coverConnection!=='Configured'&&<p className="pm-admin-hint">Leave cover generation off until the image connection and pricing are configured.</p>}
+                    <p className="pm-admin-hint">Image model: {coverModel}. Uses a separate paid image request with approved AI Workspace pricing and budgets. Scheduled publication waits for a ready cover when enabled. An editor can explicitly release without a cover after an image failure.</p>
+                    <p className="pm-admin-hint">Insights and Daily Challenge use the dimensions saved in the image generation connection above. Image instructions and cover briefs are managed in Generation template.</p>
+                </SettingsPanel>
+                <SettingsDisclosure title="Advanced generation safeguards" hasError={['article_type','history_days','evergreen_override','quality_minimum','quality_enabled'].some(key=>!!errorFor(key as keyof Settings))}>
                     <div className="pm-admin-field-grid">{choice('article_type','Evidence / article type')}{choice('history_days','Originality lookback')}{choice('quality_minimum','Minimum quality score')}</div>
+                    {form.data.article_type==='Research Insight'&&<CheckField checked={form.data.evergreen_override} onChange={value=>form.setData('evergreen_override',value)}>Allow clearly dated evergreen research</CheckField>}
                     <CheckField checked={form.data.quality_enabled} onChange={form.data.publishing_mode==='automatic'?undefined:value=>form.setData('quality_enabled',value)}>Enable AI self-assessment{form.data.publishing_mode==='automatic'?' (required for automatic publishing)':''}</CheckField>
                     <p className="pm-admin-hint">AI self-assessment is not independent fact verification.</p>
-                    {form.data.cover_enabled&&<Field id="trend-cover-size" label="Cover resolution (16:10)" error={errorFor('cover_size')}><input id="trend-cover-size" value={form.data.cover_size} onChange={e=>form.setData('cover_size',e.target.value)} maxLength={9}/></Field>}
-                    <EditorialImageConnectionPicker sharedWith="Daily Challenge" onSaved={()=>router.reload({only:['coverModel','coverConnection']})}/>
                 </SettingsDisclosure>
+                </>}
+                {contentTab==='publishing'&&<>
                 <SettingsPanel title="Publishing & Scheduling">
                     <fieldset className="pm-career-settings-sections pm-insight-publishing-policy"><legend>How should Insights be published?</legend>
                         <div className="pm-admin-field-grid">{([
@@ -188,6 +209,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
                     {!form.data.automation_enabled&&<p className="pm-admin-hint">Automatic generation is off. You can still generate and review drafts manually.</p>}
                 </SettingsPanel>
                 {validSchedule&&<PublishingCards settings={form.data}/>}
+                </>}
                 {testError&&<p role="alert" className="pm-admin-error">{testError}</p>}
                 <p className="pm-admin-hint">Save changes before testing. Test generation creates a private draft for review.</p>
             </div>}

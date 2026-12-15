@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\DB;
 /** Shared member wallet reporting; provider token quotas are not spendable credits. */
 final class MemberAiUsage
 {
-    public function summary(User $user, bool $includeActivity = true): array
+    public function summary(User $user, bool $includeActivity = true, bool $includeSources = false): array
     {
         app(AiMemberAllowance::class)->sync($user);
         $now = now();
-        $balance = app(AiCreditService::class)->allocationSummary((int) $user->id);
+        $balance = app(AiCreditService::class)->allocationSummary((int) $user->id, $includeSources);
         $start = $now->copy()->setTimezone('Asia/Dhaka')->startOfMonth()->utc();
         $end = $start->copy()->setTimezone('Asia/Dhaka')->addMonthNoOverflow()->utc();
         $activity = $includeActivity ? DB::table('ai_requests')->where('user_id', $user->id)

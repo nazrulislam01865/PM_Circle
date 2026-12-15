@@ -83,7 +83,7 @@ final class AiUsageDashboardController extends Controller
                 'enabled' => (bool) config('pm-ai.enabled'),
                 'subscription_grants_enabled' => (bool) config('pm-ai.subscription_grants_enabled'),
                 'complimentary_grants_enabled' => (bool) config('pm-ai.enabled') && (bool) config('pm-ai.allow_demo_credit_grants')
-                    && \App\Domain\Billing\Actions\SetTemporaryMembership::enabled(),
+                    && \App\Domain\Billing\Actions\SetTemporaryMembership::honoursExistingGrants(),
                 'purchases_enabled' => (bool) config('pm-ai.purchases_enabled'),
                 'shared_assistant_allowance' => (bool) config('pm-ai.shared_assistant_allowance', true),
                 'execution' => [

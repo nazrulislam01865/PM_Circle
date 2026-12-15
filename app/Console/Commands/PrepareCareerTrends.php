@@ -7,7 +7,6 @@ use App\Domain\AI\Services\AiEditorialService;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\CareerTrendSchedule;
 use App\Domain\Careers\Services\CareerTrendSettings;
-use App\Domain\Careers\Services\CareerTrendSourceSelector;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +17,7 @@ final class PrepareCareerTrends extends Command
     protected $signature = 'ai:prepare-trends';
     protected $description = 'Prepare scheduled Career Trends drafts and release approved reports';
 
-    public function handle(CareerTrendSettings $policy, AiEditorialService $editorial, AiAdminAccess $access, CareerTrendSourceSelector $selector): int
+    public function handle(CareerTrendSettings $policy, AiEditorialService $editorial, AiAdminAccess $access): int
     {
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return self::SUCCESS;
         $settings = $policy->get();
@@ -55,7 +54,7 @@ final class PrepareCareerTrends extends Command
                     ->where('d.status', 'pending_review')->where('d.publication_at', '<=', now())
                     ->where('r.status', 'completed')->whereNull('r.error_code')->where('r.schema_version', 5)
                     ->whereNotNull('d.payload_encrypted')->whereNotNull('d.trend_quality')
-                    ->when($settings['cover_enabled'], fn ($q) => $q->whereIn('d.cover_status', ['ready','failed','unknown','skipped']))
+                    ->when($settings['cover_enabled'], fn ($q) => $q->whereIn('d.cover_status', ['ready','skipped']))
                     ->orderBy('d.publication_at')->limit(20)->pluck('d.id');
                 foreach ($ready as $id) {
                     try { $editorial->publishAutomaticTrend($actor, (int) $id); }
@@ -92,19 +91,8 @@ final class PrepareCareerTrends extends Command
         if (! $remaining) return self::SUCCESS;
         $slot = $remaining[0];
         $publication = $due[$slot];
-        if ($settings['automatic_research']) {
-            try { app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit($slot, null, $publication); }
-            catch (AiFailure $failure) { $this->warn($failure->safeCode); }
-            return self::SUCCESS;
-        }
-        $sources = $selector->select($settings);
-        if (count($sources) < (int) $settings['minimum_sources']) {
-            DB::table('ai_editorial_drafts')->insertOrIgnore(['feature'=>'trend_draft','slot_key'=>$slot,'status'=>'cancelled','publication_at'=>\Illuminate\Support\Carbon::instance($publication)->utc(),'trend_research_error'=>'TREND_NO_PUBLISH','created_at'=>now(),'updated_at'=>now()]);
-            $this->warn('INSUFFICIENT_SOURCES: no AI request was queued for '.$slot);
-            return self::SUCCESS;
-        }
         try {
-            $editorial->createTrendDraft($sources, $slot, null, $publication, $settings['rss_enabled'] ? $settings : null);
+            app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit($slot, null, $publication);
             $this->info('Prepared '.$slot);
         } catch (AiFailure $failure) {
             $this->warn($failure->safeCode);

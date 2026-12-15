@@ -41,12 +41,17 @@ final class AiExecutionService
             $settings = DB::table('ai_features')->where('code', $request->feature_code)->first();
             if (! $settings) throw new AiFailure('FEATURE_UNAVAILABLE', 503);
             if ($request->user_id) {
-                $user = User::find($request->user_id);
+                $user = User::query()->useWritePdo()->find($request->user_id);
                 if (! $user) {
                     throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
                 }
+                // The original HTTP session may no longer be eligible when a worker starts.
+                if ($user->is_admin || $user->status !== 'active' || ! $user->hasVerifiedEmail()) {
+                    throw new AiFailure('NOT_ENTITLED', 403);
+                }
                 // Re-check the current plan and published rules before a queued member call.
-                $membership = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->details($user);
+                app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
+                $membership = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->fresh($user);
                 $plan = $membership['code'];
                 $featureCode = $request->feature_code === 'ask_ai' && LessonAiContext::isLesson($request->subject_type)
                     ? AiFeatureCatalog::LESSON_ASSISTANT : $request->feature_code;
@@ -247,7 +252,7 @@ final class AiExecutionService
                     }
                     $validated['source_urls'] = $urls;
                     $settings = $input['report_settings'];
-                    if (($settings['unique_titles'] ?? false) && app(EditorialHistory::class)->trendDuplicates($validated, (int) ($settings['history_days'] ?? 30), (int) $request->subject_id)) {
+                    if (($settings['unique_titles'] ?? false) && app(EditorialHistory::class)->trendDuplicates($validated, (int) ($settings['history_days'] ?? 30), (int) $request->subject_id, false, (int) ($settings['similarity_threshold'] ?? 100))) {
                         // A duplicate is an editorial issue, not a failed provider response. Keep the draft private.
                         $trendReviewCode = 'TREND_REPEATED_CONTENT';
                     }

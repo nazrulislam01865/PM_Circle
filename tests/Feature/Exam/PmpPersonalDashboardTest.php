@@ -20,6 +20,10 @@ final class PmpPersonalDashboardTest extends TestCase
         // Legacy AI assertions must not depend on the developer's gateway .env setting.
         config()->set('pm-ai.enabled', false);
         config()->set('pm-pmp.ai_help_enabled', false);
+        // Small isolated question bank: keep the real admin-configured size checks active.
+        app(\App\Services\Exam\PmpExamSettings::class)->update([
+            'enabled' => true, 'full_question_count' => 1, 'shuffle_questions' => false,
+        ]);
     }
 
     private function member(): User
@@ -96,6 +100,15 @@ final class PmpPersonalDashboardTest extends TestCase
             'attempt_id' => $firstId, 'choice' => 'B', 'marked_for_review' => true,
         ]);
         $this->get("/exams/pmp/attempts/{$firstId}")->assertOk();
+    }
+
+    public function test_full_mock_rejects_a_question_bank_smaller_than_the_configured_size(): void
+    {
+        $member = $this->member();
+        $this->seedQuestions();
+        app(\App\Services\Exam\PmpExamSettings::class)->update(['full_question_count' => 2]);
+        $this->actingAs($member)->postJson('/exams/pmp/start')->assertStatus(409);
+        $this->assertDatabaseCount('pmp_exam_attempts', 0);
     }
 
     public function test_focused_practice_uses_at_most_fifteen_questions_from_the_selected_domain(): void
@@ -194,37 +207,27 @@ final class PmpPersonalDashboardTest extends TestCase
         }
     }
 
-    public function test_ai_help_is_metered_and_repeated_requests_reuse_the_saved_reply(): void
+    public function test_retired_legacy_ai_help_cannot_spend_credits_when_gateway_is_disabled(): void
     {
         $owner = $this->member();
         $this->seedQuestions();
         config()->set('pm-pmp.ai_help_enabled', true);
         config()->set('pm-pmp.ai_api_key', 'test-only-key');
         config()->set('pm-pmp.initial_tokens.plus', 5000);
-        Http::fake([
-            'https://api.openai.com/v1/moderations' => Http::response([
-                'results' => [['flagged' => false]],
-            ], 200),
-            'https://api.openai.com/v1/chat/completions' => Http::response([
-                'choices' => [['message' => ['content' => json_encode([
-                    'explanation' => 'Review the agreed change control process.',
-                    'nextStep' => 'Practice impact assessment.',
-                ])]]],
-                'usage' => ['total_tokens' => 150],
-            ], 200),
-        ]);
-        $this->actingAs($owner)->get('/exams/pmp')->assertOk();
-        $url = $this->postJson('/exams/pmp/start')->assertOk()->json('takeUrl');
+        Http::fake();
+        $url = $this->actingAs($owner)->postJson('/exams/pmp/start')->assertOk()->json('takeUrl');
         $attemptId = (int) basename($url);
         $questionId = (int) DB::table('pmp_exam_questions')->value('id');
         $this->postJson("/exams/pmp/attempts/{$attemptId}/submit")->assertOk();
         for ($i = 0; $i < 2; $i++) {
             $this->postJson("/exams/pmp/attempts/{$attemptId}/questions/{$questionId}/ai-help")
-                ->assertOk()->assertJsonPath('nextStep', 'Practice impact assessment.');
+                ->assertStatus(503)->assertJsonPath('code', 'FEATURE_DISABLED');
         }
-        Http::assertSentCount(2); // One moderation + one explanation, second request is cached.
-        $this->assertDatabaseHas('pmp_ai_credit_events', [
-            'user_id' => $owner->id, 'kind' => 'question_explanation', 'tokens' => -150,
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('ai_requests', 0);
+        $this->assertDatabaseCount('ai_request_allocations', 0);
+        $this->assertDatabaseMissing('pmp_ai_credit_events', [
+            'user_id' => $owner->id, 'kind' => 'question_explanation',
         ]);
     }
 

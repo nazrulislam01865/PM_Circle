@@ -21,10 +21,16 @@ final class ModuleAccess
         return array_column(self::definitions(), 'defaults', 'key');
     }
 
+    public function forget(): void
+    {
+        $this->loaded = false;
+        $this->snapshot = null;
+    }
+
     public function published(): ?array
     {
         if (! $this->loaded) {
-            $value = DB::table('membership_module_access')->where('id', 1)->value('published');
+            $value = DB::table('membership_module_access')->useWritePdo()->where('id', 1)->value('published');
             $this->snapshot = $value === null ? null : json_decode($value, true, 512, JSON_THROW_ON_ERROR);
             $this->loaded = true;
         }

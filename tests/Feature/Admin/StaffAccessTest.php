@@ -70,6 +70,7 @@ final class StaffAccessTest extends TestCase
         $token = $this->postJson($root.'/validate', ['file' => $file])->assertOk()->json('token');
         $url = $this->postJson($root.'/drafts', ['token' => $token])->assertOk()->json('url');
         $course = LearningCourse::query()->where('slug', 'workbook-integration-qa')->sole();
+        $this->assertSame('Agile & Scrum', $course->category);
         $this->assertFalse($course->is_published);
         $this->get($url)->assertOk();
         $review = app(CourseDraftReview::class);
@@ -86,6 +87,9 @@ final class StaffAccessTest extends TestCase
         $this->patchJson($base.'/publish')->assertForbidden();
         $this->deleteJson($base)->assertForbidden();
         $this->postJson($root.'/'.$course->id.'/finalize', ['revision' => $revision])->assertForbidden();
+        // Numeric route throttles share the authenticated member's bucket. Let the
+        // previous import/review window expire so this tests authorization, not throttling.
+        $this->travel(61)->seconds();
         $this->postJson($base.'/questions/import', ['publish_all' => true])->assertForbidden();
         $this->getJson($base.'/reviews')->assertForbidden();
         $published = LearningCourse::query()->where('is_published', true)->firstOrFail();
@@ -254,7 +258,10 @@ final class StaffAccessTest extends TestCase
         $this->assertArrayNotHasKey('editorial', $rows);
         $this->assertContains('editorial.view', $rows['ai_management']['grants']['view']);
         $this->assertContains('editorial.publish', $rows['ai_management']['grants']['publish']);
-        $this->assertCount(19, $rows);
+        // Phase 3 keeps financial visibility and operational settings separate.
+        $this->assertCount(21, $rows);
+        $this->assertSame(['view' => ['billing_payments.view']], $rows['billing_payments']['grants']);
+        $this->assertSame(['view' => ['membership_settings.view'], 'manage' => ['membership_settings.manage']], $rows['membership_settings']['grants']);
         $this->assertSame(['view'], array_keys($rows['audit']['grants']));
         $this->assertArrayNotHasKey('public_pages', $rows);
         $this->assertEqualsCanonicalizing(['ai_workspace.manage', 'ai_usage.manage', 'ai_credits.manage'], $rows['ai_management']['grants']['manage']);

@@ -17,7 +17,7 @@ final class ActivityPreferences
             str_starts_with($eventKey, 'course-practice-completed:') => 'examNotify',
             str_starts_with($eventKey, 'pmp-completed:') => 'examNotify',
             str_starts_with($eventKey, 'event-registration:') => 'eventNotify',
-            str_starts_with($eventKey, 'ai-limit:') => 'usageNotify',
+            str_starts_with($eventKey, 'ai-limit:'), str_starts_with($eventKey, 'membership:') => 'usageNotify',
             default => 'communityNotify',
         };
     }

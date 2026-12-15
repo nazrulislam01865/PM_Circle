@@ -3,6 +3,7 @@
 namespace Tests\Feature\Billing;
 
 use App\Domain\Billing\Queries\MemberFeatureAccess;
+use App\Domain\Billing\Queries\ModuleAccess;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,43 @@ final class PlanAccessCriteriaTest extends TestCase
         }
     }
 
+    public function test_all_published_criteria_resolve_for_each_plan_without_repeated_policy_reads(): void
+    {
+        $definitions = ModuleAccess::definitions();
+        $baseline = ModuleAccess::baseline();
+        $this->assertCount(38, $definitions);
+        $this->assertCount(38, $baseline);
+        DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($baseline, JSON_THROW_ON_ERROR)]);
+        app(ModuleAccess::class)->forget();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            foreach (['free', 'plus', 'pro'] as $index => $plan) {
+                foreach ($definitions as $definition) {
+                    $key = $definition['key'];
+                    $expected = $baseline[$key][$index];
+                    $fallback = match ($definition['kind']) {
+                        'boolean' => ! $expected, 'number' => 0, 'options' => [],
+                    };
+                    $this->assertSame($expected, ModuleAccess::value($plan, $key, $fallback), "$plan:$key");
+                    if ($definition['kind'] === 'boolean') {
+                        $this->assertSame($expected, ModuleAccess::enabled($plan, $key));
+                    } elseif ($definition['kind'] === 'options') {
+                        foreach (array_keys($definition['options']) as $option) {
+                            $this->assertSame(in_array($option, $expected, true), ModuleAccess::option($plan, $key, $option));
+                        }
+                    }
+                }
+            }
+            $this->assertFalse(ModuleAccess::enabled('invalid-plan', 'profile'));
+            $this->assertFalse(ModuleAccess::enabled('pro', 'unknown-criterion'));
+            $this->assertCount(1, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
     public function test_free_member_is_denied_paid_endpoints_but_can_review_interviews(): void
     {
         $this->withoutVite();
@@ -38,7 +76,8 @@ final class PlanAccessCriteriaTest extends TestCase
         $this->postJson('/interview-preparation/preview', [])->assertForbidden();
         $this->get('/interview-preparation/results')->assertOk();
         $this->get('/dashboard/resume-assistant')->assertOk();
-        $this->get('/exams/pmp')->assertRedirect('/exam-simulator/pmp/details');
+        $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn ($page) => $page
+            ->component('account/FeatureLocked')->where('sampleAvailable', true));
         $this->getJson('/exams/pmp/start-options')->assertForbidden();
     }
 }

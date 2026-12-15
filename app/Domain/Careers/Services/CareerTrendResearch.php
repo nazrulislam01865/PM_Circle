@@ -22,12 +22,6 @@ final class CareerTrendResearch
         return array_values(array_unique(array_filter(array_map(fn ($v) => strtolower(trim($v)), preg_split('/[,\s]+/', $value ?? '') ?: []), fn ($v) => (bool) preg_match('/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/D', $v))));
     }
 
-    private static function matches(string $host, array $domains): bool
-    {
-        foreach ($domains as $domain) if ($host === $domain || str_ends_with($host, '.'.$domain)) return true;
-        return false;
-    }
-
     /** URL identity ignores only fragments and known marketing parameters, not arbitrary query values. */
     public static function canonicalUrl(mixed $url): ?string
     {
@@ -49,10 +43,6 @@ final class CareerTrendResearch
         $canonical = self::canonicalUrl($row['url'] ?? null);
         if ($canonical === null) { $rejection = 'invalid_url'; return null; }
         $host = strtolower(parse_url($canonical, PHP_URL_HOST));
-        $allowed = self::domains($settings['preferred_domains'] ?? '');
-        if (($allowed && ! self::matches($host, $allowed)) || self::matches($host, self::domains($settings['excluded_domains'] ?? ''))) {
-            $rejection = 'domain_filtered'; return null;
-        }
         $age = $row['page_age'] ?? '';
         if (! is_string($age) || ! preg_match('/^\d{4}-\d{2}-\d{2}(?:T.*)?$/D', $age)
             || ! checkdate((int)substr($age,5,2),(int)substr($age,8,2),(int)substr($age,0,4))) { $rejection = 'missing_date'; return null; }
@@ -99,15 +89,16 @@ final class CareerTrendResearch
             $ids[] = (int)$source->id;
             if (count($ids) >= $max) break;
         }
-        if (! empty($settings['rss_enabled']) && count($ids) < $max) {
-            foreach (app(CareerTrendSourceSelector::class)->feedEvidence($settings, $max) as $item) {
+        $feedLimit = min(2, $max - 1);
+        if (! empty($settings['rss_enabled']) && count($ids) < $feedLimit) {
+            foreach (app(CareerTrendSourceSelector::class)->feedEvidence($settings, $feedLimit) as $item) {
                 if (isset($known[$item['url']]) || isset($excludedEvidence[$item['url']])) continue;
                 $ids[] = $item['id']; $known[$item['url']] = true;
-                if (count($ids) >= $max) break;
+                if (count($ids) >= $feedLimit) break;
             }
         }
         $carried = count($ids);
-        if (empty($settings['automatic_research']) || ($carried >= $minimum && (! $enrich || $carried >= $max))) {
+        if (empty($settings['automatic_research']) || ($previous && $carried >= $minimum && (! $enrich || $carried >= $max))) {
             $this->saveProgress($draft, $ids, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried,'search_calls'=>0]);
             return $ids;
         }
@@ -175,11 +166,7 @@ final class CareerTrendResearch
     {
         $url = self::canonicalUrl($source->canonical_url ?? null);
         if ($url === null) return false;
-        $host = parse_url($url, PHP_URL_HOST);
-        $allowed = self::domains($settings['preferred_domains'] ?? '');
-        return (! $allowed || self::matches($host, $allowed))
-            && ! self::matches($host, self::domains($settings['excluded_domains'] ?? ''))
-            && self::freshStoredSource($source, $settings);
+        return self::freshStoredSource($source, $settings);
     }
 
     private static function freshStoredSource(object $source, array $settings): bool

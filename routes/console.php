@@ -224,10 +224,15 @@ if (config('pm-ai.enabled')) {
     Schedule::command('ai:recover')->everyFiveMinutes()->withoutOverlapping();
     Schedule::command('ai:expire-grants')->hourly()->withoutOverlapping();
     Schedule::command('ai:grant-cycles')->everyFifteenMinutes()->withoutOverlapping();
-    if (\App\Domain\Billing\Actions\SetTemporaryMembership::enabled()) {
+    if (\App\Domain\Billing\Actions\SetTemporaryMembership::honoursExistingGrants()) {
         Schedule::command('ai:grant-complimentary')->everyFifteenMinutes()->withoutOverlapping();
     }
 }
+Artisan::command('membership:notify', function (): void {
+    app(\App\Domain\Billing\Services\MembershipNotices::class)->run();
+})->purpose('Send deduplicated membership term reminders and expiry notices');
+// The command checks the admin notification setting at runtime.
+Schedule::command('membership:notify')->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('daily-challenge:expire')->everyMinute()->withoutOverlapping();
 if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
     Schedule::command('ai:prepare-trends')->everyMinute()->withoutOverlapping();

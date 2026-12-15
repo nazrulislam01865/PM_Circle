@@ -1,6 +1,6 @@
 import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
 import type { ReactNode } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Clock3, MessageCircle } from 'lucide-react';
 import { ScenarioPublicationMeta } from './ScenarioPublicationMeta';
 
 type ScenarioStory = {
@@ -26,10 +26,14 @@ export function ScenarioStoryContent({ scenario, actions }: { scenario: Scenario
         <h1 className="pm-scenario-detail-title">{scenario.title}</h1>
         <div className="pm-scenario-detail-meta">
             <ScenarioPublicationMeta scenario={scenario} detail/>
-            <p className="pm-scenario-editorial-meta">PMwaypoint Editorial · 4 min read{scenario.ai_generated && ' · AI-generated educational scenario'}</p>
+            <div className="pm-scenario-editorial-meta">
+                <span>By PMwaypoint Editorial</span>
+                <span><Clock3 size={14} aria-hidden="true"/>4 min read</span>
+                {scenario.ai_generated && <span>AI-generated educational scenario</span>}
+            </div>
         </div>
 
-        {scenario.topics?.length > 0 && <div className="pm-scenario-detail-topics" aria-label="Scenario topics">{scenario.topics.map(topic => <span key={topic}>{topic}</span>)}</div>}
+        {scenario.topics?.length > 0 && <ul className="pm-scenario-detail-topics pm-course-detail-tags" aria-label="Scenario topics">{scenario.topics.map(topic => <li key={topic}><span>{topic}</span></li>)}</ul>}
 
         <ScenarioImage scenario={scenario} className="pm-scenario-detail-image" />
 

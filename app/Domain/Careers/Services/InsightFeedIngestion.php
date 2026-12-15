@@ -19,12 +19,7 @@ final class InsightFeedIngestion
     public static function allowedUrl(string $url, array $settings): bool
     {
         if (str_contains($url, '\\') || CareerTrendResearch::canonicalUrl($url) === null) return false;
-        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-        $matches = static fn (string $domain): bool => $host === $domain || str_ends_with($host, '.'.$domain);
-        $allowed = CareerTrendResearch::domains($settings['preferred_domains'] ?? '');
-        $excluded = CareerTrendResearch::domains($settings['excluded_domains'] ?? '');
-        // Direct ingestion requires an explicit allowlist, unlike provider-backed research.
-        return count(array_filter($allowed, $matches)) > 0 && count(array_filter($excluded, $matches)) === 0;
+        return true; // HTTPS URL validation here; public DNS and pinned TLS enforced in fetch().
     }
 
     public static function keys(array $settings): array
@@ -34,7 +29,7 @@ final class InsightFeedIngestion
 
     public function fetch(string $url, array $settings): array
     {
-        if (! self::allowedUrl($url, $settings)) throw new RuntimeException('Feed domain is not in the enabled source list.');
+        if (! self::allowedUrl($url, $settings)) throw new RuntimeException('Invalid or unsafe feed URL.');
         if (! function_exists('curl_init') || ! class_exists(\DOMDocument::class)) throw new RuntimeException('RSS requires the PHP cURL and DOM extensions.');
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         $addresses = gethostbynamel($host) ?: [];

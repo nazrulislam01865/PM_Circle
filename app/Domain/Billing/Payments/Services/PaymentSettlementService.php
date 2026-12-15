@@ -3,6 +3,7 @@
 namespace App\Domain\Billing\Payments\Services;
 
 use App\Domain\AI\Services\AiCreditService;
+use App\Domain\Billing\Actions\MembershipLifecycle;
 use App\Domain\Billing\Payments\DTO\VerifiedPayment;
 use App\Domain\Billing\Payments\PaymentFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
@@ -59,6 +60,7 @@ final class PaymentSettlementService
             if ($receipt->state === 'paid' && in_array($order->status, ['pending', 'initiation_unknown'], true)) {
                 if ($order->product_type === 'membership') {
                     $subscriptionId = $this->activateMembership($order);
+                    $this->plans->forget((int) $order->user_id);
                     DB::table('payment_orders')->where('id', $order->id)->update([
                         'subscription_id' => $subscriptionId,
                     ]);
@@ -104,6 +106,7 @@ final class PaymentSettlementService
                         if (! $order->subscription_id) {
                             throw new PaymentFailure('SUBSCRIPTION_NOT_FOUND', 503);
                         }
+                        $before = DB::table('subscriptions')->where('id', $order->subscription_id)->where('user_id', $order->user_id)->first();
                         $updated = DB::table('subscriptions')->where('id', $order->subscription_id)
                             ->where('user_id', $order->user_id)->update([
                                 'status' => 'revoked', 'ends_at' => now(), 'updated_at' => now(),
@@ -111,6 +114,10 @@ final class PaymentSettlementService
                         if ($updated !== 1) {
                             throw new PaymentFailure('SUBSCRIPTION_NOT_FOUND', 503);
                         }
+                        app(MembershipLifecycle::class)->record((int) $order->user_id, null, 'subscription:'.$order->subscription_id.':revoked',
+                            'subscription', 'revoke', (array) $before, [...(array) $before, 'status' => 'revoked', 'ends_at' => now()->toDateTimeString()],
+                            'Verified membership payment reversal.');
+                        $this->plans->forget((int) $order->user_id);
                         $reviewRequired = ! $this->credits->revokeSubscriptionCycles(
                             $order->user_id, (int) $order->subscription_id);
                         // Prepaid renewals scheduled after this term may need a revised start date.
@@ -160,12 +167,18 @@ final class PaymentSettlementService
             ->whereIn('status', ['active', 'cancel_at_term_end'])
             ->where('ends_at', '>', now())->max('ends_at');
         $start = $lastEnd ? Carbon::parse($lastEnd) : now();
-        return DB::table('subscriptions')->insertGetId([
+        $end = $start->copy()->addMonthsNoOverflow($months);
+        $id = DB::table('subscriptions')->insertGetId([
             'user_id' => $order->user_id, 'plan_price_id' => $order->product_id,
             'status' => 'active', 'starts_at' => $start,
-            'ends_at' => $start->copy()->addMonthsNoOverflow($months),
+            'ends_at' => $end,
             'created_at' => now(), 'updated_at' => now(),
         ]);
+        app(MembershipLifecycle::class)->record((int) $order->user_id, null, 'subscription:'.$id.':created',
+            'subscription', $start->isFuture() ? 'schedule' : 'activate', null,
+            ['id' => $id, 'plan_code' => $snapshot['plan_code'], 'plan_price_id' => $order->product_id, 'months' => $months,
+                'starts_at' => $start->toDateTimeString(), 'ends_at' => $end->toDateTimeString()], 'Verified membership payment.');
+        return $id;
     }
 
     private function grantCredits(object $order): void

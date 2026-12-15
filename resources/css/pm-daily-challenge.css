@@ -189,27 +189,45 @@
     color: var(--ink);
     overflow-wrap: anywhere;
 }
+/* Match the Insights editorial byline; leave list-card countdown styling unchanged. */
 .pm-scenario-detail-meta {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--s1);
+    gap: var(--s2);
     margin-bottom: var(--s3);
-    color: var(--muted);
-    font-size: var(--text-sm);
-    line-height: var(--line-body);
+    border-block: 1px solid var(--border);
+    padding: var(--s3) 0;
+    color: var(--pm-guide-muted);
+    font-size: var(--pm-guide-text-meta);
+    line-height: 1.5;
+    min-width: 0;
 }
-.pm-scenario-editorial-meta { margin: 0; font-size: var(--pm-guide-text-meta); }
-.pm-scenario-detail-topics {
+.pm-scenario-detail-meta .pm-scenario-publication-meta, .pm-scenario-editorial-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--s1) var(--s2);
-    margin: 0 0 var(--s3);
-    color: var(--muted);
-    font-size: var(--pm-guide-text-meta);
-    line-height: var(--line-body);
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    min-width: 0;
 }
-.pm-scenario-detail-topics > span { padding: 0 var(--s2); border: 1px solid var(--border); border-radius: var(--pm-guide-radius-pill); overflow-wrap: anywhere; max-width: 100%; }
+.pm-scenario-editorial-meta > span + span::before {
+    content: '·';
+    margin-inline-end: var(--s1);
+    flex: none;
+}
+.pm-scenario-editorial-meta > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+.pm-scenario-editorial-meta svg { flex-shrink: 0; }
+.pm-scenario-detail-article .pm-scenario-detail-topics { margin: 0 0 var(--s3); }
 /* Shared responsive scenario banner: cap desktop height while preserving the smaller-screen ratio. */
 .pm-scenario-detail-article .pm-scenario-detail-image {
     display: block;

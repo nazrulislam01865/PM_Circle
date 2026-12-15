@@ -35,4 +35,8 @@ return [
     'self_service_complimentary_access_enabled' => (bool) env('PMC_SELF_SERVICE_COMPLIMENTARY_ACCESS_ENABLED', false),
     // Optional demo-only switching after signup. Leave off for administrator-controlled terms.
     'self_service_complimentary_switching_enabled' => (bool) env('PMC_SELF_SERVICE_COMPLIMENTARY_SWITCHING_ENABLED', false),
+    // Existing dated grants remain valid when signup/switching are closed.
+    'admin_complimentary_grants_enabled' => (bool) env('PMC_ADMIN_COMPLIMENTARY_GRANTS_ENABLED', true),
+    'membership_notifications_enabled' => (bool) env('PMC_MEMBERSHIP_NOTIFICATIONS_ENABLED', true),
+    'complimentary_access_suspended' => (bool) env('PMC_COMPLIMENTARY_ACCESS_SUSPENDED', false),
 ];

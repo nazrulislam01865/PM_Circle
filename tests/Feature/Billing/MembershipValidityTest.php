@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Domain\AI\Services\AiAllowancePolicy;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Models\Plan;
 use App\Models\User;
@@ -33,6 +34,7 @@ final class MembershipValidityTest extends TestCase
         $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'plan_code' => 'plus', 'months' => 3,
             'starts_at' => '2026-01-31 10:00:00', 'ends_at' => '2026-04-30 10:00:00']);
         $this->assertSame(3, (int) $member->fresh()->onboarding_step);
+        $this->assertSame(3, (int) $member->onboarding_step); // The authenticated instance is also current.
         $this->assertDatabaseCount('subscriptions', 0);
         $this->travel(1)->day();
         $this->post('/join/step/3', ['plan' => 'plus', 'months' => 6])->assertRedirect(route('dashboard'));
@@ -44,8 +46,10 @@ final class MembershipValidityTest extends TestCase
         $this->travelTo(Carbon::parse('2026-04-30 10:00:00', 'UTC'));
         $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
         $this->assertSame('free', app(CurrentMemberPlan::class)->details($member)['code']);
-        $this->get('/exams/pmp/enter')->assertRedirect('/exam-simulator/pmp/details');
-        $this->get('/exams/pmp')->assertRedirect('/exam-simulator/pmp/details');
+        $this->get('/exams/pmp/enter')->assertRedirect(route('exams.pmp.index'));
+        $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn (Assert $page) => $page
+            ->component('account/FeatureLocked')->where('sampleAvailable', true));
+        $this->getJson('/exams/pmp/start-options')->assertForbidden();
     }
 
     public function test_admin_publishes_pro_duration_and_can_disable_it_without_rewriting_membership(): void
@@ -92,7 +96,7 @@ final class MembershipValidityTest extends TestCase
         $this->assertTrue(Plan::where('code', 'free')->firstOrFail()->signup_visible);
     }
 
-    public function test_member_validity_search_is_admin_only_and_returns_only_eligible_members(): void
+    public function test_member_validity_search_is_admin_only_and_includes_members_without_grants(): void
     {
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3, 'name' => 'Validity Search Admin']);
         $member = User::factory()->create(['name' => 'Validity Search Member', 'email' => 'validity-search@example.test', 'onboarding_step' => 3]);
@@ -104,7 +108,8 @@ final class MembershipValidityTest extends TestCase
         $this->actingAs($free)->get($endpoint.'?q=Validity')->assertForbidden();
         $this->actingAs($admin)->get($endpoint)->assertInertia(fn (Assert $page) => $page->has('memberMatches', 0));
         $this->get($endpoint.'?q=VALIDITY%20SEARCH')->assertInertia(fn (Assert $page) => $page
-            ->has('memberMatches', 1)->where('memberMatches.0.id', $member->id)->where('memberMatches.0.plan_code', 'pro'));
+            ->has('memberMatches', 2)->where('memberMatches.0.id', $free->id)->where('memberMatches.0.plan_code', null)
+            ->where('memberMatches.1.id', $member->id)->where('memberMatches.1.plan_code', 'pro'));
         $this->get($endpoint.'?q=validity-search%40example.test')->assertInertia(fn (Assert $page) => $page
             ->has('memberMatches', 1)->where('memberMatches.0.email', $member->email));
         $this->get($endpoint.'?q=%25%25')->assertInertia(fn (Assert $page) => $page->has('memberMatches', 0));
@@ -123,10 +128,10 @@ final class MembershipValidityTest extends TestCase
         $this->assertNull(app(CurrentMemberPlan::class)->details($member)['ends_at']);
         $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
         $this->actingAs($member)->put($endpoint, ['months' => 6, 'restart' => true])->assertForbidden();
-        $this->actingAs($admin)->put($endpoint, ['months' => 6, 'restart' => false])->assertSessionHasErrors('restart');
-        $this->put($endpoint, ['months' => 6, 'restart' => true])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put($endpoint, ['months' => 6, 'restart' => false, 'expected_revision' => 0, 'reason' => 'Adjust legacy grant'])->assertSessionHasErrors('restart');
+        $this->put($endpoint, ['months' => 6, 'restart' => true, 'expected_revision' => 0, 'reason' => 'Activate legacy grant'])->assertRedirect()->assertSessionHasNoErrors();
         $this->travel(1)->day();
-        $this->put($endpoint, ['months' => 1, 'restart' => false])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put($endpoint, ['months' => 1, 'restart' => false, 'expected_revision' => 1, 'reason' => 'Adjust validity'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'months' => 1, 'starts_at' => '2026-01-31 10:00:00', 'ends_at' => '2026-02-28 10:00:00']);
         $this->actingAs($member)->post('/membership/temporary', ['plan' => 'pro', 'months' => 1])->assertRedirect();
         $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'ends_at' => '2026-02-28 10:00:00']);
@@ -184,7 +189,7 @@ final class MembershipValidityTest extends TestCase
         $member = User::factory()->create(['onboarding_step' => 3, 'status' => 'active', 'email_verified_at' => now()]);
         $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
         $matrix['resume'] = [false, true, true];
-        $this->actingAs($admin)->put('/admin/module-access', ['revision' => 0, 'action' => 'publish', 'matrix' => $matrix])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/admin/module-access', ['revision' => 0, 'allowance_revision' => AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'action' => 'publish', 'matrix' => $matrix])->assertRedirect()->assertSessionHasNoErrors();
         $price = Plan::where('code', 'plus')->firstOrFail()->prices()->where('months', 1)->firstOrFail();
         DB::table('subscriptions')->insert(['user_id' => $member->id, 'plan_price_id' => $price->id,
             'status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
@@ -207,8 +212,8 @@ final class MembershipValidityTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
         $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect();
         $endpoint = '/admin/membership-validity/members/'.$member->id;
-        $oldEnd = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');
-        $renew = ['months' => 1, 'restart' => false, 'extend' => true, 'expected_end' => $oldEnd];
+        $revision = DB::table('temporary_memberships')->where('user_id', $member->id)->value('revision');
+        $renew = ['months' => 1, 'restart' => false, 'extend' => true, 'expected_revision' => $revision, 'reason' => 'Renew membership'];
         $this->actingAs($member)->put($endpoint, $renew)->assertForbidden();
         $this->actingAs($admin)->put($endpoint, $renew)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'months' => 4,
@@ -218,7 +223,7 @@ final class MembershipValidityTest extends TestCase
         $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
         $this->travelTo(Carbon::parse('2026-05-15 10:00:00', 'UTC'));
         $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
-        $renew['expected_end'] = DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at');
+        $renew['expected_revision'] = DB::table('temporary_memberships')->where('user_id', $member->id)->value('revision');
         $this->put($endpoint, $renew)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
         $this->assertDatabaseHas('temporary_memberships', ['user_id' => $member->id, 'months' => 1, 'ends_at' => '2026-06-15 10:00:00']);

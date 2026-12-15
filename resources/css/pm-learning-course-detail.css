@@ -21,7 +21,7 @@
 .pm-course-detail-heading { min-width: 0; align-self: start; }
 .pm-course-detail-tags { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; gap: var(--s2); list-style: none; margin: 0; padding: 0; min-width: 0; max-width: 100%; }
 .pm-course-detail-tags li { min-width: 0; max-width: 100%; }
-.pm-course-detail-tags a { display: inline-block; max-width: 100%; padding: var(--s1) var(--s2); border-radius: var(--radius-pill); background: var(--pm-guide-pale); color: var(--pm-guide-blue); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); white-space: normal; overflow-wrap: anywhere; text-decoration: none; }
+.pm-course-detail-tags li > span, .pm-course-detail-tags a { display: inline-block; max-width: 100%; padding: var(--s1) var(--s2); border-radius: var(--radius-pill); background: var(--pm-guide-pale); color: var(--pm-guide-blue); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); white-space: normal; overflow-wrap: anywhere; text-decoration: none; }
 .pm-course-detail-tags a:hover { text-decoration: underline; text-underline-offset: .12em; }
 .pm-course-detail-tags a:focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: 2px; }
 .pm-course-detail-access-label { display: inline-block; max-width: 100%; overflow-wrap: anywhere; border-radius: var(--pm-guide-radius-pill); padding: var(--s1) var(--s2); background: var(--pm-guide-green-bg); color: var(--pm-guide-green); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); }

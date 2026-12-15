@@ -9,15 +9,45 @@ use Illuminate\Support\Facades\DB;
 
 final class CurrentMemberPlan
 {
-    /** Shared predicate for all entitlement reads, including the member directory. */
-    public static function activeComplimentaryGrants(): Builder
+    /** Request/job scoped only; never persist membership authorization in Redis. */
+    private array $resolved = [];
+
+    public function forget(int $userId): void
     {
-        $now = now();
+        unset($this->resolved[$userId]);
+    }
+
+    /** Sensitive operations must bypass any earlier request snapshot. */
+    public function fresh(User $user): array
+    {
+        $this->forget((int) $user->getKey());
+
+        return $this->resolve($user);
+    }
+
+    /** Shared predicate for all entitlement reads, including the member directory. */
+    public static function activeComplimentaryGrants(mixed $now = null): Builder
+    {
+        $now ??= now('UTC');
 
         return DB::table('temporary_memberships')
             ->whereIn('plan_code', ['plus', 'pro'])
             ->where('starts_at', '<=', $now)
             ->where('ends_at', '>', $now);
+    }
+
+    /** Same active-term predicate for the resolver and admin read models. */
+    public static function activePaidTerms(mixed $now = null): Builder
+    {
+        $now ??= now('UTC');
+
+        return DB::table('subscriptions')
+            ->join('plan_prices', 'subscriptions.plan_price_id', '=', 'plan_prices.id')
+            ->join('plans', 'plan_prices.plan_id', '=', 'plans.id')
+            ->whereIn('subscriptions.status', ['active', 'cancel_at_term_end'])
+            ->where('subscriptions.starts_at', '<=', $now)
+            ->where('subscriptions.ends_at', '>', $now)
+            ->whereIn('plans.code', ['plus', 'pro']);
     }
 
     public function code(User $user): string
@@ -28,37 +58,48 @@ final class CurrentMemberPlan
     /** Verified paid terms take priority; only dated complimentary paid terms confer access. */
     public function details(User $user): array
     {
-        $now = now();
-        $subscription = DB::table('subscriptions')
-            ->join('plan_prices', 'subscriptions.plan_price_id', '=', 'plan_prices.id')
-            ->join('plans', 'plan_prices.plan_id', '=', 'plans.id')
-            ->where('subscriptions.user_id', $user->getKey())
-            ->whereIn('subscriptions.status', ['active', 'cancel_at_term_end'])
-            ->where('subscriptions.starts_at', '<=', $now)
-            ->where('subscriptions.ends_at', '>', $now)
-            ->whereIn('plans.code', ['plus', 'pro'])
-            ->orderByDesc('subscriptions.ends_at')->orderByDesc('subscriptions.id')
-            ->first(['plans.code', 'subscriptions.starts_at', 'subscriptions.ends_at', 'subscriptions.status', 'subscriptions.cancel_at_term_end', 'plan_prices.months']);
-
-        if ($subscription) {
-            return [
-                'code' => $subscription->code, 'source' => 'subscription',
-                'status' => $subscription->cancel_at_term_end ? 'cancel_at_term_end' : $subscription->status,
-                'months' => (int) $subscription->months,
-                'starts_at' => $subscription->starts_at, 'ends_at' => $subscription->ends_at,
-            ];
+        // Never cache uncommitted data or reuse a pre-lock decision in a transaction.
+        if (DB::transactionLevel() > 0) {
+            return $this->fresh($user);
         }
 
-        if (SetTemporaryMembership::enabled()) {
-            $temporary = self::activeComplimentaryGrants()
-                ->where('user_id', $user->getKey())->first(['plan_code', 'months', 'starts_at', 'ends_at']);
-            if ($temporary) {
-                return [
-                    'code' => $temporary->plan_code, 'source' => 'complimentary', 'status' => 'complimentary',
-                    'months' => $temporary->months === null ? null : (int) $temporary->months,
-                    'starts_at' => $temporary->starts_at, 'ends_at' => $temporary->ends_at,
-                ];
-            }
+        $id = (int) $user->getKey();
+        $cached = $this->resolved[$id] ?? null;
+        if ($cached !== null && ($cached['ends_at'] === null || now()->lt(\Illuminate\Support\Carbon::parse($cached['ends_at'], 'UTC')))
+            && ($cached['source'] !== 'complimentary' || SetTemporaryMembership::honoursExistingGrants())) {
+            return $cached;
+        }
+
+        return $this->resolved[$id] = $this->resolve($user);
+    }
+
+    private function resolve(User $user): array
+    {
+        $now = now('UTC');
+        // Both branches use existing user indexes and the same timestamp. One
+        // database round trip also avoids observing different committed snapshots
+        // between the paid and complimentary lookups.
+        $candidates = self::activePaidTerms($now)->where('subscriptions.user_id', $user->getKey())
+            ->select('plans.code', 'subscriptions.starts_at', 'subscriptions.ends_at', 'subscriptions.status', 'subscriptions.cancel_at_term_end', 'plan_prices.months', 'subscriptions.id')
+            ->selectRaw("'subscription' AS source, 0 AS priority");
+
+        if (SetTemporaryMembership::honoursExistingGrants()) {
+            $complimentary = self::activeComplimentaryGrants($now)->where('user_id', $user->getKey())
+                ->select('plan_code as code', 'starts_at', 'ends_at')
+                ->selectRaw("'complimentary' AS status, FALSE AS cancel_at_term_end")
+                ->addSelect('months', 'id')->selectRaw("'complimentary' AS source, 1 AS priority");
+            $candidates->unionAll($complimentary);
+        }
+
+        $term = DB::query()->useWritePdo()->fromSub($candidates, 'eligible_terms')
+            ->orderBy('priority')->orderByDesc('ends_at')->orderByDesc('id')->first();
+        if ($term) {
+            return [
+                'code' => $term->code, 'source' => $term->source,
+                'status' => $term->cancel_at_term_end ? 'cancel_at_term_end' : $term->status,
+                'months' => $term->months === null ? null : (int) $term->months,
+                'starts_at' => $term->starts_at, 'ends_at' => $term->ends_at,
+            ];
         }
 
         return [

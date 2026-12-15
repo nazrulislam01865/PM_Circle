@@ -22,7 +22,12 @@ final class MembershipCatalog
         return self::latestVersions(DB::table('plan_prices as price'), 'price')->join('plans as plan', 'plan.id', '=', 'price.plan_id')
             ->whereIn('plan.code', $includeFree ? ['free', 'plus', 'pro'] : ['plus', 'pro'])
             ->orderBy('plan.code')->orderBy('price.months')
-            ->get(['plan.code', 'price.months', 'price.amount_minor', 'price.currency', 'price.active']);
+            ->get(['plan.code', 'price.months', 'price.amount_minor', 'price.currency', 'price.active'])
+            ->map(function (object $price): object {
+                $price->active = (bool) $price->active;
+
+                return $price;
+            });
     }
 
     /** Filter obsolete versions before filtering availability, never resurrect an older price. */

@@ -82,6 +82,8 @@ final class CareerTrendGeneration
         'language_event_date' => 'Use language en and a real, nonfuture event date in YYYY-MM-DD or YYYY-MM format.',
         'news_event_date' => 'For News Update use the full YYYY-MM-DD original event date.',
         'event_freshness' => 'Choose a development within the configured date window; if none is supported return no_publish.',
+        'excluded_topics' => 'Remove configured excluded topics from the headline, summary, tags, section headings and paragraphs. Do not change source metadata.',
+        'rotation_topic' => 'Include the pinned rotation topic as one of the distinct tags and keep the report focused on it.',
         'geography_tags' => 'Supply 1–5 geography labels and 3–5 distinct tags (case-insensitive).',
         'label_format' => 'Keep geography and tags nonempty, trimmed, plain text, at most 80 characters each.',
         'source_identity' => 'Use each supplied source ID at most once; copy the matching canonical URL exactly.',

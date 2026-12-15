@@ -98,25 +98,14 @@ final class CareerTrendWorkspaceController extends Controller
         }
     }
 
-    public function generate(Request $request, AiAdminAccess $access, CareerTrendSettings $policy, CareerTrendSourceSelector $selector, AiEditorialService $editorial): JsonResponse
+    public function generate(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
         $data = $request->validate([
             'slot_key' => ['required', 'string', 'max:100', 'regex:/^trend:[a-z0-9-]+$/'],
         ]);
         try {
-            // Return an existing admission before looking at the latest source inventory.
-            $existing = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('slot_key', $data['slot_key'])->first(['id', 'status']);
-            if ($existing) return response()->json(['draft_id' => $existing->id, 'status' => $existing->status], 202);
-            $settings = $policy->get();
-            if ($settings['automatic_research']) {
-                return response()->json(app(CareerTrendResearchQueue::class)->admit($data['slot_key'], null), 202);
-            }
-            $sources = $selector->select($settings);
-            if (count($sources) < (int) $settings['minimum_sources']) {
-                return response()->json(['code' => 'INSUFFICIENT_SOURCES', 'available' => count($sources), 'minimum' => (int) $settings['minimum_sources']], 422);
-            }
-            return response()->json($editorial->createTrendDraft($sources, $data['slot_key'], researchSettings: $settings['rss_enabled'] ? $settings : null), 202);
+            return response()->json(app(CareerTrendResearchQueue::class)->admit($data['slot_key'], null), 202);
         } catch (AiFailure $e) {
             return response()->json(['code' => $e->safeCode], $e->httpStatus);
         }
@@ -148,8 +137,12 @@ final class CareerTrendWorkspaceController extends Controller
                 $sources = json_decode($row->source_refs_json, true) ?: [];
                 // Re-admit through the same source, budget and provider checks, retaining the slot.
                 DB::table('ai_editorial_drafts')->where('id', $draft)->update(['status' => 'queued', 'request_id' => null, 'generation_attempts' => $attempts + 1, 'updated_at' => now()]);
+                $currentSettings = $policy->get();
+                $retrySettings = CareerTrendSettings::manualTemplateSettings($previous['report_settings'] ?? [], $currentSettings);
+                $automaticResearch = ! empty($previous['automatic_research']);
                 $editorial->createTrendDraft($sources, $row->slot_key, $previous['editorial_brief'] ?? null,
-                    $row->publication_at ? \Illuminate\Support\Carbon::parse($row->publication_at, 'UTC')->setTimezone($policy->get()['timezone']) : null, ($previous['automatic_research'] ?? false) ? CareerTrendSettings::manualTemplateSettings($previous['report_settings'] ?? [], $policy->get()) : null, manualRetry: true);
+                    $row->publication_at ? \Illuminate\Support\Carbon::parse($row->publication_at, 'UTC')->setTimezone($currentSettings['timezone']) : null,
+                    $automaticResearch ? $retrySettings : null, manualRetry: true, manualSettings: $automaticResearch ? null : $retrySettings);
                 $access->audit($request->user()->id, 'career_trends.draft.retry', 'ai_editorial_drafts', $draft, ['request_id' => $last->id], ['attempt' => $attempts + 1], 'Administrator retried confirmed failed trend generation');
             }, 3);
             return response()->json(['status' => 'queued'], 202);

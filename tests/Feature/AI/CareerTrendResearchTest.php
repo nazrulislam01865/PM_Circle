@@ -78,12 +78,12 @@ final class CareerTrendResearchTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_candidate_filters_dates_and_domains_and_canonicalizes_urls(): void
+    public function test_candidate_filters_dates_and_accepts_worldwide_publishers_and_canonicalizes_urls(): void
     {
         $settings = array_replace(CareerTrendSettings::defaults(),['preferred_domains'=>'pmi.org','lookback_days'=>'7']);
         $row = ['url'=>'https://www.pmi.org/report?utm_source=test#section','page_age'=>now()->subDay()->toDateString(),'title'=>'Project management careers','description'=>str_repeat('Project managers need relevant communication skills. ',3)];
         $this->assertSame('https://www.pmi.org/report',CareerTrendResearch::candidate($row,$settings)['url']);
-        $this->assertNull(CareerTrendResearch::candidate(array_replace($row,['url'=>'https://pmi.org.evil.com/report']),$settings));
+        $this->assertSame('other.example', CareerTrendResearch::candidate(array_replace($row,['url'=>'https://other.example/report']),$settings)['publisher']);
         $this->assertNull(CareerTrendResearch::candidate(array_replace($row,['page_age'=>now()->subDays(10)->toDateString()]),$settings));
         $this->assertNull(CareerTrendResearch::candidate(array_replace($row,['page_age'=>'2026-02-30']),$settings));
     }
@@ -145,7 +145,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertSame(3,$stats['eligible']);
     }
 
-    public function test_rejected_dates_and_domains_have_distinct_diagnostics(): void
+    public function test_rejected_dates_have_distinct_diagnostics_and_external_sources_are_eligible(): void
     {
         $settings = $this->configure(['lookback_days'=>'30']);
         $row = ['url'=>'https://pmi.org/a','title'=>'Career research','description'=>'Career evidence.'];
@@ -154,8 +154,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertSame('missing_date',$reason);
         $this->assertNull(CareerTrendResearch::candidate($row+['page_age'=>now('UTC')->subDays(60)->toDateString()],$settings,$reason));
         $this->assertSame('outside_date_window',$reason);
-        $this->assertNull(CareerTrendResearch::candidate(array_replace($row,['url'=>'https://other.example/a','page_age'=>now('UTC')->toDateString()]),$settings,$reason));
-        $this->assertSame('domain_filtered',$reason);
+        $this->assertSame('other.example', CareerTrendResearch::candidate(array_replace($row,['url'=>'https://other.example/a','page_age'=>now('UTC')->toDateString()]),$settings,$reason)['publisher']);
     }
     public function test_truncated_search_preserves_complete_cited_rows_and_uses_independent_output_budget(): void
     {

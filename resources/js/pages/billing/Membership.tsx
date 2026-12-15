@@ -7,10 +7,11 @@ import type { Plan } from '@/components/billing/PlanCard';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
 
-export default function Membership({ plans, currentPlan, temporaryAccessEnabled, content }: {
+export default function Membership({ plans, currentPlan, currentPlanName, temporaryAccessEnabled, content }: {
     plans: Plan[];
     content?: PricingContent;
     currentPlan: PricingPlanCode;
+    currentPlanName: string;
     temporaryAccessEnabled: boolean;
 }) {
     const { memberShell } = usePage<{ memberShell: DashboardShellData }>().props;
@@ -46,7 +47,7 @@ export default function Membership({ plans, currentPlan, temporaryAccessEnabled,
                     ? 'Demo access only. Selected durations determine access validity. Switching plans does not collect payment or schedule renewals.'
                     : 'AI limits are illustrative. Paid billing and renewals require an enabled checkout integration.'}
                 notice={<div className="pm-membership-notice">
-                    <p className="pm-membership-current"><Crown size={17} aria-hidden="true"/>Current membership: <strong>{currentPlan === 'free' ? 'Free' : currentPlan === 'plus' ? 'Plus' : 'Pro'}</strong></p>
+                    <p className="pm-membership-current"><Crown size={17} aria-hidden="true"/>Current membership: <strong>{currentPlanName}</strong></p>
                     <p className="pm-membership-access"><ShieldCheck size={17} aria-hidden="true"/>{temporaryAccessEnabled
                         ? 'Demo plan switching is enabled. Choose a plan and available duration to update your access; no payment or paid subscription is created.'
                         : 'Demo plan switching is disabled. Paid checkout is not yet available; your current membership remains unchanged.'}</p>
@@ -57,7 +58,7 @@ export default function Membership({ plans, currentPlan, temporaryAccessEnabled,
                     disabled={processing !== null || code === currentPlan || !temporaryAccessEnabled || (code !== 'free' && !months)}
                     onClick={() => activate(code, months)}
                     title={!temporaryAccessEnabled && code !== currentPlan ? 'Demo plan switching is disabled' : undefined}
-                >{code === currentPlan ? 'Current plan' : processing === code ? 'Applying…' : code === 'free' ? 'Switch to Free' : code === 'plus' ? 'Switch to Plus' : 'Switch to Pro'}</button>}
+                >{code === currentPlan ? 'Current plan' : processing === code ? 'Applying…' : `Switch to ${plans.find(plan=>plan.code===code)?.name ?? code}`}</button>}
             />
         </div>
     </MemberDashboardLayout>;

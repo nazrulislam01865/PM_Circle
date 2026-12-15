@@ -27,18 +27,20 @@ check(array_keys($slots)===['trend-scheduled:2026-12-14:2'],'expired slot not re
 $legacy=Settings::normalize(['frequency'=>'daily','articles_per_day'=>'3','publish_time'=>'09:00','timezone'=>'Asia/Dhaka','lead_hours'=>'12']);
 check(count(Schedule::dueSlots($legacy,new DateTimeImmutable('2026-12-14 08:00:00 Asia/Dhaka')))===3,'legacy settings preserve existing batch schedule');
 $current=Settings::current(['template_body'=>'old custom prompt']);
-check($current['article_length']==='editorial' && $current['template_body']===Settings::PROTOTYPE_PROMPT && $current['prototype_template'],'new generation uses approved template');
+check($current['article_length']==='editorial' && $current['template_body']==='old custom prompt' && $current['prototype_template'],'new generation preserves custom prompt while upgrading structure');
 check(!Settings::normalize([])['prototype_template'],'old request snapshot unchanged');
 check(!in_array('publish_times',Settings::sectionFields('content'),true),'source settings do not overwrite schedule');
 check(!in_array('template_body',Settings::sectionFields('schedule'),true),'schedule settings do not overwrite prompt');
 $policy=['preferred_domains'=>'example.com','excluded_domains'=>'private.example.com','rss_urls'=>"https://example.com/feed\nhttps://private.example.com/rss\nhttps://example.com/feed"];
 check(Feed::allowedUrl('https://news.example.com/rss',$policy),'allow explicitly configured publisher subdomain');
-check(!Feed::allowedUrl('https://private.example.com/rss',$policy),'exclude blocked publisher');
-check(!Feed::allowedUrl('https://evil-example.com/feed',$policy),'deny unrelated publisher');
+check(Feed::allowedUrl('https://private.example.com/rss',$policy),'legacy publisher exclusion no longer restricts global research');
+check(Feed::allowedUrl('https://evil-example.com/feed',$policy),'permit additional publishers outside suggestions');
 check(!Feed::allowedUrl('http://example.com/feed',$policy),'deny insecure HTTP');
 check(!Feed::allowedUrl('https://example.com:8443/feed',$policy),'deny non-default ports');
 check(!Feed::allowedUrl('https://127.0.0.1/feed',$policy),'deny IP literal');
 check(!Feed::allowedUrl('https://example.com@evil.com/feed',$policy),'deny URL credentials');
-check(count(Feed::keys($policy))===1,'deduplicate feed identities and exclude disabled sources');
+check(count(Feed::keys($policy))===2,'deduplicate feed identities without publisher restrictions');
 check(in_array('generation_mode',Settings::sectionFields('ai'),true) && in_array('publish_times',Settings::sectionFields('ai'),true),'AI configuration owns schedule fields');
 check(!in_array('publishing_mode',Settings::sectionFields('content'),true),'source configuration does not update publishing policy');
+
+check(Settings::current([])['template_body']===Settings::PROTOTYPE_PROMPT,'New installations receive the approved default prompt');

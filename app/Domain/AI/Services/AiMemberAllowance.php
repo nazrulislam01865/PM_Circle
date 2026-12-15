@@ -21,7 +21,9 @@ final class AiMemberAllowance
                 $amount = AiAllowancePolicy::freeAmount(AiAllowancePolicy::current(['free']));
                 if ($amount > 0) {
                     DB::transaction(function () use ($user, $starter, $amount): void {
-                        DB::table('users')->where('id', $user->id)->lockForUpdate()->first(['id']);
+                        $locked = User::query()->whereKey($user->id)->lockForUpdate()->first(['id', 'status', 'is_admin', 'email_verified_at']);
+                        if (! $locked || $locked->is_admin || $locked->status !== 'active' || ! $locked->email_verified_at
+                            || app(CurrentMemberPlan::class)->fresh($locked)['code'] !== 'free') return;
                         if (! $starter()->exists()) {
                             app(AiCreditService::class)->grant((int) $user->id, 'free_starter', 'membership:free:starter', $amount);
                         }
@@ -32,7 +34,10 @@ final class AiMemberAllowance
         }
         if (! in_array($plan['code'], ['plus', 'pro'], true)) return;
         // Paid terms take precedence for issuance (complimentary grants also exclude paid terms).
-        app(AiSubscriptionGrantService::class)->grantDueCycles((int) $user->id);
-        if ($plan['source'] === 'complimentary') app(AiComplimentaryGrantService::class)->grantDueCycles((int) $user->id);
+        if ($plan['source'] === 'subscription') {
+            app(AiSubscriptionGrantService::class)->grantDueCycles((int) $user->id);
+        } elseif ($plan['source'] === 'complimentary') {
+            app(AiComplimentaryGrantService::class)->grantDueCycles((int) $user->id);
+        }
     }
 }

@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Billing\Queries\ModuleAccessHistory;
 use App\Domain\AI\Services\AiAllowancePolicy;
-use App\Domain\AI\Services\AiAdminAccess;
+use App\Support\Admin\StaffAccess;
 use App\Domain\Billing\Queries\MembershipCatalog;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -14,9 +15,9 @@ use Inertia\Inertia;
 
 final class ModuleAccessController extends Controller
 {
-    public function index(Request $request, MembershipCatalog $catalog, AiAdminAccess $access)
+    public function index(Request $request, MembershipCatalog $catalog)
     {
-        $access->authorize($request->user(), 'ai.manage_credits');
+        abort_unless(StaffAccess::allows($request->user(), 'member_access.view'), 403);
         $record = DB::table('membership_module_access')->where('id', 1)->first();
         $allowances = AiAllowancePolicy::current();
         $baseline = ModuleAccess::baseline();
@@ -32,14 +33,16 @@ final class ModuleAccessController extends Controller
             'published' => $published, 'draft' => $draft,
             'allowanceRevision' => AiAllowancePolicy::revision($allowances),
             'revision' => (int) $record->revision,
+            'history' => fn () => ModuleAccessHistory::recent($amounts),
             'prices' => fn () => $catalog->durations(includeFree: true),
             'signupPlans' => fn () => $catalog->plans(),
         ]);
     }
 
-    public function update(Request $request, AiAdminAccess $access)
+    public function update(Request $request)
     {
-        $access->authorize($request->user(), 'ai.manage_credits');
+        abort_unless(StaffAccess::allows($request->user(), 'member_access.view')
+            && StaffAccess::allows($request->user(), 'member_access.manage'), 403);
         $data = $request->validate(['allowance_revision' => ['required','string','size:64'], 'revision' => ['required','integer','min:0'], 'action' => ['required','in:draft,publish'], 'matrix' => ['required','array']]);
         $matrix = $data['matrix'];
         $definitions = ModuleAccess::definitions();
@@ -72,9 +75,11 @@ final class ModuleAccessController extends Controller
             if ($data['action'] === 'publish') {
                 $changes['published'] = $encoded;
                 $changes['draft'] = null;
+                ModuleAccessHistory::record((int) $changes['revision'], $matrix, (int) $request->user()->id);
             }
             DB::table('membership_module_access')->where('id', 1)->update($changes);
         });
+        if ($data['action'] === 'publish') app(ModuleAccess::class)->forget();
         return back()->with('success', $data['action'] === 'publish' ? 'Membership access published.' : 'Draft saved.');
     }
 

@@ -44,7 +44,8 @@ final class MemberWorkspaceTest extends TestCase
             $plan === 'free' ? $this->getJson('/ai/resume-drafts')->assertForbidden() : $this->getJson('/ai/resume-drafts')->assertOk();
         }
         $this->grantPlan($member, 'free');
-        $this->get('/exams/pmp')->assertRedirect('/exam-simulator/pmp/details');
+        $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn ($page) => $page
+            ->component('account/FeatureLocked')->where('sampleAvailable', true));
         $this->grantPlan($member, 'pro');
         $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->where('access.pmp', true)->where('access.resume', true));
         $this->get('/dashboard/resume-assistant')->assertOk()->assertInertia(fn ($page) => $page->component('account/ResumeAssistant')->where('resumes', []));
@@ -66,10 +67,12 @@ final class MemberWorkspaceTest extends TestCase
             $this->get('/dashboard/features/scrum')->assertRedirect('/exams/scrum');
             $scrum = $this->get('/exams/scrum');
             if ($allowed) {
-                $scrum->assertOk()->assertInertia(fn ($page) => $page->component('public/ComingSoon'));
+                $scrum->assertOk()->assertInertia(fn ($page) => $page->component('account/FeatureLocked')->where('unreleased', true));
             } else {
-                $scrum->assertForbidden();
-                $this->get('/exams/pmp')->assertRedirect('/exam-simulator/pmp/details');
+                $scrum->assertForbidden()->assertInertia(fn ($page) => $page->component('account/FeatureLocked')->where('sampleAvailable', false));
+                $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn ($page) => $page
+                    ->component('account/FeatureLocked')->where('sampleAvailable', true));
+                $this->get('/exams/pmp/sample')->assertOk()->assertInertia(fn ($page) => $page->component('exam/MemberSample'));
                 $this->getJson('/exams/pmp/start-options')->assertForbidden();
                 $this->getJson('/exams/pmp/ai-usage')->assertForbidden();
             }
@@ -101,7 +104,9 @@ final class MemberWorkspaceTest extends TestCase
             ->where('dashboard.planUsage.plan', 'free')->where('dashboard.planUsage.examAccess', false)
             ->where('dashboard.planUsage.creditsRemaining', 0));
         $this->assertDatabaseMissing('ai_chat_usage_buckets', ['user_id' => $member->id]);
-        $this->get('/exams/pmp/enter')->assertRedirect(route('pricing'));
+        $this->get('/exams/pmp/enter')->assertRedirect(route('exams.pmp.index'));
+        $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn ($page) => $page
+            ->component('account/FeatureLocked')->where('sampleAvailable', true));
         config()->set('pmwaypoint.demo_content_enabled', true);
         $this->get('/dashboard?demo_plan=pro')->assertOk()->assertInertia(fn ($page) => $page
             ->where('dashboard.plan', 'pro')->where('dashboard.planUsage.plan', 'free')

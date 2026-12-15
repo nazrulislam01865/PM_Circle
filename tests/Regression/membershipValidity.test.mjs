@@ -17,8 +17,9 @@ test('signup and plan switching persist the selected catalogue duration under th
 
 test('the same active-term predicate governs code, plan details and directory membership', () => {
     const query = read('app/Domain/Billing/Queries/CurrentMemberPlan.php');
-    assert.match(query, /where\('starts_at', '<=', \$now\)->where\('ends_at', '>', \$now\)/);
-    assert.equal(query.match(/self::activeComplimentaryGrants\(\)/g)?.length, 2);
+    assert.match(query, /where\('starts_at', '<=', \$now\)\s*->where\('ends_at', '>', \$now\)/);
+    assert.match(query, /self::activeComplimentaryGrants\(\$now\)/);
+    assert.match(query, /return \$this->details\(\$user\)\['code'\]/);
     assert.match(read('app/Http/Controllers/Members/MemberDirectoryController.php'), /CurrentMemberPlan::activeComplimentaryGrants\(\)/);
 });
 
@@ -55,7 +56,8 @@ test('production signup grants and post-signup demo switching use separate contr
     const action = read('app/Domain/Billing/Actions/SetTemporaryMembership.php');
     const controller = read('app/Http/Controllers/Billing/TemporaryMembershipController.php');
     assert.match(action, /function switchingEnabled\(\)/);
-    assert.match(action, /self_service_complimentary_switching_enabled/);
+    assert.match(action, /MembershipSettings::enabled\('switching'\)/);
+    assert.match(read('app/Domain/Billing/Queries/MembershipSettings.php'), /self_service_complimentary_switching_enabled/);
     assert.match(controller, /abort_unless\(SetTemporaryMembership::switchingEnabled\(\), 403\)/);
     assert.match(read('config/pmwaypoint.php'), /PMC_SELF_SERVICE_COMPLIMENTARY_SWITCHING_ENABLED', false/);
 });
@@ -76,7 +78,12 @@ test('validity management uses explicit member name/email search and a compact o
     assert.match(controller, /'prices' => fn/);
     assert.match(controller, /'signupPlans' => fn/);
     assert.match(controller, /mb_strlen\(\$search\) < 2/);
-    assert.match(controller, /LOWER\(member\.email\) LIKE \?/);
-    assert.match(controller, /limit\(20\)/);
-    assert.match(controller, /where\('member\.is_admin', false\)->whereIn\('grant\.plan_code', \['plus', 'pro'\]\)/);
+    assert.match(controller, /LOWER\(email\) LIKE \?/);
+    assert.match(controller, /orderBy\('name'\)->orderBy\('id'\)->limit\(21\)/);
+    assert.match(controller, /array_slice\(\$loadMatches\(\), 0, 20\)/);
+    const directory = read('app/Domain/Billing/Queries/MembershipDirectory.php');
+    assert.match(directory, /leftJoin\('temporary_memberships as complimentary_term'/);
+    assert.match(directory, /where\('member\.is_admin', false\)/);
+    assert.match(controller, /MembershipLifecycle::assertRevision/);
+    assert.match(editor, /expected_revision: member\.revision/);
 });

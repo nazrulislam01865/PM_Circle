@@ -152,7 +152,7 @@ final class AiEditorialService
         });
     }
 
-    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null, ?array $researchSettings = null, bool $manualRetry = false): array
+    public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null, ?array $researchSettings = null, bool $manualRetry = false, ?array $manualSettings = null): array
     {
         if (! config('pm-ai.editorial_enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
@@ -162,15 +162,16 @@ final class AiEditorialService
         if ($sources->count() !== count(array_unique($sourceIds)) || $sources->isEmpty()) {
             throw new AiFailure('UNVERIFIED_SOURCES', 422);
         }
-        $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($researchSettings ?? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get());
+        $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($researchSettings ?? $manualSettings ?? app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get());
         $keywords = \App\Domain\Careers\Services\CareerTrendSettings::keywords($settings);
-        // Legacy categories remain saved for use when persistent keyword mode is cleared.
-        if ($keywords) $settings['topics'] = [];
+        if (isset($settings['rotation_topic'])) $keywords = [$settings['rotation_topic']];
         if ($sources->contains(fn ($source) => ! \App\Domain\Careers\Services\CareerTrendResearch::eligibleStoredSource($source, $settings))) throw new AiFailure('UNVERIFIED_SOURCES', 422);
         if ($sources->count() < (int) $settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES', 422);
+        if ($sources->count() > (int) $settings['max_sources']) throw new AiFailure('UNVERIFIED_SOURCES', 422);
         return DB::transaction(function () use ($slot, $sources, $settings, $keywords, $brief, $publication, $researchSettings, $manualRetry): array {
             DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature' => 'trend_draft', 'slot_key' => $slot,
+                ...(isset($settings['rotation_topic']) ? ['trend_topic_key' => \App\Domain\Careers\Services\CareerTrendTopicRotation::key($settings['rotation_topic'])] : []),
                 'source_refs_json' => json_encode($sources->pluck('id')->all()),
                 'publication_at' => $publication ? Carbon::instance($publication)->utc() : null,
                 'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
@@ -199,7 +200,7 @@ final class AiEditorialService
                         'research_date' => now($settings['timezone'])->toDateString(), 'research_at' => now($settings['timezone'])->toIso8601String(),
                         'publication_date' => $publication?->format('Y-m-d') ?? now($settings['timezone'])->toDateString(),
                         ...app(EditorialHistory::class)->trends((int) ($settings['history_days'] ?? 30)),
-                        'instruction' => 'Use only verified excerpts. Follow persistent editorial keywords when configured; otherwise follow selected topics. Respect language, audience and structure. Do not invent facts or sources.',
+                        'instruction' => 'Use only supplied eligible evidence excerpts. Follow the pinned rotation topic and reading depth; use the saved editorial guidance. Respect language, audience and structure. Do not invent facts or sources.',
                     ])];
         });
     }
@@ -211,7 +212,7 @@ final class AiEditorialService
         // Also honor the pinned policy when the generation was already flagged for duplication.
         $flagged = $draft->request_id && DB::table('ai_requests')->where('id', $draft->request_id)->value('error_code') === 'TREND_REPEATED_CONTENT';
         if ($settings['unique_titles'] || $flagged) {
-            $matches = app(EditorialHistory::class)->trendDuplicates($content, (int) $settings['history_days'], (int) $draft->id, true);
+            $matches = app(EditorialHistory::class)->trendDuplicates($content, (int) $settings['history_days'], (int) $draft->id, true, (int) $settings['similarity_threshold']);
             if ($matches) throw new AiFailure('TREND_REPEATED_CONTENT', 422, details: ['duplicate_fields' => $matches]);
         }
     }
@@ -273,8 +274,11 @@ final class AiEditorialService
                 ...$resetCover, ...($draft->feature === 'trend_draft' && ! \App\Domain\Careers\Services\CareerTrendGeneration::qualityHeld($draft->trend_quality) ? ['trend_quality'=>null] : []), 'payload_encrypted' => $encrypted, 'reviewed_by' => null,
                 'status' => 'pending_review', 'updated_at' => now(),
             ]);
-            if ($draft->feature === 'trend_draft' && $draft->request_id && ! app(EditorialHistory::class)->trendDuplicates($validated, (int) app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['history_days'], (int) $id)) {
-                DB::table('ai_requests')->where('id', $draft->request_id)->where('status', 'completed')->where('error_code', 'TREND_REPEATED_CONTENT')->update(['error_code' => null]);
+            if ($draft->feature === 'trend_draft' && $draft->request_id) {
+                $trendSettings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+                if (! app(EditorialHistory::class)->trendDuplicates($validated, (int) $trendSettings['history_days'], (int) $id, false, (int) $trendSettings['similarity_threshold'])) {
+                    DB::table('ai_requests')->where('id', $draft->request_id)->where('status', 'completed')->where('error_code', 'TREND_REPEATED_CONTENT')->update(['error_code' => null]);
+                }
             }
             $this->access->audit($actor->id, 'editorial.edit', 'ai_editorial_drafts',
                 $id, ['version' => $version - 1], ['version' => $version], $reason);
@@ -363,7 +367,7 @@ final class AiEditorialService
             // A draft edited by a human must be explicitly approved. Never auto-approve a held decision.
             $request = DB::table('ai_requests')->where('id', $draft->request_id)->where('feature_code', 'trend_draft')->where('subject_type', 'editorial_draft')->where('subject_id', $id)->where('status', 'completed')->whereNull('error_code')->where('schema_version', 5)->first(['result_encrypted']);
             if (! $request?->result_encrypted || json_decode(Crypt::decryptString($request->result_encrypted), true, 512, JSON_THROW_ON_ERROR) !== $data) return null;
-            if ($settings['cover_enabled'] && ($data['article_meta']['coverEnabled'] ?? true) && ! in_array($draft->cover_status, ['ready','failed','unknown'], true)) return null;
+            if ($settings['cover_enabled'] && ($data['article_meta']['coverEnabled'] ?? true) && ($draft->cover_status !== 'ready' || ! $draft->cover_image_path)) return null;
             // Do not represent AI-only source/claim checks as independent verification. Automatic release
             // is deliberately limited to evidence previously verified by an editor.
             $eligible = DB::table('trend_sources')->whereIn('id', json_decode($draft->source_refs_json, true) ?: [])->whereIn('canonical_url', $data['source_urls'])->where('rights_status', 'verified')->pluck('canonical_url')->all();
@@ -414,17 +418,17 @@ final class AiEditorialService
                 $cover = $draft->cover_image_path ?? null;
                 $coverEnabled = ($data['article_meta']['coverEnabled'] ?? true) && app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get()['cover_enabled'];
                 if ($coverEnabled && ($draft->cover_status !== 'ready' || ! $cover)
-                    && ! (isset($data['article_meta']) && in_array($draft->cover_status, ['failed', 'unknown'], true))) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
-                $presentation = array_diff_key($data['article_meta'] ?? [], ['category' => true, 'imageBrief' => true]);
+                    && ! ($releaseTrendNow && isset($data['article_meta']) && in_array($draft->cover_status, ['failed', 'unknown'], true))) throw new AiFailure('COVER_IMAGE_NOT_READY', 409);
+                $presentation = array_diff_key($data['article_meta'] ?? [], ['category' => true, 'imageBrief' => true, 'coverStyle' => true]);
                 if ($coverEnabled && $cover && $draft->cover_status === 'ready') {
                     $bytes = \Illuminate\Support\Facades\Storage::disk('local')->get($cover);
                     if (! is_string($bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
-                    $dimensions = @getimagesizefromstring($bytes);
-                    if (! isset($data['article_meta']) || ($dimensions && $dimensions[0] * 10 === $dimensions[1] * 16)) {
-                        if (! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
-                        $url = \Illuminate\Support\Facades\Storage::disk('public')->url($cover);
-                        $presentation = [...$presentation, 'thumbnail' => $url, 'hero' => $url, 'attribution' => 'AI-generated editorial illustration'];
-                    }
+                    // Generation already verifies exact requested dimensions. Accept its stored
+                    // image even if the shared connection was changed after generation.
+                    if (\App\Domain\AI\Services\EditorialImageConnection::actualSize($bytes) === null) throw new AiFailure('INVALID_COVER_IMAGE', 422);
+                    if (! \Illuminate\Support\Facades\Storage::disk('public')->put($cover, $bytes)) throw new AiFailure('IMAGE_STORAGE_FAILED', 503);
+                    $url = \Illuminate\Support\Facades\Storage::disk('public')->url($cover);
+                    $presentation = [...$presentation, 'thumbnail' => $url, 'hero' => $url, 'attribution' => 'AI-generated editorial illustration'];
                 }
                 $articleId = DB::table('trend_articles')->insertGetId([
                     'presentation' => $presentation ? json_encode($presentation, JSON_THROW_ON_ERROR) : null,

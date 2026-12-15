@@ -33,7 +33,7 @@ final class AiComplimentaryGrantTest extends TestCase
         $this->allowance('plus', 5000, 1);
     }
 
-    private function membership(User $user, string $plan = 'pro', ?Carbon $end = null): void
+    private function membership(User $user, string $plan = 'pro', ?\Carbon\CarbonInterface $end = null): void
     {
         $months = $plan === 'free' ? null : ($end ? 1 : 3);
         $start = $plan === 'free' ? null : ($end ? $end->copy()->subMonthNoOverflow() : now()->subDay());
@@ -85,16 +85,39 @@ final class AiComplimentaryGrantTest extends TestCase
         $this->assertDatabaseCount('ai_credit_grants', 5);
     }
 
+    public function test_fully_funded_members_are_skipped_without_per_member_queries(): void
+    {
+        $service = app(AiComplimentaryGrantService::class);
+        $this->assertSame(1, $service->grantDueCycles());
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $this->assertSame(0, $service->grantDueCycles());
+            // One current allowance query and one empty candidate scan; no member or wallet locks.
+            $this->assertCount(2, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
     public function test_no_grant_when_existing_access_flags_are_disabled(): void
     {
         $service = app(AiComplimentaryGrantService::class);
-        foreach (['pm-ai.enabled', 'pm-ai.allow_demo_credit_grants', 'pmwaypoint.self_service_complimentary_access_enabled'] as $flag) {
+        foreach (['pm-ai.enabled', 'pm-ai.allow_demo_credit_grants'] as $flag) {
             config()->set('pmwaypoint.temporary_paid_access_enabled', false);
             config()->set($flag, false);
             $this->assertSame(0, $service->grantDueCycles());
             config()->set($flag, true);
         }
+        config()->set('pmwaypoint.complimentary_access_suspended', true);
+        $this->assertSame(0, $service->grantDueCycles());
         $this->assertDatabaseCount('ai_credit_grants', 0);
+        config()->set('pmwaypoint.complimentary_access_suspended', false);
+        config()->set('pmwaypoint.self_service_complimentary_access_enabled', false);
+        config()->set('pmwaypoint.self_service_complimentary_switching_enabled', false);
+        $this->assertSame(1, $service->grantDueCycles());
+        $this->assertSame(0, $service->grantDueCycles());
     }
 
     public function test_free_expired_inactive_unverified_and_admin_members_are_skipped(): void
@@ -149,6 +172,20 @@ final class AiComplimentaryGrantTest extends TestCase
         ]);
         $this->assertSame(0, app(AiComplimentaryGrantService::class)->grantDueCycles());
         $this->assertDatabaseCount('ai_credit_grants', 0);
+    }
+
+    public function test_legacy_free_subscription_does_not_block_an_eligible_complimentary_cycle(): void
+    {
+        $this->seed(\Database\Seeders\PlanSeeder::class);
+        $price = \App\Models\Plan::where('code', 'free')->firstOrFail()->prices()->where('months', 1)->firstOrFail();
+        DB::table('subscriptions')->insert([
+            'user_id' => $this->member->id, 'plan_price_id' => $price->id, 'status' => 'active',
+            'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(29), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->assertSame('complimentary', app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->fresh($this->member)['source']);
+        $this->assertSame(1, app(AiComplimentaryGrantService::class)->grantDueCycles());
+        $this->assertSame(0, app(AiComplimentaryGrantService::class)->grantDueCycles());
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 10000, 'reserved' => 0]);
     }
 
     public function test_cli_rejects_invalid_id_and_skips_unknown_member(): void

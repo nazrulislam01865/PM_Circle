@@ -43,6 +43,7 @@ final class AiSubscriptionGrantService
             ->select(['s.id', 's.user_id', 's.starts_at', 's.ends_at', 'p.code'])
             ->lazyById(250, 's.id', 'id');
         $count = 0;
+        $notify = null;
         foreach ($rows as $subscription) {
             $allowance = $allowances->get($subscription->code);
             if (! $allowance || ! AiAllowancePolicy::paid($allowance) || $allowance->monthly_credits < 1) {
@@ -83,6 +84,10 @@ final class AiSubscriptionGrantService
                         && (string) $current->ends_at === (string) $subscription->ends_at;
                 })) {
                 $count++;
+                if ($notify ??= \App\Domain\Billing\Queries\MembershipSettings::enabled('notifications')) {
+                    $userId = (int) $subscription->user_id;
+                    DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forMembership($userId, 'paid-cycle:'.hash('sha256', $sourceRef), 'Your paid membership AI allowance has been updated. Check Plan & Usage for your balance.'));
+                }
             }
         }
         return $count;

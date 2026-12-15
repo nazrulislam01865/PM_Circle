@@ -32,7 +32,7 @@ final class EditorialHistory
 
     /** Compare full stored values, excluding the draft itself. Pending work is advisory;
      * approval/release compare only committed reports to avoid two pending drafts blocking each other. */
-    public function trendDuplicates(array $content, int $days, int $draftId, bool $committedOnly = false): array
+    public function trendDuplicates(array $content, int $days, int $draftId, bool $committedOnly = false, int $similarityThreshold = 100): array
     {
         $since = now()->subDays(max(1, min(90, $days)));
         $published = DB::table('trend_articles')->where('status', 'published')
@@ -45,7 +45,7 @@ final class EditorialHistory
         foreach ($published as $row) {
             $prior = (array) $row;
             $prior['article_meta'] = json_decode($row->presentation ?? '{}', true) ?: [];
-            $matches = array_unique([...$matches, ...self::trendMatch($content, $prior)]);
+            $matches = array_unique([...$matches, ...self::trendMatch($content, $prior, $similarityThreshold)]);
             if (count($matches) === 2) return array_values($matches);
         }
         foreach ($pending->cursor() as $row) {
@@ -55,18 +55,19 @@ final class EditorialHistory
                 continue;
             }
             if (! is_array($prior)) continue;
-            $matches = array_unique([...$matches, ...self::trendMatch($content, $prior)]);
+            $matches = array_unique([...$matches, ...self::trendMatch($content, $prior, $similarityThreshold)]);
             if (count($matches) === 2) break;
         }
         return array_values($matches);
     }
 
-    public static function trendMatch(array $content, array $prior): array
+    public static function trendMatch(array $content, array $prior, int $similarityThreshold = 100): array
     {
         $matches = [];
         foreach (['title', 'summary'] as $field) {
             if (is_string($content[$field] ?? null) && is_string($prior[$field] ?? null)
-                && self::repeatsSummary($content[$field], [['summary' => $prior[$field]]])) {
+                && (self::repeatsSummary($content[$field], [['summary' => $prior[$field]]])
+                    || self::similarText($content[$field], $prior[$field]) >= max(50, min(100, $similarityThreshold)) / 100)) {
                 $matches[] = $field;
             }
         }

@@ -55,6 +55,9 @@ final class MemberFeatureAccess
 
     public static function allowsAi(string $plan, string $feature, string $configuredMinimum): bool
     {
+        // The published matrix owns commercial access for explicitly mapped operations.
+        // Unmapped operations retain their existing minimum-plan rules until an approved
+        // criterion exists; do not infer new permissions from broad module visibility.
         $legacy = self::allows($plan, AiFeatureCatalog::FEATURES[$feature]['min_plan'] ?? 'staff') && self::allows($plan, $configuredMinimum);
         if (app(ModuleAccess::class)->published() === null) return $legacy;
         return match ($feature) {

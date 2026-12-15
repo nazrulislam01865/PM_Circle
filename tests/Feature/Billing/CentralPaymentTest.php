@@ -3,6 +3,7 @@
 namespace Tests\Feature\Billing;
 
 use App\Domain\Billing\Payments\Contracts\PaymentGateway;
+use App\Domain\Billing\Queries\ModuleAccess;
 use App\Domain\Billing\Payments\DTO\CheckoutSession;
 use App\Domain\Billing\Payments\DTO\VerifiedPayment;
 use App\Models\User;
@@ -48,6 +49,7 @@ final class CentralPaymentTest extends TestCase
         parent::setUp();
         config()->set('pmwaypoint.temporary_paid_access_enabled', false);
         config()->set('pmwaypoint.self_service_complimentary_access_enabled', false);
+        config()->set('pm-ai.payment_free_refills', false);
         config()->set('payments.enabled', true);
         config()->set('payments.provider', 'bkash');
         config()->set('payments.redirect_hosts', ['merchant-test.example']);
@@ -236,8 +238,20 @@ final class CentralPaymentTest extends TestCase
         $this->assertDatabaseCount('subscriptions', 1);
         $this->assertDatabaseCount('payment_events', 1);
     }
-    public function test_delayed_ai_payment_without_active_subscription_is_held_for_refund_review(): void
+    public static function delayedRefillPolicies(): array
     {
+        return ['Free refills allowed by baseline' => [true], 'Free refills denied by published policy' => [false]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('delayedRefillPolicies')]
+    public function test_delayed_ai_payment_follows_current_refill_entitlement(bool $freeRefillsAllowed): void
+    {
+        if (! $freeRefillsAllowed) {
+            $matrix = ModuleAccess::baseline();
+            $matrix['refill'][0] = false;
+            DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($matrix, JSON_THROW_ON_ERROR)]);
+            app(ModuleAccess::class)->forget();
+        }
         DB::table('subscriptions')->insert([
             'user_id' => $this->member->id, 'plan_price_id' => $this->price,
             'status' => 'active', 'starts_at' => now()->subDay(),
@@ -258,14 +272,25 @@ final class CentralPaymentTest extends TestCase
         $this->receipt($order['order_id'], amount: 2000, transaction: 'TXNDELAY', event: 'EVTDELAY');
         $this->sendPaymentCallback();
         $this->assertDatabaseHas('payment_orders', [
-            'uuid' => $order['order_id'], 'status' => 'fulfillment_review',
+            'uuid' => $order['order_id'], 'status' => $freeRefillsAllowed ? 'paid' : 'fulfillment_review',
         ]);
-        $this->assertDatabaseCount('ai_credit_grants', 0);
+        $this->assertDatabaseCount('ai_credit_grants', $freeRefillsAllowed ? 1 : 0);
+        if ($freeRefillsAllowed) {
+            $this->assertDatabaseHas('ai_credit_grants', [
+                'user_id' => $this->member->id, 'source' => 'paid_package',
+                'source_ref' => 'order:'.$order['order_id'], 'total' => 50,
+            ]);
+        }
         $this->receipt($order['order_id'], 'refunded', 2000, 'TXNDELAY', 'EVTREFUND');
         $this->sendPaymentCallback();
         $this->assertDatabaseHas('payment_orders', [
             'uuid' => $order['order_id'], 'status' => 'refunded',
         ]);
+        if ($freeRefillsAllowed) {
+            $this->assertSame(0, (int) DB::table('ai_credit_wallets')->where('user_id', $this->member->id)->value('available'));
+        } else {
+            $this->assertDatabaseCount('ai_credit_grants', 0);
+        }
     }
 
     public function test_verified_refunds_remain_processable_after_switching_checkout_provider_off(): void

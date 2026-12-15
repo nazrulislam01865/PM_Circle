@@ -110,20 +110,20 @@ final class CourseWorkbookMapper
                         $lesson['takeaway_rows'] = [];
                         if (count($takeawayRows) > 40) $this->fail('Takeaways', end($takeawayRows)['_row'], 'Use at most 40 takeaways per lesson.');
                         foreach ($takeawayRows as $row) {
-                            $category = $this->choice($row['category'], '', $choices['course_takeaway_type'] ?? [], 'Takeaways', $row['_row'], 'takeaway category');
+                            $takeawayCategory = $this->choice($row['category'], '', $choices['course_takeaway_type'] ?? [], 'Takeaways', $row['_row'], 'takeaway category');
                             if ($row['what_to_remember'] === '') $this->fail('Takeaways', $row['_row'], 'Provide what to remember.');
                             if (mb_strlen($row['topic_text']) > 10000 || mb_strlen($row['what_to_remember']) > 10000) $this->fail('Takeaways', $row['_row'], 'Topic and what to remember must not exceed 10,000 characters each.');
-                            $lesson['takeaway_rows'][] = ['type'=>$category, 'topic'=>$row['topic_text'], 'remember'=>$row['what_to_remember']];
+                            $lesson['takeaway_rows'][] = ['type'=>$takeawayCategory, 'topic'=>$row['topic_text'], 'remember'=>$row['what_to_remember']];
                         }
                         if ($lesson['when_to_apply'] !== '') {
                             if (count($lesson['takeaway_rows']) >= 40) $this->fail('Lessons', $lessons[$lid][0], 'Use at most 40 takeaways per lesson, including when to apply.');
-                            $category = $this->choice('idea', '', $choices['course_takeaway_type'] ?? [], 'Lessons', $lessons[$lid][0], 'takeaway category for legacy when_to_apply');
-                            $lesson['takeaway_rows'][] = ['type'=>$category, 'topic'=>'When to apply', 'remember'=>$lesson['when_to_apply']];
+                            $takeawayCategory = $this->choice('idea', '', $choices['course_takeaway_type'] ?? [], 'Lessons', $lessons[$lid][0], 'takeaway category for legacy when_to_apply');
+                            $lesson['takeaway_rows'][] = ['type'=>$takeawayCategory, 'topic'=>'When to apply', 'remember'=>$lesson['when_to_apply']];
                         }
                     } else {
                         foreach ($takeawayRows as $row) {
-                            $category = $this->choice($row['category'], '', $choices['course_takeaway_type'] ?? [], 'Takeaways', $row['_row'], 'takeaway category');
-                            $key = $types[$category] ?? null;
+                            $takeawayCategory = $this->choice($row['category'], '', $choices['course_takeaway_type'] ?? [], 'Takeaways', $row['_row'], 'takeaway category');
+                            $key = $types[$takeawayCategory] ?? null;
                             if (! $key || isset($lesson[$key]) || $row['takeaway_text'] === '') $this->fail('Takeaways', $row['_row'], 'Use each supported category once per lesson, with text.');
                             $lesson[$key] = $row['takeaway_text'];
                             $lesson['takeaway_order'][] = $key;

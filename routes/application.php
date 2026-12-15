@@ -195,6 +195,10 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/navigation', [MasterDataController::class, 'navigationIndex'])->name('navigation.index');
     Route::post('/navigation', [MasterDataController::class, 'store'])->middleware('throttle:20,1')->name('navigation.store');
     Route::patch('/navigation/{masterDataOption}', [MasterDataController::class, 'update'])->middleware('throttle:30,1')->name('navigation.update');
+    Route::get('/membership-overview', [\App\Http\Controllers\Admin\MembershipAdministrationController::class, 'overview'])->middleware('throttle:60,1')->name('membership-overview.index');
+    Route::get('/membership-payments', [\App\Http\Controllers\Admin\MembershipAdministrationController::class, 'payments'])->middleware('throttle:60,1')->name('membership-payments.index');
+    Route::get('/membership-settings', [\App\Http\Controllers\Admin\MembershipAdministrationController::class, 'settings'])->name('membership-settings.index');
+    Route::put('/membership-settings', [\App\Http\Controllers\Admin\MembershipAdministrationController::class, 'updateSettings'])->middleware('throttle:20,1')->name('membership-settings.update');
     Route::get('/module-access', [\App\Http\Controllers\Admin\ModuleAccessController::class, 'index'])->name('module-access.index');
     Route::put('/module-access', [\App\Http\Controllers\Admin\ModuleAccessController::class, 'update'])->middleware('throttle:20,1')->name('module-access.update');
     Route::get('/membership-validity', [\App\Http\Controllers\Admin\MembershipValidityController::class, 'index'])->middleware('throttle:60,1')->name('membership-validity.index');

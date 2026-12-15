@@ -61,7 +61,22 @@ final class AiWorkspaceCompletionTest extends TestCase
         $member = \App\Models\User::factory()->create();
         $credits = app(\App\Domain\AI\Services\AiCreditService::class);
         $credits->grant($member->id, 'test', 'extraction-credit-test', 100);
+        // The shared wallet alone does not entitle Free members to private AI extraction.
         $usage = app(AiDirectUsage::class);
+        try {
+            $usage->begin('resume_extract', 'gpt-4o-mini', self::PRICE, .10, self::KEY, memberId: $member->id, hold: 30, creditRate: 2);
+            $this->fail('Free member must not gain extraction access from credits alone.');
+        } catch (AiFailure $failure) {
+            $this->assertSame('NOT_ENTITLED', $failure->safeCode);
+        }
+        $this->assertDatabaseCount('ai_requests', 0);
+        $this->assertSame(100, $credits->balance($member->id)['available']);
+        $this->seed(\Database\Seeders\PlanSeeder::class);
+        $price = \App\Models\Plan::where('code', 'plus')->firstOrFail()->prices()->where('months', 1)->firstOrFail();
+        DB::table('subscriptions')->insert([
+            'user_id' => $member->id, 'plan_price_id' => $price->id, 'status' => 'active',
+            'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(29), 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $id = $usage->begin('resume_extract', 'gpt-4o-mini', self::PRICE, .10, self::KEY, memberId: $member->id, hold: 30, creditRate: 2);
         $this->assertSame(70, $credits->balance($member->id)['available']);
         $usage->settle($id, 2500, 1500);

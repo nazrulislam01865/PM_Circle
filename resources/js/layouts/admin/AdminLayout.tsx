@@ -82,8 +82,12 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Insights setup', href: '/admin/ai/insights?section=setup' },
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
         { title: 'Privacy Policy', href: '/admin/legal/privacy' },
-        { title: 'Signup plans & validity', href: '/admin/membership-validity' },
+        { title: 'Membership overview', href: '/admin/membership-overview' },
+        { title: 'Plans & pricing', href: '/admin/membership-validity?view=plans' },
         { title: 'Module access', href: '/admin/module-access' },
+        { title: 'Member memberships', href: '/admin/membership-validity?view=members' },
+        { title: 'Payments & orders', href: '/admin/membership-payments' },
+        { title: 'Membership settings', href: '/admin/membership-settings' },
         { title: 'PMP questions', href: '/admin/exam-simulator/pmp/questions' },
         { title: 'Master data', href: '/admin/master-data' },
         { title: 'Support requests', href: '/admin/support-requests' },
@@ -313,11 +317,14 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     <Gift size={18} aria-hidden="true"/><span>Profile rewards</span>
                 </Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Membership &amp; billing</h2>
-                <Link href={applicationUrl("/admin/membership-validity")} aria-current={active === '/admin/membership-validity' ? 'page' : undefined}
-                    className={`pm-admin-nav-link ${active === '/admin/membership-validity' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
-                    <CalendarDays size={18} aria-hidden="true"/><span>Signup plans &amp; validity</span>
-                </Link>
-                <Link href={applicationUrl('/admin/module-access')} aria-current={active === '/admin/module-access' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/module-access' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Module access</span></Link>
+                {[
+                    { href: '/admin/membership-overview', label: 'Overview', Icon: LayoutDashboard },
+                    { href: '/admin/membership-validity?view=plans', label: 'Plans & pricing', Icon: CalendarDays },
+                    { href: '/admin/module-access', label: 'Module access', Icon: ClipboardCheck },
+                    { href: '/admin/membership-validity?view=members', label: 'Member memberships', Icon: Search },
+                    { href: '/admin/membership-payments', label: 'Payments & orders', Icon: History },
+                    { href: '/admin/membership-settings', label: 'Settings', Icon: Settings2 },
+                ].map(({href, label, Icon}) => <Link key={href} href={applicationUrl(href)} aria-current={active === href ? 'page' : undefined} className={`pm-admin-nav-link ${active === href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><Icon size={18} aria-hidden="true"/><span>{label}</span></Link>)}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">AI &amp; editorial</h2>
                 <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isAiWorkspace ? 'is-active' : ''}`}
                     aria-expanded={workspaceOpen} aria-controls="pm-admin-ai-workspace-submenu" onClick={() => setWorkspaceOpen(open => !open)}>

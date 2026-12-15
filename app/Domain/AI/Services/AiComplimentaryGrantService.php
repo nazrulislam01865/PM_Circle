@@ -18,7 +18,7 @@ final class AiComplimentaryGrantService
     public function grantDueCycles(?int $onlyUserId = null): int
     {
         if (! config('pm-ai.enabled')
-            || ! SetTemporaryMembership::enabled()) {
+            || ! SetTemporaryMembership::honoursExistingGrants()) {
             return 0;
         }
 
@@ -34,32 +34,45 @@ final class AiComplimentaryGrantService
 
         // Reuse the entitlement predicate and unique grant index. Skip existing grants
         // in the database, rather than loading every member or locking every wallet.
-        $members = CurrentMemberPlan::activeComplimentaryGrants()
+        $now = now('UTC');
+        $members = CurrentMemberPlan::activeComplimentaryGrants($now)
             ->join('users', 'users.id', '=', 'temporary_memberships.user_id')
             ->whereIn('temporary_memberships.plan_code', $allowances->keys()->all())
             ->where('users.is_admin', false)->where('users.status', 'active')
             ->whereNotNull('users.email_verified_at')
             ->when($onlyUserId !== null, fn ($query) => $query->where('temporary_memberships.user_id', $onlyUserId))
-            ->whereNotExists(function ($query): void {
-                $query->selectRaw('1')->from('subscriptions as s')
-                    ->whereColumn('s.user_id', 'temporary_memberships.user_id')
-                    ->whereIn('s.status', ['active', 'cancel_at_term_end'])
-                    ->where('s.starts_at', '<=', now())->where('s.ends_at', '>', now());
+            ->whereNotExists(CurrentMemberPlan::activePaidTerms($now)
+                ->whereColumn('subscriptions.user_id', 'temporary_memberships.user_id')->selectRaw('1'))
+            // The indexed user/source lookup avoids taking a member lock for every
+            // already funded member on each scheduled scan or allowance sync.
+            ->where(function ($query) use ($allowances, $month): void {
+                foreach ($allowances as $plan => $allowance) {
+                    $query->orWhere(function ($candidate) use ($plan, $allowance, $month): void {
+                        $candidate->where('temporary_memberships.plan_code', $plan)
+                            ->whereRaw("(SELECT COALESCE(SUM(g.total), 0) FROM ai_credit_grants g
+                                WHERE g.user_id = temporary_memberships.user_id
+                                AND g.source IN ('complimentary_cycle', 'admin_adjustment')
+                                AND (g.source_ref = 'complimentary:' || CAST(temporary_memberships.user_id AS TEXT) || ?
+                                    OR g.source_ref LIKE 'complimentary:' || CAST(temporary_memberships.user_id AS TEXT) || ?)) < ?",
+                                [':'.$month, ':'.$month.':topup:%', (int) $allowance->monthly_credits]);
+                    });
+                }
             })
             ->select('temporary_memberships.user_id')
             ->lazyById(250, 'temporary_memberships.user_id', 'user_id');
 
         $count = 0;
+        $notify = null;
         foreach ($members as $member) {
             $userId = (int) $member->user_id;
             // A higher allowance tops up only the difference in the same month.
             $reference = "complimentary:{$userId}:{$month}";
-            if (DB::transaction(function () use ($userId, $allowances, $reference, $cycleEnd): bool {
+            if (DB::transaction(function () use ($userId, $allowances, $reference, $cycleEnd, &$notify): bool {
                 // Serialize with other grant runs and temporary membership changes.
                 $user = DB::table('users')->where('id', $userId)->where('is_admin', false)
                     ->where('status', 'active')->whereNotNull('email_verified_at')
                     ->lockForUpdate()->first(['id']);
-                if (! $user || $cycleEnd->lte(now())) {
+                if (! $user || ! SetTemporaryMembership::honoursExistingGrants() || $cycleEnd->lte(now())) {
                     return false;
                 }
                 $membership = CurrentMemberPlan::activeComplimentaryGrants()
@@ -70,9 +83,7 @@ final class AiComplimentaryGrantService
                     return false;
                 }
                 // Leave existing paid-cycle issuance untouched even if a temporary term coexists.
-                $hasPaidTerm = DB::table('subscriptions')->where('user_id', $userId)
-                    ->whereIn('status', ['active', 'cancel_at_term_end'])
-                    ->where('starts_at', '<=', now())->where('ends_at', '>', now())->exists();
+                $hasPaidTerm = CurrentMemberPlan::activePaidTerms()->where('subscriptions.user_id', $userId)->exists();
                 if ($hasPaidTerm) {
                     return false;
                 }
@@ -96,6 +107,8 @@ final class AiComplimentaryGrantService
                             'allowance_version' => $allowance->version, 'credits' => $amount,
                             'expires_at' => $expires->toISOString()],
                         'Monthly approved plan allowance for an eligible complimentary Plus or Pro member.');
+                    if ($notify ??= \App\Domain\Billing\Queries\MembershipSettings::enabled('notifications')) DB::afterCommit(static fn () =>
+                        app(\App\Domain\Notifications\ActivityNotifier::class)->forMembership($userId, 'credit-grant:'.$grantId, 'Your membership AI allowance has been updated. Check Plan & Usage for your balance.'));
                 }
 
                 return $created;

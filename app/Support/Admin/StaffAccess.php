@@ -116,6 +116,10 @@ final class StaffAccess
                 $links[] = ['title' => $module['label'], 'href' => $module['href'], 'group' => $module['group']];
             }
         }
+        if (self::allows($user, 'membership.view')) {
+            $links[] = ['title' => 'Membership overview', 'href' => '/admin/membership-overview', 'group' => 'Billing'];
+            $links[] = ['title' => 'Plans & pricing', 'href' => '/admin/membership-validity?view=plans', 'group' => 'Billing'];
+        }
         if (self::allows($user, 'courses.upload') && self::allows($user, 'courses.create')) $links[] = ['title' => 'Bulk import', 'href' => '/admin/learning/courses/import', 'group' => 'Learning'];
         if (self::allows($user, 'courses.manage')) foreach (['/admin/learning/courses/catalog-settings' => 'Browse Courses settings', '/admin/ai/course-assistant-settings' => 'Course AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
         if (self::allows($user, 'pmp_bank.manage')) foreach (['/admin/exam-simulator/pmp' => 'PMP public page', '/admin/ai/pmp-settings' => 'PMP AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];

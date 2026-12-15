@@ -118,7 +118,7 @@ final class MemberDirectoryController extends Controller
                 ->where('subscriptions.ends_at', '>', now())
                 ->orderByDesc('subscriptions.ends_at')->orderByDesc('subscriptions.id')->limit(1)]);
 
-        if (SetTemporaryMembership::enabled()) {
+        if (SetTemporaryMembership::honoursExistingGrants()) {
             $query->addSelect(['temporary_plan' => \App\Domain\Billing\Queries\CurrentMemberPlan::activeComplimentaryGrants()
                 ->select('plan_code')->whereColumn('user_id', 'users.id')->limit(1)]);
         }

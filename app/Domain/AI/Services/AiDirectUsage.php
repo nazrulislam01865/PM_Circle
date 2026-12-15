@@ -16,12 +16,19 @@ final class AiDirectUsage
     {
         return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId, $memberId, $hold, $creditRate): int {
             if ($memberId !== null) {
-                DB::table('users')->where('id', $memberId)->lockForUpdate()->first(['id']);
+                $member = \App\Models\User::query()->whereKey($memberId)->lockForUpdate()->first(['id', 'status', 'is_admin', 'email_verified_at']);
+                if (! $member || $member->is_admin || $member->status !== 'active' || ! $member->hasVerifiedEmail()) {
+                    throw new AiFailure('NOT_ENTITLED', 403);
+                }
                 if ($feature === 'resume_extract' && DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', $feature)->whereIn('status', ['running', 'provider_status_unknown'])->exists()) throw new AiFailure('RECONCILING', 409);
-                $member = \App\Models\User::query()->findOrFail($memberId);
-                $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($member);
+                $membership = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->fresh($member);
+                $plan = $membership['code'];
+                app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
                 if ($feature === 'resume_extract') {
-                    if (! \App\Domain\Billing\Queries\MemberFeatureAccess::resumeAi($plan)) throw new AiFailure('NOT_ENTITLED', 403);
+                    if (! \App\Domain\Billing\Queries\MemberFeatureAccess::resumeAi($plan)
+                        || ($membership['source'] === 'complimentary' && ! AiAllowancePolicy::allowsComplimentary($plan))) {
+                        throw new AiFailure('NOT_ENTITLED', 403);
+                    }
                     AiFeatureCatalog::assertAssistantTariff($feature, (int) $creditRate);
                     if ($hold < 1) throw new AiFailure('AI_CREDIT_RATE_NOT_CONFIGURED', 503);
                 }

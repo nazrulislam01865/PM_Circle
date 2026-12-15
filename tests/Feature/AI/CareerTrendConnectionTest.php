@@ -46,7 +46,10 @@ final class CareerTrendConnectionTest extends TestCase
         $editor = $this->editor();
         $data = array_replace(CareerTrendSettings::defaults(), ['topics' => ['job_demand', 'AI governance'], 'target_levels' => ['coordinator', 'Programme lead'], 'ai_provider' => 'gemini']);
         $this->actingAs($editor)->from(self::URL)->put(self::URL, $data)->assertRedirect(self::URL);
-        $this->assertSame($data, app(CareerTrendSettings::class)->get());
+        $saved = app(CareerTrendSettings::class)->get();
+        $this->assertSame(['PM job demand', 'AI governance'], $saved['topics']);
+        $this->assertSame('gemini', $saved['ai_provider']);
+        $this->assertArrayNotHasKey('target_levels', $saved);
         $this->assertDatabaseHas('master_data_options', ['category' => 'career_trend_topic', 'value' => 'job_demand']);
         $this->putJson(self::URL, array_replace($data, ['topics' => ['AI', 'ai'], 'ai_provider' => 'untrusted']))->assertUnprocessable()->assertJsonValidationErrors(['topics.0', 'ai_provider']);
     }

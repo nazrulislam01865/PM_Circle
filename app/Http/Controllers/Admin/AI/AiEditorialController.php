@@ -38,7 +38,7 @@ final class AiEditorialController extends Controller
         if ($row->feature === 'trend_draft' && is_array($content) && in_array($row->status, ['pending_review','approved'], true)) {
             $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
             if ($settings['unique_titles'] || $generation?->error_code === 'TREND_REPEATED_CONTENT') {
-                $duplicateFields = app(\App\Domain\AI\Services\EditorialHistory::class)->trendDuplicates($content, (int) $settings['history_days'], (int) $row->id, true);
+                $duplicateFields = app(\App\Domain\AI\Services\EditorialHistory::class)->trendDuplicates($content, (int) $settings['history_days'], (int) $row->id, true, (int) $settings['similarity_threshold']);
             }
         }
         return response()->json(['id' => $row->id, 'feature' => $row->feature,
@@ -120,7 +120,15 @@ final class AiEditorialController extends Controller
             'slot_key' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9:-]+$/', 'not_regex:/^trend-scheduled:/'],
         ]);
         try {
-            return response()->json($editorial->createTrendDraft($data['source_ids'], $data['slot_key'], $data['brief'] ?? null), 202);
+            // The legacy verified-source endpoint must reserve topics under the same lock as worldwide research.
+            $result = DB::transaction(function () use ($editorial, $data) {
+                $settings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get(lock: true);
+                $existing = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('slot_key', $data['slot_key'])->first();
+                if ($existing) return ['draft_id' => $existing->id, 'status' => $existing->status];
+                $settings = app(\App\Domain\Careers\Services\CareerTrendTopicRotation::class)->reserve($settings, $data['slot_key']);
+                return $editorial->createTrendDraft($data['source_ids'], $data['slot_key'], $data['brief'] ?? null, manualSettings: $settings);
+            }, 3);
+            return response()->json($result, 202);
         } catch (AiFailure $e) {
             return response()->json(['code' => $e->safeCode], $e->httpStatus);
         }

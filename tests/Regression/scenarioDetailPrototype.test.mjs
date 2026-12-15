@@ -70,3 +70,18 @@ test('detail cover height is capped at 300px without forcing a tall mobile image
     assert.match(banner, /object-fit:\s*cover;/);
     assert.match(banner, /object-position:\s*center;/);
 });
+
+
+test('detail metadata matches editorial byline and topic pills reuse course styling', () => {
+    const course = read('resources/css/pm-learning-course-detail.css');
+    assert.match(story, /<div className="pm-scenario-editorial-meta">[\s\S]*By PMwaypoint Editorial[\s\S]*<Clock3[\s\S]*4 min read[\s\S]*AI-generated educational scenario/);
+    assert.match(css, /\.pm-scenario-detail-meta \{[^}]*border-block: 1px solid var\(--border\);[^}]*font-size: var\(--pm-guide-text-meta\)/);
+    assert.match(css, /\.pm-scenario-countdown \{[^}]*padding: var\(--s1\) var\(--s2\);[^}]*border-radius: var\(--radius-control\);[^}]*color: var\(--pm-guide-amber\);[^}]*background: var\(--pm-guide-amber-bg\)/);
+    assert.match(css, /\.pm-scenario-countdown\.is-closed \{[^}]*color: var\(--muted\);[^}]*background: var\(--canvas\)/);
+    assert.doesNotMatch(css, /\.pm-scenario-detail-meta\s+\.pm-scenario-countdown\s*\{/);
+    assert.doesNotMatch(css, /\.pm-scenario-detail-meta\s+\.pm-scenario-countdown::before/);
+    assert.doesNotMatch(css, /\.pm-scenario-detail-meta\s+\.pm-scenario-meta-separator\s*\{/);
+    assert.match(css, /\.pm-scenario-detail-meta \.pm-scenario-publication-meta, \.pm-scenario-editorial-meta \{[^}]*flex-wrap: wrap/);
+    assert.match(story, /<ul className="pm-scenario-detail-topics pm-course-detail-tags"[^>]*>\{scenario.topics.map\(topic => <li key=\{topic\}><span>\{topic\}<\/span><\/li>/);
+    assert.match(course, /\.pm-course-detail-tags li > span, \.pm-course-detail-tags a \{[^}]*background: var\(--pm-guide-pale\); color: var\(--pm-guide-blue\)/);
+});

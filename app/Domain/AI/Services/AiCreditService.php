@@ -10,42 +10,58 @@ final class AiCreditService
 {
     public function wallet(int $userId): object
     {
+        $query = DB::table('ai_credit_wallets')->where('user_id', $userId);
+        if ($wallet = (clone $query)->lockForUpdate()->first()) {
+            return $wallet;
+        }
+
         DB::table('ai_credit_wallets')->insertOrIgnore(['user_id' => $userId,
             'available' => 0, 'reserved' => 0, 'spent_lifetime' => 0,
             'created_at' => now(), 'updated_at' => now()]);
 
-        return DB::table('ai_credit_wallets')->where('user_id', $userId)->lockForUpdate()->first();
+        return $query->lockForUpdate()->first();
     }
 
     public function grant(int $userId, string $source, string $sourceRef, int $amount,
         ?\DateTimeInterface $expiresAt = null): bool
     {
-        if ($amount < 1 || $amount > 1000000 || strlen($sourceRef) > 150) {
-            throw new AiFailure('INVALID_CREDIT_GRANT', 422);
-        }
+        $this->validateGrant($sourceRef, $amount);
         return DB::transaction(function () use ($userId, $source, $sourceRef, $amount, $expiresAt): bool {
             $this->wallet($userId);
-            $inserted = DB::table('ai_credit_grants')->insertOrIgnore([
-                'user_id' => $userId, 'source' => $source, 'source_ref' => $sourceRef,
-                'total' => $amount, 'available' => $amount,
-                'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            if (! $inserted) {
-                $original = DB::table('ai_credit_grants')->where('user_id', $userId)
-                    ->where('source', $source)->where('source_ref', $sourceRef)->first();
-                if (! $original || (int) $original->total !== $amount) {
-                    throw new AiFailure('GRANT_REFERENCE_CONFLICT', 409);
-                }
-                return false;
-            }
-            $grantId = DB::table('ai_credit_grants')->where('user_id', $userId)
-                ->where('source', $source)->where('source_ref', $sourceRef)->value('id');
-            DB::table('ai_credit_wallets')->where('user_id', $userId)
-                ->incrementEach(['available' => $amount, 'version' => 1], ['updated_at' => now()]);
-            $this->event($userId, $grantId, null, 'grant', $amount, 0, 0,
-                "grant:{$grantId}");
-            return true;
+            return $this->grantLocked($userId, $source, $sourceRef, $amount, $expiresAt);
         }, 3);
+    }
+
+    /** The caller already holds the wallet row lock in its transaction. */
+    private function grantLocked(int $userId, string $source, string $sourceRef, int $amount,
+        ?\DateTimeInterface $expiresAt): bool
+    {
+        $inserted = DB::table('ai_credit_grants')->insertOrIgnore([
+            'user_id' => $userId, 'source' => $source, 'source_ref' => $sourceRef,
+            'total' => $amount, 'available' => $amount,
+            'expires_at' => $expiresAt, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        if (! $inserted) {
+            $original = DB::table('ai_credit_grants')->where('user_id', $userId)
+                ->where('source', $source)->where('source_ref', $sourceRef)->first();
+            if (! $original || (int) $original->total !== $amount) {
+                throw new AiFailure('GRANT_REFERENCE_CONFLICT', 409);
+            }
+            return false;
+        }
+        $grantId = DB::table('ai_credit_grants')->where('user_id', $userId)
+            ->where('source', $source)->where('source_ref', $sourceRef)->value('id');
+        DB::table('ai_credit_wallets')->where('user_id', $userId)
+            ->incrementEach(['available' => $amount, 'version' => 1], ['updated_at' => now()]);
+        $this->event($userId, $grantId, null, 'grant', $amount, 0, 0, "grant:{$grantId}");
+        return true;
+    }
+
+    private function validateGrant(string $reference, int $amount): void
+    {
+        if ($amount < 1 || $amount > 1000000 || strlen($reference) > 150) {
+            throw new AiFailure('INVALID_CREDIT_GRANT', 422);
+        }
     }
 
     /** Issue only the missing part of a cycle allowance, never restore spent credits.
@@ -67,8 +83,9 @@ final class AiCreditService
             $this->wallet($userId);
             $issued = $issuedTotal();
             if ($issued >= $target) return false;
-            return $this->grant($userId, $source, $issued === 0 ? $reference : $reference.':topup:'.$target,
-                $target - $issued, $expiresAt);
+            $grantRef = $issued === 0 ? $reference : $reference.':topup:'.$target;
+            $this->validateGrant($grantRef, $target - $issued);
+            return $this->grantLocked($userId, $source, $grantRef, $target - $issued, $expiresAt);
         }, 3);
     }
 
@@ -81,20 +98,25 @@ final class AiCreditService
     }
 
     /** Current active-grant allocation plus outstanding reservations from any grant. */
-    public function allocationSummary(int $userId): array
+    public function allocationSummary(int $userId, bool $includeSources = false): array
     {
-        $grants = $this->grantSummary($userId);
+        $grants = $this->grantSummary($userId, $includeSources);
         $available = (int) $grants->available;
         $used = (int) $grants->active_used;
         $reserved = (int) $grants->reserved;
-        return ['allocated' => $available + $used + $reserved, 'used' => $used, 'reserved' => $reserved, 'remaining' => $available];
+        return ['allocated' => $available + $used + $reserved, 'used' => $used, 'reserved' => $reserved, 'remaining' => $available,
+            ...($includeSources ? ['purchasedRemaining' => (int) $grants->purchased_remaining, 'promotionalRemaining' => (int) $grants->promotional_remaining] : [])];
     }
 
-    private function grantSummary(int $userId): object
+    private function grantSummary(int $userId, bool $includeSources = false): object
     {
         $now = now();
-        return DB::table('ai_credit_grants')->where('user_id', $userId)
-            ->selectRaw('COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN available ELSE 0 END), 0) AS available, COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN consumed ELSE 0 END), 0) AS active_used, COALESCE(SUM(reserved), 0) AS reserved, COALESCE(SUM(consumed), 0) AS spent_lifetime', [$now, $now])->first();
+        $query = DB::table('ai_credit_grants')->where('user_id', $userId)
+            ->selectRaw('COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN available ELSE 0 END), 0) AS available, COALESCE(SUM(CASE WHEN expires_at IS NULL OR expires_at > ? THEN consumed ELSE 0 END), 0) AS active_used, COALESCE(SUM(reserved), 0) AS reserved, COALESCE(SUM(consumed), 0) AS spent_lifetime', [$now, $now]);
+        if ($includeSources) {
+            $query->selectRaw("COALESCE(SUM(CASE WHEN source = 'paid_package' AND (expires_at IS NULL OR expires_at > ?) THEN available ELSE 0 END), 0) AS purchased_remaining, COALESCE(SUM(CASE WHEN source = 'payment_free_refill' AND (expires_at IS NULL OR expires_at > ?) THEN available ELSE 0 END), 0) AS promotional_remaining", [$now, $now]);
+        }
+        return $query->first();
     }
 
     /** Lock acquired by caller, after quota buckets, before grant rows. */
@@ -231,34 +253,67 @@ final class AiCreditService
      */
     public function revokeSubscriptionCycles(int $userId, int $subscriptionId): bool
     {
-        $this->wallet($userId);
+        $wallet = $this->wallet($userId);
         $grants = DB::table('ai_credit_grants')->where('user_id', $userId)
             ->where('source', 'subscription_cycle')
             ->where('source_ref', 'like', 'subscription:'.$subscriptionId.':cycle:%')
             ->orderBy('id')->lockForUpdate()->get();
         $fullyRevoked = true;
+        $removed = 0;
+        $now = now();
         foreach ($grants as $grant) {
-            $wallet = $this->wallet($userId);
-            if ($grant->available > 0) {
-                if ($wallet->available < $grant->available) {
-                    throw new AiFailure('LEDGER_RECONCILIATION_REQUIRED', 503);
-                }
+            $amount = (int) $grant->available;
+            // Outstanding reservations may settle, but a released hold must not revive revoked funds.
+            if ($amount > 0 || $grant->expires_at === null || \Illuminate\Support\Carbon::parse($grant->expires_at)->gt($now)) {
                 DB::table('ai_credit_grants')->where('id', $grant->id)->update([
-                    'available' => 0, 'expired' => $grant->expired + $grant->available,
-                    'updated_at' => now(),
+                    'available' => 0, 'expired' => $grant->expired + $amount,
+                    'expires_at' => $grant->expires_at === null ? $now : min($now, \Illuminate\Support\Carbon::parse($grant->expires_at)),
+                    'updated_at' => $now,
                 ]);
-                DB::table('ai_credit_wallets')->where('user_id', $userId)->update([
-                    'available' => $wallet->available - $grant->available,
-                    'version' => $wallet->version + 1, 'updated_at' => now(),
-                ]);
-                $this->event($userId, $grant->id, null, 'chargeback_revoke',
-                    -$grant->available, 0, 0, "grant:{$grant->id}:chargeback_revoke");
+                if ($amount > 0) $this->event($userId, $grant->id, null, 'chargeback_revoke',
+                    -$amount, 0, 0, "grant:{$grant->id}:chargeback_revoke");
+                $removed += $amount;
             }
-            if ($grant->reserved > 0 || $grant->consumed > 0) {
-                $fullyRevoked = false;
-            }
+            if ($grant->reserved > 0 || $grant->consumed > 0) $fullyRevoked = false;
         }
+        if ($removed > (int) $wallet->available) throw new AiFailure('LEDGER_RECONCILIATION_REQUIRED', 503);
+        if ($removed > 0) DB::table('ai_credit_wallets')->where('user_id', $userId)
+            ->incrementEach(['available' => -$removed, 'version' => 1], ['updated_at' => $now]);
         return $fullyRevoked;
+    }
+
+    /** Reconcile only still-live complimentary grants under the caller's member lock.
+     * Wallet lock precedes grant locks, matching reserve/finish/expiry. Never restore expired funds.
+     */
+    public function reconcileComplimentaryExpiry(int $userId, ?\DateTimeInterface $termEnd, string $eventKey): void
+    {
+        $now = now('UTC');
+        $cycleEnd = now('Asia/Dhaka')->startOfMonth()->addMonthNoOverflow()->utc();
+        $end = $termEnd && $termEnd > $now ? min($termEnd, $cycleEnd) : $now;
+        $reference = 'complimentary:'.$userId.':'.now('Asia/Dhaka')->format('Y-m');
+        $candidates = fn () => DB::table('ai_credit_grants')->where('user_id', $userId)
+            ->whereIn('source', ['complimentary_cycle', 'admin_adjustment'])
+            ->where(fn ($q) => $q->where('source_ref', $reference)->orWhere('source_ref', 'like', $reference.':topup:%'))
+            ->where('expires_at', '>', $now)
+            ->where('expires_at', '<>', $end)
+            ->where(fn ($q) => $q->where('available', '>', 0)->orWhere('reserved', '>', 0));
+        if (! $candidates()->exists()) return;
+        $wallet = $this->wallet($userId);
+        $grants = $candidates()->orderBy('id')->lockForUpdate()->get();
+        $removed = 0;
+        foreach ($grants as $grant) {
+            $amount = $end <= $now ? (int) $grant->available : 0;
+            DB::table('ai_credit_grants')->where('id', $grant->id)->update([
+                'expires_at' => $end, 'available' => $grant->available - $amount,
+                'expired' => $grant->expired + $amount, 'updated_at' => $now,
+            ]);
+            $this->event($userId, $grant->id, null, 'membership_expiry', -$amount, 0, 0,
+                "grant:{$grant->id}:{$eventKey}");
+            $removed += $amount;
+        }
+        if ($removed > (int) $wallet->available) throw new AiFailure('LEDGER_RECONCILIATION_REQUIRED', 503);
+        if ($removed) DB::table('ai_credit_wallets')->where('user_id', $userId)
+            ->incrementEach(['available' => -$removed, 'version' => 1], ['updated_at' => $now]);
     }
 
     public function expire(int $limit = 200): int

@@ -19,10 +19,13 @@ final class TemporaryMembershipController extends Controller
         if ($request->query('view') !== 'plans' && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
             return Inertia::render('billing/PlanUsage', app(\App\Domain\Billing\Queries\MemberPlanUsage::class)->forMember($request->user()));
         }
+        $plans = $onboarding->catalog();
+        $code = $current->code($request->user());
         return Inertia::render('billing/Membership', [
-            'plans' => $onboarding->catalog(),
+            'plans' => $plans,
             'content' => \App\Support\Admin\PublicPageContent::membershipComparison(),
-            'currentPlan' => $current->code($request->user()),
+            'currentPlan' => $code,
+            'currentPlanName' => collect($plans)->firstWhere('code', $code)['name'] ?? \App\Models\Plan::query()->where('code', $code)->value('name') ?? ucfirst($code),
             'temporaryAccessEnabled' => SetTemporaryMembership::switchingEnabled(),
         ]);
     }

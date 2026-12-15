@@ -146,6 +146,11 @@ final class ActivityNotifier
         });
     }
 
+    public function forMembership(int $userId, string $key, string $message): void
+    {
+        $this->send($userId, null, 'membership:'.$key, 'membership', $message, route('membership.index', [], false));
+    }
+
     private function send(int $recipientId, ?int $actorId, string $eventKey, string $type, string $message, string $url, bool $membersOnly = false): void
     {
         if ($recipientId <= 0 || $recipientId === $actorId) return;

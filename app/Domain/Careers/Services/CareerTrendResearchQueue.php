@@ -15,12 +15,14 @@ final class CareerTrendResearchQueue
     {
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED', 503);
         return DB::transaction(function () use ($slot, $brief, $publication) {
+            $settings = app(CareerTrendSettings::class)->get(lock: true);
             $existing = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->where('slot_key',$slot)->first();
             if ($existing) return ['draft_id'=>$existing->id,'status'=>$existing->status];
-            $settings = app(CareerTrendSettings::class)->get();
-            if (empty($settings['rss_enabled'])) app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            $settings = app(CareerTrendTopicRotation::class)->reserve($settings, $slot);
+            app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
             $inserted = DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature'=>'trend_draft','slot_key'=>$slot,'status'=>'research_queued',
+                'trend_topic_key'=>CareerTrendTopicRotation::key($settings['rotation_topic']),
                 'publication_at'=>$publication ? Carbon::instance($publication)->utc() : null,
                 'trend_research_context'=>Crypt::encryptString(json_encode(['brief'=>$brief,'settings'=>$settings], JSON_THROW_ON_ERROR)),
                 'trend_research_due_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
@@ -87,7 +89,7 @@ final class CareerTrendResearchQueue
                     $context['excluded_evidence_urls'] = array_slice(array_values(array_unique([...($context['excluded_evidence_urls'] ?? []), ...$urls])), -48);
                     $context['decision_refreshed'] = true;
                     $context['manual_retry'] = $manual;
-                    $context['settings'] = $manual ? $current : ($context['settings'] ?? $settings);
+                    $context['settings'] = $manual ? CareerTrendSettings::manualTemplateSettings($context['settings'] ?? $settings, $current) : ($context['settings'] ?? $settings);
                     DB::table('ai_editorial_drafts')->where('id',$id)->update([
                         'status'=>'research_queued','request_id'=>null,'source_refs_json'=>null,'payload_encrypted'=>null,
                         'trend_quality'=>null,'cover_image_path'=>null,'cover_status'=>null,'cover_error_code'=>null,'cover_request_id'=>null,
@@ -116,7 +118,7 @@ final class CareerTrendResearchQueue
                 }
                 DB::table('ai_editorial_drafts')->where('id',$id)->update([...$resetCover,'status'=>'queued','request_id'=>null,'trend_research_error'=>null,'updated_at'=>now()]);
                 try {
-                    app(AiEditorialService::class)->createTrendDraft($sources,$row->slot_key,$input['editorial_brief'] ?? null,$row->publication_at ? Carbon::parse($row->publication_at,'UTC')->setTimezone($settings['timezone']) : null,($input['automatic_research'] ?? false) ? $settings : null, manualRetry: $manual);
+                    app(AiEditorialService::class)->createTrendDraft($sources,$row->slot_key,$input['editorial_brief'] ?? null,$row->publication_at ? Carbon::parse($row->publication_at,'UTC')->setTimezone($settings['timezone']) : null,($input['automatic_research'] ?? false) ? $settings : null, manualRetry: $manual, manualSettings: empty($input['automatic_research']) ? $settings : null);
                 } catch (AiFailure $failure) {
                     if (! $canResearch || ! in_array($failure->safeCode, ['UNVERIFIED_SOURCES', 'INSUFFICIENT_SOURCES'], true)) throw $failure;
                     return $this->queueResearchCorrection($id, $row, $settings, $resetCover, false, $manual);
@@ -176,9 +178,9 @@ final class CareerTrendResearchQueue
             if (empty($settings['automatic_research']) && empty($settings['rss_enabled'])) return false;
             if (empty($settings['rss_enabled'])) app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
             // A changed research target must not inherit evidence from the previous target.
-            $policyKeys = array_flip(['keywords','excluded_topics','primary_category','article_type','topics','target_levels','market','language','lookback_days','evergreen_override','preferred_domains','excluded_domains']);
+            $policyKeys = array_flip(['keywords','excluded_topics','primary_category','article_type','topics','market','language','lookback_days','evergreen_override','report_guidance']);
             $policyChanged = array_intersect_key($input['settings'], $policyKeys) !== array_intersect_key($settings, $policyKeys);
-            $input['settings'] = $settings;
+            $input['settings'] = array_replace($settings, array_intersect_key($input['settings'], array_flip(['rotation_topic','rotation_depth'])));
             $input['manual_retry'] = true;
             if ($policyChanged) unset($input['excluded_evidence_urls']);
             DB::table('ai_editorial_drafts')->where('id',$id)->update(['status'=>'research_queued','trend_research_error'=>null,'trend_research_diagnostics'=>null,'trend_research_context'=>Crypt::encryptString(json_encode($input, JSON_THROW_ON_ERROR)), ...($policyChanged ? ['source_refs_json'=>null] : []),'trend_research_due_at'=>now(),'updated_at'=>now()]);

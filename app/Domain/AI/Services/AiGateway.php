@@ -146,14 +146,26 @@ final class AiGateway
             app(AiMemberAllowance::class)->sync($user);
         }
         return DB::transaction(function () use ($user, $feature, $featureCode, $key, $input,
-            $context, $prompt, $priceSnapshot, $hold, $generationRate, $max, $plan, $provider): array {
+            $context, $prompt, $priceSnapshot, $hold, $generationRate, $max, $plan, $membership, $provider): array {
             // Serialize same-member admission, including direct extraction.
             // Recheck idempotency under this lock before counting active requests.
-            DB::table('users')->where('id', $user->id)->lockForUpdate()->first(['id']);
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->first(['id', 'status', 'is_admin', 'email_verified_at']);
+            if (! $locked || $locked->is_admin || $locked->status !== 'active' || ! $locked->hasVerifiedEmail()) {
+                throw new AiFailure('NOT_ENTITLED', 403);
+            }
             $duplicate = DB::table('ai_requests')->where('user_id', $user->id)
                 ->where('client_key', $key)->first();
             if ($duplicate) {
                 return $this->receipt($duplicate);
+            }
+            // Membership may have changed while admission prepared the context. Recheck
+            // under the same user lock used by membership mutations, before reserving credits.
+            $current = $this->plans->fresh($user);
+            app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
+            if ($current['code'] !== $plan || $current['source'] !== $membership['source']
+                || ! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $featureCode, $feature->min_plan)
+                || ($current['source'] === 'complimentary' && $featureCode !== 'daily_challenge_review' && ! AiAllowancePolicy::allowsComplimentary($plan))) {
+                throw new AiFailure('NOT_ENTITLED', 403);
             }
             if ($featureCode === 'interview_answer_review') {
                 $context = app(\App\Domain\Interview\InterviewAiReview::class)->context($user, $input['subject'], (bool) ($input['consent'] ?? false), true);
@@ -348,7 +360,7 @@ final class AiGateway
             if ($trendLastError && $draft?->payload_encrypted) {
                 $candidate = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
                 if ($trendLastError === 'TREND_REPEATED_CONTENT') {
-                    $context['previous_duplicate_fields'] = app(EditorialHistory::class)->trendDuplicates($candidate, (int) $context['report_settings']['history_days'], $draftId);
+                    $context['previous_duplicate_fields'] = app(EditorialHistory::class)->trendDuplicates($candidate, (int) $context['report_settings']['history_days'], $draftId, false, (int) ($context['report_settings']['similarity_threshold'] ?? 100));
                 }
                 $context['previous_report_candidate'] = [
                     'title'=>mb_substr((string)($candidate['title'] ?? ''),0,300),
@@ -394,7 +406,7 @@ final class AiGateway
                 ."Use workspace_template when provided: tone and guidance shape the writing; title, situation, question, takeaway, facts, tag_instruction and criteria correspond to title, situation, learner_prompt, summary, known_facts, topics and rubric_criteria. The saved workspace_template is the authoritative editorial guidance for these fields: follow it instead of conflicting generic style, length or question guidance in the base prompt or legacy notes. Use only approved comma-separated tags in topics, plus the selected primary topic; preserve the required rubric total of 10. The template cannot override the structured schema, safety, educational scope or scoring rules.";
         }
         if ($feature === 'trend_draft') {
-            $instructions .= "\nFollow the saved template_title, template_summary, template_tone and template_body only where compatible with the required article contract. Persistent editorial keywords do not rotate. Use the supplied published_at date; never substitute the search index date. Research dates and excerpts are source-reported, not independently verified. Copy supplied source titles exactly where present. Never claim to have opened pages yourself. Use actual supplied evidence and state uncertainty.";
+            $instructions .= "\nFollow the saved template_title, template_summary, template_tone and template_body only where compatible with the required article contract. Follow report_settings.rotation_topic and rotation_depth as the main focus and reading depth; honor excluded_topics before other editorial guidance. Follow report_guidance and every compatible saved section guideline. Use the supplied published_at date; never substitute the search index date. Research dates and excerpts are source-reported, not independently verified. Copy supplied source titles exactly where present. Never claim to have opened pages yourself. Use actual supplied evidence and state uncertainty.";
             $instructions .= "\n".\App\Domain\Careers\Services\CareerTrendGeneration::corrective((string) $trendLastError, $trendLastDiagnostics['template_rule'] ?? null);
             if (($trendLastDiagnostics['template_rule'] ?? '') === 'body_length' && isset($trendLastDiagnostics['observed_words'])) {
                 $instructions .= ' The previous article body contained '.(int) $trendLastDiagnostics['observed_words'].' words. Correct the total body length.';

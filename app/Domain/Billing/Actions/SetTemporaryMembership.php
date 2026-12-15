@@ -2,6 +2,7 @@
 
 namespace App\Domain\Billing\Actions;
 
+use App\Domain\Billing\Queries\MembershipSettings;
 use App\Models\PlanPrice;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -10,25 +11,33 @@ use Illuminate\Validation\ValidationException;
 /** Records a non-billed membership grant, never a paid subscription. */
 final class SetTemporaryMembership
 {
+    /** Existing dated grants are independent of permission to issue new grants. */
+    public static function honoursExistingGrants(): bool
+    {
+        return ! (bool) config('pmwaypoint.complimentary_access_suspended', false);
+    }
+
+    public static function adminGrantsEnabled(): bool
+    {
+        return self::honoursExistingGrants() && MembershipSettings::enabled('admin_grants');
+    }
+
+    /** Legacy public method: complimentary signup eligibility only. */
     public static function enabled(): bool
     {
-        return (app()->environment(['local', 'testing'])
-                && (bool) config('pmwaypoint.temporary_paid_access_enabled', false))
-            || (bool) config('pmwaypoint.self_service_complimentary_access_enabled', false);
+        return self::honoursExistingGrants() && MembershipSettings::enabled('signup');
     }
 
     /** Demo switching is independent from the permission to grant signup access. */
     public static function switchingEnabled(): bool
     {
-        return (app()->environment(['local', 'testing'])
-                && (bool) config('pmwaypoint.temporary_paid_access_enabled', false))
-            || (self::enabled() && (bool) config('pmwaypoint.self_service_complimentary_switching_enabled', false));
+        return self::honoursExistingGrants() && MembershipSettings::enabled('switching');
     }
 
     public function execute(User $user, string $code, ?int $months = null, bool $signup = false): void
     {
-        $enabled = self::enabled();
-        abort_unless($signup ? ($enabled || $code === 'free') : self::switchingEnabled(), 403);
+        $enabled = $signup ? self::enabled() : self::switchingEnabled();
+        abort_unless($enabled || ($signup && $code === 'free'), 403);
         if (! in_array($code, ['free', 'plus', 'pro'], true)) {
             throw ValidationException::withMessages(['plan' => 'The selected membership is unavailable.']);
         }
@@ -37,10 +46,12 @@ final class SetTemporaryMembership
             throw ValidationException::withMessages(['months' => 'Choose an available membership duration.']);
         }
 
-        DB::transaction(function () use ($user, $code, $months, $signup, $enabled): void {
+        $completedStep = DB::transaction(function () use ($user, $code, $months, $signup): ?int {
+            $enabled = self::honoursExistingGrants() && MembershipSettings::enabled($signup ? 'signup' : 'switching', lock: true);
+            abort_unless($enabled || ($signup && $code === 'free'), 403);
             $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             if ($signup && $locked->onboarding_step >= 3) {
-                return; // A retried signup cannot restart the membership clock.
+                return (int) $locked->onboarding_step; // A retried signup cannot restart the membership clock.
             }
             if ($signup || $code !== 'free') {
                 $price = PlanPrice::query()->whereHas('plan', fn ($query) => $query->where('code', $code)->where('active', true)
@@ -68,16 +79,23 @@ final class SetTemporaryMembership
                         'ends_at' => $term === null ? null : $now->copy()->addMonthsNoOverflow($term),
                         'updated_at' => $now,
                     ];
-                    if ($existing) {
-                        DB::table('temporary_memberships')->where('user_id', $locked->id)->update($values);
-                    } else {
-                        DB::table('temporary_memberships')->insert(['user_id' => $locked->id, 'created_at' => $now, ...$values]);
-                    }
+                    app(MembershipLifecycle::class)->writeComplimentary((int) $locked->id, $existing, $values, (int) $locked->id,
+                        $signup ? 'signup' : 'switch', $signup ? 'Member signup.' : 'Member selected a complimentary plan.');
                 }
             }
             if ($signup) {
                 $locked->update(['onboarding_step' => 3]);
+
+                return (int) $locked->onboarding_step;
             }
+
+            return null;
         }, 3);
+        // Keep the authenticated instance aligned with the committed row without a refresh query.
+        if ($completedStep !== null) {
+            $user->setAttribute('onboarding_step', $completedStep);
+            $user->syncOriginalAttribute('onboarding_step');
+        }
+        app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->forget((int) $user->getKey());
     }
 }

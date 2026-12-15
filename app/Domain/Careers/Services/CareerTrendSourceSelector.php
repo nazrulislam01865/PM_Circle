@@ -22,7 +22,7 @@ final class CareerTrendSourceSelector
             ->when(! CareerTrendArticleTemplate::evergreen($settings), fn ($q) => $q->where('published_at', '>=', now()->subDays((int) $settings['lookback_days'])))
             ->orderByDesc('published_at')->orderByDesc('id');
 
-        if (! $feedKeys && ! $keywords && empty($settings['preferred_domains']) && empty($settings['excluded_domains']) && $settings['article_type'] !== 'News Update') {
+        if (! $feedKeys && ! $keywords && $settings['article_type'] !== 'News Update') {
             return $query->limit($limit)->pluck('id')->all();
         }
 
@@ -54,11 +54,12 @@ final class CareerTrendSourceSelector
             ->whereNotNull('published_at')->where('published_at', '>=', CareerTrendResearch::earliestDate($settings))
             ->orderByDesc('published_at')->limit(24)->get(['id','canonical_url','published_at','rights_status','excerpt_encrypted']);
         $ranked = [];
-        $keywords = CareerTrendSettings::keywords($settings);
+        $keywords = isset($settings['rotation_topic']) ? [$settings['rotation_topic']] : CareerTrendSettings::keywords($settings);
         foreach ($rows as $source) {
             if (! CareerTrendResearch::eligibleStoredSource($source, $settings)) continue;
             try { $score = self::score(Crypt::decryptString($source->excerpt_encrypted), $keywords); }
             catch (DecryptException) { continue; }
+            if ($keywords && $score === 0) continue; // Optional feeds must not crowd out relevant live results.
             $ranked[] = ['id'=>(int)$source->id, 'url'=>$source->canonical_url, 'score'=>$score];
         }
         usort($ranked, static fn (array $a, array $b) => $b['score'] <=> $a['score']);

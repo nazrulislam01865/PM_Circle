@@ -10,7 +10,7 @@ const css = read('resources/css/pm-ai-workspace.css');
 
 test('saved OpenAI credentials offer explicit image setup without replacing the text default', () => {
     assert.match(page, /canUseImageConnection.*row\.source === 'registry'.*\[imageSlot, 'api_key', 'daily_challenge_api_key'\]/);
-    assert.match(page, /href=\{`\$\{imageSetupHref\}&image_key=\$\{row.id\}`\}/);
+    assert.match(page, /href=\{applicationUrl\(`\$\{imageSetupHref\}&image_key=\$\{row.id\}`\)\}/);
     assert.match(page, /!dedicatedImage&&testButton\(row\)/);
     assert.match(page, /!dedicatedImage&&row.enabled/);
     assert.match(page, /This activation tests the text-generation route, not the image endpoint/);
@@ -42,7 +42,7 @@ test('new image credentials have a dedicated entry point and are preselected aft
     assert.match(guided, /Connect image service/);
     assert.match(guided, /\(text & review\)/);
     assert.match(page, /fields\.slot===imageSlot \? payload\.credential_id/);
-    assert.match(page, /router\.visit\(`\$\{imageSetupHref\}&image_key=\$\{newImageKey\}`\)/);
+    assert.match(page, /router\.visit\(applicationUrl\(`\$\{imageSetupHref\}&image_key=\$\{newImageKey\}`\)\)/);
     assert.match(controller, /'credential_id' => \(string\) \$savedId/);
 });
 test('legacy image-only keys never use generic text checks and can move only after successful image verification', () => {

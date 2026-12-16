@@ -31,10 +31,10 @@ export async function exportResumeDraft(data: ResumeFields, cv: ResumeDocument, 
         if (response.status === 413) throw new Error('Your résumé is too long to export. Shorten the descriptions and try again.');
         if (response.status === 422) {
             const result = await response.json().catch(() => null);
-            throw new Error(result?.message ?? 'Check your résumé fields before exporting.');
+            throw new Error(result?.errors?.template?.[0] ?? result?.message ?? 'Check your résumé fields before exporting.');
         }
         const expected = format === 'pdf' ? 'text/html' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-        if (!response.ok || !response.headers.get('content-type')?.includes(expected)) throw new Error('Résumé export is temporarily unavailable. Please try again.');
+        if (!response.ok || !(response.headers.get('content-type')?.includes(expected) || (format === 'pdf' && response.headers.get('content-type')?.includes('application/pdf')))) throw new Error('Résumé export is temporarily unavailable. Please try again.');
         const blob = await response.blob();
         if (!blob.size) throw new Error('The exported résumé was empty. Please try again.');
         if (format === 'pdf') {

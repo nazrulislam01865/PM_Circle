@@ -51,14 +51,31 @@ final class ResumeWordDocument
         foreach ([['Headline', ($document['headline'] ?? '') ?: ($fields['role'] ?? '')], ['Location', $fields['location'] ?? '']] as [$style, $value]) {
             if (trim((string) $value) !== '' && !($style === 'Headline' && trim((string) $value) === trim((string) ($fields['location'] ?? '')))) $body .= self::text((string) $value, $style);
         }
+        $amber = $templateStyle === 'amber-sidebar';
         $contacts = ResumeExport::contactValues($fields, $document);
-        if ($contacts) $body .= self::text(implode(' | ', $contacts), 'Contacts');
+        if ($contacts) $body .= self::text(implode($amber ? "\n" : ' | ', $contacts), 'Contacts');
+        $sidebar = $amber ? $body : '';
+        if ($amber) $body = '';
         if (trim((string) ($fields['summary'] ?? '')) !== '') {
-            $body .= self::text('Personal Profile', 'Section').self::text((string) $fields['summary']);
+            $body .= self::text($amber ? 'Resume Objective' : 'Personal Profile', 'Section').self::text((string) $fields['summary']);
         }
         foreach (($sections ?? ResumeExport::SECTIONS) as $section => $title) {
             $rows = ResumeExport::rows($document, $section);
             if (!$rows) continue;
+            if ($amber) {
+                $content = self::text($title, 'Section');
+                foreach ($rows as $row) {
+                    foreach (['title'=>'Entry', 'subtitle'=>'Subtitle', 'employment_type'=>'Subtitle', 'location'=>'LocationEntry', 'period'=>'Period'] as $field=>$style) {
+                        if (trim((string) ($row[$field] ?? '')) !== '') $content .= self::text((string) $row[$field], $style);
+                    }
+                    foreach (ResumeExport::details($row) as [$label, $line]) {
+                        $content .= self::paragraph(($label ? self::run($label.': ', '<w:b/>') : '').self::run($line), 'Bullet', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');
+                    }
+                }
+                if (in_array($section, ['skills', 'education', 'certifications', 'achievements'], true)) $sidebar .= $content;
+                else $body .= $content;
+                continue;
+            }
             $body .= self::text($title, 'Section');
             if (in_array($section, ['skills', 'interests', 'languages'], true)) {
                 $body .= self::table(array_map(fn ($row) => self::tableRow([$row['title'] ?? '', $row['description'] ?? ''], [2635, 7905], [0]), $rows), [2635, 7905]);
@@ -92,6 +109,13 @@ final class ResumeWordDocument
                 }
             }
         }
+        if ($amber) {
+            $cells = '<w:tr>';
+            foreach ([[$sidebar, 3478, true], [$body, 7062, false]] as [$content, $width, $colored]) {
+                $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$width.'" w:type="dxa"/>'.($colored ? '<w:shd w:val="clear" w:color="auto" w:fill="FCB11C"/>' : '').'<w:tcMar><w:top w:w="220" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="220" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tcMar></w:tcPr>'.($content ?: '<w:p/>').'</w:tc>';
+            }
+            $body = str_replace('<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:tab/></w:r>', '', self::table([$cells.'</w:tr>'], [3478, 7062]));
+        }
         $styles = [
             'Body' => [20, '333333', '', '', 0, 45],
             'Candidate' => [44, '333333', '', 'center', 0, 20],
@@ -111,11 +135,15 @@ final class ResumeWordDocument
             $styles['Candidate'] = [44, '183B63', '<w:b/>', 'left', 0, 20];
             $styles['Headline'][3] = 'left'; $styles['Location'][3] = 'left'; $styles['Contacts'][3] = 'left';
             $styles['Section'][1] = '183B63';
+        } elseif ($amber) {
+            $styles['Candidate'] = [32, '161616', '<w:b/>', 'left', 0, 20];
+            $styles['Section'][0] = 26;
+            foreach (['Headline','Location','Contacts'] as $key) $styles[$key][3] = 'left';
         } elseif ($templateStyle === 'minimal') {
             $styles['Candidate'][2] = '<w:b/>'; $styles['Section'][0] = 26;
         }
         foreach ($styles as $id => [$size, $color, $emphasis, $align, $before, $after]) {
-            $p = ($id === 'Section' ? '<w:keepNext/><w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="10540"/></w:tabs>' : '')
+            $p = ($id === 'Section' && !$amber ? '<w:keepNext/><w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="10540"/></w:tabs>' : '')
                 .'<w:spacing w:before="'.$before.'" w:after="'.$after.'" w:line="300" w:lineRule="auto"/>'
                 .($align ? '<w:jc w:val="'.$align.'"/>' : '');
             $styleXml .= '<w:style w:type="paragraph" w:styleId="'.$id.'"><w:name w:val="'.$id.'"/><w:pPr>'.$p.'</w:pPr><w:rPr><w:rFonts w:ascii="Source Sans Pro" w:hAnsi="Source Sans Pro" w:cs="Arial"/>'.$emphasis.'<w:color w:val="'.$color.'"/><w:sz w:val="'.$size.'"/><w:szCs w:val="'.$size.'"/>'.'</w:rPr></w:style>';

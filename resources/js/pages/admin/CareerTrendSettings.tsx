@@ -117,9 +117,9 @@ export default function CareerTrendSettings({ settings, options, connections, co
             {form.hasErrors && <p role="alert" className="pm-admin-notice pm-admin-notice-error">Please correct the settings and try again. {Object.values(form.errors).join(' · ')}</p>}
             {tab === 'content' && <div className="pm-dc-stack pm-trend-content-compact">
                 <SettingsPanel title="Data Source & Crawler Configuration">
-                    <p className="pm-admin-hint" role="status">Worldwide web research is always enabled for Insights. {researchConfigured?'The saved AI research connection is configured.':'Check the assigned web-search-capable AI connection before generating.'}</p>
+                    <p className="pm-admin-hint" role="status">Insights uses live web research when the assigned OpenAI connection supports it. {researchConfigured?'The saved AI research connection is configured.':'For other writers, eligible verified or configured-feed sources are required.'}</p>
                     {instruction('preferred_domains','Suggested sources (optional, publisher domains)',3)}
-                    <p className="pm-admin-hint">Add publisher domains separated by commas or new lines. AI may use them as research leads, but can discover and use any credible source worldwide. Leave empty for unrestricted discovery.</p>
+                    <p className="pm-admin-hint">Add publisher domains separated by commas or new lines (up to 10,000 characters). There is no fixed domain count limit. These are optional research leads; AI can discover and use any credible source worldwide. Leave empty for unrestricted discovery.</p>
                     {choice('crawl_frequency','Crawl frequency (RSS)')}
                     <SettingsDisclosure title="Optional RSS feed URLs" hasError={!!errorFor('rss_urls')}>{instruction('rss_urls','RSS / Atom feed URLs (one HTTPS URL per line)',3)}<p className="pm-admin-hint">Optional public feeds supplement global web research. Up to eight HTTPS feed URLs; leave empty to use web research alone.</p></SettingsDisclosure>
                 </SettingsPanel>
@@ -152,7 +152,7 @@ export default function CareerTrendSettings({ settings, options, connections, co
                     {instruction('preferred_tags','Tags',2)}
                     <p className="pm-admin-hint">Prefer these tags when relevant to the verified evidence.</p>
                     <p className="pm-admin-hint">AI Badge: AI Generated (required disclosure) · Reading time: Automatically calculated</p>
-                    <p className="pm-admin-hint">Worldwide research requires the existing OpenAI Responses web-search-compatible connection.</p>
+                    <p className="pm-admin-hint">Live web research requires a compatible OpenAI Responses connection. Other writing providers use eligible verified or configured-feed evidence.</p>
                 </SettingsPanel>}
                 {contentTab==='template'&&<SettingsPanel title="Generation template">
                     <p className="pm-admin-hint">Configure the article as a unified editorial narrative. The AI may use natural headings when useful. Evidence and the 400–600-word article contract remain mandatory. Leave takeaway guidance blank to allow the AI to omit it.</p>

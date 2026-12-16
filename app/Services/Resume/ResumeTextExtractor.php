@@ -39,12 +39,46 @@ class ResumeTextExtractor
         if ($extension === 'docx' && ! class_exists(ZipArchive::class)) {
             throw new RuntimeException('Word extraction requires PHP ZipArchive on the server.');
         }
-        $text = trim($this->readText($path, $extension));
+        $text = trim($extension === 'docx' ? $this->readDocx($path, true) : $this->readText($path, $extension));
         if (! mb_check_encoding($text, 'UTF-8') || mb_strlen($text) < 40) {
             throw new RuntimeException('No readable text was found. Choose a text-based PDF or DOCX.');
         }
         if (mb_strlen($text) > 30000) {
             throw new RuntimeException('The document contains too much text. Choose a shorter CV.');
+        }
+        return $text;
+    }
+
+    /** Identify the supported amber-sidebar design from bounded Word shape metadata. */
+    public function detectTemplateStyle(string $path): string
+    {
+        if (! class_exists(ZipArchive::class)) return 'classic';
+        $archive = new ZipArchive();
+        if ($archive->open($path) !== true) return 'classic';
+        try {
+            $stat = $archive->statName('word/document.xml');
+            if (! $stat || $stat['size'] > 3 * 1024 * 1024) return 'classic';
+            $xml = $archive->getFromName('word/document.xml');
+            return is_string($xml) ? self::styleFromWordXml($xml) : 'classic';
+        } finally {
+            $archive->close();
+        }
+    }
+
+    public static function styleFromWordXml(string $xml): string
+    {
+        // Match the known layout family, not arbitrary executable or imported styling.
+        return preg_match('/<v:rect\b[^>]*fillcolor="\#fcb11c(?:\s[^"]*)?"/i', $xml) && preg_match('/<w:txbxContent\b/i', $xml)
+            ? 'amber-sidebar' : 'classic';
+    }
+
+    /** Extract text runs only; drawing coordinates and shape metadata are not text. */
+    public static function templateTextFromWordXml(string $xml): string
+    {
+        preg_match_all('~<w:t(?:\s[^>]*)?>(.*?)</w:t>|<w:(?:p|tr|br|tab)\b[^>]*>~s', $xml, $matches, PREG_SET_ORDER);
+        $text = '';
+        foreach ($matches as $match) {
+            $text .= isset($match[1]) ? html_entity_decode($match[1], ENT_QUOTES | ENT_XML1, 'UTF-8') : "\n";
         }
         return $text;
     }
@@ -75,7 +109,7 @@ class ResumeTextExtractor
         return $process->getOutput();
     }
 
-    private function readDocx(string $path): string
+    private function readDocx(string $path, bool $templateOnly = false): string
     {
         $relationships = [];
         if (class_exists(ZipArchive::class)) {
@@ -118,6 +152,8 @@ class ResumeTextExtractor
         if (! is_string($xml) || $xml === '' || strlen($xml) > 3 * 1024 * 1024) {
             throw new RuntimeException('The Word document does not contain readable document text.');
         }
+
+        if ($templateOnly) return self::templateTextFromWordXml($xml);
 
         // Preserve hyperlink targets alongside their visible label; never open or fetch them.
         if ($relationships) $xml = preg_replace_callback('~<w:hyperlink\b([^>]*)>(.*?)</w:hyperlink>~s', static function ($m) use ($relationships) {

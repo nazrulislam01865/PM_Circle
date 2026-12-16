@@ -18,3 +18,19 @@ test('Insights configuration text supports 10000 characters in the editor and re
     assert.match(request, /'min:50','max:100'/);
     assert.match(page, /id="insight-topics" rows=\{5\} value=/);
 });
+
+
+test('Publisher suggestions have no fixed domain count cap and retain syntax validation', () => {
+    const controller = read('app/Http/Controllers/Admin/AI/CareerTrendSettingsController.php');
+    const research = read('app/Domain/AI/Providers/OpenAiTrendResearchProvider.php');
+    const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');
+    const start = controller.indexOf("foreach (['preferred_domains'] as $field)");
+    const end = controller.indexOf('$urls = ', start);
+    assert.ok(start >= 0 && end > start);
+    const validation = controller.slice(start, end);
+    assert.match(validation, /count\(array_unique\(array_map\('strtolower', \$raw\)\)\) !== count\(\$domains\)/);
+    assert.doesNotMatch(validation, /count\(\$domains\)\s*(?:>=|>)/);
+    assert.doesNotMatch(validation, /up to 16|array_slice/);
+    assert.match(research, /'suggested_publishers'=>CareerTrendResearch::domains\(\$settings\['preferred_domains'\]/);
+    assert.match(page, /There is no fixed domain count limit/);
+});

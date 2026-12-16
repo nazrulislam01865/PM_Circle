@@ -5,8 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Identity\Services\ResumeBuilderTemplates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UploadResumeTemplateRequest;
-use App\Services\Resume\ResumeCatalogTemplateImport;
-use App\Services\Resume\ResumeTextExtractor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -21,42 +19,78 @@ final class ResumeTemplateController extends Controller
         return Inertia::render('admin/ResumeTemplates', ['templates' => ResumeBuilderTemplates::catalog()]);
     }
 
-    public function analyze(UploadResumeTemplateRequest $request, ResumeCatalogTemplateImport $import, ResumeTextExtractor $extractor): JsonResponse
+    public function analyze(UploadResumeTemplateRequest $request, \App\Services\Resume\NativeWordTemplate $engine, \App\Services\Resume\NativeWordRender $render): JsonResponse
     {
-        $file = $request->file('template');
         try {
-            if (strtolower($file->getClientOriginalExtension()) === 'json') {
-                $result = ['definition' => $import->fromJson($file->get()), 'mode' => 'json', 'warnings' => []];
-            } else {
-                $text = $extractor->extractTemplate($file->getRealPath(), 'docx');
-                $result = $import->fromText($text, pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
-            }
-        } catch (\JsonException|\InvalidArgumentException|\RuntimeException $exception) {
+            $file = $request->file('template');
+            $analysis = $engine->analyze($file->getRealPath(), pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+            $sample = $render->sample($analysis);
+            return response()->json(['definition' => $analysis['definition'], 'mode' => $analysis['mode'], 'pdf' => base64_encode($sample['pdf'])])->header('Cache-Control', 'private, no-store');
+        } catch (\InvalidArgumentException|\RuntimeException $exception) {
             throw ValidationException::withMessages(['template' => $exception->getMessage()]);
         }
-
-        return response()->json($result)->header('Cache-Control', 'no-store');
     }
 
-    public function store(UploadResumeTemplateRequest $request, ResumeCatalogTemplateImport $import): RedirectResponse
+    public function asset(\Illuminate\Http\Request $request, string $template, string $asset, \App\Services\Resume\NativeWordRender $render): \Illuminate\Http\Response
     {
-        try {
-            $definition = $import->fromJson($request->input('definition') ?? $request->file('template')->get());
-        } catch (\JsonException|\InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['template' => 'Invalid template: '.$exception->getMessage()]);
-        }
+        if ($request->routeIs('admin.*')) abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'resume_templates.view'), 403);
+        $definition = collect(ResumeBuilderTemplates::catalog())->firstWhere('id', $template);
+        abort_unless(($definition['style'] ?? null) === 'native-word', 404);
+        $file = $asset === 'thumbnail' ? 'thumbnail.png' : 'sample.pdf';
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $path = $render->key($template).'/'.$file;
+        abort_unless($disk->exists($path), 404);
+        return response($disk->get($path), 200, ['Content-Type' => $asset === 'thumbnail' ? 'image/png' : 'application/pdf', 'Cache-Control'=>'private, max-age=300', 'X-Content-Type-Options'=>'nosniff']);
+    }
 
-        $inserted = DB::table('resume_builder_templates')->insertOrIgnore([
-            'template_key' => $definition['id'],
+    public function destroy(\Illuminate\Http\Request $request, string $template): RedirectResponse
+    {
+        abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'resume_templates.view') && \App\Support\Admin\StaffAccess::allows($request->user(), 'resume_templates.delete'), 403);
+        if ($template === ResumeBuilderTemplates::DEFAULT) {
+            throw ValidationException::withMessages(['template' => 'The default template cannot be deleted.']);
+        }
+        $definition = collect(ResumeBuilderTemplates::catalog())->firstWhere('id', $template);
+        abort_unless($definition, 404);
+        // Archive rather than discard configuration or member data. Built-in presets get a tombstone.
+        DB::table('resume_builder_templates')->upsert([[
+            'template_key' => $template,
             'definition' => json_encode($definition, JSON_THROW_ON_ERROR),
             'created_by' => $request->user()->getKey(),
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
-        if (! $inserted) {
-            throw ValidationException::withMessages(['template' => 'This template ID already exists. Use a new ID to publish a new version.']);
-        }
+            'archived_at' => now(),
+        ]], ['template_key'], ['archived_at', 'updated_at']);
 
+        return to_route('admin.resume-templates.index')->with('status', 'Resume template deleted from the catalog.');
+    }
+
+    public function store(UploadResumeTemplateRequest $request, \App\Services\Resume\NativeWordTemplate $engine, \App\Services\Resume\NativeWordRender $render): RedirectResponse
+    {
+        try {
+            $file = $request->file('template');
+            $analysis = $engine->analyze($file->getRealPath(), $request->validated('name'));
+            $definition = $analysis['definition'];
+            $definition['category'] = $request->validated('category');
+            $definition['description'] = $request->validated('description');
+            $sample = $render->sample($analysis);
+        } catch (\InvalidArgumentException|\RuntimeException $exception) {
+            throw ValidationException::withMessages(['template' => $exception->getMessage()]);
+        }
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $key = $render->key($definition['id']);
+        try {
+            foreach (['template.docx'=>'template', 'sample.pdf'=>'pdf', 'thumbnail.png'=>'thumbnail'] as $file => $value) {
+                if (!$disk->put($key.'/'.$file, $sample[$value], 'private')) throw new \RuntimeException('Unable to store the template.');
+            }
+            DB::table('resume_builder_templates')->insert([
+                'template_key'=>$definition['id'], 'definition'=>json_encode($definition, JSON_THROW_ON_ERROR),
+                'created_by'=>$request->user()->getKey(), 'created_at'=>now(), 'updated_at'=>now(),
+            ]);
+        } catch (\Throwable $exception) {
+            $disk->deleteDirectory($key);
+            report($exception);
+            throw ValidationException::withMessages(['template'=>'Unable to publish the Word template. Please try again.']);
+        }
         return to_route('admin.resume-templates.index')->with('status', 'Resume template published.');
     }
 }

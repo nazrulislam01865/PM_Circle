@@ -1,0 +1,36 @@
+<?php
+require __DIR__.'/../../app/Domain/Identity/Services/ResumeDocument.php';
+require __DIR__.'/../../app/Domain/Identity/Services/ResumeBuilderTemplates.php';
+require __DIR__.'/../../app/Domain/Identity/Services/ResumeExport.php';
+require __DIR__.'/../../app/Domain/Identity/Services/ResumeWordDocument.php';
+require __DIR__.'/../../app/Services/Resume/ResumeTemplateParser.php';
+require __DIR__.'/../../app/Services/Resume/ResumeCatalogTemplateImport.php';
+require __DIR__.'/../../app/Services/Resume/ResumeTextExtractor.php';
+use App\Domain\Identity\Services\{ResumeBuilderTemplates, ResumeWordDocument, ResumeExport};
+use App\Services\Resume\{ResumeCatalogTemplateImport, ResumeTextExtractor};
+function check(bool $value, string $message): void { if (!$value) throw new RuntimeException($message); }
+$xml = $argv[1] ?? null;
+$xml = $xml ? file_get_contents($xml) : '<w:p><v:rect fillcolor="#fcb11c [3209]"/><w:txbxContent><w:p><w:r><w:t>SKILLS</w:t></w:r></w:p><w:p><w:r><w:t>EDUCATION</w:t></w:r></w:p><w:p><w:r><w:t>CERTIFICATION #1</w:t></w:r></w:p><w:p><w:r><w:t>AWARDS</w:t></w:r></w:p><w:p><w:r><w:t>EXPERIENCE</w:t></w:r></w:p></w:txbxContent><wp:posOffset>2306955</wp:posOffset></w:p>';
+$style = ResumeTextExtractor::styleFromWordXml($xml);
+check($style === 'amber-sidebar', 'Detect source amber layout');
+check(ResumeTextExtractor::styleFromWordXml('<w:t>Amber</w:t>') === 'classic', 'Do not infer unrelated styles');
+$text = ResumeTextExtractor::templateTextFromWordXml($xml);
+$import = new ResumeCatalogTemplateImport;
+$result = $import->fromText($text, 'Amber Sidebar', $style);
+$definition = $import->fromJson(json_encode($result['definition'], JSON_THROW_ON_ERROR));
+check($definition['sections'] === ['skills','education','certifications','achievements','experience'], 'Recognize five source sections');
+check(!str_contains(json_encode($definition), 'Angela'), 'No original personal data');
+$catalog = ResumeBuilderTemplates::catalog();
+$published = ResumeBuilderTemplates::publishedCatalog($catalog, [['key'=>'modern-professional','definition'=>$catalog[1],'archived'=>true],['key'=>$definition['id'],'definition'=>$definition,'archived'=>false],['key'=>'oxford-classic','definition'=>$catalog[0],'archived'=>true]]);
+check(!in_array('modern-professional', array_column($published,'id'), true), 'Archived built-in hidden');
+check($published[0]['id'] === 'oxford-classic', 'Protected fallback');
+check(in_array($definition['id'], array_column($published,'id'), true), 'Custom template available');
+$document=['skills'=>[['title'=>'Project coordination','description'=>'Planning']], 'education'=>[['title'=>'Example University','subtitle'=>'BBA']], 'certifications'=>[['title'=>'Project fundamentals']], 'achievements'=>[['title'=>'Service award']], 'experience'=>[['title'=>'Example Company','subtitle'=>'Coordinator','description'=>'Coordinated work.']], 'research'=>[['title'=>'Hidden research']]];
+$projected=ResumeBuilderTemplates::project($document,$definition);
+check(!isset($projected['research']) && isset($document['research']), 'Hidden data preserved');
+$sections=array_replace(array_fill_keys($definition['sections'], ''), array_intersect_key(ResumeExport::SECTIONS,array_flip($definition['sections'])));
+$parts=ResumeWordDocument::parts(['name'=>'Samira Rahman','email'=>'samira@example.com','role'=>'Project Coordinator','summary'=>'Planning and reporting.'], $projected, 'DEC 2026', $sections, $style);
+check(str_contains($parts['word/document.xml'],'w:fill="FCB11C"'), 'Amber Word sidebar');
+check(str_contains($parts['word/document.xml'],'Coordinated work.') && !str_contains($parts['word/document.xml'],'Hidden research'), 'Word data projection');
+if (isset($argv[2])) file_put_contents($argv[2],json_encode($parts, JSON_THROW_ON_ERROR));
+echo "Amber template and archive regression checks passed\n";

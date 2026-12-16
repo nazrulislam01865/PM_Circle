@@ -14,7 +14,7 @@ test('research requests rich evidence and avoids the same story', () => {
     assert.match(research, /mb_substr\(\$title.*2200\)/);
     assert.match(research, /isset\(\$excludedEvidence\[\$url\]\)/);
     assert.match(research, /isset\(\$excludedEvidence\[\$item\['url'\]\]\)/);
-    assert.match(research, /search\(\$settings, \$brief, \$draft, array_keys\(\$known\), array_keys\(\$excludedEvidence\)\)/);
+    assert.match(research, /search\(\$settings, \$brief, \$draft, array_keys\(\$known\), array_keys\(\$excludedEvidence\), \$decision\)/);
 });
 test('editorial decisions trigger bounded new research rather than repeating writing', () => {
     assert.match(queue, /CareerTrendGeneration::canResearchDecision/);
@@ -46,4 +46,30 @@ test('first admission and retry use the same trend-specific worker timeout', () 
     assert.match(read('app/Domain/Careers/Jobs/ResearchCareerTrend.php'), /\$timeout = 110/);
     assert.match(read('config/pm-ai.php'), /TREND_GENERATION_TIMEOUT_SECONDS', 65/);
     assert.match(workspace, /Provider outcome:/);
+});
+
+test('incomplete evidence is corroborated rather than discarded and writing is not replayed with the same evidence', () => {
+    assert.match(queue, /\$needsCorroboration = \$last->error_code === 'TREND_NEEDS_REVIEW'/);
+    assert.match(queue, /\$needsCorroboration \? \['source_refs_json' => \$row->source_refs_json\]/);
+    assert.match(queue, /'previous_urls' => array_slice\(\$urls/);
+    assert.match(provider, /'carried_evidence'=>\$anchors/);
+    assert.match(provider, /'previous_editorial_decision'/);
+    assert.match(research, /array_diff_key\(\$known, \$baseline\)/);
+    assert.match(research, /if \(! \$hasNew\(\$known\)\) throw new AiFailure\('INSUFFICIENT_SOURCES'/);
+});
+test('definitive invalid structured output falls back to JSON mode without weakening evidence policy', () => {
+    assert.match(provider, /whereIn\('error_code',\['TREND_SEARCH_SCHEMA_UNSUPPORTED','TREND_SEARCH_INVALID_OUTPUT'\]\)/);
+    assert.match(provider, /self::matchEvidence\(\$rows/);
+    assert.match(research, /self::candidate\(\$row, \$settings, \$reason\)/);
+    assert.match(provider, /'open_page'.*'completed'/);
+    assert.match(research, /relatedEvidence\(\$settings, 24\)/);
+    assert.match(read('app/Domain/Careers/Services/CareerTrendSourceSelector.php'), /where\('rights_status', 'verified'\)/);
+});
+test('terminal research insufficiency and editorial decisions display different actionable diagnostics', () => {
+    assert.match(read('app/Domain/Careers/Jobs/ResearchCareerTrend.php'), /'trend_research_error'=>\$code/);
+    assert.match(controller, /decision_encrypted/);
+    assert.match(controller, /unset\(\$row->payload_encrypted, \$row->decision_encrypted\)/);
+    assert.match(workspace, /row\.decision_reason/);
+    assert.match(workspace, /insufficient_sources:'Insufficient evidence'/);
+    assert.match(workspace, /!row.has_payload&&active\(row\)\?'Waiting for report':'Not generated'/);
 });

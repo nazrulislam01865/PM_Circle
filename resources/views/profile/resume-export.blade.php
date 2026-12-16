@@ -44,20 +44,41 @@
         .cv-sheet.resume-modern h2 { color: #183b63; }
         .cv-sheet.resume-minimal h1 { font-weight: bold; }
         .cv-sheet.resume-minimal h2 { font-size: 13pt; }
+        .cv-sheet.resume-amber-sidebar { padding:0; }
+        .resume-amber-sidebar .cv-columns { display:table; width:100%; table-layout:fixed; }
+        .resume-amber-sidebar .cv-column { display:table-cell; vertical-align:top; padding:8mm 5mm; }
+        .resume-amber-sidebar .cv-sidebar { width:33%; background:#fcb11c; color:#161616; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+        .resume-amber-sidebar .cv-column-main { width:67%; }
+        .resume-amber-sidebar header { text-align:left; }
+        .resume-amber-sidebar h1 { font-size:20pt; font-weight:bold; }
+        .resume-amber-sidebar h2 { font-size:13pt; text-transform:uppercase; }
+        .resume-amber-sidebar .contacts span { display:block; }
+        .resume-amber-sidebar .contacts .contact-separator { display:none; }
+        .resume-amber-sidebar .entry { grid-template-columns:minmax(0,1fr); gap:1mm; }
+        .resume-amber-sidebar .entry-side { justify-items:start; text-align:left; }
+        .resume-amber-sidebar .cv-sidebar table td { display:block; width:auto; text-align:left; }
         @media print { .cv-toolbar { display: none; } body { margin: 0; background: white; } .cv-sheet { width: auto; min-height: 0; margin: 0; padding: 0; } }
     </style>
 </head>
 <body>
 <div class="cv-toolbar"><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
 <main class="cv-sheet resume-{{ $template['style'] ?? 'classic' }}">
+@php($amber = ($template['style'] ?? 'classic') === 'amber-sidebar')
+@php($sidebar = ['skills', 'education', 'certifications', 'achievements'])
+@if($amber)<div class="cv-columns">@endif
+@foreach($amber ? ['sidebar', 'main'] : ['single'] as $lane)
+@if($amber)<div class="cv-column cv-{{ $lane === 'sidebar' ? 'sidebar' : 'column-main' }}">@endif
+@if($lane !== 'main')
 <header>
     <h1>{{ ($fields['name'] ?? '') ?: 'Your name' }}</h1>
     @if(($headline = (($document['headline'] ?? '') ?: ($fields['role'] ?? ''))) && trim($headline) !== trim($fields['location'] ?? ''))<div class="headline">{{ ($document['headline'] ?? '') ?: ($fields['role'] ?? '') }}</div>@endif
     @if(!empty($fields['location']))<div class="location">{{ $fields['location'] }}</div>@endif
     <div class="contacts">@foreach(\App\Domain\Identity\Services\ResumeExport::contactValues($fields, $document) as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
 </header>
-@if(!empty($fields['summary']))<h2>Personal Profile</h2><p>{{ $fields['summary'] }}</p>@endif
+@endif
+@if($lane !== 'sidebar' && !empty($fields['summary']))<h2>{{ $amber ? 'Resume Objective' : 'Personal Profile' }}</h2><p>{{ $fields['summary'] }}</p>@endif
 @foreach(($sections ?? \App\Domain\Identity\Services\ResumeExport::SECTIONS) as $section => $title)
+    @continue($amber && (($lane === 'sidebar') !== in_array($section, $sidebar, true)))
     @php($rows = \App\Domain\Identity\Services\ResumeExport::rows($document, $section))
     @if(count($rows))
         <h2>{{ $title }}</h2>
@@ -87,6 +108,9 @@
         @endif
     @endif
 @endforeach
+@if($amber)</div>@endif
+@endforeach
+@if($amber)</div>@endif
 </main>
 </body>
 </html>

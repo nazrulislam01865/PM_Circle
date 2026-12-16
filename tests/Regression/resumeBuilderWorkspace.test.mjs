@@ -186,7 +186,7 @@ test('member and admin template galleries render real document blocks through sh
     assert.match(preview,/ResumeTemplateThumbnail[\s\S]*buildBlocks\(data,document,template,14\)/);
     assert.doesNotMatch(picker,/<i\/>/);
     assert.match(admin,/resume-templates\/analyze/);
-    assert.match(admin,/JSON.stringify\(draft\)/);
+    assert.match(admin,/forceFormData: true/);
     assert.match(read('config/admin-access.php'),/admin.resume-templates.store.*resume_templates.upload/);
 });
 
@@ -249,18 +249,35 @@ test('shared rewrite actions and gallery use a bounded sample renderer',()=>{
     assert.deepEqual(resumeTemplateSampleDocument,before);
 });
 
-test('admin upload reviews DOCX or JSON before publication and keeps the bounded shared catalog',()=>{
+test('admin reviews native DOCX before publication and keeps the bounded shared catalog',()=>{
     const admin=read('resources/js/pages/admin/ResumeTemplates.tsx');
     const request=read('app/Http/Requests/Admin/UploadResumeTemplateRequest.php');
     const controller=read('app/Http/Controllers/Admin/ResumeTemplateController.php');
-    assert.match(admin,/accept="\.docx,\.json/);
+    assert.match(admin,/accept="\.docx,application/);
     assert.match(admin,/onDrop=/);
-    assert.match(admin,/Analyze template/);
+    assert.match(admin,/Analyze & preview/);
     assert.match(admin,/Review template/);
     assert.match(admin,/Publish template/);
     assert.match(admin,/filtered\.slice\(currentPage \* PAGE_SIZE/);
-    assert.match(request,/extensions:json,docx/);
+    assert.match(request,/extensions:docx/);
     assert.match(request,/resume_templates\.publish/);
-    assert.match(controller,/extractTemplate\(/);
+    assert.match(controller,/\$engine->analyze\(/);
     assert.match(read('config/admin-access.php'),/admin.resume-templates.analyze.*resume_templates.upload/);
+});
+
+test('native upload and rendering have no preset fallback, no manual section mapping and no JSON upload',()=>{
+    const admin=read('resources/js/pages/admin/ResumeTemplates.tsx');
+    const controller=read('app/Http/Controllers/Admin/ResumeTemplateController.php');
+    const preview=read('resources/js/components/profile/ResumeDraftPreview.tsx');
+    const thumb=read('resources/js/components/profile/ResumeTemplateCatalogThumbnail.tsx');
+    const renderer=read('app/Services/Resume/NativeWordRender.php');
+    const exportPhp=read('app/Domain/Identity/Services/ResumeExport.php');
+    assert.doesNotMatch(admin,/toggleSection|Layout style|Example JSON/);
+    assert.match(admin,/rights_confirmed/);
+    assert.doesNotMatch(controller,/fromText\(|fromJson\(/);
+    assert.match(controller,/template\.docx/);
+    assert.match(preview,/style === 'native-word'\) return <NativeResumePreview/);
+    assert.match(thumb,/nativeTemplateAsset\(template.id, 'thumbnail', admin\)/);
+    assert.match(renderer,/Cache::lock/);
+    assert.match(exportPhp,/NativeWordRender::class/);
 });

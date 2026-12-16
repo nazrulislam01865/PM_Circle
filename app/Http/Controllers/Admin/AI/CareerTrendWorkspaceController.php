@@ -38,12 +38,19 @@ final class CareerTrendWorkspaceController extends Controller
         $rows = DB::table('ai_editorial_drafts as d')->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
             ->where('d.feature', 'trend_draft')
             ->when($view === 'failed', fn ($q) => $q->whereIn('d.status', ['failed', 'cancelled']), fn ($q) => $q->whereNotIn('d.status', ['failed', 'cancelled', 'published', 'deleted']))
-            ->orderByDesc('d.id')->select(['d.id', 'd.slot_key', 'd.status', 'd.publication_at', 'd.created_at', 'd.published_at', 'd.cover_status', 'd.cover_error_code', 'd.payload_encrypted', 'd.generation_attempts', 'd.trend_research_error', 'd.trend_research_attempts', 'd.trend_search_calls', 'd.trend_research_due_at', 'd.trend_research_diagnostics', 'd.trend_quality', 'r.status as request_status', 'r.error_code', 'r.generation_diagnostics', 'r.completed_at', 'r.updated_at as request_updated_at'])->selectRaw('d.trend_research_context IS NOT NULL AS has_research_context')->simplePaginate(15);
+            ->orderByDesc('d.id')->select(['d.id', 'd.slot_key', 'd.status', 'd.publication_at', 'd.created_at', 'd.published_at', 'd.cover_status', 'd.cover_error_code', 'd.payload_encrypted', 'd.generation_attempts', 'd.trend_research_error', 'd.trend_research_attempts', 'd.trend_search_calls', 'd.trend_research_due_at', 'd.trend_research_diagnostics', 'd.trend_quality', 'r.status as request_status', 'r.error_code', 'r.generation_diagnostics', 'r.completed_at', 'r.updated_at as request_updated_at'])->selectRaw('d.trend_research_context IS NOT NULL AS has_research_context')->selectRaw("CASE WHEN r.error_code IN ('TREND_NO_PUBLISH','TREND_NEEDS_REVIEW') THEN r.result_encrypted ELSE NULL END AS decision_encrypted")->simplePaginate(15);
         $rows->through(function ($row) {
             $content = [];
             if ($row->payload_encrypted) {
                 try { $content = json_decode(Crypt::decryptString($row->payload_encrypted), true) ?: []; }
                 catch (DecryptException) { /* A damaged legacy payload must not break the list. */ }
+            }
+            $row->decision_reason = null;
+            if (in_array($row->error_code, CareerTrendGeneration::EVIDENCE_DECISIONS, true) && $row->decision_encrypted) {
+                try {
+                    $decision = json_decode(Crypt::decryptString($row->decision_encrypted), true) ?: [];
+                    $row->decision_reason = mb_substr((string) ($decision['reason'] ?? ''), 0, 500);
+                } catch (DecryptException) { /* Existing damaged legacy rows remain visible. */ }
             }
             $row->title = $content['title'] ?? null;
             $row->has_payload = (bool) $content;
@@ -59,12 +66,12 @@ final class CareerTrendWorkspaceController extends Controller
                 && $row->generation_attempts < 6 && $row->trend_research_attempts < 6
                 && $row->request_status === 'completed' && in_array($row->error_code, CareerTrendGeneration::EVIDENCE_DECISIONS, true)) $row->can_retry = true;
             if ($row->status === 'cancelled' && $row->has_research_context && ! $row->request_status && $row->trend_research_attempts < 6 && $row->generation_attempts < 6
-                && $row->trend_research_error === 'TREND_NO_PUBLISH') $row->can_retry = true;
+                && in_array($row->trend_research_error, ['TREND_NO_PUBLISH', 'INSUFFICIENT_SOURCES'], true)) $row->can_retry = true;
             $row->can_delete = CareerTrendGeneration::canDeleteDraft($row->status, $row->request_status, $row->cover_status);
             $row->trend_research_diagnostics = json_decode($row->trend_research_diagnostics ?? 'null', true);
             $row->generation_diagnostics = json_decode($row->generation_diagnostics ?? 'null', true);
             $row->trend_quality = json_decode($row->trend_quality ?? 'null', true);
-            unset($row->payload_encrypted);
+            unset($row->payload_encrypted, $row->decision_encrypted);
             return $row;
         });
         return response()->json($rows);
@@ -75,10 +82,12 @@ final class CareerTrendWorkspaceController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         $settings = $policy->get();
 
+        $native = CareerTrendResearch::configured();
         return response()->json([
-            'available' => count($selector->select($settings)),
+            'available' => count($selector->relatedEvidence($settings, (int) $settings['max_sources'])),
             'automatic_research' => (bool)$settings['automatic_research'],
-            'research_configured' => CareerTrendResearch::configured(),
+            'research_configured' => $native,
+            'evidence_mode' => $settings['ai_provider'] !== 'openai' ? 'stored' : ($native ? 'live' : 'unconfigured'),
             'minimum' => (int) $settings['minimum_sources'],
             'lookback_days' => (int) $settings['lookback_days'],
         ])->header('Cache-Control', 'no-store');

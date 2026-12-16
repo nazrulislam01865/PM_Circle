@@ -35,7 +35,7 @@ final class ResearchCareerTrend implements ShouldQueue
             if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
             $input = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
             $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($input['settings']);
-            $sources = $research->discover($settings, $input['brief'], $row->id, $row->trend_research_error === 'TREND_RESEARCH_ENRICHING', $input['excluded_evidence_urls'] ?? []);
+            $sources = $research->discover($settings, $input['brief'], $row->id, $row->trend_research_error === 'TREND_RESEARCH_ENRICHING' || ! empty($input['evidence_decision']), $input['excluded_evidence_urls'] ?? [], $input['evidence_decision'] ?? []);
             if (count($sources) < (int)$settings['minimum_sources']) throw new AiFailure('INSUFFICIENT_SOURCES',422);
             // Sufficient eligible evidence proceeds to writing; do not buy an optional extra search.
             // Source IDs and admission are committed atomically. No request exists before this point.
@@ -64,7 +64,7 @@ final class ResearchCareerTrend implements ShouldQueue
         $due = now()->addSeconds($delay);
         $updated = DB::table('ai_editorial_drafts')->where('id',$this->draftId)->where('status','researching')->whereNull('request_id')->update([
             ...($diagnostics ? ['trend_research_diagnostics'=>json_encode($diagnostics, JSON_THROW_ON_ERROR)] : []),
-            'status'=>$retry?'research_queued':(DB::table('ai_editorial_drafts')->where('id',$this->draftId)->whereNotNull('payload_encrypted')->exists()?'pending_review':($code === 'INSUFFICIENT_SOURCES' ? 'cancelled' : 'failed')),'trend_research_error'=>!$retry && $code === 'INSUFFICIENT_SOURCES' ? 'TREND_NO_PUBLISH' : $code,'trend_research_due_at'=>$retry?$due:null,'updated_at'=>now(),
+            'status'=>$retry?'research_queued':(DB::table('ai_editorial_drafts')->where('id',$this->draftId)->whereNotNull('payload_encrypted')->exists()?'pending_review':($code === 'INSUFFICIENT_SOURCES' ? 'cancelled' : 'failed')),'trend_research_error'=>$code,'trend_research_due_at'=>$retry?$due:null,'updated_at'=>now(),
         ]);
         // The same draft continues automatically. Scheduler remains a recovery path.
         if ($retry && $updated && config('queue.default') !== 'sync') self::dispatch($this->draftId)->onQueue(config('pm-ai.editorial_queue'))->delay($due);

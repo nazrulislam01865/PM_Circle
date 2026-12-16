@@ -74,6 +74,49 @@ final class CareerTrendSettingsTest extends TestCase
         $this->assertSame('', app(CareerTrendSettings::class)->get()['template_key_takeaway']);
     }
 
+    public function test_source_settings_allow_more_than_sixteen_distinct_publisher_domains(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/insights';
+        $settings = app(CareerTrendSettings::class)->get();
+        $sources = array_intersect_key($settings, array_flip(CareerTrendSettings::sectionFields('content')));
+        $domains = array_map(fn ($n) => 'publisher'.$n.'.example.com', range(1, 60));
+        $values = array_replace($sources, [
+            'settings_section' => 'content',
+            'preferred_domains' => implode(",\n", [...$domains, strtoupper($domains[0])]),
+        ]);
+        $this->actingAs($admin)->put($url, $values)->assertSessionHasNoErrors();
+        $this->assertSame(implode(', ', $domains), app(CareerTrendSettings::class)->get()['preferred_domains']);
+
+        // Saving an unrelated tab must not fail because of the saved publisher count.
+        $saved = app(CareerTrendSettings::class)->get();
+        $ai = array_intersect_key($saved, array_flip(CareerTrendSettings::sectionFields('ai')));
+        $this->put($url, array_replace($ai, ['settings_section' => 'ai']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(implode(', ', $domains), app(CareerTrendSettings::class)->get()['preferred_domains']);
+
+        // Invalid input is still rejected without overwriting valid saved settings.
+        $this->putJson($url, array_replace($values, ['preferred_domains' => implode(', ', $domains).', https://example.com/article']))
+            ->assertUnprocessable()->assertJsonValidationErrors('preferred_domains');
+        $this->assertSame(implode(', ', $domains), app(CareerTrendSettings::class)->get()['preferred_domains']);
+        $this->putJson($url, array_replace($values, ['preferred_domains' => str_repeat('a', 10001)]))
+            ->assertUnprocessable()->assertJsonValidationErrors('preferred_domains');
+
+        // Normalization must not make a valid near-limit list too long to re-save.
+        $largeDomains = array_map(fn ($n) => sprintf('publisher%03d.example.com', $n), range(1, 390));
+        $compactList = implode(',', $largeDomains);
+        $this->assertLessThanOrEqual(10000, strlen($compactList));
+        $this->assertGreaterThan(10000, strlen(implode(', ', $largeDomains)));
+        $this->put($url, array_replace($values, ['preferred_domains' => $compactList]))->assertSessionHasNoErrors();
+        $normalized = app(CareerTrendSettings::class)->get()['preferred_domains'];
+        $this->assertSame(implode("\n", $largeDomains), $normalized);
+        $this->put($url, array_replace($values, ['preferred_domains' => $normalized]))->assertSessionHasNoErrors();
+
+        // Clearing the optional suggestions restores unrestricted discovery.
+        $this->put($url, array_replace($values, ['preferred_domains' => '']))->assertSessionHasNoErrors();
+        $this->assertSame('', app(CareerTrendSettings::class)->get()['preferred_domains']);
+    }
+
     public function test_keyword_only_settings_do_not_require_legacy_topics(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

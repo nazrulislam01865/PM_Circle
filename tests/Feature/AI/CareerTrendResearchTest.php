@@ -60,6 +60,88 @@ final class CareerTrendResearchTest extends TestCase
         ])]);
     }
 
+
+    public function test_invalid_structured_research_retries_in_json_mode_without_loosening_provenance(): void
+    {
+        $settings = $this->configure(['minimum_sources'=>'2']);
+        $draft = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'trend_draft','slot_key'=>'trend:format-recovery','status'=>'researching','created_at'=>now(),'updated_at'=>now()]);
+        $calls = 0;
+        $row = ['page_age'=>now('UTC')->toDateString(),'title'=>'Project management evidence','description'=>'Project management teams reported schedule and risk planning findings.'];
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$calls,$row) {
+            ++$calls;
+            $this->assertSame($calls === 1 ? 'json_schema' : 'json_object', $request['text']['format']['type']);
+            return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                ['type'=>'web_search_call','status'=>'completed','action'=>['type'=>'search','sources'=>[['url'=>'https://pmi.org/report']]]],
+                ['type'=>'web_search_call','status'=>'completed','action'=>['type'=>'open_page','url'=>'https://ilo.org/report']],
+                ['type'=>'message','content'=>[['type'=>'output_text','text'=>$calls === 1 ? 'No structured content' : json_encode(['sources'=>[$row+['url'=>'https://pmi.org/report'],$row+['url'=>'https://ilo.org/report'],$row+['url'=>'https://invalid.example/invented']]])]]],
+            ]]);
+        }]);
+        $research = app(CareerTrendResearch::class);
+        try {
+            $research->discover($settings,null,$draft);
+            $this->fail('Invalid evidence must not be admitted.');
+        } catch (\App\Domain\AI\Support\AiFailure $failure) {
+            $this->assertSame('TREND_SEARCH_INVALID_OUTPUT', $failure->safeCode);
+        }
+        $this->assertCount(2, $research->discover($settings,null,$draft));
+        $this->assertDatabaseMissing('trend_sources',['canonical_url'=>'https://invalid.example/invented']);
+        $this->assertSame(2,$calls);
+    }
+
+    public function test_uncertain_article_reuses_anchor_but_requires_real_new_evidence_before_writing(): void
+    {
+        $settings = $this->configure(['minimum_sources'=>'1','max_sources'=>'3','research_retry'=>false]);
+        $old = 'https://pmi.org/first'; $new = 'https://ilo.org/corroboration';
+        $first = DB::table('trend_sources')->insertGetId(['canonical_url'=>$old,'publisher'=>'pmi.org','published_at'=>now()->subDay()->startOfDay(),'content_hash'=>hash('sha256',$old),'rights_status'=>'research','excerpt_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString("Planning report\nA project planning team reported a concrete finding."),'created_at'=>now(),'updated_at'=>now()]);
+        $draft = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'trend_draft','slot_key'=>'trend:corroborate','status'=>'researching','source_refs_json'=>json_encode([$first]),'created_at'=>now(),'updated_at'=>now()]);
+        $calls = 0;
+        $row = ['page_age'=>now('UTC')->toDateString(),'title'=>'Independent planning evidence','description'=>'A dated report corroborates a specific project planning finding.'];
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$calls,$old,$new,$row) {
+            $context = json_decode($request['input'],true);
+            $this->assertSame($old,$context['carried_evidence'][0]['url']);
+            $this->assertSame('Corroborate the reported finding.',$context['previous_editorial_decision']['reason']);
+            $url = ++$calls === 1 ? $old : $new;
+            return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>[['url'=>$url]]]],
+                ['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode(['sources'=>[$row+['url'=>$url]]])]]],
+            ]]);
+        }]);
+        $research = app(CareerTrendResearch::class);
+        $decision = ['kind'=>'needs_review','reason'=>'Corroborate the reported finding.','previous_urls'=>[$old]];
+        try {
+            $research->discover($settings,null,$draft,true,[],$decision);
+            $this->fail('The same evidence cannot trigger a new writing request.');
+        } catch (\App\Domain\AI\Support\AiFailure $failure) {
+            $this->assertSame('INSUFFICIENT_SOURCES',$failure->safeCode);
+        }
+        $this->assertCount(2,$research->discover($settings,null,$draft,true,[],$decision));
+        $this->assertDatabaseHas('trend_sources',['canonical_url'=>$old]);
+        $this->assertDatabaseHas('trend_sources',['canonical_url'=>$new]);
+    }
+
+    public function test_insufficient_live_search_uses_only_related_editor_verified_stored_evidence(): void
+    {
+        $settings = $this->configure(['minimum_sources'=>'2','keywords'=>'Project management']);
+        $admin = User::factory()->create(['is_admin'=>true]);
+        $make = function ($url,$excerpt,$rights) use ($admin) {
+            return DB::table('trend_sources')->insertGetId(['canonical_url'=>$url,'publisher'=>parse_url($url,PHP_URL_HOST),'published_at'=>now()->subDay(),'content_hash'=>hash('sha256',$url),'rights_status'=>$rights,'verified_by'=>$rights==='verified'?$admin->id:null,'excerpt_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString($excerpt),'created_at'=>now(),'updated_at'=>now()]);
+        };
+        $expected = $make('https://pmi.org/verified','Project management planning research with attributable results.','verified');
+        $irrelevant = $make('https://other.example/unrelated','A football match summary.','verified');
+        $unverified = $make('https://other.example/unverified','Project management data.','research');
+        $draft = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'trend_draft','slot_key'=>'trend:stored-supplement','status'=>'researching','created_at'=>now(),'updated_at'=>now()]);
+        $row = ['page_age'=>now('UTC')->toDateString(),'title'=>'Project management findings','description'=>'A report about planning practices.','url'=>'https://ilo.org/new'];
+        $this->fakeResearch([$row],[$row['url']]);
+        $ids = app(CareerTrendResearch::class)->discover($settings,null,$draft);
+        $this->assertCount(2,$ids);
+        $this->assertContains($expected,$ids);
+        $this->assertNotContains($irrelevant,$ids);
+        $this->assertNotContains($unverified,$ids);
+        $this->assertSame(1,json_decode(DB::table('ai_editorial_drafts')->where('id',$draft)->value('trend_research_diagnostics'),true)['stored_added']);
+    }
+
     public function test_research_admission_is_async_idempotent_and_admin_only(): void
     {
         $this->configure();
@@ -110,7 +192,7 @@ final class CareerTrendResearchTest extends TestCase
         Queue::fake(); $this->fakeResearch([], []);
         $id = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class)->admit('trend:empty-search',null)['draft_id'];
         (new ResearchCareerTrend($id))->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
-        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'cancelled','trend_research_error'=>'TREND_NO_PUBLISH','request_id'=>null]);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'cancelled','trend_research_error'=>'INSUFFICIENT_SOURCES','request_id'=>null]);
         Queue::assertNotPushed(\App\Domain\AI\Jobs\ExecuteAiRequest::class);
     }
     public function test_valid_evidence_from_one_publisher_is_not_rejected_and_tracking_urls_match(): void
@@ -307,6 +389,52 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
         $this->assertDatabaseCount('trend_articles', count($existingArticles) + 1);
         $this->assertDatabaseHas('trend_articles', ['title' => $report['title'], 'status' => 'published']);
+    }
+
+
+    public function test_uncertain_one_source_report_recovers_to_review_using_new_corroboration(): void
+    {
+        $this->configure(['minimum_sources'=>'1','max_sources'=>'3','quality_enabled'=>false,'research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
+        Queue::fake();
+        $old = 'https://pmi.org/first';
+        $new = 'https://ilo.org/corroboration';
+        $searches = 0; $writes = 0;
+        $response = static fn ($content) => Http::response(['id'=>'response-test','status'=>'completed','model'=>'gpt-4.1-mini','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode($content)]]]]]);
+        Http::preventStrayRequests();
+        Http::fake([rtrim(config('pm-ai.endpoint'), '/').'/responses'=>function ($request) use (&$searches,&$writes,$old,$new,$response) {
+            if (isset($request['tools'])) {
+                $url = ++$searches === 1 ? $old : $new;
+                if ($searches === 2) {
+                    $research = json_decode($request['input'], true);
+                    $this->assertSame($old,$research['carried_evidence'][0]['url']);
+                    $this->assertSame('needs_review',$research['previous_editorial_decision']['kind']);
+                }
+                return Http::response(['status'=>'completed','usage'=>['input_tokens'=>100,'output_tokens'=>100],'output'=>[
+                    ['type'=>'web_search_call','action'=>['type'=>'search','sources'=>[['url'=>$url]]]],
+                    ['type'=>'message','content'=>[['type'=>'output_text','text'=>json_encode(['sources'=>[['url'=>$url,'page_age'=>now('UTC')->toDateString(),'title'=>'Career evidence','description'=>str_repeat('Research evidence describes project management skills, delivery practice and coordination. ', 10)]]])]]],
+                ]]);
+            }
+            if (isset($request['text']['format']['schema']['properties']['allowed'])) return $response(['allowed'=>true]);
+            if (++$writes === 1) return $response(['status'=>'needs_review','reason'=>'Independent corroboration is needed.','article'=>null]);
+            return $response($this->structuredArticle(['title'=>'Communication and planning skills matter for modern project managers','summary'=>'Two recent sources discuss communication and planning skills for project managers, outlining practical ways that teams can improve coordination and make more informed decisions about delivery.'],[$old,$new]));
+        }]);
+        $queue = app(\App\Domain\Careers\Services\CareerTrendResearchQueue::class);
+        $id = $queue->admit('trend:uncertain-recovery',null)['draft_id'];
+        $job = new ResearchCareerTrend($id);
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $first = DB::table('ai_editorial_drafts')->find($id);
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($first->request_id);
+        $this->assertDatabaseHas('ai_requests',['id'=>$first->request_id,'status'=>'completed','error_code'=>'TREND_NEEDS_REVIEW']);
+        $this->assertTrue($queue->correct($id,(int)$first->request_id));
+        $this->assertFalse($queue->correct($id,(int)$first->request_id));
+        $job->handle(app(CareerTrendResearch::class),app(AiEditorialService::class));
+        $second = DB::table('ai_editorial_drafts')->find($id);
+        $this->assertEqualsCanonicalizing([$old,$new],DB::table('trend_sources')->whereIn('id',json_decode($second->source_refs_json,true))->pluck('canonical_url')->all());
+        app(\App\Domain\AI\Services\AiExecutionService::class)->execute($second->request_id);
+        $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
+        $this->assertDatabaseCount('trend_articles',0);
+        $this->assertSame(2,$searches);
+        $this->assertSame(2,$writes);
     }
 
     public function test_editorial_skip_researches_distinct_evidence_once_and_never_forces_publication(): void

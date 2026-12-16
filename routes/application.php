@@ -55,8 +55,10 @@ Route::post('/admin/logout', [AuthenticatedSessionController::class, 'destroy'])
 // Administration is isolated from public/member areas and authorized on every request.
 Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', AdminDashboardController::class)->name('dashboard');
+    Route::get('/resume-templates/{template}/assets/{asset}', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'asset'])->where('template', 'custom-[a-f0-9]{24}')->whereIn('asset', ['thumbnail', 'sample'])->name('resume-templates.asset');
     Route::get('/resume-templates', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'index'])->name('resume-templates.index');
     Route::post('/resume-templates/analyze', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'analyze'])->middleware('throttle:10,1')->name('resume-templates.analyze');
+    Route::delete('/resume-templates/{template}', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'destroy'])->where('template', '[a-z0-9-]+')->middleware('throttle:20,1')->name('resume-templates.destroy');
     Route::post('/resume-templates', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'store'])->middleware('throttle:10,1')->name('resume-templates.store');
     Route::get('/staff-access', [\App\Http\Controllers\Admin\StaffAccessController::class, 'index'])->name('staff-access.index');
     Route::get('/master-data/roles', [\App\Http\Controllers\Admin\StaffAccessController::class, 'roles'])->name('staff-access.roles.index');
@@ -420,6 +422,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::delete('/members/{member}/follow', [MemberDirectoryController::class, 'unfollow'])->whereNumber('member')->name('members.unfollow');
     Route::get('/membership', [TemporaryMembershipController::class, 'index'])->name('membership.index');
     Route::get('/dashboard/resume-assistant', \App\Http\Controllers\Account\ResumeAssistantController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant');
+    Route::get('/dashboard/resume-assistant/templates/{template}/assets/{asset}', [\App\Http\Controllers\Admin\ResumeTemplateController::class, 'asset'])->where('template', 'custom-[a-f0-9]{24}')->whereIn('asset', ['thumbnail', 'sample'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.template.asset');
     Route::post('/dashboard/resume-assistant/export', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'export'])->middleware('throttle:resume-assistant-export')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.export');
     Route::post('/dashboard/resume-assistant/extract', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extract'])->middleware('throttle:resume-assistant-extract')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.extract');
     Route::get('/dashboard/resume-assistant/extract/{id}', [\App\Http\Controllers\Account\ResumeAssistantController::class, 'extractionStatus'])->whereUuid('id')->middleware('throttle:60,1,resume-import-status:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('member.resume-assistant.extract.status');

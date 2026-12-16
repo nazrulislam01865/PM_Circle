@@ -1,6 +1,6 @@
 import type { PrivateResumeSectionId, ResumeDocument, ResumeEntry } from './resumeFieldSchema';
 
-export type ResumeBuilderTemplate = {id:string;name:string;category:string;description:string;style:'classic'|'modern'|'minimal';sections:PrivateResumeSectionId[];hiddenFields:Partial<Record<PrivateResumeSectionId,(keyof ResumeEntry)[]>>};
+export type ResumeBuilderTemplate = {id:string;name:string;category:string;description:string;style:'classic'|'modern'|'minimal'|'amber-sidebar'|'native-word';basicFields?:string[];sections:PrivateResumeSectionId[];hiddenFields:Partial<Record<PrivateResumeSectionId,(keyof ResumeEntry)[]>>};
 export function visibleResumeDocument(document: ResumeDocument, template: ResumeBuilderTemplate): ResumeDocument {
     const result={...document};
     for(const key of Object.keys(document) as (keyof ResumeDocument)[]) {

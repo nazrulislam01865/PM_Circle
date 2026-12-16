@@ -1,0 +1,9 @@
+{
+  "id": "custom-amber-sidebar-v1",
+  "name": "Amber Sidebar",
+  "category": "Professional",
+  "description": "Two-column resume with an amber sidebar and experience-focused main column",
+  "style": "amber-sidebar",
+  "sections": ["skills", "education", "certifications", "achievements", "experience"],
+  "hiddenFields": {}
+}

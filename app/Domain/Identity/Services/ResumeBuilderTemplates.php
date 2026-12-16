@@ -34,15 +34,23 @@ final class ResumeBuilderTemplates
         $uploaded = $request?->attributes->get($key);
         if ($uploaded === null) {
             $uploaded = \Illuminate\Support\Facades\DB::table('resume_builder_templates')
-                ->orderBy('id')->get(['definition'])->map(static function ($row): array {
+                ->orderBy('id')->get(['template_key', 'definition', 'archived_at'])->map(static function ($row): array {
                     $definition = json_decode($row->definition, true, 16, JSON_THROW_ON_ERROR);
                     $definition['hiddenFields'] = (object) $definition['hiddenFields'];
-                    return $definition;
+                    return ['definition' => $definition, 'key' => $row->template_key, 'archived' => $row->archived_at !== null];
                 })->all();
             $request?->attributes->set($key, $uploaded);
         }
 
-        return [...$builtIns, ...$uploaded];
+        return self::publishedCatalog($builtIns, $uploaded);
+    }
+
+    public static function publishedCatalog(array $builtIns, array $uploaded): array
+    {
+        $archived = array_column(array_filter($uploaded, fn ($row) => $row['archived']), 'key');
+        $builtIns = array_values(array_filter($builtIns, fn ($template) => $template['id'] === self::DEFAULT || ! in_array($template['id'], $archived, true)));
+        $custom = array_values(array_map(fn ($row) => $row['definition'], array_filter($uploaded, fn ($row) => ! $row['archived'] && str_starts_with($row['key'], 'custom-'))));
+        return [...$builtIns, ...$custom];
     }
 
     /** Only data for the existing shared renderers is allowed; no HTML/CSS or executable uploads. */
@@ -61,8 +69,8 @@ final class ResumeBuilderTemplates
         if (! is_string($input['id']) || ! preg_match('/^custom-[a-z0-9]+(?:-[a-z0-9]+)*$/D', $input['id']) || strlen($input['id']) > 80) {
             throw new \InvalidArgumentException('Use a unique lowercase template id beginning with custom-.');
         }
-        if (! in_array($input['style'], ['classic', 'modern', 'minimal'], true)) {
-            throw new \InvalidArgumentException('Choose a supported style: classic, modern or minimal.');
+        if (! in_array($input['style'], ['classic', 'modern', 'minimal', 'amber-sidebar'], true)) {
+            throw new \InvalidArgumentException('Choose a supported style: classic, modern, minimal or amber-sidebar.');
         }
         $sections = $input['sections'];
         if (! is_array($sections) || ! array_is_list($sections) || ! $sections || count($sections) > count(ResumeDocument::SECTIONS)) {
@@ -104,9 +112,7 @@ final class ResumeBuilderTemplates
 
     public static function get(?string $id = null): array
     {
-        foreach (self::builtIns() as $template) {
-            if ($template['id'] === ($id ?? self::DEFAULT)) return $template;
-        }
+        if ($id === null || $id === self::DEFAULT) return self::builtIns()[0];
         foreach (self::catalog() as $template) {
             if ($template['id'] === ($id ?? self::DEFAULT)) return $template;
         }

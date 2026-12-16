@@ -3,7 +3,7 @@ import { Plug } from 'lucide-react';
 import { applicationUrl } from '@/lib/application-url';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 
-type Readiness = {available:number;minimum:number;automatic_research:boolean;research_configured:boolean;lookback_days:number};
+type Readiness = {available:number;minimum:number;automatic_research:boolean;research_configured:boolean;lookback_days:number;evidence_mode?:'stored'|'live'|'unconfigured'};
 export function SourceReadiness({savedFeedUrls=[],disabled=false,actions,status}: {savedFeedUrls?:string[];disabled?:boolean;actions?:ReactNode;status?:ReactNode}) {
     const [busy,setBusy] = useState(false);
     const [url,setUrl] = useState('');
@@ -18,7 +18,7 @@ export function SourceReadiness({savedFeedUrls=[],disabled=false,actions,status}
             const data=await response.json();
             if (!response.ok) throw new Error(data.message??'Unable to check the source. Please try again.');
             if(selectedUrl) setResult(`Feed connected. ${data.eligible} eligible items found.`);
-            else {const value=data as Readiness;setResult(`${value.available} eligible stored sources / ${value.minimum} required · ${value.lookback_days}-day freshness · ${value.automatic_research?(value.research_configured?'Automatic research configured':'Automatic research not configured'):'Automatic research disabled'}`);}
+            else {const value=data as Readiness;setResult(`${value.available} eligible stored sources / ${value.minimum} required · ${value.lookback_days}-day freshness · ${value.evidence_mode==='stored'?'Stored evidence only; live search unavailable for this writer':value.research_configured?'Live research configured':'Live research not configured'}`);}
         } catch (failure) {setError(failure instanceof Error ? failure.message : 'Source check failed.');}
         finally {setBusy(false);}
     }

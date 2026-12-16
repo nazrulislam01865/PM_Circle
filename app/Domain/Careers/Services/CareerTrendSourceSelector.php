@@ -66,6 +66,45 @@ final class CareerTrendSourceSelector
         return array_slice($ranked, 0, $limit);
     }
 
+
+    /** A bounded, topic-relevant fallback; only editor-approved sources or explicitly configured feeds.
+     * Previously retrieved research from unrelated drafts is not treated as verified evidence.
+     */
+    public function relatedEvidence(array $settings, int $limit): array
+    {
+        if ($limit < 1) return [];
+        $topics = isset($settings['rotation_topic']) ? [$settings['rotation_topic']] : CareerTrendSettings::keywords($settings);
+        if (! $topics) $topics = $settings['topics'] ?? [];
+        if (! $topics) return [];
+        $feedKeys = ! empty($settings['rss_enabled']) ? InsightFeedIngestion::keys($settings) : [];
+        $rows = DB::table('trend_sources')->where(function ($query) use ($feedKeys) {
+            $query->where('rights_status', 'verified');
+            if ($feedKeys) $query->orWhere(fn ($feed) => $feed->where('rights_status', 'research')->whereIn('feed_key', $feedKeys));
+        })->whereNotNull('published_at')
+            ->where('published_at', '>=', CareerTrendResearch::earliestDate($settings))
+            ->orderByDesc('published_at')->orderByDesc('id')->limit(64)
+            ->get(['id', 'canonical_url', 'published_at', 'rights_status', 'excerpt_encrypted']);
+        $ranked = [];
+        foreach ($rows as $source) {
+            if (! CareerTrendResearch::eligibleStoredSource($source, $settings)) continue;
+            try { $excerpt = Crypt::decryptString($source->excerpt_encrypted); }
+            catch (DecryptException) { continue; }
+            // Match the full topic or at least two meaningful words (e.g. project manager
+            // vs project management); avoid generic unrelated evidence.
+            $score = self::score($excerpt, $topics);
+            if ($score === 0) {
+                foreach ($topics as $topic) {
+                    $words = array_values(array_unique(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($topic)) ?: [], fn ($word) => mb_strlen($word) >= 4 && ! in_array($word, ['with', 'from', 'that', 'this', 'about'], true))));
+                    if (count($words) >= 2 && self::score($excerpt, $words) >= 2) { $score = 1; break; }
+                }
+            }
+            if (! $score) continue;
+            $ranked[] = ['id' => (int) $source->id, 'url' => $source->canonical_url, 'score' => $score];
+        }
+        usort($ranked, static fn ($left, $right) => $right['score'] <=> $left['score']);
+        return array_slice($ranked, 0, $limit);
+    }
+
     public static function score(string $excerpt, array $keywords): int
     {
         $normalize = static fn (string $value): string => trim((string) preg_replace('/[^\p{L}\p{N}\p{M}]+/u', ' ', mb_strtolower($value)));

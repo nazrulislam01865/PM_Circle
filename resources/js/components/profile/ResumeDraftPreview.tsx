@@ -1,8 +1,9 @@
-import { memo, useId, useLayoutEffect, useRef, useState, useMemo, type ReactNode } from 'react';
+import { memo, useId, useLayoutEffect, useRef, useState, useMemo, type ReactNode, type ComponentProps } from 'react';
 import { FileText, Phone, Mail, House, Github, Linkedin, Minus, Plus, Maximize, Minimize, Download, FileDown, Palette, ArrowLeftRight, Scan, Pencil, Sparkles } from 'lucide-react';
 import { privateResumeSections as resumeSections, type ResumeDocument } from './resumeFieldSchema';
 import type { ResumeBuilderTemplate } from './resumeBuilderTemplates';
 import type { BuilderSection } from './resumeBuilderGroups';
+import { NativeResumePreview } from './NativeResumePreview';
 import { ResumeIconButton } from './ResumeIconButton';
 import { cleanResumeContactValue } from './resumeContactValue';
 
@@ -10,6 +11,9 @@ export type ResumeFields = Record<'name' | 'email' | 'role' | 'company' | 'locat
 export type ResumeExtra = { primaryExperience?: { role: string; company: string } | null; primaryEducationYear?: string | null; experiences: { role: string; company: string; period: string; responsibilities: string | null }[]; educations: { degree: string; institution: string; year?: string | null }[]; certifications: string[] };
 export const emptyExtra: ResumeExtra = { experiences: [], educations: [], certifications: [] };
 export const sampleResume: ResumeFields = { name: 'Samira Rahman', email: 'samira.rahman@example.com', role: 'Project Coordinator', company: 'Meghna Digital Services', location: 'Dhaka, Bangladesh', summary: 'Project coordinator supporting project planning, reporting and stakeholder communication.', period: '2023-01 – Present', responsibilities: 'Maintain delivery schedules and issue logs. Prepare weekly project status updates and coordinate stakeholder meetings.', skills: 'Project coordination\nStakeholder communication\nReporting', degree: 'Bachelor of Business Administration', institution: 'Example University', certification: 'Project management fundamentals' };
+
+const sidebarSections = new Set<BuilderSection>(['basic', 'skills', 'education', 'certifications', 'achievements']);
+const inSidebar = (block: PaperBlock) => !!block.section && sidebarSections.has(block.section);
 
 type PaperBlock = { content: ReactNode; keepNext?: boolean; section?: BuilderSection; heading?: string };
 function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:ResumeBuilderTemplate, maxBlocks=Infinity): PaperBlock[] {
@@ -24,7 +28,7 @@ function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:Res
     const blocks: PaperBlock[] = [{section:currentSection,content:<header className="pm-resume-paper-header"><h2>{data.name || 'Your name'}</h2>{(document.headline || data.role) && (document.headline || data.role).trim() !== data.location.trim() && <strong>{document.headline || data.role}</strong>}{data.location && <p>{data.location}</p>}<div className="pm-cv-contact">{contacts.map(({ Icon, value },i)=><span key={i}><Icon aria-hidden="true"/>{value}</span>)}</div></header>}];
     const heading=(title:string)=>blocks.push({section:currentSection,content:<h3>{title}</h3>,heading:title,keepNext:true});
     const text=(value:string|null|undefined,label?:string,bullet=false)=>{if(value?.trim()) for(const line of value.split(/\n/).map(v=>v.trim()).filter(Boolean)) if(blocks.length<maxBlocks) blocks.push({section:currentSection,content:bullet?<p className="pm-cv-bullet">{label&&<b>{label}: </b>}{line.replace(/^(?:[•◦▪●○‣·*]|[-–—]\s)\s*/u, '')}</p>:<p>{label&&<b>{label}: </b>}{line}</p>});};
-    if(data.summary.trim()){currentSection='summary';heading('Personal Profile');text(data.summary);}
+    if(data.summary.trim()){currentSection='summary';heading(template?.style==='amber-sidebar'?'Resume Objective':'Personal Profile');text(data.summary);}
     for(const section of (template?template.sections.flatMap(id=>resumeSections.filter(s=>s.id===id)):resumeSections)){
         if(blocks.length>=maxBlocks)break;
         const rows=(document[section.id] ?? []).filter(row=>Object.values(row).some(v=>v?.trim()));
@@ -48,12 +52,15 @@ function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:Res
 
 /** Render the actual document blocks at thumbnail scale without measuring or paginating every gallery item. */
 export const ResumeTemplateThumbnail = memo(function ResumeTemplateThumbnail({data,document,template}:{data:ResumeFields;document:ResumeDocument;template:ResumeBuilderTemplate}) {
-    const blocks=useMemo(()=>buildBlocks(data,document,template,14),[data,document,template]);
-    return <div className="pm-resume-template-thumbnail" aria-hidden="true"><div className={`pm-resume-paper-frame resume-${template.style}`}><article className="pm-resume-paper"><div className="pm-cv-page-content">{blocks.slice(0,14).map((block,i)=><div className="pm-cv-block" key={i}>{block.content}</div>)}</div></article></div></div>;
+    const amber=template.style==='amber-sidebar';
+    const blocks=useMemo(()=>amber?buildBlocks(data,document,template):buildBlocks(data,document,template,14),[data,document,template,amber]);
+    const render=(items:PaperBlock[])=>items.slice(0,14).map((block,i)=><div className="pm-cv-block" key={i}>{block.content}</div>);
+    return <div className="pm-resume-template-thumbnail" aria-hidden="true"><div className={`pm-resume-paper-frame resume-${template.style}`}><article className="pm-resume-paper"><div className="pm-cv-page-content">{amber?<><div className="pm-cv-sidebar">{render(blocks.filter(inSidebar))}</div><div className="pm-cv-main">{render(blocks.filter(block=>!inSidebar(block)))}</div></>:render(blocks)}</div></article></div></div>;
 });
 
-export const ResumeDraftPreview = memo(function ResumeDraftPreview({ data, document, template, activeSection, suggesting=false, onFullscreen, onExport, onWordExport, onTemplate, exportDisabled=false, controlsDisabled=false, fullscreen=false }: { data: ResumeFields; document: ResumeDocument; template?:ResumeBuilderTemplate; onTemplate?:()=>void; activeSection?:BuilderSection; suggesting?:boolean; onFullscreen?:()=>void; onExport?:()=>void; onWordExport?:()=>void; exportDisabled?:boolean; controlsDisabled?:boolean; fullscreen?:boolean }) {
+const PresetResumeDraftPreview = memo(function PresetResumeDraftPreview({ data, document, template, activeSection, suggesting=false, onFullscreen, onExport, onWordExport, onTemplate, exportDisabled=false, controlsDisabled=false, fullscreen=false }: { data: ResumeFields; document: ResumeDocument; template?:ResumeBuilderTemplate; onTemplate?:()=>void; activeSection?:BuilderSection; suggesting?:boolean; onFullscreen?:()=>void; onExport?:()=>void; onWordExport?:()=>void; exportDisabled?:boolean; controlsDisabled?:boolean; fullscreen?:boolean }) {
     const measure = useRef<HTMLDivElement>(null);
+    const amber=template?.style==='amber-sidebar';
     const viewport=useRef<HTMLDivElement>(null);
     const titleId=useId();
     const [zoom,setZoom]=useState<number|'width'|'fit'>('width');
@@ -68,27 +75,34 @@ export const ResumeDraftPreview = memo(function ResumeDraftPreview({ data, docum
     useLayoutEffect(()=>{
         const node=measure.current;if(!node)return;
         const layout=()=>{
-            const children=Array.from(node.children) as HTMLElement[];
+            const children=Array.from(node.querySelectorAll<HTMLElement>('[data-measure-index]'));
             const width=node.getBoundingClientRect().width;
             if(!width)return;
             // A4 ratio minus top/bottom paper margins and footer space.
             const paper = node.closest('.pm-resume-paper') as HTMLElement | null;
             const paperWidth = paper?.getBoundingClientRect().width ?? width / .89;
             const style = paper ? getComputedStyle(paper) : null;
-            const available=paperWidth*297/210-(parseFloat(style?.paddingTop??'0')+parseFloat(style?.paddingBottom??'0'))-paperWidth*.035;
-            const heights=children.map(child=>child.getBoundingClientRect().height);
-            const result:number[][]=[[]];let used=0;
-            heights.forEach((height,i)=>{
-                let next=height;let j=i;while(blocks[j]?.keepNext&&j+1<heights.length)next+=heights[++j];
-                if(result[result.length-1].length&&used+next>available){result.push([]);used=0;}
-                result[result.length-1].push(i);used+=height;
-            });
+            const available=paperWidth*297/210-(parseFloat(style?.paddingTop??'0')+parseFloat(style?.paddingBottom??'0'))-paperWidth*(amber ? .115 : .035);
+            const heights=new Map(children.map(child=>[Number(child.dataset.measureIndex),child.getBoundingClientRect().height]));
+            const paginate=(indices:number[])=>{
+                const result:number[][]=[[]];let used=0;
+                indices.forEach((i,pos)=>{
+                    const height=heights.get(i)??0;
+                    let next=height;let j=pos;while(blocks[indices[j]]?.keepNext&&j+1<indices.length)next+=heights.get(indices[++j])??0;
+                    if(result[result.length-1].length&&used+next>available){result.push([]);used=0;}
+                    result[result.length-1].push(i);used+=height;
+                });return result;
+            };
+            const indices=blocks.map((_,i)=>i);
+            const left=amber?paginate(indices.filter(i=>inSidebar(blocks[i]))):paginate(indices);
+            const right=amber?paginate(indices.filter(i=>!inSidebar(blocks[i]))):[];
+            const result=Array.from({length:Math.max(left.length,right.length)},(_,i)=>[...(left[i]??[]),...(right[i]??[])]);
             setPages(old=>JSON.stringify(old)===JSON.stringify(result)?old:result);
         };
         layout();const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(layout):null;observer?.observe(node);
         let active=true;window.document.fonts?.ready.then(()=>{if(active)layout();});
         return()=>{active=false;observer?.disconnect();};
-    },[blocks]);
+    },[blocks,amber]);
     const visiblePages=pages.length&&pages.flat().length===blocks.length?pages:[blocks.map((_,i)=>i)];
     const adjustable=!!onFullscreen;
     const paperWidth=typeof zoom==='number'?794*zoom/100:fitSize?.[zoom==='width'?'width':'page'];
@@ -110,6 +124,9 @@ export const ResumeDraftPreview = memo(function ResumeDraftPreview({ data, docum
         for(const i of page){const last=groups[groups.length-1];if(last&&blocks[last[0]]?.section===blocks[i]?.section)last.push(i);else groups.push([i]);}
         return groups;
     };
+    const renderMeasured=(indices:number[])=>indices.map(i=><div className="pm-cv-block" data-measure-index={i} key={i}>{blocks[i].content}</div>);
+    const allIndices=blocks.map((_,i)=>i);
+    const renderGroups=(page:number[])=>groupedPage(page).map(group=>{const highlight=isHighlighted(group[0]);return <div key={group[0]} className={`pm-cv-section${highlight?' is-editing':''}${highlight&&suggesting?' is-suggesting':''}`} data-resume-section={blocks[group[0]]?.section}>{group.map(i=><div className="pm-cv-block" key={i}>{highlight&&blocks[i]?.heading?<h3 className="pm-cv-editing-heading">{blocks[i].heading}<span className="pm-cv-editing-badge" role="status">{suggesting?<Sparkles aria-hidden="true"/>:<Pencil aria-hidden="true"/>}{suggesting?'Live Preview: AI Suggestions':`Editing: ${sectionLabel}`}</span></h3>:blocks[i]?.content}</div>)}</div>;});
     return <section className="pm-resume-builder-card pm-resume-preview-card" aria-labelledby={titleId}>
         <header className="pm-resume-builder-row"><h3 id={titleId}><FileText aria-hidden="true"/> {fullscreen?'Résumé preview':'Live A4 preview'}</h3><div className="pm-resume-preview-meta">{adjustable&&<span className="pm-resume-template-name" title={template?.name}>{template?.name??'Default template'}</span>}<span className="pm-resume-builder-meta">{visiblePages.length} {visiblePages.length===1?'page':'pages'}</span></div></header>
         {adjustable&&<div className="pm-resume-preview-controls">
@@ -127,8 +144,14 @@ export const ResumeDraftPreview = memo(function ResumeDraftPreview({ data, docum
             </div>
             {fullscreen?<div className="pm-resume-fullscreen-actions">{onWordExport&&<button type="button" className="pm-button pm-button-outline" disabled={exportDisabled} onClick={onWordExport}><FileDown aria-hidden="true"/> Word résumé</button>}<button type="button" className="pm-button pm-button-outline" onClick={onFullscreen}><Minimize aria-hidden="true"/> Return to editor</button></div>:<span className="pm-resume-sync">Live sync</span>}
         </div>}
-        <div ref={viewport} className="pm-resume-paper-viewport" tabIndex={adjustable?0:undefined} aria-label="Résumé document pages"><div className={`pm-resume-paper-frame resume-${template?.style??'classic'}`} style={adjustable&&paperWidth?{width:paperWidth}:undefined}><div className="pm-cv-measure pm-resume-paper" aria-hidden="true"><div ref={measure}>{blocks.map((block,i)=><div className="pm-cv-block" key={i}>{block.content}</div>)}</div></div>
-        {visiblePages.map((page,index)=><article className="pm-resume-paper" key={index} aria-label={`Résumé page ${index+1}`}><div className="pm-cv-page-content">{groupedPage(page).map(group=>{const highlight=isHighlighted(group[0]);return <div key={group[0]} className={`pm-cv-section${highlight?' is-editing':''}${highlight&&suggesting?' is-suggesting':''}`} data-resume-section={blocks[group[0]]?.section}>{group.map(i=><div className="pm-cv-block" key={i}>{highlight&&blocks[i]?.heading?<h3 className="pm-cv-editing-heading">{blocks[i].heading}<span className="pm-cv-editing-badge" role="status">{suggesting?<Sparkles aria-hidden="true"/>:<Pencil aria-hidden="true"/>}{suggesting?'Live Preview: AI Suggestions':`Editing: ${sectionLabel}`}</span></h3>:blocks[i]?.content}</div>)}</div>;})}</div><footer className="pm-cv-footer"><span>{new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date()).toUpperCase()}</span><span>{index+1}</span></footer></article>)}
+        <div ref={viewport} className="pm-resume-paper-viewport" tabIndex={adjustable?0:undefined} aria-label="Résumé document pages"><div className={`pm-resume-paper-frame resume-${template?.style??'classic'}`} style={adjustable&&paperWidth?{width:paperWidth}:undefined}><div className="pm-cv-measure pm-resume-paper" aria-hidden="true"><div ref={measure} className={amber?'pm-cv-page-content':undefined}>{amber?<><div className="pm-cv-sidebar">{renderMeasured(allIndices.filter(i=>inSidebar(blocks[i])))}</div><div className="pm-cv-main">{renderMeasured(allIndices.filter(i=>!inSidebar(blocks[i])))}</div></>:renderMeasured(allIndices)}</div></div>
+        {visiblePages.map((page,index)=><article className="pm-resume-paper" key={index} aria-label={`Résumé page ${index+1}`}><div className="pm-cv-page-content">{amber?<><div className="pm-cv-sidebar">{renderGroups(page.filter(i=>inSidebar(blocks[i])))}</div><div className="pm-cv-main">{renderGroups(page.filter(i=>!inSidebar(blocks[i])))}</div></>:renderGroups(page)}</div><footer className="pm-cv-footer"><span>{new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date()).toUpperCase()}</span><span>{index+1}</span></footer></article>)}
         </div></div>
     </section>;
 });
+
+/** Native templates must never be rendered through the built-in preset renderer. */
+export function ResumeDraftPreview(props: ComponentProps<typeof PresetResumeDraftPreview>) {
+    if (props.template?.style === 'native-word') return <NativeResumePreview key={props.template.id} {...props} template={props.template}/>;
+    return <PresetResumeDraftPreview {...props}/>;
+}

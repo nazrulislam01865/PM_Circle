@@ -16,7 +16,8 @@ test('original editorial prompt and taxonomy are available once in the topic rot
     assert.doesNotMatch(model, /template_body|primary_category|preferred_tags|Taxonomy & Tagging Rules/);
     assert.match(model, /<ConnectionPanel/);
     assert.match(topics, /AI Badge: AI Generated/);
-    assert.match(topics, /Worldwide research requires/);
+    assert.match(topics, /Live web research requires a compatible OpenAI Responses connection/);
+    assert.match(topics, /Other writing providers use eligible verified or configured-feed evidence/);
     assert.equal([...page.matchAll(/instruction\('template_body'/g)].length, 1);
     assert.equal([...page.matchAll(/instruction\('preferred_tags'/g)].length, 1);
 });

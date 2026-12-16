@@ -75,6 +75,17 @@ final class ResumeExport
         $document = ResumeBuilderTemplates::project($document, $template);
         $sections = array_replace(array_fill_keys($template['sections'], ''), array_intersect_key(self::SECTIONS, array_flip($template['sections'])));
         $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Frame-Options' => 'DENY'];
+        if (($template['style'] ?? null) === 'native-word') {
+            try {
+                $bytes = app(\App\Services\Resume\NativeWordRender::class)->export($template, $fields, $document, $format);
+            } catch (\InvalidArgumentException|\RuntimeException $exception) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['template'=>$exception->getMessage()]);
+            }
+            return response($bytes, 200, [...$headers,
+                'Content-Type'=>$format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'Content-Disposition'=>$format === 'pdf' ? 'inline; filename="pmwaypoint-resume.pdf"' : 'attachment; filename="pmwaypoint-resume.docx"',
+            ]);
+        }
         if ($format === 'pdf') {
             return response()->view('profile.resume-export', compact('fields', 'document', 'format', 'template', 'sections'), 200, $headers);
         }

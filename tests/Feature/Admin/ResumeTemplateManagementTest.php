@@ -28,17 +28,18 @@ final class ResumeTemplateManagementTest extends TestCase
         return UploadedFile::fake()->createWithContent('template.json', json_encode($definition, JSON_THROW_ON_ERROR));
     }
 
-    public function test_admin_can_publish_unique_definition_and_member_can_select_and_export_it(): void
+    private function seedLegacy(User $admin): void
+    {
+        DB::table('resume_builder_templates')->insert(['template_key'=>'custom-delivery-v1', 'definition'=>json_encode($this->definition(), JSON_THROW_ON_ERROR), 'created_by'=>$admin->id, 'created_at'=>now(), 'updated_at'=>now()]);
+    }
+
+    public function test_existing_legacy_template_remains_selectable_and_json_upload_is_disabled(): void
     {
         $this->withoutVite();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
-        $this->actingAs($admin)->get('/admin/resume-templates')->assertOk()->assertInertia(fn ($page) => $page->has('templates', 6));
-        $this->post('/admin/resume-templates', ['template' => $this->file($this->definition())])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('resume_builder_templates', ['template_key' => 'custom-delivery-v1', 'created_by' => $admin->id]);
+        $this->actingAs($admin)->postJson('/admin/resume-templates', ['template' => $this->file($this->definition())])->assertUnprocessable()->assertJsonValidationErrors('template');
+        $this->seedLegacy($admin);
         $this->get('/admin/resume-templates')->assertOk()->assertInertia(fn ($page) => $page->has('templates', 7)->where('templates.6.id', 'custom-delivery-v1'));
-        $this->post('/admin/resume-templates', ['template' => $this->file($this->definition())])->assertSessionHasErrors('template');
-        $this->post('/admin/resume-templates', ['template' => $this->file(array_replace($this->definition(), ['id' => 'custom-invalid', 'style' => 'html']))])->assertSessionHasErrors('template');
-        $this->assertDatabaseCount('resume_builder_templates', 1);
 
         config()->set('pmwaypoint.temporary_paid_access_enabled', true);
         $member = User::factory()->create(['onboarding_step' => 3]);
@@ -57,21 +58,40 @@ final class ResumeTemplateManagementTest extends TestCase
 
     public function test_admin_can_review_a_word_template_before_publishing(): void
     {
-        if (! class_exists(\ZipArchive::class)) {
-            $this->markTestSkipped('DOCX analysis requires PHP ZipArchive.');
+        if (!class_exists(\ZipArchive::class) || !class_exists(\DOMDocument::class) || !is_executable((string)config('resume-native.renderer'))) {
+            $this->markTestSkipped('Native DOCX integration requires PHP ZIP/DOM and the configured isolated renderer.');
         }
+        \Illuminate\Support\Facades\Storage::fake('local');
         $this->withoutVite();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
-        $file = new UploadedFile(public_path('downloads/pmwaypoint-resume-template.docx'), 'project-manager.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true);
-        $response = $this->actingAs($admin)->postJson('/admin/resume-templates/analyze', ['template' => $file]);
-        $response->assertOk()->assertJsonPath('mode', 'variables')->assertJsonPath('definition.sections', ['experience', 'projects', 'education', 'skills', 'certifications']);
+        $file = fn () => new UploadedFile(public_path('downloads/pmwaypoint-resume-template.docx'), 'project-manager.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', null, true);
+        $response = $this->actingAs($admin)->postJson('/admin/resume-templates/analyze', ['template' => $file()]);
+        $response->assertOk()->assertJsonPath('mode', 'native-variables')->assertJsonPath('definition.style', 'native-word');
+        $this->assertStringStartsWith('%PDF-', base64_decode($response->json('pdf')));
         $this->assertDatabaseCount('resume_builder_templates', 0);
-        $definition = $response->json('definition');
-        $definition['style'] = 'modern';
-        $definition['name'] = 'Project Manager';
-        $this->post('/admin/resume-templates', ['definition' => json_encode($definition, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('resume_builder_templates', ['template_key' => $definition['id']]);
-        $this->get('/admin/resume-templates')->assertInertia(fn ($page) => $page->has('templates', 7)->where('templates.6.style', 'modern'));
+        $payload = ['template'=>$file(), 'name'=>'Project Manager', 'category'=>'Professional', 'description'=>'Original Word design'];
+        $this->postJson('/admin/resume-templates', $payload)->assertUnprocessable()->assertJsonValidationErrors('rights_confirmed');
+        $this->post('/admin/resume-templates', [...$payload, 'template'=>$file(), 'rights_confirmed'=>true])->assertRedirect()->assertSessionHasNoErrors();
+        $key = DB::table('resume_builder_templates')->value('template_key');
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists('resume-native/'.$key.'/template.docx');
+        $this->get('/admin/resume-templates')->assertInertia(fn ($page) => $page->has('templates', 7)->where('templates.6.style', 'native-word'));
+        $this->get('/admin/resume-templates/'.$key.'/assets/thumbnail')->assertOk()->assertHeader('Content-Type','image/png');
+        $this->get('/admin/resume-templates/'.$key.'/assets/sample')->assertOk()->assertHeader('Content-Type','application/pdf');
+    }
+
+    public function test_admin_can_remove_templates_without_removing_the_default(): void
+    {
+        $this->withoutVite();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
+        $this->actingAs($admin);
+        $this->seedLegacy($admin);
+        $this->delete('/admin/resume-templates/custom-delivery-v1')->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNotNull(DB::table('resume_builder_templates')->where('template_key', 'custom-delivery-v1')->value('archived_at'));
+        $this->delete('/admin/resume-templates/modern-professional')->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/admin/resume-templates')->assertInertia(fn ($page) => $page->has('templates', 5)->where('templates.0.id', 'oxford-classic'));
+        $this->delete('/admin/resume-templates/oxford-classic')->assertSessionHasErrors('template');
+        $member = User::factory()->create();
+        $this->actingAs($member)->deleteJson('/admin/resume-templates/agile-technical')->assertForbidden();
     }
 
     public function test_delegated_course_contributor_cannot_upload_templates(): void

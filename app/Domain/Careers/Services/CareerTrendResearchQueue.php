@@ -19,7 +19,10 @@ final class CareerTrendResearchQueue
             $existing = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->where('slot_key',$slot)->first();
             if ($existing) return ['draft_id'=>$existing->id,'status'=>$existing->status];
             $settings = app(CareerTrendTopicRotation::class)->reserve($settings, $slot);
-            app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            // Native search is OpenAI-specific. Other registered writers may use eligible
+            // editor-verified or configured-feed evidence instead; never invent web access.
+            if ($settings['ai_provider'] === 'openai') app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            else $this->assertWritingConnection($settings);
             $inserted = DB::table('ai_editorial_drafts')->insertOrIgnore([
                 'feature'=>'trend_draft','slot_key'=>$slot,'status'=>'research_queued',
                 'trend_topic_key'=>CareerTrendTopicRotation::key($settings['rotation_topic']),
@@ -84,14 +87,29 @@ final class CareerTrendResearchQueue
                         return false;
                     }
                     if (in_array($row->cover_status, ['queued','running','unknown'], true)) throw new AiFailure('COVER_GENERATION_IN_PROGRESS',409);
-                    // Reject the entire previous evidence set, rather than paying to rewrite the same unsupported story.
+                    // An uncertain story needs corroboration, not wholesale deletion of its usable evidence.
+                    // A no-publish decision instead requires a genuinely different evidence set.
                     $urls = array_column($input['verified_sources'] ?? [], 'url');
-                    $context['excluded_evidence_urls'] = array_slice(array_values(array_unique([...($context['excluded_evidence_urls'] ?? []), ...$urls])), -48);
+                    $needsCorroboration = $last->error_code === 'TREND_NEEDS_REVIEW';
+                    $decision = $last->result_encrypted ? json_decode(Crypt::decryptString($last->result_encrypted), true, 512, JSON_THROW_ON_ERROR) : [];
+                    $context['evidence_decision'] = [
+                        'kind' => $needsCorroboration ? 'needs_review' : 'no_publish',
+                        'reason' => mb_substr((string) ($decision['reason'] ?? ''), 0, 1000),
+                        'previous_urls' => array_slice($urls, 0, 8),
+                    ];
+                    if (! $needsCorroboration) {
+                        $context['excluded_evidence_urls'] = array_slice(array_values(array_unique([...($context['excluded_evidence_urls'] ?? []), ...$urls])), -48);
+                    }
                     $context['decision_refreshed'] = true;
                     $context['manual_retry'] = $manual;
-                    $context['settings'] = $manual ? CareerTrendSettings::manualTemplateSettings($context['settings'] ?? $settings, $current) : ($context['settings'] ?? $settings);
+                    // Explicit retries use the current source and writing policy, not a stale
+                    // minimum/freshness snapshot. Keep the admitted topic and reading depth.
+                    $context['settings'] = $manual
+                        ? array_replace($current, array_intersect_key($context['settings'] ?? $settings, array_flip(['rotation_topic','rotation_depth'])))
+                        : ($context['settings'] ?? $settings);
                     DB::table('ai_editorial_drafts')->where('id',$id)->update([
                         'status'=>'research_queued','request_id'=>null,'source_refs_json'=>null,'payload_encrypted'=>null,
+                        ...($needsCorroboration ? ['source_refs_json' => $row->source_refs_json] : []),
                         'trend_quality'=>null,'cover_image_path'=>null,'cover_status'=>null,'cover_error_code'=>null,'cover_request_id'=>null,
                         'trend_research_error'=>'TREND_RESEARCH_ENRICHING','trend_research_diagnostics'=>null,
                         'trend_research_context'=>Crypt::encryptString(json_encode($context, JSON_THROW_ON_ERROR)),
@@ -176,17 +194,29 @@ final class CareerTrendResearchQueue
             $input = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
             $settings = app(CareerTrendSettings::class)->get();
             if (empty($settings['automatic_research']) && empty($settings['rss_enabled'])) return false;
-            if (empty($settings['rss_enabled'])) app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            if ($settings['ai_provider'] === 'openai') app(\App\Domain\AI\Providers\OpenAiTrendResearchProvider::class)->connection($settings);
+            else $this->assertWritingConnection($settings);
             // A changed research target must not inherit evidence from the previous target.
             // Keep the retired primary_category key here only to invalidate evidence from an old fixed-category snapshot.
             $policyKeys = array_flip(['keywords','excluded_topics','primary_category','article_type','topics','market','language','lookback_days','evergreen_override','report_guidance']);
             $policyChanged = array_intersect_key($input['settings'], $policyKeys) !== array_intersect_key($settings, $policyKeys);
             $input['settings'] = array_replace($settings, array_intersect_key($input['settings'], array_flip(['rotation_topic','rotation_depth'])));
             $input['manual_retry'] = true;
-            if ($policyChanged) unset($input['excluded_evidence_urls']);
+            if ($policyChanged) unset($input['excluded_evidence_urls'], $input['evidence_decision'], $input['decision_refreshed']);
             DB::table('ai_editorial_drafts')->where('id',$id)->update(['status'=>'research_queued','trend_research_error'=>null,'trend_research_diagnostics'=>null,'trend_research_context'=>Crypt::encryptString(json_encode($input, JSON_THROW_ON_ERROR)), ...($policyChanged ? ['source_refs_json'=>null] : []),'trend_research_due_at'=>now(),'updated_at'=>now()]);
             DB::afterCommit(fn () => ResearchCareerTrend::dispatch($id)->onQueue(config('pm-ai.editorial_queue')));
             return true;
         },3);
     }
+    private function assertWritingConnection(array $settings): void
+    {
+        $feature = app(\App\Domain\AI\Services\AiFeatureCatalog::class)->get('trend_draft');
+        $connection = app(\App\Domain\AI\Services\TrendAiConnection::class);
+        $model = $feature->model;
+        $connection->assertConfigured($settings['ai_provider'], $model);
+        if (! \App\Domain\AI\Services\AiFeatureRouting::price($model)) {
+            throw new AiFailure('MODEL_PRICE_NOT_APPROVED', 503);
+        }
+    }
+
 }

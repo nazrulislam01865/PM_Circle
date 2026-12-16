@@ -125,8 +125,14 @@ final class CareerTrendSettingsController extends Controller
             foreach (['preferred_domains'] as $field) {
                 $raw = preg_split('/[,\s]+/', trim((string)$values[$field]), -1, PREG_SPLIT_NO_EMPTY) ?: [];
                 $domains = \App\Domain\Careers\Services\CareerTrendResearch::domains($values[$field]);
-                if (count(array_unique(array_map('strtolower',$raw))) !== count($domains) || count($domains)>16) throw \Illuminate\Validation\ValidationException::withMessages([$field=>'Enter up to 16 valid publisher domains without URLs.']);
-                $values[$field] = implode(', ', $domains);
+                // Publisher suggestions are optional research leads, not a search allowlist.
+                // The request's text-size safeguard is sufficient; do not impose a count cap.
+                if (count(array_unique(array_map('strtolower', $raw))) !== count($domains)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([$field => 'Enter valid publisher domains without URLs (for example, pmi.org).']);
+                }
+                // Keep normalization inside the existing 10,000-character input boundary.
+                $normalized = implode(', ', $domains);
+                $values[$field] = strlen($normalized) <= 10000 ? $normalized : implode("\n", $domains);
             }
             $urls = \App\Domain\Careers\Services\InsightFeedIngestion::urls($values);
             if (count($urls) > 8 || ($values['rss_enabled'] && ! array_filter($urls, fn ($url) => \App\Domain\Careers\Services\InsightFeedIngestion::allowedUrl($url, $values))) || array_filter($urls, fn ($url) => \App\Domain\Careers\Services\CareerTrendResearch::canonicalUrl($url) === null)) {

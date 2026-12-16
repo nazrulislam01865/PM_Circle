@@ -68,7 +68,7 @@ final class CareerTrendResearch
         return [...array_values($first), ...$remaining];
     }
 
-    public function discover(array $settings, ?string $brief, int $draft, bool $enrich = false, array $excludedEvidenceUrls = []): array
+    public function discover(array $settings, ?string $brief, int $draft, bool $enrich = false, array $excludedEvidenceUrls = [], array $decision = []): array
     {
         // Resolve execution limits and the current assigned AI connection on every attempt.
         $current = app(CareerTrendSettings::class)->get();
@@ -79,12 +79,19 @@ final class CareerTrendResearch
         $ids = [];
         $known = [];
         $excludedEvidence = array_fill_keys(array_filter(array_map([self::class, 'canonicalUrl'], $excludedEvidenceUrls)), true);
+        $baseline = array_fill_keys(array_filter(array_map([self::class, 'canonicalUrl'], $decision['previous_urls'] ?? [])), true);
+        $requiresNew = in_array($decision['kind'] ?? null, ['needs_review', 'no_publish'], true);
+        $hasNew = static fn (array $known): bool => ! $requiresNew || (bool) array_diff_key($known, $baseline);
+        // Leave capacity for actual corroboration even when the rejected article used the maximum.
+        $carryLimit = $requiresNew ? max(0, $max - 1) : $max;
         // Reuse only evidence already found for this draft, under its saved policy.
         $stored = $previous ? DB::table('trend_sources')->whereIn('id', $previous)->whereIn('rights_status', ['verified','research'])->get(['id','canonical_url','published_at','research_page_date','rights_status']) : [];
         foreach ($stored as $source) {
+            if (count($ids) >= $max) break;
             $url = self::canonicalUrl($source->canonical_url);
             if ($url === null || isset($excludedEvidence[$url]) || ! self::eligibleStoredSource($source, $settings)) continue;
             if (isset($known[$url])) continue;
+            if ($requiresNew && isset($baseline[$url]) && count(array_intersect_key($known, $baseline)) >= $carryLimit) continue;
             $known[$url] = true;
             $ids[] = (int)$source->id;
             if (count($ids) >= $max) break;
@@ -92,24 +99,59 @@ final class CareerTrendResearch
         $feedLimit = min(2, $max - 1);
         if (! empty($settings['rss_enabled']) && count($ids) < $feedLimit) {
             foreach (app(CareerTrendSourceSelector::class)->feedEvidence($settings, $feedLimit) as $item) {
-                if (isset($known[$item['url']]) || isset($excludedEvidence[$item['url']])) continue;
+                if (isset($known[$item['url']]) || isset($excludedEvidence[$item['url']]) || ($requiresNew && isset($baseline[$item['url']]))) continue;
                 $ids[] = $item['id']; $known[$item['url']] = true;
                 if (count($ids) >= $feedLimit) break;
             }
         }
         $carried = count($ids);
-        if (empty($settings['automatic_research']) || ($previous && $carried >= $minimum && (! $enrich || $carried >= $max))) {
-            $this->saveProgress($draft, $ids, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried,'search_calls'=>0]);
+        $stats = ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried,'search_calls'=>0];
+        $supplement = function (array &$stats) use ($settings, $minimum, $max, &$ids, &$known, $excludedEvidence, $baseline, $requiresNew, $hasNew): void {
+            // For a one-source policy, offer the writer independently eligible corroboration
+            // when already available. This is a preference, never an increased minimum.
+            $target = min($max, max($minimum, 2));
+            if (count($ids) >= $target && $hasNew($known)) return;
+            $stats['stored_added'] = 0;
+            foreach (app(CareerTrendSourceSelector::class)->relatedEvidence($settings, 24) as $item) {
+                if (count($ids) >= $max) break;
+                $url = self::canonicalUrl($item['url']);
+                if ($url === null || isset($known[$url]) || isset($excludedEvidence[$url]) || ($requiresNew && isset($baseline[$url]))) continue;
+                $ids[] = $item['id']; $known[$url] = true; $stats['stored_added']++;
+                if (count($ids) >= $target && $hasNew($known)) break;
+            }
+        };
+        $finish = function (array $stats) use ($draft, &$ids, &$known, $requiresNew, $hasNew, $baseline): array {
+            $stats['eligible'] = count($ids);
+            if ($requiresNew) $stats['new_evidence'] = count(array_diff_key($known, $baseline));
+            $this->saveProgress($draft, $ids, $stats);
+            // An editorial evidence decision cannot replay the same paid writing call.
+            if (! $hasNew($known)) throw new AiFailure('INSUFFICIENT_SOURCES', 422, details: $stats);
             return $ids;
+        };
+        if (empty($settings['automatic_research']) || $settings['ai_provider'] !== 'openai') {
+            $stats['evidence_mode'] = 'stored';
+            $supplement($stats);
+            return $finish($stats);
+        }
+        if ($previous && $carried >= $minimum && $hasNew($known) && (! $enrich || $carried >= $max || $requiresNew)) {
+            $stats['evidence_mode'] = 'reused';
+            return $finish($stats);
         }
         try {
-            $result = app(OpenAiTrendResearchProvider::class)->search($settings, $brief, $draft, array_keys($known), array_keys($excludedEvidence));
+            $result = app(OpenAiTrendResearchProvider::class)->search($settings, $brief, $draft, array_keys($known), array_keys($excludedEvidence), $decision);
         } catch (AiFailure $failure) {
             $stats = array_replace($failure->details, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried]);
+            // Definitive evidence/format failures may use independently eligible stored sources.
+            // Authentication, moderation, budget and unknown provider outcomes remain fail-closed.
+            if (in_array($failure->safeCode, ['INSUFFICIENT_SOURCES','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED'], true)) {
+                $supplement($stats);
+                if (count($ids) >= $minimum && $hasNew($known)) {
+                    $stats['evidence_mode'] = 'stored_or_carried';
+                    return $finish($stats);
+                }
+                $stats['eligible'] = count($ids);
+            }
             $this->saveProgress($draft, $ids, $stats);
-            // Optional enrichment must not discard an already sufficient, policy-compliant set.
-            // Do not proceed on a refusal, ambiguous outcome, auth or budget failure.
-            if ($enrich && $carried >= $minimum && in_array($failure->safeCode, ['TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED'], true)) return $ids;
             throw new AiFailure($failure->safeCode, $failure->httpStatus, $failure->retrySafe, $failure->usage, $stats);
         }
         $stats = $result['diagnostics'];
@@ -122,7 +164,7 @@ final class CareerTrendResearch
                 $stats[$reason] = ($stats[$reason] ?? 0) + 1;
                 continue;
             }
-            if (isset($excludedEvidence[$item['url']])) {
+            if (isset($excludedEvidence[$item['url']]) || ($requiresNew && isset($baseline[$item['url']]) && ! isset($known[$item['url']]))) {
                 $stats['previously_unsuitable'] = ($stats['previously_unsuitable'] ?? 0) + 1;
                 continue;
             }
@@ -157,9 +199,9 @@ final class CareerTrendResearch
             }
             else $stats['stored_source_unavailable'] = ($stats['stored_source_unavailable'] ?? 0) + 1;
         }
-        $stats['eligible'] = count($ids);
-        $this->saveProgress($draft, $ids, $stats);
-        return $ids;
+        $stats['evidence_mode'] = 'live';
+        $supplement($stats);
+        return $finish($stats);
     }
 
     public static function eligibleStoredSource(object $source, array $settings): bool

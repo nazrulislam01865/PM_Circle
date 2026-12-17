@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import { aiFailureMessage } from '@/lib/ai-failure-message';
 import { requestKey } from '@/lib/request-key';
 import { ReviewChecklist } from './ReviewChecklist';
-import { TrendReportTabs } from './TrendReportTabs';
 import { publicationTimestamp } from './schedule';
 import { Pencil, RefreshCw, CheckCircle2, Trash2, Eye, ImagePlus, Send, CalendarClock, FlaskConical, ClipboardCheck } from 'lucide-react';
 import { ReportRowAction, ReportRowActions } from './ReportRowActions';
@@ -196,9 +195,8 @@ export function TrendDraftWorkspace({coverEnabled,timezone,history=false,initial
         return()=>window.clearTimeout(timer);
     },[reviewId,reviewActive,awaitingProvider,dirty,editing,checks.length,busy,reason,publicationTouched,draft,refresh]);
     const button = (label:string,handler:()=>void,disabled=false,primary=false) => <button type="button" className={`pm-admin-button ${primary?'pm-admin-button-primary':''}`} disabled={busy||disabled} onClick={handler}>{label}</button>;
-    if(!reviewId)return <section className="pm-admin-panel pm-dc-table-panel pm-insight-report-list">
+    if(!reviewId)return <section className="pm-insights-card pm-insight-report-list">
         {history ? <div className="pm-dc-section-heading"><div><h2>Generation run history</h2><p>Research and report-generation attempts, including retries.</p></div>{button('Refresh',reload)}</div> : <>
-            <TrendReportTabs current={view === 'failed' ? 'failed' : 'drafts'}/>
             {view==='drafts'&&<p className="pm-admin-hint">New reports appear here automatically. When a report is ready, select the Review &amp; approve action to review its content and publish or schedule it.</p>}
             {view==='drafts'&&<div className="pm-insight-queue-toolbar"><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={busy} onClick={generate}><FlaskConical size={16}/>{queuing?'Queuing…':'Generate test report'}</button></div>}
         </>}
@@ -222,7 +220,6 @@ export function TrendDraftWorkspace({coverEnabled,timezone,history=false,initial
         {history&&<div className="pm-trend-setup-savebar pm-dc-actions pm-dc-actions-end">{rows&&<>{button('Previous',()=>changePage(page-1),!rows?.prev_page_url)}<span>Page {page}</span>{button('Next',()=>changePage(page+1),!rows?.next_page_url)}</>}</div>}
     </section>;
     return <section className="pm-insight-review-page pm-dc-stack">
-        <TrendReportTabs current="drafts" onNavigate={canLeaveReview}/>
         <div className="pm-dc-section-heading">
             <div><h2>{reviewable?'Review Pending AI Insights Draft':'Insights Draft Details'}</h2><p>Draft #{reviewId}</p></div>
             {button('Refresh details',()=>{if((checks.length||publicationTouched||reason)&&!window.confirm('Refresh and reset unsaved review selections?'))return;void run(()=>openDraft(reviewId));},dirty)}

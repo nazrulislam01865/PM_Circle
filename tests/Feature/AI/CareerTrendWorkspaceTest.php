@@ -17,7 +17,7 @@ final class CareerTrendWorkspaceTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $member = User::factory()->create(['is_admin' => false]);
-        $url = '/admin/ai/career-trends/drafts';
+        $url = '/admin/ai/insights/drafts';
         $this->actingAs($member)->getJson($url)->assertForbidden();
         $this->getJson($url.'/source-readiness')->assertForbidden();
         for ($i = 0; $i < 17; $i++) {
@@ -36,18 +36,21 @@ final class CareerTrendWorkspaceTest extends TestCase
         $this->getJson($url.'?view=history')->assertOk()->assertJsonCount(0, 'data');
     }
 
-    public function test_automatic_generation_holds_without_evidence_and_reuses_existing_slot(): void
+    public function test_generation_respects_feature_gate_and_reuses_existing_slot(): void
     {
         Queue::fake();
         $settings = array_replace(\App\Domain\Careers\Services\CareerTrendSettings::defaults(), ['automatic_research'=>false]);
         DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode($settings)]);
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/career-trends/drafts';
+        $url = '/admin/ai/insights/drafts';
         $data = ['automatic' => true, 'source_ids' => [], 'slot_key' => 'trend:test-idempotency'];
         $this->actingAs($admin)->getJson($url.'/source-readiness')->assertOk()->assertJsonPath('available', 0);
-        $this->postJson($url, $data)->assertStatus(422)->assertJsonPath('code', 'INSUFFICIENT_SOURCES')->assertJsonPath('available', 0);
+        config()->set('pm-ai.enabled', false);
+        $this->postJson($url, $data)->assertStatus(503)->assertJsonPath('code', 'FEATURE_DISABLED');
         $this->assertDatabaseMissing('ai_editorial_drafts', ['feature' => 'trend_draft', 'slot_key' => $data['slot_key']]);
         $id = DB::table('ai_editorial_drafts')->insertGetId(['feature' => 'trend_draft', 'slot_key' => $data['slot_key'], 'status' => 'queued', 'created_at' => now(), 'updated_at' => now()]);
+        config()->set('pm-ai.enabled', true);
+        config()->set('pm-ai.editorial_enabled', true);
         $this->postJson($url, $data)->assertStatus(202)->assertJsonPath('draft_id', $id);
         Queue::assertNothingPushed();
     }
@@ -67,7 +70,7 @@ final class CareerTrendWorkspaceTest extends TestCase
             'feature'=>'trend_draft','slot_key'=>'trend-scheduled:release-test','status'=>'pending_review','publication_at'=>now()->addDay(),
             'payload_encrypted'=>Crypt::encryptString(json_encode($content)),'source_refs_json'=>json_encode([$source]),'created_at'=>now(),'updated_at'=>now(),
         ]);
-        $url = "/admin/ai/career-trends/drafts/{$draft}/release";
+        $url = "/admin/ai/insights/drafts/{$draft}/release";
         $reason = ['reason'=>'Administrator checked evidence'];
         $this->actingAs($member)->postJson($url,$reason)->assertForbidden();
         $this->actingAs($admin)->postJson($url,$reason)->assertStatus(409)->assertJsonPath('code','DRAFT_NOT_APPROVED');

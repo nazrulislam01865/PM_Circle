@@ -57,7 +57,7 @@ final class ResumeDocument
         $description = static fn (...$parts) => implode("\n", array_filter($parts, fn ($part) => filled($part)));
         $document = array_fill_keys(self::CONTACT, '');
         foreach (self::SECTIONS as $section => $fields) $document[$section] = [];
-        $document['headline'] = $profile?->headline ?: ($profile?->role ?? '');
+        $document['headline'] = $profile?->headline ?? '';
         $document['phone'] = $profile?->phone ?? '';
         $document['linkedin'] = $profile?->linkedin_url ?? '';
         $document['portfolio'] = $details['portfolio'] ?? '';

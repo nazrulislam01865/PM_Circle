@@ -1,7 +1,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState, useMemo, type ReactNode, type ComponentProps } from 'react';
 import { FileText, Phone, Mail, House, Github, Linkedin, Minus, Plus, Maximize, Minimize, Download, FileDown, Palette, ArrowLeftRight, Scan, Pencil, Sparkles } from 'lucide-react';
 import { privateResumeSections as resumeSections, type ResumeDocument } from './resumeFieldSchema';
-import type { ResumeBuilderTemplate } from './resumeBuilderTemplates';
+import { resumeDesignProperties, type ResumeBuilderTemplate } from './resumeBuilderTemplates';
 import type { BuilderSection } from './resumeBuilderGroups';
 import { NativeResumePreview } from './NativeResumePreview';
 import { ResumeIconButton } from './ResumeIconButton';
@@ -25,7 +25,19 @@ function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:Res
         { Icon: Linkedin, value: cleanResumeContactValue('linkedin', document.linkedin) },
     ].filter(contact => contact.value);
     let currentSection:BuilderSection='basic';
-    const blocks: PaperBlock[] = [{section:currentSection,content:<header className="pm-resume-paper-header"><h2>{data.name || 'Your name'}</h2>{(document.headline || data.role) && (document.headline || data.role).trim() !== data.location.trim() && <strong>{document.headline || data.role}</strong>}{data.location && <p>{data.location}</p>}<div className="pm-cv-contact">{contacts.map(({ Icon, value },i)=><span key={i}><Icon aria-hidden="true"/>{value}</span>)}</div></header>}];
+    const location = data.location.trim();
+    const headline = document.headline?.trim();
+    const role = data.role.trim();
+    const blocks: PaperBlock[] = [{
+        section: currentSection,
+        content: <header className="pm-resume-paper-header">
+            <h2>{data.name || 'Your name'}</h2>
+            {headline && headline !== location && <strong>{headline}</strong>}
+            {role && role !== headline && role !== location && <span className="pm-cv-current-role">{role}</span>}
+            {location && <p>{location}</p>}
+            <div className="pm-cv-contact">{contacts.map(({ Icon, value }, i) => <span key={i}><Icon aria-hidden="true"/>{value}</span>)}</div>
+        </header>,
+    }];
     const heading=(title:string)=>blocks.push({section:currentSection,content:<h3>{title}</h3>,heading:title,keepNext:true});
     const text=(value:string|null|undefined,label?:string,bullet=false)=>{if(value?.trim()) for(const line of value.split(/\n/).map(v=>v.trim()).filter(Boolean)) if(blocks.length<maxBlocks) blocks.push({section:currentSection,content:bullet?<p className="pm-cv-bullet">{label&&<b>{label}: </b>}{line.replace(/^(?:[•◦▪●○‣·*]|[-–—]\s)\s*/u, '')}</p>:<p>{label&&<b>{label}: </b>}{line}</p>});};
     if(data.summary.trim()){currentSection='summary';heading(template?.style==='amber-sidebar'?'Resume Objective':'Personal Profile');text(data.summary);}
@@ -55,7 +67,7 @@ export const ResumeTemplateThumbnail = memo(function ResumeTemplateThumbnail({da
     const amber=template.style==='amber-sidebar';
     const blocks=useMemo(()=>amber?buildBlocks(data,document,template):buildBlocks(data,document,template,14),[data,document,template,amber]);
     const render=(items:PaperBlock[])=>items.slice(0,14).map((block,i)=><div className="pm-cv-block" key={i}>{block.content}</div>);
-    return <div className="pm-resume-template-thumbnail" aria-hidden="true"><div className={`pm-resume-paper-frame resume-${template.style}`}><article className="pm-resume-paper"><div className="pm-cv-page-content">{amber?<><div className="pm-cv-sidebar">{render(blocks.filter(inSidebar))}</div><div className="pm-cv-main">{render(blocks.filter(block=>!inSidebar(block)))}</div></>:render(blocks)}</div></article></div></div>;
+    return <div className="pm-resume-template-thumbnail" aria-hidden="true"><div className={`pm-resume-paper-frame resume-${template.style}`} style={resumeDesignProperties(template)}><article className="pm-resume-paper"><div className="pm-cv-page-content">{amber?<><div className="pm-cv-sidebar">{render(blocks.filter(inSidebar))}</div><div className="pm-cv-main">{render(blocks.filter(block=>!inSidebar(block)))}</div></>:render(blocks)}</div></article></div></div>;
 });
 
 const PresetResumeDraftPreview = memo(function PresetResumeDraftPreview({ data, document, template, activeSection, suggesting=false, onFullscreen, onExport, onWordExport, onTemplate, exportDisabled=false, controlsDisabled=false, fullscreen=false }: { data: ResumeFields; document: ResumeDocument; template?:ResumeBuilderTemplate; onTemplate?:()=>void; activeSection?:BuilderSection; suggesting?:boolean; onFullscreen?:()=>void; onExport?:()=>void; onWordExport?:()=>void; exportDisabled?:boolean; controlsDisabled?:boolean; fullscreen?:boolean }) {
@@ -144,7 +156,7 @@ const PresetResumeDraftPreview = memo(function PresetResumeDraftPreview({ data, 
             </div>
             {fullscreen?<div className="pm-resume-fullscreen-actions">{onWordExport&&<button type="button" className="pm-button pm-button-outline" disabled={exportDisabled} onClick={onWordExport}><FileDown aria-hidden="true"/> Word résumé</button>}<button type="button" className="pm-button pm-button-outline" onClick={onFullscreen}><Minimize aria-hidden="true"/> Return to editor</button></div>:<span className="pm-resume-sync">Live sync</span>}
         </div>}
-        <div ref={viewport} className="pm-resume-paper-viewport" tabIndex={adjustable?0:undefined} aria-label="Résumé document pages"><div className={`pm-resume-paper-frame resume-${template?.style??'classic'}`} style={adjustable&&paperWidth?{width:paperWidth}:undefined}><div className="pm-cv-measure pm-resume-paper" aria-hidden="true"><div ref={measure} className={amber?'pm-cv-page-content':undefined}>{amber?<><div className="pm-cv-sidebar">{renderMeasured(allIndices.filter(i=>inSidebar(blocks[i])))}</div><div className="pm-cv-main">{renderMeasured(allIndices.filter(i=>!inSidebar(blocks[i])))}</div></>:renderMeasured(allIndices)}</div></div>
+        <div ref={viewport} className="pm-resume-paper-viewport" tabIndex={adjustable?0:undefined} aria-label="Résumé document pages"><div className={`pm-resume-paper-frame resume-${template?.style??'classic'}`} style={{...resumeDesignProperties(template), width:adjustable?paperWidth:undefined}}><div className="pm-cv-measure pm-resume-paper" aria-hidden="true"><div ref={measure} className={amber?'pm-cv-page-content':undefined}>{amber?<><div className="pm-cv-sidebar">{renderMeasured(allIndices.filter(i=>inSidebar(blocks[i])))}</div><div className="pm-cv-main">{renderMeasured(allIndices.filter(i=>!inSidebar(blocks[i])))}</div></>:renderMeasured(allIndices)}</div></div>
         {visiblePages.map((page,index)=><article className="pm-resume-paper" key={index} aria-label={`Résumé page ${index+1}`}><div className="pm-cv-page-content">{amber?<><div className="pm-cv-sidebar">{renderGroups(page.filter(i=>inSidebar(blocks[i])))}</div><div className="pm-cv-main">{renderGroups(page.filter(i=>!inSidebar(blocks[i])))}</div></>:renderGroups(page)}</div><footer className="pm-cv-footer"><span>{new Intl.DateTimeFormat('en',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date()).toUpperCase()}</span><span>{index+1}</span></footer></article>)}
         </div></div>
     </section>;

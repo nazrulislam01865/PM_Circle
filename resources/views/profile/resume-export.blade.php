@@ -11,11 +11,12 @@
         @page { size: A4; margin: 7mm 12mm 15mm; @bottom-left { content: '{{ now()->format("M, Y") }}'; font-size: 8pt; color: #777777; } @bottom-right { content: counter(page); font-size: 8pt; color: #777777; } }
         body { margin: 0; background: var(--canvas); color: var(--cv-ink); }
         .cv-toolbar { max-width: 210mm; margin: var(--s4) auto; padding-inline: var(--s3); box-sizing: border-box; }
-        .cv-sheet { box-sizing: border-box; width: min(210mm, 100%); min-height: 297mm; margin: 0 auto var(--s4); padding: 7mm 12mm 15mm; background: var(--surface); font: 400 10pt/1.35 var(--cv-font); overflow-wrap: anywhere; }
+        .cv-sheet { box-sizing: border-box; width: min(210mm, 100%); min-height: 297mm; margin: 0 auto var(--s4); padding: 7mm 12mm 15mm; background: var(--surface); font: 400 10pt/1.35 var(--resume-font, var(--cv-font)); overflow-wrap: anywhere; }
         .cv-sheet, .cv-sheet * { box-sizing: border-box; }
         header { text-align: center; margin-bottom: 5mm; }
         h1 { font-size: 22pt; font-weight: normal; line-height: 1.15; margin: 0; }
         .headline { font-size: 12pt; font-weight: bold; font-style: italic; color: var(--cv-muted); }
+        .role { font-weight: 600; color: var(--cv-secondary); }
         .location { font-style: italic; color: var(--cv-muted); }
         .contacts { font-size: 8pt; margin-top: 4mm; }
         .contacts { overflow-wrap: anywhere; }
@@ -39,15 +40,18 @@
         .cv-year { width: 12%; }.cv-issuer { width: 20%; text-align: right; }
         button { font: var(--pm-guide-weight-control) var(--text-ui)/var(--line-ui) var(--font-ui); min-height: var(--control-touch); color: var(--surface); background: var(--blue); border: 0; border-radius: var(--radius-control); padding: var(--s2) var(--s4); cursor: pointer; }
         .entry:not(:has(.entry-side)) { grid-template-columns: minmax(0, 1fr); }
-        .cv-sheet.resume-modern header { text-align: left; }
-        .cv-sheet.resume-modern h1 { font-weight: bold; color: #183b63; }
-        .cv-sheet.resume-modern h2 { color: #183b63; }
+        .cv-sheet :is(h1, h2) { color: var(--resume-accent, var(--resume-default-accent, var(--cv-ink))); }
+        .cv-sheet h2::after { border-color: currentColor; }
+        .cv-sheet.resume-modern { --resume-default-accent:#183b63; }
+        .cv-sheet.resume-modern header { text-align: left; border-top: 1.15mm solid var(--resume-accent, var(--resume-default-accent)); padding-top: 2.7mm; }
+        .cv-sheet.resume-modern h1 { font-weight: bold; }
         .cv-sheet.resume-minimal h1 { font-weight: bold; }
-        .cv-sheet.resume-minimal h2 { font-size: 13pt; }
+        .cv-sheet.resume-minimal h2 { font-size: 13pt; letter-spacing: .07em; text-transform: uppercase; }
+        .cv-sheet.resume-minimal h2::after { display: none; }
         .cv-sheet.resume-amber-sidebar { padding:0; }
         .resume-amber-sidebar .cv-columns { display:table; width:100%; table-layout:fixed; }
         .resume-amber-sidebar .cv-column { display:table-cell; vertical-align:top; padding:8mm 5mm; }
-        .resume-amber-sidebar .cv-sidebar { width:33%; background:#fcb11c; color:#161616; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+        .resume-amber-sidebar .cv-sidebar { width:33%; background:var(--resume-sidebar, #fcb11c); color:#161616; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
         .resume-amber-sidebar .cv-column-main { width:67%; }
         .resume-amber-sidebar header { text-align:left; }
         .resume-amber-sidebar h1 { font-size:20pt; font-weight:bold; }
@@ -62,7 +66,15 @@
 </head>
 <body>
 <div class="cv-toolbar"><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
-<main class="cv-sheet resume-{{ $template['style'] ?? 'classic' }}">
+@php
+    $design = $template['design'] ?? [];
+    $font = match ($design['font'] ?? null) {
+        'sans' => 'Arial, sans-serif',
+        'serif' => 'Georgia, serif',
+        default => null,
+    };
+@endphp
+<main class="cv-sheet resume-{{ $template['style'] ?? 'classic' }}" style="{{ $font ? '--resume-font:'.$font.';' : '' }}{{ isset($design['accent']) ? '--resume-accent:'.$design['accent'].';' : '' }}{{ isset($design['sidebar']) ? '--resume-sidebar:'.$design['sidebar'].';' : '' }}">
 @php($amber = ($template['style'] ?? 'classic') === 'amber-sidebar')
 @php($sidebar = ['skills', 'education', 'certifications', 'achievements'])
 @if($amber)<div class="cv-columns">@endif
@@ -71,8 +83,9 @@
 @if($lane !== 'main')
 <header>
     <h1>{{ ($fields['name'] ?? '') ?: 'Your name' }}</h1>
-    @if(($headline = (($document['headline'] ?? '') ?: ($fields['role'] ?? ''))) && trim($headline) !== trim($fields['location'] ?? ''))<div class="headline">{{ ($document['headline'] ?? '') ?: ($fields['role'] ?? '') }}</div>@endif
-    @if(!empty($fields['location']))<div class="location">{{ $fields['location'] }}</div>@endif
+    @foreach(\App\Domain\Identity\Services\ResumeExport::titleLines($fields, $document) as $line => $value)
+        @if($value !== '')<div class="{{ strtolower($line) }}">{{ $value }}</div>@endif
+    @endforeach
     <div class="contacts">@foreach(\App\Domain\Identity\Services\ResumeExport::contactValues($fields, $document) as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
 </header>
 @endif

@@ -219,7 +219,7 @@ final class FeatureSettingsTest extends TestCase
     {
         $this->configureGenerationDiagnostic();
         $results = [
-            'resume_analyze' => ['strengths' => ['Clear experience'], 'improvements' => ['Add detail'], 'role_alignment' => 'Relevant', 'disclaimer' => 'Educational'],
+            'resume_analyze' => ['score' => 75, 'strengths' => ['Clear experience'], 'improvements' => ['Add detail'], 'role_alignment' => 'Relevant', 'disclaimer' => 'Educational'],
             'resume_rewrite' => ['suggested_text' => 'Coordinated project risk reviews.', 'reason' => 'Concise wording'],
             'interview_answer_review' => ['has_substantive_answer' => true, 'summary' => 'Clear approach', 'strengths' => ['Risk owner'], 'improvements' => ['Add outcome'], 'suggested_answer' => 'Track risk mitigation.', 'criteria' => array_fill_keys(['relevance', 'accuracy', 'reasoning', 'communication'], ['points' => 7, 'evidence' => 'Identifies a risk owner.'])],
         ];

@@ -28,7 +28,7 @@ function runPipeline(string $feature, int $version, array $result, array &$calls
         function ($text, $stage) use (&$calls, $allowOutput) { $calls[] = $stage; return metered(['allowed' => $stage === 'input' || $allowOutput]); },
         schema: $catalog->schema($feature, $version));
 }
-$valid = ['strengths' => ['Clear experience'], 'improvements' => ['Add outcomes'], 'role_alignment' => 'Relevant', 'disclaimer' => 'Educational feedback'];
+$valid = ['score' => 75, 'strengths' => ['Clear experience'], 'improvements' => ['Add outcomes'], 'role_alignment' => 'Relevant', 'disclaimer' => 'Educational feedback'];
 $calls = [];
 $result = runPipeline('resume_analyze', 1, $valid, $calls);
 check($calls === ['input', 'generate', 'output'], 'Valid private resume review still independently screened');
@@ -41,6 +41,13 @@ try {
     check($e->safeCode === 'INVALID_AI_RESPONSE', 'Malformed resume rejected');
     check($calls === ['input', 'generate'], 'No wasted output screening call');
     check($e->usage['input_tokens'] === 200 && $e->usage['output_tokens'] === 40 && ! $e->retrySafe, 'Paid attempts retained and no unsafe replay');
+}
+$calls = [];
+try {
+    runPipeline('resume_analyze', 1, [...$valid, 'score' => 101], $calls);
+    throw new RuntimeException('Expected invalid score');
+} catch (AiFailure $e) {
+    check($e->safeCode === 'INVALID_AI_RESPONSE', 'Résumé scores above 100 are rejected');
 }
 $calls = [];
 try {

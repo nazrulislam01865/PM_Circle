@@ -16,7 +16,7 @@ final class UploadResumeTemplateRequest extends FormRequest
 
     public function rules(): array
     {
-        $rules = ['template' => ['required', 'file', 'extensions:docx', 'max:5120']];
+        $rules = ['template' => ['required', 'file', 'extensions:docx', 'mimetypes:application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/zip', 'max:5120']];
         if ($this->routeIs('admin.resume-templates.analyze')) return $rules;
         return [...$rules,
             'name'=>['required','string','max:75'], 'category'=>['required','string','max:60'],

@@ -25,7 +25,7 @@ final class ResumeTemplateController extends Controller
             $file = $request->file('template');
             $analysis = $engine->analyze($file->getRealPath(), pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
             $sample = $render->sample($analysis);
-            return response()->json(['definition' => $analysis['definition'], 'mode' => $analysis['mode'], 'pdf' => base64_encode($sample['pdf'])])->header('Cache-Control', 'private, no-store');
+            return response()->json(['definition' => $analysis['definition'], 'mode' => $analysis['mode'], 'report' => $analysis['report'], 'manifest' => $analysis['manifest'], 'pdf' => base64_encode($sample['pdf'])])->header('Cache-Control', 'private, no-store');
         } catch (\InvalidArgumentException|\RuntimeException $exception) {
             throw ValidationException::withMessages(['template' => $exception->getMessage()]);
         }
@@ -72,6 +72,7 @@ final class ResumeTemplateController extends Controller
             $definition = $analysis['definition'];
             $definition['category'] = $request->validated('category');
             $definition['description'] = $request->validated('description');
+            $definition['source_sha256'] = $analysis['source_sha256'];
             $sample = $render->sample($analysis);
         } catch (\InvalidArgumentException|\RuntimeException $exception) {
             throw ValidationException::withMessages(['template' => $exception->getMessage()]);
@@ -79,11 +80,16 @@ final class ResumeTemplateController extends Controller
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
         $key = $render->key($definition['id']);
         try {
+            $sourceBytes = file_get_contents($file->getRealPath());
+            if (!is_string($sourceBytes) || !hash_equals($analysis['source_sha256'], hash('sha256', $sourceBytes)) || !$disk->put($key.'/source.docx', $sourceBytes, 'private')) throw new \RuntimeException('Unable to store the original template.');
+            $manifestPath = $key.'/manifest.json';
+            $analysis['manifest']['source']['path'] = $key.'/source.docx';
+            if (!$disk->put($manifestPath, json_encode($analysis['manifest'], JSON_THROW_ON_ERROR), 'private')) throw new \RuntimeException('Unable to store the template manifest.');
             foreach (['template.docx'=>'template', 'sample.pdf'=>'pdf', 'thumbnail.png'=>'thumbnail'] as $file => $value) {
                 if (!$disk->put($key.'/'.$file, $sample[$value], 'private')) throw new \RuntimeException('Unable to store the template.');
             }
             DB::table('resume_builder_templates')->insert([
-                'template_key'=>$definition['id'], 'definition'=>json_encode($definition, JSON_THROW_ON_ERROR),
+                'template_key'=>$definition['id'], 'definition'=>json_encode($definition, JSON_THROW_ON_ERROR), 'source_path'=>$key.'/source.docx', 'source_sha256'=>$analysis['source_sha256'], 'analysis_report'=>json_encode($analysis['report'], JSON_THROW_ON_ERROR), 'manifest_path'=>$manifestPath,
                 'created_by'=>$request->user()->getKey(), 'created_at'=>now(), 'updated_at'=>now(),
             ]);
         } catch (\Throwable $exception) {

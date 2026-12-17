@@ -24,6 +24,8 @@ export default function ResumeTemplates({ templates }: { templates: ResumeBuilde
     const [analyzing, setAnalyzing] = useState(false);
     const [error, setError] = useState('');
     const [draft, setDraft] = useState<ResumeBuilderTemplate | null>(null);
+    const [analysisReport, setAnalysisReport] = useState<{ paragraphs: number; tables: number; table_rows: number; fields: string[]; repeat_sections: string[]; warnings: string[] } | null>(null);
+    const [analysisManifest, setAnalysisManifest] = useState<{ mappings: { source_key: string; target: string; confidence: number; anchor: string }[] } | null>(null);
     const [sampleUrl, setSampleUrl] = useState('');
     const sampleRef = useRef('');
     const [showSample, setShowSample] = useState(false);
@@ -49,7 +51,7 @@ export default function ResumeTemplates({ templates }: { templates: ResumeBuilde
 
     function selectFile(next: File | null) {
         if (busy) return;
-        setError(''); form.reset(); form.clearErrors(); setDraft(null); if (sampleRef.current) URL.revokeObjectURL(sampleRef.current); sampleRef.current = ''; setSampleUrl(''); setShowSample(false); setMode(''); setFile(null);
+        setError(''); form.reset(); form.clearErrors(); setDraft(null); setAnalysisReport(null); setAnalysisManifest(null); if (sampleRef.current) URL.revokeObjectURL(sampleRef.current); sampleRef.current = ''; setSampleUrl(''); setShowSample(false); setMode(''); setFile(null);
         if (!next) return;
         const extension = next.name.split('.').pop()?.toLowerCase();
         if (extension !== 'docx' || next.size > 5 * 1024 * 1024 || !next.size) {
@@ -72,7 +74,7 @@ export default function ResumeTemplates({ templates }: { templates: ResumeBuilde
             const bytes = Uint8Array.from(atob(result.pdf), char => char.charCodeAt(0));
             if (sampleRef.current) URL.revokeObjectURL(sampleRef.current);
             sampleRef.current = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-            setSampleUrl(sampleRef.current); setDraft(result.definition); setMode(result.mode);
+            setSampleUrl(sampleRef.current); setDraft(result.definition); setAnalysisReport(result.report); setAnalysisManifest(result.manifest); setMode(result.mode);
             form.setData({template:file,name:result.definition.name,category:result.definition.category,description:result.definition.description,rights_confirmed:false});
         } catch (exception) {
             setError(exception instanceof Error && exception.name !== 'SyntaxError' ? exception.message : 'Unable to analyze this template. Please try again.');
@@ -81,7 +83,7 @@ export default function ResumeTemplates({ templates }: { templates: ResumeBuilde
     function publish() {
         if (!draft || !file || busy || !form.data.rights_confirmed) return;
         form.post(applicationUrl('/admin/resume-templates'), { forceFormData: true, preserveScroll: true, onSuccess: () => {
-            setDraft(null); setFile(null); setMode(''); setError(''); setQuery(''); setCategory(''); setPage(0);
+            setDraft(null); setAnalysisReport(null); setAnalysisManifest(null); setFile(null); setMode(''); setError(''); setQuery(''); setCategory(''); setPage(0);
             if (sampleRef.current) URL.revokeObjectURL(sampleRef.current); sampleRef.current = ''; setSampleUrl(''); setShowSample(false); form.reset();
             if (fileInput.current) fileInput.current.value = '';
         }});
@@ -96,7 +98,7 @@ export default function ResumeTemplates({ templates }: { templates: ResumeBuilde
                 </div>
                 <div className="pm-resume-admin-help"><h3>How it works</h3><p>1. Upload a résumé-only Word document that you have permission to distribute.</p><p>2. Detect supported fields and render the actual Word layout.</p><p>3. Review the rendered sample and publish.</p><p className="pm-admin-hint">Paragraph and table layouts with clear field labels or supported variables are accepted, including inline decorative PNG/JPEG graphics. Linked images require an embedded fallback. Floating text boxes and candidate portraits are not yet supported. Unsupported layouts are never converted to another design.</p></div>
             </div>
-            {error && <p className="pm-admin-error whitespace-pre-line" role="alert">{error}</p>}
+            {error && <div className="pm-resume-admin-analysis" role="alert"><strong>Template upload could not be completed</strong><p className="pm-admin-error whitespace-pre-line">{error}</p></div>}
             {!draft && <div className="pm-resume-admin-actions"><button type="button" className="pm-admin-button pm-admin-button-primary" disabled={!file || busy} onClick={analyze}><Upload size={16}/>{analyzing ? 'Analyzing and rendering…' : 'Analyze & preview'}</button></div>}
             {draft && <form className="pm-resume-admin-review" onSubmit={event => { event.preventDefault(); publish(); }}>
                 <div className="pm-admin-list-heading pm-resume-admin-heading"><div><h2>Review template</h2><p className="pm-admin-hint">{mode === 'native-variables' ? 'Word variables detected' : 'Field labels detected'} · {draft.sections.length} sections · Original Word layout</p></div><button className="pm-admin-button" type="button" onClick={() => setShowSample(true)}><Eye size={16}/> Preview design</button></div>
@@ -105,6 +107,7 @@ export default function ResumeTemplates({ templates }: { templates: ResumeBuilde
                     <label className="pm-admin-field">Category<input required maxLength={60} list="resume-template-categories" value={form.data.category} onChange={event => form.setData('category',event.target.value)}/><datalist id="resume-template-categories">{categories.map(value => <option key={value} value={value}/>)}</datalist></label>
                     <label className="pm-admin-field">Description<input required maxLength={180} value={form.data.description} onChange={event => form.setData('description',event.target.value)}/></label>
                 </div>
+                {analysisReport && <div className="pm-resume-admin-analysis" role="status"><strong>Deterministic mapping review</strong><span>{analysisReport.paragraphs} paragraphs · {analysisReport.tables} tables · {analysisReport.table_rows} table rows</span><span>{analysisReport.fields.length} basic fields · {analysisReport.repeat_sections.length} repeat sections mapped</span>{analysisReport.warnings.map(warning => <span key={warning} className="pm-admin-error">{warning}</span>)}{analysisManifest && <details><summary>Review detected field mappings</summary><ul>{analysisManifest.mappings.map(mapping => <li key={`${mapping.anchor}-${mapping.source_key}`}>{mapping.source_key} → {mapping.target} · {Math.round(mapping.confidence * 100)}% confidence · {mapping.anchor}</li>)}</ul></details>}</div>}
                 <label className="pm-admin-switch"><input type="checkbox" checked={form.data.rights_confirmed} onChange={event => form.setData('rights_confirmed',event.target.checked)}/>I have permission to distribute this template and confirmed that the preview and decorative images contain no original candidate information.</label>
                 {Object.values(form.errors).length > 0 && <p className="pm-admin-error" role="alert">{Object.values(form.errors).join(' ')}</p>}
                 <div className="pm-resume-admin-actions"><button className="pm-admin-button" type="button" disabled={busy} onClick={() => selectFile(null)}>Cancel</button><button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || !form.data.rights_confirmed}><CheckCircle2 size={16}/>{form.processing ? 'Publishing…' : 'Publish template'}</button></div>

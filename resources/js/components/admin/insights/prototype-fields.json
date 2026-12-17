@@ -1,0 +1,1199 @@
+[
+  {
+    "n": 1,
+    "title": "Editorial Profile",
+    "goal": "Establish the product mission and editorial identity before configuring AI.  ",
+    "fields": [
+      {
+        "key": "profile.name",
+        "label": "Publication name",
+        "control": "Text, PMwaypoint Insights (C)",
+        "help": "Required 2–80 chars; use existing brand identity.",
+        "group": "General"
+      },
+      {
+        "key": "profile.mission",
+        "label": "Editorial mission",
+        "control": "Textarea, default below",
+        "help": "Required, up to 2,000 chars; does not replace base policy.",
+        "group": "General"
+      },
+      {
+        "key": "profile.audiences",
+        "label": "Target readers",
+        "control": "Multi-select, all eight groups (C)",
+        "help": "At least one; groups below.",
+        "group": "General"
+      },
+      {
+        "key": "profile.geo",
+        "label": "Geographic priority",
+        "control": "Read-only Bangladesh-first, global coverage (C,L)",
+        "help": "Never require Bangladesh link where none exists.",
+        "group": "General"
+      },
+      {
+        "key": "profile.language",
+        "label": "Publication language",
+        "control": "Read-only Simple professional English (C,L)",
+        "help": "Sources may be Bangla or other languages; verify translated meaning.",
+        "group": "General"
+      },
+      {
+        "key": "profile.tone",
+        "label": "Tone",
+        "control": "Read-only AI-selected by article type (C,L)",
+        "help": "No fixed template, avoid academic/promotional writing.",
+        "group": "General"
+      },
+      {
+        "key": "profile.portfolio",
+        "label": "Content balance",
+        "control": "Two-segment visual, 50% / 50% (C,L)",
+        "help": "Sum 100%; one family per article.",
+        "group": "General"
+      },
+      {
+        "key": "profile.balanceDays",
+        "label": "Balance window",
+        "control": "Number, 30 days (P,A), 7–90",
+        "help": "Actual published count; include reserved work in planning separately.",
+        "group": "General"
+      },
+      {
+        "key": "profile.extraExclusions",
+        "label": "Additional excluded subjects",
+        "control": "Chips + explanations, empty (A)",
+        "help": "Contextual topic exclusions only; no indiscriminate individual-word filter; test conflicts.",
+        "group": "General"
+      },
+      {
+        "key": "profile.sensitive",
+        "label": "Sensitive eligible content",
+        "control": "Read-only Strong verification + editorial hold (C,L)",
+        "help": "Prohibited subjects remain blocked.",
+        "group": "General"
+      },
+      {
+        "key": "profile.jobCoverage",
+        "label": "Employment coverage",
+        "control": "Read-only Market trends, no individual vacancies (C,L)",
+        "help": "No application links or vacancy cards.",
+        "group": "General"
+      },
+      {
+        "key": "profile.recommendations",
+        "label": "PMwaypoint learning",
+        "control": "Toggle, on (P)",
+        "help": "Separate clearly labeled related learning; genuine relevance only; use verified catalog links.",
+        "group": "General"
+      },
+      {
+        "key": "profile.policyAcknowledged",
+        "label": "Confirm editorial policy",
+        "control": "Checkbox, unchecked until acknowledged",
+        "help": "Required to activate; records actor and version.",
+        "group": "General"
+      }
+    ]
+  },
+  {
+    "n": 2,
+    "title": "Topics & Article Types",
+    "goal": "Separate topics from editorial intent and reduce repetition without forcing quotas.",
+    "fields": [
+      {
+        "key": "topics.items",
+        "label": "items",
+        "control": "Editable list, 11 above",
+        "help": "ID immutable; name 2–60 chars unique case-insensitive; description 1–250; aliases optional up to 20 per topic, each 2–60 chars; enabled toggle. At least one enabled.",
+        "group": "Topic management"
+      },
+      {
+        "key": "topics.audienceFocus",
+        "label": "audienceFocus",
+        "control": "Optional multi-select per topic, none",
+        "help": "Inherits editorial profile; must be eligible audience.",
+        "group": "Topic management"
+      },
+      {
+        "key": "topics.tags",
+        "label": "tags",
+        "control": "Managed chips, seed below",
+        "help": "Deduplicate case-insensitively; stable tag IDs; allow suggested tags after editor approval (not a generated free-for-all).",
+        "group": "Topic management"
+      },
+      {
+        "key": "topics.tagTarget",
+        "label": "tagTarget",
+        "control": "Range, 3–5 (P,A)",
+        "help": "0–10, min ≤ max; relevance beats quantity, no padding.",
+        "group": "Topic management"
+      },
+      {
+        "key": "topics.cooldownDays",
+        "label": "cooldownDays",
+        "control": "Number, 3 (P,A)",
+        "help": "0–30; soft primary topic recency preference, not exclusion.",
+        "group": "Topic management"
+      },
+      {
+        "key": "topics.rotation",
+        "label": "rotation",
+        "control": "Read-only Balance and relevance",
+        "help": "Use portfolio gap, recent topics and eligible evidence.",
+        "group": "Topic management"
+      },
+      {
+        "key": "types.items",
+        "label": "items",
+        "control": "Editable table above",
+        "help": "Stable IDs; name and enabled; family mapping, range and freshness class; preserve history on disabling. At least one viable enabled type per family.",
+        "group": "Article types"
+      },
+      {
+        "key": "types.minWords",
+        "label": "maxWords",
+        "control": "Two integer inputs per type",
+        "help": "Proposed target range; min 100–max 1,500; min ≤ max. Typical 300–600; editor-approved reason for useful shorter/longer story.",
+        "group": "Article types"
+      },
+      {
+        "key": "types.lengthDeviation",
+        "label": "lengthDeviation",
+        "control": "Read-only editorial justification + review",
+        "help": "Outside target signals review, not template failure; outside supported technical size reject/shorten; no hidden 400–600 rule.",
+        "group": "Article types"
+      },
+      {
+        "key": "types.selection",
+        "label": "selection",
+        "control": "Read-only AI chooses; editor may override",
+        "help": "Manual assignment can choose type; actual content and family revalidated.",
+        "group": "Article types"
+      }
+    ]
+  },
+  {
+    "n": 3,
+    "title": "Research & Evidence",
+    "goal": "Discover distinct worthwhile stories first, verify selected story second. A large list of URLs is not a diversity strategy. There must be no preset publisher-domain input or required RSS list.",
+    "fields": [
+      {
+        "key": "research.discoveryMode",
+        "label": "discoveryMode",
+        "control": "Read-only Open independent web discovery (C,L)",
+        "help": "Source categories guide queries, not fixed domains.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.sourceClasses",
+        "label": "sourceClasses",
+        "control": "Checklist, all eligible types (C)",
+        "help": "See below; categories are preferences, not hard exclusions where credible evidence exists.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.candidateTarget",
+        "label": "candidateTarget",
+        "control": "Number, 5 (P)",
+        "help": "2–20 distinct candidates for automatic mode; may return fewer with reason and coverage of search strategy.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.publisherExploreTarget",
+        "label": "publisherExploreTarget",
+        "control": "Number, 3 (P,A)",
+        "help": "2–10 distinct publishers explored, not number of required sources per story. Allow documented shortfall when scarce.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.maxCalls",
+        "label": "maxCalls",
+        "control": "Number, 8 (P,A)",
+        "help": "1–30 calls total per assignment's discovery/evidence stage; count attempts and source lookups across alternate passes. Provider/tool limits may lower effective cap.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.alternativePasses",
+        "label": "alternativePasses",
+        "control": "Number, 3 (P,A)",
+        "help": "1–5 total search/selection passes, including first; bounded by total call and spend cap. Different angles/topics, not repeated identical query.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.publisherCooldown",
+        "label": "publisherCooldown",
+        "control": "Number, 2 days (P,A)",
+        "help": "0–30, soft ranking preference; apply to normalized primary publisher identity.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.originalityLookback",
+        "label": "originalityLookback",
+        "control": "Number, 90 days (P,A)",
+        "help": "7–365 semantic/history window; exact original report/event identity check retained across all available history.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.similarityThreshold",
+        "label": "similarityThreshold",
+        "control": "Number, 80% (P,A,B)",
+        "help": "50–100; only review flag when calibrated; similarity never sole hard duplicate decision.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.candidateWeights",
+        "label": "candidateWeights",
+        "control": "Five numeric weights, 30/25/20/15/10 (P,A)",
+        "help": "Evidence, relevance, timing/evergreen, originality, diversity; each 0–100, sum 100; hard eligibility before ranking.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.failureAction",
+        "label": "failureAction",
+        "control": "Read-only Try alternate eligible story, then defer/skip (C,L)",
+        "help": "Automatic mode may switch topics; manual topic/URL/document returns options or asks operator before substituting topic.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "research.cacheTTL",
+        "label": "cacheTTL",
+        "control": "Number, 24 hours (P,A)",
+        "help": "0–72; reuse permitted evidence only if current and verified; invalidate on source update.",
+        "group": "Discovery controls"
+      },
+      {
+        "key": "evidence.newsDays",
+        "label": "newsDays",
+        "control": "Number, 7 (P)",
+        "help": "1–30; core event/report within configured days, not merely page crawl date.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.trendDays",
+        "label": "trendDays",
+        "control": "Number, 90 (P)",
+        "help": "7–365 central source preference; latest relevant data releases and cycles; 30-day preferred where timely.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.researchCurrent",
+        "label": "researchCurrent",
+        "control": "Latest applicable edition (C)",
+        "help": "Older useful research allowed after justified label and context; never masquerade as news.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.evergreen",
+        "label": "evergreen",
+        "control": "Enabled (C)",
+        "help": "Relevant reliable material with dates/period visible; no universal age cutoff.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.opinion",
+        "label": "opinion",
+        "control": "Attributed and current where meaningful (C)",
+        "help": "Turn opinions into attributed commentary, not established facts; corroborate material factual claims.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.background",
+        "label": "background",
+        "control": "Allow older context (C,L)",
+        "help": "Accurate dating and scope, not a fresh-news anchor.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.primaryException",
+        "label": "primaryException",
+        "control": "Read-only conditional primary source (C,L)",
+        "help": "One authority for its own directly supported findings, not sweeping market conclusions.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.broadClaims",
+        "label": "broadClaims",
+        "control": "Read-only independent corroboration (C,L)",
+        "help": "At least two independent credible supports for wider claims; more when evidence complexity warrants. Syndication/press release copies count once.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.conflicts",
+        "label": "conflicts",
+        "control": "Read-only reconcile / hold (C,L)",
+        "help": "Inspect population, methods, dates and definitions; disclose material differences or hold.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.publicTraceability",
+        "label": "publicTraceability",
+        "control": "Read-only retrievable verified public evidence (C,L)",
+        "help": "Uploaded private doc cannot be released by default; editor-approved permission and reader-inspectable evidence needed.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.unreachable",
+        "label": "unreachable",
+        "control": "Read-only alternative accessible source or defer",
+        "help": "No snippet-only verification for critical fact; don't bypass access restrictions.",
+        "group": "Freshness and sufficiency"
+      },
+      {
+        "key": "evidence.storageRetention",
+        "label": "storageRetention",
+        "control": "Retention policy reference, unset (B,A)",
+        "help": "Required before production; retain permitted extracts/locators, no default full-page copies; legal/security owner decides retention.",
+        "group": "Freshness and sufficiency"
+      }
+    ]
+  },
+  {
+    "n": 4,
+    "title": "AI Connections & Budgets",
+    "goal": "configure tested providers by task and keep costs as low as practical. No specific model name, provider price or capability is assumed.",
+    "fields": [
+      {
+        "key": "providers[].label",
+        "label": "label",
+        "control": "Text, empty",
+        "help": "Required unique, 2–80 chars.",
+        "group": "Provider management"
+      },
+      {
+        "key": "providers[].adapter",
+        "label": "adapter",
+        "control": "Dropdown, OpenAI or installed supported provider",
+        "help": "No arbitrary protocol; implementation must provide validated adapter capabilities.",
+        "group": "Provider management"
+      },
+      {
+        "key": "providers[].endpoint",
+        "label": "endpoint",
+        "control": "HTTPS URL, managed default for chosen adapter",
+        "help": "Editable only for vetted compatible adapter and administrator; validate against approved service routes, no loopback/private address, unsafe redirects or credentials in URL.",
+        "group": "Provider management"
+      },
+      {
+        "key": "providers[].credentialRef",
+        "label": "credentialRef",
+        "control": "Secure secret selector or masked entry, unset",
+        "help": "Required for authenticated routes; vault reference only; never store printable secret in configs/logs/prompts/export; rotate/revoke with audit.",
+        "group": "Provider management"
+      },
+      {
+        "key": "providers[].enabled",
+        "label": "enabled",
+        "control": "Toggle, off until tested",
+        "help": "Block disable if used by active task without tested replacement; allow controlled pause.",
+        "group": "Provider management"
+      },
+      {
+        "key": "providers[].capabilities",
+        "label": "capabilities",
+        "control": "Read-only verified capability list",
+        "help": "Structured output, search/retrieval support, text, documents, images, token usage, error behavior; actual test not model-name assumptions.",
+        "group": "Provider management"
+      },
+      {
+        "key": "providers[].test",
+        "label": "test",
+        "control": "Button, Not tested",
+        "help": "Verify credentials, capability, rate/error response, supported delivery format, usage capture. Redact diagnostic data.",
+        "group": "Provider management"
+      },
+      {
+        "key": "route[].maxOutputTokens",
+        "label": "maxOutputTokens",
+        "control": "Integer, unset (B,A)",
+        "help": "1 to provider-tested limit; sufficient for schema and requested article; truncated output fails safely.",
+        "group": "Task model routing"
+      },
+      {
+        "key": "route[].timeoutSec",
+        "label": "timeoutSec",
+        "control": "Integer, unset (B,A)",
+        "help": "10–600, adapter constrained; configure after latency test.",
+        "group": "Task model routing"
+      },
+      {
+        "key": "route[].fallback",
+        "label": "fallback",
+        "control": "Optional route, none",
+        "help": "Tested equivalent capability, no cycles; reserve budget before fallback and show costs.",
+        "group": "Task model routing"
+      },
+      {
+        "key": "route[].generationParameters",
+        "label": "generationParameters",
+        "control": "Optional adapter-defined fields, provider default (A)",
+        "help": "Validate only supported parameters and values; do not send secrets.",
+        "group": "Task model routing"
+      },
+      {
+        "key": "route[].modelStatus",
+        "label": "modelStatus",
+        "control": "Read-only",
+        "help": "Ready / Test required / Failed / Unavailable. Re-test if model/credential/capability changes.",
+        "group": "Task model routing"
+      },
+      {
+        "key": "budget.currency",
+        "label": "currency",
+        "control": "Currency selector, USD (P)",
+        "help": "Use one ledger currency; show actual billing currency and recorded conversion basis when required; no invented exchange rates.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.perRun",
+        "label": "perRun",
+        "control": "Money input, unset (B)",
+        "help": "Positive approved maximum incl. research, retries/checks/images; no live paid runs until set.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.perDay",
+        "label": "perDay",
+        "control": "Money input, unset (B)",
+        "help": "Positive, ≥ per-run max; includes manual runs and paid tests.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.perMonth",
+        "label": "perMonth",
+        "control": "Money input, unset (B)",
+        "help": "Positive, ≥ per-day max; define calendar window in publishing timezone.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.taskCaps",
+        "label": "taskCaps",
+        "control": "Optional per-task money caps, unset (A,B)",
+        "help": "Each ≤ run cap; actual + reserved exposure never exceeds applicable cap.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.warningPct",
+        "label": "warningPct",
+        "control": "Number, 80% (P)",
+        "help": "50–99; notify admin at threshold, hard stop at 100%.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.pricing",
+        "label": "pricing",
+        "control": "Rate table and last verified date, unset (B)",
+        "help": "Compare input/output/cached tokens, search, image request per provider billing units; if uncertain use verified conservative upper bound or block paid call.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "budget.estimateDisplay",
+        "label": "estimateDisplay",
+        "control": "Read-only estimate before paid test/run, actual afterwards",
+        "help": "Distinguish estimated, reserved, actual and pending provider bill.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "run.concurrency",
+        "label": "concurrency",
+        "control": "Number, 1 (P,A)",
+        "help": "1–10 subject to deployment capacity and rate limits; lock story and slot.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "run.retryAttempts",
+        "label": "retryAttempts",
+        "control": "Number, 3 (P,A)",
+        "help": "Total attempts per technical stage including first (not three extra); retry transient only; not quality bypass.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "run.retryDelay",
+        "label": "retryDelay",
+        "control": "Number, 30 seconds (P,A)",
+        "help": "5–300 initial delay; exponential backoff + jitter; honor provider retry-after; cap at available deadline.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "run.repairPasses",
+        "label": "repairPasses",
+        "control": "Number, 2 (P,A)",
+        "help": "0–3 content repair passes; only failed blocks/claims; re-check affected dependencies; distinct from technical retry.",
+        "group": "Cost and resilience"
+      },
+      {
+        "key": "run.budgetExceeded",
+        "label": "budgetExceeded",
+        "control": "Read-only pause/defer",
+        "help": "Preserve completed evidence; no unbounded loop; operator may approve new budget version, not retroactively bypass cap.",
+        "group": "Cost and resilience"
+      }
+    ]
+  },
+  {
+    "n": 5,
+    "title": "Writing & Presentation",
+    "goal": "produce news-quality reading material, not a research checklist. Define one flexible article body, not individual mandatory opening, key finding, implications or conclusion fields.",
+    "fields": [
+      {
+        "key": "writing.headlineTarget",
+        "label": "headlineTarget",
+        "control": "Range, 8–16 words (P)",
+        "help": "Guidance, not hard failure for an accurate shorter/longer headline; require nonempty, max 160 chars (P).",
+        "group": "General"
+      },
+      {
+        "key": "writing.summaryTarget",
+        "label": "summaryTarget",
+        "control": "Range, 25–45 words (P)",
+        "help": "Guidance; concise accurate deck, max 400 chars (P); does not repeat headline.",
+        "group": "General"
+      },
+      {
+        "key": "writing.bodyLength",
+        "label": "bodyLength",
+        "control": "Read-only type targets from Step 2",
+        "help": "One shared word-count definition; no redundant global minimum.",
+        "group": "General"
+      },
+      {
+        "key": "writing.readability",
+        "label": "readability",
+        "control": "Simple professional English; tone by type (C,L)",
+        "help": "Natural short paragraphs and accessible terms; explain jargon. No forced score/grade.",
+        "group": "General"
+      },
+      {
+        "key": "writing.headings",
+        "label": "headings",
+        "control": "Auto (C)",
+        "help": "Meaningful hierarchy as needed; no required headings or fixed count.",
+        "group": "General"
+      },
+      {
+        "key": "writing.blocks",
+        "label": "blocks",
+        "control": "Multi-select supported formats, all enabled below (C)",
+        "help": "Paragraph and semantic links always required; disable optional formats only if renderer/editor capability missing, visible warning and test gate. Never silently drop content.",
+        "group": "General"
+      },
+      {
+        "key": "writing.emphasis",
+        "label": "emphasis",
+        "control": "Select, Selective (P)",
+        "help": "Use bold, italic, numerical highlights purposefully; no all-bold body.",
+        "group": "General"
+      },
+      {
+        "key": "writing.tablePreference",
+        "label": "tablePreference",
+        "control": "Auto when comparable data improves reading (C)",
+        "help": "No fabricated cells; metadata/units/date/source required when applicable.",
+        "group": "General"
+      },
+      {
+        "key": "writing.quotePreference",
+        "label": "quotePreference",
+        "control": "Auto, verified only (C,L)",
+        "help": "Exact quotation + speaker/role/attribution, use limited excerpt; no invented voice.",
+        "group": "General"
+      },
+      {
+        "key": "writing.chartPreference",
+        "label": "chartPreference",
+        "control": "Auto, verified structured data only (C,L)",
+        "help": "No AI-generated numbers/images masquerading as charts; axes/labels, source, accessible table/description.",
+        "group": "General"
+      },
+      {
+        "key": "writing.calloutPreference",
+        "label": "calloutPreference",
+        "control": "Auto when useful (C)",
+        "help": "Important contextual note, key fact or recommendation; not generic decoration.",
+        "group": "General"
+      },
+      {
+        "key": "writing.takeaway",
+        "label": "takeaway",
+        "control": "Auto / optional (C)",
+        "help": "Career advice, conclusion or local angle not required.",
+        "group": "General"
+      },
+      {
+        "key": "writing.inlineCitations",
+        "label": "inlineCitations",
+        "control": "Meaningful clickable anchor text (C,L)",
+        "help": "Resolve verified source registry IDs to HTTPS links in rendering; no raw IDs, standalone references or citation numerals.",
+        "group": "General"
+      },
+      {
+        "key": "writing.sourceList",
+        "label": "sourceList",
+        "control": "Consolidated unique clickable source titles (C,L)",
+        "help": "Include publisher, original date, report/data period where applicable, public direct URL; source list not a free-text duplicated body section.",
+        "group": "General"
+      },
+      {
+        "key": "writing.readingSpeed",
+        "label": "readingSpeed",
+        "control": "Number, 160 wpm (P,A)",
+        "help": "80–300; display estimated reading time, min 1 min, round up.",
+        "group": "General"
+      },
+      {
+        "key": "writing.relatedLearning",
+        "label": "relatedLearning",
+        "control": "Inherit Step 1",
+        "help": "Show separately after article/source section; verified current platform catalog and explicit relevance; optional.",
+        "group": "General"
+      },
+      {
+        "key": "writing.disclosure",
+        "label": "disclosure",
+        "control": "Read-only based on actual workflow (C,L)",
+        "help": "Generate from version audit; never claim human review until approved.",
+        "group": "General"
+      },
+      {
+        "key": "writing.editorialInstructions",
+        "label": "editorialInstructions",
+        "control": "Versioned task prompt editor (A)",
+        "help": "Defaults in §13; locked policy and schema separate, test before activate.",
+        "group": "General"
+      }
+    ]
+  },
+  {
+    "n": 6,
+    "title": "Quality & Approval",
+    "goal": "keep fact validation, quality scoring and human judgment separate.",
+    "fields": [
+      {
+        "key": "quality.gates",
+        "label": "gates",
+        "control": "Read-only all mandatory (C,L)",
+        "help": "Supported claim evidence, dates/number/quote accuracy, evidence sufficiency, verified links, scope, originality, schema, rights, media/disclosure and security.",
+        "group": "General"
+      },
+      {
+        "key": "quality.independentCheck",
+        "label": "independentCheck",
+        "control": "Read-only Required independent invocation",
+        "help": "Original evidence and draft, not writer self-evaluation; no automatic publishing.",
+        "group": "General"
+      },
+      {
+        "key": "quality.rubric",
+        "label": "rubric",
+        "control": "Editable seven weights (P,A)",
+        "help": "Accuracy 30, source/attribution 20, readability 15, relevance 10, originality 10, fairness/context 10, presentation 5; nonnegative integer, sum 100. Hard gates independent.",
+        "group": "General"
+      },
+      {
+        "key": "quality.reviewReadyScore",
+        "label": "reviewReadyScore",
+        "control": "Integer, 85 (P,A,B)",
+        "help": "0–100; calibrate via human-rated fixtures; threshold only review-ready soft score.",
+        "group": "General"
+      },
+      {
+        "key": "quality.manualApproval",
+        "label": "manualApproval",
+        "control": "Read-only Required every release version",
+        "help": "Cannot approve with unresolved critical issues.",
+        "group": "General"
+      },
+      {
+        "key": "quality.approvalRoles",
+        "label": "approvalRoles",
+        "control": "Existing role mapping",
+        "help": "Editor: approve/return/reject. Publisher: release/schedule/withdraw. Author: edit/submit. Admin: config; approval only with editor permission. At least one authorized editor and publisher.",
+        "group": "General"
+      },
+      {
+        "key": "quality.makerChecker",
+        "label": "makerChecker",
+        "control": "Toggle, off proposed (P,B)",
+        "help": "If on, author/editor distinct; require staffing. If off, authorized editor may approve own work after checks, still explicit human action.",
+        "group": "General"
+      },
+      {
+        "key": "quality.sensitiveHold",
+        "label": "sensitiveHold",
+        "control": "Read-only enhanced review (C,L)",
+        "help": "Reviewer records relevance and verification; prohibited content cannot be overridden.",
+        "group": "General"
+      },
+      {
+        "key": "quality.softOverride",
+        "label": "softOverride",
+        "control": "Read-only reason + approver",
+        "help": "For cooldown, useful length exception or flagged similarity with real new finding, calibrated score after review; never critical override.",
+        "group": "General"
+      },
+      {
+        "key": "quality.repairPasses",
+        "label": "repairPasses",
+        "control": "Inherit Step 4",
+        "help": "Show current setting, no duplicate field.",
+        "group": "General"
+      },
+      {
+        "key": "quality.correctionNote",
+        "label": "correctionNote",
+        "control": "Read-only required for material public correction",
+        "help": "Correct on stable canonical URL, retain prior approval and issue audit; withdraw if unsafe.",
+        "group": "General"
+      },
+      {
+        "key": "quality.reviewChecklist",
+        "label": "reviewChecklist",
+        "control": "Required checklist template, default below",
+        "help": "Non-removable checks; admin may add context-specific items.",
+        "group": "General"
+      },
+      {
+        "key": "quality.disclosurePolicy",
+        "label": "disclosurePolicy",
+        "control": "Read-only actual AI roles and human status",
+        "help": "Disclose manual vs AI mode accurately; edits do not erase AI provenance.",
+        "group": "General"
+      }
+    ]
+  },
+  {
+    "n": 7,
+    "title": "Images & Media",
+    "goal": "varied story-specific illustrations, not repeated stock-style meetings or fake event photos. AI chooses visual concept, with editor control.",
+    "fields": [
+      {
+        "key": "media.coverMode",
+        "label": "coverMode",
+        "control": "Select AI-generated / Manual upload, AI-generated (P)",
+        "help": "Manual replacement or regeneration available for each article; AI route requires tested image model.",
+        "group": "General"
+      },
+      {
+        "key": "media.imageRoute",
+        "label": "imageRoute",
+        "control": "Read-only inherited task route from Step 4",
+        "help": "Manage via link to AI settings, not duplicated credential.",
+        "group": "General"
+      },
+      {
+        "key": "media.coverAspect",
+        "label": "coverAspect",
+        "control": "Select 16:9 (P)",
+        "help": "Proposed default for news cards; alternative if supported by current layouts.",
+        "group": "General"
+      },
+      {
+        "key": "media.deliveryDimensions",
+        "label": "deliveryDimensions",
+        "control": "Width/height, 1280×720 (P)",
+        "help": "Positive integers, compatible aspect ratio; delivery transformation separate from model-native size.",
+        "group": "General"
+      },
+      {
+        "key": "media.nativeSize",
+        "label": "nativeSize",
+        "control": "Read-only provider-tested sizes",
+        "help": "Choose supported output and crop/downscale safely; preview actual composition.",
+        "group": "General"
+      },
+      {
+        "key": "media.style",
+        "label": "style",
+        "control": "Select Editorial illustration, story-adaptive (C)",
+        "help": "Realistic or conceptual appropriate to story; no literal fake documentation.",
+        "group": "General"
+      },
+      {
+        "key": "media.inlineEnabled",
+        "label": "inlineEnabled",
+        "control": "Toggle, on (C)",
+        "help": "Only if useful and relevant; optional managed asset(s), validated rights and claims.",
+        "group": "General"
+      },
+      {
+        "key": "media.inlineMax",
+        "label": "inlineMax",
+        "control": "Number, 2 (P,A)",
+        "help": "0–5 additional visual assets per article; charts/tables are structured data, not image generation count.",
+        "group": "General"
+      },
+      {
+        "key": "media.coverFailure",
+        "label": "coverFailure",
+        "control": "Select Hold / Editor may approve coverless / manual upload, Hold (P,B)",
+        "help": "Coverless override requires owner approval and explicit editor reason; no automatic missing-cover release. Manual replacement always allowed.",
+        "group": "General"
+      },
+      {
+        "key": "media.coverTiming",
+        "label": "coverTiming",
+        "control": "Read-only After core content passes checks",
+        "help": "Avoid spend on rejected drafts.",
+        "group": "General"
+      },
+      {
+        "key": "media.visualHistoryDays",
+        "label": "visualHistoryDays",
+        "control": "Number, 30 (P,A)",
+        "help": "0–90; prefer varied concepts and compositions, not same image repeated.",
+        "group": "General"
+      },
+      {
+        "key": "media.fileTypes",
+        "label": "fileTypes",
+        "control": "Checklist JPG, PNG, WebP (P,A)",
+        "help": "Server content-type/sniff/decode; strip unsafe metadata; reject scripts/executable SVG.",
+        "group": "General"
+      },
+      {
+        "key": "media.maxUploadMB",
+        "label": "maxUploadMB",
+        "control": "Number, 10 (P,A)",
+        "help": "1–25 subject to tested infrastructure; scanning, dimensions/pixel limits set by deployment.",
+        "group": "General"
+      },
+      {
+        "key": "media.captionAlt",
+        "label": "captionAlt",
+        "control": "Read-only Alt required; caption where useful",
+        "help": "Confirm alt matches actual image; provenance/rights mandatory; AI label visible.",
+        "group": "General"
+      },
+      {
+        "key": "media.disclosure",
+        "label": "disclosure",
+        "control": "Locked 'AI-generated editorial illustration' (C,L)",
+        "help": "Show near AI visual; manual image source/credit as appropriate.",
+        "group": "General"
+      },
+      {
+        "key": "media.prompt",
+        "label": "prompt",
+        "control": "Versioned image brief prompt (A)",
+        "help": "§13 default; no invented chart values, quotes, real event photographs or fake logos.",
+        "group": "General"
+      }
+    ]
+  },
+  {
+    "n": 8,
+    "title": "Publishing & Access",
+    "goal": "automatically prepare articles; release only approved content. Supply predictable reader experience and respect membership permissions.",
+    "fields": [
+      {
+        "key": "publishing.approvalMode",
+        "label": "approvalMode",
+        "control": "Read-only Editorial approval required (C,L)",
+        "help": "No publish automatically option that bypasses approval.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.enabled",
+        "label": "enabled",
+        "control": "Toggle, off until activation and explicit enable (P)",
+        "help": "Pause affects new scheduled work; does not release queued items.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.frequency",
+        "label": "frequency",
+        "control": "Radio Daily / Weekly, Daily (P)",
+        "help": "Weekly exposes day checkbox group; daily hides weekday restrictions.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.days",
+        "label": "days",
+        "control": "Weekday multi-select, all days for daily",
+        "help": "For weekly require ≥1 day; start with all selected if switching.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.volume",
+        "label": "volume",
+        "control": "Number, 1 per selected day (P)",
+        "help": "1–10 proposed UI range, constrained by actual caps/editor capacity; count planned draft slots, not guaranteed news.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.times",
+        "label": "times",
+        "control": "One or more distinct local times, 10:00 AM (P)",
+        "help": "Number of slots equals volume, at most one slot per selected time; no silent duplicate slots.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.timezone",
+        "label": "timezone",
+        "control": "IANA timezone, Asia/Dhaka (P)",
+        "help": "Show next run and release in local time and stored UTC, validate timezone; handle skipped/repeated DST times deterministically.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.leadHours",
+        "label": "leadHours",
+        "control": "Number, 12 (P)",
+        "help": "0–48; schedule draft generation this many hours ahead; if 0, target release is not guaranteed before human approval.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.lateApproval",
+        "label": "lateApproval",
+        "control": "Select Hold for manual reschedule (P)",
+        "help": "Never auto-backdate; publish now or choose future slot with authorized action.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.missedSlots",
+        "label": "missedSlots",
+        "control": "Hold / skip, Skip with reason (P)",
+        "help": "No automatic backlog flood; user may request manual alternate run; deduplicate after outage.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.manual",
+        "label": "manual",
+        "control": "Read-only manual generation and release permitted (C)",
+        "help": "Same controls and approval.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.autoReleaseApproved",
+        "label": "autoReleaseApproved",
+        "control": "Toggle, on (P)",
+        "help": "At configured scheduled time release already approved unchanged version only; off requires authorized manual release.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "publishing.nextSlot",
+        "label": "nextSlot",
+        "control": "Read-only computed calendar preview",
+        "help": "Show preparation time, planned release, required approval, timezone, remaining budget if known.",
+        "group": "Generation and scheduling"
+      },
+      {
+        "key": "access.default",
+        "label": "default",
+        "control": "Select Public / Premium, Public (P)",
+        "help": "Editor can set each article before approval.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "access.premiumEntitlements",
+        "label": "premiumEntitlements",
+        "control": "Existing plan mapping, unset (B)",
+        "help": "Paid membership owner must approve eligible plans; if none configured, block premium release, not public route.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "access.previewMode",
+        "label": "previewMode",
+        "control": "Select Approved title+summary / approved excerpt (P,B)",
+        "help": "Proposed safe title+summary+cover metadata only, no full premium body/sources unless access policy approved.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "access.previewFields",
+        "label": "previewFields",
+        "control": "Read-only derived from preview mode",
+        "help": "Explicit server-side allowlist, no hidden full article in DOM/API/metadata/cache/search/notifications/share.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "feed.ranking",
+        "label": "ranking",
+        "control": "Read-only latest approved publication + optional featured editorial item",
+        "help": "Common feed for all, no personalized ranking; premium permissions still apply.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "feed.filters",
+        "label": "filters",
+        "control": "Topic/type/family/geography/search (P)",
+        "help": "Enabled groups with published content; stable URLs and empty states.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "feed.navigation",
+        "label": "navigation",
+        "control": "Latest / News & Trends / Career & Learning / Saved (P)",
+        "help": "Saved for signed-in reader; access checked on each render.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "feed.sourceLabel",
+        "label": "sourceLabel",
+        "control": "Auto meaningful publisher label (P)",
+        "help": "Single primary source label if central; multi-source use 'Multiple sources' or omit; never confuse PMwaypoint with reporting publisher.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "feed.readingTime",
+        "label": "readingTime",
+        "control": "Inherits Step 5",
+        "help": "Display estimated time.",
+        "group": "Access and feed"
+      },
+      {
+        "key": "readers.reactions",
+        "label": "reactions",
+        "control": "Enabled (C)",
+        "help": "Signed-in, one reader reaction per article, allow change/remove.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "readers.comments",
+        "label": "comments",
+        "control": "Enabled (C)",
+        "help": "Existing community rules, reporting and moderation; do not expose private metadata.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "readers.saveShare",
+        "label": "saveShare",
+        "control": "Enabled (C)",
+        "help": "Save signed-in; share canonical allowed preview, no entitlement bypass.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "readers.followTopics",
+        "label": "followTopics",
+        "control": "Enabled (C)",
+        "help": "Follow/unfollow; feed ranking unchanged.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "readers.usefulness",
+        "label": "usefulness",
+        "control": "Yes/No + optional feedback (P)",
+        "help": "Deduplicate per reader/article, independent of reactions.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "readers.accuracyReports",
+        "label": "accuracyReports",
+        "control": "Enabled (C)",
+        "help": "Report category/description + optional claim/source, editorial queue.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "notifications.topic",
+        "label": "topic",
+        "control": "Opt-in per reader/capability (C)",
+        "help": "Only approved release matching followed topic; honor consent/unsubscribe, dedupe event per user/channel.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "notifications.channels",
+        "label": "channels",
+        "control": "Existing supported channels, in-app proposed (P,B)",
+        "help": "Email/push only where configured and consented; no sending to test audiences by default.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "notifications.editor",
+        "label": "editor",
+        "control": "On, internal (P)",
+        "help": "Needs review, blocked, failed, deadline, cost-warning, accuracy report; route to mapped roles.",
+        "group": "Reader features and notifications"
+      },
+      {
+        "key": "recommendations.catalog",
+        "label": "catalog",
+        "control": "Inherit Step 1, existing verified platform catalog",
+        "help": "No invented course IDs; optional approved related item separate from editorial.",
+        "group": "Reader features and notifications"
+      }
+    ]
+  },
+  {
+    "n": 9,
+    "title": "Diagnostics & Monitoring",
+    "goal": "know why a story was selected/failed, whether readers find it useful and how much each approved article costs.",
+    "fields": [
+      {
+        "key": "monitor.dashboardRange",
+        "label": "dashboardRange",
+        "control": "Dropdown 7/30/90 days, 30 (P)",
+        "help": "Show timezone and date range; separate lifetime duplicate identity.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.costAlerts",
+        "label": "costAlerts",
+        "control": "Inherit Step 4 threshold",
+        "help": "Notify once per threshold/window unless reset; hard ceiling never just warning.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.failureAlerts",
+        "label": "failureAlerts",
+        "control": "Toggle, on (P)",
+        "help": "Notify editor/admin on terminal failure/defer and review deadline; group duplicates.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.diversityWindow",
+        "label": "diversityWindow",
+        "control": "Inherit portfolio window; additional 90-day view (P)",
+        "help": "Counts family/topic/publisher, original report/event and geography; include pending separate.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.auditRetention",
+        "label": "auditRetention",
+        "control": "Policy reference, unset (B)",
+        "help": "Required production decision for operational logs, versions and reports; privacy/rights restrictions; allowed access.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.performanceTargets",
+        "label": "performanceTargets",
+        "control": "Benchmark fields, unset (B)",
+        "help": "Set p95 reader page/API latency, draft stage duration, queue latency, service reliability and accessibility test baseline before launch.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.testFixtures",
+        "label": "testFixtures",
+        "control": "Managed sample library, seed in §15",
+        "help": "Clearly synthetic/offline or live; never pass synthetic source as real.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.logLevel",
+        "label": "logLevel",
+        "control": "Select Redacted normal / time-limited debug, normal (P,A)",
+        "help": "No secrets or confidential full documents; time-limit debug, restrict roles; show correlation IDs.",
+        "group": "General"
+      },
+      {
+        "key": "monitor.export",
+        "label": "export",
+        "control": "Action CSV/JSON",
+        "help": "Role-limited, redact sensitive evidence and billing/reader details; audit.",
+        "group": "General"
+      },
+      {
+        "key": "config.history",
+        "label": "history",
+        "control": "Read-only version history",
+        "help": "Diff, tests, effective timestamp, actor, rollback to new revision.",
+        "group": "General"
+      },
+      {
+        "key": "config.activation",
+        "label": "activation",
+        "control": "Read-only readiness checklist + Activate button",
+        "help": "All required tests and owner policy settings complete; scheduled generation opt-in separate.",
+        "group": "General"
+      }
+    ]
+  }
+]

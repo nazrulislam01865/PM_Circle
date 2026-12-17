@@ -80,6 +80,7 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             'title_pattern' => ['required', 'string', 'max:160'],
             'include_source_links' => ['required', 'boolean'],
             'include_source_dates' => ['required', 'boolean'],
+            'insights_state' => ['sometimes', 'json', 'max:500000'],
         ];
         foreach (CareerTrendSettings::SECTION_GUIDANCE as $key => $default) {
             $rules[$key] = match ($key) {
@@ -105,13 +106,22 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
 
         $section = $this->input('settings_section');
         if (is_string($section) && CareerTrendSettings::sectionFields($section)) {
-            $fields = [...CareerTrendSettings::sectionFields($section), 'settings_section'];
+            $fields = [...CareerTrendSettings::sectionFields($section), 'settings_section', 'insights_state'];
             $rules = array_filter($rules, fn ($key) => in_array(explode('.', $key)[0], $fields, true), ARRAY_FILTER_USE_KEY);
+            // Section-based saves send only the visible sub-tab's fields;
+            // downgrade all top-level 'required' to 'sometimes' so absent
+            // fields keep their stored value instead of triggering validation.
+            foreach ($rules as $key => &$fieldRules) {
+                if (!str_contains($key, '.') && isset($fieldRules[0]) && $fieldRules[0] === 'required') {
+                    $fieldRules[0] = 'sometimes';
+                }
+            }
+            unset($fieldRules);
             if ($section === 'schedule') $rules['generation_mode'][0] = 'required';
             if ($section === 'ai') {
                 $rules['generation_mode'][0] = 'required_with:publish_days,publish_times';
                 foreach (['frequency', 'timezone', 'lead_hours', 'publishing_mode'] as $field) {
-                    $rules[$field][0] = 'required_with:generation_mode';
+                    if (isset($rules[$field])) $rules[$field][0] = 'required_with:generation_mode';
                 }
             }
         }

@@ -54,6 +54,32 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->post('/dashboard/resume-assistant', [...$payload, 'document' => $document, 'completed_groups' => ['additional']])->assertSessionHasNoErrors();
     }
 
+    public function test_headline_and_current_role_survive_draft_and_styled_exports(): void
+    {
+        $user = $this->member();
+        $snapshot = app(ResumeAssistantProfile::class)->snapshot($user);
+        $payload = [
+            ...$snapshot['fields'],
+            'role' => 'Platform Engineer',
+            'document' => [...$snapshot['document'], 'headline' => 'Reliable software delivery'],
+            'version' => $snapshot['version'],
+            'action' => 'draft',
+            'template_id' => 'agile-technical',
+        ];
+        $this->actingAs($user)->post('/dashboard/resume-assistant', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/dashboard/resume-assistant')->assertInertia(fn ($page) => $page
+            ->where('draft.role', 'Platform Engineer')->where('draft.document.headline', 'Reliable software delivery'));
+        $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'pdf'])->assertOk()
+            ->assertSee('class="headline">Reliable software delivery', false)
+            ->assertSee('class="role">Platform Engineer', false)
+            ->assertSee('class="cv-column cv-sidebar"', false)
+            ->assertSee('--resume-sidebar:#CDEAE5');
+        $word = $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'word'])->assertOk();
+        $this->assertWordContains($word->getContent(), 'Reliable software delivery');
+        $this->assertWordContains($word->getContent(), 'Platform Engineer');
+        $this->assertWordContains($word->getContent(), 'w:fill="CDEAE5"');
+    }
+
     public function test_free_member_can_save_or_submit(): void
     {
         $user = $this->member('free');

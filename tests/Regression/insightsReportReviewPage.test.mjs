@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL(`../../${f}`,import.meta.url),'utf8');
 const workspace=read('resources/js/components/admin/career-trends/TrendDraftWorkspace.tsx');
 const settings=read('resources/js/pages/admin/CareerTrendSettings.tsx');
+const configuration=read('resources/js/pages/admin/InsightsConfiguration.tsx');
 const backend=read('app/Http/Controllers/Admin/AI/CareerTrendWorkspaceController.php');
 const reports=read('app/Http/Controllers/Admin/TrendReportController.php');
 test('review is a report tab and a deep-linkable page, not a dialog',()=>{
@@ -32,9 +33,10 @@ test('report deletion is explicit, authenticated, preserves audit data and prote
   assert.match(read('routes/application.php'),/Route::delete\('\/insights\/drafts\/\{draft\}'/);
   assert.match(read('routes/application.php'),/Route::delete\('\/insight-reports\/\{report\}'/);
 });
-test('single source switch and optional feed controls, sticky right-side actions',()=>{
-  assert.match(settings,/<AdminToggleSwitch checked=\{automaticSources\}/);
-  assert.match(settings,/rss_enabled:automaticSources&&Boolean\(data.rss_urls\?\.trim\(\)\)/);
+test('optional feed controls retain the existing content settings contract and review actions',()=>{
+  assert.match(configuration,/Optional RSS feed URLs/);
+  assert.match(configuration,/rss_enabled: Boolean\(rssUrls.trim\(\)\)/);
+  assert.match(configuration,/settings_section: 'content'/);
   assert.match(settings,/Optional RSS feed URLs/);
   assert.match(workspace,/pm-insight-sticky-actions pm-dc-actions pm-dc-actions-end/);
   assert.match(read('resources/css/pm-career-trend-settings.css'),/\.pm-insight-sticky-actions \{ position:sticky/);

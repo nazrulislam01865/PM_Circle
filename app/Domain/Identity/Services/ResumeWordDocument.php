@@ -45,13 +45,22 @@ final class ResumeWordDocument
         return '<w:tbl><w:tblPr><w:tblW w:w="'.array_sum($widths).'" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'.implode('', array_map(fn ($width) => '<w:gridCol w:w="'.$width.'"/>', $widths)).'</w:tblGrid>'.implode('', $rows).'</w:tbl>';
     }
 
-    public static function parts(array $fields, array $document, string $date, ?array $sections = null, string $templateStyle = 'classic'): array
+    public static function parts(array $fields, array $document, string $date, ?array $sections = null, string $templateStyle = 'classic', array $design = []): array
     {
         $body = self::text((string) (($fields['name'] ?? '') ?: 'Your name'), 'Candidate');
-        foreach ([['Headline', ($document['headline'] ?? '') ?: ($fields['role'] ?? '')], ['Location', $fields['location'] ?? '']] as [$style, $value]) {
-            if (trim((string) $value) !== '' && !($style === 'Headline' && trim((string) $value) === trim((string) ($fields['location'] ?? '')))) $body .= self::text((string) $value, $style);
+        foreach (ResumeExport::titleLines($fields, $document) as $style => $value) {
+            if ($value !== '') $body .= self::text($value, $style);
         }
         $amber = $templateStyle === 'amber-sidebar';
+        $minimal = $templateStyle === 'minimal';
+        $accent = isset($design['accent']) ? substr($design['accent'], 1) : null;
+        $sidebarFill = substr($design['sidebar'] ?? '#FCB11C', 1);
+        $font = match ($design['font'] ?? null) {
+            'sans' => 'Arial',
+            'serif' => 'Georgia',
+            default => 'Source Sans Pro',
+        };
+        $fonts = '<w:rFonts w:ascii="'.$font.'" w:hAnsi="'.$font.'" w:cs="Arial"/>';
         $contacts = ResumeExport::contactValues($fields, $document);
         if ($contacts) $body .= self::text(implode($amber ? "\n" : ' | ', $contacts), 'Contacts');
         $sidebar = $amber ? $body : '';
@@ -112,14 +121,18 @@ final class ResumeWordDocument
         if ($amber) {
             $cells = '<w:tr>';
             foreach ([[$sidebar, 3478, true], [$body, 7062, false]] as [$content, $width, $colored]) {
-                $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$width.'" w:type="dxa"/>'.($colored ? '<w:shd w:val="clear" w:color="auto" w:fill="FCB11C"/>' : '').'<w:tcMar><w:top w:w="220" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="220" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tcMar></w:tcPr>'.($content ?: '<w:p/>').'</w:tc>';
+                $cells .= '<w:tc><w:tcPr><w:tcW w:w="'.$width.'" w:type="dxa"/>'.($colored ? '<w:shd w:val="clear" w:color="auto" w:fill="'.$sidebarFill.'"/>' : '').'<w:tcMar><w:top w:w="220" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="220" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tcMar></w:tcPr>'.($content ?: '<w:p/>').'</w:tc>';
             }
-            $body = str_replace('<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:tab/></w:r>', '', self::table([$cells.'</w:tr>'], [3478, 7062]));
+            $body = self::table([$cells.'</w:tr>'], [3478, 7062]);
+        }
+        if ($amber || $minimal) {
+            $body = str_replace('<w:r><w:rPr><w:sz w:val="16"/></w:rPr><w:tab/></w:r>', '', $body);
         }
         $styles = [
             'Body' => [20, '333333', '', '', 0, 45],
             'Candidate' => [44, '333333', '', 'center', 0, 20],
             'Headline' => [24, '777777', '<w:b/><w:i/>', 'center', 0, 20],
+            'Role' => [20, '5D5D5D', '<w:b/>', 'center', 0, 20],
             'Location' => [20, '777777', '<w:i/>', 'center', 0, 20],
             'Contacts' => [16, '333333', '', 'center', 170, 120],
             'Section' => [32, '333333', '<w:b/>', '', 210, 80],
@@ -133,20 +146,28 @@ final class ResumeWordDocument
         $styleXml = '';
         if ($templateStyle === 'modern') {
             $styles['Candidate'] = [44, '183B63', '<w:b/>', 'left', 0, 20];
-            $styles['Headline'][3] = 'left'; $styles['Location'][3] = 'left'; $styles['Contacts'][3] = 'left';
+            foreach (['Headline', 'Role', 'Location', 'Contacts'] as $key) $styles[$key][3] = 'left';
             $styles['Section'][1] = '183B63';
         } elseif ($amber) {
             $styles['Candidate'] = [32, '161616', '<w:b/>', 'left', 0, 20];
             $styles['Section'][0] = 26;
-            foreach (['Headline','Location','Contacts'] as $key) $styles[$key][3] = 'left';
-        } elseif ($templateStyle === 'minimal') {
-            $styles['Candidate'][2] = '<w:b/>'; $styles['Section'][0] = 26;
+            foreach (['Headline', 'Role', 'Location', 'Contacts'] as $key) $styles[$key][3] = 'left';
+        } elseif ($minimal) {
+            $styles['Candidate'][2] = '<w:b/>';
+            $styles['Section'][0] = 26;
+            $styles['Section'][2] .= '<w:caps/>';
+        }
+        if ($accent !== null) {
+            $styles['Candidate'][1] = $accent;
+            $styles['Section'][1] = $accent;
         }
         foreach ($styles as $id => [$size, $color, $emphasis, $align, $before, $after]) {
-            $p = ($id === 'Section' && !$amber ? '<w:keepNext/><w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="10540"/></w:tabs>' : '')
+            $p = ($id === 'Section' ? '<w:keepNext/>' : '')
+                .($id === 'Candidate' && $templateStyle === 'modern' ? '<w:pBdr><w:top w:val="single" w:sz="12" w:space="3" w:color="'.$color.'"/></w:pBdr>' : '')
+                .($id === 'Section' && !$amber && !$minimal ? '<w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="10540"/></w:tabs>' : '')
                 .'<w:spacing w:before="'.$before.'" w:after="'.$after.'" w:line="300" w:lineRule="auto"/>'
                 .($align ? '<w:jc w:val="'.$align.'"/>' : '');
-            $styleXml .= '<w:style w:type="paragraph" w:styleId="'.$id.'"><w:name w:val="'.$id.'"/><w:pPr>'.$p.'</w:pPr><w:rPr><w:rFonts w:ascii="Source Sans Pro" w:hAnsi="Source Sans Pro" w:cs="Arial"/>'.$emphasis.'<w:color w:val="'.$color.'"/><w:sz w:val="'.$size.'"/><w:szCs w:val="'.$size.'"/>'.'</w:rPr></w:style>';
+            $styleXml .= '<w:style w:type="paragraph" w:styleId="'.$id.'"><w:name w:val="'.$id.'"/><w:pPr>'.$p.'</w:pPr><w:rPr>'.$fonts.$emphasis.'<w:color w:val="'.$color.'"/><w:sz w:val="'.$size.'"/><w:szCs w:val="'.$size.'"/>'.'</w:rPr></w:style>';
         }
         $rels = fn (array $items) => self::XML.'<Relationships xmlns="'.self::PKG.'">'.implode('', array_map(fn ($id, $type, $target) => '<Relationship Id="'.$id.'" Type="'.self::REL.'/'.$type.'" Target="'.$target.'"/>', array_keys($items), array_column($items, 0), array_column($items, 1))).'</Relationships>';
         $footer = self::paragraph(self::run($date).'<w:r><w:tab/></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple>', 'Footer', '<w:tabs><w:tab w:val="right" w:pos="10540"/></w:tabs>');
@@ -155,8 +176,8 @@ final class ResumeWordDocument
             '_rels/.rels' => $rels(['rId1' => ['officeDocument', 'word/document.xml']]),
             'word/_rels/document.xml.rels' => $rels(['rId1' => ['styles', 'styles.xml'], 'rId2' => ['numbering', 'numbering.xml'], 'rId3' => ['footer', 'footer1.xml'], 'rId4' => ['fontTable', 'fontTable.xml']]),
             'word/document.xml' => self::XML.'<w:document xmlns:w="'.self::NS.'" xmlns:r="'.self::REL.'"><w:body>'.$body.'<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="397" w:right="683" w:bottom="850" w:left="683" w:header="0" w:footer="425" w:gutter="0"/></w:sectPr></w:body></w:document>',
-            'word/styles.xml' => self::XML.'<w:styles xmlns:w="'.self::NS.'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Source Sans Pro" w:hAnsi="Source Sans Pro" w:cs="Arial"/><w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults>'.$styleXml.'</w:styles>',
-            'word/fontTable.xml' => self::XML.'<w:fonts xmlns:w="'.self::NS.'"><w:font w:name="Source Sans Pro"><w:altName w:val="Arial"/><w:panose1 w:val="020B0503030403020204"/><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font></w:fonts>',
+            'word/styles.xml' => self::XML.'<w:styles xmlns:w="'.self::NS.'"><w:docDefaults><w:rPrDefault><w:rPr>'.$fonts.'<w:sz w:val="20"/></w:rPr></w:rPrDefault></w:docDefaults>'.$styleXml.'</w:styles>',
+            'word/fontTable.xml' => self::XML.'<w:fonts xmlns:w="'.self::NS.'"><w:font w:name="'.$font.'"></w:font></w:fonts>',
             'word/numbering.xml' => self::XML.'<w:numbering xmlns:w="'.self::NS.'"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="&#8226;"/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="240"/></w:tabs><w:ind w:left="240" w:hanging="150"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>',
             'word/footer1.xml' => self::XML.'<w:ftr xmlns:w="'.self::NS.'">'.$footer.'</w:ftr>',
         ];

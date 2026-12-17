@@ -21,12 +21,33 @@ final class CareerTrendSettingsController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
         $values = $settings->get();
+        if ($request->query('section') === 'operations') {
+            $view = $request->query('view');
+            abort_unless(in_array($view, ['runs', 'calendar', 'accuracy', 'monitoring'], true), 404);
+
+            return Inertia::render('admin/InsightsOperations', [
+                'view' => $view,
+                'timezone' => $values['timezone'],
+                'runs' => $view === 'runs' ? DB::table('ai_requests')
+                    ->where('feature_code', 'trend_draft')->orderByDesc('created_at')->limit(50)
+                    ->get(['id', 'status', 'cost_usd', 'created_at', 'error_code']) : [],
+                'scheduled' => $view === 'calendar' ? DB::table('ai_editorial_drafts')
+                    ->where('feature', 'trend_draft')->whereNotNull('publication_at')
+                    ->whereIn('status', ['approved', 'scheduled'])->orderBy('publication_at')->limit(50)
+                    ->get(['id', 'status', 'publication_at']) : [],
+                'monitoring' => $view === 'monitoring' ? [
+                    'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
+                    'automationEnabled' => (bool) $values['automation_enabled'],
+                ] : null,
+            ]);
+        }
         if ($request->query('section') !== 'reports' && $request->query('tab') === 'schedule') {
             return to_route('admin.ai.career-trends.index', ['section' => 'reports', 'list' => 'review']);
         }
         if ($request->query('section') === 'reports') {
             $reviewId = $request->validate(['draft' => ['sometimes', 'integer', 'min:1']])['draft'] ?? null;
             return Inertia::render('admin/CareerTrendReports', [
+                'reviewing' => $request->query('list') === 'review' || $reviewId !== null,
                 'list' => $request->query('list') === 'failed' ? 'failed' : 'drafts',
                 'reviewId' => $reviewId ? (int) $reviewId : null,
                 'minimum' => (int) $values['minimum_sources'],
@@ -34,10 +55,12 @@ final class CareerTrendSettingsController extends Controller
                 'timezone' => $values['timezone'],
                 'automaticResearch' => (bool)$values['automatic_research'],
                 'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
+                'configuredTopics' => array_values($values['topics'] ?? []),
+                'configuredArticleType' => (string) ($values['article_type'] ?? ''),
             ]);
         }
 
-        return Inertia::render('admin/CareerTrendSettings', [
+        return Inertia::render($request->query('tab') === 'history' ? 'admin/CareerTrendSettings' : 'admin/InsightsConfiguration', [
             'settings' => array_diff_key($values, ['language' => true, 'auto_publish_by' => true]),
             'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
             'tab' => in_array($request->query('tab'), ['schedule', 'content', 'ai', 'history'], true) ? $request->query('tab') : 'content',
@@ -45,6 +68,69 @@ final class CareerTrendSettingsController extends Controller
             'coverConnection' => fn () => app(\App\Domain\AI\Services\EditorialImageConnection::class)->status(),
             'options' => fn () => $this->options(),
             'connections' => fn () => $this->connections($connections),
+            'workspace' => fn () => $this->workspace(),
+        ]);
+    }
+
+    public function dashboard(Request $request, AiAdminAccess $access, CareerTrendSettings $settings): Response
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+
+        $review = DB::table('ai_editorial_drafts as d')
+            ->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
+            ->where('d.feature', 'trend_draft')
+            ->whereIn('d.status', ['pending_review', 'approved', 'scheduled'])
+            ->orderByDesc('d.updated_at')
+            ->limit(5)
+            ->get(['d.id', 'd.status', 'd.updated_at', 'r.status as request_status']);
+
+        $published = DB::table('trend_articles')->where('status', 'published');
+        $drafts = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft');
+
+        return Inertia::render('admin/InsightsDashboard', [
+            'metrics' => [
+                'review' => (clone $drafts)->whereIn('status', ['pending_review', 'approved', 'scheduled'])->count(),
+                'published' => (clone $published)->count(),
+                'revisions' => (clone $drafts)->whereIn('status', ['failed', 'cancelled'])->count(),
+                'runs' => DB::table('ai_requests')->where('feature_code', 'trend_draft')->count(),
+            ],
+            'reviewQueue' => $review->map(fn (object $row): array => [
+                'id' => (int) $row->id,
+                'status' => (string) $row->status,
+                'updatedAt' => $row->updated_at ? \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String() : null,
+                'requestStatus' => $row->request_status,
+            ])->values()->all(),
+            'recentArticles' => DB::table('trend_articles')
+                ->where('status', '!=', 'deleted')
+                ->orderByDesc('updated_at')
+                ->limit(5)
+                ->get(['id', 'slug', 'title', 'category', 'status', 'updated_at'])
+                ->map(fn (object $row): array => [
+                    'id' => (int) $row->id,
+                    'slug' => $row->slug,
+                    'title' => $row->title,
+                    'category' => $row->category,
+                    'status' => $row->status,
+                    'updatedAt' => $row->updated_at ? \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String() : null,
+                ])->values()->all(),
+            'configuration' => [
+                'configured' => (bool) $settings->get(),
+                'timezone' => $settings->get()['timezone'] ?? 'Asia/Dhaka',
+            ],
+        ]);
+    }
+
+    public function create(Request $request, AiAdminAccess $access, CareerTrendSettings $settings): Response
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+        $values = $settings->get();
+
+        return Inertia::render('admin/InsightsCreate', [
+            'topics' => array_values($values['topics'] ?? []),
+            'articleType' => (string) ($values['article_type'] ?? ''),
+            'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
+            'automationEnabled' => (bool) $values['automation_enabled'],
+            'manualEnabled' => true,
         ]);
     }
 
@@ -58,6 +144,42 @@ final class CareerTrendSettingsController extends Controller
         }
 
         return $options;
+    }
+
+    private function workspace(): array
+    {
+        $providers = DB::table('ai_workspace_providers')
+            ->where('status', 'Active')
+            ->get(['id', 'name', 'adapter'])
+            ->map(fn (object $r) => ['id' => (int) $r->id, 'name' => $r->name, 'adapter' => $r->adapter])
+            ->values()->all();
+
+        $models = DB::table('ai_workspace_models')
+            ->where('enabled', true)
+            ->get(['id', 'code', 'name', 'provider_adapter'])
+            ->map(fn (object $r) => ['id' => (int) $r->id, 'code' => $r->code, 'name' => $r->name, 'adapter' => $r->provider_adapter])
+            ->values()->all();
+
+        $credentials = DB::table('ai_workspace_credentials')
+            ->where('enabled', true)
+            ->get(['id', 'name', 'suffix', 'provider_id'])
+            ->map(fn (object $r) => ['id' => (int) $r->id, 'name' => $r->name, 'suffix' => $r->suffix, 'providerId' => (int) $r->provider_id])
+            ->values()->all();
+
+        $route = DB::table('ai_workspace_feature_routes')
+            ->where('feature_code', 'trend_draft')
+            ->first(['primary_credential_id', 'primary_model', 'strategy']);
+
+        return [
+            'providers' => $providers,
+            'models' => $models,
+            'credentials' => $credentials,
+            'route' => $route ? [
+                'credentialId' => $route->primary_credential_id ? (int) $route->primary_credential_id : null,
+                'model' => $route->primary_model,
+                'strategy' => $route->strategy,
+            ] : null,
+        ];
     }
 
     private function connections(TrendAiConnection $connections): array
@@ -100,6 +222,11 @@ final class CareerTrendSettingsController extends Controller
             $old = json_decode($before->settings, true, 512, JSON_THROW_ON_ERROR);
             $section = $values['settings_section'] ?? null;
             unset($values['settings_section']);
+            $prototypeState = null;
+            if (isset($values['insights_state'])) {
+                $prototypeState = json_decode((string) $values['insights_state'], true, 512, JSON_THROW_ON_ERROR);
+                unset($values['insights_state']);
+            }
             if ($section) {
                 $fields = CareerTrendSettings::sectionFields($section);
                 $values = array_intersect_key($values, array_flip($fields));
@@ -114,6 +241,9 @@ final class CareerTrendSettingsController extends Controller
                 $values['articles_per_day'] = (string) count($values['publish_times']);
             }
             $values = CareerTrendSettings::current(array_replace(CareerTrendSettings::current($old), $values));
+            if (is_array($prototypeState)) {
+                $values['insights_state'] = json_encode($prototypeState, JSON_THROW_ON_ERROR);
+            }
             $values['cover_enabled'] = (bool) $values['cover_enabled'];
             $values['evergreen_override'] = (bool) $values['evergreen_override'];
             // Explicit opt-in is tied to the authorized administrator; never accept the ID from the client.

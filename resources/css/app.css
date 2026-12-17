@@ -49,6 +49,7 @@
 @import './pm-admin-ai-usage.css';
 /* Shared AI settings and native dialogs must be available on direct workspace loads. */
 @import './pm-career-trend-settings.css';
+@import './pm-insights-experience.css';
 @import './pm-ai-workspace.css';
 @import './pm-member-home.css';
 @import './pm-member-directory.css';

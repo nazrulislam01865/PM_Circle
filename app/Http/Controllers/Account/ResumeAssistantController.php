@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Account;
 
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiRuntimeSettings;
-use App\Domain\AI\Services\ResumeCreditPricing;
 use App\Domain\AI\Services\ResumeExtractionQueue;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
@@ -23,14 +22,11 @@ final class ResumeAssistantController extends Controller
     {
         $plan = $plans->code($request->user());
         $allowedModels = MemberFeatureAccess::resumeAi($plan) && config('pm-ai.enabled') ? app(AiRuntimeSettings::class)->allowedModels() : [];
-        $features = $allowedModels === [] ? [] : DB::table('ai_features as f')->leftJoin('ai_prompt_versions as p', function ($join) {
-            $join->on('p.feature_code', '=', 'f.code')->on('p.version', '=', 'f.prompt_version');
-        })->whereIn('f.code', ['resume_analyze', 'resume_rewrite'])->where('f.enabled', true)
-            ->get(['f.code', 'f.min_plan', 'f.credit_tariff', 'f.model', 'f.max_input_chars', 'f.max_output_tokens', 'p.template'])
+        $features = $allowedModels === [] ? [] : DB::table('ai_features as f')->whereIn('f.code', ['resume_analyze', 'resume_rewrite'])->where('f.enabled', true)
+            ->get(['f.code', 'f.min_plan', 'f.credit_tariff', 'f.model', 'f.max_input_chars'])
             ->filter(fn ($row) => config('pm-ai.enabled') && MemberFeatureAccess::allowsAi($plan, $row->code, $row->min_plan) && in_array($row->model, $allowedModels, true))->values()->map(fn ($row) => [
                 'code' => $row->code, 'credits' => (int) $row->credit_tariff, 'max_input_chars' => (int) $row->max_input_chars,
-                ...($row->code === 'resume_rewrite' ? ['credit_rate' => (int) $row->credit_tariff,
-                    'credit_hold_overhead' => ResumeCreditPricing::overhead((string) $row->template, (int) $row->max_output_tokens)] : []),
+                ...($row->code === 'resume_rewrite' ? ['credit_rate' => (int) $row->credit_tariff] : []),
             ]);
         $snapshot = $profiles->snapshot($request->user());
         $draft = null;

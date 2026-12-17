@@ -17,7 +17,7 @@ final class CareerTrendSettings
     {
         return match ($section) {
             'content' => ['rss_enabled','rss_urls','crawl_frequency','preferred_domains','lookback_days','minimum_sources','max_sources','research_max_tool_calls','research_daily_limit','research_retry','research_attempts'],
-            'ai' => ['keywords','topics','excluded_topics','topic_cooldown','similarity_threshold','beginner','intermediate','advanced','report_guidance','template_title','template_summary','template_tone', ...array_keys(self::SECTION_GUIDANCE),'template_body','preferred_tags','cover_enabled','cover_prompt','article_type','lookback_days','evergreen_override','history_days','quality_minimum','quality_enabled','publishing_mode','automation_enabled','generation_mode','frequency','publish_days','publish_times','timezone','lead_hours'],
+            'ai' => ['keywords','topics','excluded_topics','topic_cooldown','similarity_threshold','beginner','intermediate','advanced','report_guidance','quality_instructions','template_title','template_summary','template_tone', ...array_keys(self::SECTION_GUIDANCE),'template_body','preferred_tags','cover_enabled','cover_prompt','article_type','lookback_days','evergreen_override','history_days','quality_minimum','quality_enabled','publishing_mode','automation_enabled','generation_mode','frequency','publish_days','publish_times','timezone','lead_hours'],
             'schedule' => ['publishing_mode','automation_enabled','generation_mode','frequency','publish_days','publish_times','timezone','lead_hours'],
             default => [],
         };

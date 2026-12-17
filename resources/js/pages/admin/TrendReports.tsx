@@ -1,72 +1,41 @@
 import { applicationUrl } from '@/lib/application-url';
-import { router, usePage } from '@inertiajs/react';
-import { useRef, useState } from 'react';
-import { Eye, FlaskConical, Pencil, Trash2 } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
-import { TrendReportTabs } from '@/components/admin/career-trends/TrendReportTabs';
-import { ReportRowAction, ReportRowActions } from '@/components/admin/career-trends/ReportRowActions';
-import { insightReviewListPath } from '@/components/admin/career-trends/reviewState';
-import { queueInsightDraft } from '@/components/admin/career-trends/TrendDraftWorkspace';
+import { InsightsBadge, InsightsShell, statusTone } from '@/components/admin/insights/InsightsShell';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import type { PageResult } from '@/types/public-content';
 
-type Row = {id: number; slug: string; title: string; category: string; status: string; listed: boolean; ai_generated: boolean};
+type Row = { id: number; slug: string; title: string; category: string; status: string; listed: boolean; ai_generated: boolean };
+const prototypeStatuses = ['All statuses', 'Draft', 'Awaiting review', 'Needs revision', 'Approved', 'Scheduled', 'Published', 'Withdrawn', 'Rejected'];
+const normalized = (value: string) => value.toLowerCase().replaceAll('_', ' ');
 
-export default function TrendReports({ reports }: { reports: PageResult<Row> }) {
-    const [deleting, setDeleting] = useState<number|null>(null);
-    const [generating, setGenerating] = useState(false);
-    const [error, setError] = useState('');
-    const slot = useRef<string|null>(null);
-    const generationLock = useRef(false);
-    const {flash} = usePage<{flash?:{status?:string}}>().props;
-
-    async function generate() {
-        if (generationLock.current || deleting !== null) return;
-        generationLock.current = true;
-        setGenerating(true);
-        setError('');
-        try {
-            await queueInsightDraft(slot);
-            router.visit(applicationUrl(insightReviewListPath), {
-                onFinish: () => { generationLock.current = false; setGenerating(false); },
-            });
-        } catch (failure) {
-            setError(failure instanceof Error ? failure.message : 'Could not generate a test report.');
-            generationLock.current = false;
-            setGenerating(false);
-        }
-    }
-
+export default function TrendReports({ reports, filters }: { reports: PageResult<Row>; filters: { search: string; status: string | null } }) {
+    const [query, setQuery] = useState(filters.search);
+    const [status, setStatus] = useState(filters.status ?? 'All statuses');
+    const [deleting, setDeleting] = useState<number | null>(null);
+    const { flash } = usePage<{ flash?: { status?: string } }>().props;
+    useEffect(() => {
+        const selectedStatus = status === 'All statuses' ? null : status.toLowerCase().replaceAll(' ', '_');
+        if (query === filters.search && selectedStatus === filters.status) return;
+        const timer = window.setTimeout(() => router.get(applicationUrl('/admin/insight-reports'), { search: query, status: selectedStatus ?? '' }, { preserveState: true, replace: true, only: ['reports', 'filters'] }), 350);
+        return () => window.clearTimeout(timer);
+    }, [query, status, filters.search, filters.status]);
     function remove(id: number) {
-        if (deleting !== null || generationLock.current || !window.confirm('Delete this report? It will no longer be publicly accessible. Existing records will be retained.')) return;
+        if (deleting !== null || !window.confirm('Delete this report? It will no longer be publicly accessible. Existing records will be retained.')) return;
         setDeleting(id);
-        router.delete(applicationUrl(`/admin/insight-reports/${id}`), {preserveScroll: true, onFinish: () => setDeleting(null)});
+        router.delete(applicationUrl(`/admin/insight-reports/${id}`), { preserveScroll: true, onFinish: () => setDeleting(null) });
     }
-
-    return <AdminLayout title="Insights" subtitle="Generate, review and publish career reports." active="/admin/insight-reports" selectedTrendSection="reports">
-        <div className="pm-dc-main"><section className="pm-admin-panel pm-dc-table-panel pm-insight-report-list">
-            <TrendReportTabs current="published"/>
-            {flash?.status && <p role="status" className="pm-admin-notice pm-admin-notice-success">{flash.status}</p>}
-            {error && <p role="alert" className="pm-admin-error">{error}</p>}
-            <div className="pm-insight-queue-toolbar">
-                <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={generating || deleting !== null} onClick={() => void generate()}><FlaskConical size={16}/>{generating ? 'Queuing…' : 'Generate test report'}</button>
-            </div>
-            <div className="pm-course-admin-table-scroll"><table className="pm-course-admin-table">
-                <thead><tr><th>Report</th><th>Topic</th><th>Status</th><th>Listed</th><th>Actions</th></tr></thead>
-                <tbody>{reports.data.map(report => <tr key={report.id}>
-                    <td data-label="Report"><strong>{report.title}</strong>{report.ai_generated && <small>AI generated</small>}</td>
-                    <td data-label="Topic">{report.category}</td>
-                    <td data-label="Status">{report.status}</td>
-                    <td data-label="Listed">{report.listed ? 'Yes' : 'No'}</td>
-                    <td data-label="Actions"><ReportRowActions>
-                        <ReportRowAction icon={Pencil} label="Edit report" href={applicationUrl(`/admin/insight-reports/${report.id}/edit`)}/>
-                        {report.status === 'published' && <ReportRowAction icon={Eye} label="View report" href={applicationUrl(`/insights/${report.slug}`)}/>}
-                        <ReportRowAction icon={Trash2} label={deleting === report.id ? 'Deleting report…' : 'Delete report'} danger disabled={deleting !== null || generating} onClick={() => remove(report.id)}/>
-                    </ReportRowActions></td>
-                </tr>)}</tbody>
-            </table></div>
-            {!reports.data.length && <p>No reports yet.</p>}
-            <LinkedPagination links={reports.links} label="Admin report pages"/>
-        </section></div>
+    return <AdminLayout title="Insights" active="/admin/insight-reports" selectedTrendSection="articles" insightsMode>
+        <InsightsShell active="articles" title="Article management" subtitle="Search drafts and publication records." action={<Link href={applicationUrl('/admin/ai/insights?section=reports')} className="pm-admin-button pm-admin-button-primary">Create insight</Link>}>
+            <section className="pm-insights-card">
+                {flash?.status && <p role="status" className="pm-admin-notice pm-admin-notice-success">{flash.status}</p>}
+                <div className="pm-insights-filters"><label htmlFor="insights-article-search" className="sr-only">Search titles or topic</label><input id="insights-article-search" type="search" placeholder="Search titles or topic" value={query} onChange={event => setQuery(event.target.value)}/><label htmlFor="insights-article-status" className="sr-only">Article status</label><select id="insights-article-status" value={status} onChange={event => setStatus(event.target.value)}>{prototypeStatuses.map(value => <option key={value}>{value}</option>)}</select></div>
+                <div className="pm-insights-table-wrap"><table className="pm-insights-table"><thead><tr><th>Title / topic</th><th>Status</th><th>Access</th><th>Score</th><th>Actions</th></tr></thead><tbody>{reports.data.map(report => <tr key={report.id}><td><strong>{report.title}</strong><small className="pm-insights-row-meta">{report.category}{report.ai_generated ? ' · AI generated' : ''}</small></td><td><InsightsBadge tone={statusTone(report.status)}>{normalized(report.status)}</InsightsBadge></td><td>—</td><td>—</td><td><div className="pm-insights-row-actions"><Link className="pm-insights-table-action" href={applicationUrl(`/admin/insight-reports/${report.id}/edit`)}>Open</Link>{report.status === 'published' && <Link className="pm-insights-table-action" href={applicationUrl(`/insights/${report.slug}`)}>View</Link>}<button type="button" disabled={deleting !== null} onClick={() => remove(report.id)}>{deleting === report.id ? 'Deleting…' : 'Delete'}</button></div></td></tr>)}</tbody></table></div>
+                {!reports.data.length && <p className="pm-insights-empty">No matching articles.</p>}
+                <LinkedPagination links={reports.links} label="Admin article pages"/>
+                <p className="pm-insights-list-note">Access and quality scores are not present in the article list data.</p>
+            </section>
+        </InsightsShell>
     </AdminLayout>;
 }

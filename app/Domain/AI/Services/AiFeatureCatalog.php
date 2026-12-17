@@ -110,7 +110,7 @@ final class AiFeatureCatalog
                 'disclaimer' => $str(),
             ]),
             'interview_answer_review' => $object([...($version >= 3 ? ['has_substantive_answer' => ['type' => 'boolean']] : []), 'summary' => $str(), 'strengths' => $strings(), 'improvements' => $strings(), 'suggested_answer' => $str(), ...($version >= 2 ? ['criteria' => $object(array_fill_keys(array_keys(\App\Domain\Interview\InterviewAiReview::WEIGHTS), $object(['points' => ['type' => 'integer'], 'evidence' => $str()])))] : [])]),
-            'resume_analyze' => $object(['strengths' => $strings(), 'improvements' => $strings(),
+            'resume_analyze' => $object(['score' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'strengths' => $strings(), 'improvements' => $strings(),
                 'role_alignment' => $str(), 'disclaimer' => $str()]),
             'resume_rewrite' => $object(['suggested_text' => $str(), 'reason' => $str()]),
             'scenario_generate' => $object(['title' => $str(), 'summary' => $str(),
@@ -256,7 +256,7 @@ final class AiFeatureCatalog
             if (! is_string($value) || trim($value) === '' || mb_strlen($value) > 12000) {
                 throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
             }
-        } elseif (($type === 'integer' && ! is_int($value)) || ($type === 'boolean' && ! is_bool($value))) {
+        } elseif (($type === 'integer' && (! is_int($value) || $value < ($schema['minimum'] ?? PHP_INT_MIN) || $value > ($schema['maximum'] ?? PHP_INT_MAX))) || ($type === 'boolean' && ! is_bool($value))) {
             throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
         }
     }

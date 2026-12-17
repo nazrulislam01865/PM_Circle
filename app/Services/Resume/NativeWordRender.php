@@ -56,6 +56,7 @@ final class NativeWordRender
         return $this->workspace(function ($dir) use ($analysis,$fields,$doc) {
             $this->engine->write($analysis['parts'], $dir.'/template.docx');
             $this->engine->write($this->engine->fill($analysis['parts'],$fields,$doc), $dir.'/resume.docx');
+            $this->engine->read($dir.'/resume.docx');
             return ['template'=>$this->output($dir.'/template.docx',20*1024*1024,'PK'), ...$this->convert($dir,true)];
         });
     }
@@ -64,10 +65,24 @@ final class NativeWordRender
     {
         return $this->workspace(function ($dir) use ($template,$fields,$doc,$format) {
             $disk = Storage::disk('local'); $key = $this->key($template['id']);
-            if (!$disk->exists($key.'/template.docx')) throw new \RuntimeException('The original Word template is unavailable.');
-            if (file_put_contents($dir.'/template.docx', $disk->get($key.'/template.docx')) === false) throw new \RuntimeException('Unable to prepare the Word template.');
+            $source = $key.'/source.docx';
+            $sourceBytes = $disk->exists($source) ? $disk->get($source) : null;
+            if (is_string($sourceBytes)) {
+                if (!hash_equals((string)($template['source_sha256'] ?? ''), hash('sha256', $sourceBytes))) throw new \RuntimeException('The original Word template failed its integrity check.');
+                if (!empty($template['manifest_path']) && !$disk->exists($template['manifest_path'])) throw new \RuntimeException('The published template manifest is unavailable.');
+                if (!empty($template['manifest_path'])) {
+                    $manifest = json_decode((string)$disk->get($template['manifest_path']), true);
+                    if (!is_array($manifest) || ($manifest['source']['sha256'] ?? '') !== hash('sha256', $sourceBytes)) throw new \RuntimeException('The published template manifest failed its integrity check.');
+                }
+            } elseif (!$disk->exists($key.'/template.docx')) {
+                throw new \RuntimeException('The original Word template is unavailable.');
+            }
+            $workingBytes = $disk->exists($key.'/template.docx') ? $disk->get($key.'/template.docx') : $sourceBytes;
+            if (!is_string($workingBytes) || file_put_contents($dir.'/template.docx', $workingBytes) === false) throw new \RuntimeException('Unable to prepare the Word template.');
             $parts = $this->engine->read($dir.'/template.docx');
+            if (!empty($manifest)) $this->engine->validateManifest($parts, $manifest, is_string($sourceBytes) ? hash('sha256', $sourceBytes) : null);
             $this->engine->write($this->engine->fill($parts,$fields,$doc), $dir.'/resume.docx');
+            $this->engine->read($dir.'/resume.docx');
             return $format==='word' ? $this->output($dir.'/resume.docx',20*1024*1024,'PK') : $this->convert($dir,false)['pdf'];
         });
     }

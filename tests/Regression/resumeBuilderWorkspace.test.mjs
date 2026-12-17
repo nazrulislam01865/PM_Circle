@@ -85,7 +85,7 @@ test('compact icon tools retain descriptive labels, zoom actions and explicit sa
     assert.match(fields,/label=\{`Remove \$\{section.title\} entry \$\{index\+1\}`\}/);
     assert.match(page,/>Save Draft<\/button>/);
     assert.match(page,/'Save & Continue'/);
-    assert.match(page,/> Review with AI<\/button>/);
+    assert.match(page,/AI Score:.*Review with AI/);
     assert.match(stepper,/aria-current=\{active === group.id \? 'step'/);
     assert.match(stepper,/\{group.label\}/);
     assert.match(stepper,/<small>\{state\}<\/small>/);
@@ -102,8 +102,8 @@ test('prototype comparison expands in the form rail and preserves original wordi
     assert.match(css,/\.pm-resume-builder \.pm-resume-inline-suggestion \.pm-resume-grow-text > textarea \{[^}]*resize:none; overflow:hidden/);
     assert.match(fields,/multiline\?\(suggestion\?/);
     assert.match(page,/comparison\?<div/);
-    assert.match(ai,/consent:approved,accepted_max_credits:acceptedMax/);
-    assert.match(ai,/Up to \{acceptedMax\} AI/);
+    assert.match(ai,/consent:approved,\.\.\.\(!metered\?\{accepted_max_credits:acceptedMax\}/);
+    assert.doesNotMatch(ai,/per generation\./);
     assert.match(ai,/Try Another Version/);
     assert.match(ai,/Accept Changes/);
 });
@@ -124,18 +124,18 @@ test('selected section indicator is rendered inside the document only and scroll
     assert.match(page,/Use sample CV/);
 });
 
-test('concise AI controls disclose credits once and draft actions sit outside the editor card',()=>{
+test('concise AI controls disclose credits once and draft actions sit inside the editor card',()=>{
     const page=read('resources/js/pages/account/ResumeAssistant.tsx');
     const ai=read('resources/js/components/profile/ResumeAiReview.tsx');
     const css=read('resources/css/pm-resume-assistant.css');
     assert.doesNotMatch(page,/qualityScore|pm-resume-quality|qualityChecks/);
     assert.match(page,/className="pm-resume-editor-column"/);
-    assert.match(page,/<\/div>\s*<\/div>\s*<section className="pm-resume-editor-footer"/);
+    assert.match(page,/pm-resume-builder-card pm-resume-editor[\s\S]*?<\/div>\s*<section className="pm-resume-editor-footer"[\s\S]*?<\/section>\s*<\/div>\s*<\/div>\s*<aside/);
     assert.match(css,/\.pm-resume-builder \.pm-resume-editor-footer \{[^}]*position:static;[^}]*background:transparent; border:0;/);
     assert.match(ai,/\{result===null&&toneOptions\}/);
     assert.match(ai,/\{result!==null&&toneOptions\}/);
     assert.doesNotMatch(ai,/Generate suggestion\$\{|Generate a suggestion to preview improved wording here/);
-    assert.match(ai,/consent:approved,accepted_max_credits:acceptedMax/);
+    assert.match(ai,/consent:approved,\.\.\.\(!metered\?\{accepted_max_credits:acceptedMax\}/);
     assert.match(ai,/className="pm-resume-tone-option" aria-pressed/);
 });
 
@@ -160,9 +160,10 @@ test('live completeness reflects existing profile, imports and edits without mar
     assert.match(page,/aria-label="Résumé content completeness"[^>]*value=\{completeGroups.length\}/);
     assert.match(page,/completed=\{completeGroups\}/);
 });
-test('split workspace rails have no outer card treatment, preserving the actual paper and scroll regions',()=>{
+test('split workspace shows two cards and preserves the paper and scroll regions',()=>{
     const css=read('resources/css/pm-resume-assistant.css');
-    assert.match(css,/\.pm-resume-builder-grid :is\(\.pm-resume-editor,\.pm-resume-preview-card\) \{\s*border:0;\s*border-radius:0;\s*background:transparent;\s*box-shadow:none;/);
+    assert.match(css,/\.pm-resume-builder-card \{[^}]*border: 1px solid var\(--border\);[^}]*background: var\(--surface\)/);
+    assert.match(css,/\.pm-resume-builder-grid \.pm-resume-builder-card \{ box-shadow:var\(--pm-guide-shadow\)/);
     assert.match(css,/\.pm-resume-paper-viewport \.pm-resume-paper \{ background:white; \}/);
     assert.match(css,/\.pm-resume-form-scroll \{ overflow:auto; min-height:0/);
 });

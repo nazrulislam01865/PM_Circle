@@ -47,7 +47,7 @@ final class StartAiRequestRequest extends FormRequest
             'message' => ['nullable', 'string', 'max:20000'],
             'consent' => ['sometimes', 'boolean'],
             'accepted_credit_rate' => ['sometimes', 'integer', 'min:0', 'max:100000', 'prohibited_unless:feature,resume_rewrite,interview_answer_review'],
-            'accepted_max_credits' => ['required', 'integer', 'min:0', 'max:100000'],
+            'accepted_max_credits' => ['required_unless:feature,resume_rewrite', 'integer', 'min:0', 'max:100000'],
         ];
     }
 }

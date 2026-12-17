@@ -132,8 +132,16 @@ final class TrendAiConnection
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
                 app(AiBudgetService::class)->reserve($id, 'trend_draft', $context, $prices, $maxOutput, $provider);
-                DB::afterCommit(fn () => ExecuteAiRequest::dispatch($id, ExecuteAiRequest::timeoutFor('trend_draft'))->onQueue(ExecuteAiRequest::queueFor('trend_draft')));
-                return $this->pending($provider, $model, $uuid);
+                $requestId = $id;
+                $requestUuid = $uuid;
+                DB::afterCommit(function () use ($requestId): void {
+                    try {
+                        app(AiExecutionService::class)->execute($requestId);
+                    } catch (\Throwable) {
+                        app(AiExecutionService::class)->fail($requestId, 'AI_PROCESSING_FAILED');
+                    }
+                });
+                return $this->pending($provider, $model, $requestUuid);
             }, 3);
         } catch (AiFailure $exception) {
             return $this->record($provider, $model, $exception->safeCode);

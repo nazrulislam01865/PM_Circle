@@ -80,7 +80,7 @@ final class AiGateway
         if (is_string($message) && mb_strlen($message) > $feature->max_input_chars) {
             throw new AiFailure('MESSAGE_TOO_LONG', 422);
         }
-        $max = (int) $input['accepted_max_credits'];
+        $max = (int) ($input['accepted_max_credits'] ?? ($featureCode === 'resume_rewrite' ? ResumeCreditPricing::MAX_ACCEPTED : 0));
         $metered = in_array($featureCode, ['resume_rewrite', 'interview_answer_review'], true);
         if (! $metered && $feature->credit_tariff > $max) {
             throw new AiFailure('PRICE_CHANGED', 409);

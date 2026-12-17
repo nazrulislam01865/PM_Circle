@@ -12,6 +12,7 @@ import { AdminChoice } from '@/components/admin/AdminChoice';
 import { EditorialImageConnectionPicker } from '@/components/admin/ai/EditorialImageConnectionPicker';
 import { publishingPreview, resizePublicationTimes, scheduleValidation } from '@/components/admin/career-trends/schedule';
 import { settingsMatch } from '@/components/admin/career-trends/settingsState';
+import { InsightsShell, InsightsStatus } from '@/components/admin/insights/InsightsShell';
 
 type Provider = string;
 type TrendConnection = Omit<Connection, 'configured'> & { provider: Provider; label: string };
@@ -108,8 +109,9 @@ export default function CareerTrendSettings({ settings, options, connections, co
     const actions = <div className="pm-trend-setup-savebar">{saveStatus}<div className="pm-career-settings-actions">{cancelButton}<button type="button" className="pm-admin-button" disabled={testing||form.processing||dirty} onClick={()=>void testPrompt()}><FlaskConical size={16}/>{testing?'Queuing…':'Test Prompt Generation'}</button>{saveButton}</div></div>;
     const dayButtons = <fieldset className="pm-career-settings-sections pm-insight-day-picker"><legend>Days of the week</legend><div className="pm-dc-actions pm-insight-weekdays">{options.publish_day.map(day=><button key={day.value} type="button" aria-pressed={form.data.publish_days.includes(day.value)} className={`pm-admin-button${form.data.publish_days.includes(day.value)?' pm-admin-button-primary':''}`} onClick={()=>form.setData('publish_days',form.data.publish_days.includes(day.value)?form.data.publish_days.filter(v=>v!==day.value):[...form.data.publish_days,day.value])}>{day.label.slice(0,3)}</button>)}</div>{(!form.data.publish_days.length||errorFor('publish_days'))&&<small className="pm-admin-error" role="alert">{errorFor('publish_days')??'Select at least one day.'}</small>}</fieldset>;
     const times = <div className="pm-admin-field-grid">{form.data.publish_times.map((time,index)=><Field key={index} id={`insight-time-${index}`} label={form.data.generation_mode==='single'?'Publication time':`Publication time ${index+1}`} error={errorFor('publish_times')}><input id={`insight-time-${index}`} type="time" required value={time} onChange={e=>form.setData('publish_times',form.data.publish_times.map((v,i)=>i===index?e.target.value:v))}/></Field>)}</div>;
-    return <AdminLayout title="Insights setup" subtitle="Configure how AI generates and publishes approved reports." active="/admin/ai/insights" selectedTrendSection="setup">
+    return <AdminLayout title="Insights setup" active="/admin/ai/insights" selectedTrendSection="setup" insightsMode>
         <Head title="Insights | PMwaypoint"/>
+        <InsightsShell active="setup" title="Configuration" subtitle="Configure the supported research, writing, media, quality, and publishing controls." stage={tab === 'content' ? 2 : tab === 'ai' ? 3 : 8} context={<><div className="pm-insights-card"><h2>Setup overview</h2><p>Existing settings are saved through the server-side Insights configuration workflow.</p><InsightsStatus tone="warn">Partial prototype coverage</InsightsStatus></div><div className="pm-insights-card"><h2>Current state</h2><p>Provider credentials, permissions, and production activation remain controlled by the existing AI workspace.</p><Link className="pm-admin-button" href={applicationUrl('/admin/ai/insights?section=setup&tab=history')}>View run history</Link></div></>}>
         <div className="pm-dc-main pm-dc-setup pm-trend-setup">
         <nav className="pm-dc-tabs" aria-label="Insights setup">{[['content','Data sources & ingestion'],['ai','AI prompt & model'],['history','Run history']].map(([key,label]) => <Link key={key} href={applicationUrl(`/admin/ai/insights?section=setup&tab=${key}`)} preserveScroll preserveState={false} only={['tab']} onClick={event=>{if(key===tab||form.processing||testing||(dirty&&!window.confirm('Discard unsaved settings and switch tabs?')))event.preventDefault();}} aria-current={tab === key ? 'page' : undefined} className={tab === key ? 'is-active' : ''}><AdminTabLabel icon={key}>{label}</AdminTabLabel></Link>)}</nav>
         {tab === 'history' ? <TrendDraftWorkspace key="history" history minimum={Number(settings.minimum_sources)} coverEnabled={settings.cover_enabled} timezone={settings.timezone}/> :
@@ -215,5 +217,6 @@ export default function CareerTrendSettings({ settings, options, connections, co
             {tab==='ai'&&actions}
         </form>}
         </div>
+        </InsightsShell>
     </AdminLayout>;
 }

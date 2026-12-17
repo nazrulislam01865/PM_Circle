@@ -33,6 +33,7 @@ type Props = {
     breadcrumb?: string[];
     topbarAction?: ReactNode;
     dashboardHeader?: { pendingReviews: number };
+    insightsMode?: boolean;
 };
 
 // Admin pages own their layout instance. Keep only navigation UI state across
@@ -44,7 +45,7 @@ const adminSidebarState = {
     groups: { trend: false, daily: false, workspace: false, home: false, master: false, navigation: false, pmp: false, achievements: false, learning: false, settings: false },
 };
 
-export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedTrendSection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction }: Props) {
+export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedTrendSection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction, insightsMode = false }: Props) {
     const { auth } = usePage<{ auth?: { user?: { name?: string } | null } }>().props;
     const { access, can } = useAdminAccess();
     const delegated = access?.unrestricted === false;
@@ -78,7 +79,11 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Insights page control', href: '/admin/public-pages/insights' },
         { title: 'Compare Plans control', href: '/admin/public-pages/compare-plans' },
         { title: 'Refund Policy control', href: '/admin/public-pages/refund-policy' },
-        { title: 'Insights reports', href: '/admin/ai/insights?section=reports' },
+        { title: 'Insights newsroom', href: '/admin/ai/insights/dashboard' },
+        { title: 'Create insight', href: '/admin/ai/insights?section=reports' },
+        { title: 'Insights articles', href: '/admin/insight-reports' },
+        { title: 'Insights review queue', href: '/admin/ai/insights?section=reports&list=review' },
+        { title: 'Insights generation runs', href: '/admin/ai/insights?section=setup&tab=history' },
         { title: 'Published & saved reports', href: '/admin/insight-reports' },
         { title: 'Insights setup', href: '/admin/ai/insights?section=setup' },
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
@@ -100,7 +105,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Roles (Master Data)', href: '/admin/master-data/roles' },
     ];
     const quickLinks = delegated ? access?.navigation ?? [] : fullQuickLinks;
-    const isTrend = active === '/admin/ai/insights' || active.startsWith('/admin/insight-reports');
+    const isTrend = active === '/admin/ai/insights' || active === '/admin/ai/insights/dashboard' || active.startsWith('/admin/insight-reports');
     const [trendOpen, setTrendOpen] = useState(() => isTrend || adminSidebarState.groups.trend);
     const isDaily = active.startsWith('/admin/ai/daily-challenge/workspace');
     const [dailyOpen, setDailyOpen] = useState(() => isDaily || adminSidebarState.groups.daily);
@@ -253,7 +258,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         </>;
     }
 
-    return <div className="pm-admin">
+    return <div className={`pm-admin${insightsMode ? ' pm-admin--insights' : ''}`}>
         <Head title={`${title} · PMwaypoint Admin`} />
         {mobileOpen && <div className="pm-admin-drawer-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)}/>}
         <aside ref={sidebarRef} role={mobileOpen ? 'dialog' : undefined} aria-modal={mobileOpen || undefined} className={`pm-admin-sidebar${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Admin sidebar" onScroll={rememberSidebarPosition} onClickCapture={rememberSidebarPosition}>
@@ -343,7 +348,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     </Link>)}
                 </div>}
                 <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isTrend ? 'is-active' : ''}`} aria-expanded={trendOpen} aria-controls="pm-admin-trend-submenu" onClick={() => setTrendOpen(open => !open)}><PanelTop size={18} aria-hidden="true"/><span>Insights</span>{trendOpen ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
-                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Insights sections">{[['reports','Reports'],['setup','Setup'],['subscribers','Subscribers'],['comment-reports','Reported comments']].map(([key,label]) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/insight-reports') ? 'reports' : 'setup')) === key; return <Link key={key} href={applicationUrl(key === 'comment-reports' ? '/admin/insight-reports/comment-reports' : key === 'subscribers' ? '/admin/insight-reports/subscribers' : key === 'reports' ? '/admin/insight-reports' : `/admin/ai/insights?section=${key}`)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
+                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Insights sections">{[['dashboard','Dashboard','/admin/ai/insights/dashboard'],['create','Create insight','/admin/ai/insights?section=reports'],['articles','Articles','/admin/insight-reports'],['review','Review queue','/admin/ai/insights?section=reports&list=review'],['runs','Generation runs','/admin/ai/insights?section=setup&tab=history'],['setup','Configuration','/admin/ai/insights?section=setup']].map(([key,label,href]) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/insight-reports') ? 'articles' : active.endsWith('/dashboard') ? 'dashboard' : 'setup')) === key; return <Link key={key} href={applicationUrl(href)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Website &amp; navigation</h2>
                 <Link href={applicationUrl("/admin/branding")} aria-current={isBranding ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isBranding ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>

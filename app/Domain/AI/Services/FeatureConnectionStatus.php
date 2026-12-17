@@ -232,11 +232,11 @@ final class FeatureConnectionStatus
                     'lease_until' => now()->addSeconds((int) config('pm-ai.lease_seconds')), 'created_at' => now(), 'updated_at' => now(),
                 ]);
                 app(AiBudgetService::class)->reserve($id, $code, $context, $prices, $maxOutput, $provider);
-                DB::afterCommit(function () use ($id, $code): void {
+                DB::afterCommit(function () use ($id): void {
                     try {
-                        ExecuteAiRequest::dispatch($id, ExecuteAiRequest::timeoutFor($code))->onQueue(ExecuteAiRequest::queueFor($code));
+                        app(AiExecutionService::class)->execute($id);
                     } catch (Throwable) {
-                        app(AiExecutionService::class)->fail($id, 'QUEUE_JOB_FAILED');
+                        app(AiExecutionService::class)->fail($id, 'AI_PROCESSING_FAILED');
                     }
                 });
                 return $this->pending($feature, $model, $uuid);

@@ -74,6 +74,11 @@ final class ResumeTemplateManagementTest extends TestCase
         $this->post('/admin/resume-templates', [...$payload, 'template'=>$file(), 'rights_confirmed'=>true])->assertRedirect()->assertSessionHasNoErrors();
         $key = DB::table('resume_builder_templates')->value('template_key');
         \Illuminate\Support\Facades\Storage::disk('local')->assertExists('resume-native/'.$key.'/template.docx');
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists('resume-native/'.$key.'/source.docx');
+        $source = \Illuminate\Support\Facades\Storage::disk('local')->get('resume-native/'.$key.'/source.docx');
+        $this->assertSame(hash_file('sha256', public_path('downloads/pmwaypoint-resume-template.docx')), DB::table('resume_builder_templates')->value('source_sha256'));
+        $this->assertSame(file_get_contents(public_path('downloads/pmwaypoint-resume-template.docx')), $source);
+        $this->assertNotEmpty(DB::table('resume_builder_templates')->value('analysis_report'));
         $this->get('/admin/resume-templates')->assertInertia(fn ($page) => $page->has('templates', 7)->where('templates.6.style', 'native-word'));
         $this->get('/admin/resume-templates/'.$key.'/assets/thumbnail')->assertOk()->assertHeader('Content-Type','image/png');
         $this->get('/admin/resume-templates/'.$key.'/assets/sample')->assertOk()->assertHeader('Content-Type','application/pdf');

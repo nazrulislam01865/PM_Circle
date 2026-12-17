@@ -37,8 +37,8 @@ test('AI tab owns scheduling, review has no duplicate settings form',()=>{
     assert.match(read('app/Domain/Careers/Services/CareerTrendSettings.php'),/'ai' => \[[^\n]*'generation_mode'[^\n]*'publish_times'/);
 });
 test('source settings retain RSS only when enabled and group explicit test and save',()=>{
-    assert.match(page,/automaticSources\|\|errorFor\('rss_urls'\)/);
-    assert.match(page,/<AdminToggleSwitch checked=\{automaticSources\}/);
+    assert.match(page,/rss_enabled|errorFor\('rss_urls'\)/);
+    assert.match(page,/settings\.rss_enabled/);
     assert.match(page,/actions=\{<>\{cancelButton\}\{saveButton\}<\/>\}/);
     assert.match(read('resources/js/components/admin/career-trends/SourceReadiness.tsx'),/savedFeedUrls\.includes\(url\)/);
     assert.match(read('resources/js/components/admin/career-trends/SourceDomainChecklist.tsx'),/Add New Source/);

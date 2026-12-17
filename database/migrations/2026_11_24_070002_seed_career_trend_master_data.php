@@ -8,7 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        foreach (['topics' => 'career_trend_topic', 'target_levels' => 'career_trend_target_level'] as $field => $category) {
+        // Target levels were retired from CareerTrendSettings and are intentionally
+        // not seeded here. Keep this migration aligned with the current options
+        // contract so fresh test/install databases can be migrated safely.
+        foreach (['topics' => 'career_trend_topic'] as $field => $category) {
             $order = 0;
             foreach (CareerTrendSettings::OPTIONS[$field] as $value => $label) {
                 DB::table('master_data_options')->insertOrIgnore([

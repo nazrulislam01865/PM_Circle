@@ -15,9 +15,25 @@ use Inertia\Response;
 
 final class TrendReportController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
-        return Inertia::render('admin/TrendReports', ['reports' => DB::table('trend_articles')->where('status', '!=', 'deleted')->orderByDesc('id')->paginate(25, ['id', 'slug', 'title', 'category', 'status', 'listed', 'ai_generated'])]);
+        $filters = $request->validate([
+            'search' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'status' => ['sometimes', 'nullable', 'string', 'in:draft,awaiting_review,needs_revision,approved,scheduled,published,withdrawn,rejected,archived'],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $status = $filters['status'] ?? null;
+        $query = DB::table('trend_articles')->where('status', '!=', 'deleted');
+        if ($search !== '') {
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';
+            $query->where(fn ($q) => $q->whereRaw("lower(title) LIKE ? ESCAPE '!'", [$pattern])->orWhereRaw("lower(category) LIKE ? ESCAPE '!'", [$pattern]));
+        }
+        if ($status) $query->where('status', $status);
+
+        return Inertia::render('admin/TrendReports', [
+            'reports' => $query->orderByDesc('id')->paginate(25, ['id', 'slug', 'title', 'category', 'status', 'listed', 'ai_generated'])->withQueryString(),
+            'filters' => ['search' => $search, 'status' => $status],
+        ]);
     }
 
     public function destroy(Request $request, int $report, \App\Domain\AI\Services\AiAdminAccess $access): RedirectResponse

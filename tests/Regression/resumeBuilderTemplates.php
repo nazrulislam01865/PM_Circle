@@ -12,8 +12,16 @@ foreach (ResumeBuilderTemplates::catalog() as $template) {
     foreach ((array) $template['hiddenFields'] as $section => $fields) expect(!array_diff($fields, ResumeDocument::SECTIONS[$section]), 'Unknown field');
     $visible = ResumeBuilderTemplates::project($document, $template);
     $sections = array_replace(array_fill_keys($template['sections'], ''), array_intersect_key(ResumeExport::SECTIONS, array_flip($template['sections'])));
-    $parts = ResumeWordDocument::parts(['name'=>'Example'], $visible, 'DEC 2026', $sections, $template['style']);
+    $parts = ResumeWordDocument::parts(['name'=>'Example', 'role'=>'Platform Developer'], $visible, 'DEC 2026', $sections, $template['style'], $template['design'] ?? []);
     $xml = $parts['word/document.xml'];
+    expect(str_contains($xml, 'w:pStyle w:val="Headline"') && str_contains($xml, '>Engineer<'), 'Headline renders on its own line');
+    expect(str_contains($xml, 'w:pStyle w:val="Role"') && str_contains($xml, '>Platform Developer<'), 'Current role renders on its own line');
+    if (isset($template['design']['sidebar'])) {
+        expect(str_contains($xml, 'w:fill="'.substr($template['design']['sidebar'], 1).'"'), 'Sidebar uses the template color');
+    }
+    if (($template['design']['font'] ?? null) === 'serif') {
+        expect(str_contains($parts['word/styles.xml'], 'w:ascii="Georgia"'), 'Word styles use the selected serif font');
+    }
     expect(str_contains($xml,'Private research')===in_array('research',$template['sections'],true), 'Research visibility');
     expect(str_contains($xml,'Private soft skills')===(!in_array('soft', ((array)$template['hiddenFields'])['experience'] ?? [],true)), 'Soft skills visibility');
     expect(str_contains($xml,'Full-time'), 'Employment type is rendered');

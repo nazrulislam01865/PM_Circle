@@ -34,6 +34,19 @@ final class ResumeExport
     }
 
 
+    public static function titleLines(array $fields, array $document): array
+    {
+        $location = trim((string) ($fields['location'] ?? ''));
+        $headline = trim((string) ($document['headline'] ?? ''));
+        $role = trim((string) ($fields['role'] ?? ''));
+
+        return [
+            'Headline' => $headline !== $location ? $headline : '',
+            'Role' => $role !== $headline && $role !== $location ? $role : '',
+            'Location' => $location,
+        ];
+    }
+
     public static function contactValues(array $fields, array $document): array
     {
         return array_values(array_filter([
@@ -98,7 +111,7 @@ final class ResumeExport
         try {
             abort_unless($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 503, 'Word export is temporarily unavailable.');
             $opened = true;
-            foreach (ResumeWordDocument::parts($fields, $document, strtoupper(now()->format('M, Y')), $sections, $template['style']) as $name => $content) {
+            foreach (ResumeWordDocument::parts($fields, $document, strtoupper(now()->format('M, Y')), $sections, $template['style'], $template['design'] ?? []) as $name => $content) {
                 abort_unless($zip->addFromString($name, $content), 503, 'Word export is temporarily unavailable.');
             }
             $closed = $zip->close();

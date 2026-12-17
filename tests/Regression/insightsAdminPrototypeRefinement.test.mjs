@@ -13,7 +13,7 @@ test('admin groups settings in existing tabs and reuses routing and image contro
 test('source checklist edits existing policy and readiness is only explicit',()=>{
     const list=read('resources/js/components/admin/career-trends/SourceDomainChecklist.tsx');
     const readiness=read('resources/js/components/admin/career-trends/SourceReadiness.tsx');
-    assert.match(settings, /preferred_domains:allowed,excluded_domains:excluded/);
+    assert.match(settings, /preferred_domains:string/);
     assert.match(list, /nextAllowed\.push\(domain\); else nextExcluded\.push\(domain\)/);
     assert.match(readiness, /onClick=\{\(\)=>void check\(\)\}/);
     assert.match(readiness, /\/admin\/ai\/insights\/drafts\//);

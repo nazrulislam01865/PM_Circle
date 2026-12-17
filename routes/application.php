@@ -581,6 +581,8 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
             return redirect(\App\Support\ApplicationPath::url('/admin/ai/insights'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
         })->where('path','[a-zA-Z0-9./-]+')->name('career-trends.legacy');
         Route::get('/insights', [$trends, 'index'])->name('career-trends.index');
+        Route::get('/insights/dashboard', [$trends, 'dashboard'])->name('career-trends.dashboard');
+        Route::get('/insights/create', [$trends, 'create'])->name('career-trends.create');
         $trendWorkspace = \App\Http\Controllers\Admin\AI\CareerTrendWorkspaceController::class;
         Route::get('/insights/drafts', [$trendWorkspace, 'index'])->name('career-trends.drafts');
         Route::post('/insights/drafts/source-test', [$trendWorkspace, 'testFeed'])->middleware('throttle:6,1')->name('career-trends.source-test');

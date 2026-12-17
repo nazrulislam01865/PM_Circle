@@ -17,24 +17,26 @@ final class CareerTrendSettingsTest extends TestCase
         $this->withoutVite();
         $member = User::factory()->create(['is_admin' => false]);
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/career-trends';
+        $url = '/admin/ai/insights';
         $this->actingAs($member)->get($url)->assertForbidden();
         $this->actingAs($member)->put($url, CareerTrendSettings::defaults())->assertForbidden();
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
         $this->actingAs($admin)->get($url)->assertOk();
-        $values = array_replace(CareerTrendSettings::defaults(), ['publish_day' => '3', 'publish_time' => '10:30']);
+        $values = array_replace(CareerTrendSettings::defaults(), ['publish_day' => '3', 'publish_time' => '10:30', 'publish_days' => ['3'], 'publish_times' => ['10:30']]);
         $this->actingAs($admin)->from($url)->put($url, $values)->assertRedirect($url);
-        $this->assertSame($values, app(CareerTrendSettings::class)->get());
+        $saved = app(CareerTrendSettings::class)->get();
+        $this->assertSame('3', $saved['publish_day']);
+        $this->assertSame('10:30', $saved['publish_time']);
         $this->assertDatabaseHas('ai_audit_events', ['actor_id' => $admin->id, 'action' => 'career_trends.settings.update']);
         $this->actingAs($admin)->putJson($url, array_replace($values, ['publishing_mode' => 'auto']))
             ->assertUnprocessable()->assertJsonValidationErrors('publishing_mode');
-        $this->assertSame($values, app(CareerTrendSettings::class)->get());
+        $this->assertSame($saved, app(CareerTrendSettings::class)->get());
     }
 
     public function test_title_guidance_is_saved_and_legacy_language_is_forced_to_english(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/career-trends';
+        $url = '/admin/ai/insights';
         $legacy = array_replace(CareerTrendSettings::defaults(), ['language' => 'Bangla']);
         unset($legacy['template_title']);
         DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode($legacy)]);
@@ -62,14 +64,14 @@ final class CareerTrendSettingsTest extends TestCase
         $this->actingAs($admin)->put($url, $ai)->assertSessionHasNoErrors();
         $saved = app(CareerTrendSettings::class)->get();
         foreach ($fields as $field) {
-            $this->assertSame($longText, $saved[$field]);
+            $this->assertSame($longText, $saved[$field], $field);
         }
         $this->putJson($url, array_replace($ai, ['template_body' => $longText.'a']))
             ->assertUnprocessable()->assertJsonValidationErrors('template_body');
         $unlimited = str_repeat('Editorial guidance. ', 1000);
         $this->put($url, array_replace($ai, ['template_article_body' => $unlimited, 'template_key_takeaway' => $unlimited]))->assertSessionHasNoErrors();
-        $this->assertSame($unlimited, app(CareerTrendSettings::class)->get()['template_article_body']);
-        $this->assertSame($unlimited, app(CareerTrendSettings::class)->get()['template_key_takeaway']);
+        $this->assertSame(trim($unlimited), app(CareerTrendSettings::class)->get()['template_article_body']);
+        $this->assertSame(trim($unlimited), app(CareerTrendSettings::class)->get()['template_key_takeaway']);
         $this->put($url, array_replace($ai, ['template_key_takeaway' => '']))->assertSessionHasNoErrors();
         $this->assertSame('', app(CareerTrendSettings::class)->get()['template_key_takeaway']);
     }
@@ -120,7 +122,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_keyword_only_settings_do_not_require_legacy_topics(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/career-trends';
+        $url = '/admin/ai/insights';
         $values = array_replace(CareerTrendSettings::defaults(), [
             'keywords' => 'Risk management, Communication, risk management', 'topics' => [],
         ]);

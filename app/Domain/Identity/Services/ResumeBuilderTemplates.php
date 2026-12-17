@@ -12,11 +12,11 @@ final class ResumeBuilderTemplates
         $all = array_keys(ResumeDocument::SECTIONS);
         return [
             ['id' => self::DEFAULT, 'name' => 'Oxford Classic', 'category' => 'Professional', 'description' => 'Traditional, complete professional CV', 'style' => 'classic', 'sections' => $all, 'hiddenFields' => (object) []],
-            ['id' => 'modern-professional', 'name' => 'Modern Professional', 'category' => 'Professional', 'description' => 'Experience-first project management CV', 'style' => 'modern', 'sections' => ['experience', 'projects', 'skills', 'education', 'certifications', 'achievements', 'leadership', 'languages', 'additional'], 'hiddenFields' => (object) ['projects' => ['team']]],
-            ['id' => 'agile-technical', 'name' => 'Agile Technical', 'category' => 'Tech & Agile', 'description' => 'Technical skills and delivery experience', 'style' => 'modern', 'sections' => ['experience', 'skills', 'projects', 'certifications', 'education', 'achievements', 'research', 'languages', 'additional'], 'hiddenFields' => (object) ['experience' => ['soft'], 'projects' => ['soft', 'team']]],
-            ['id' => 'executive-minimal', 'name' => 'Executive Minimal', 'category' => 'Executive', 'description' => 'Leadership and business outcomes', 'style' => 'minimal', 'sections' => ['experience', 'leadership', 'achievements', 'education', 'certifications', 'skills', 'projects', 'additional'], 'hiddenFields' => (object) ['experience' => ['technical', 'soft'], 'projects' => ['technical', 'soft', 'team'], 'education' => ['courses']]],
-            ['id' => 'essential-minimal', 'name' => 'Essential Minimal', 'category' => 'Minimal', 'description' => 'Focused single-column résumé', 'style' => 'minimal', 'sections' => ['experience', 'education', 'skills', 'certifications', 'projects'], 'hiddenFields' => (object) ['experience' => ['technical', 'soft'], 'education' => ['courses'], 'projects' => ['technical', 'soft', 'team']]],
-            ['id' => 'academic-research', 'name' => 'Academic Research', 'category' => 'Academic', 'description' => 'Research, publications and education', 'style' => 'classic', 'sections' => ['education', 'research', 'publications', 'competitions', 'projects', 'experience', 'skills', 'achievements', 'certifications', 'leadership', 'languages', 'references', 'additional', 'interests'], 'hiddenFields' => (object) []],
+            ['id' => 'modern-professional', 'name' => 'Modern Professional', 'category' => 'Professional', 'description' => 'Experience-first project management CV', 'style' => 'modern', 'design' => ['font' => 'sans', 'accent' => '#174675'], 'sections' => ['experience', 'projects', 'skills', 'education', 'certifications', 'achievements', 'leadership', 'languages', 'additional'], 'hiddenFields' => (object) ['projects' => ['team']]],
+            ['id' => 'agile-technical', 'name' => 'Agile Technical', 'category' => 'Tech & Agile', 'description' => 'Technical résumé with a teal sidebar', 'style' => 'amber-sidebar', 'design' => ['font' => 'sans', 'accent' => '#145C57', 'sidebar' => '#CDEAE5'], 'sections' => ['experience', 'skills', 'projects', 'certifications', 'education', 'achievements', 'research', 'languages', 'additional'], 'hiddenFields' => (object) ['experience' => ['soft'], 'projects' => ['soft', 'team']]],
+            ['id' => 'executive-minimal', 'name' => 'Executive Minimal', 'category' => 'Executive', 'description' => 'Serif layout for leadership and business outcomes', 'style' => 'minimal', 'design' => ['font' => 'serif', 'accent' => '#563348'], 'sections' => ['experience', 'leadership', 'achievements', 'education', 'certifications', 'skills', 'projects', 'additional'], 'hiddenFields' => (object) ['experience' => ['technical', 'soft'], 'projects' => ['technical', 'soft', 'team'], 'education' => ['courses']]],
+            ['id' => 'essential-minimal', 'name' => 'Essential Minimal', 'category' => 'Minimal', 'description' => 'Focused monochrome single-column résumé', 'style' => 'minimal', 'design' => ['font' => 'sans'], 'sections' => ['experience', 'education', 'skills', 'certifications', 'projects'], 'hiddenFields' => (object) ['experience' => ['technical', 'soft'], 'education' => ['courses'], 'projects' => ['technical', 'soft', 'team']]],
+            ['id' => 'academic-research', 'name' => 'Academic Research', 'category' => 'Academic', 'description' => 'Traditional serif layout for research and education', 'style' => 'classic', 'design' => ['font' => 'serif', 'accent' => '#314E3E'], 'sections' => ['education', 'research', 'publications', 'competitions', 'projects', 'experience', 'skills', 'achievements', 'certifications', 'leadership', 'languages', 'references', 'additional', 'interests'], 'hiddenFields' => (object) []],
         ];
     }
 
@@ -34,9 +34,13 @@ final class ResumeBuilderTemplates
         $uploaded = $request?->attributes->get($key);
         if ($uploaded === null) {
             $uploaded = \Illuminate\Support\Facades\DB::table('resume_builder_templates')
-                ->orderBy('id')->get(['template_key', 'definition', 'archived_at'])->map(static function ($row): array {
+                ->orderBy('id')->get(['template_key', 'definition', 'archived_at', 'source_path', 'source_sha256', 'analysis_report', 'manifest_path'])->map(static function ($row): array {
                     $definition = json_decode($row->definition, true, 16, JSON_THROW_ON_ERROR);
                     $definition['hiddenFields'] = (object) $definition['hiddenFields'];
+                    if ($row->source_path) $definition['source_path'] = $row->source_path;
+                    if ($row->source_sha256) $definition['source_sha256'] = $row->source_sha256;
+                    if ($row->analysis_report) $definition['analysis_report'] = json_decode($row->analysis_report, true, 16, JSON_THROW_ON_ERROR);
+                    if ($row->manifest_path) $definition['manifest_path'] = $row->manifest_path;
                     return ['definition' => $definition, 'key' => $row->template_key, 'archived' => $row->archived_at !== null];
                 })->all();
             $request?->attributes->set($key, $uploaded);

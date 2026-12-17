@@ -16,7 +16,7 @@ export function resumeReviewMessage(code?: string, serverMessage?: string): stri
 }
 
 const sections = [['strengths','Strengths'], ['improvements','Areas to improve'], ['role_alignment','Role alignment'], ['disclaimer','Important note']] as const;
-export function resumeReviewSections(result?: Record<string, string | string[]>) {
+export function resumeReviewSections(result?: Record<string, string | string[] | number>) {
     return sections.flatMap<{key:string; title:string; value:string | string[]}>(([key,title]) => {
         const value = result?.[key];
         if (typeof value === 'string' && value.trim()) return [{key,title,value}];

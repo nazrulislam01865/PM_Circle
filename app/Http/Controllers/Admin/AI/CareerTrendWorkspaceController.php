@@ -112,9 +112,10 @@ final class CareerTrendWorkspaceController extends Controller
         $access->authorize($request->user(), 'ai.manage_editorial');
         $data = $request->validate([
             'slot_key' => ['required', 'string', 'max:100', 'regex:/^trend:[a-z0-9-]+$/'],
+            'brief' => ['nullable', 'string', 'max:4000'],
         ]);
         try {
-            return response()->json(app(CareerTrendResearchQueue::class)->admit($data['slot_key'], null), 202);
+            return response()->json(app(CareerTrendResearchQueue::class)->admit($data['slot_key'], $data['brief'] ?? null), 202);
         } catch (AiFailure $e) {
             return response()->json(['code' => $e->safeCode], $e->httpStatus);
         }

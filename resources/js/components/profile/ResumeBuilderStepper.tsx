@@ -11,7 +11,7 @@ export function ResumeBuilderStepper({ active, completed, started, disabled, onC
                 const done = completed.includes(group.id);
                 const state = done ? 'Complete' : active === group.id ? 'In progress' : started.includes(group.id) ? 'Incomplete' : 'Not started';
                 return <button key={group.id} type="button" className={`pm-resume-builder-step${active === group.id ? ' is-active' : ''}${done ? ' is-complete' : ''}`} disabled={disabled} aria-label={`Step ${index + 1}: ${group.label} — ${state}`} aria-current={active === group.id ? 'step' : undefined} onClick={() => onChange(group.id)}>
-                    <span className="pm-resume-step-label"><span className="pm-resume-step-number" aria-hidden="true">{done ? <CheckCircle2 aria-hidden="true"/> : `${index + 1}.`}</span>{' '}<span>{group.label}</span></span><span className="pm-resume-step-state"><small>{state}</small></span>
+                    <span className="pm-resume-step-label"><span className="pm-resume-step-number" aria-hidden="true">{done ? <CheckCircle2 aria-hidden="true"/> : `${index + 1}.`}</span><span>{group.label}</span></span><span className="pm-resume-step-state"><small>{state}</small></span>
                 </button>;
             })}
         </div>

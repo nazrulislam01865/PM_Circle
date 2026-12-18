@@ -31,8 +31,9 @@ final class CareerTrendGeneration
         // Rate and quota errors are not content defects. Require an explicit retry after recovery.
         if (in_array($code, ['PROVIDER_RATE_LIMITED', 'PROVIDER_QUOTA_EXHAUSTED', 'PROVIDER_UNAVAILABLE'], true)) return false;
         if (empty($settings['research_retry']) || ! in_array($code, self::RETRYABLE, true)) return false;
-        $limit = min(3, max(1, (int) ($settings['research_attempts'] ?? 1)));
-        return $attempt < $limit || ($attempt === 3 && $limit === 3 && $fallback);
+        $repairCap = isset($settings['repair_passes']) ? max(0, min(5, (int) $settings['repair_passes'])) : null;
+        $limit = $repairCap !== null ? max(1, $repairCap + 1) : min(3, max(1, (int) ($settings['research_attempts'] ?? 1)));
+        return $attempt < $limit || ($attempt === $limit && $limit >= 3 && $fallback);
     }
 
     public static function fallbackConfigured(): bool

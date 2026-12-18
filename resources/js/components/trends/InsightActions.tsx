@@ -24,14 +24,23 @@ export async function insightRequest<T>(path: string, method = 'GET', body?: obj
 export function InsightBadge({label='AI Generated'}: {label?:string}) { return <AiBadge label={label} variant="editorial"/>; }
 export function InsightLabels({article}: {article:TrendArticle}) { return <div className="pm-insight-labels"><span className="pm-insight-category">{article.articleCategoryLabel || article.category}</span>{article.classification === 'AI Analysis' && <InsightBadge/>}{article.sample && <span>Sample report</span>}</div>; }
 export function InsightSources({article}: {article:TrendArticle}) { const titles = [...new Set(article.sources?.map(s=>{try{return new URL(s.url).hostname.replace(/^www\./,'') || s.title;}catch{return s.title;}}) ?? [])]; return <>{titles.length ? titles.join(', ') : 'Not specified'}</>; }
+export function formatLocalDate(iso: string, withTime = false): string {
+    try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        return withTime
+            ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+            : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch { return iso; }
+}
 export function InsightPublication({article, detail=false}: {article:TrendArticle; detail?:boolean}) {
     if (detail) return <div className="pm-insight-publication pm-insight-publication-detail">
         <span>By {article.classification === 'AI Analysis' ? 'PMwaypoint AI Newsroom' : 'PMwaypoint'}</span>
         <span className="pm-insight-source"><span>Source: <InsightSources article={article}/></span></span>
-        <span><Clock3 size={14} aria-hidden="true"/><span>Published {article.publishedAt ?? article.date}</span></span>
+        <span><Clock3 size={14} aria-hidden="true"/><span>Published {formatLocalDate(article.publishedAt ?? article.date, true)}</span></span>
         <span><Clock3 size={14} aria-hidden="true"/>{article.readMinutes} min read</span>
     </div>;
-    return <div className="pm-insight-publication"><span><Clock3 size={14} aria-hidden="true"/>Published: {article.date}</span><span>Source: <InsightSources article={article}/></span></div>;
+    return <div className="pm-insight-publication"><span><Clock3 size={14} aria-hidden="true"/>Published: {formatLocalDate(article.date)}</span><span>Source: <InsightSources article={article}/></span></div>;
 }
 export function useInsightBookmark(article:TrendArticle, onChanged?: (saved: boolean) => void) {
     const user=useInsightUser(); const [saved,setSaved]=useState(Boolean(article.saved)); const [busy,setBusy]=useState(false); const [error,setError]=useState('');

@@ -31,7 +31,7 @@ final class TrendReportController extends Controller
         if ($status) $query->where('status', $status);
 
         return Inertia::render('admin/TrendReports', [
-            'reports' => $query->orderByDesc('id')->paginate(25, ['id', 'slug', 'title', 'category', 'status', 'listed', 'ai_generated'])->withQueryString(),
+            'reports' => $query->orderByDesc('id')->paginate(25, ['id', 'slug', 'title', 'category', 'status', 'listed', 'ai_generated', 'created_at'])->withQueryString(),
             'filters' => ['search' => $search, 'status' => $status],
         ]);
     }

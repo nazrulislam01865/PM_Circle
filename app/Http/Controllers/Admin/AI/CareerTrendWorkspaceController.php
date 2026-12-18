@@ -24,7 +24,7 @@ final class CareerTrendWorkspaceController extends Controller
     public function index(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        $data = $request->validate(['view' => 'sometimes|in:drafts,failed,history', 'page' => 'sometimes|integer|min:1']);
+        $data = $request->validate(['view' => 'sometimes|in:drafts,review,failed,history', 'page' => 'sometimes|integer|min:1']);
         $view = $data['view'] ?? 'drafts';
         if ($view === 'history') {
             $rows = DB::table('ai_requests')->where('feature_code', 'trend_draft')->whereIn('subject_type', ['editorial_draft','trend_web_research','trend_image'])
@@ -38,8 +38,24 @@ final class CareerTrendWorkspaceController extends Controller
         $rows = DB::table('ai_editorial_drafts as d')->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
             ->where('d.feature', 'trend_draft')
             ->when($view === 'failed', fn ($q) => $q->whereIn('d.status', ['failed', 'cancelled']), fn ($q) => $q->whereNotIn('d.status', ['failed', 'cancelled', 'published', 'deleted']))
+            ->when($view === 'review', fn ($q) => $q->whereIn('d.status', ['pending_review', 'approved', 'scheduled'])
+                ->where(function ($review) {
+                    $review->whereIn('d.status', ['approved', 'scheduled'])
+                        ->orWhere(function ($pending) {
+                            $pending->where('d.status', 'pending_review')
+                                ->where(function ($healthy) {
+                                    $healthy->whereNotNull('d.request_id')->where('r.status', '!=', 'failed')
+                                        ->orWhere(function ($withoutRequest) {
+                                            $withoutRequest->whereNull('d.request_id')->whereNull('d.trend_research_error');
+                                        });
+                                });
+                        });
+                }))
             ->orderByDesc('d.id')->select(['d.id', 'd.slot_key', 'd.status', 'd.publication_at', 'd.created_at', 'd.published_at', 'd.cover_status', 'd.cover_error_code', 'd.payload_encrypted', 'd.generation_attempts', 'd.trend_research_error', 'd.trend_research_attempts', 'd.trend_search_calls', 'd.trend_research_due_at', 'd.trend_research_diagnostics', 'd.trend_quality', 'r.status as request_status', 'r.error_code', 'r.generation_diagnostics', 'r.completed_at', 'r.updated_at as request_updated_at'])->selectRaw('d.trend_research_context IS NOT NULL AS has_research_context')->selectRaw("CASE WHEN r.error_code IN ('TREND_NO_PUBLISH','TREND_NEEDS_REVIEW') THEN r.result_encrypted ELSE NULL END AS decision_encrypted")->simplePaginate(15);
-        $rows->through(function ($row) {
+        $trendSettings = app(CareerTrendSettings::class)->get();
+        $retryDelay = ! empty($trendSettings['retry_delay']) ? (int) $trendSettings['retry_delay'] : null;
+        $maxRetries = max(1, min(10, (int) ($trendSettings['retry_attempts'] ?? 6)));
+        $rows->through(function ($row) use ($retryDelay, $maxRetries) {
             $content = [];
             if ($row->payload_encrypted) {
                 try { $content = json_decode(Crypt::decryptString($row->payload_encrypted), true) ?: []; }
@@ -56,16 +72,16 @@ final class CareerTrendWorkspaceController extends Controller
             $row->has_payload = (bool) $content;
             $row->optional_cover = isset($content['article_meta']);
             $row->cover_required = (bool) ($content['article_meta']['coverEnabled'] ?? true);
-            $row->can_retry = in_array($row->status, ['failed','pending_review'], true) && ($row->request_status === 'failed' || ($row->request_status === 'completed' && in_array($row->error_code,['TREND_QUALITY_BELOW_MINIMUM','TREND_REPEATED_CONTENT'],true))) && (int) $row->generation_attempts < 6
+            $row->can_retry = in_array($row->status, ['failed','pending_review'], true) && ($row->request_status === 'failed' || ($row->request_status === 'completed' && in_array($row->error_code,['TREND_QUALITY_BELOW_MINIMUM','TREND_REPEATED_CONTENT'],true))) && (int) $row->generation_attempts < $maxRetries
                 && (AiEditorialService::manualRetryable($row->error_code) || in_array($row->error_code, \App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, true));
-            $row->retry_at = $row->can_retry && ! in_array($row->error_code, [...\App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, 'INCOMPLETE_AI_RESPONSE'], true) ? AiEditorialService::retryAt((object) ['completed_at' => $row->completed_at, 'updated_at' => $row->request_updated_at], max(1, (int) $row->generation_attempts))->toIso8601String() : null;
+            $row->retry_at = $row->can_retry && ! in_array($row->error_code, [...\App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, 'INCOMPLETE_AI_RESPONSE'], true) ? AiEditorialService::retryAt((object) ['completed_at' => $row->completed_at, 'updated_at' => $row->request_updated_at], max(1, (int) $row->generation_attempts), $retryDelay)->toIso8601String() : null;
             if ($row->trend_research_error) $row->error_code = $row->trend_research_error;
             if ($row->status === 'queued' && in_array($row->request_status, ['failed','completed'], true)) $row->completed_at = null;
-            if (in_array($row->status, ['failed','pending_review'], true) && $row->has_research_context && $row->trend_research_error && $row->trend_research_error !== 'TREND_RESEARCH_OUTCOME_UNKNOWN' && ! $row->request_status && $row->trend_research_attempts < 6 && $row->generation_attempts < 6) $row->can_retry = true;
+            if (in_array($row->status, ['failed','pending_review'], true) && $row->has_research_context && $row->trend_research_error && $row->trend_research_error !== 'TREND_RESEARCH_OUTCOME_UNKNOWN' && ! $row->request_status && $row->trend_research_attempts < $maxRetries && $row->generation_attempts < $maxRetries) $row->can_retry = true;
             if (in_array($row->status, ['failed','cancelled','pending_review'], true) && $row->has_research_context
-                && $row->generation_attempts < 6 && $row->trend_research_attempts < 6
+                && $row->generation_attempts < $maxRetries && $row->trend_research_attempts < $maxRetries
                 && $row->request_status === 'completed' && in_array($row->error_code, CareerTrendGeneration::EVIDENCE_DECISIONS, true)) $row->can_retry = true;
-            if ($row->status === 'cancelled' && $row->has_research_context && ! $row->request_status && $row->trend_research_attempts < 6 && $row->generation_attempts < 6
+            if ($row->status === 'cancelled' && $row->has_research_context && ! $row->request_status && $row->trend_research_attempts < $maxRetries && $row->generation_attempts < $maxRetries
                 && in_array($row->trend_research_error, ['TREND_NO_PUBLISH', 'INSUFFICIENT_SOURCES'], true)) $row->can_retry = true;
             $row->can_delete = CareerTrendGeneration::canDeleteDraft($row->status, $row->request_status, $row->cover_status);
             $row->trend_research_diagnostics = json_decode($row->trend_research_diagnostics ?? 'null', true);
@@ -75,6 +91,47 @@ final class CareerTrendWorkspaceController extends Controller
             return $row;
         });
         return response()->json($rows);
+    }
+
+    public function show(Request $request, AiAdminAccess $access, int $draft): JsonResponse
+    {
+        $access->authorize($request->user(), 'ai.manage_editorial');
+
+        $row = DB::table('ai_editorial_drafts as d')
+            ->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
+            ->where('d.id', $draft)->where('d.feature', 'trend_draft')
+            ->select(['d.id', 'd.slot_key', 'd.status', 'd.publication_at', 'd.created_at', 'd.cover_status', 'd.cover_image_path', 'd.payload_encrypted', 'd.trend_quality', 'd.source_refs_json', 'r.status as request_status', 'r.error_code'])
+            ->first();
+
+        abort_unless($row, 404);
+
+        $content = [];
+        if ($row->payload_encrypted) {
+            try { $content = json_decode(Crypt::decryptString($row->payload_encrypted), true) ?: []; }
+            catch (DecryptException) {}
+        }
+
+        $sources = json_decode($row->source_refs_json ?? '[]', true) ?: [];
+        $quality = json_decode($row->trend_quality ?? 'null', true);
+
+        return response()->json([
+            'id' => $row->id,
+            'status' => $row->status,
+            'title' => $content['title'] ?? null,
+            'summary' => $content['summary'] ?? $content['article_meta']['articleLead'] ?? null,
+            'body_markdown' => $content['body'] ?? $content['body_markdown'] ?? null,
+            'category' => $content['category'] ?? $content['article_meta']['articleCategoryLabel'] ?? null,
+            'cover_status' => $row->cover_status,
+            'cover_image_path' => $row->cover_image_path,
+            'publication_at' => $row->publication_at,
+            'created_at' => $row->created_at,
+            'trend_quality' => $quality,
+            'sources' => array_map(fn ($s) => [
+                'title' => $s['title'] ?? $s['publisher'] ?? null,
+                'url' => $s['url'] ?? null,
+            ], $sources),
+            'article_meta' => $content['article_meta'] ?? null,
+        ]);
     }
 
     public function sourceReadiness(Request $request, AiAdminAccess $access, CareerTrendSettings $policy, CareerTrendSourceSelector $selector): JsonResponse
@@ -140,9 +197,10 @@ final class CareerTrendWorkspaceController extends Controller
                 $last = (clone $requests)->orderByDesc('id')->first();
                 $attempts = max((int) $row->generation_attempts, (clone $requests)->count());
                 if ($row->status !== 'failed' || ! $last || (int) $last->id !== (int) $row->request_id || $last->status !== 'failed'
-                    || ! (AiEditorialService::manualRetryable($last->error_code) || in_array($last->error_code, \App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, true)) || $attempts >= 6
+                    || ! (AiEditorialService::manualRetryable($last->error_code) || in_array($last->error_code, \App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, true)) || $attempts >= max(1, min(10, (int) ($policy->get()['retry_attempts'] ?? 6)))
                     || (clone $requests)->whereNotIn('status', ['failed', 'cancelled'])->exists()) throw new AiFailure('DRAFT_NOT_RETRYABLE', 409);
-                if (! in_array($last->error_code, [...\App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, 'INCOMPLETE_AI_RESPONSE'], true) && AiEditorialService::retryAt($last, $attempts)->isFuture()) throw new AiFailure('RETRY_WAITING', 409);
+                $configuredRetryDelay = ! empty($policy->get()['retry_delay']) ? (int) $policy->get()['retry_delay'] : null;
+                if (! in_array($last->error_code, [...\App\Domain\Careers\Services\CareerTrendGeneration::RETRYABLE, 'INCOMPLETE_AI_RESPONSE'], true) && AiEditorialService::retryAt($last, $attempts, $configuredRetryDelay)->isFuture()) throw new AiFailure('RETRY_WAITING', 409);
                 $previous = json_decode(Crypt::decryptString($last->payload_encrypted), true, 512, JSON_THROW_ON_ERROR)['context']['context'] ?? [];
                 $sources = json_decode($row->source_refs_json, true) ?: [];
                 // Re-admit through the same source, budget and provider checks, retaining the slot.

@@ -63,7 +63,7 @@ function Creation({ researchConfigured, configuredTopics, configuredArticleType 
 
 export default function CareerTrendReports(props: Props) {
     const reviewing = props.reviewing;
-    return <AdminLayout title="Insights" active="/admin/ai/insights" selectedTrendSection="reports" insightsMode>
+    return <AdminLayout title="Insights" active="/admin/ai/insights" selectedTrendSection={reviewing ? 'review' : 'create'} insightsMode>
         <InsightsShell active={reviewing ? 'review' : 'create'} title={reviewing ? 'Review queue' : 'Create insight'} subtitle={reviewing ? 'Review generated drafts and approved publication work.' : 'Choose the assignment method. All generated content stays private until reviewed.'}>
             {reviewing ? props.reviewId ? <TrendDraftWorkspace key={`${props.list ?? 'drafts'}:${props.reviewId}`} {...props} initialView={props.list}/> : <InsightsReviewQueue/> : <Creation researchConfigured={props.researchConfigured} configuredTopics={props.configuredTopics} configuredArticleType={props.configuredArticleType}/>}
         </InsightsShell>

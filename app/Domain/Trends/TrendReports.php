@@ -55,10 +55,10 @@ final class TrendReports
         })->all();
         $result = [
             'reactionCount' => (int) ($row->reaction_count ?? 0), 'commentCount' => (int) ($row->comment_count ?? 0), 'viewerReaction' => $row->viewer_reaction ?? null, 'saved' => (bool) ($row->saved ?? false),
-            'publishedAt' => Carbon::parse($row->published_at)->timezone('Asia/Dhaka')->format('j M Y, g:i A'),
+            'publishedAt' => Carbon::parse($row->published_at)->toIso8601String(),
             'slug' => $row->slug, 'title' => $row->title, 'summary' => $row->summary, 'category' => $row->category,
             'classification' => $row->ai_generated ? 'AI Analysis' : (($verified || ! empty($meta['sources'])) ? 'Industry Source' : 'Editorial report'),
-            'date' => Carbon::parse($row->published_at)->timezone('Asia/Dhaka')->format('j M Y'), 'readMinutes' => $meta['readMinutes'] ?? 1,
+            'date' => Carbon::parse($row->published_at)->toIso8601String(), 'readMinutes' => $meta['readMinutes'] ?? 1,
             'thumbnail' => $row->ai_generated && empty($meta['sample']) ? TrendCover::url($row->slug, $meta['thumbnail'] ?? $meta['hero'] ?? null) : ($meta['thumbnail'] ?? TrendCover::LEGACY_PLACEHOLDER), 'attribution' => $meta['attribution'] ?? '',
             'sources' => $verified ?: ($meta['sources'] ?? []),
             ...array_intersect_key($meta, array_flip(['articleType', 'geography', 'tags', 'eventDate', 'imageAlt'])), 'sample' => (bool) ($meta['sample'] ?? false),

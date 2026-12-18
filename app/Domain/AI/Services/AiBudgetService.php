@@ -32,6 +32,12 @@ final class AiBudgetService
         }
         $usd = max(0.000001, ceil((($inputEstimate * (float) $prices['input']
             + $maxOutput * (float) $prices['output']) / 1000000) * 1.2 * 1000000000) / 1000000000);
+        if ($feature === 'trend_draft') {
+            $insightsSettings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+            if (! empty($insightsSettings['budget_per_run']) && is_numeric($insightsSettings['budget_per_run']) && $usd > (float) $insightsSettings['budget_per_run']) {
+                throw new AiFailure('INSIGHTS_RUN_BUDGET_EXCEEDED', 503);
+            }
+        }
         $this->reserveAmount($requestId, $feature, $usd);
     }
 
@@ -50,6 +56,15 @@ final class AiBudgetService
         if (in_array($feature, ['scenario_generate', 'trend_draft'], true)) {
             $limits[] = ['editorial', $day, $runtime->budget('editorial_budget_usd')];
         }
+        if ($feature === 'trend_draft') {
+            $insightsSettings = app(\App\Domain\Careers\Services\CareerTrendSettings::class)->get();
+            if (! empty($insightsSettings['budget_per_day']) && is_numeric($insightsSettings['budget_per_day']) && (float) $insightsSettings['budget_per_day'] > 0) {
+                $limits[] = ['insights-day', $day, (float) $insightsSettings['budget_per_day']];
+            }
+            if (! empty($insightsSettings['budget_per_month']) && is_numeric($insightsSettings['budget_per_month']) && (float) $insightsSettings['budget_per_month'] > 0) {
+                $limits[] = ['insights-month', $month, (float) $insightsSettings['budget_per_month']];
+            }
+        }
         foreach ($limits as [$scope, $date, $limit]) {
             if ($limit !== null && $limit <= 0 && $usd > 0) {
                 throw new AiFailure('BUDGET_NOT_CONFIGURED', 503);
@@ -57,7 +72,14 @@ final class AiBudgetService
             DB::table('ai_budget_usage')->insertOrIgnore(['scope' => $scope, 'utc_day' => $date, 'reserved_usd' => 0, 'spent_usd' => 0]);
             $bucket = DB::table('ai_budget_usage')->where('scope', $scope)->where('utc_day', $date)->lockForUpdate()->first();
             if ($limit !== null && (float) $bucket->spent_usd + (float) $bucket->reserved_usd + $usd > $limit + 0.0000000001) {
-                throw new AiFailure($scope === 'global-month' ? 'MONTHLY_AI_BUDGET_REACHED' : ($scope === 'feature:'.$feature ? 'FEATURE_AI_BUDGET_REACHED' : 'DAILY_AI_BUDGET_REACHED'), 503);
+                $budgetCode = match (true) {
+                    $scope === 'global-month' => 'MONTHLY_AI_BUDGET_REACHED',
+                    $scope === 'feature:'.$feature => 'FEATURE_AI_BUDGET_REACHED',
+                    $scope === 'insights-month' => 'INSIGHTS_MONTHLY_BUDGET_REACHED',
+                    $scope === 'insights-day' => 'INSIGHTS_DAILY_BUDGET_REACHED',
+                    default => 'DAILY_AI_BUDGET_REACHED',
+                };
+                throw new AiFailure($budgetCode, 503);
             }
             DB::table('ai_budget_usage')->where('id', $bucket->id)->update([
                 'reserved_usd' => number_format((float) $bucket->reserved_usd + $usd, 9, '.', ''), 'version' => $bucket->version + 1,

@@ -11,7 +11,7 @@ export type PrimaryTab =
     | 'calendar' | 'accuracy' | 'monitoring' | 'setup'
     | 'subscribers' | 'comment-reports';
 
-const primaryTabs: { key: PrimaryTab; label: string; href: string; icon: typeof LayoutDashboard }[] = [
+export const primaryTabs: { key: PrimaryTab; label: string; href: string; icon: typeof LayoutDashboard }[] = [
     { key: 'dashboard', label: 'Dashboard', href: '/admin/ai/insights/dashboard', icon: LayoutDashboard },
     { key: 'create', label: 'Create insight', href: '/admin/ai/insights/create', icon: FileEdit },
     { key: 'articles', label: 'Articles', href: '/admin/insight-reports', icon: BookOpen },

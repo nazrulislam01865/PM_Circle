@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { FilePlus2, Settings2 } from 'lucide-react';
+import { FilePlus2 } from 'lucide-react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { applicationUrl } from '@/lib/application-url';
 import { InsightsShell, InsightsCard, InsightsBadge, statusTone } from '@/components/admin/insights/InsightsShell';
@@ -9,7 +9,6 @@ type Props = {
     metrics: Record<MetricKey, number>;
     reviewQueue: { id: number; status: string; updatedAt: string | null; requestStatus: string | null }[];
     recentArticles: { id: number; slug: string; title: string; category: string | null; status: string; updatedAt: string | null }[];
-    configuration: { configured: boolean; timezone: string };
 };
 
 const metricLabels: Record<MetricKey, [string, string]> = {
@@ -19,7 +18,11 @@ const metricLabels: Record<MetricKey, [string, string]> = {
     runs: ['Generation runs', 'Recorded trend generation requests'],
 };
 
-export default function InsightsDashboard({ metrics, reviewQueue, recentArticles, configuration }: Props) {
+export default function InsightsDashboard({ metrics, reviewQueue, recentArticles }: Props) {
+    const recentPublished = recentArticles.filter(article => article.status === 'published');
+    const recentLearning = recentPublished.filter(article => article.category === 'Career & learning').length;
+    const recentNews = recentPublished.length - recentLearning;
+
     return (
         <AdminLayout title="Insights newsroom" active="/admin/ai/insights" selectedTrendSection="dashboard" insightsMode>
             <InsightsShell
@@ -42,29 +45,22 @@ export default function InsightsDashboard({ metrics, reviewQueue, recentArticles
                         ))}
                     </section>
                 }
-                context={
-                    <>
-                        <InsightsCard title="Portfolio target">
-                            <div className="pm-insights-balance">
-                                <span>50% News &amp; trends</span>
-                                <span>50% Career &amp; learning</span>
-                            </div>
-                            <p className="pm-admin-hint">
-                                Published news: {recentArticles.filter(a => a.status === 'published').length} · Learning: {recentArticles.filter(a => a.category === 'Career & learning').length}
-                            </p>
-                        </InsightsCard>
-                        <InsightsCard title="Configuration">
-                            <InsightsBadge tone={configuration.configured ? 'good' : 'warn'}>
-                                {configuration.configured ? 'Configured' : 'Not configured'}
-                            </InsightsBadge>
-                            <p className="pm-admin-hint">Schedule timezone: {configuration.timezone}</p>
-                            <Link className="pm-admin-button" href={applicationUrl('/admin/ai/insights?section=setup')}>
-                                <Settings2 size={16} aria-hidden="true" /> Open setup
-                            </Link>
-                        </InsightsCard>
-                    </>
-                }
             >
+                <InsightsCard title="Portfolio target" className="pm-insights-portfolio-card">
+                    <p className="pm-insights-portfolio-intro">Aim for an even mix of news and career learning articles.</p>
+                    <div className="pm-insights-portfolio-grid" aria-label="Portfolio target: 50% news and trends, 50% career and learning">
+                        <div className="pm-insights-portfolio-item is-news">
+                            <strong>50%</strong>
+                            <span>News &amp; trends</span>
+                        </div>
+                        <div className="pm-insights-portfolio-item is-learning">
+                            <strong>50%</strong>
+                            <span>Career &amp; learning</span>
+                        </div>
+                    </div>
+                    <p className="pm-admin-hint pm-insights-portfolio-note">Among the {recentArticles.length} recent articles shown below: {recentNews} published in other categories · {recentLearning} published in career and learning.</p>
+                </InsightsCard>
+
                 <InsightsCard title="Review queue" className="pm-insights-dashboard-section">
                     {reviewQueue.length ? (
                         <div className="pm-insights-table-wrap">

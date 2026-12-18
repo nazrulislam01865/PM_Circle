@@ -23,6 +23,66 @@ final class HomepageMasterData
         'careers_type' => 'Employment types',
     ];
 
+    public const INSIGHT_CONFIGURATION_GROUPS = [
+        'insight_cfg_research_discovery_mode' => 'research.discoveryMode choices',
+        'insight_cfg_research_source_classes' => 'research.sourceClasses choices',
+        'insight_cfg_research_failure_action' => 'research.failureAction choices',
+        'insight_cfg_evidence_research_current' => 'evidence.researchCurrent choices',
+        'insight_cfg_evidence_opinion' => 'evidence.opinion choices',
+        'insight_cfg_evidence_background' => 'evidence.background choices',
+        'insight_cfg_evidence_primary_exception' => 'evidence.primaryException choices',
+        'insight_cfg_evidence_broad_claims' => 'evidence.broadClaims choices',
+        'insight_cfg_evidence_conflicts' => 'evidence.conflicts choices',
+        'insight_cfg_evidence_unreachable' => 'evidence.unreachable choices',
+        'insight_cfg_evidence_storage_retention' => 'evidence.storageRetention choices',
+        'insight_cfg_research_depth' => 'research.depth choices',
+        'insight_cfg_research_verification' => 'research.verification choices',
+        'insight_cfg_writing_readability' => 'writing.readability choices',
+        'insight_cfg_writing_headings' => 'writing.headings choices',
+        'insight_cfg_writing_blocks' => 'writing.blocks choices',
+        'insight_cfg_writing_emphasis' => 'writing.emphasis choices',
+        'insight_cfg_writing_table_preference' => 'writing.tablePreference choices',
+        'insight_cfg_writing_quote_preference' => 'writing.quotePreference choices',
+        'insight_cfg_writing_chart_preference' => 'writing.chartPreference choices',
+        'insight_cfg_writing_callout_preference' => 'writing.calloutPreference choices',
+        'insight_cfg_writing_takeaway' => 'writing.takeaway choices',
+        'insight_cfg_writing_inline_citations' => 'writing.inlineCitations choices',
+        'insight_cfg_writing_source_list' => 'writing.sourceList choices',
+        'insight_cfg_writing_structure' => 'writing.structure choices',
+        'insight_cfg_writing_style' => 'writing.style choices',
+        'insight_cfg_writing_typography' => 'writing.typography choices',
+        'insight_cfg_writing_chart_types' => 'writing.chartTypes choices',
+        'insight_cfg_quality_sensitive_hold' => 'quality.sensitiveHold choices',
+        'insight_cfg_quality_soft_override' => 'quality.softOverride choices',
+        'insight_cfg_quality_workflow' => 'quality.workflow choices',
+        'insight_cfg_media_style' => 'media.style choices',
+        'insight_cfg_media_cover_failure' => 'media.coverFailure choices',
+        'insight_cfg_media_cover_timing' => 'media.coverTiming choices',
+        'insight_cfg_media_file_types' => 'media.fileTypes choices',
+        'insight_cfg_media_caption_alt' => 'media.captionAlt choices',
+        'insight_cfg_media_composition' => 'media.composition choices',
+        'insight_cfg_media_palette' => 'media.palette choices',
+        'insight_cfg_media_background' => 'media.background choices',
+        'insight_cfg_media_icons' => 'media.icons choices',
+        'insight_cfg_media_text' => 'media.text choices',
+        'insight_cfg_media_overlay_font' => 'media.overlayFont choices',
+        'insight_cfg_media_data_visual' => 'media.dataVisual choices',
+        'insight_cfg_publishing_days' => 'publishing.days choices',
+        'insight_cfg_publishing_timezone' => 'publishing.timezone choices',
+        'insight_cfg_publishing_late_approval' => 'publishing.lateApproval choices',
+        'insight_cfg_publishing_missed_slots' => 'publishing.missedSlots choices',
+        'insight_cfg_access_default' => 'access.default choices',
+        'insight_cfg_access_preview_mode' => 'access.previewMode choices',
+        'insight_cfg_feed_ranking' => 'feed.ranking choices',
+        'insight_cfg_feed_filters' => 'feed.filters choices',
+        'insight_cfg_feed_navigation' => 'feed.navigation choices',
+        'insight_cfg_feed_source_label' => 'feed.sourceLabel choices',
+        'insight_cfg_notifications_channels' => 'notifications.channels choices',
+        'insight_cfg_monitor_dashboard_range' => 'monitor.dashboardRange choices',
+        'insight_cfg_monitor_audit_retention' => 'monitor.auditRetention choices',
+        'insight_cfg_monitor_log_level' => 'monitor.logLevel choices',
+    ];
+
     public const EDITORIAL_IMAGE_RATIO = 'editorial_image_ratio';
 
     public const EDITORIAL_IMAGE_GROUPS = [
@@ -32,6 +92,9 @@ final class HomepageMasterData
     public const CAREER_TREND_GROUPS = [
         'career_trend_topic' => 'Career Trends topics',
         'career_trend_target_level' => 'Career Trends target levels',
+        'insight_article_type' => 'Insights article types',
+        'insight_family' => 'Insights families',
+        'insight_topic' => 'Insights topics',
     ];
 
     // Retain historical footer destinations as suggestions, not a separate editable menu.
@@ -40,7 +103,7 @@ final class HomepageMasterData
     /** Signup choices share the existing admin master-data editor, not the homepage editor. */
     public static function editableDropdownGroups(): array
     {
-        return self::CAREER_TREND_GROUPS + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
+        return self::CAREER_TREND_GROUPS + self::INSIGHT_CONFIGURATION_GROUPS + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
     }
 
     // Icons are implemented in the existing frontend and require a code release to add a new kind.
@@ -96,7 +159,7 @@ final class HomepageMasterData
         if ($category === self::EDITORIAL_IMAGE_RATIO) {
             return EditorialImageRatio::normalize($value) === $value;
         }
-        if (! array_key_exists($category, self::GROUPS) && ! array_key_exists($category, self::CAREER_TREND_GROUPS) && ! array_key_exists($category, SignupMasterData::GROUPS) && ! array_key_exists($category, CourseMasterData::GROUPS) && ! array_key_exists($category, InterviewMasterData::GROUPS) && ! array_key_exists($category, DailyChallengeMasterData::GROUPS)) {
+        if (! array_key_exists($category, self::GROUPS) && ! array_key_exists($category, self::CAREER_TREND_GROUPS) && ! array_key_exists($category, self::INSIGHT_CONFIGURATION_GROUPS) && ! array_key_exists($category, SignupMasterData::GROUPS) && ! array_key_exists($category, CourseMasterData::GROUPS) && ! array_key_exists($category, InterviewMasterData::GROUPS) && ! array_key_exists($category, DailyChallengeMasterData::GROUPS)) {
             return false;
         }
         if (isset(self::ICON_VALUES[$category])) {

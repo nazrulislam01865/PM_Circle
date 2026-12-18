@@ -89,7 +89,7 @@ final class ContentPagesController extends Controller
         $row = InsightEngagement::hydrate(collect([$row]), $viewer)->first();
         $content = PublicPageContent::load('trends');
         $base = TrendReports::listing()->where('id', '!=', $row->id);
-        $map = fn ($r) => ['slug'=>$r->slug, 'title'=>$r->title, 'date'=>\Illuminate\Support\Carbon::parse($r->published_at)->timezone('Asia/Dhaka')->format('j M Y'), 'readMinutes'=>TrendReports::presentation($r)['readMinutes']??TrendReports::readingMinutes($r->body_markdown)];
+        $map = fn ($r) => ['slug'=>$r->slug, 'title'=>$r->title, 'date'=>\Illuminate\Support\Carbon::parse($r->published_at)->toIso8601String(), 'readMinutes'=>TrendReports::presentation($r)['readMinutes']??TrendReports::readingMinutes($r->body_markdown)];
         $related = $content['detail']['relatedEnabled'] ? (clone $base)->orderByDesc('published_at')->orderByDesc('id')->limit(3)->get(['slug','title','published_at','presentation','body_markdown'])->map($map) : [];
         $recommended = $content['detail']['relatedEnabled'] ? (clone $base)->where('category',$row->category)->orderByDesc('published_at')->limit(2)->get(['slug','title','published_at','presentation','body_markdown'])->map($map) : [];
         $trending = $content['detail']['relatedEnabled'] ? TrendReports::listing()->where('published_at','>=',now()->subDays(30))->select('category')->selectRaw('count(*) as total')->groupBy('category')->orderByDesc('total')->orderBy('category')->limit(4)->pluck('category') : [];

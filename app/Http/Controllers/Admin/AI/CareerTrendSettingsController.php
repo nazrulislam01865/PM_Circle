@@ -28,9 +28,7 @@ final class CareerTrendSettingsController extends Controller
             return Inertia::render('admin/InsightsOperations', [
                 'view' => $view,
                 'timezone' => $values['timezone'],
-                'runs' => $view === 'runs' ? DB::table('ai_requests')
-                    ->where('feature_code', 'trend_draft')->orderByDesc('created_at')->limit(50)
-                    ->get(['id', 'status', 'cost_usd', 'created_at', 'error_code']) : [],
+                'runs' => $view === 'runs' ? $this->generationRuns() : [],
                 'scheduled' => $view === 'calendar' ? DB::table('ai_editorial_drafts')
                     ->where('feature', 'trend_draft')->whereNotNull('publication_at')
                     ->whereIn('status', ['approved', 'scheduled'])->orderBy('publication_at')->limit(50)
@@ -38,6 +36,8 @@ final class CareerTrendSettingsController extends Controller
                 'monitoring' => $view === 'monitoring' ? [
                     'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
                     'automationEnabled' => (bool) $values['automation_enabled'],
+                    'imageProviderStatus' => app(\App\Domain\AI\Services\EditorialImageConnection::class)->status(),
+                    'coverEnabled' => (bool) $values['cover_enabled'],
                 ] : null,
             ]);
         }
@@ -69,7 +69,40 @@ final class CareerTrendSettingsController extends Controller
             'options' => fn () => $this->options(),
             'connections' => fn () => $this->connections($connections),
             'workspace' => fn () => $this->workspace(),
+            'editorialRoleOptions' => fn () => \App\Models\AdminRole::query()->orderBy('name')->get(['id', 'name'])->map(fn ($role) => ['id' => $role->id, 'name' => $role->name])->all(),
+            'insightMasterData' => fn () => \App\Support\Admin\HomepageMasterData::options(false, array_merge(['insight_topic', 'insight_article_type', 'insight_family', 'editorial_image_ratio'], array_keys(\App\Support\Admin\HomepageMasterData::INSIGHT_CONFIGURATION_GROUPS))),
         ]);
+    }
+
+    private function generationRuns(): array
+    {
+        $requests = DB::table('ai_requests as r')
+            ->leftJoin('ai_editorial_drafts as d', function ($join) {
+                $join->on('d.request_id', '=', 'r.id')->where('d.feature', '=', 'trend_draft');
+            })
+            ->where('r.feature_code', 'trend_draft')->orderByDesc('r.created_at')->limit(50)
+            ->get(['r.id', 'r.status', 'r.cost_usd', 'r.created_at', 'r.error_code', 'd.id as draft_id'])
+            ->map(fn ($row) => [
+                'key' => 'request-'.$row->id, 'id' => $row->id, 'draft_id' => $row->draft_id,
+                'status' => $row->status, 'cost_usd' => $row->cost_usd,
+                'created_at' => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),
+                'error_code' => $row->error_code,
+            ]);
+
+        // Research happens before an AI request exists. Keep its failed and pending drafts visible.
+        $research = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
+            ->whereNull('request_id')->whereIn('status', ['research_queued', 'researching', 'queued', 'failed', 'cancelled', 'pending_review'])
+            ->orderByDesc('created_at')->limit(50)
+            ->get(['id', 'status', 'created_at', 'trend_research_error'])
+            ->map(fn ($row) => [
+                'key' => 'draft-'.$row->id, 'id' => null, 'draft_id' => $row->id,
+                'status' => $row->status === 'pending_review' && $row->trend_research_error ? 'failed' : $row->status,
+                'cost_usd' => null,
+                'created_at' => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),
+                'error_code' => $row->trend_research_error,
+            ]);
+
+        return $requests->concat($research)->sortByDesc('created_at')->take(50)->values()->all();
     }
 
     public function dashboard(Request $request, AiAdminAccess $access, CareerTrendSettings $settings): Response
@@ -80,6 +113,18 @@ final class CareerTrendSettingsController extends Controller
             ->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
             ->where('d.feature', 'trend_draft')
             ->whereIn('d.status', ['pending_review', 'approved', 'scheduled'])
+            ->where(function ($query) {
+                $query->whereIn('d.status', ['approved', 'scheduled'])
+                    ->orWhere(function ($pending) {
+                        $pending->where('d.status', 'pending_review')
+                            ->where(function ($healthy) {
+                                $healthy->whereNotNull('d.request_id')->where('r.status', '!=', 'failed')
+                                    ->orWhere(function ($withoutRequest) {
+                                        $withoutRequest->whereNull('d.request_id')->whereNull('d.trend_research_error');
+                                    });
+                            });
+                    });
+            })
             ->orderByDesc('d.updated_at')
             ->limit(5)
             ->get(['d.id', 'd.status', 'd.updated_at', 'r.status as request_status']);
@@ -89,7 +134,21 @@ final class CareerTrendSettingsController extends Controller
 
         return Inertia::render('admin/InsightsDashboard', [
             'metrics' => [
-                'review' => (clone $drafts)->whereIn('status', ['pending_review', 'approved', 'scheduled'])->count(),
+                'review' => DB::table('ai_editorial_drafts as d')
+                    ->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
+                    ->where('d.feature', 'trend_draft')
+                    ->where(function ($query) {
+                        $query->whereIn('d.status', ['approved', 'scheduled'])
+                            ->orWhere(function ($pending) {
+                                $pending->where('d.status', 'pending_review')
+                                    ->where(function ($healthy) {
+                                        $healthy->whereNotNull('d.request_id')->where('r.status', '!=', 'failed')
+                                            ->orWhere(function ($withoutRequest) {
+                                                $withoutRequest->whereNull('d.request_id')->whereNull('d.trend_research_error');
+                                            });
+                                    });
+                            });
+                    })->count(),
                 'published' => (clone $published)->count(),
                 'revisions' => (clone $drafts)->whereIn('status', ['failed', 'cancelled'])->count(),
                 'runs' => DB::table('ai_requests')->where('feature_code', 'trend_draft')->count(),
@@ -113,10 +172,6 @@ final class CareerTrendSettingsController extends Controller
                     'status' => $row->status,
                     'updatedAt' => $row->updated_at ? \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String() : null,
                 ])->values()->all(),
-            'configuration' => [
-                'configured' => (bool) $settings->get(),
-                'timezone' => $settings->get()['timezone'] ?? 'Asia/Dhaka',
-            ],
         ]);
     }
 
@@ -126,11 +181,10 @@ final class CareerTrendSettingsController extends Controller
         $values = $settings->get();
 
         return Inertia::render('admin/InsightsCreate', [
-            'topics' => array_values($values['topics'] ?? []),
-            'articleType' => (string) ($values['article_type'] ?? ''),
+            'topics' => \App\Support\Admin\HomepageMasterData::options(false, ['insight_topic'])['insight_topic'] ?? [],
+            'articleTypes' => \App\Support\Admin\HomepageMasterData::options(false, ['insight_article_type'])['insight_article_type'] ?? [],
+            'families' => \App\Support\Admin\HomepageMasterData::options(false, ['insight_family'])['insight_family'] ?? [],
             'researchConfigured' => \App\Domain\Careers\Services\CareerTrendResearch::configured(),
-            'automationEnabled' => (bool) $values['automation_enabled'],
-            'manualEnabled' => true,
         ]);
     }
 

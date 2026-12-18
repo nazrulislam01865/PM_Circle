@@ -141,9 +141,12 @@ final class CareerTrendResearch
             $result = app(OpenAiTrendResearchProvider::class)->search($settings, $brief, $draft, array_keys($known), array_keys($excludedEvidence), $decision);
         } catch (AiFailure $failure) {
             $stats = array_replace($failure->details, ['minimum'=>$minimum,'lookback_days'=>(int)$settings['lookback_days'],'eligible'=>$carried,'carried'=>$carried]);
-            // Definitive evidence/format failures may use independently eligible stored sources.
-            // Authentication, moderation, budget and unknown provider outcomes remain fail-closed.
-            if (in_array($failure->safeCode, ['INSUFFICIENT_SOURCES','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED'], true)) {
+            // When research_failure_action is 'skip', proceed with available evidence on recoverable failures.
+            $recoverableFailures = ['INSUFFICIENT_SOURCES','TREND_SEARCH_INVALID_OUTPUT','TREND_SEARCH_INCOMPLETE','TREND_SEARCH_NOT_EXECUTED'];
+            if (($settings['research_failure_action'] ?? '') === 'skip') {
+                $recoverableFailures = [...$recoverableFailures, 'TREND_SEARCH_RATE_LIMITED', 'TREND_SEARCH_UNAVAILABLE'];
+            }
+            if (in_array($failure->safeCode, $recoverableFailures, true)) {
                 $supplement($stats);
                 if (count($ids) >= $minimum && $hasNew($known)) {
                     $stats['evidence_mode'] = 'stored_or_carried';
@@ -175,9 +178,18 @@ final class CareerTrendResearch
             $candidates[$item['url']] = $item;
         }
         $stats['carried'] = $carried;
+        $cooldownPublishers = [];
+        if (! empty($settings['publisher_cooldown']) && (int) $settings['publisher_cooldown'] > 0) {
+            $cooldownPublishers = array_flip(DB::table('trend_articles')
+                ->join('trend_article_sources', 'trend_articles.id', '=', 'trend_article_sources.article_id')
+                ->join('trend_sources', 'trend_sources.id', '=', 'trend_article_sources.source_id')
+                ->where('trend_articles.published_at', '>=', now()->subDays((int) $settings['publisher_cooldown']))
+                ->distinct()->pluck('trend_sources.publisher')->all());
+        }
         foreach (self::prioritize($candidates) as $item) {
             if (count($ids) >= $max) break;
             if (isset($known[$item['url']])) { $stats['duplicates'] = ($stats['duplicates'] ?? 0) + 1; continue; }
+            if ($cooldownPublishers && isset($cooldownPublishers[$item['publisher']])) { $stats['publisher_cooldown'] = ($stats['publisher_cooldown'] ?? 0) + 1; continue; }
             DB::table('trend_sources')->insertOrIgnore([
                 'canonical_url'=>$item['url'], 'publisher'=>$item['publisher'], 'published_at'=>$item['date'],
                 'research_page_date'=>$item['date'], 'content_hash'=>hash('sha256',$item['excerpt']),

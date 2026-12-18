@@ -69,9 +69,11 @@ final class AiEditorialService
                 'PROVIDER_QUOTA_EXHAUSTED', 'MODERATION_AUTH_FAILED', 'MODERATION_PERMISSION_DENIED'], true);
     }
 
-    public static function retryAt(object $request, int $attempts): Carbon
+    public static function retryAt(object $request, int $attempts, ?int $retryDelaySeconds = null): Carbon
     {
-        return Carbon::parse($request->completed_at ?? $request->updated_at, 'UTC')->addMinutes($attempts >= 3 ? 180 : 30);
+        $baseDelay = $retryDelaySeconds ?? 1800; // default 30 minutes in seconds
+        $delay = $attempts >= 3 ? $baseDelay * 6 : $baseDelay;
+        return Carbon::parse($request->completed_at ?? $request->updated_at, 'UTC')->addSeconds((int) $delay);
     }
 
     public function queueScenarioSlot(string $date, ?string $exactTitle = null, bool $manual = false, ?int $actorId = null, bool $archiveRecovery = false): array
@@ -359,12 +361,20 @@ final class AiEditorialService
             $settingsRow = DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
             $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize(json_decode($settingsRow->settings ?? '{}', true) ?: []);
             if (! $settings['automation_enabled'] || $settings['publishing_mode'] !== 'automatic' || ! $settings['quality_enabled'] || (int) ($settings['auto_publish_by'] ?? 0) !== (int) $actor->id) return null;
+            if (! empty($settings['approval_workflow']) && $settings['approval_workflow'] === 'manual_only') return null;
             $draft = DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->lockForUpdate()->first();
             if (! $draft || $draft->status !== 'pending_review' || ! str_starts_with($draft->slot_key, 'trend-scheduled:') || ! $draft->publication_at || Carbon::parse($draft->publication_at)->isFuture() || ! $draft->payload_encrypted || ! $draft->trend_quality) return null;
             $quality = json_decode($draft->trend_quality, true);
             if ((int) ($quality['score'] ?? 0) < max((int) $settings['quality_minimum'], (int) ($quality['minimum'] ?? 100))) return null;
             $data = json_decode(Crypt::decryptString($draft->payload_encrypted), true, 512, JSON_THROW_ON_ERROR);
             if (($data['article_meta']['publishingMode'] ?? null) !== 'automatic') return null;
+            if (! empty($settings['sensitive_hold_policy']) && $settings['sensitive_hold_policy'] !== 'none') {
+                $sensitiveKeywords = \App\Domain\DailyChallenge\Services\WorkspaceRules::list($settings['sensitive_content_policy'] ?? '', '/[,\r\n]+/');
+                if ($sensitiveKeywords) {
+                    $content = [$data['title'] ?? '', $data['summary'] ?? '', $data['body_markdown'] ?? ''];
+                    if (\App\Domain\DailyChallenge\Services\WorkspaceRules::matchingKeywords($sensitiveKeywords, $content)) return null;
+                }
+            }
             // A draft edited by a human must be explicitly approved. Never auto-approve a held decision.
             $request = DB::table('ai_requests')->where('id', $draft->request_id)->where('feature_code', 'trend_draft')->where('subject_type', 'editorial_draft')->where('subject_id', $id)->where('status', 'completed')->whereNull('error_code')->where('schema_version', 5)->first(['result_encrypted']);
             if (! $request?->result_encrypted || json_decode(Crypt::decryptString($request->result_encrypted), true, 512, JSON_THROW_ON_ERROR) !== $data) return null;

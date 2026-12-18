@@ -7,12 +7,12 @@ Last updated: 2026-12-17
 
 | # | Screen | Route/State | Visual | Body | Fields | Interaction | Backend | Status |
 |---|--------|------------|--------|------|--------|-------------|---------|--------|
-| 1 | Dashboard | `/admin/ai/insights/dashboard` | ✓ | ✓ | 4 stats, review table, recent table, portfolio, config card | ✓ | Real data | **Complete** |
-| 2 | Create Insight | `/admin/ai/insights/create` | ✓ | ✓ | 6 modes, topic/family/type/access/geo selects, mode-specific fields | ✓ | POST to drafts endpoint | **Complete** |
+| 1 | Dashboard | `/admin/ai/insights/dashboard` | Pending screenshot comparison | ✓ | 4 stats, full-width portfolio target, review table, recent table; configuration card removed per user request | ✓ | Real data; portfolio counts limited to five recent articles | **Partial visual QA** |
+| 2 | Create Insight | `/admin/ai/insights/create` | Pending screenshot comparison | ✓ | 6 method buttons; topic from active career trend master data; family/type/access/geography/quantity visible with unsupported choices disabled; URL and document inputs visible but disabled; manual fields in article editor | Partial | Automatic, topic-guided, and instructions modes submit to the existing draft endpoint; manual opens the existing editor; URL and document ingestion blocked | **Partial: backend gaps** |
 | 3 | Articles | `/admin/insight-reports` | ✓ | ✓ | Search, status filter, article table, pagination, delete | ✓ | Real data (trend_articles) | **Complete** |
-| 4 | Review Queue | `?list=review` | ✓ | ✓ | Filtered article table (review statuses) | ✓ | Real data | **Complete** (shares Articles page with filter) |
+| 4 | Review Queue | `?list=review` | Pending screenshot comparison | ✓ | Draft title, status, quality score, created date, review action; review-only server pagination | ✓ | Real editorial drafts | **Partial visual QA** |
 | 5 | Article Editor | `/{id}/edit` | ✓ | ✓ | Headline, summary, body (Markdown), topic, slug, media uploads, sections, sources, evidence ledger, approval checklist, release controls | ✓ | Real data (save/publish) | **Complete** |
-| 6 | Generation Runs | `?section=operations&view=runs` | ✓ | ✓ | Run table with stage timeline, cost, error code | ✓ | Real data (ai_requests) | **Complete** |
+| 6 | Generation Runs | `?section=operations&view=runs` | Pending screenshot comparison | ✓ | Run table with recorded status, cost, error code, created date, expandable details; no synthetic stage timeline | ✓ | Real data (ai_requests); mode and stage history unavailable | **Partial backend/visual QA** |
 | 7 | Publishing Calendar | `?view=calendar` | ✓ | ✓ | Scheduled slots table with timezone | ✓ | Real data | **Complete** |
 | 8 | Accuracy Reports | `?view=accuracy` | ✓ | Stub | Report table placeholder | — | **Gap**: no backend store | **Blocked** |
 | 9 | Monitoring | `?view=monitoring` | ✓ | ✓ | Readiness checks, cost ledger, portfolio breakdown, diagnostics | Partial | Partial (config status) | **Complete** (cost/engagement need live pilot) |
@@ -89,3 +89,32 @@ Last updated: 2026-12-17
 
 - TypeScript: 0 errors ✓
 - Vite build: Success ✓
+
+## Editorial Profile and Topics & Article Types follow-up (2026-12-18)
+
+| Screen | Body/field coverage | Visual QA | Data/interaction |
+|---|---|---|---|
+| Editorial Profile | Guardrails, profile fields, policy controls, advanced disclosure present; target readers now uses a compact disclosure | CSS adjusted for prototype field spans; screenshot comparison still pending | Existing settings snapshot saves fields; non-native prototype option defaults remain configuration metadata |
+| Topics & Article Types | Topic and type tables, topic management, article type controls, advanced disclosure present | Table sizing adjusted; screenshot comparison still pending | Topic/type rows now come from active central master data. Add actions open the master data editor. Local row settings save in the existing settings snapshot; family options come from central master data. Word ranges are configuration values, not master data columns. |
+
+No matched viewport screenshots were captured in this follow-up. Visual parity remains unverified. No field-by-field browser interaction pass was performed. The master data migrations in the current worktree must be applied in the target environment before rows appear.
+
+## Research, Writing and Quality configuration follow-up (2026-12-18)
+
+| Stage | Visible prototype body | Field traceability | Data and behavior | Visual evidence |
+|---|---|---|---|---|
+| Research & Evidence | Discovery controls, Freshness and sufficiency, advanced settings | All 28 section keys remain rendered; 11 advanced fields are collapsed | Select and multi-select choices read active `insight_cfg_*` master data; configuration snapshot persists edits | Screenshot comparison pending |
+| Writing & Presentation | Main writing card, Editorial presentation, Reader presentation, advanced settings | All 23 section keys remain rendered; 2 advanced fields are collapsed | Select and multi-select choices read central master data; configuration snapshot persists edits | Screenshot comparison pending |
+| Quality & Approval | Quality card, role mapping, checklist, Approval workflow, advanced settings | All 16 section keys remain rendered; 4 advanced fields are collapsed | Role choices read the application role directory; option dropdowns read central master data. Role mapping is draft metadata and does not change live permissions | Screenshot comparison pending |
+
+The old generic card split and duplicate save footer were removed for these stages. Each visual pair now has a stable grid row. Multi-select options are overlaid so opening them does not change field alignment. The local PostgreSQL migration `2026_12_18_000003` was applied; the earlier topic/type migrations were already applied. Browser screenshot and interaction verification could not be performed because browser control was not available in this session.
+
+## Images, Publishing and Diagnostics follow-up (2026-12-18)
+
+| Stage | Screen/field coverage | Layout and interaction | Backend gap |
+|---|---|---|---|
+| Images & Media | 23/23 field keys represented across main card, Visual direction, advanced disclosure | Stable paired rows; labeled width/height; conditional overlay font | Image route and native dimensions remain read-only; draft settings do not activate generation |
+| Publishing & Access | 32/32 field keys represented across Scheduling, Access and feed, Reader features cards | Stable rows; weekdays appear for Weekly; list and multi-select controls remain in prototype positions | Entitlements remain draft references; no change to live schedule or premium enforcement from draft save |
+| Diagnostics & Monitoring | 11/11 field keys represented across Activation readiness, diagnostics card, advanced disclosure | Readiness list first; performance target inputs and offline fixture list visible | Activation and export disabled until production contracts exist; role and provider tests not fabricated |
+
+Active select and multi-select choices for these stages are served from the existing master-data table. The local PostgreSQL migration `2026_12_18_000004` was applied. No matched viewport application screenshots or browser interaction capture were possible in this session; visual fidelity is still unverified.

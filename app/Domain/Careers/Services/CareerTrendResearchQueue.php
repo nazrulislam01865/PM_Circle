@@ -18,6 +18,11 @@ final class CareerTrendResearchQueue
             $settings = app(CareerTrendSettings::class)->get(lock: true);
             $existing = DB::table('ai_editorial_drafts')->where('feature','trend_draft')->where('slot_key',$slot)->first();
             if ($existing) return ['draft_id'=>$existing->id,'status'=>$existing->status];
+            $concurrency = max(1, (int) ($settings['run_concurrency'] ?? 3));
+            $active = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
+                ->whereIn('status', ['research_queued', 'researching', 'queued'])
+                ->whereNotNull('trend_research_due_at')->count();
+            if ($active >= $concurrency) throw new AiFailure('INSIGHTS_CONCURRENCY_LIMIT', 429);
             $settings = app(CareerTrendTopicRotation::class)->reserve($settings, $slot);
             // Native search is OpenAI-specific. Other registered writers may use eligible
             // editor-verified or configured-feed evidence instead; never invent web access.
@@ -118,7 +123,8 @@ final class CareerTrendResearchQueue
                     DB::afterCommit(fn () => ResearchCareerTrend::dispatch($id)->onQueue(config('pm-ai.editorial_queue')));
                     return true;
                 }
-                if ($manual ? ($attempts >= 6 || ! in_array($last->error_code, CareerTrendGeneration::RETRYABLE, true)) : ! CareerTrendGeneration::canCorrect($current, $attempts, (string)$last->error_code, $attempts === 3 && CareerTrendGeneration::fallbackConfigured())) {
+                $maxRetries = max(1, min(10, (int) ($current['retry_attempts'] ?? 6)));
+                if ($manual ? ($attempts >= $maxRetries || ! in_array($last->error_code, CareerTrendGeneration::RETRYABLE, true)) : ! CareerTrendGeneration::canCorrect($current, $attempts, (string)$last->error_code, $attempts === 3 && CareerTrendGeneration::fallbackConfigured())) {
                     if (! $manual) $this->finishCorrection($id, $row);
                     return false;
                 }

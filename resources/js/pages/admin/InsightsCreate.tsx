@@ -2,45 +2,51 @@ import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { applicationUrl } from '@/lib/application-url';
-import { InsightsShell, InsightsCard, InsightsBadge } from '@/components/admin/insights/InsightsShell';
+import { InsightsShell, InsightsCard } from '@/components/admin/insights/InsightsShell';
+import { AdminChoice } from '@/components/admin/AdminChoice';
 
 type Props = {
-    topics: string[];
-    articleType: string;
+    topics: { value: string; label: string }[];
+    articleTypes: { value: string; label: string }[];
+    families: { value: string; label: string }[];
     researchConfigured: boolean;
-    automationEnabled: boolean;
-    manualEnabled: boolean;
 };
 
 const modes = [
     { key: 'auto', label: 'Automatic discovery now', desc: 'AI finds a trending topic, researches it, and writes a draft.', needsAi: true },
-    { key: 'topic', label: 'Manual topic', desc: 'You choose the topic; AI handles research and writing.', needsAi: true },
-    { key: 'url', label: 'From URL', desc: 'AI reads a source URL and writes an article about it.', needsAi: true },
-    { key: 'documents', label: 'From documents', desc: 'Upload research documents for AI to synthesize.', needsAi: true },
+    { key: 'topic', label: 'Manual topic', desc: 'Choose a topic to guide AI research and writing.', needsAi: true },
+    { key: 'url', label: 'From URL', desc: 'Use the source URL with a research brief.', needsAi: true },
+    { key: 'documents', label: 'From documents', desc: 'Choose files and provide synthesis instructions.', needsAi: true },
     { key: 'instructions', label: 'From instructions', desc: 'Give detailed editorial instructions for AI to follow.', needsAi: true },
     { key: 'manual', label: 'Manual writing', desc: 'Write the article yourself in the editor. No AI cost.', needsAi: false },
 ] as const;
 
+const accessOptions = [
+    { value: 'Public', label: 'Public' },
+    { value: 'Premium', label: 'Premium' },
+];
+const geographyOptions = [
+    { value: 'Global', label: 'Global' },
+    { value: 'Bangladesh', label: 'Bangladesh' },
+    { value: 'South Asia', label: 'South Asia' },
+];
+
 type ModeKey = typeof modes[number]['key'];
 
-export default function InsightsCreate({ topics, articleType, researchConfigured, manualEnabled }: Props) {
+export default function InsightsCreate({ topics, articleTypes, families, researchConfigured }: Props) {
     const [mode, setMode] = useState<ModeKey>('auto');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
     const [topic, setTopic] = useState('');
-    const [sourceUrl, setSourceUrl] = useState('');
     const [brief, setBrief] = useState('');
-    const [family, setFamily] = useState('Auto');
-    const [selectedArticleType, setSelectedArticleType] = useState('Auto');
-    const [access, setAccess] = useState('Public');
-    const [geography, setGeography] = useState('Bangladesh');
-    const [quantity, setQuantity] = useState(1);
-    const [headline, setHeadline] = useState('');
-    const [summary, setSummary] = useState('');
-    const [body, setBody] = useState('');
+    const [sourceUrl, setSourceUrl] = useState('');
     const [documents, setDocuments] = useState<FileList | null>(null);
     const [documentRights, setDocumentRights] = useState(false);
+    const [articleTypeValue, setArticleTypeValue] = useState('');
+    const [family, setFamily] = useState('');
+    const [access, setAccess] = useState('Public');
+    const [geography, setGeography] = useState('Global');
 
     const currentMode = modes.find(m => m.key === mode)!;
     const needsAi = currentMode.needsAi;
@@ -66,13 +72,18 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
             return;
         }
 
-        if (mode === 'url' && !/^https?:\/\//.test(sourceUrl.trim())) {
-            setError('Enter a valid HTTPS source URL.');
+        if (mode === 'instructions' && !brief.trim()) {
+            setError('Enter editorial instructions.');
             return;
         }
 
-        if (mode === 'instructions' && !brief.trim()) {
-            setError('Enter editorial instructions.');
+        if (mode === 'url' && !sourceUrl.trim()) {
+            setError('Enter a source URL.');
+            return;
+        }
+
+        if (mode === 'documents') {
+            setError('File synthesis is not available yet. Files are not uploaded or sent to the generation service.');
             return;
         }
 
@@ -81,28 +92,16 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
             return;
         }
 
-        if (mode === 'documents') {
-            setError('Document upload is not yet available. Use "From URL" or "Manual writing" instead.');
-            return;
-        }
-
         const slotKey = generateSlotKey();
         let editorialBrief = brief;
-        if (mode === 'topic' && topic) {
-            editorialBrief = `Topic: ${topic}` + (brief ? `\n\n${brief}` : '');
-        }
-        if (mode === 'url' && sourceUrl.trim()) {
-            editorialBrief = `Source URL: ${sourceUrl.trim()}` + (brief ? `\n\n${brief}` : '');
-        }
-
         editorialBrief = [
-            editorialBrief,
-            `Family: ${family}`,
-            `Article type: ${selectedArticleType}`,
-            `Access: ${access}`,
+            topic ? `Topic: ${topic}` : '',
+            mode === 'url' ? `Source URL: ${sourceUrl.trim()}` : '',
+            articleTypeValue ? `Article type: ${articleTypeValue}` : '',
+            family ? `Family: ${family}` : '',
             `Geography: ${geography}`,
-            mode === 'auto' ? `Quantity: ${quantity}` : '',
-        ].filter(Boolean).join('\n');
+            editorialBrief,
+        ].filter(Boolean).join('\n\n');
 
         setBusy(true);
 
@@ -122,25 +121,27 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
                 const data = await res.json();
                 if (!res.ok) {
                     setError(data.code || data.message || `Generation failed (${res.status}).`);
+                    setBusy(false);
                     return;
                 }
+                const draftId = data.draft_id ? String(data.draft_id) : '';
                 const runsUrl = applicationUrl('/admin/ai/insights?section=operations&view=runs')
-                    + (data.draft_id ? `&highlight=${encodeURIComponent(String(data.draft_id))}` : '');
+                    + (draftId ? `&generating=${encodeURIComponent(draftId)}` : '');
                 router.visit(runsUrl);
             })
-            .catch(() => setError('Network error. Check your connection and try again.'))
-            .finally(() => setBusy(false));
+            .catch(() => { setError('Network error. Check your connection and try again.'); setBusy(false); });
     }
 
     return (
-        <AdminLayout title="Create insight" active="/admin/ai/insights" insightsMode>
+        <AdminLayout title="Create insight" active="/admin/ai/insights" selectedTrendSection="create" insightsMode>
             <InsightsShell active="create" title="Create insight" subtitle="Choose the assignment method. All generated content stays private until reviewed.">
                 <InsightsCard title="Generation method" className="pm-insights-create-methods">
-                    <div className="pm-insights-modegrid">
+                    <div className="pm-insights-modegrid" role="group" aria-label="Choose a creation method">
                         {modes.map(m => (
                             <button
                                 key={m.key}
                                 type="button"
+                                aria-pressed={m.key === mode}
                                 className={`pm-insights-mode-btn${m.key === mode ? ' is-active' : ''}`}
                                 onClick={() => { setMode(m.key); setError(''); }}
                             >
@@ -157,32 +158,30 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
                                 AI research is not configured. <Link href={applicationUrl('/admin/ai/insights?section=setup')}>Open Configuration</Link> to set up a provider connection before generating.
                             </div>
                         )}
+                        {mode === 'documents' && <div className="pm-insights-callout is-warning" role="status">Files can be selected for preparation, but this app does not have a safe document ingestion endpoint, so they cannot be submitted or synthesized yet.</div>}
+                        {mode === 'manual' && <div className="pm-insights-callout">Write and save the headline, summary, body, and article details in the existing editor.</div>}
 
                         <div className="pm-insights-field-grid">
                             <div className="pm-insights-config-field">
-                                <label htmlFor="create-topic">Topic</label>
-                                <select id="create-topic" value={topic} onChange={e => setTopic(e.target.value)}>
-                                    <option value="">Auto</option>
-                                    {topics.map(t => <option key={t}>{t}</option>)}
-                                </select>
+                                <AdminChoice id="create-topic" label="Topic" value={topic} onChange={setTopic} options={topics} placeholder={mode === 'topic' ? 'Choose a topic' : 'Auto'} required={mode === 'topic'} />
+                                <small>{mode === 'manual' ? 'Choose the topic when writing in the article editor.' : 'Options are managed in Master Data. The selected topic guides this assignment.'}</small>
                             </div>
                             <div className="pm-insights-config-field">
-                                <label htmlFor="create-family">Family</label>
-                                <select id="create-family" value={family} onChange={e => setFamily(e.target.value)}><option>Auto</option><option>News &amp; trends</option><option>Career &amp; learning</option></select>
+                                <AdminChoice id="create-type" label="Article type" value={articleTypeValue} onChange={setArticleTypeValue} options={articleTypes} placeholder="Auto" />
+                                <small>{mode === 'manual' ? 'Select the type when writing in the article editor.' : 'The selected type guides the assignment brief.'}</small>
                             </div>
                             <div className="pm-insights-config-field">
-                                <label htmlFor="create-type">Article type</label>
-                                <select id="create-type" value={selectedArticleType} onChange={e => setSelectedArticleType(e.target.value)}><option>Auto</option><option>{articleType || 'Educational explainer'}</option></select>
+                                <AdminChoice id="create-family" label="Family" value={family} onChange={setFamily} options={families} placeholder="Auto" />
+                                <small>{mode === 'manual' ? 'Choose the category when writing in the article editor.' : 'The selected family guides the assignment brief. Final classification is checked during review.'}</small>
                             </div>
                             <div className="pm-insights-config-field">
-                                <label htmlFor="create-access">Access</label>
-                                <select id="create-access" value={access} onChange={e => setAccess(e.target.value)}><option>Public</option><option>Premium</option></select>
+                                <AdminChoice id="create-access" label="Access" value={access} onChange={setAccess} options={accessOptions} />
+                                <small>{access === 'Premium' ? 'Premium access is selected. Publication still requires an entitlement contract.' : 'Public access is selected.'}</small>
                             </div>
-                            <div className="pm-insights-config-field">
-                                <label htmlFor="create-geography">Geography</label>
-                                <select id="create-geography" value={geography} onChange={e => setGeography(e.target.value)}><option>Bangladesh</option><option>Global</option><option>South Asia</option></select>
-                            </div>
-                            {mode === 'auto' && <div className="pm-insights-config-field"><label htmlFor="create-quantity">Quantity</label><input id="create-quantity" type="number" min={1} max={10} value={quantity} onChange={e => setQuantity(Number(e.target.value) || 1)} /></div>}
+                            {mode !== 'manual' && <div className="pm-insights-config-field">
+                                <AdminChoice id="create-geography" label="Geography" value={geography} onChange={setGeography} options={geographyOptions} />
+                            </div>}
+                            {mode === 'auto' && <div className="pm-insights-config-field"><label htmlFor="create-quantity">Quantity</label><input id="create-quantity" value="1 article per run" disabled /><small>Each run creates one draft.</small></div>}
                             {mode === 'topic' && (
                                 <div className="pm-insights-config-field">
                                     <small>The AI will research and write about this specific topic.</small>
@@ -192,27 +191,22 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
                             {mode === 'url' && (
                                 <div className="pm-insights-config-field pm-insights-field-full">
                                     <label htmlFor="create-url">Source URL</label>
-                                    <input id="create-url" type="url" placeholder="https://example.com/article" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} />
-                                    <small>The AI will read this source and write an article based on it.</small>
+                                    <label htmlFor="create-url">Source URL</label><input id="create-url" type="url" placeholder="https://example.com/article" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} required />
+                                    <small>The URL and your brief guide the research request; the system does not fetch this exact URL yet.</small>
                                 </div>
                             )}
 
                             {mode === 'documents' && (
                                 <div className="pm-insights-config-field pm-insights-field-full">
-                                    <label htmlFor="create-documents">Research documents (demo selection only)</label>
-                                    <input id="create-documents" type="file" accept=".pdf,.docx,.txt" multiple onChange={e => setDocuments(e.target.files)} />
-                                    <label className="pm-insights-choice"><input type="checkbox" checked={documentRights} onChange={e => setDocumentRights(e.target.checked)} /> I have permission to use this material</label>
-                                    <small>Document ingestion is not yet available in the production backend.</small>
+                                    <label htmlFor="create-documents">Research documents</label>
+                                    <label htmlFor="create-documents" className="pm-insights-upload-drop"><span className="pm-insights-upload-icon" aria-hidden="true">↑</span><strong>{documents?.length ? `${documents.length} file${documents.length === 1 ? '' : 's'} selected` : 'Choose research files'}</strong><span>PDF, DOCX, or TXT · up to 10 MB each</span><input id="create-documents" type="file" accept=".pdf,.docx,.txt" multiple onChange={e => setDocuments(e.target.files)} /></label>
+                                    {documents?.length ? <ul className="pm-insights-upload-list">{Array.from(documents).map(file => <li key={`${file.name}:${file.size}`}>{file.name} <span>{(file.size / 1024 / 1024).toFixed(1)} MB</span></li>)}</ul> : null}
+                                    <label className="pm-insights-choice"><input type="checkbox" checked={documentRights} onChange={e => setDocumentRights(e.target.checked)} /> I have permission to use these materials</label>
                                 </div>
                             )}
 
-                            {mode === 'manual' && <>
-                                <div className="pm-insights-config-field pm-insights-field-full"><label htmlFor="create-headline">Headline</label><input id="create-headline" value={headline} onChange={e => setHeadline(e.target.value)} /></div>
-                                <div className="pm-insights-config-field pm-insights-field-full"><label htmlFor="create-summary">Summary</label><textarea id="create-summary" value={summary} onChange={e => setSummary(e.target.value)} /></div>
-                                <div className="pm-insights-config-field pm-insights-field-full"><label htmlFor="create-body">Body</label><textarea id="create-body" value={body} onChange={e => setBody(e.target.value)} /></div>
-                            </>}
 
-                            {(mode !== 'manual' && mode !== 'documents') && (
+                            {(mode === 'auto' || mode === 'topic' || mode === 'instructions') && (
                                 <div className="pm-insights-config-field pm-insights-field-full">
                                     <label htmlFor="create-brief">
                                         {mode === 'instructions' ? 'Editorial instructions (required)' : 'Editorial brief / angle (optional)'}
@@ -236,11 +230,6 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
                             </div>
                         )}
 
-                        {mode === 'manual' && (
-                            <div className="pm-insights-callout" style={{ marginTop: 'var(--s4)' }}>
-                                You'll be taken to the article editor to write the article yourself. No AI generation cost.
-                            </div>
-                        )}
 
                         {error && <p role="alert" className="pm-admin-error" style={{ marginTop: 'var(--s3)' }}>{error}</p>}
 
@@ -248,7 +237,7 @@ export default function InsightsCreate({ topics, articleType, researchConfigured
                             <button
                                 type="button"
                                 className="pm-admin-button pm-admin-button-primary"
-                                disabled={busy || (needsAi && !aiReady && mode !== 'documents')}
+                                disabled={busy || mode === 'documents' || (needsAi && !aiReady)}
                                 onClick={submit}
                             >
                                 {busy ? 'Starting generation…' : mode === 'manual' ? 'Open article editor' : 'Start generation'}

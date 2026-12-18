@@ -588,6 +588,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::post('/insights/drafts/source-test', [$trendWorkspace, 'testFeed'])->middleware('throttle:6,1')->name('career-trends.source-test');
         Route::get('/insights/drafts/source-readiness', [$trendWorkspace, 'sourceReadiness'])->name('career-trends.source-readiness');
         Route::post('/insights/drafts', [$trendWorkspace, 'generate'])->name('career-trends.generate');
+        Route::get('/insights/drafts/{draft}', [$trendWorkspace, 'show'])->whereNumber('draft')->name('career-trends.show');
         Route::delete('/insights/drafts/{draft}', [$trendWorkspace, 'destroy'])->whereNumber('draft')->middleware('throttle:20,1')->name('career-trends.destroy');
         Route::post('/insights/drafts/{draft}/retry', [$trendWorkspace, 'retry'])->whereNumber('draft')->name('career-trends.retry');
         Route::post('/insights/drafts/{draft}/release', [$trendWorkspace, 'release'])->whereNumber('draft')->name('career-trends.release');

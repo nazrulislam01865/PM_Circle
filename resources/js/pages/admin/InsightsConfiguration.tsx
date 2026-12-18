@@ -1,12 +1,11 @@
 import { Link, router } from '@inertiajs/react';
-import { useState, useCallback, useEffect, type ReactNode } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { InsightsShell, InsightsCard, InsightsBadge, configSections } from '@/components/admin/insights/InsightsShell';
 import { applicationUrl } from '@/lib/application-url';
 import {
     M, LABEL_NAMES, ADDITIONAL_FIELDS, choiceLabel, defaultLabel,
-    AUDIENCES, SOURCE_CLASSES, BLOCKS, TASK_NAMES, TOPICS_SEED, TYPES_SEED,
-    TAGS_SEED, REVIEW_CHECKS, TEST_FIXTURES_SEED,
+    AUDIENCES, SOURCE_CLASSES, BLOCKS, TASK_NAMES, TAGS_SEED, REVIEW_CHECKS, TEST_FIXTURES_SEED,
     type FieldMeta, type Opt,
 } from '@/components/admin/insights/configMeta';
 
@@ -16,7 +15,9 @@ type WorkspaceModel = { id: number; code: string; name: string; adapter: string 
 type WorkspaceCredential = { id: number; name: string; suffix: string; providerId: number };
 type WorkspaceRoute = { credentialId: number | null; model: string | null; strategy: string };
 type Workspace = { providers: WorkspaceProvider[]; models: WorkspaceModel[]; credentials: WorkspaceCredential[]; route: WorkspaceRoute | null };
-type Props = { settings: Settings; researchConfigured: boolean; tab?: string; workspace?: Workspace };
+type MasterOption = { id: number; value: string; label: string };
+type InsightMasterData = Record<string, MasterOption[]>;
+type Props = { settings: Settings; researchConfigured: boolean; tab?: string; workspace?: Workspace; insightMasterData?: InsightMasterData; editorialRoleOptions?: { id: number; name: string }[] };
 
 const MODEL_CATALOG: Record<string, string[]> = {
     'OpenAI': ['gpt-6-luna','gpt-6.1-terra','gpt-6-luna-mini','gpt-5-turbo','gpt-4.1','gpt-4.1-mini','gpt-4.1-nano','o3','o4-mini'],
@@ -128,10 +129,11 @@ function LockedField({ label, value, help, reason }: { label: string; value: str
 }
 
 /* ── Generic field renderer for M-object metadata ── */
-function MetaField({ fieldKey, meta, value, onChange, error }: {
-    fieldKey: string; meta: FieldMeta; value: unknown; onChange: (v: unknown) => void; error?: string;
+function MetaField({ fieldKey, meta, value, onChange, error, masterOptions }: {
+    fieldKey: string; meta: FieldMeta; value: unknown; onChange: (v: unknown) => void; error?: string; masterOptions?: MasterOption[];
 }) {
     const label = LABEL_NAMES[fieldKey] ?? fieldKey;
+    const choices = masterOptions ? masterOptions.map(o => o.value) : meta.options.map(choiceLabel);
     const help = meta.description ?? '';
     const isFuture = meta.future === true;
     const defVal = meta.value;
@@ -167,18 +169,21 @@ function MetaField({ fieldKey, meta, value, onChange, error }: {
 
     if (meta.type === 'select') {
         const sv = String(value ?? '');
-        const isCustom = sv !== '' && !meta.options.some(o => choiceLabel(o) === sv) && meta.options.some(o => choiceLabel(o) === CUSTOM);
+        const isCustom = sv !== '' && !choices.includes(sv) && choices.includes(CUSTOM);
         const showCustom = isCustom || sv === CUSTOM;
         return (
-            <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} error={error} full={showCustom}>
-                <select value={showCustom ? CUSTOM : sv} onChange={e => onChange(e.target.value)}>
-                    {meta.options.map(o => {
-                        const l = choiceLabel(o);
+            <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} error={error}>
+                <select value={showCustom ? CUSTOM : sv} disabled={masterOptions !== undefined && choices.length === 0} onChange={e => onChange(e.target.value)}>
+                    {masterOptions !== undefined && choices.length === 0 && <option value={sv}>No active master data choices</option>}
+                    {sv && !choices.includes(sv) && <option value={sv}>{sv} (inactive)</option>}
+                    {choices.map(l => {
+                        const o = meta.options.find(option => choiceLabel(option) === l) ?? l;
                         const desc = typeof o === 'object' ? o.desc : '';
                         const futureOpt = meta.futureOptions?.includes(l);
-                        return <option key={l} value={l} title={desc}>{l}{futureOpt ? ' ⟨future⟩' : ''}</option>;
+                        return <option key={l} value={l} title={desc}>{masterOptions?.find(option => option.value === l)?.label ?? l}{futureOpt ? ' ⟨future⟩' : ''}</option>;
                     })}
                 </select>
+                {masterOptions !== undefined && choices.length === 0 && <div className="help">Configure this dropdown in central master data.</div>}
                 {typeof meta.options[0] === 'object' && !showCustom && sv && (
                     <div className="pm-insights-opt-desc">{(meta.options.find(o => typeof o === 'object' && o.label === sv) as { desc: string } | undefined)?.desc}</div>
                 )}
@@ -197,7 +202,7 @@ function MetaField({ fieldKey, meta, value, onChange, error }: {
     if (meta.type === 'radio') {
         const sv = String(value ?? '');
         return (
-            <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} full>
+            <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} full={!['media.coverMode', 'publishing.frequency'].includes(fieldKey)}>
                 <div className="pm-insights-choices">
                     {meta.options.map(o => {
                         const l = choiceLabel(o);
@@ -215,26 +220,23 @@ function MetaField({ fieldKey, meta, value, onChange, error }: {
 
     if (meta.type === 'multi') {
         const selected: string[] = Array.isArray(value) ? value.map(String) : [];
+        const summary = `${selected.length} selected · ${selected.slice(0, 3).map(v => masterOptions?.find(o => o.value === v)?.label ?? v).join(', ')}${selected.length > 3 ? '…' : ''}`;
         return (
-            <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} full>
-                <div className="pm-insights-choices">
-                    {meta.options.map(o => {
-                        const l = choiceLabel(o);
-                        const futureOpt = meta.futureOptions?.includes(l);
-                        const req = meta.requiredItems?.includes(l);
-                        return (
-                            <label key={l} className={`pm-insights-choice${req ? ' is-required' : ''}`}>
-                                <input
-                                    type="checkbox"
-                                    checked={selected.includes(l)}
-                                    disabled={req}
-                                    onChange={e => onChange(e.target.checked ? [...selected, l] : selected.filter(x => x !== l))}
-                                />
-                                {l}{futureOpt ? ' ⟨future⟩' : ''}{req ? ' (required)' : ''}
-                            </label>
-                        );
-                    })}
-                </div>
+            <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} full error={error}>
+                <details className="pm-insights-multi-disclosure">
+                    <summary>{summary}</summary>
+                    <div className="pm-insights-choices">
+                        {choices.map(l => {
+                            const required = meta.requiredItems?.includes(l);
+                            return <label key={l} className="pm-insights-choice">
+                                <input type="checkbox" checked={selected.includes(l)} disabled={required}
+                                    onChange={e => onChange(e.target.checked ? [...selected, l] : selected.filter(v => v !== l))} />
+                                {masterOptions?.find(o => o.value === l)?.label ?? l}{required ? ' (required)' : ''}
+                            </label>;
+                        })}
+                    </div>
+                </details>
+                {masterOptions !== undefined && choices.length === 0 && <div className="help">Configure these choices in central master data.</div>}
             </FieldWrap>
         );
     }
@@ -272,11 +274,9 @@ function MetaField({ fieldKey, meta, value, onChange, error }: {
         const arr = Array.isArray(value) ? value : [1280, 720];
         return (
             <FieldWrap label={label} help={help} future={isFuture} resetable={changed} onReset={onReset} error={error}>
-                <div style={{ display: 'flex', gap: 'var(--s2)', alignItems: 'center' }}>
-                    <input type="number" min={meta.min} max={meta.max} style={{ flex: 1 }} value={arr[0]} onChange={e => onChange([+e.target.value, arr[1]])} placeholder="Width" />
-                    <span>×</span>
-                    <input type="number" min={meta.min} max={meta.max} style={{ flex: 1 }} value={arr[1]} onChange={e => onChange([arr[0], +e.target.value])} placeholder="Height" />
-                    <span style={{ fontSize: '13px', color: 'var(--muted, #65748b)' }}>px</span>
+                <div className="pm-insights-dimensions-grid">
+                    <label>Width (px)<input type="number" min={meta.min} max={meta.max} value={arr[0]} onChange={e => onChange([+e.target.value, arr[1]])} /></label>
+                    <label>Height (px)<input type="number" min={meta.min} max={meta.max} value={arr[1]} onChange={e => onChange([arr[0], +e.target.value])} /></label>
                 </div>
             </FieldWrap>
         );
@@ -401,7 +401,7 @@ function ListEditor({ label, help, items, onChange, placeholder, itemType, futur
     );
 }
 
-function TopicTable({ topics, onUpdate }: { topics: { name: string; enabled: boolean; priority: number; description: string; aliases: string; audience: string }[]; onUpdate: (t: typeof topics) => void }) {
+function TopicTable({ topics, onUpdate, options }: { options: MasterOption[]; topics: { name: string; enabled: boolean; priority: number; description: string; aliases: string; audience: string }[]; onUpdate: (t: typeof topics) => void }) {
     const [editing, setEditing] = useState<number | null>(null);
     const [adding, setAdding] = useState(false);
     const [draft, setDraft] = useState({ name: '', description: '', aliases: '', audience: '' });
@@ -410,7 +410,7 @@ function TopicTable({ topics, onUpdate }: { topics: { name: string; enabled: boo
         <InsightsCard>
             <div className="pm-insights-split">
                 <h3>Primary topics</h3>
-                <button type="button" className="pm-admin-button pm-admin-button-sm" onClick={() => { setAdding(true); setDraft({ name: '', description: '', aliases: '', audience: '' }); }}>Add topic</button>
+                <Link className="pm-admin-button pm-admin-button-sm" href={applicationUrl('/admin/master-data?category=insight_topic')}>Add topic</Link>
             </div>
             <div className="pm-insights-tablewrap pm-insights-config-table-wrap">
                 <table>
@@ -436,7 +436,7 @@ function TopicTable({ topics, onUpdate }: { topics: { name: string; enabled: boo
                     <h4>{adding ? 'Add topic' : 'Edit topic'}</h4>
                     <div className="pm-insights-field-grid">
                         <FieldWrap label="Topic name" help="2–60 chars, unique">
-                            <input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} />
+                            <select value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} disabled={editing !== null}><option value="">Select from master data</option>{options.filter(o => !topics.some(t => t.name === o.value) || o.value === draft.name).map(o => <option key={o.id} value={o.value}>{o.label}</option>)}</select>
                         </FieldWrap>
                         <FieldWrap label="Description" help="1–250 chars" full>
                             <textarea value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} maxLength={250} rows={2} />
@@ -453,7 +453,7 @@ function TopicTable({ topics, onUpdate }: { topics: { name: string; enabled: boo
                     </div>
                     <div style={{ display: 'flex', gap: 'var(--s2)', marginTop: 'var(--s3)' }}>
                         <button type="button" className="pm-admin-button pm-admin-button-primary pm-admin-button-sm" onClick={() => {
-                            if (!draft.name.trim()) return;
+                            if (!options.some(o => o.value === draft.name)) return;
                             if (adding) {
                                 onUpdate([...topics, { name: draft.name.trim(), enabled: true, priority: topics.length + 1, description: draft.description, aliases: draft.aliases, audience: draft.audience }]);
                             } else if (editing !== null) {
@@ -470,11 +470,13 @@ function TopicTable({ topics, onUpdate }: { topics: { name: string; enabled: boo
     );
 }
 
-function ArticleTypesTable({ types, onUpdate }: { types: { name: string; family: string; min: number; max: number; enabled: boolean; freshness: string }[]; onUpdate: (t: typeof types) => void }) {
+function ArticleTypesTable({ types, onUpdate, options, families }: { options: MasterOption[]; families: MasterOption[]; types: { name: string; family: string; min: number; max: number; enabled: boolean; freshness: string }[]; onUpdate: (t: typeof types) => void }) {
     const [editing, setEditing] = useState<number | null>(null);
+    const [adding, setAdding] = useState(false);
+    const [newType, setNewType] = useState('');
     return (
         <InsightsCard>
-            <div className="pm-insights-split"><h3>Article types & word ranges</h3><button type="button" className="pm-admin-button pm-admin-button-sm" onClick={() => setEditing(0)}>Add article type</button></div>
+            <div className="pm-insights-split"><h3>Article types & word ranges</h3><Link className="pm-admin-button pm-admin-button-sm" href={applicationUrl('/admin/master-data?category=insight_article_type')}>Add article type</Link></div>
             <div className="pm-insights-tablewrap pm-insights-config-table-wrap">
                 <table>
                     <thead><tr><th>Type</th><th>Family</th><th>Minimum</th><th>Maximum</th><th>Enabled</th><th>Actions</th></tr></thead>
@@ -492,15 +494,14 @@ function ArticleTypesTable({ types, onUpdate }: { types: { name: string; family:
                     </tbody>
                 </table>
             </div>
+            {adding && <div className="pm-insights-modal-inline"><h4>Add article type</h4><FieldWrap label="Article type" help="Select an active type from master data"><select value={newType} onChange={e => setNewType(e.target.value)}><option value="">Select from master data</option>{options.filter(o => !types.some(t => t.name === o.value)).map(o => <option key={o.id} value={o.value}>{o.label}</option>)}</select></FieldWrap><button type="button" className="pm-admin-button pm-admin-button-sm" disabled={!newType} onClick={() => { if (options.some(o => o.value === newType)) { onUpdate([...types, { name: newType, family: families[0]?.value ?? '', min: 300, max: 600, enabled: true, freshness: '' }]); setAdding(false); } }}>Add</button><button type="button" className="pm-admin-button pm-admin-button-sm" onClick={() => setAdding(false)}>Cancel</button></div>}
             {editing !== null && (
                 <div className="pm-insights-modal-inline">
                     <h4>Edit article type</h4>
                     <div className="pm-insights-field-grid">
                         <FieldWrap label="Family" help="News & trends, Career & learning, or Either">
                             <select value={types[editing].family} onChange={e => { const next = [...types]; next[editing] = { ...next[editing], family: e.target.value }; onUpdate(next); }}>
-                                <option>News & trends</option>
-                                <option>Career & learning</option>
-                                <option>Either</option>
+                                {families.map(f => <option key={f.id} value={f.value}>{f.label}</option>)}
                             </select>
                         </FieldWrap>
                         <FieldWrap label="Freshness class" help="How time-sensitive this type is">
@@ -656,24 +657,24 @@ function ReviewChecklistEditor({ items, onChange }: { items: string[]; onChange:
     );
 }
 
-function ApprovalRolesEditor({ roles, onChange }: { roles: Record<string, string[]>; onChange: (r: Record<string, string[]>) => void }) {
+function ApprovalRolesEditor({ roles, onChange, options }: { roles: Record<string, string[]>; onChange: (r: Record<string, string[]>) => void; options: { id: number; name: string }[] }) {
     return (
         <div className="pm-insights-config-field pm-insights-field-full">
             <label className="pm-insights-field-label">Approval role mapping</label>
             <div className="pm-insights-tablewrap">
                 <table>
-                    <thead><tr><th>Editorial role</th><th>Mapped application role(s)</th></tr></thead>
+                    <thead><tr><th>Permission</th><th>Application role</th></tr></thead>
                     <tbody>
                         {Object.entries(roles).map(([role, appRoles]) => (
                             <tr key={role}>
                                 <td>{role}</td>
-                                <td><input value={appRoles.join(', ')} onChange={e => onChange({ ...roles, [role]: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })} /></td>
+                                <td><select value={appRoles[0] ?? ''} disabled={options.length === 0} onChange={e => onChange({ ...roles, [role]: [e.target.value] })}><option value="">{options.length ? 'Select role' : 'No roles available'}</option>{options.map(option => <option key={option.id} value={option.name}>{option.name}</option>)}</select></td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
-            <div className="help">Map editorial workflow roles to existing application roles.</div>
+            <div className="help">Draft mapping only. Live permissions continue to use the application role directory and server checks.</div>
         </div>
     );
 }
@@ -691,24 +692,27 @@ function PortfolioBalance() {
     );
 }
 
-function ActivationPanel({ configSaved }: { configSaved: number[] }) {
-    return (
-        <InsightsCard>
-            <h3>Activation readiness</h3>
-            {configSections.map((label, i) => (
-                <div key={label} className="pm-insights-checkline">
-                    <span>{i + 1}. {label}</span>
-                    <InsightsBadge tone={configSaved.includes(i) ? 'good' : 'warn'}>
-                        {configSaved.includes(i) ? 'Configured' : 'Review needed'}
-                    </InsightsBadge>
-                </div>
-            ))}
-            <div className="pm-insights-callout is-warning" style={{ marginTop: 'var(--s3)' }}>
-                All required tests and owner policy settings must be complete before activation. Scheduled generation is a separate opt-in.
-            </div>
-            <button type="button" className="pm-admin-button pm-admin-button-primary" disabled>Review and activate</button>
-        </InsightsCard>
-    );
+function PerformanceTargets({ value, onChange }: { value?: Record<string, string>; onChange: (v: Record<string, string>) => void }) {
+    const targets = [
+        ['readerPage', 'Reader page p95 (ms)'], ['api', 'API p95 (ms)'],
+        ['queue', 'Queue p95 (seconds)'], ['draftGeneration', 'Draft generation p95 (seconds)'],
+        ['availability', 'Availability target (%)'],
+    ];
+    return <div className="pm-insights-config-field pm-insights-field-full">
+        <label className="pm-insights-field-label">Performance benchmark targets</label>
+        <div className="pm-insights-performance-grid">{targets.map(([key, label]) => <label key={key}>{label}<input type="number" min="0" value={value?.[key] ?? ''} placeholder="Unset" onChange={e => onChange({ ...value, [key]: e.target.value })} /></label>)}</div>
+        <div className="help">Set reader/API latency, draft duration, queue latency and reliability targets before launch. These are targets, not measured results.</div>
+        <div className="pm-insights-field-state">Production benchmark required</div>
+    </div>;
+}
+
+function ActivationPanel() {
+    return <InsightsCard className="pm-insights-activation-card">
+        <h3>Activation readiness</h3>
+        <div className="pm-insights-activation-list">{configSections.map(label => <div key={label} className="pm-insights-activation-row"><span>{label}</span><InsightsBadge tone="warn">Test required</InsightsBadge></div>)}</div>
+        <div className="pm-insights-callout is-warning">Live provider capabilities, evidence verification, security, permissions, budget, retention and pilot review are production prerequisites.</div>
+        <div className="pm-insights-config-action-group"><button type="button" className="pm-admin-button pm-admin-button-primary" disabled title="Production readiness tests are not recorded">Activate configuration</button><button type="button" className="pm-admin-button" disabled title="Sample data cannot be loaded into production settings">Load sample setup</button></div>
+    </InsightsCard>;
 }
 
 function ConfigHistory() {
@@ -727,68 +731,68 @@ function ConfigHistory() {
 
 /* ── Save handler ── */
 const BACKEND_MAP: Record<string, { backendKey: string; section: string }> = {
+    // Section 1: Editorial Profile
+    'profile.name': { backendKey: 'publication_name', section: 'ai' },
+    'profile.mission': { backendKey: 'editorial_mission', section: 'ai' },
     'profile.extraExclusions': { backendKey: 'excluded_topics', section: 'ai' },
-    'profile.recommendations': { backendKey: 'cover_enabled', section: 'ai' },
+    'profile.tone': { backendKey: 'editorial_tone', section: 'ai' },
+    'profile.geo': { backendKey: 'geographic_coverage', section: 'ai' },
+    'profile.sensitive': { backendKey: 'sensitive_content_policy', section: 'ai' },
+    'profile.jobCoverage': { backendKey: 'job_coverage_policy', section: 'ai' },
+    'profile.recommendations': { backendKey: 'learning_recommendations', section: 'ai' },
+    // Section 2: Topics & Article Types
     'topics.cooldownDays': { backendKey: 'topic_cooldown', section: 'ai' },
     'topics.tags': { backendKey: 'preferred_tags', section: 'ai' },
+    'topics.rotation': { backendKey: 'topic_rotation_strategy', section: 'ai' },
+    // Section 3: Research & Evidence
+    'research.discoveryMode': { backendKey: 'discovery_mode', section: 'content' },
     'research.maxCalls': { backendKey: 'research_max_tool_calls', section: 'content' },
     'research.similarityThreshold': { backendKey: 'similarity_threshold', section: 'ai' },
     'research.originalityLookback': { backendKey: 'history_days', section: 'ai' },
+    'research.depth': { backendKey: 'research_depth', section: 'content' },
+    'research.verification': { backendKey: 'verification_approach', section: 'content' },
     'evidence.newsDays': { backendKey: 'lookback_days', section: 'content' },
-    'quality.reviewReadyScore': { backendKey: 'quality_minimum', section: 'ai' },
-    'quality.makerChecker': { backendKey: 'quality_enabled', section: 'ai' },
-    'writing.editorialInstructions': { backendKey: 'quality_instructions', section: 'ai' },
-    'media.coverMode': { backendKey: 'cover_enabled', section: 'ai' },
-    'media.prompt': { backendKey: 'cover_prompt', section: 'ai' },
-    'publishing.enabled': { backendKey: 'automation_enabled', section: 'schedule' },
-    'publishing.frequency': { backendKey: 'frequency', section: 'schedule' },
-    'publishing.days': { backendKey: 'publish_days', section: 'schedule' },
-    'publishing.times': { backendKey: 'publish_times', section: 'schedule' },
-    'publishing.timezone': { backendKey: 'timezone', section: 'schedule' },
-    'publishing.leadHours': { backendKey: 'lead_hours', section: 'schedule' },
+    'evidence.trendDays': { backendKey: 'trend_lookback_days', section: 'content' },
+    'evidence.evergreen': { backendKey: 'evergreen_override', section: 'ai' },
+    'evidence.opinion': { backendKey: 'opinion_policy', section: 'content' },
+    // Section 4: AI Connections & Budgets
     'budget.perRun': { backendKey: 'budget_per_run', section: 'ai' },
     'budget.perDay': { backendKey: 'budget_per_day', section: 'ai' },
     'budget.perMonth': { backendKey: 'budget_per_month', section: 'ai' },
+    'budget.warningPct': { backendKey: 'budget_warning_pct', section: 'ai' },
+    'run.retryAttempts': { backendKey: 'retry_attempts', section: 'ai' },
+    'run.retryDelay': { backendKey: 'retry_delay', section: 'ai' },
+    'run.repairPasses': { backendKey: 'repair_passes', section: 'ai' },
+    'run.concurrency': { backendKey: 'run_concurrency', section: 'ai' },
+    // Section 5: Writing & Presentation
+    'writing.readability': { backendKey: 'readability_level', section: 'ai' },
+    'writing.structure': { backendKey: 'article_structure', section: 'ai' },
+    'writing.style': { backendKey: 'writing_style', section: 'ai' },
+    'writing.editorialInstructions': { backendKey: 'editorial_instructions', section: 'ai' },
+    // Section 6: Quality & Approval
+    'quality.reviewReadyScore': { backendKey: 'quality_minimum', section: 'ai' },
+    'quality.makerChecker': { backendKey: 'quality_enabled', section: 'ai' },
+    'quality.workflow': { backendKey: 'approval_workflow', section: 'ai' },
+    'quality.factPrompt': { backendKey: 'fact_check_instructions', section: 'ai' },
+    'quality.reviewPrompt': { backendKey: 'review_instructions', section: 'ai' },
+    // Section 7: Images & Media
+    'media.style': { backendKey: 'cover_style', section: 'ai' },
+    'media.coverAspect': { backendKey: 'cover_aspect', section: 'ai' },
+    'media.prompt': { backendKey: 'cover_prompt', section: 'ai' },
+    'media.composition': { backendKey: 'cover_composition', section: 'ai' },
+    'media.palette': { backendKey: 'cover_palette', section: 'ai' },
+    // Section 8: Publishing & Access
+    'publishing.enabled': { backendKey: 'automation_enabled', section: 'ai' },
+    'publishing.timezone': { backendKey: 'timezone', section: 'ai' },
+    'publishing.leadHours': { backendKey: 'lead_hours', section: 'ai' },
 };
-
-function useSectionSave() {
-    const [busy, setBusy] = useState(false);
-    const [saved, setSaved] = useState(false);
-    const [error, setError] = useState('');
-
-    const save = useCallback((section: string, data: Record<string, unknown>, visibleKeys?: string[]) => {
-        if (busy) return;
-        const payload: Record<string, unknown> = { settings_section: section };
-        for (const [protoKey, mapping] of Object.entries(BACKEND_MAP)) {
-            if (mapping.section === section && protoKey in data) {
-                if (visibleKeys && !visibleKeys.includes(protoKey)) continue;
-                let val = data[protoKey];
-                if (Array.isArray(val)) val = val.join(', ');
-                payload[mapping.backendKey] = val;
-            }
-        // Persist the complete prototype configuration as well as the legacy
-        // fields above. This keeps newer UI fields (topics, article types,
-        // profile controls, etc.) from disappearing after a reload.
-        payload.insights_state = JSON.stringify(data);
-        }
-        setBusy(true); setError(''); setSaved(false);
-        router.put(applicationUrl('/admin/ai/insights'), payload as Record<string, string | number | boolean | string[] | null>, {
-            preserveScroll: true,
-            onSuccess: () => setSaved(true),
-            onError: errors => setError(Object.values(errors).join(' · ') || 'Could not save.'),
-            onFinish: () => setBusy(false),
-        });
-    }, [busy]);
-
-    return { busy, saved, error, save };
-}
 
 function backendSectionForStep(step: number): string {
     // These are the persisted CareerTrendSettings buckets. The prototype has
     // nine editorial stages, but the existing backend stores them in three
     // validated sections.
     if (step === 2) return 'content';
-    if (step === 7) return 'schedule';
+    if (step === 7) return 'content';
     return 'ai';
 }
 
@@ -822,23 +826,15 @@ function validateSection(keys: string[], state: Record<string, unknown>): Record
 }
 
 /* ── Section renderer ── */
-function SectionContent({ sectionIndex, state, onChange, onSetState, validationErrors, showErrors, workspace }: {
+function SectionContent({ sectionIndex, state, onChange, onSetState, validationErrors, showErrors, workspace, masterData, editorialRoleOptions }: {
     sectionIndex: number; state: Record<string, unknown>; onChange: (key: string, val: unknown) => void;
     onSetState: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
-    validationErrors: Record<string, string>; showErrors: boolean; workspace: Workspace;
+    validationErrors: Record<string, string>; showErrors: boolean; workspace: Workspace; masterData: InsightMasterData; editorialRoleOptions: { id: number; name: string }[];
 }) {
     const keys = SECTION_FIELDS[sectionIndex] ?? [];
     const groups = SECTION_GROUPS[sectionIndex] ?? ['General'];
 
-    const { busy, saved, error, save } = useSectionSave();
-    const [saveTouched, setSaveTouched] = useState(false);
-    // Validation feedback belongs to the current action/section, not to the
-    // shared component instance that remains mounted while switching tabs.
-    useEffect(() => {
-        setSaveTouched(false);
-    }, [sectionIndex]);
-    const touched = saveTouched || showErrors;
-    const hasErrors = Object.keys(validationErrors).length > 0;
+    const touched = showErrors;
 
     const renderField = (key: string) => {
         const meta = M[key];
@@ -851,9 +847,33 @@ function SectionContent({ sectionIndex, state, onChange, onSetState, validationE
                 value={state[key] ?? meta.value}
                 onChange={v => onChange(key, v)}
                 error={touched ? validationErrors[key] : undefined}
+                masterOptions={['research.', 'evidence.', 'writing.', 'quality.', 'media.', 'publishing.', 'access.', 'feed.', 'notifications.', 'monitor.'].some(prefix => key.startsWith(prefix)) && ['select', 'multi'].includes(meta.type) ? masterData[key === 'media.coverAspect' ? 'editorial_image_ratio' : `insight_cfg_${key.replace(/([A-Z])/g, '_$1').replace('.', '_').toLowerCase()}`] ?? [] : undefined}
             />
         );
     };
+
+    const fieldRow = (left: string, right?: string) => (
+        <div className="pm-insights-config-row" key={`${left}:${right ?? ''}`}>
+            {renderField(left)}{right ? renderField(right) : <span aria-hidden="true" />}
+        </div>
+    );
+    const advancedFields = (keysToShow: string[], count: number) => (
+        <InsightsCard className="pm-insights-config-advanced-card">
+            <details>
+                <summary>Advanced settings &amp; task prompts ({count})</summary>
+                <div className="pm-insights-config-rows">{keysToShow.map(key => fieldRow(key))}</div>
+            </details>
+        </InsightsCard>
+    );
+    const qualityChecklist = <ReviewChecklistEditor
+        items={(state['quality.reviewChecklist'] as string[]) ?? [...REVIEW_CHECKS]}
+        onChange={v => onChange('quality.reviewChecklist', v)}
+    />;
+    const qualityRoles = <ApprovalRolesEditor
+        roles={(state['quality.approvalRoles'] as Record<string, string[]>) ?? { Author: ['Author'], Editor: ['Editor'], Publisher: ['Publisher'], Administrator: ['Admin'] }}
+        onChange={v => onChange('quality.approvalRoles', v)}
+        options={editorialRoleOptions}
+    />;
 
     const renderGroupFields = (group: string) => {
         return keys
@@ -899,11 +919,14 @@ function SectionContent({ sectionIndex, state, onChange, onSetState, validationE
             {sectionIndex === 1 && (
                 <>
                     <TopicTable
-                        topics={(state._topics as typeof TOPICS_SEED extends string[] ? { name: string; enabled: boolean; priority: number; description: string; aliases: string; audience: string }[] : never) ?? TOPICS_SEED.map((n, i) => ({ name: n, enabled: true, priority: i + 1, description: '', aliases: '', audience: '' }))}
+                        options={masterData.insight_topic ?? []}
+                        topics={state._topics as { name: string; enabled: boolean; priority: number; description: string; aliases: string; audience: string }[]}
                         onUpdate={t => onChange('_topics', t)}
                     />
                     <ArticleTypesTable
-                        types={(state._types as { name: string; family: string; min: number; max: number; enabled: boolean; freshness: string }[]) ?? TYPES_SEED.map(t => ({ name: t[0], family: t[1], min: t[2], max: t[3], enabled: true, freshness: '' }))}
+                        options={masterData.insight_article_type ?? []}
+                        families={masterData.insight_family ?? []}
+                        types={state._types as { name: string; family: string; min: number; max: number; enabled: boolean; freshness: string }[]}
                         onUpdate={t => onChange('_types', t)}
                     />
                 </>
@@ -960,8 +983,155 @@ function SectionContent({ sectionIndex, state, onChange, onSetState, validationE
                 </>
             )}
 
+            {sectionIndex === 2 && <>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Discovery controls</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('research.discoveryMode')}
+                        {fieldRow('research.sourceClasses')}
+                        {fieldRow('research.candidateTarget', 'research.failureAction')}
+                        {fieldRow('research.depth')}
+                    </div>
+                </InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Freshness and sufficiency</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('evidence.newsDays', 'evidence.trendDays')}
+                        {fieldRow('evidence.researchCurrent', 'evidence.evergreen')}
+                        {fieldRow('evidence.opinion', 'evidence.background')}
+                        {fieldRow('evidence.primaryException', 'evidence.broadClaims')}
+                        {fieldRow('evidence.conflicts', 'evidence.publicTraceability')}
+                        {fieldRow('evidence.unreachable', 'research.verification')}
+                    </div>
+                </InsightsCard>
+                {advancedFields(['research.publisherExploreTarget','research.maxCalls','research.alternativePasses','research.publisherCooldown','research.originalityLookback','research.similarityThreshold','research.candidateWeights','research.cacheTTL','evidence.storageRetention','research.discoveryPrompt','research.evidencePrompt'], 11)}
+            </>}
+
+            {sectionIndex === 4 && <>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Writing &amp; Presentation</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('writing.headlineTarget', 'writing.summaryTarget')}
+                        {fieldRow('writing.bodyLength', 'writing.readability')}
+                        {fieldRow('writing.headings')}
+                        {fieldRow('writing.blocks')}
+                        {fieldRow('writing.emphasis', 'writing.tablePreference')}
+                        {fieldRow('writing.quotePreference', 'writing.chartPreference')}
+                        {fieldRow('writing.calloutPreference', 'writing.takeaway')}
+                        {fieldRow('writing.inlineCitations', 'writing.sourceList')}
+                        {fieldRow('writing.relatedLearning', 'writing.disclosure')}
+                    </div>
+                </InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card"><h3>Editorial presentation</h3><div className="pm-insights-config-rows">{fieldRow('writing.structure', 'writing.style')}</div></InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card"><h3>Reader presentation</h3><div className="pm-insights-config-rows">{fieldRow('writing.typography', 'writing.fontSize')}{fieldRow('writing.chartTypes')}</div></InsightsCard>
+                {advancedFields(['writing.readingSpeed', 'writing.editorialInstructions'], 2)}
+            </>}
+
+            {sectionIndex === 5 && <>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Quality &amp; Approval</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('quality.gates', 'quality.independentCheck')}
+                        {fieldRow('quality.manualApproval')}
+                        <div className="pm-insights-config-row pm-insights-config-row-full" key="roles">{qualityRoles}</div>
+                        {fieldRow('quality.makerChecker', 'quality.sensitiveHold')}
+                        {fieldRow('quality.softOverride', 'quality.repairPasses')}
+                        {fieldRow('quality.correctionNote')}
+                        <div className="pm-insights-config-row pm-insights-config-row-full" key="checklist">{qualityChecklist}</div>
+                        {fieldRow('quality.disclosurePolicy')}
+                    </div>
+                </InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card"><h3>Approval workflow</h3><div className="pm-insights-config-rows">{fieldRow('quality.workflow')}</div></InsightsCard>
+                {advancedFields(['quality.rubric','quality.reviewReadyScore','quality.factPrompt','quality.reviewPrompt'], 4)}
+            </>}
+
+            {sectionIndex === 6 && <>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Images &amp; Media</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('media.coverMode', 'media.imageRoute')}
+                        {fieldRow('media.coverAspect', 'media.deliveryDimensions')}
+                        {fieldRow('media.nativeSize', 'media.style')}
+                        {fieldRow('media.inlineEnabled', 'media.coverFailure')}
+                        {fieldRow('media.coverTiming', 'media.captionAlt')}
+                        {fieldRow('media.disclosure')}
+                    </div>
+                </InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Visual direction</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('media.composition', 'media.palette')}
+                        {fieldRow('media.background', 'media.icons')}
+                        {fieldRow('media.text', 'media.dataVisual')}
+                        {String(state['media.text']).includes('overlay') && fieldRow('media.overlayFont')}
+                    </div>
+                </InsightsCard>
+                {advancedFields(['media.inlineMax','media.visualHistoryDays','media.fileTypes','media.maxUploadMB','media.prompt'], 5)}
+            </>}
+
+            {sectionIndex === 7 && <>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Generation and scheduling</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('publishing.approvalMode', 'publishing.enabled')}
+                        {fieldRow('publishing.frequency', 'publishing.volume')}
+                        {String(state['publishing.frequency']) === 'Weekly' && fieldRow('publishing.days')}
+                        {fieldRow('publishing.times')}
+                        {fieldRow('publishing.timezone', 'publishing.leadHours')}
+                        {fieldRow('publishing.lateApproval', 'publishing.missedSlots')}
+                        {fieldRow('publishing.manual', 'publishing.autoReleaseApproved')}
+                        {fieldRow('publishing.nextSlot')}
+                    </div>
+                </InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Access and feed</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('access.default')}
+                        {fieldRow('access.premiumEntitlements')}
+                        {fieldRow('access.previewMode', 'access.previewFields')}
+                        {fieldRow('feed.ranking')}
+                        {fieldRow('feed.filters')}
+                        {fieldRow('feed.navigation')}
+                        {fieldRow('feed.sourceLabel', 'feed.readingTime')}
+                    </div>
+                </InsightsCard>
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Reader features and notifications</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('readers.reactions', 'readers.comments')}
+                        {fieldRow('readers.saveShare', 'readers.followTopics')}
+                        {fieldRow('readers.usefulness', 'readers.accuracyReports')}
+                        {fieldRow('notifications.topic')}
+                        {fieldRow('notifications.channels')}
+                        {fieldRow('notifications.editor', 'recommendations.catalog')}
+                    </div>
+                </InsightsCard>
+            </>}
+
+            {sectionIndex === 8 && <>
+                <ActivationPanel />
+                <InsightsCard className="pm-insights-config-prototype-card">
+                    <h3>Diagnostics &amp; Monitoring</h3>
+                    <div className="pm-insights-config-rows">
+                        {fieldRow('monitor.dashboardRange', 'monitor.costAlerts')}
+                        {fieldRow('monitor.failureAlerts', 'monitor.diversityWindow')}
+                        {fieldRow('monitor.auditRetention')}
+                        <div className="pm-insights-config-row pm-insights-config-row-full" key="performance">
+                            <PerformanceTargets value={state['monitor.performanceTargets'] as Record<string, string> | undefined} onChange={v => onChange('monitor.performanceTargets', v)} />
+                        </div>
+                        {fieldRow('monitor.testFixtures')}
+                        <div className="pm-insights-config-row" key="diagnostic-actions">
+                            <div className="pm-insights-config-field"><label>Export configuration</label><button type="button" className="pm-admin-button" disabled title="A server-backed configuration export is not available">Export configuration JSON</button><div className="help">Server-backed export is not configured.</div></div>
+                            <div className="pm-insights-config-field"><label>Configuration history</label><Link className="pm-admin-button" href={applicationUrl('/admin/ai/insights?tab=history')}>View configuration history</Link><div className="help">View recorded configuration changes.</div></div>
+                        </div>
+                        <div className="pm-insights-config-row" key="activation-action"><div className="pm-insights-config-field"><label>Configuration activation</label><button type="button" className="pm-admin-button" disabled title="Activation requires approved readiness checks">Review and activate</button><div className="help">Activation is unavailable until production checks are recorded.</div></div></div>
+                    </div>
+                </InsightsCard>
+                {advancedFields(['monitor.logLevel'], 1)}
+            </>}
+
             {/* Regular fields by group */}
-            {sectionIndex !== 0 && groups.map(group => {
+            {![0, 2, 4, 5, 6, 7, 8].includes(sectionIndex) && groups.map(group => {
                 const groupFields = renderGroupFields(group);
                 const hasContent = groupFields.some(f => f !== null);
                 if (!hasContent && sectionIndex !== 0 && sectionIndex !== 1 && sectionIndex !== 3 && sectionIndex !== 5 && sectionIndex !== 8) return null;
@@ -986,6 +1156,7 @@ function SectionContent({ sectionIndex, state, onChange, onSetState, validationE
                                     <ApprovalRolesEditor
                                         roles={(state['quality.approvalRoles'] as Record<string, string[]>) ?? { Author: ['Author'], Editor: ['Editor'], Publisher: ['Publisher'], Administrator: ['Admin'] }}
                                         onChange={v => onChange('quality.approvalRoles', v)}
+                                        options={editorialRoleOptions}
                                     />
                                 </>
                             )}
@@ -994,44 +1165,12 @@ function SectionContent({ sectionIndex, state, onChange, onSetState, validationE
                 );
             })}
 
-            {/* Section 8: Activation + History */}
-            {sectionIndex === 8 && (
-                <>
-                    <ActivationPanel configSaved={[]} />
-                    <ConfigHistory />
-                </>
-            )}
-
-            {/* Save bar */}
-            <div className="pm-insights-sticky-save">
-                <div className="pm-insights-editor-actions">
-                    <button type="button" className="pm-admin-button" onClick={() => {
-                        setSaveTouched(false);
-                        for (const key of keys) {
-                            const meta = M[key];
-                            if (meta) onChange(key, meta.value);
-                        }
-                    }}>
-                        Restore defaults
-                    </button>
-                    <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={busy} onClick={() => {
-                        setSaveTouched(true);
-                        if (hasErrors) return;
-                        save(backendSectionForStep(sectionIndex), state, keys);
-                    }}>
-                        {busy ? 'Saving…' : 'Save draft'}
-                    </button>
-                    {saved && <span className="pm-admin-success">Settings saved.</span>}
-                    {error && <span className="pm-admin-error" role="alert">{error}</span>}
-                    {touched && hasErrors && <span className="pm-admin-error" role="alert">Please fix the highlighted fields above.</span>}
-                </div>
-            </div>
         </>
     );
 }
 
 /* ── Main page ── */
-export default function InsightsConfiguration({ settings, researchConfigured, workspace }: Props) {
+export default function InsightsConfiguration({ settings, researchConfigured, workspace, insightMasterData = {}, editorialRoleOptions = [] }: Props) {
     const [step, setStep] = useState(0);
     const [state, setState] = useState<Record<string, unknown>>(() => {
         const initial: Record<string, unknown> = {};
@@ -1077,8 +1216,8 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                 }
             }
         }
-        initial._topics ??= TOPICS_SEED.map((n, i) => ({ name: n, enabled: true, priority: i + 1, description: '', aliases: '', audience: '' }));
-        initial._types ??= TYPES_SEED.map(t => ({ name: t[0], family: t[1], min: t[2], max: t[3], enabled: true, freshness: '' }));
+        initial._topics = (insightMasterData.insight_topic ?? []).map((o, i) => ({ name: o.value, enabled: true, priority: i + 1, description: '', aliases: '', audience: '', ...((initial._topics as {name: string}[] | undefined)?.find(t => t.name === o.value) ?? {}) }));
+        initial._types = (insightMasterData.insight_article_type ?? []).map(o => ({ name: o.value, family: (insightMasterData.insight_family ?? [])[0]?.value ?? '', min: 300, max: 600, enabled: true, freshness: '', ...((initial._types as {name: string}[] | undefined)?.find(t => t.name === o.value) ?? {}) }));
         initial._providers ??= [];
         initial._routes ??= {};
         return initial;
@@ -1144,7 +1283,7 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
             <InsightsShell
                 active="setup"
                 title={configSections[step]}
-                subtitle={step === 0 ? 'Establish the product mission and editorial identity before configuring AI.' : step === 1 ? 'Separate topics from editorial intent and reduce repetition without forcing quotas.' : `Step ${step + 1} of ${configSections.length} · Configuration`}
+                subtitle={['Establish the product mission and editorial identity before configuring AI.', 'Separate topics from editorial intent and reduce repetition without forcing quotas.', 'Discover distinct worthwhile stories first, verify selected story second. A large list of URLs is not a diversity strategy. There must be no preset publisher-domain input or required RSS list.', 'Configure AI connections and budgets.', 'Produce news-quality reading material, not a research checklist. Define one flexible article body, not individual mandatory opening, key finding, implications or conclusion fields.', 'Keep fact validation, quality scoring and human judgment separate.', 'Configure images and media.', 'Configure publishing and access.', 'Review diagnostics and monitoring.'][step]}
                 stage={step}
                 onStageChange={handleStepChange}
                 context={
@@ -1152,22 +1291,13 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                         <InsightsCard title="Setup overview">
                             <p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: '0 0 var(--s2)' }}>Step {step + 1} of {configSections.length}</p>
                             <progress value={step + 1} max={configSections.length} style={{ width: '100%' }} />
-                            {step === 1 && <><p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: 'var(--s3) 0 var(--s2)' }}>Active: Not activated</p><p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: 0 }}>Fields with a lock show the underlying policy or dependency. All editable fields can be reset individually.</p></>}
+                            {<><p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: 'var(--s3) 0 var(--s2)' }}>Active: Not activated</p><p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: 0 }}>Fields with a lock show the underlying policy or dependency. All editable fields can be reset individually.</p></>}
                         </InsightsCard>
-                        {step === 1 ? <InsightsCard title="Configuration status">
-                            <p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: '0 0 var(--s2)' }}>Saved stages: 0 / {configSections.length}</p>
-                            <p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: '0 0 var(--s2)' }}>Provider choices are examples; actual support requires integration and benchmark testing.</p>
-                            <button type="button" className="pm-admin-button pm-admin-button-sm">View history</button>{' '}
-                            <button type="button" className="pm-admin-button pm-admin-button-sm">Export JSON</button>
-                        </InsightsCard> : <InsightsCard title="Editorial guardrails">
-                            <p style={{ fontSize: '13px', color: 'var(--muted, #65748b)', margin: 0 }}>
-                                Approval is mandatory. Ineligible stories are deferred rather than published. No preset publisher whitelist. No fabricated claims or URLs.
-                            </p>
-                        </InsightsCard>}
-                        {step !== 1 && <InsightsCard title="Configuration versions">
-                            <button type="button" className="pm-admin-button pm-admin-button-sm">View history</button>{' '}
-                            <button type="button" className="pm-admin-button pm-admin-button-sm">Export JSON</button>
-                        </InsightsCard>}
+                        <InsightsCard title="Configuration status">
+                            <p>Saved stages: {typeof settings.insights_state === 'string' && settings.insights_state ? 'Draft saved' : 'None saved'}</p>
+                            <p>Provider choices require a configured integration and benchmark testing.</p>
+                            <Link className="pm-admin-button pm-admin-button-sm" href={applicationUrl('/admin/ai/insights?tab=history')}>View history</Link>
+                        </InsightsCard>
                     </>
                 }
             >
@@ -1179,21 +1309,34 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                     validationErrors={currentErrors}
                     showErrors={continueTouched}
                     workspace={workspace ?? { providers: [], models: [], credentials: [], route: null }}
+                    masterData={insightMasterData}
+                    editorialRoleOptions={editorialRoleOptions}
                 />
 
                 <div className="pm-insights-config-actions">
-                    <button type="button" className="pm-admin-button" disabled={step === 0} onClick={() => { setContinueTouched(false); setStep(step - 1); }}>
-                        ← Back
-                    </button>
-                    <button
-                        type="button"
-                        className="pm-admin-button pm-admin-button-primary"
-                        disabled={footerBusy}
-                        onClick={handleContinue}
-                    >
-                        {footerBusy ? 'Saving…' : isLastStep ? 'Save configuration' : 'Save & continue →'}
-                    </button>
-                    {footerSaved && isLastStep && <span className="pm-admin-success">Configuration saved.</span>}
+                    <div className="pm-insights-config-action-group">
+                        <button type="button" className="pm-admin-button" onClick={() => {
+                            setState(prev => {
+                                const next = { ...prev };
+                                for (const key of currentKeys) if (M[key]) next[key] = M[key].value;
+                                return next;
+                            });
+                            setContinueTouched(false);
+                        }}>Restore stage defaults</button>
+                        <button type="button" className="pm-admin-button" disabled title="A server-backed configuration test is not available">Run simulated test</button>
+                    </div>
+                    <div className="pm-insights-config-action-group">
+                        <button type="button" className="pm-admin-button" disabled={step === 0} onClick={() => { setContinueTouched(false); setStep(step - 1); }}>Back</button>
+                        <button type="button" className="pm-admin-button" disabled={footerBusy} onClick={() => {
+                            setContinueTouched(true);
+                            if (!hasCurrentErrors) saveCurrentStep();
+                        }}>{footerBusy ? 'Saving…' : 'Save draft'}</button>
+                        <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={footerBusy} onClick={handleContinue}>
+                            {footerBusy ? 'Saving…' : isLastStep ? 'Save configuration' : 'Save & continue'}
+                        </button>
+                    </div>
+                    {footerSaved && <span className="pm-admin-success">Configuration saved.</span>}
+                    {continueTouched && hasCurrentErrors && <span className="pm-admin-error" role="alert">Please fix the highlighted fields above.</span>}
                 </div>
             </InsightsShell>
         </AdminLayout>

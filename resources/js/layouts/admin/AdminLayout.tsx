@@ -13,6 +13,7 @@ import { homepageSections, type HomepageSection, type HomepageSectionVisibility 
 import { pmpPublicSections } from '@/components/admin/pmp-public-sections';
 import type { PmpPublicSection } from '@/types/pmp-public';
 import { dropdownGroups, navigationGroups } from '@/components/admin/catalog-groups';
+import { primaryTabs } from '@/components/admin/insights/InsightsShell';
 
 type Props = {
     title: string;
@@ -80,10 +81,10 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Compare Plans control', href: '/admin/public-pages/compare-plans' },
         { title: 'Refund Policy control', href: '/admin/public-pages/refund-policy' },
         { title: 'Insights newsroom', href: '/admin/ai/insights/dashboard' },
-        { title: 'Create insight', href: '/admin/ai/insights?section=reports' },
+        { title: 'Create insight', href: '/admin/ai/insights/create' },
         { title: 'Insights articles', href: '/admin/insight-reports' },
         { title: 'Insights review queue', href: '/admin/ai/insights?section=reports&list=review' },
-        { title: 'Insights generation runs', href: '/admin/ai/insights?section=setup&tab=history' },
+        { title: 'Insights generation runs', href: '/admin/ai/insights?section=operations&view=runs' },
         { title: 'Published & saved reports', href: '/admin/insight-reports' },
         { title: 'Insights setup', href: '/admin/ai/insights?section=setup' },
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
@@ -348,7 +349,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     </Link>)}
                 </div>}
                 <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isTrend ? 'is-active' : ''}`} aria-expanded={trendOpen} aria-controls="pm-admin-trend-submenu" onClick={() => setTrendOpen(open => !open)}><PanelTop size={18} aria-hidden="true"/><span>Insights</span>{trendOpen ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
-                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Insights sections">{[['dashboard','Dashboard','/admin/ai/insights/dashboard'],['create','Create insight','/admin/ai/insights?section=reports'],['articles','Articles','/admin/insight-reports'],['review','Review queue','/admin/ai/insights?section=reports&list=review'],['runs','Generation runs','/admin/ai/insights?section=setup&tab=history'],['setup','Configuration','/admin/ai/insights?section=setup']].map(([key,label,href]) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/insight-reports') ? 'articles' : active.endsWith('/dashboard') ? 'dashboard' : 'setup')) === key; return <Link key={key} href={applicationUrl(href)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
+                {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Insights sections">{primaryTabs.map(({ key, label, href }) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/insight-reports') ? 'articles' : active.endsWith('/dashboard') ? 'dashboard' : 'setup')) === key; return <Link key={key} href={applicationUrl(href)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Website &amp; navigation</h2>
                 <Link href={applicationUrl("/admin/branding")} aria-current={isBranding ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isBranding ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>

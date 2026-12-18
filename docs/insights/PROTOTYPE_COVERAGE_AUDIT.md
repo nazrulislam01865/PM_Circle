@@ -1,5 +1,27 @@
 # Prototype coverage audit — PMWaypoint Insights V2
 
+## Public reader prototype follow-up (2026-12-18)
+
+Canonical public reader reference: `PMwaypoint_Insights_Reader_Prototype.html`. Its local article records and developer notes are design and architecture references, not production data or instructions to create a second article store. The official design guideline was inspected. The six Insights documents named in the supplied AGENTS.md are absent from this checkout; the current seven documents in `docs/insights/` were read.
+
+| Screen | Prototype element | Production mapping | Status |
+|---|---|---|---|
+| Feed | Heading, four tabs, search, topic, region, type, access, featured insight, sort, cards, empty state | Existing published `trend_articles` listing and bookmark endpoint; newest/oldest ordering added | Partial: region/type/access and family tabs remain disabled until canonical indexed fields and query contracts exist; first current article is featured because no editorial featured flag exists |
+| Detail | Headline, summary, image, content, contents, sources, reader actions, related content | Existing published article serializer, sanitized Markdown, sections, verified sources, reactions, bookmarks, comments, related articles | Partial: contents links cover stored sections, not headings embedded in Markdown; versioned typed block JSON, charts, tables, statistics and inline source IDs have no production schema or renderer |
+| Developer notes | Versioned blocks, source IDs, access, editorial release, SEO, accessibility | Current published status gate and sanitized Markdown are reused | Backend decisions needed for approved immutable revisions, block schema, verified citations and entitlement; no prototype local storage or synthetic data used |
+
+Field/control traceability: feed has 4 tabs (2 server-backed, 2 disabled), search (backed), topic (backed), region/type/access (visible disabled), sort (backed), bookmark (backed), pagination (backed); detail has back link, bookmark/reaction/share/comments (existing system), section contents links and source links (backed when data exists). No matched desktop/tablet/mobile screenshots were captured in this follow-up, so visual fidelity is unverified. `npm run types:check`, PHP syntax check and `git diff --check` passed. The pre-existing deleted interactive prototype and untracked reader prototype were preserved.
+
+### Details renderer correction
+
+Approved article Markdown is now converted on the server to a versioned reader document (`schemaVersion: 1`) containing ordered heading, paragraph, list, quote, table, code and image blocks. The details page renders these blocks through one reusable component and derives article contents links from their headings. This uses the existing approved `trend_articles` publication gate and the existing sanitized Markdown conversion. A parser smoke check covered heading, paragraph, list and table order; TypeScript and PHP syntax checks passed. It is a transitional contract: AI still returns Markdown, not structured block JSON, and the existing generation schema has no structured chart/statistic/callout data, stable per-claim source IDs, or versioned media asset references. Those block types cannot be claimed complete. No viewport screenshots were captured.
+
+### Validated AI sections retained at release
+
+The current AI writer already returns ordered structured sections and source IDs. After the existing article template validates them against approved evidence, the new `readerDocument` keeps their order, text, source IDs, and optional key takeaway in the article's existing presentation JSON. Reader delivery checks every stored source ID and URL against the current canonical article-source relationships before using the document. Human edits to AI Markdown invalidate that document so stale blocks cannot appear beside revised prose; legacy and edited articles use the sanitized Markdown adapter. The source list and inline section references link to the existing verified source records. This avoids a second AI call, duplicate persistence, and synthetic chart or statistic blocks.
+
+Tests: `tests/Unit/InsightReaderDocumentTest.php` passes (3 tests, 6 assertions), covering order, source rejection, removal of unexpected HTML, and legacy conversion. Both `InsightUnifiedArticleCheck.php` and `CareerTrendArticleTemplateCheck.php` pass after loading the reader document class in their standalone harnesses. PHP syntax and diff checks passed. A later full TypeScript check was interrupted after an unusually long run with no output; the earlier check passed before the last SEO edit. The AI writer still cannot emit the richer chart/table/statistic/image data described in the prototype; source IDs currently attach to each AI section rather than each individual claim. Matched viewport screenshot QA remains open.
+
 Generated: 2026-12-17  
 Last updated: 2026-12-17
 

@@ -168,7 +168,7 @@ final class ProviderSafety
         if (! empty($context['_connection_diagnostic'])) return;
         $catalog = new AiFeatureCatalog;
         if (array_diff_key($catalog->schema($feature, $version)['properties'], $fields)) return;
-        $validated = $catalog->validate($feature, $result, $context['rubric'] ?? null, $version);
+        $validated = $catalog->validate($feature, $result, $context['rubric'] ?? null, $version, $schema);
         if ($feature === AiFeatureCatalog::LESSON_ASSISTANT && isset($context['context']['requested_language'])) {
             LessonAiLanguage::validateAnswer($validated['answer'], $context['context']['requested_language']);
         }

@@ -38,13 +38,13 @@ final class TrendReports
         return json_decode($row->presentation ?? '{}', true) ?: [];
     }
 
-    public static function readingMinutes(string $body): int
+    public static function readingMinutes(string $body, int $wordsPerMinute = 130): int
     {
         $words = preg_split('/\s+/u', trim($body), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        return min(120, max(1, (int) ceil(count($words) / 130)));
+        return min(120, max(1, (int) ceil(count($words) / max(80, $wordsPerMinute))));
     }
 
-    public static function serialize(object $row, Collection $sources, bool $detail = false): array
+    public static function serialize(object $row, Collection $sources, bool $detail = false, int $readingSpeed = 130): array
     {
         $meta = self::presentation($row);
         $articleSources = array_column($meta['articleSources'] ?? [], null, 'url');
@@ -64,10 +64,10 @@ final class TrendReports
             ...array_intersect_key($meta, array_flip(['articleType', 'geography', 'tags', 'eventDate', 'imageAlt'])), 'sample' => (bool) ($meta['sample'] ?? false),
         ];
         if ($detail) {
-            $result += array_intersect_key($meta, array_flip(['articleTitle', 'articleLead', 'articleCategoryLabel', 'hero', 'intro', 'listingDate']));
+            $result += array_intersect_key($meta, array_flip(['articleTitle', 'articleLead', 'articleCategoryLabel', 'hero', 'intro', 'listingDate', 'readerPresentation']));
             if ($row->ai_generated && empty($meta['sample'])) $result['hero'] = TrendCover::url($row->slug, $meta['hero'] ?? $meta['thumbnail'] ?? null);
             $result['intro'] ??= '';
-            $result['readMinutes'] = $meta['readMinutes'] ?? self::readingMinutes($row->body_markdown);
+            $result['readMinutes'] = $meta['readMinutes'] ?? self::readingMinutes($row->body_markdown, $readingSpeed);
             $result['sections'] = json_decode($row->sections ?? '[]', true) ?: [];
             // Markdown is rendered as sanitized HTML; raw HTML and unsafe protocols are disabled.
             $markdown = $row->body_markdown;
@@ -94,6 +94,9 @@ final class TrendReports
                 }
             }
             $result['bodyHtml'] = $html;
+            $result['readerDocument'] = isset($meta['readerDocument']) && is_array($meta['readerDocument'])
+                ? InsightReaderDocument::approvedDocument($meta['readerDocument'], $verified)
+                : InsightReaderDocument::fromSanitizedHtml($html, $verified);
         }
         return $result;
     }

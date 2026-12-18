@@ -52,10 +52,17 @@ final class CompatibleChatProvider implements AiProvider
     {
         if ($depth > 12) return false;
         if (isset($schema['enum']) && ! in_array($value, $schema['enum'], true)) return false;
+        if (isset($schema['anyOf']) && is_array($schema['anyOf'])) {
+            foreach ($schema['anyOf'] as $branch) {
+                if (self::matchesSchema($value, $branch, $depth + 1)) return true;
+            }
+            return false;
+        }
         foreach ((array) ($schema['type'] ?? []) as $type) {
             if ($type === 'null' && $value === null) return true;
             if ($type === 'boolean' && is_bool($value)) return true;
             if ($type === 'integer' && is_int($value)) return true;
+            if ($type === 'number' && (is_int($value) || is_float($value))) return true;
             if ($type === 'string' && is_string($value)) return true;
             if ($type === 'array' && is_array($value) && array_is_list($value) && count($value) <= 40) {
                 foreach ($value as $item) if (! self::matchesSchema($item, $schema['items'], $depth + 1)) return false;

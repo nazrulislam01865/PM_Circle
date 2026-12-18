@@ -1,3 +1,16 @@
+export type ReaderBlock =
+    | { type: 'heading'; text: string; level?: number; sourceIds?: string[] }
+    | { type: 'paragraph'; text: string; html?: string; sourceIds?: string[] }
+    | { type: 'list'; items: string[]; ordered?: boolean; sourceIds?: string[] }
+    | { type: 'callout'; title?: string; text: string; sourceIds?: string[] }
+    | { type: 'stats'; items: [string, string][]; caption?: string; sourceIds?: string[] }
+    | { type: 'chart'; title: string; items: [string, number][]; chartType?: 'bar' | 'line' | 'table'; unit?: string; note?: string; caption?: string; sourceIds?: string[] }
+    | { type: 'table'; title?: string; headers: string[]; rows: string[][]; caption?: string; sourceIds?: string[] }
+    | { type: 'quote'; text: string; attribution?: string; sourceIds?: string[] }
+    | { type: 'image'; photo?: string; alt?: string; caption?: string; sourceIds?: string[] }
+    | { type: 'code'; html?: string; text?: string }
+    | { type: 'unsupported'; html?: string; text?: string; sourceIds?: string[] };
+
 export type TrendArticle = {
     slug: string;
     reactionCount?: number;
@@ -28,6 +41,12 @@ export type TrendArticle = {
     intro?: string;
     sample?: boolean;
     bodyHtml?: string;
+    readerPresentation?: { typography?: string; fontSize?: number; inlineCitations?: string; sourceList?: string; readingSpeed?: number };
+    readerDocument?: {
+        schemaVersion: 1;
+        blocks: ReaderBlock[];
+        sources: { id?: string; title?: string; publisher?: string; published_date?: string; url: string }[];
+    } | null;
     sections?: { title: string; text?: string; bullets?: string[]; chart?: string; image?: string; imageAlt?: string }[];
 };
 

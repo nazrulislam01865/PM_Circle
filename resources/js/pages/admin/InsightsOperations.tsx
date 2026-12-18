@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { InsightsShell, InsightsCard, InsightsBadge, statusTone } from '@/components/admin/insights/InsightsShell';
 import { applicationUrl } from '@/lib/application-url';
@@ -32,49 +32,25 @@ const descriptions: Record<View, string> = {
 
 const formatRunDate = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
-function GeneratingBanner({ draftId, onComplete }: { draftId: string; onComplete: (id: string) => void }) {
+const ACTIVE_RUN_STATUSES = new Set(['research_queued', 'researching', 'queued', 'running', 'processing']);
+
+function GeneratingBanner({ run }: { run: Run }) {
     const [dots, setDots] = useState<string>('');
-    const [status, setStatus] = useState<string>('Generating');
     const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined);
-    const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
     useEffect(() => {
         intervalRef.current = setInterval(() => setDots(d => d.length >= 3 ? '' : d + '.'), 500);
         return () => clearInterval(intervalRef.current);
     }, []);
 
-    useEffect(() => {
-        let cancelled = false;
-        const poll = () => {
-            fetch(applicationUrl(`/admin/ai/insights/drafts/${draftId}`), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-                .then(res => { if (!res.ok) throw new Error('poll failed'); return res.json(); })
-                .then(data => {
-                    if (cancelled) return;
-                    const st = data?.status;
-                    if (st === 'research_queued' || st === 'researching') {
-                        setStatus(st === 'researching' ? 'Researching sources' : 'Queued for research');
-                    } else if (st === 'queued') {
-                        setStatus('Generating article');
-                    } else if (st === 'pending_review' || st === 'approved' || st === 'published') {
-                        onComplete(draftId);
-                    } else if (st === 'failed' || st === 'cancelled') {
-                        onComplete(draftId);
-                    }
-                })
-                .catch(() => {});
-        };
-        poll();
-        pollRef.current = setInterval(poll, 4000);
-        return () => { cancelled = true; clearInterval(pollRef.current); };
-    }, [draftId, onComplete]);
-
+    const status = run.status === 'researching' ? 'Researching sources' : run.status === 'research_queued' ? 'Queued for research' : run.status === 'running' || run.status === 'processing' ? 'Generating article' : 'Queued for generation';
     return (
         <div className="pm-insights-callout" style={{ display: 'flex', alignItems: 'center', gap: 'var(--s3)', marginBottom: 'var(--s4)' }}>
             <div style={{ width: 20, height: 20, border: '3px solid var(--primary, #2563eb)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'pm-spin 0.8s linear infinite' }} />
             <div>
                 <strong>{status}{dots}</strong>
                 <p style={{ margin: 'var(--s1) 0 0', fontSize: 'var(--text-sm)', color: 'var(--muted)' }}>
-                    Draft #{draftId} is being generated. This page will update automatically.
+                    Draft #{run.draft_id} is in progress. The run table updates automatically.
                 </p>
             </div>
         </div>
@@ -115,21 +91,25 @@ function CompletionPopup({ draftId, onDismiss }: { draftId: string; onDismiss: (
 
 export default function InsightsOperations({ view, timezone, runs, scheduled, monitoring }: Props) {
     const [expandedRun, setExpandedRun] = useState<string | null>(null);
-    const [generatingId, setGeneratingId] = useState<string | null>(null);
     const [completedId, setCompletedId] = useState<string | null>(null);
+    const trackedId = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('generating');
+    const activeRun = view === 'runs' ? runs.find(run => run.draft_id !== null && ACTIVE_RUN_STATUSES.has(run.status)) : undefined;
+    const trackedRun = trackedId ? runs.find(run => String(run.draft_id) === trackedId) : undefined;
+    const previousTrackedStatus = useRef<string | null>(null);
 
     useEffect(() => {
         if (view !== 'runs') return;
-        const params = new URLSearchParams(window.location.search);
-        const id = params.get('generating');
-        if (id) setGeneratingId(id);
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === 'visible') router.reload({ only: ['runs'] });
+        }, 4000);
+        return () => window.clearInterval(timer);
     }, [view]);
 
-    const handleComplete = useCallback((id: string) => {
-        setGeneratingId(null);
-        setCompletedId(id);
-        router.reload({ only: ['runs'] });
-    }, []);
+    useEffect(() => {
+        if (!trackedId || !trackedRun) return;
+        if (previousTrackedStatus.current && ACTIVE_RUN_STATUSES.has(previousTrackedStatus.current) && !ACTIVE_RUN_STATUSES.has(trackedRun.status) && ['pending_review', 'approved', 'published'].includes(trackedRun.status)) setCompletedId(trackedId);
+        previousTrackedStatus.current = trackedRun.status;
+    }, [trackedId, trackedRun?.status]);
 
     return (
         <AdminLayout title={titles[view]} active="/admin/ai/insights" selectedTrendSection={view} insightsMode>
@@ -145,7 +125,7 @@ export default function InsightsOperations({ view, timezone, runs, scheduled, mo
             >
                 {view === 'runs' && (
                     <>
-                        {generatingId && <GeneratingBanner draftId={generatingId} onComplete={handleComplete} />}
+                        {activeRun && <GeneratingBanner run={activeRun} />}
                         {completedId && <CompletionPopup draftId={completedId} onDismiss={() => setCompletedId(null)} />}
                         <InsightsCard>
                             <div className="pm-insights-card-heading">
@@ -159,12 +139,12 @@ export default function InsightsOperations({ view, timezone, runs, scheduled, mo
                                     </thead>
                                     <tbody>
                                         {runs.map((run, idx) => (<Fragment key={run.key}>
-                                            <tr style={generatingId && String(run.draft_id) === generatingId ? { background: 'var(--blue-50, #eff6ff)' } : undefined}>
+                                            <tr style={ACTIVE_RUN_STATUSES.has(run.status) ? { background: 'var(--blue-50, #eff6ff)' } : undefined}>
                                                 <td>{runs.length - idx}</td>
                                                 <td>{run.id ? `Request #${run.id}` : `Draft #${run.draft_id}`}</td>
                                                 <td>
-                                                    <InsightsBadge tone={generatingId && String(run.draft_id) === generatingId && ['queued', 'researching'].includes(run.status) ? 'warn' : statusTone(run.status)}>
-                                                        {generatingId && String(run.draft_id) === generatingId && ['queued', 'researching'].includes(run.status) ? 'generating' : run.status.replaceAll('_', ' ')}
+                                                    <InsightsBadge tone={ACTIVE_RUN_STATUSES.has(run.status) ? 'warn' : statusTone(run.status)}>
+                                                        {run.status.replaceAll('_', ' ')}
                                                     </InsightsBadge>
                                                 </td>
                                                 <td>{run.cost_usd === null ? '—' : Number(run.cost_usd).toFixed(4)}</td>

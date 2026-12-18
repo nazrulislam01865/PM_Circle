@@ -10,10 +10,10 @@
 
 /* ── Experience root ── */
 .pm-insights-experience { min-height: calc(100dvh - var(--header-height, 4.5rem)); background: var(--canvas); color: var(--ink); font-family: var(--font-ui); }
-.pm-insights-shell { display: block; min-height: 0; }
+.pm-insights-shell { display: flex; flex-direction: column; min-height: calc(100vh - 10rem); }
 
 /* ── Main content area ── */
-.pm-insights-main { min-width: 0; padding: var(--s5) clamp(var(--s4), 3vw, var(--s8)) var(--s8); max-width: 1600px; width: 100%; }
+.pm-insights-main { min-width: 0; padding: var(--s5) clamp(var(--s4), 3vw, var(--s8)) var(--s8); max-width: 1600px; width: 100%; flex: 1; display: flex; flex-direction: column; }
 
 /* ── Primary Newsroom tab strip ── */
 .pm-insights-tabs {
@@ -119,7 +119,7 @@
 .pm-insights-heading-actions { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 
 /* ── Content layout with optional context sidebar ── */
-.pm-insights-content { display: grid; gap: var(--s5); min-width: 0; }
+.pm-insights-content { display: grid; gap: var(--s5); min-width: 0; flex: 1; }
 .pm-insights-content.has-context {
     grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem);
     align-items: start;
@@ -916,8 +916,11 @@
 .pm-insights-multi-disclosure { position: relative; min-width: 0; }
 .pm-insights-multi-disclosure[open] > .pm-insights-choices { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; max-height: 18rem; overflow-y: auto; background: var(--surface); border: 1px solid var(--control-border); border-radius: 0 0 var(--radius-control) var(--radius-control); box-shadow: 0 8px 20px #10223d1c; }
 @media (max-width: 720px) { .pm-insights-config-row { grid-template-columns: 1fr; gap: 1.25rem; } .pm-insights-config-row > span[aria-hidden] { display: none; } }
-.pm-insights-config-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.pm-insights-config-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem; position: sticky; bottom: 0; padding: var(--s3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); z-index: 4; margin-top: var(--s4); }
 .pm-insights-config-action-group { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.pm-insights-config-primary-actions { justify-content: flex-end; }
+.pm-insights-config-status { grid-column: 1 / -1; min-height: 1.25rem; text-align: end; }
+@media (max-width: 900px) { .pm-insights-config-actions { grid-template-columns: 1fr; } .pm-insights-config-primary-actions, .pm-insights-config-status { justify-content: flex-start; text-align: start; } }
 .pm-insights-config-row .pm-insights-custom-value { width: 100%; }
 .pm-insights-config-row .pm-insights-config-field { align-self: start; }
 .pm-insights-activation-card h3 { margin: 0 0 1.25rem; }

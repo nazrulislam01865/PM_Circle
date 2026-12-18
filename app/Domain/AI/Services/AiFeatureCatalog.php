@@ -125,10 +125,10 @@ final class AiFeatureCatalog
         };
     }
 
-    public function validate(string $feature, array $result, ?array $rubric = null, int $version = 2): array
+    public function validate(string $feature, array $result, ?array $rubric = null, int $version = 2, ?array $schema = null): array
     {
         try {
-            $this->validateShape($result, $this->schema($feature, $version));
+            $this->validateShape($result, $schema ?? $this->schema($feature, $version));
         } catch (AiFailure $failure) {
             if ($feature === 'scenario_generate' && $version >= 3) {
                 $field = $failure->details['field'] ?? '';
@@ -226,13 +226,32 @@ final class AiFeatureCatalog
         if ($depth > 8) {
             throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
         }
-        $type = $schema['type'];
-        if (is_array($type)) {
-            if ($value === null && in_array('null', $type, true)) {
-                return;
+        if (isset($schema['anyOf']) && is_array($schema['anyOf'])) {
+            foreach ($schema['anyOf'] as $branch) {
+                try {
+                    $this->validateShape($value, $branch, $depth + 1, $field);
+                    return;
+                } catch (AiFailure) {
+                }
             }
-            $type = array_values(array_diff($type, ['null']))[0];
+            throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
         }
+        $types = (array) ($schema['type'] ?? []);
+        if (in_array('null', $types, true) && $value === null) {
+            return;
+        }
+        $nonNull = array_values(array_diff($types, ['null']));
+        if (count($nonNull) > 1) {
+            foreach ($nonNull as $candidate) {
+                try {
+                    $this->validateShape($value, [...$schema, 'type' => $candidate], $depth, $field);
+                    return;
+                } catch (AiFailure) {
+                }
+            }
+            throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
+        }
+        $type = $nonNull[0] ?? '';
         if ($type === 'object') {
             if (! is_array($value) || array_is_list($value) || array_keys($value) !== array_keys($schema['properties'])) {
                 // Order is not significant for JSON objects.
@@ -256,7 +275,9 @@ final class AiFeatureCatalog
             if (! is_string($value) || trim($value) === '' || mb_strlen($value) > 12000) {
                 throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
             }
-        } elseif (($type === 'integer' && (! is_int($value) || $value < ($schema['minimum'] ?? PHP_INT_MIN) || $value > ($schema['maximum'] ?? PHP_INT_MAX))) || ($type === 'boolean' && ! is_bool($value))) {
+        } elseif (($type === 'integer' && (! is_int($value) || $value < ($schema['minimum'] ?? PHP_INT_MIN) || $value > ($schema['maximum'] ?? PHP_INT_MAX)))
+            || ($type === 'number' && ((! is_int($value) && ! is_float($value)) || $value < ($schema['minimum'] ?? -INF) || $value > ($schema['maximum'] ?? INF)))
+            || ($type === 'boolean' && ! is_bool($value))) {
             throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
         }
     }

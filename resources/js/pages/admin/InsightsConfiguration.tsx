@@ -35,7 +35,7 @@ const SECTION_FIELDS: string[][] = [
     // 1: Topics & Article Types
     ['topics.items','types.items','topics.audienceFocus','topics.tags','topics.tagTarget','topics.cooldownDays','topics.rotation','types.lengthDeviation','types.selection','types.minWords'],
     // 2: Research & Evidence
-    ['research.discoveryMode','research.sourceClasses','research.candidateTarget','research.publisherExploreTarget','research.maxCalls','research.alternativePasses','research.publisherCooldown','research.originalityLookback','research.similarityThreshold','research.candidateWeights','research.failureAction','research.cacheTTL','evidence.newsDays','evidence.trendDays','evidence.researchCurrent','evidence.evergreen','evidence.opinion','evidence.background','evidence.primaryException','evidence.broadClaims','evidence.conflicts','evidence.publicTraceability','evidence.unreachable','evidence.storageRetention','research.depth','research.verification','research.discoveryPrompt','research.evidencePrompt'],
+    ['research.discoveryMode','research.sourceClasses','research.candidateTarget','research.publisherExploreTarget','research.maxCalls','research.dailyLimit','research.alternativePasses','research.publisherCooldown','research.originalityLookback','research.similarityThreshold','research.candidateWeights','research.failureAction','research.cacheTTL','evidence.newsDays','evidence.trendDays','evidence.researchCurrent','evidence.evergreen','evidence.opinion','evidence.background','evidence.primaryException','evidence.broadClaims','evidence.conflicts','evidence.publicTraceability','evidence.unreachable','evidence.storageRetention','research.depth','research.verification','research.discoveryPrompt','research.evidencePrompt'],
     // 3: AI Connections & Budgets
     ['budget.currency','budget.perRun','budget.perDay','budget.perMonth','budget.taskCaps','budget.warningPct','budget.pricing','budget.estimateDisplay','run.concurrency','run.retryAttempts','run.retryDelay','run.repairPasses','run.budgetExceeded','run.backoff','run.fallbackPolicy','run.transientErrors'],
     // 4: Writing & Presentation
@@ -747,6 +747,7 @@ const BACKEND_MAP: Record<string, { backendKey: string; section: string }> = {
     // Section 3: Research & Evidence
     'research.discoveryMode': { backendKey: 'discovery_mode', section: 'content' },
     'research.maxCalls': { backendKey: 'research_max_tool_calls', section: 'content' },
+    'research.dailyLimit': { backendKey: 'research_daily_limit', section: 'content' },
     'research.similarityThreshold': { backendKey: 'similarity_threshold', section: 'ai' },
     'research.originalityLookback': { backendKey: 'history_days', section: 'ai' },
     'research.depth': { backendKey: 'research_depth', section: 'content' },
@@ -1004,7 +1005,7 @@ function SectionContent({ sectionIndex, state, onChange, onSetState, validationE
                         {fieldRow('evidence.unreachable', 'research.verification')}
                     </div>
                 </InsightsCard>
-                {advancedFields(['research.publisherExploreTarget','research.maxCalls','research.alternativePasses','research.publisherCooldown','research.originalityLookback','research.similarityThreshold','research.candidateWeights','research.cacheTTL','evidence.storageRetention','research.discoveryPrompt','research.evidencePrompt'], 11)}
+                {advancedFields(['research.publisherExploreTarget','research.maxCalls','research.dailyLimit','research.alternativePasses','research.publisherCooldown','research.originalityLookback','research.similarityThreshold','research.candidateWeights','research.cacheTTL','evidence.storageRetention','research.discoveryPrompt','research.evidencePrompt'], 12)}
             </>}
 
             {sectionIndex === 4 && <>
@@ -1181,16 +1182,17 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
         }
         // Hydrate from server settings using BACKEND_MAP reverse lookup
         if (settings) {
+            let persisted: Record<string, unknown> = {};
             if (typeof settings.insights_state === 'string') {
                 try {
-                    const persisted = JSON.parse(settings.insights_state) as Record<string, unknown>;
-                    Object.assign(initial, persisted);
+                    const parsed = JSON.parse(settings.insights_state) as unknown;
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) persisted = parsed as Record<string, unknown>;
                 } catch {
                     // Ignore an invalid snapshot and fall back to validated
                     // legacy settings/defaults below.
                 }
             } else if (settings.insights_state && typeof settings.insights_state === 'object') {
-                Object.assign(initial, settings.insights_state as Record<string, unknown>);
+                persisted = settings.insights_state as Record<string, unknown>;
             }
             const reverseMap: Record<string, { protoKey: string; meta: FieldMeta }> = {};
             for (const [protoKey, mapping] of Object.entries(BACKEND_MAP)) {
@@ -1199,6 +1201,7 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                 }
             }
             for (const [backendKey, entry] of Object.entries(reverseMap)) {
+                if (Object.prototype.hasOwnProperty.call(persisted, entry.protoKey)) continue;
                 if (backendKey in settings && settings[backendKey] !== null && settings[backendKey] !== undefined) {
                     const serverVal = settings[backendKey];
                     const meta = entry.meta;
@@ -1215,6 +1218,7 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                     }
                 }
             }
+            Object.assign(initial, persisted);
         }
         initial._topics = (insightMasterData.insight_topic ?? []).map((o, i) => ({ name: o.value, enabled: true, priority: i + 1, description: '', aliases: '', audience: '', ...((initial._topics as {name: string}[] | undefined)?.find(t => t.name === o.value) ?? {}) }));
         initial._types = (insightMasterData.insight_article_type ?? []).map(o => ({ name: o.value, family: (insightMasterData.insight_family ?? [])[0]?.value ?? '', min: 300, max: 600, enabled: true, freshness: '', ...((initial._types as {name: string}[] | undefined)?.find(t => t.name === o.value) ?? {}) }));
@@ -1234,6 +1238,7 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
 
     const [footerBusy, setFooterBusy] = useState(false);
     const [footerSaved, setFooterSaved] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const isLastStep = step === configSections.length - 1;
 
     const saveCurrentStep = useCallback((onDone?: () => void) => {
@@ -1249,11 +1254,26 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
             }
         }
         payload.insights_state = JSON.stringify(state);
-        setFooterBusy(true); setFooterSaved(false);
+        setFooterBusy(true); setFooterSaved(false); setSaveError('');
         router.put(applicationUrl('/admin/ai/insights'), payload as Record<string, string | number | boolean | string[] | null>, {
             preserveScroll: true,
-            onSuccess: () => { setFooterSaved(true); onDone?.(); },
-            onError: () => setFooterBusy(false),
+            onSuccess: page => {
+                const savedSettings = (page.props as { settings?: { insights_state?: string | Record<string, unknown> } }).settings;
+                let savedState: Record<string, unknown> | undefined;
+                try {
+                    savedState = typeof savedSettings?.insights_state === 'string'
+                        ? JSON.parse(savedSettings.insights_state) as Record<string, unknown>
+                        : savedSettings?.insights_state;
+                } catch {
+                    savedState = undefined;
+                }
+                if (!savedState || keys.some(key => JSON.stringify(savedState[key]) !== JSON.stringify(state[key]))) {
+                    setSaveError('The server did not return the saved configuration. Please retry.');
+                    return;
+                }
+                setFooterSaved(true); onDone?.();
+            },
+            onError: errors => { setSaveError(Object.values(errors)[0] ?? 'Configuration could not be saved.'); },
             onFinish: () => setFooterBusy(false),
         });
     }, [step, state]);
@@ -1314,7 +1334,7 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                 />
 
                 <div className="pm-insights-config-actions">
-                    <div className="pm-insights-config-action-group">
+                    <div className="pm-insights-config-action-group pm-insights-config-secondary-actions">
                         <button type="button" className="pm-admin-button" onClick={() => {
                             setState(prev => {
                                 const next = { ...prev };
@@ -1325,7 +1345,7 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                         }}>Restore stage defaults</button>
                         <button type="button" className="pm-admin-button" disabled title="A server-backed configuration test is not available">Run simulated test</button>
                     </div>
-                    <div className="pm-insights-config-action-group">
+                    <div className="pm-insights-config-action-group pm-insights-config-primary-actions">
                         <button type="button" className="pm-admin-button" disabled={step === 0} onClick={() => { setContinueTouched(false); setStep(step - 1); }}>Back</button>
                         <button type="button" className="pm-admin-button" disabled={footerBusy} onClick={() => {
                             setContinueTouched(true);
@@ -1335,8 +1355,11 @@ export default function InsightsConfiguration({ settings, researchConfigured, wo
                             {footerBusy ? 'Saving…' : isLastStep ? 'Save configuration' : 'Save & continue'}
                         </button>
                     </div>
-                    {footerSaved && <span className="pm-admin-success">Configuration saved.</span>}
-                    {continueTouched && hasCurrentErrors && <span className="pm-admin-error" role="alert">Please fix the highlighted fields above.</span>}
+                    <div className="pm-insights-config-status" aria-live="polite">
+                        {footerSaved && <span className="pm-admin-success">Configuration saved.</span>}
+                        {saveError && <span className="pm-admin-error" role="alert">{saveError}</span>}
+                        {continueTouched && hasCurrentErrors && <span className="pm-admin-error" role="alert">Please fix the highlighted fields above.</span>}
+                    </div>
                 </div>
             </InsightsShell>
         </AdminLayout>

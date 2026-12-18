@@ -213,7 +213,11 @@ final class AiExecutionService
                 in_array($request->subject_type, ['feature_connection_test', 'trend_connection_test'], true),
                 fn () => $this->generateWithRouting($request, $instructions, $context, $useExternalModeration));
             $rubric = $context['rubric'] ?? null;
-            $validated = $this->catalog->validate($request->feature_code, $result['result'], $rubric, (int) $request->schema_version);
+            $validationSchema = $this->catalog->schema($request->feature_code, (int) $request->schema_version);
+            if ($request->feature_code === 'trend_draft' && (int) $request->schema_version >= 4) {
+                $validationSchema = \App\Domain\Careers\Services\CareerTrendArticleTemplate::constrainSchema($validationSchema, $context['context'] ?? []);
+            }
+            $validated = $this->catalog->validate($request->feature_code, $result['result'], $rubric, (int) $request->schema_version, $validationSchema);
             if ($request->feature_code === CourseStartingPoint::FEATURE) {
                 $validated = CourseStartingPoint::validateRecommendations($validated, $context['context']['courses']);
             }

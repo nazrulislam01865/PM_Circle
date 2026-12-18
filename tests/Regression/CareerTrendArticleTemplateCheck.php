@@ -1,6 +1,7 @@
 <?php
 // Pure structured-output and editorial validation checks; no database or provider calls.
 require __DIR__.'/../../app/Domain/AI/Support/AiFailure.php';
+require __DIR__.'/../../app/Domain/Trends/InsightReaderDocument.php';
 require __DIR__.'/../../app/Domain/AI/Services/AiFeatureCatalog.php';
 require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendResearch.php';
 require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendArticleTemplate.php';

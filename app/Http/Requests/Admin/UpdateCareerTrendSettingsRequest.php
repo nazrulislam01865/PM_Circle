@@ -138,6 +138,15 @@ final class UpdateCareerTrendSettingsRequest extends FormRequest
             }
         }
 
+        // The Insights configuration uses continuous ranges for these fields;
+        // the legacy Career Trends form used fixed dropdown choices.
+        if ($this->has('insights_state')) {
+            $rules['lookback_days'] = ['sometimes', 'integer', 'min:1', 'max:30'];
+            $rules['history_days'] = ['sometimes', 'integer', 'min:7', 'max:365'];
+            $rules['quality_minimum'] = ['sometimes', 'integer', 'min:0', 'max:100'];
+            $rules['research_max_tool_calls'] = ['sometimes', 'integer', 'min:1', 'max:30'];
+        }
+
         $section = $this->input('settings_section');
         if (is_string($section) && CareerTrendSettings::sectionFields($section)) {
             $fields = [...CareerTrendSettings::sectionFields($section), 'settings_section', 'insights_state'];

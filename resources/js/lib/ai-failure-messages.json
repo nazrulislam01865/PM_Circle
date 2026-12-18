@@ -60,6 +60,7 @@
     "MODEL_NOT_CONFIGURED": "No model is assigned. Choose a compatible model in AI Workspace.",
     "MODEL_NOT_ALLOWLISTED": "The selected model is not approved for this operation. Review the model configuration.",
     "DAILY_AI_BUDGET_REACHED": "The daily AI spending limit has been reached.",
+    "EDITORIAL_DAILY_BUDGET_REACHED": "The editorial AI daily spending limit has been reached. Review the Editorial gateway budget in AI Workspace.",
     "MONTHLY_AI_BUDGET_REACHED": "The monthly AI spending limit has been reached.",
     "FEATURE_AI_BUDGET_REACHED": "The spending limit for this AI feature has been reached.",
     "BUDGET_NOT_CONFIGURED": "An AI spending limit has not been configured for this operation.",

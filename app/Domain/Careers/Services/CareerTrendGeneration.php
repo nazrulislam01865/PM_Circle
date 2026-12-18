@@ -98,6 +98,7 @@ final class CareerTrendGeneration
         'source_publisher_match' => 'Copy the publisher verbatim from the matching supplied source.',
         'source_title_match' => 'Copy the report title verbatim from the matching supplied source; do not paraphrase it.',
         'article_structure' => 'Return one or more article_body blocks followed by at most one optional key_takeaway block.',
+        'rich_blocks_required' => 'Include at least 2 rich block sections (stats, chart, table, list, quote or callout) alongside article_body prose. Extract numbers into stats blocks, comparisons into tables or charts, and key points into lists or callouts.',
         'article_block' => 'Each article_body block needs nonempty paragraphs; headings are optional and must be concise when used.',
         'takeaway_format' => 'Omit the takeaway or use one final paragraph with null heading and only IDs already cited in the body.',
         'section_order' => 'Use opening, key_findings, why_it_matters, then enabled optional local_relevance and next_steps in that order. Put sources in the separate sources array.',

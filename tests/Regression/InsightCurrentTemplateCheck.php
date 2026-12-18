@@ -1,6 +1,7 @@
 <?php
 // Pure generation-contract checks. Requires the same mbstring extension as Laravel.
 require __DIR__.'/../../app/Domain/AI/Support/AiFailure.php';
+require __DIR__.'/../../app/Domain/Trends/InsightReaderDocument.php';
 require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendResearch.php';
 require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendArticleTemplate.php';
 require __DIR__.'/../../app/Domain/Careers/Services/CareerTrendSettings.php';

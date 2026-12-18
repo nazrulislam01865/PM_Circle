@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\PublicSite;
 
+use App\Domain\Careers\Services\CareerTrendSettings;
 use App\Domain\Trends\TrendReports;
 use App\Domain\Trends\InsightEngagement;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,7 @@ final class ContentPagesController extends Controller
 
     public function trends(Request $request): Response
     {
-        $filters = $request->validate(['search' => ['nullable', 'string', 'max:120'], 'topic' => ['nullable', 'string', 'max:80'], 'saved'=>['nullable','boolean']]);
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:120'], 'topic' => ['nullable', 'string', 'max:80'], 'saved'=>['nullable','boolean'], 'sort'=>['nullable', 'in:newest,oldest']]);
         $search = trim($filters['search'] ?? '');
         $topic = $filters['topic'] ?? 'all';
         $topics = TrendReports::listing()->distinct()->orderBy('category')->pluck('category');
@@ -52,13 +53,15 @@ final class ContentPagesController extends Controller
             $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';
             $query->where(fn ($q) => $q->whereRaw("lower(title) LIKE ? ESCAPE '!'", [$pattern])->orWhereRaw("lower(summary) LIKE ? ESCAPE '!'", [$pattern])->orWhereRaw("lower(category) LIKE ? ESCAPE '!'", [$pattern]));
         }
-        $reports = $query->orderByDesc('published_at')->orderByDesc('id')->paginate(12, TrendReports::columns())->withQueryString();
+        $sort = $filters['sort'] ?? 'newest';
+        $query = $sort === 'oldest' ? $query->orderBy('published_at')->orderBy('id') : $query->orderByDesc('published_at')->orderByDesc('id');
+        $reports = $query->paginate(12, TrendReports::columns())->withQueryString();
         $reports->setCollection(InsightEngagement::hydrate($reports->getCollection(), $request->user()?->id));
         $sources = TrendReports::sources($reports->getCollection());
         $reports->through(fn ($row) => TrendReports::serialize($row, $sources));
         $content = PublicPageContent::load('trends');
         $content['banner']['title'] = 'Insights';
-        return Inertia::render('trends/Index', ['content' => $content['banner'], 'listing' => $content['listing'], 'settings' => $content['detail'], 'reports' => $reports, 'topics' => $topics, 'filters' => ['search' => $search, 'topic' => $topic, 'saved'=>$saved]]);
+        return Inertia::render('trends/Index', ['content' => $content['banner'], 'listing' => $content['listing'], 'settings' => $content['detail'], 'reports' => $reports, 'topics' => $topics, 'filters' => ['search' => $search, 'topic' => $topic, 'saved'=>$saved, 'sort'=>$sort]]);
     }
 
     public function trendCover(string $slug, string $filename): \Symfony\Component\HttpFoundation\StreamedResponse
@@ -88,11 +91,20 @@ final class ContentPagesController extends Controller
         $viewer = $request->user()?->id;
         $row = InsightEngagement::hydrate(collect([$row]), $viewer)->first();
         $content = PublicPageContent::load('trends');
+        $trendConfig = app(CareerTrendSettings::class)->get();
+        $readerSettings = CareerTrendSettings::readerPresentation($trendConfig);
         $base = TrendReports::listing()->where('id', '!=', $row->id);
-        $map = fn ($r) => ['slug'=>$r->slug, 'title'=>$r->title, 'date'=>\Illuminate\Support\Carbon::parse($r->published_at)->toIso8601String(), 'readMinutes'=>TrendReports::presentation($r)['readMinutes']??TrendReports::readingMinutes($r->body_markdown)];
+        $map = fn ($r) => ['slug'=>$r->slug, 'title'=>$r->title, 'date'=>\Illuminate\Support\Carbon::parse($r->published_at)->toIso8601String(), 'readMinutes'=>TrendReports::presentation($r)['readMinutes']??TrendReports::readingMinutes($r->body_markdown, $readerSettings['readingSpeed'])];
         $related = $content['detail']['relatedEnabled'] ? (clone $base)->orderByDesc('published_at')->orderByDesc('id')->limit(3)->get(['slug','title','published_at','presentation','body_markdown'])->map($map) : [];
         $recommended = $content['detail']['relatedEnabled'] ? (clone $base)->where('category',$row->category)->orderByDesc('published_at')->limit(2)->get(['slug','title','published_at','presentation','body_markdown'])->map($map) : [];
         $trending = $content['detail']['relatedEnabled'] ? TrendReports::listing()->where('published_at','>=',now()->subDays(30))->select('category')->selectRaw('count(*) as total')->groupBy('category')->orderByDesc('total')->orderBy('category')->limit(4)->pluck('category') : [];
-        return Inertia::render('trends/Show', ['article' => TrendReports::serialize($row, TrendReports::sources(collect([$row])), true), 'related' => $related, 'recommended'=>$recommended, 'trending'=>$trending, 'comments'=>$content['detail']['commentsEnabled'] ? InsightEngagement::comments($row->id,$viewer) : ['data'=>[],'more'=>false], 'subscribed'=>$viewer ? DB::table('trend_subscribers')->where('user_id',$viewer)->exists() : false, 'settings' => $content['detail'], 'pageTitle' => 'Insights']);
+        $article = TrendReports::serialize($row, TrendReports::sources(collect([$row])), true, $readerSettings['readingSpeed']);
+        // Prefer the presentation snapshot captured at generation; older articles fall back to live config.
+        $snapshot = $article['readerPresentation'] ?? null;
+        if (is_array($snapshot)) {
+            if (is_string($snapshot['typography'] ?? null)) $readerSettings['typography'] = $snapshot['typography'];
+            if (is_numeric($snapshot['fontSize'] ?? null)) $readerSettings['fontSize'] = max(14, min(24, (int) $snapshot['fontSize']));
+        }
+        return Inertia::render('trends/Show', ['article' => $article, 'related' => $related, 'recommended'=>$recommended, 'trending'=>$trending, 'comments'=>$content['detail']['commentsEnabled'] ? InsightEngagement::comments($row->id,$viewer) : ['data'=>[],'more'=>false], 'subscribed'=>$viewer ? DB::table('trend_subscribers')->where('user_id',$viewer)->exists() : false, 'settings' => $content['detail'], 'readerSettings' => $readerSettings, 'pageTitle' => 'Insights']);
     }
 }

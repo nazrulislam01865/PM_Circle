@@ -77,6 +77,7 @@ final class AiBudgetService
                     $scope === 'feature:'.$feature => 'FEATURE_AI_BUDGET_REACHED',
                     $scope === 'insights-month' => 'INSIGHTS_MONTHLY_BUDGET_REACHED',
                     $scope === 'insights-day' => 'INSIGHTS_DAILY_BUDGET_REACHED',
+                    $scope === 'editorial' => 'EDITORIAL_DAILY_BUDGET_REACHED',
                     default => 'DAILY_AI_BUDGET_REACHED',
                 };
                 throw new AiFailure($budgetCode, 503);

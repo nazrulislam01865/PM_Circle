@@ -113,7 +113,7 @@ final class TrendReportController extends Controller
                 // Preserve the provenance flag and verified AI source relationships.
                 $meta['sample'] = (bool) ($old['sample'] ?? false);
                 // Retain generated editorial metadata when using the existing report editor.
-                $meta += array_intersect_key($old, array_flip(['articleType','geography','tags','eventDate','language','articleSources','imageAlt','articleLength','sectionKinds','editorialTemplateVersion','keyTakeawayBlock']));
+                $meta += array_intersect_key($old, array_flip(['readerDocument','readerPresentation','articleType','geography','tags','eventDate','language','articleSources','imageAlt','articleLength','bodyTarget','readingSpeed','headlineTarget','summaryTarget','sectionKinds','editorialTemplateVersion','keyTakeawayBlock']));
                 if ($row && DB::table('trend_article_sources')->where('article_id', $row->id)->exists()) $meta['sources'] = [];
                 $markdown = $data['body_markdown'] ?? '';
                 if ($row && isset($old['articleLength'])) {
@@ -131,6 +131,10 @@ final class TrendReportController extends Controller
                     unset($meta['articleTitle'], $meta['articleLead'], $meta['articleCategoryLabel'], $meta['intro']);
                     $data['sections'] = [];
                     $meta['readMinutes'] = $revised['article_meta']['readMinutes'];
+                    // revise() rebuilds the server-owned reader document from edited prose;
+                    // never accept one from the client, and drop stale copies when none exists.
+                    if (isset($revised['article_meta']['readerDocument'])) $meta['readerDocument'] = $revised['article_meta']['readerDocument'];
+                    else unset($meta['readerDocument']);
                     $markdown = $revised['body_markdown'];
                 }
                 $sections = $data['sections'];

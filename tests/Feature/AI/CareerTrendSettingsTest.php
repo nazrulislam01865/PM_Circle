@@ -33,6 +33,37 @@ final class CareerTrendSettingsTest extends TestCase
         $this->assertSame($saved, app(CareerTrendSettings::class)->get());
     }
 
+    public function test_insights_configuration_snapshot_survives_save_and_fresh_page_load(): void
+    {
+        $this->withoutVite();
+        $admin = User::factory()->create(['is_admin' => true]);
+        $url = '/admin/ai/insights';
+        $snapshot = [
+            'evidence.newsDays' => 12,
+            'research.candidateTarget' => 9,
+            'research.maxCalls' => 25,
+            'budget.perDay' => 4.5,
+        ];
+
+        $this->actingAs($admin)->from($url)->put($url, [
+            'settings_section' => 'content',
+            'lookback_days' => 12,
+            'research_max_tool_calls' => 25,
+            'insights_state' => json_encode($snapshot, JSON_THROW_ON_ERROR),
+        ])->assertRedirect($url)->assertSessionHasNoErrors();
+
+        $stored = json_decode(DB::table('career_trend_settings')->where('id', 1)->value('settings'), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($snapshot, json_decode($stored['insights_state'], true, 512, JSON_THROW_ON_ERROR));
+        $this->assertSame(12, (int) $stored['lookback_days']);
+        $this->assertSame(9, app(CareerTrendSettings::class)->get()['candidate_target']);
+
+        $this->get($url)->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->component('admin/InsightsConfiguration')
+            ->where('settings.insights_state', json_encode($snapshot, JSON_THROW_ON_ERROR))
+            ->where('settings.lookback_days', '12')
+            ->etc());
+    }
+
     public function test_title_guidance_is_saved_and_legacy_language_is_forced_to_english(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

@@ -76,33 +76,20 @@ final class CareerTrendSettingsController extends Controller
 
     private function generationRuns(): array
     {
-        $requests = DB::table('ai_requests as r')
-            ->leftJoin('ai_editorial_drafts as d', function ($join) {
-                $join->on('d.request_id', '=', 'r.id')->where('d.feature', '=', 'trend_draft');
-            })
-            ->where('r.feature_code', 'trend_draft')->orderByDesc('r.created_at')->limit(50)
-            ->get(['r.id', 'r.status', 'r.cost_usd', 'r.created_at', 'r.error_code', 'd.id as draft_id'])
+        return DB::table('ai_editorial_drafts as d')
+            ->leftJoin('ai_requests as r', 'r.id', '=', 'd.request_id')
+            ->where('d.feature', 'trend_draft')
+            ->orderByDesc('d.created_at')->limit(50)
+            ->get(['d.id as draft_id', 'd.status as draft_status', 'd.created_at', 'd.trend_research_error', 'r.id as request_id', 'r.status as request_status', 'r.cost_usd', 'r.error_code'])
             ->map(fn ($row) => [
-                'key' => 'request-'.$row->id, 'id' => $row->id, 'draft_id' => $row->draft_id,
-                'status' => $row->status, 'cost_usd' => $row->cost_usd,
+                'key' => 'draft-'.$row->draft_id,
+                'id' => $row->request_id,
+                'draft_id' => $row->draft_id,
+                'status' => $row->request_status ?? ($row->draft_status === 'pending_review' && $row->trend_research_error ? 'failed' : $row->draft_status),
+                'cost_usd' => $row->cost_usd,
                 'created_at' => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),
-                'error_code' => $row->error_code,
-            ]);
-
-        // Research happens before an AI request exists. Keep its failed and pending drafts visible.
-        $research = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')
-            ->whereNull('request_id')->whereIn('status', ['research_queued', 'researching', 'queued', 'failed', 'cancelled', 'pending_review'])
-            ->orderByDesc('created_at')->limit(50)
-            ->get(['id', 'status', 'created_at', 'trend_research_error'])
-            ->map(fn ($row) => [
-                'key' => 'draft-'.$row->id, 'id' => null, 'draft_id' => $row->id,
-                'status' => $row->status === 'pending_review' && $row->trend_research_error ? 'failed' : $row->status,
-                'cost_usd' => null,
-                'created_at' => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),
-                'error_code' => $row->trend_research_error,
-            ]);
-
-        return $requests->concat($research)->sortByDesc('created_at')->take(50)->values()->all();
+                'error_code' => in_array($row->request_status ?? $row->draft_status, ['failed', 'cancelled'], true) ? ($row->error_code ?? $row->trend_research_error) : null,
+            ])->values()->all();
     }
 
     public function dashboard(Request $request, AiAdminAccess $access, CareerTrendSettings $settings): Response

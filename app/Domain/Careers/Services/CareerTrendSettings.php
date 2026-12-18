@@ -207,13 +207,54 @@ final class CareerTrendSettings
         if (! empty($s['takeaway_policy'])) $guide['takeaway'] = $s['takeaway_policy'];
         if (! empty($s['citation_style'])) $guide['citation_style'] = $s['citation_style'];
         if (! empty($s['source_list_style'])) $guide['source_list'] = $s['source_list_style'];
-        if (! empty($s['supported_blocks'])) $guide['allowed_blocks'] = $s['supported_blocks'];
+        if (! empty($s['supported_blocks'])) $guide['allowed_blocks'] = self::mapBlockKinds($s['supported_blocks']);
         if (! empty($s['headline_target'])) $guide['headline_words'] = $s['headline_target'];
         if (! empty($s['summary_target'])) $guide['summary_words'] = $s['summary_target'];
         if (! empty($s['editorial_instructions'])) $guide['custom_instructions'] = $s['editorial_instructions'];
         if (! empty($s['reading_speed'])) $guide['reading_speed_wpm'] = $s['reading_speed'];
+        if (! empty($s['preferred_chart_types'])) $guide['preferred_charts'] = $s['preferred_chart_types'];
 
         return $guide;
+    }
+
+    /** Extract reader-facing presentation settings configured in Section 5 (Writing & Presentation). */
+    public static function readerPresentation(array $s): array
+    {
+        return [
+            'typography' => (string) ($s['reader_typography'] ?? 'System sans-serif'),
+            'fontSize' => max(14, min(24, (int) ($s['reader_font_size'] ?? 17))),
+            'inlineCitations' => (string) ($s['citation_style'] ?? 'Meaningful clickable anchor text'),
+            'sourceList' => (string) ($s['source_list_style'] ?? 'Consolidated unique clickable source titles'),
+            'readingSpeed' => max(80, min(300, (int) ($s['reading_speed'] ?? 130))),
+        ];
+    }
+
+    /** Map configured chart labels to the renderer-supported chart types. */
+    public static function mapChartTypes(array $labels): array
+    {
+        $map = [
+            'Bar' => 'bar', 'Horizontal bar' => 'bar', 'Line' => 'line', 'Area' => 'line',
+            'Table' => 'table', 'Stat highlight' => 'table',
+        ];
+        $types = [];
+        foreach ($labels as $label) {
+            if (isset($map[(string) $label])) $types[] = $map[(string) $label];
+        }
+        return array_values(array_unique($types));
+    }
+
+    public static function mapBlockKinds(array $blocks): array
+    {
+        $map = [
+            'Tables' => 'table', 'Charts' => 'chart', 'Fact highlights' => 'stats',
+            'Attributed quotes' => 'quote', 'Lists' => 'list', 'Callouts' => 'callout',
+            'Inline media' => 'image',
+        ];
+        $kinds = [];
+        foreach ($blocks as $block) {
+            if (isset($map[$block])) $kinds[] = $map[$block];
+        }
+        return $kinds;
     }
 
     /** Assemble research policy for the AI from configured settings. */
@@ -353,6 +394,9 @@ final class CareerTrendSettings
         if ($v = $str('writing.emphasis', 200)) $settings['emphasis_policy'] = $v;
         if ($v = $str('writing.structure', 200)) $settings['article_structure'] = $v;
         if ($v = $str('writing.style', 200)) $settings['writing_style'] = $v;
+        if ($v = $str('writing.typography', 100)) $settings['reader_typography'] = $v;
+        if ($v = $num('writing.fontSize')) $settings['reader_font_size'] = max(14, min(24, $v));
+        if ($v = $arr('writing.chartTypes')) $settings['preferred_chart_types'] = array_slice(array_filter(array_map('trim', $v)), 0, 15);
         if ($v = $str('writing.tablePreference', 200)) $settings['table_preference'] = $v;
         if ($v = $str('writing.quotePreference', 200)) $settings['quote_preference'] = $v;
         if ($v = $str('writing.chartPreference', 200)) $settings['chart_preference'] = $v;
@@ -453,6 +497,7 @@ final class CareerTrendSettings
             'preferred_tags', 'unique_titles', 'title_pattern', 'history_days', 'similarity_threshold', 'report_guidance', 'quality_instructions', 'quality_enabled', 'quality_minimum', 'cover_enabled', 'cover_prompt',
             'publication_name', 'editorial_mission', 'target_audiences', 'geographic_coverage', 'editorial_tone', 'sensitive_content_policy', 'job_coverage_policy',
             'readability_level', 'article_structure', 'writing_style', 'heading_treatment', 'supported_blocks', 'emphasis_policy', 'editorial_instructions',
+            'reader_typography', 'reader_font_size', 'preferred_chart_types',
             'table_preference', 'quote_preference', 'chart_preference', 'callout_preference', 'takeaway_policy', 'citation_style', 'source_list_style',
             'headline_target', 'summary_target', 'configured_article_types', 'topic_rotation_strategy',
             'cover_style', 'cover_aspect', 'cover_composition', 'cover_palette', 'cover_background',

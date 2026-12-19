@@ -4,8 +4,10 @@ namespace App\Domain\Newsletter\Services;
 
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiFeatureRouting;
+use App\Domain\AI\Services\AiWorkspaceCredentials;
 use App\Domain\AI\Services\EditorialImageConnection;
 use App\Support\WorkerHeartbeat;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +23,7 @@ final class NewsletterReadiness
         private readonly EditorialImageConnection $images, private readonly AiAdminAccess $access,
     ) {}
 
-    /** @return array{ready: bool, enabled: bool, tested: bool, items: list<array{key: string, label: string, state: string, detail: string, href: ?string}>} */
+    /** @return array{ready: bool, enabled: bool, tested: bool, connection: array<string, mixed>, items: list<array{key: string, label: string, state: string, detail: string, href: ?string}>} */
     public function get(array $settings): array
     {
         $features = DB::table('ai_features')->whereIn('code', self::STAGES)->get(['code', 'model', 'enabled'])->keyBy('code');
@@ -44,7 +46,25 @@ final class NewsletterReadiness
             $items[] = $this->item('scheduler', 'Scheduler', $alive ? 'ok' : 'blocked', $alive ? 'Checking for due issues every minute.' : 'Not running, so nothing is started or published on schedule. The server must run "php artisan schedule:run" every minute.');
         }
 
-        return ['ready' => ! in_array('blocked', array_column($items, 'state'), true), 'enabled' => $enabled, 'tested' => $test['state'] === 'ok', 'items' => $items];
+        return ['ready' => ! in_array('blocked', array_column($items, 'state'), true), 'enabled' => $enabled, 'tested' => $test['state'] === 'ok', 'connection' => $this->connectionStatus($test, $enabled), 'items' => $items];
+    }
+
+    /** The saved connection in the shape every AI settings page uses for its status badge and details. */
+    public function connectionStatus(?array $test = null, ?bool $enabled = null): array
+    {
+        $test ??= $this->lastCheck();
+        $enabled ??= DB::table('ai_features')->whereIn('code', self::STAGES)->where('enabled', true)->count() === 2;
+        $model = DB::table('ai_features')->where('code', NewsletterAi::WRITE)->value('model');
+        $provider = AiFeatureRouting::primaryProvider(NewsletterAi::WRITE, $model);
+        $slot = AiFeatureRouting::slot(NewsletterAi::WRITE, $provider);
+
+        return [
+            'model' => $model, 'provider' => $provider, 'credential_name' => $this->routing->primaryName(NewsletterAi::WRITE, $slot),
+            'configured' => filled($model) && $this->routing->configured(NewsletterAi::WRITE, $slot),
+            'connected' => $test['state'] === 'ok', 'code' => $test['code'], 'checked_at' => $test['checked_at'],
+            'message' => $test['detail'].($test['state'] === 'ok' && ! $enabled ? ' Newsletter AI is switched off.' : ''),
+            ...app(AiWorkspaceCredentials::class)->healthFor($this->routing->primaryAccounting(NewsletterAi::WRITE, $slot), $slot),
+        ];
     }
 
     /** One small, metered scan request with sample headlines. Nothing is stored as a run, source or issue. */
@@ -71,26 +91,24 @@ final class NewsletterReadiness
             }
         }
         DB::transaction(function () use ($active, $actor): void {
-            foreach (self::STAGES as $code) {
-                if (! $active) {
-                    // Switching off must work even when the saved connection is broken.
-                    DB::table('ai_features')->where('code', $code)->update(['enabled' => false, 'updated_at' => now()]);
-
-                    continue;
-                }
-                $route = $this->routing->route($code);
-                $this->routing->save($code, ['primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
+            if ($active) {
+                $route = $this->routing->route(NewsletterAi::WRITE);
+                // The route writer keeps both stages on this connection.
+                $this->routing->save(NewsletterAi::WRITE, ['primary_credential_id' => $route?->primary_credential_id, 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
                     'strategy' => $route?->strategy ?? 'primary_only', 'enabled' => true], $actor, $this->access);
+            } else {
+                // Switching off must work even when the saved connection is broken.
+                DB::table('ai_features')->whereIn('code', self::STAGES)->update(['enabled' => false, 'updated_at' => now()]);
             }
             $this->access->audit($actor, $active ? 'newsletter.ai.enable' : 'newsletter.ai.disable', 'ai_features', 0, ['enabled' => ! $active], ['enabled' => $active], $active ? 'Newsletter AI switched on' : 'Newsletter AI switched off');
         }, 3);
     }
 
-    /** The newest answer from the provider for exactly the model and credential that are selected now. */
+    /** @return array{state: string, code: string, checked_at: ?string, detail: string} the newest answer from the provider for exactly the model and credential that are selected now. */
     private function lastCheck(): array
     {
-        if ($this->ai->problem(false)) {
-            return ['state' => 'blocked', 'detail' => 'Available once the AI connection is complete.'];
+        if ($problem = $this->ai->problem(false)) {
+            return ['state' => 'blocked', 'code' => ['NEWSLETTER_DISABLED' => 'FEATURE_DISABLED', 'MODEL_PRICE_NOT_CONFIGURED' => 'MODEL_PRICE_MISSING'][$problem] ?? $problem, 'checked_at' => null, 'detail' => NewsletterMessages::describe($problem)];
         }
         $checked = null;
         foreach (array_unique(array_map(fn (string $code): string => json_encode($this->connection($code), JSON_THROW_ON_ERROR), self::STAGES)) as $pair) {
@@ -98,15 +116,22 @@ final class NewsletterReadiness
             $last = DB::table('ai_requests')->whereIn('feature_code', self::STAGES)->whereIn('subject_type', ['newsletter_test', 'newsletter_run'])->where('model', $model)->where('credential_ref', $credential)
                 ->where('status', '!=', 'running')->orderByDesc('id')->first(['status', 'error_code', 'updated_at']);
             if (! $last) {
-                return ['state' => 'blocked', 'detail' => "Not tested yet with $model."];
+                return ['state' => 'blocked', 'code' => 'NOT_TESTED', 'checked_at' => null, 'detail' => "Not tested yet with $model."];
             }
             if ($last->status !== 'completed') {
-                return ['state' => 'blocked', 'detail' => 'The last request failed. '.NewsletterMessages::describe($last->status === 'provider_status_unknown' ? 'PROVIDER_STATUS_UNKNOWN' : $last->error_code)];
+                $code = $last->status === 'provider_status_unknown' ? 'PROVIDER_STATUS_UNKNOWN' : (string) $last->error_code;
+
+                return ['state' => 'blocked', 'code' => $code, 'checked_at' => self::iso($last->updated_at), 'detail' => 'The last request failed. '.NewsletterMessages::describe($code)];
             }
             $checked = $last->updated_at;
         }
 
-        return ['state' => 'ok', 'detail' => 'The provider last answered correctly on '.substr((string) $checked, 0, 16).' UTC.'];
+        return ['state' => 'ok', 'code' => 'OPERATION_VERIFIED', 'checked_at' => self::iso($checked), 'detail' => 'The provider last answered correctly on '.substr((string) $checked, 0, 16).' UTC.'];
+    }
+
+    private static function iso(?string $time): ?string
+    {
+        return $time ? Carbon::parse($time)->toIso8601String() : null;
     }
 
     /** @return array{0: string, 1: ?string} model and credential reference */

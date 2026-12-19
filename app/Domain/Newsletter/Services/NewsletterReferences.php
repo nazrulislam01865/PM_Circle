@@ -41,18 +41,18 @@ final class NewsletterReferences
         return ['type' => 'array', 'items' => ['type' => 'string', 'enum' => self::keys()]];
     }
 
-    /** Known keys only, de-duplicated, capped at three -- anything invented or mistyped is dropped, not shown. */
+    /** Known keys only, de-duplicated -- anything invented or mistyped is dropped, not shown. */
     public static function normalize(mixed $answer): array
     {
         if (! is_array($answer)) {
             return [];
         }
 
-        return array_values(array_slice(array_unique(array_values(array_filter($answer, static fn ($key) => is_string($key) && array_key_exists($key, self::CATALOGUE)))), 0, 3));
+        return array_values(array_unique(array_filter($answer, static fn ($key) => is_string($key) && array_key_exists($key, self::CATALOGUE))));
     }
 
     /**
-     * References are mandatory: the model is asked for one to three, but a guess here -- a broadly
+     * References are mandatory: the model is asked to choose, but a guess here -- a broadly
      * relevant catalogue entry, picked from the article's own category, never an empty list -- is the
      * backstop when it returns none or something unrecognised, so an article is never published without one.
      */

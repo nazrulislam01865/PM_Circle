@@ -157,7 +157,7 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                 {page.props.rewardPromotion && <a className="pm-header-profile-reward-badge" href={applicationUrl(pathname === '/' ? '#pm-pathway-exams-title' : '/#pm-pathway-exams-title')} aria-label={`${page.props.rewardPromotion.discountLabel} profile completion reward — view exam offers`} onClick={closeOnVisit}><Gift className="pm-nav-icon" aria-hidden="true"/>{page.props.rewardPromotion.discountLabel}</a>}
                 <div className="pm-member-home-mobile-utilities" aria-label="More links">
                     <Link href={applicationUrl("/dashboard/features/career")} onClick={closeOnVisit}><BookOpen aria-hidden="true"/>Career Tools</Link>
-                    <Link href={applicationUrl("/insights")} onClick={closeOnVisit}><Newspaper aria-hidden="true"/>Insights</Link>
+                    <Link href={applicationUrl("/newsroom")} onClick={closeOnVisit}><Newspaper aria-hidden="true"/>Newsroom</Link>
                     <Link href={applicationUrl("/help-center")} onClick={closeOnVisit}><CircleHelp aria-hidden="true"/>Help Center</Link>
                     <Link href={applicationUrl("/contact")} onClick={closeOnVisit}><Mail aria-hidden="true"/>Contact Us</Link>
                 </div>
@@ -172,7 +172,7 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                 <summary aria-label="More PMwaypoint links"><Menu aria-hidden="true"/></summary>
                 <div className="pm-member-home-submenu pm-member-home-utility-submenu">
                     <Link href={applicationUrl("/dashboard/features/career")} onClick={Link === 'a' ? undefined : closeDropdown}><BookOpen aria-hidden="true"/>Career Tools</Link>
-                    <Link href={applicationUrl("/insights")} onClick={Link === 'a' ? undefined : closeDropdown}><Newspaper aria-hidden="true"/>Insights</Link>
+                    <Link href={applicationUrl("/newsroom")} onClick={Link === 'a' ? undefined : closeDropdown}><Newspaper aria-hidden="true"/>Newsroom</Link>
                     <Link href={applicationUrl("/help-center")} onClick={Link === 'a' ? undefined : closeDropdown}><CircleHelp aria-hidden="true"/>Help Center</Link>
                     <Link href={applicationUrl("/contact")} onClick={Link === 'a' ? undefined : closeDropdown}><Mail aria-hidden="true"/>Contact Us</Link>
                 </div>

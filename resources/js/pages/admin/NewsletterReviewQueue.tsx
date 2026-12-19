@@ -53,14 +53,14 @@ export default function NewsletterReviewQueue({
     return (
         <NewsletterStudio
             tab="review"
-            title="Review & Publish Queue"
+            title="Review & publish queue"
             subtitle="Edit headlines, takeaways, prose, and SEO metadata inline before approving live."
             studio={studio}
         >
             <div className="nl-review" aria-busy={loading}>
                 <section className="nl-card nl-queue" aria-label="Articles">
                     <header>
-                        <h2>Queued &amp; Recent Articles</h2>
+                        <h2>Queued &amp; recent articles</h2>
                         <span className="nl-mono">
                             {issues.total}{' '}
                             {issues.total === 1 ? 'item' : 'items'}
@@ -131,7 +131,7 @@ export default function NewsletterReviewQueue({
                     <div className="nl-card nl-empty">
                         <h2>Nothing to review yet</h2>
                         <p>
-                            Drafts arrive from Manual Mode, and from Auto Mode
+                            Drafts arrive from manual mode, and from auto mode
                             when a check needs a person.
                         </p>
                         <Link

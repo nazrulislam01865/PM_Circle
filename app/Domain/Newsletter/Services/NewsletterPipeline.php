@@ -87,6 +87,7 @@ final class NewsletterPipeline
     private function automatic(object $run, array $settings, ?CarbonImmutable $slot): void
     {
         $started = microtime(true);
+        $this->begin('Collect feeds', 'Reading the news feeds...');
         $collected = $this->sources->collect();
         $this->stage('Collect feeds', $collected['feeds'].' feeds read, '.$collected['added'].' new headlines'.($collected['failed'] ? ', '.$collected['failed'].' unavailable' : '').'.');
         $memory = $this->dedupe->memory($settings, $run->kind);
@@ -125,6 +126,7 @@ final class NewsletterPipeline
         if ($nearest['score'] >= $settings['similarity']) {
             $reasons[] = 'Similar to a recent issue: '.$nearest['title'];
         }
+        $this->begin('Collect feeds', 'Reading the news feeds...');
         $collected = $this->sources->collect();
         $this->stage('Collect feeds', $collected['feeds'].' feeds read, '.$collected['added'].' new headlines.');
         // Offer the headlines closest to the requested topic as possible evidence. The person chose the topic, so a
@@ -242,7 +244,16 @@ final class NewsletterPipeline
                 break;
             }
             $fixes = [...$problems, ...$missing];
-            $response = $this->attempt($run, NewsletterAi::WRITE, $fixes ? [...$context, 'fix_these_problems' => $fixes] : $context, $settings['max_retries'] - $attempt, $started);
+            try {
+                $response = $this->attempt($run, NewsletterAi::WRITE, $fixes ? [...$context, 'fix_these_problems' => $fixes] : $context, $settings['max_retries'] - $attempt, $started);
+            } catch (AiFailure $failure) {
+                if ($attempt === 0) {
+                    throw $failure;
+                }
+                // The earlier draft is complete and paid for, so a failed rewrite never discards it.
+                $this->stage('Stage 2: write', 'The rewrite failed, so the previous draft is kept.', warning: true);
+                break;
+            }
             $draft = $response['result'];
             $problems = $this->problems($draft, $settings, $memory, $plan);
             // Missing tags, tables or charts are worth a rewrite, but never hold an otherwise good article back.
@@ -285,15 +296,24 @@ final class NewsletterPipeline
     /** Retry only definite failures. An unknown provider outcome may have been charged, so it is never resent. */
     private function attempt(object $run, string $code, array $context, int $retries, float $started): array
     {
+        $column = $code === NewsletterAi::SCAN ? 'scan_tokens' : 'write_tokens';
         while (true) {
+            $code === NewsletterAi::SCAN
+                ? $this->begin('Stage 1: scan', 'Ranking the headlines...')
+                : $this->begin('Stage 2: write', isset($context['fix_these_problems']) ? 'Rewriting the article to fix the points above...' : 'Writing the article...');
             try {
                 $response = $this->ai->call($code, $context, (int) $run->id, $code === NewsletterAi::WRITE);
-                DB::table('newsletter_runs')->where('id', $run->id)->increment($code === NewsletterAi::SCAN ? 'scan_tokens' : 'write_tokens', $response['tokens']);
+                DB::table('newsletter_runs')->where('id', $run->id)->increment($column, $response['tokens']);
 
                 return $response;
             } catch (AiFailure $failure) {
                 $retry = $failure->retrySafe || in_array($failure->safeCode, ['INVALID_AI_RESPONSE', 'INCOMPLETE_AI_RESPONSE', 'OUTPUT_TRUNCATED', 'INVALID_PROVIDER_RESPONSE', 'PROVIDER_REJECTED_REQUEST'], true);
-                $this->stage($code === NewsletterAi::SCAN ? 'Stage 1: scan' : 'Stage 2: write', 'Attempt failed: '.$failure->safeCode.'.', warning: true);
+                // An unusable answer was still metered, so its tokens count.
+                $used = $failure->usage ? (int) $failure->usage['input_tokens'] + (int) $failure->usage['output_tokens'] : 0;
+                if ($used > 0) {
+                    DB::table('newsletter_runs')->where('id', $run->id)->increment($column, $used);
+                }
+                $this->stage($code === NewsletterAi::SCAN ? 'Stage 1: scan' : 'Stage 2: write', 'Attempt failed: '.$failure->safeCode.'.', $used ?: null, true);
                 if (! $retry || $retries-- <= 0 || microtime(true) - $started > self::TIME_BUDGET) {
                     throw $failure;
                 }
@@ -375,7 +395,18 @@ final class NewsletterPipeline
     private function stage(string $name, string $detail, ?int $tokens = null, bool $warning = false): void
     {
         $this->stages[] = ['name' => $name, 'detail' => $detail, 'tokens' => $tokens, ...($warning ? ['warning' => true] : [])];
-        DB::table('newsletter_runs')->where('id', $this->active)->where('status', 'running')->update(['stages' => json_encode($this->stages, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+        $this->store($this->stages);
+    }
+
+    /** Shows a slow step while it works. The next stage() call replaces it, so it never stays in the finished log. */
+    private function begin(string $name, string $detail): void
+    {
+        $this->store([...$this->stages, ['name' => $name, 'detail' => $detail, 'tokens' => null, 'running' => true]]);
+    }
+
+    private function store(array $stages): void
+    {
+        DB::table('newsletter_runs')->where('id', $this->active)->where('status', 'running')->update(['stages' => json_encode($stages, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
     }
 
     private function finish(object $run, string $outcome, ?string $code = null, string $status = 'completed'): void

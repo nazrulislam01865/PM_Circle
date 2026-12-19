@@ -7,6 +7,7 @@ use App\Domain\AI\Services\AiGateway;
 use App\Domain\AI\Support\AiFailure;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AI\StartAiRequestRequest;
+use App\Support\Admin\ModuleControl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -17,6 +18,7 @@ final class AiRequestController extends Controller
     public function store(StartAiRequestRequest $request, AiGateway $gateway): JsonResponse
     {
         try {
+            if (! ModuleControl::allowsAi((string) $request->validated('feature'))) throw new AiFailure('FEATURE_DISABLED', 503);
             $receipt = $gateway->submit($request->user(), $request->validated());
             return response()->json($receipt, in_array($receipt['status'], ['completed', 'failed'], true) ? 200 : 202);
         } catch (AiFailure $e) {
@@ -58,7 +60,7 @@ final class AiRequestController extends Controller
             ->whereNotIn('f.code', ['scenario_generate', 'trend_draft', 'daily_challenge_review'])
             ->get(['f.code', 'f.min_plan', 'f.credit_tariff', 'f.tariff_version', 'f.max_input_chars']);
         $plan = $plans->code($request->user());
-        $features = $features->filter(fn ($f) => \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $f->code, $f->min_plan))->values()->map(function ($f) {
+        $features = $features->filter(fn ($f) => ModuleControl::allowsAi($f->code) && \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $f->code, $f->min_plan))->values()->map(function ($f) {
             if ($f->code === 'resume_rewrite') {
                 $f->credit_rate = (int) $f->credit_tariff;
             }

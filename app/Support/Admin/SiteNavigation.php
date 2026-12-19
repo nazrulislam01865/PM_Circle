@@ -9,13 +9,16 @@ final class SiteNavigation
 {
     private const CACHE_KEY = 'pmwaypoint:site-navigation';
 
+    /** Saved destinations of the retired Insights module, under each of its former addresses. */
+    public const REPLACED_BY_NEWSROOM = ['/insights', '/home/insights', '/pm-trends', '/home/pm-trends'];
+
     private const DEFAULTS = [
         'header' => [
             ['href' => '/daily-challenge', 'label' => 'Daily Challenge'],
             ['href' => '/community', 'label' => 'Community Feed'],
             ['href' => '/learning', 'label' => 'Learn & Practice'],
             ['href' => '/members', 'label' => 'Members'],
-            ['href' => '/insights', 'label' => 'Insights'],
+            ['href' => '/newsroom', 'label' => 'Newsroom'],
         ],
         'footer' => [
             ['href' => '/about', 'label' => 'About'],
@@ -47,12 +50,14 @@ final class SiteNavigation
 
         foreach ($links as &$group) {
             foreach ($group as &$link) {
-                if (in_array($link['href'], ['/pm-trends', '/home/pm-trends'], true)) {
-                    $link['href'] = '/insights';
-                    $link['label'] = 'Insights';
+                if (in_array($link['href'], self::REPLACED_BY_NEWSROOM, true)) {
+                    $link['href'] = '/newsroom';
+                    $link['label'] = 'Newsroom';
                 }
             }
             unset($link);
+            // A menu that already lists Newsroom must not show it twice.
+            $group = collect($group)->unique('href')->values()->all();
         }
         unset($group);
         // Also filter previously cached and administrator-configured Careers destinations.

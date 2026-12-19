@@ -19,7 +19,7 @@ final class PrepareCareerTrends extends Command
 
     public function handle(CareerTrendSettings $policy, AiEditorialService $editorial, AiAdminAccess $access): int
     {
-        if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return self::SUCCESS;
+        if (! config('insights.enabled') || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) return self::SUCCESS;
         $settings = $policy->get();
         if ($settings['rss_enabled'] && \App\Domain\Careers\Services\InsightFeedIngestion::urls($settings)) {
             $period = now('UTC')->format($settings['crawl_frequency'] === 'hourly' ? 'YmdH' : 'Ymd');

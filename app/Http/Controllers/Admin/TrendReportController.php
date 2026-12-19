@@ -72,13 +72,7 @@ final class TrendReportController extends Controller
     public function reviewCommentReport(Request $request, int $report): RedirectResponse
     {
         $decision = $request->validate(['decision'=>['required','in:approved,rejected']])['decision'];
-        DB::transaction(function () use ($request,$report,$decision): void {
-            $row = DB::table('trend_comment_reports')->where('id',$report)->lockForUpdate()->first();
-            abort_unless($row,404);
-            if ($row->status !== 'pending') return;
-            if ($decision === 'approved') DB::table('trend_comments')->where(fn ($q)=>$q->where('id',$row->comment_id)->orWhere('parent_id',$row->comment_id))->update(['hidden_at'=>now()]);
-            DB::table('trend_comment_reports')->where('id',$report)->update(['status'=>$decision,'reviewed_by'=>$request->user()->id,'reviewed_at'=>now(),'updated_at'=>now()]);
-        });
+        \App\Domain\Trends\InsightEngagement::reviewReport($report, $decision, $request->user()->id);
         return back();
     }
 

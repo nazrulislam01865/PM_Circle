@@ -19,6 +19,7 @@ test('newsletter keeps every label from the twelve prototype screens', () => {
         'Live Preview',
         'Memory & Logs',
         'Simulate Pipeline Run',
+        'Generate Draft',
         'Auto Mode (Scheduled)',
         'Manual Mode (Research & Review)',
         'Schedule Builder',
@@ -52,10 +53,10 @@ test('newsletter keeps every label from the twelve prototype screens', () => {
         'SEO Slug',
         'Meta Description',
         'Verified Source Attribution (Live Grounded URLs)',
-        'Insights Feed',
+        'Newsroom feed',
         'Article Detail View',
         'Mobile (390px)',
-        'Published Insights & Intelligence',
+        'Published articles & intelligence',
         'Read full story',
         'Simulate Zero-Failure Pipeline Run',
         'Normal Fresh News Run',
@@ -70,7 +71,8 @@ test('newsletter keeps every label from the twelve prototype screens', () => {
             (sources + pages)
                 .replaceAll('&amp;', '&')
                 .replace(/\s+/g, ' ')
-                .includes(label),
+                .toLowerCase()
+                .includes(label.toLowerCase()),
             `missing: ${label}`,
         );
     }
@@ -111,7 +113,7 @@ test('every newsletter admin route has a permission and its own rate limit', () 
         (match) => match[1],
     );
     const access = read('config/admin-access.php');
-    assert.equal(names.length, 23);
+    assert.equal(names.length, 24);
     for (const name of names)
         assert.ok(
             access.includes(`'admin.newsletter.${name}'`),
@@ -119,4 +121,24 @@ test('every newsletter admin route has a permission and its own rate limit', () 
         );
     // Without a prefix Laravel shares one counter per person, so autosaves would use up smaller limits.
     assert.doesNotMatch(group, /throttle:\d+,1'/);
+});
+
+test('newsroom list and studio follow the central design guideline', () => {
+    const index = read('resources/js/pages/newsletter/Index.tsx');
+    assert.match(index, /banner=\{/);
+    assert.match(index, /memberBanner/);
+    assert.doesNotMatch(index, /<h1/); // The shared banner owns the page title.
+    const css = read('resources/css/pm-newsletter.css');
+    const studio = css.slice(0, css.indexOf('/* The AI arranges the article'));
+    assert.match(studio, /--nl-blue: var\(--pm-action-blue\)/);
+    assert.doesNotMatch(studio, /#[0-9a-f]{3,8}\b/i);
+    const list = css.slice(
+        css.indexOf('/* Newsroom list'),
+        css.indexOf('/* Full surface width'),
+    );
+    assert.doesNotMatch(list, /#[0-9a-f]{3,8}\b|Georgia|uppercase/i);
+    assert.doesNotMatch(
+        read(`${folder}ReviewEditor.tsx`),
+        /slice\(0, 3\)|references\.length >= 3/,
+    );
 });

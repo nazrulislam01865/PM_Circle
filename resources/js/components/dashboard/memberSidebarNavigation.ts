@@ -20,7 +20,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
         { id: 'profile', label: 'My profile', href: '/settings/profile' },
         { id: 'resume', label: 'Resume Builder', href: '/dashboard/resume-assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
-        { id: 'trends', label: 'Insights', href: '/insights' },
+        { id: 'trends', label: 'Newsroom', href: '/newsroom' },
         { id: 'badges', label: 'Achievements', href: '/dashboard/features/achievements', premium: true },
     ] },
     { title: 'Community', items: [
@@ -63,7 +63,7 @@ export function memberSidebarActive(url: string): MemberSidebarId | undefined {
     if (within('/exams/scrum') || within('/simulators/scrum') || path === '/dashboard/features/scrum') return 'scrum';
     if (within('/settings/profile')) return parsed.searchParams.get('tab') === 'assistant' ? 'resume' : 'profile';
     if (within('/dashboard/resume-assistant') || within('/ai-resume-assistant') || path === '/dashboard/features/resume') return 'resume';
-    if (within('/insights') || within('/pm-trends')) return 'trends';
+    if (within('/newsroom') || within('/newsletter') || within('/insights') || within('/pm-trends')) return 'trends';
     if (within('/interview-preparation')) return 'interview';
     if (path === '/dashboard/features/achievements') return 'badges';
     if (within('/community') || within('/posts')) return 'community';

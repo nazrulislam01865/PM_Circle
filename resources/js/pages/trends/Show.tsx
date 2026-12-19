@@ -7,7 +7,7 @@ import { TrendCoverImage } from '@/components/trends/TrendShared';
 import { type TrendArticle, type ReaderBlock } from '@/data/pm-trends';
 import type { TrendDetailSettings, TrendReaderSettings } from '@/types/public-content';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
-import { InsightActions, InsightLabels, InsightPublication, formatLocalDate, useInsightBookmark } from '@/components/trends/InsightActions';
+import { InsightActions, InsightByline, InsightLabels, InsightPublication, formatLocalDate, useInsightBookmark } from '@/components/trends/InsightActions';
 import { InsightDiscussion, type InsightCommentPage } from '@/components/trends/InsightDiscussion';
 import { InsightSidebar, type RelatedInsight } from '@/components/trends/InsightSidebar';
 import '../../../css/pm-trends-public.css';
@@ -176,10 +176,9 @@ function StructuredReportDetail({article,related,comments,settings,readerSetting
             <InsightLabels article={article}/>
             <h1>{article.articleTitle || article.title}</h1>
             <p className="pm-insight-reader-deck">{article.articleLead || article.summary}</p>
-            <div className="pm-insight-reader-byline">
-                <div className="pm-insight-reader-author"><span className="pm-insight-reader-avatar" aria-hidden="true">PM</span><span><strong>PMwaypoint Insights</strong><small>{formatLocalDate(article.publishedAt || article.date)} · {article.readMinutes} min read · AI assisted, editor reviewed</small></span></div>
+            <InsightByline name="PMwaypoint Insights" date={article.publishedAt || article.date} readMinutes={article.readMinutes} note="AI assisted, editor reviewed">
                 <InsightActions article={article} settings={settings} bookmark={bookmark} detail top count={count}/>
-            </div>
+            </InsightByline>
         </header>
         {(article.hero || article.thumbnail) && <figure className="pm-insight-reader-hero"><TrendCoverImage source={article.hero || article.thumbnail} alt={article.imageAlt ?? ''} eager omitOnError/>{article.imageAlt && <figcaption>{article.imageAlt}</figcaption>}</figure>}
         <div className="pm-insight-reader-layout">

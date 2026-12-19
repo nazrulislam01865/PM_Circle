@@ -9,23 +9,22 @@ import {
     Switch,
 } from './controls';
 import type { StepProps } from './ModeStep';
-import type { BuiltIn, Estimate } from './types';
+import type { Estimate } from './types';
 
 const ranges: Record<string, string> = {
     '350-500': 'Short Brief (350–500w)',
-    '600-850': 'Standard Editorial (600–850w)',
+    '600-850': 'Standard editorial (600–850w)',
     '900-1200': 'Long Read (900–1200w)',
 };
 
 export function TopicsStep({
     settings,
     update,
-    builtIn,
-}: StepProps & { builtIn: BuiltIn }) {
+}: StepProps) {
     return (
         <>
             <div className="nl-step-heading">
-                <h2>2. Topics, Audience &amp; Freshness</h2>
+                <h2>2. Topics, audience &amp; freshness</h2>
                 <p>
                     Define your editorial beats, target readers, and
                     anti-boredom rotation rules.
@@ -38,16 +37,14 @@ export function TopicsStep({
                 <ChipGroup
                     label="Core topics"
                     items={settings.topics}
-                    builtIn={builtIn.topics}
                     tone="navy"
                     onChange={(next) => update({ topics: next })}
                 />
                 <AddItem
-                    label="New topic"
-                    placeholder="Add topic (e.g., Cloud Governance)..."
+                    label="New topics, separated by commas"
+                    placeholder="Add topics, separated by commas..."
                     action="+ Add"
                     items={settings.topics}
-                    max={20}
                     onAdd={(next) => update({ topics: next })}
                 />
             </section>
@@ -56,16 +53,14 @@ export function TopicsStep({
                 <ChipGroup
                     label="Target audience"
                     items={settings.audiences}
-                    builtIn={builtIn.audiences}
                     tone="blue"
                     onChange={(next) => update({ audiences: next })}
                 />
                 <AddItem
-                    label="New audience"
-                    placeholder="Add audience (e.g., Programme Directors)..."
+                    label="New audiences, separated by commas"
+                    placeholder="Add audiences, separated by commas..."
                     action="+ Add"
                     items={settings.audiences}
-                    max={12}
                     onAdd={(next) => update({ audiences: next })}
                 />
             </section>
@@ -74,23 +69,21 @@ export function TopicsStep({
                 <ChipGroup
                     label="Focus regions"
                     items={settings.regions}
-                    builtIn={builtIn.regions}
                     tone="navy"
                     onChange={(next) => update({ regions: next })}
                 />
                 <AddItem
-                    label="New region"
-                    placeholder="Add region (e.g., Middle East)..."
+                    label="New regions, separated by commas"
+                    placeholder="Add regions, separated by commas..."
                     action="+ Add"
                     items={settings.regions}
-                    max={12}
                     onAdd={(next) => update({ regions: next })}
                 />
             </section>
             <Panel>
                 <div className="nl-row">
                     <div>
-                        <h3>Smart Topic Rotation (Round-Robin)</h3>
+                        <h3>Smart topic rotation (round-robin)</h3>
                         <p>
                             Avoids publishing the same category on consecutive
                             days.
@@ -155,12 +148,11 @@ export function TopicsStep({
 export function DedupeStep({
     settings,
     update,
-    builtIn,
-}: StepProps & { builtIn: BuiltIn }) {
+}: StepProps) {
     return (
         <>
             <div className="nl-step-heading">
-                <h2>3. Deduplication, Safety &amp; Zero-Failure Fallbacks</h2>
+                <h2>3. Deduplication, safety &amp; zero-failure fallbacks</h2>
                 <p>
                     Prevent repeated topics for 30+ days and guarantee a 0%
                     pipeline crash rate.
@@ -169,7 +161,7 @@ export function DedupeStep({
             <Panel>
                 <div className="nl-row">
                     <div>
-                        <h3>Topic Cooldown &amp; 3-Layer Deduplication</h3>
+                        <h3>Topic cooldown &amp; 3-layer deduplication</h3>
                         <p>
                             Never repeat the same topic or sub-topic within{' '}
                             {settings.cooldown_days} days.
@@ -192,7 +184,7 @@ export function DedupeStep({
                         <small className="nl-mono is-green">
                             Layer 1 • 0 tokens
                         </small>
-                        <strong>Hard URL &amp; Keyword</strong>
+                        <strong>Hard URL &amp; keyword</strong>
                         <p>
                             Instant DB check blocks identical URLs &amp; entity
                             slugs.
@@ -205,7 +197,7 @@ export function DedupeStep({
                             </small>
                             <b className="nl-mono">{settings.similarity}%</b>
                         </span>
-                        <strong>Similarity Filter</strong>
+                        <strong>Similarity filter</strong>
                         <Range
                             label="Similarity filter"
                             unit="%"
@@ -217,7 +209,7 @@ export function DedupeStep({
                     </div>
                     <div>
                         <small className="nl-mono">Layer 3 • Exception</small>
-                        <strong>Breaking Update</strong>
+                        <strong>Breaking update</strong>
                         <span className="nl-row is-tight">
                             <p>Allow major news</p>
                             <Switch
@@ -232,7 +224,7 @@ export function DedupeStep({
             </Panel>
             <Panel>
                 <div>
-                    <h3>Lightweight Content Safety Exclusions</h3>
+                    <h3>Lightweight content safety exclusions</h3>
                     <p>
                         Soft exclusion filter — skips unsafe sources silently
                         without crashing the pipeline.
@@ -241,22 +233,20 @@ export function DedupeStep({
                 <ChipGroup
                     label="Excluded categories"
                     items={settings.exclusions}
-                    builtIn={builtIn.exclusions}
                     tone="red"
                     minimum={0}
                     onChange={(next) => update({ exclusions: next })}
                 />
                 <AddItem
-                    label="New exclusion"
-                    placeholder="Add exclusion category..."
+                    label="New exclusions, separated by commas"
+                    placeholder="Add exclusions, separated by commas..."
                     action="+ Exclude"
                     items={settings.exclusions}
-                    max={20}
                     onAdd={(next) => update({ exclusions: next })}
                 />
             </Panel>
             <Panel>
-                <h3>Zero-Failure Fallbacks (0% Crash Guarantee)</h3>
+                <h3>Zero-failure fallbacks (0% crash guarantee)</h3>
                 <div>
                     <h4 className="nl-overline">
                         If no fresh news passes cooldown:
@@ -268,17 +258,17 @@ export function DedupeStep({
                         options={[
                             {
                                 value: 'evergreen',
-                                title: 'Generate Evergreen Guide',
+                                title: 'Generate evergreen guide',
                                 detail: 'Recommended • Never misses schedule',
                             },
                             {
                                 value: 'skip',
-                                title: 'Skip Schedule & Log',
+                                title: 'Skip schedule & log',
                                 detail: 'Graceful skip with audit entry',
                             },
                             {
                                 value: 'notify',
-                                title: 'Notify Admin Only',
+                                title: 'Notify admin only',
                                 detail: 'Holds slot & sends alert',
                             },
                         ]}
@@ -286,7 +276,7 @@ export function DedupeStep({
                 </div>
                 <div className="nl-box">
                     <div className="nl-row is-tight">
-                        <h4>Auto-Publish Confidence Gate</h4>
+                        <h4>Auto-publish confidence gate</h4>
                         <b className="nl-mono is-blue">
                             {settings.confidence}%
                         </b>
@@ -319,7 +309,7 @@ export function QualityStep({
     return (
         <>
             <div className="nl-step-heading">
-                <h2>4. Editorial Quality, Visuals &amp; Token Optimizer</h2>
+                <h2>4. Editorial quality, visuals &amp; token optimizer</h2>
                 <p>
                     Keep CNN/BBC presentation crisp while capping token spend
                     and image timeouts.
@@ -329,7 +319,7 @@ export function QualityStep({
                 <h3 className="nl-overline">Layout &amp; SEO hygiene</h3>
                 <div className="nl-columns">
                     <SelectField
-                        label="Target Word Range"
+                        label="Target word range"
                         value={settings.word_range}
                         options={wordRanges.map((value) => ({
                             value,
@@ -338,7 +328,7 @@ export function QualityStep({
                         onChange={(word_range) => update({ word_range })}
                     />
                     <NumberInput
-                        label="Max Headline Length (chars)"
+                        label="Max headline length (chars)"
                         min={40}
                         max={120}
                         value={settings.headline_max}
@@ -347,7 +337,7 @@ export function QualityStep({
                 </div>
                 <div className="nl-columns">
                     <div className="nl-box nl-row">
-                        <h4>Auto-generate SEO Slug &amp; Meta</h4>
+                        <h4>Auto-generate SEO slug &amp; meta</h4>
                         <Switch
                             small
                             label="Auto-generate SEO slug and meta"
@@ -356,7 +346,7 @@ export function QualityStep({
                         />
                     </div>
                     <div className="nl-box nl-row">
-                        <h4>Verified Live URLs Only</h4>
+                        <h4>Verified live URLs only</h4>
                         <Switch
                             small
                             label="Verified live URLs only"
@@ -369,7 +359,7 @@ export function QualityStep({
                 </div>
                 <div className="nl-box nl-row">
                     <div>
-                        <h4>AI-Arranged Details Page</h4>
+                        <h4>AI-arranged details page</h4>
                         <p>
                             The AI picks the page layout and block order for
                             each article. Off uses the standard layout.
@@ -385,7 +375,7 @@ export function QualityStep({
             </Panel>
             <Panel>
                 <div>
-                    <h3>Article Enrichment</h3>
+                    <h3>Article enrichment</h3>
                     <p>
                         What every generated article carries. Missing items
                         are sent back to the AI for a rewrite before review.
@@ -394,7 +384,7 @@ export function QualityStep({
                 <div className="nl-columns">
                     <div className="nl-box nl-row">
                         <div>
-                            <h4>Topic Tags</h4>
+                            <h4>Topic tags</h4>
                             <p>Three to six tags, shown on the article and Newsroom cards.</p>
                         </div>
                         <Switch
@@ -407,7 +397,7 @@ export function QualityStep({
                     <div className="nl-box nl-row">
                         <div>
                             <h4>References</h4>
-                            <p>One to three recognised standards, listed at the end of every article.</p>
+                            <p>Recognised standards, listed at the end of every article.</p>
                         </div>
                         <Switch
                             small
@@ -449,7 +439,7 @@ export function QualityStep({
             <Panel>
                 <div className="nl-row">
                     <div>
-                        <h3>AI Hero Image &amp; Visual Fallback</h3>
+                        <h3>AI hero image &amp; visual fallback</h3>
                         <p>
                             16:9 editorial artwork • Enforces: No embedded text,
                             no watermarks, no brand logos.
@@ -469,24 +459,24 @@ export function QualityStep({
                     options={[
                         {
                             value: 'monochrome',
-                            title: 'Editorial Monochrome + Cyan',
+                            title: 'Editorial monochrome + cyan',
                             detail: 'Executive BBC/CNN mood',
                         },
                         {
                             value: 'minimal',
-                            title: 'Minimal Architectural',
+                            title: 'Minimal architectural',
                             detail: 'Clean geometric structure',
                         },
                         {
                             value: 'abstract',
-                            title: 'Abstract Systems & Data',
+                            title: 'Abstract systems & data',
                             detail: 'Modern tech telemetry',
                         },
                     ]}
                 />
                 <div className="nl-box nl-row">
                     <h4>
-                        Auto Fallback Cover on API Timeout (never halts publish)
+                        Auto fallback cover on API timeout (never halts publish)
                     </h4>
                     <Switch
                         small
@@ -506,7 +496,7 @@ export function QualityStep({
                 <div className="nl-columns">
                     <div className="nl-box">
                         <div className="nl-row is-tight nl-mono">
-                            <b className="is-blue">Stage 1: Cheap Scan</b>
+                            <b className="is-blue">Stage 1: cheap scan</b>
                             <span>
                                 ~{estimate.scan.toLocaleString('en-US')} tokens
                             </span>
@@ -518,20 +508,20 @@ export function QualityStep({
                     </div>
                     <div className="nl-box">
                         <div className="nl-row is-tight nl-mono">
-                            <b>Stage 2: Single-Pass Write</b>
+                            <b>Stage 2: single-pass write</b>
                             <span>
                                 ~{estimate.write.toLocaleString('en-US')} tokens
                             </span>
                         </div>
                         <p>
-                            Writes full editorial + Key Takeaways + SEO JSON in
+                            Writes full editorial + Key takeaways + SEO JSON in
                             one structured call.
                         </p>
                     </div>
                 </div>
                 <div className="nl-columns">
                     <SelectField
-                        label="Max Retries (Circuit Breaker)"
+                        label="Max retries (circuit breaker)"
                         mono
                         value={String(settings.max_retries)}
                         options={[0, 1, 2, 3].map((count) => ({
@@ -543,7 +533,7 @@ export function QualityStep({
                         }
                     />
                     <NumberInput
-                        label="Monthly Cost Cap (Auto-Pause)"
+                        label="Monthly cost cap (auto-pause)"
                         prefix="$"
                         min={1}
                         max={500}

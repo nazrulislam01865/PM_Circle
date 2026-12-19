@@ -101,6 +101,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
         if (path.startsWith('/help-center/requests/')) return trail(help, {label:'My support requests',href:'/help-center/requests'}, current('Support request'));
         return trail(help, current(path.endsWith('/guides') ? 'Guides' : 'Contact support'));
     }
+    if (within('/newsroom') || within('/newsletter')) return path === '/newsroom' ? trail(career, current('Newsroom')) : trail(career, {label:'Newsroom',href:'/newsroom'}, current(text(field(props.issue,'title'), 'Article')));
     if (within('/insights') || within('/pm-trends')) return ['/insights','/pm-trends'].includes(path) ? trail(career, current('Insights')) : trail(career, {label:'Insights',href:'/insights'}, current(fallback?.currentLabel ?? 'Article'));
     const publicLabels: Record<string, string> = {'/about':'About Us','/terms':'Terms and Conditions','/privacy':'Privacy Policy','/refund-policy':'Refund Policy','/contact':'Contact Us','/discover-pm':'Discover project management'};
     if (path === '/terms' || path === '/privacy') return trail(current(text(field(field(props.legalPage, 'content'), 'title'), publicLabels[path])));

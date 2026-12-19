@@ -36,6 +36,8 @@ final class ApplicationPath
             return $path;
         }
         $path = preg_replace('~^/pm-trends(?=/|[?#]|$)~', '/insights', self::canonical($path));
+        // Saved Insights links (menus, notifications) lead to its replacement; article slugs do not carry over.
+        if (! config('insights.enabled')) $path = preg_replace('~^/insights(?:/[^?#]*)?(?=[?#]|$)~', '/newsroom', $path);
         if (self::prefix() === '') {
             return $path;
         }

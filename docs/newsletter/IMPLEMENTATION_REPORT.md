@@ -24,6 +24,8 @@ The Manual path works end to end with the real AI connection: generate, review, 
 - **Readiness:** one card on Backend Setup and AI Setup shows the AI connection, connection test, on/off state, hero image connection, news feeds, queue worker and scheduler.
 - **Connection:** the administrator tests the saved connection, then switches newsletter AI on. Switching off is always possible.
 - **Summary card:** tokens and cost are planned from the saved settings, prompts and model price, then replaced by measured averages once real runs exist. Monthly spend comes from recorded usage.
+- **Failed rewrites:** when a requested rewrite fails, the run keeps the previous paid draft, records this in its stages and applies the normal review rules to it.
+- **Setup lists:** topics, audiences, regions and safety exclusions accept several names separated by commas and hold up to 100 entries each. Every entry can be deleted, including shipped ones; topics, audiences and regions keep at least one selected. These lists do not count against the AI input character limit, but their cost is still reserved.
 - **Settings:** manual drafts follow the saved freshness window, scan retries follow the saved retry limit, and the prompts take audience, regions and length from the configuration.
 - **Details page:** when the step 4 switch is on, the AI chooses a layout and block order from a fixed list. The server validates the choice and the reviewer can change it. The AI never supplies HTML or CSS.
 - **Real draft from the simulation dialog:** “Generate Real Draft” starts a paid run from the saved setup, without a topic, and shows its stages live in the same popup. It needs the `newsletter.create` permission. It never publishes by itself; the result goes to the Review Queue, even in Auto mode. Clicking again while such a draft is open follows the same run. If no fresh story passes, it follows the step 3 fallback setting. Running a simulation is still a dry run.
@@ -66,7 +68,7 @@ The four Backend Setup stages retain their documented controls: scheduling and c
 ## Remaining gaps and limits
 
 - **Visual fidelity against the reference images is unverified.** Pages were inspected in headless Chrome at 1440 px, and Backend Setup, the article page and the simulation popup also at 390 px, using throwaway data. They were not compared side by side with the references. Previous `docs/newsletter/qa/` images predate the final public Newsroom and single connection changes.
-- The public article prototype includes likes, saves, and reader discussion. Newsletter has no persisted engagement service for those actions. No counts, comments, or client only posting were fabricated.
+- The public article has likes, saves, sharing, print and reader discussion, reusing the Insights components and service with separate `newsletter_*` tables. Migration `2026_12_19_000005_create_newsletter_engagement_tables` was applied to the local PostgreSQL database; other environments need it before this code is deployed. Members find saved articles under `/newsroom?saved=1`. Administrators cannot save, react or comment, as on Insights. The admin Live Preview feed still shows "–" for like and comment counts.
 - No news feed is approved, so feed collection and source-based articles have not been verified with the real provider. Articles are general guides until feeds are added in Memory & Logs.
 - Auto mode has not been run for real, and automation is off. In Auto mode, an article that passes the confidence gate is published without review.
 - Four other features are still set to `gpt-5-nano` and are enabled: `lesson_ai_assistant`, `interview_answer_review`, `pmp_followup` and `course_starting_point`. They probably fail. They were not changed in this work.
@@ -88,6 +90,14 @@ The four Backend Setup stages retain their documented controls: scheduling and c
 
 Newsletter tests, type check, regression checks and build were last run after the Generate Real Draft change on 19 December 2026.
 
+## AI Setup and central AI configuration (19 December 2026)
+
+- Newsletter generation AI shows the same status badge and connection details as the image connection, from the last recorded provider answer. Pipeline Readiness follows both connection sections.
+- AI Workspace lists Newsletter under AI features, Feature Configuration and guided setup. A model, key, backup or status saved for one stage updates the other. Enabling it there also needs a passed connection test.
+- Paid runs use the central backup key and model after a definite rejection, never after an unconfirmed result. A connection test checks only the primary.
+- “Simulate Pipeline Run” is now “Generate Draft”. Staff who cannot create drafts keep the old label, because they can only simulate.
+- Checks: Newsletter tests 46 of 46; `AiWorkspaceTest` 21 of 24 with the same 3 failures as before; regression `.mjs` failures unchanged; type check and build passed. Inspected in the browser on desktop and at 375 px using a separate test database. No real provider was called.
+
 ## File ownership
 
 | Purpose | Files |
@@ -105,3 +115,25 @@ Newsletter tests, type check, regression checks and build were last run after th
 No file was staged, committed, or pushed as part of this work.
 
 `AGENTS.md` and `CLAUDE.md` are ignored by the repository's `.gitignore` (`/AGENTS.md` and `/CLAUDE.md`). Their rewritten contents exist in this workspace, but ordinary Git status and commits will not include them unless the repository's ignore policy is changed or they are explicitly force added. The ignore policy was left unchanged.
+
+### Live draft progress and summary figures (2026-12-19)
+
+- The popup shows the step in progress with a spinner, adds tokens after every AI call, scrolls to the newest step, and keeps its token total pinned. The result stays for five seconds before the Review Queue opens. Closing and reopening the popup keeps the progress.
+- The summary card refreshes whenever a draft uses tokens or ends. It adds Tokens This Month and Last Article / Current Draft, shows small spend with four decimals, and says which stage is measured and which is calculated.
+- Tokens of unusable but metered answers now count toward the run. Article averages use finished runs only.
+- Checked in a browser on a separate SQLite database with a scripted provider (one rewrite, then success), desktop and 375px. No real provider was called. Queue workers must be restarted to load the pipeline change.
+
+### Newsroom replaces Insights (2026-12-19)
+
+- `INSIGHTS_ENABLED` defaults to off. Public Insights URLs redirect to `/newsroom`, admin ones to `/admin/newsletter`; the schedules, jobs, weekly email and `trend_draft` AI requests stop. No Insights data was deleted.
+- Newsroom takes the Insights place in the guest and member menus, homepage banner, footer, Explore AI, coming soon page, page visibility and the `trends` plan entitlement (shown as “Newsroom”).
+- Weekly digest subscribers are kept but receive nothing; Newsletter never sends email. Former article links open the Newsroom list, because the two stores share no articles.
+- Checked in a browser: guest pages on local data, and member (desktop and 375px) and admin pages on a separate SQLite database.
+- Tests: `tests/Feature/Trends/InsightsRetiredTest.php`, `tests/Regression/insightsReplacedByNewsroom.test.mjs`. Queue workers must be restarted to load the job changes.
+
+## Design guideline alignment (2026-12-19)
+
+- The Newsletter studio and public Newsroom list now use the central design guideline tokens. The AI-arranged article page is unchanged.
+- The Newsroom list uses the shared public banner and breadcrumb for guests and members.
+- Editors can select every reference in the Review Queue. The previous limit of three is removed from the editor, validation and storage; an article still needs at least one.
+- Prototype labels are now sentence case, as the guideline requires, so they differ in casing from the supplied screenshots.

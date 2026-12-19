@@ -20,7 +20,7 @@ Claude must maintain this matrix throughout audit, implementation, and QA. Statu
 | 07 | Review Queue — SEO/sources | SEO slug, meta description, verified live URL attribution/domain/freshness | Verified | Verified | Verified | Verified | Verified | "Verified Editorial Signal" appears only after the server opened the page, with the check time; otherwise "Not Verified Yet" or "Could Not Be Verified" |
 | 08 | Live Preview toolbar | Insights Feed / Article Detail View and Desktop / Mobile (390px) toggles | Verified | Verified | Verified | Verified | Verified | `qa/08-live-preview-desktop.png`, `qa/08-live-preview-390.png`; canvas measured at 390px |
 | 08 | Live Preview feed | Masthead, date/timezone, featured lead, category/headline/standfirst/source, Read full story | Verified | Verified | Verified | Verified | Verified | `qa/08-live-preview-desktop.png`. Inter headline instead of serif |
-| 08 | Live Preview published grid | Published Insights & Intelligence, 2-column desktop cards, image/title/meta/summary/engagement/read link | Verified | Verified | Verified | Partial | Verified | Only published articles appear. Like and comment counts show "–": Newsletter has no engagement data |
+| 08 | Live Preview published grid | Published Insights & Intelligence, 2-column desktop cards, image/title/meta/summary/engagement/read link | Verified | Verified | Verified | Partial | Verified | Only published articles appear. Like and comment counts show "–": the preview does not read the saved engagement yet |
 | 08 | Live Preview detail mode | Actual full article detail using existing public detail pattern; private draft preview | Verified | Verified | Verified | Verified | Verified | `qa/08-article-detail.png`; uses the same article component as the public page. No reference image, composition inferred |
 | 09 | Simulation modal — initial | Modal title/description, 4 scenarios, selection, close, Run Simulation, Live Tokens 0 | Verified | Verified | Verified | Verified | Verified | `qa/09-simulation-initial.png`; arrow keys, focus trap, Escape and focus return checked |
 | 10 | Simulation — Image API Timeout | 5 stage/result rows, timeout warning, fallback cover result, tokens | Verified | Verified | Verified | Verified | Verified | `qa/10-simulation-image-timeout.png`; scenario tests with the fallback on and off |
@@ -117,7 +117,7 @@ Deliberate differences from the references:
 Not verified, or blocked:
 
 - Real AI writing, feed reading and image generation have never run. `NEWSLETTER_ENABLED` is off and the AI features are disabled.
-- Like and comment counts need a Newsletter engagement source, which does not exist.
+- Like and comment counts in the Live Preview feed are not connected to the `newsletter_reactions` and `newsletter_comments` tables yet.
 - Some sites refuse automated page checks (pmi.org did during QA). Publishing then needs the reviewer's confirmation.
 - PHPStan is not clean on the Newsletter files: 231 findings, of which 215 are untyped database rows, arrays or collections. The other 16 were read one by one. Two could have been logic errors (`$draft` possibly undefined and `int|string + 1` in `NewsletterPipeline.php`); both are false alarms, because retries are validated as 0 to 3 and the list has numeric keys.
 
@@ -136,4 +136,4 @@ The later user direction replaces the Live Preview top-level tab with a public N
 
 Reference images for the revised Newsroom use the visual structure of the supplied feed and article detail screenshots. Prototype sample titles, counts, claims and discussions are not inserted into production data. Their UI is rendered from actual published Newsletter issues.
 
-The AI operation selector is absent because the Newsletter AI Setup offers one connection. The public Newsroom keeps the application's existing public header. Its article detail does not show prototype reactions, saves or discussion because Newsletter has no persisted engagement service; adding fake counts or client-only posts would misrepresent production behavior. The admin queue's oversized blank area came from a stretched grid row and was corrected. New screenshot evidence is pending because the browser inspection tool was unavailable in this session.
+The AI operation selector is absent because the Newsletter AI Setup offers one connection. The public Newsroom keeps the application's existing public header. Its article detail shows saved reactions, bookmarks and discussion through the shared Insights components, stored in separate Newsletter tables. The admin queue's oversized blank area came from a stretched grid row and was corrected. New screenshot evidence is pending because the browser inspection tool was unavailable in this session.

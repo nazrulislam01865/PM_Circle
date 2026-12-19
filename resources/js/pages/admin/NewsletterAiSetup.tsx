@@ -1,6 +1,8 @@
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
+import { ConnectionNotice, ConnectionStatus } from '@/components/admin/ai/ConnectionControls';
+import { Panel } from '@/components/admin/ai/SettingsShared';
 import { EditorialImageConnectionPicker } from '@/components/admin/ai/EditorialImageConnectionPicker';
 import { NewsletterStudio } from '@/components/admin/newsletter/NewsletterStudio';
 import { ReadinessCard } from '@/components/admin/newsletter/ReadinessCard';
@@ -18,6 +20,8 @@ export default function NewsletterAiSetup({ aiFeatures, readiness, ...studio }: 
     const [action, setAction] = useState('');
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const refresh = () => router.reload({ only: ['aiFeatures', 'automation', 'estimate', 'readiness'] });
+    const stage = (code: string) => `${aiFeatures[code]?.enabled ? 'On' : 'Off'} (${aiFeatures[code]?.model || 'no model selected'})`;
     async function run(path: '/ai/test' | '/ai/activate', body: { enabled?: boolean } = {}) {
         setBusy(true);
         setAction(path);
@@ -31,16 +35,14 @@ export default function NewsletterAiSetup({ aiFeatures, readiness, ...studio }: 
         }
         setAction('');
         setBusy(false);
-        router.reload({ only: ['aiFeatures', 'automation', 'estimate', 'readiness'] });
+        refresh();
     }
     const operations = [{ value: 'newsletter_write', label: 'Newsletter generation' }];
     return <NewsletterStudio tab="ai" title="AI & fallback" subtitle="Manage the Newsletter generation connections." studio={studio}>
-        <section className="nl-card nl-ai-setup">
-            <div className="nl-row">
-                <div><h2>Newsletter generation AI</h2><p>One saved provider, model and credential runs both the news scan and editorial writing stages.</p></div>
-                <Link className="nl-button" href={applicationUrl('/admin/ai/workspace')}>Open AI Workspace</Link>
-            </div>
-            {can('ai.manage_features') ? <WorkspaceConnectionPicker inline idPrefix="newsletter-ai" operations={operations} portalContainer={null} disabled={busy} onBusy={setBusy} onSaved={() => router.reload({ only: ['aiFeatures', 'automation', 'estimate', 'readiness'] })} /> : <p className="nl-note">AI Management access is required to change provider connections.</p>}
+        <Panel title="Newsletter generation AI" action={<ConnectionStatus connection={readiness.connection} />}><div className="pm-dc-form">
+            <ConnectionNotice connection={readiness.connection} />
+            <small>One provider, model and credential runs both stages · News scan: {stage('newsletter_scan')} · Editorial writing: {stage('newsletter_write')}</small>
+            {can('ai.manage_features') ? <WorkspaceConnectionPicker inline idPrefix="newsletter-ai" operations={operations} portalContainer={null} disabled={busy} onBusy={setBusy} onSaved={refresh} /> : <p className="nl-note">AI Management access is required to change provider connections.</p>}
             {can('ai_workspace.manage') ? <div className="nl-row">
                 <div>
                     <div className="nl-connection-actions">
@@ -52,11 +54,13 @@ export default function NewsletterAiSetup({ aiFeatures, readiness, ...studio }: 
             </div> : <p className="nl-note">AI Workspace manage access is required to test or switch on newsletter AI.</p>}
             {error && <p className="nl-error" role="alert">{error}</p>}
             {notice && <p className="nl-note" role="status">{notice}</p>}
-            <ul className="nl-ai-stages">
-                {(['newsletter_scan', 'newsletter_write'] as const).map(code => <li key={code}>{code === 'newsletter_scan' ? 'News scan' : 'Editorial writing'}: {aiFeatures[code]?.enabled ? 'On' : 'Off'} · {aiFeatures[code]?.model || 'No model selected'}</li>)}
-            </ul>
-        </section>
+            {can('ai.view_workspace') && <div className="nl-connection-actions">
+                <Link className="nl-button" href={applicationUrl('/admin/ai/workspace/keys')}>Manage API keys</Link>
+                <Link className="nl-button" href={applicationUrl('/admin/ai/workspace/models')}>Models &amp; prices</Link>
+                <Link className="nl-button" href={applicationUrl('/admin/ai/workspace/features')}>Central routing &amp; backup</Link>
+            </div>}
+        </div></Panel>
+        {can('ai.manage_features') && <EditorialImageConnectionPicker sharedWith="the existing editorial image workflow" title="Newsletter hero image connection" onSaved={refresh} />}
         <ReadinessCard readiness={readiness} />
-        {can('ai.manage_features') && <EditorialImageConnectionPicker sharedWith="the existing editorial image workflow" title="Newsletter hero image connection" />}
     </NewsletterStudio>;
 }

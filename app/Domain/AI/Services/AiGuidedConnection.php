@@ -16,6 +16,8 @@ final class AiGuidedConnection
         'trends' => ['label' => 'Career Trends', 'operations' => ['trend_draft']],
         'daily' => ['label' => 'Daily Challenge', 'operations' => ['scenario_generate', 'daily_challenge_review']],
         'pmp' => ['label' => 'PMP Exam Simulator', 'operations' => ['pmp_explain', 'pmp_followup']],
+        // Saving the writing route also updates the news scan.
+        'newsletter' => ['label' => 'Newsletter', 'operations' => ['newsletter_write']],
         'resume' => ['label' => 'AI Resume Assistant', 'operations' => ['resume_analyze', 'resume_rewrite', 'resume_extract']],
         'interview' => ['label' => 'AI Interview Preparation', 'operations' => ['interview_answer_review']],
     ];
@@ -26,13 +28,19 @@ final class AiGuidedConnection
     {
         $compatible = [];
         foreach (AiWorkspaceProviders::supported() as $adapter) {
-            foreach (self::MODULES as $code => $module) {
+            foreach (self::modules() as $code => $module) {
                 // A module may have independently routed operations (e.g. resume extraction).
                 $operations = array_values(array_filter($module['operations'], fn ($feature) => AiFeatureRouting::supportsAdapter($feature, $adapter)));
                 if ($operations) $compatible[$adapter][$code] = $operations;
             }
         }
-        return ['modules' => array_map(fn ($module) => $module['label'], self::MODULES), 'compatible_operations' => $compatible];
+        return ['modules' => array_map(fn ($module) => $module['label'], self::modules()), 'compatible_operations' => $compatible];
+    }
+
+    /** The retired Insights module is not offered for new connections. */
+    public static function modules(): array
+    {
+        return config('insights.enabled') ? self::MODULES : array_diff_key(self::MODULES, ['trends' => true]);
     }
 
     private function key(int $actor, string $token): string

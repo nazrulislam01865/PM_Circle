@@ -268,7 +268,7 @@ export function ReviewEditor({
         set({
             references: fields.references.includes(key)
                 ? fields.references.filter((other) => other !== key)
-                : [...fields.references, key].slice(0, 3),
+                : [...fields.references, key],
         });
     const shown = fallbackTest?.cover ?? issue.cover;
 
@@ -296,7 +296,7 @@ export function ReviewEditor({
                             disabled={!editable || !!busy}
                             onClick={save}
                         >
-                            {busy === 'save' ? 'Saving...' : 'Save Draft'}
+                            {busy === 'save' ? 'Saving...' : 'Save draft'}
                         </button>
                         <button
                             type="button"
@@ -324,7 +324,7 @@ export function ReviewEditor({
                             }}
                         >
                             <Check size={13} aria-hidden="true" />
-                            Approve &amp; Publish
+                            Approve &amp; publish
                         </button>
                     </div>
                 )}
@@ -390,7 +390,7 @@ export function ReviewEditor({
                 <div className="nl-hero">
                     <div className="nl-hero-bar">
                         <p>
-                            <b>16:9 Editorial Hero Visual</b> (No text/logos)
+                            <b>16:9 editorial hero visual</b> (No text/logos)
                         </p>
                         <div>
                             <button
@@ -411,7 +411,7 @@ export function ReviewEditor({
                                 <RotateCw size={12} aria-hidden="true" />
                                 {coverBusy
                                     ? 'Creating Visual...'
-                                    : 'Regenerate Editorial Visual'}
+                                    : 'Regenerate editorial visual'}
                             </button>
                             <button
                                 type="button"
@@ -419,7 +419,7 @@ export function ReviewEditor({
                                 disabled={!editable || !!busy}
                                 onClick={testFallback}
                             >
-                                Test Fallback Cover
+                                Test fallback cover
                             </button>
                         </div>
                     </div>
@@ -486,7 +486,7 @@ export function ReviewEditor({
                 </div>
                 <div className="nl-topic-headline">
                     <div className="nl-field">
-                        {label('category', 'Topic Badge')}
+                        {label('category', 'Topic badge')}
                         <input
                             {...common('category')}
                             className="nl-input is-strong"
@@ -543,7 +543,7 @@ export function ReviewEditor({
                     {problem('tags')}
                 </div>
                 <div className="nl-field">
-                    {label('summary', 'Subheadline / Standfirst')}
+                    {label('summary', 'Subheadline / standfirst')}
                     <textarea
                         {...common('summary')}
                         className="nl-input"
@@ -558,7 +558,7 @@ export function ReviewEditor({
                 </div>
                 <fieldset className="nl-field">
                     <legend className="nl-overline">
-                        Key Takeaways (3 Bullets)
+                        Key takeaways (3 bullets)
                     </legend>
                     {fields.takeaways.map((item, index) => (
                         <div key={index}>
@@ -591,7 +591,7 @@ export function ReviewEditor({
                 <div className="nl-field">
                     {label(
                         'body_markdown',
-                        'Article Body (Separate Paragraphs With Blank Line)',
+                        'Article body (separate paragraphs with blank line)',
                     )}
                     {editable && (
                         <div
@@ -641,7 +641,7 @@ export function ReviewEditor({
                     {problem('body_markdown')}
                 </div>
                 <div className="nl-field">
-                    {label('layout', 'Details Page Layout')}
+                    {label('layout', 'Details page layout')}
                     <select
                         id={`${id}-layout`}
                         className="nl-input nl-select"
@@ -661,7 +661,7 @@ export function ReviewEditor({
                 </div>
                 <div className="nl-seo">
                     <div className="nl-field">
-                        {label('slug', 'SEO Slug')}
+                        {label('slug', 'SEO slug')}
                         <input
                             {...common('slug')}
                             className="nl-input is-slim nl-mono"
@@ -680,7 +680,7 @@ export function ReviewEditor({
                         {problem('slug')}
                     </div>
                     <div className="nl-field">
-                        {label('meta_description', 'Meta Description')}
+                        {label('meta_description', 'Meta description')}
                         <input
                             {...common('meta_description')}
                             className="nl-input is-slim"
@@ -695,7 +695,7 @@ export function ReviewEditor({
                 </div>
                 <div className="nl-field">
                     <h3 className="nl-overline">
-                        Verified Source Attribution (Live Grounded URLs)
+                        Verified source attribution (live grounded URLs)
                     </h3>
                     {issue.sources.length ? (
                         <ul className="nl-source-chips">
@@ -744,8 +744,34 @@ export function ReviewEditor({
                 </div>
                 <fieldset className="nl-field">
                     <legend className="nl-overline">
-                        References (choose 1 to 3)
+                        References
                     </legend>
+                    <div className="nl-label-row">
+                        <span role="status">
+                            {fields.references.length} of{' '}
+                            {issue.reference_options.length} selected. An
+                            article needs at least one.
+                        </span>
+                        {editable && (
+                            <button
+                                type="button"
+                                className="nl-button"
+                                disabled={
+                                    fields.references.length >=
+                                    issue.reference_options.length
+                                }
+                                onClick={() =>
+                                    set({
+                                        references: issue.reference_options.map(
+                                            (option) => option.key,
+                                        ),
+                                    })
+                                }
+                            >
+                                Select all
+                            </button>
+                        )}
+                    </div>
                     <div className="nl-reference-options">
                         {issue.reference_options.map((option) => {
                             const checked = fields.references.includes(
@@ -756,11 +782,7 @@ export function ReviewEditor({
                                     <input
                                         type="checkbox"
                                         checked={checked}
-                                        disabled={
-                                            !editable ||
-                                            (!checked &&
-                                                fields.references.length >= 3)
-                                        }
+                                        disabled={!editable}
                                         onChange={() =>
                                             toggleReference(option.key)
                                         }
@@ -787,7 +809,7 @@ export function ReviewEditor({
                                     aria-expanded={rejecting}
                                     onClick={() => setRejecting(!rejecting)}
                                 >
-                                    Reject Draft
+                                    Reject draft
                                 </button>
                                 {rejecting && (
                                     <>
@@ -818,7 +840,7 @@ export function ReviewEditor({
                                                 )
                                             }
                                         >
-                                            Confirm Reject
+                                            Confirm reject
                                         </button>
                                     </>
                                 )}

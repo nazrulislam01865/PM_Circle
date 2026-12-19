@@ -71,7 +71,7 @@ export function PreviewCanvas({
                 <div>
                     <strong>PMwaypoint</strong>
                     <span>
-                        <Sparkles size={11} aria-hidden="true" /> Insights
+                        <Sparkles size={11} aria-hidden="true" /> Newsroom
                     </span>
                 </div>
                 <time dateTime={now.toISOString()}>
@@ -161,8 +161,8 @@ export function CanvasFeed({
                         <b>{lead.category}</b>
                         <i aria-hidden="true">•</i>
                         <span className="is-ai">
-                            <Sparkles size={11} aria-hidden="true" /> AI
-                            Insights
+                            <Sparkles size={11} aria-hidden="true" />{' '}
+                            AI-assisted
                         </span>
                     </p>
                     <h2>{heading(lead)}</h2>
@@ -180,7 +180,7 @@ export function CanvasFeed({
                 </div>
             </article>
             <h3 className="nl-overline">
-                Published Insights &amp; Intelligence
+                Published articles &amp; intelligence
             </h3>
             {items.length ? (
                 <div className="nl-feed-grid">

@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react';
 import { applicationUrl } from '@/lib/application-url';
 import type { Run } from './types';
 
@@ -15,7 +16,7 @@ export class ApiError extends Error {
 /** JSON request to a newsletter endpoint. Throws an ApiError with the first readable message. */
 export async function api<T>(
     path: string,
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET',
     body?: unknown,
     keepalive = false,
 ): Promise<T> {
@@ -64,16 +65,40 @@ export async function api<T>(
     );
 }
 
-/** Follow a queued run for about four minutes, then leave it to the log. `onUpdate` returns false to stop. */
+/**
+ * Follow a queued run for about four minutes, then leave it to the log. `onUpdate` returns false to stop.
+ * The token, cost and review figures on the page are refreshed whenever the run uses tokens or ends.
+ */
 export async function followRun(
     id: number,
     onUpdate: (run: Run, waiting: boolean) => boolean,
 ): Promise<Run | null> {
-    for (let check = 0; check < 80; check++) {
-        const run = await api<Run>(`/runs/${id}`);
-        if (!onUpdate(run, run.status === 'queued' && check >= 7)) return null;
-        if (run.status === 'completed' || run.status === 'failed') return run;
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+    let misses = 0;
+    let tokens = 0;
+    for (let check = 0; check < 120; check++) {
+        let run: Run | null = null;
+        try {
+            run = await api<Run>(`/runs/${id}`);
+            misses = 0;
+        } catch (failure) {
+            // The run continues on the server, so a short network problem does not end the live view.
+            const status = failure instanceof ApiError ? failure.status : 0;
+            const temporary = status === 0 || status === 429 || status >= 500;
+            if (!temporary || ++misses > 5) throw failure;
+        }
+        if (run) {
+            if (!onUpdate(run, run.status === 'queued' && check >= 10))
+                return null;
+            const ended = run.status === 'completed' || run.status === 'failed';
+            if (ended || run.tokens !== tokens) {
+                tokens = run.tokens;
+                router.reload({
+                    only: ['estimate', 'pendingReviews', 'readiness'],
+                });
+            }
+            if (ended) return run;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
     }
     return null;
 }

@@ -114,7 +114,7 @@ final class AiUsageDashboardController extends Controller
     private function featureLimits(): array
     {
         $routes = DB::table('ai_workspace_feature_routes')->whereIn('feature_code', AiFeatureRouting::codes())->get()->keyBy('feature_code');
-        $rows = DB::table('ai_features')->whereIn('code', array_keys(AiFeatureCatalog::FEATURES))->orderBy('code')->get(['code', 'credit_tariff', 'daily_limit', 'max_output_tokens', 'lesson_context_bytes', 'lesson_history_messages']);
+        $rows = DB::table('ai_features')->whereIn('code', array_keys(AiFeatureCatalog::FEATURES))->when(! config('insights.enabled'), fn ($query) => $query->where('code', '!=', 'trend_draft'))->orderBy('code')->get(['code', 'credit_tariff', 'daily_limit', 'max_output_tokens', 'lesson_context_bytes', 'lesson_history_messages']);
         $limits = $rows->map(function ($row) use ($routes) {
             $lessonLimits = $row->code === AiFeatureCatalog::LESSON_ASSISTANT ? LessonAiContext::limits($row) : null;
 

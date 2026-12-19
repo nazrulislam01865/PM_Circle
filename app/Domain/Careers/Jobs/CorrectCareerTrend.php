@@ -17,6 +17,7 @@ final class CorrectCareerTrend implements ShouldQueue
 
     public function handle(CareerTrendResearchQueue $queue): void
     {
+        if (! config('insights.enabled')) return;
         $queue->correct($this->draftId, $this->requestId);
     }
 }

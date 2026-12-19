@@ -32,7 +32,7 @@ final class ResearchCareerTrend implements ShouldQueue
         if (! $row) return;
         $settings = [];
         try {
-            if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
+            if (! config('insights.enabled') || ! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) throw new AiFailure('FEATURE_DISABLED',503);
             $input = json_decode(Crypt::decryptString($row->trend_research_context), true, 512, JSON_THROW_ON_ERROR);
             $settings = \App\Domain\Careers\Services\CareerTrendSettings::normalize($input['settings']);
             $sources = $research->discover($settings, $input['brief'], $row->id, $row->trend_research_error === 'TREND_RESEARCH_ENRICHING' || ! empty($input['evidence_decision']), $input['excluded_evidence_urls'] ?? [], $input['evidence_decision'] ?? []);

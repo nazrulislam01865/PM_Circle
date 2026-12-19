@@ -42,7 +42,7 @@
       {
         "value": "7",
         "title": "AI-assisted features in one place",
-        "description": "Review practice exams, study courses, refine your résumé, prepare for interviews, follow career trends, and take part in the community.",
+        "description": "Review practice exams, study courses, refine your résumé, prepare for interviews, read the Newsroom, and take part in the community.",
         "sourceLabel": "",
         "sourceHref": ""
       }
@@ -149,19 +149,19 @@
       },
       {
         "id": "trends",
-        "label": "Weekly Career & Industry Trends",
+        "label": "Newsroom",
         "icon": "ChartNoAxesColumnIncreasing",
         "title": "Know what’s changing and where to focus",
-        "why": "Career and industry trends help you decide which skills to develop next.",
+        "why": "Current project management news and guidance help you decide which skills to develop next.",
         "help": [
-          "Explore editorially reviewed career and industry reports.",
-          "Use AI-assisted insights as a starting point for your own research.",
+          "Read published Newsroom articles on project work and industry change.",
+          "Use AI-assisted articles as a starting point for your own research.",
           "Check the cited sources before making career decisions."
         ],
         "prompt": "Which skills should I prioritise for my next project management role?",
-        "next": "Read a trend report and choose one skill to develop.",
-        "action": "Explore Career Trends",
-        "href": "/insights",
+        "next": "Read a Newsroom article and choose one skill to develop.",
+        "action": "Explore Newsroom",
+        "href": "/newsroom",
         "sourceLabel": "World Economic Forum",
         "sourceHref": "https://www.weforum.org/publications/the-future-of-jobs-report-2025/3-skills-outlook",
         "promptLabel": "Try asking",

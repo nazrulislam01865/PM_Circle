@@ -14,6 +14,7 @@ use App\Domain\AI\Services\ResumeExtractionSettings;
 use App\Domain\AI\Services\AiWorkspaceCredentials;
 use App\Domain\AI\Services\AiWorkspaceProviders;
 use App\Domain\Careers\Services\CareerTrendSettings;
+use App\Domain\Newsletter\Services\NewsletterReadiness;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\HomepageMasterData;
 use Illuminate\Http\Request;
@@ -166,11 +167,12 @@ final class AiWorkspaceController extends Controller
         $result = [];
         foreach (AiFeatureCatalog::FEATURES as $code => $definition) {
             if ($only !== null && ! in_array($code, $only, true)) continue;
+            if ($code === 'trend_draft' && ! config('insights.enabled')) continue;
             $row = $rows->get($code);
             $daily = in_array($code, ['scenario_generate', 'daily_challenge_review'], true);
             $provider = $code === 'trend_draft' ? ($trends ?? AiFeatureRouting::primaryProvider($code, $row?->model)) : AiFeatureRouting::primaryProvider($code, $row?->model);
             $slot = AiFeatureRouting::slot($code, $provider);
-            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/insights' : (str_starts_with($code, 'newsletter_') ? '/admin/newsletter' : '/admin/ai/usage-management')));
+            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/insights' : (str_starts_with($code, 'newsletter_') ? '/admin/newsletter/ai-setup' : '/admin/ai/usage-management')));
             if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
             if (in_array($code, self::FEATURE_SETTINGS['resume-assistant'], true)) $href = '/admin/ai/workspace/resume-assistant';
             if ($code === 'interview_answer_review') $href = '/admin/ai/workspace/interview-assistant';
@@ -181,6 +183,7 @@ final class AiWorkspaceController extends Controller
                 'interview_answer_review' => 'Interview Preparation · Answer review',
                 'resume_analyze' => 'AI Resume Assistant · Analysis', 'resume_rewrite' => 'AI Resume Assistant · Writing suggestions',
                 'pmp_explain' => 'PMP Exam Explanation', 'pmp_followup' => 'PMP Exam Follow-up', 'trend_draft' => 'Career Trends',
+                'newsletter_scan' => 'Newsletter · News scan', 'newsletter_write' => 'Newsletter · Editorial writing',
                 default => ucwords(str_replace('_', ' ', $code)),
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
                 'model' => $code === 'trend_draft' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model($provider, $row?->model) : $row?->model,
@@ -385,7 +388,7 @@ final class AiWorkspaceController extends Controller
             'unpriced_models' => $modelOptions['unpriced'],
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
-            'connection' => in_array($feature, ['newsletter_scan', 'newsletter_write'], true) ? ['model' => $operation['model'], 'provider' => AiRuntimeSettings::slots()[$slot]['provider'], 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model']), 'connected' => false, 'checked_at' => null, 'message' => 'Test the selected credential in AI Workspace. Production readiness also checks the feature, price and budget.'] : ($feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
+            'connection' => in_array($feature, AiFeatureRouting::NEWSLETTER, true) ? app(NewsletterReadiness::class)->connectionStatus() : ($feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
                 'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', AiFeatureCatalog::LESSON_ASSISTANT => AiFeatureCatalog::LESSON_ASSISTANT,
             }, $operation['model'], $operation['enabled'])),
             'credentials' => $options,
@@ -417,14 +420,6 @@ final class AiWorkspaceController extends Controller
                 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
                 'strategy' => $route?->strategy ?? 'primary_only',
             ], $request->user()->id, $access);
-            if ($feature === 'newsletter_write') {
-                // Newsletter scan and write share the one connection selected in AI Setup.
-                $routing->save('newsletter_scan', [
-                    'primary_model' => $data['primary_model'], 'primary_credential_id' => $id,
-                    'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
-                    'strategy' => $route?->strategy ?? 'primary_only',
-                ], $request->user()->id, $access);
-            }
         }, 3);
         return response()->json(['message' => 'Workspace connection saved. Test the saved feature connection.']);
     }
@@ -502,8 +497,17 @@ final class AiWorkspaceController extends Controller
         if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
             $data += $request->validate(['min_plan' => ['sometimes', Rule::in(['plus', 'pro'])]]);
         }
-        $routing->save($feature, $data, $request->user()->id, $access);
-        return response()->json(['message' => 'Feature routing saved.']);
+        DB::transaction(function () use ($feature, $data, $request, $access, $routing): void {
+            $enabling = in_array($feature, AiFeatureRouting::NEWSLETTER, true) && ($data['enabled'] ?? false)
+                && DB::table('ai_features')->whereIn('code', AiFeatureRouting::NEWSLETTER)->where('enabled', false)->exists();
+            $routing->save($feature, $data, $request->user()->id, $access);
+            // The same rule as in Newsletter AI Setup: only a connection that answered correctly can be switched on.
+            if ($enabling && ! app(NewsletterReadiness::class)->connectionStatus()['connected']) {
+                $routing->forget();
+                throw \Illuminate\Validation\ValidationException::withMessages(['enabled' => 'Save this route as Disabled, run Test connection in Newsletter AI Setup, then enable it.']);
+            }
+        });
+        return response()->json(['message' => in_array($feature, AiFeatureRouting::NEWSLETTER, true) ? 'Newsletter routing saved for scanning and writing.' : 'Feature routing saved.']);
     }
 
     public function saveProvider(Request $request, AiAdminAccess $access, AiWorkspaceProviders $providers, ?int $id = null)
@@ -527,7 +531,7 @@ final class AiWorkspaceController extends Controller
             'provider_id' => ['required', 'integer', 'min:1'],
             'secret' => ['required', 'string', 'min:12', 'max:512', 'regex:/^[!-~]+$/D'],
             'modules' => ['required', 'array', 'list', 'min:1', 'max:6'],
-            'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(AiGuidedConnection::MODULES))],
+            'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(AiGuidedConnection::modules()))],
             'fallback_model' => ['nullable', 'string', 'max:80'],
             'selected_model' => ['nullable', 'string', 'max:80'],
         ]);

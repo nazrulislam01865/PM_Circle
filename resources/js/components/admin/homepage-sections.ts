@@ -11,7 +11,7 @@ export const homepageSections = [
     { key: 'skills', name: 'Skills sidebar', detail: 'Practice resource links and icons' },
     { key: 'ai_features', name: 'AI features', detail: 'Eight AI practice cards and actions' },
     { key: 'resume', name: 'AI Resume Assistant', detail: 'Resume promotion and workflow steps' },
-    { key: 'trends', name: 'Insights banner', detail: 'Banner copy, image and destination' },
+    { key: 'trends', name: 'Newsroom banner', detail: 'Banner copy, image and destination' },
     { key: 'events', name: 'Community events', detail: 'Published upcoming events and actions' },
     { key: 'join', name: 'Join banner', detail: 'Final membership call to action' },
 ] as const;

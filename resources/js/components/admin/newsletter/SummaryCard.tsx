@@ -68,6 +68,7 @@ export function SummaryCard({
         simulate,
         automation: openAutomation,
         simulating,
+        draftTokens,
     } = useStudioActions();
     const { can } = useAdminAccess();
     const topics = settings.topics.filter((topic) => topic.active).length;
@@ -88,7 +89,7 @@ export function SummaryCard({
             aria-label="Configuration and token summary"
         >
             <div className="nl-summary-title">
-                <h2>Configuration &amp; Token Summary</h2>
+                <h2>Configuration &amp; token summary</h2>
                 <span
                     className="nl-mono"
                     title="Share of the last 100 runs that failed"
@@ -103,45 +104,73 @@ export function SummaryCard({
                     <dt>Mode</dt>
                     <dd>
                         {settings.mode === 'auto'
-                            ? 'Auto Mode (Scheduled)'
+                            ? 'Auto mode (scheduled)'
                             : 'Manual (Research & Review)'}
                     </dd>
                 </div>
                 <div>
-                    <dt>Active Topics</dt>
+                    <dt>Active topics</dt>
                     <dd>
                         {topics} {topics === 1 ? 'topic' : 'topics'}
                         {settings.rotation ? ' (Round-Robin)' : ''}
                     </dd>
                 </div>
                 <div>
-                    <dt>Cooldown Window</dt>
+                    <dt>Cooldown window</dt>
                     <dd className="is-blue">
                         {settings.cooldown_days} Days ({settings.breaking ? 3 : 2}
                         -Layer)
                     </dd>
                 </div>
                 <div>
-                    <dt>Zero-Failure Protections</dt>
+                    <dt>Zero-failure protections</dt>
                     <dd
                         className="is-green"
                         title={protections.join(', ')}
                     >
-                        {protections.length} Active Safeguards
+                        {protections.length} active safeguards
                     </dd>
                 </div>
                 <div>
-                    <dt>Monthly Cap</dt>
+                    <dt>Monthly cap</dt>
                     <dd className="nl-mono">${settings.monthly_cap} / mo</dd>
                 </div>
                 <div>
-                    <dt>Spent This Month</dt>
-                    <dd className="nl-mono">{money(estimate.spent)}</dd>
+                    <dt>Spent this month</dt>
+                    <dd className="nl-mono">
+                        {/* One article costs about a cent, so small totals need more digits to show a change. */}
+                        {estimate.spent > 0 && estimate.spent < 10
+                            ? `$${estimate.spent.toFixed(4)}`
+                            : money(estimate.spent)}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Tokens this month</dt>
+                    <dd
+                        className="nl-mono"
+                        title="Articles, cover images and connection tests"
+                    >
+                        {estimate.monthTokens.toLocaleString('en-US')}
+                    </dd>
+                </div>
+                <div>
+                    <dt>
+                        {draftTokens === null ? 'Last article' : 'Current Draft'}
+                    </dt>
+                    <dd
+                        className={`nl-mono${draftTokens === null ? '' : ' is-blue'}`}
+                    >
+                        {draftTokens !== null
+                            ? `${draftTokens.toLocaleString('en-US')} tokens...`
+                            : estimate.lastTokens === null
+                              ? 'None yet'
+                              : `${estimate.lastTokens.toLocaleString('en-US')} tokens`}
+                    </dd>
                 </div>
             </dl>
             <div className="nl-estimate">
                 <div>
-                    <strong>Est. Tokens / Article</strong>
+                    <strong>Est. tokens / article</strong>
                     <span
                         className="nl-mono"
                         title={
@@ -154,7 +183,7 @@ export function SummaryCard({
                     </span>
                 </div>
                 <div>
-                    <strong>Est. Cost / Article</strong>
+                    <strong>Est. cost / article</strong>
                     <span className="nl-mono">
                         {each === null
                             ? 'Price not set'
@@ -162,7 +191,7 @@ export function SummaryCard({
                     </span>
                 </div>
                 <div>
-                    <strong>Est. Monthly Cost</strong>
+                    <strong>Est. monthly cost</strong>
                     <span
                         className="nl-mono is-blue"
                         title={
@@ -188,7 +217,9 @@ export function SummaryCard({
                 <p>
                     {estimate.measured
                         ? `Measured from recent runs.`
-                        : 'Calculated from your saved settings until real runs are measured.'}{' '}
+                        : estimate.writeMeasured
+                          ? 'Writing is measured from recent runs. The news scan is calculated until one runs.'
+                          : 'Calculated from your saved settings until real runs are measured.'}{' '}
                     Stage 1 skips duplicates at ~
                     {estimate.scan.toLocaleString('en-US')} tokens—saving{' '}
                     {Math.floor(100 * (1 - estimate.scan / total))}% on skipped
@@ -202,7 +233,12 @@ export function SummaryCard({
                     aria-disabled={simulating}
                     onClick={simulate}
                 >
-                    Simulate Pipeline Run →
+                    {draftTokens !== null
+                        ? 'View Draft Progress'
+                        : can('newsletter.create')
+                        ? 'Generate draft'
+                        : 'Simulate pipeline run'}{' '}
+                    →
                 </button>
             )}
             {settings.mode === 'auto' && (

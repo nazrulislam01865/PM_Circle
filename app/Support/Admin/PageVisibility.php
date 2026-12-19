@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 final class PageVisibility
 {
     public const KEY = 'page_visibility';
-    public const CACHE_KEY = 'pmwaypoint:page-visibility:v1';
+    public const CACHE_KEY = 'pmwaypoint:page-visibility:v2';
     public const DEFAULT_REASON = 'The administrator has temporarily disabled this page. Please try again later.';
 
     /** A trailing /* includes the base and all descendants. Query rules match an individual tab. */
@@ -27,13 +27,13 @@ final class PageVisibility
         'interview' => ['AI & career', 'Interview preparation (entire workspace)', ['/interview-preparation/*', '/dashboard/features/interview']],
         'interview-practice' => ['AI & career', 'Interview practice session', ['/interview-preparation/sessions/{id}/*', '/interview-preparation/start']],
         'interview-results' => ['AI & career', 'Interview results and history', ['/interview-preparation/results/*']],
-        'career' => ['AI & career', 'Career tools preview', ['/dashboard/features/career']],
-        'trends' => ['Trends & events', 'Insights (all pages)', ['/insights/*', '/pm-trends/*']],
-        'trend-details' => ['Trends & events', 'Insight article details', ['/insights/{segment}/*', '/pm-trends/{segment}/*']],
-        'events' => ['Trends & events', 'Events (all pages)', ['/events/*']],
-        'event-details' => ['Trends & events', 'Event details and registration', ['/events/{event}', '/events/{event}/register', '/events/{event}/comments']],
-        'event-create' => ['Trends & events', 'Create event', ['/events/create']],
-        'event-registrants' => ['Trends & events', 'Hosted event registrants', ['/events/host/{id}/registrants/*']],
+        'career' => ['Career tools', 'Career tools preview', ['/dashboard/features/career']],
+        'newsroom' => ['Newsroom & events', 'Newsroom (all pages)', ['/newsroom/*', '/newsletter/*']],
+        'newsroom-details' => ['Newsroom & events', 'Newsroom article details', ['/newsroom/{segment}/*', '/newsletter/{segment}/*']],
+        'events' => ['Newsroom & events', 'Events (all pages)', ['/events/*']],
+        'event-details' => ['Newsroom & events', 'Event details and registration', ['/events/{event}', '/events/{event}/register', '/events/{event}/comments']],
+        'event-create' => ['Newsroom & events', 'Create event', ['/events/create']],
+        'event-registrants' => ['Newsroom & events', 'Hosted event registrants', ['/events/host/{id}/registrants/*']],
         'community' => ['Community', 'Community feed and discussions (all pages)', ['/community/*', '/posts/*', '/dashboard?view=community', '/saved-posts', '/dashboard/features/saved']],
         'post-details' => ['Community', 'Post and discussion details', ['/posts/{id}/*']],
         'saved-posts' => ['Community', 'Saved posts', ['/saved-posts', '/dashboard/features/saved']],
@@ -73,7 +73,7 @@ final class PageVisibility
         'pmi-acp' => ['Exams & simulators', 'PMI-ACP Exam Simulator', ['/simulators/pmi-acp']],
         'dashboard' => ['Member workspace', 'Member home', ['/dashboard']],
         'achievements' => ['Member workspace', 'Achievements', ['/dashboard/features/achievements']],
-        'insights' => ['Member workspace', 'Insights', ['/dashboard/features/insights']],
+        'insights' => ['Member workspace', 'Profile insights', ['/dashboard/features/insights']],
         'activity' => ['Member workspace', 'Activity log', ['/activity-log/*']],
         'notifications' => ['Member workspace', 'Notifications page', ['/dashboard/features/notifications']],
         'profile-imports' => ['Member workspace', 'Resume & imports (profile tab)', ['/settings/profile?tab=imports', '/settings/profile/import/*']],
@@ -87,7 +87,7 @@ final class PageVisibility
     /** Existing broad switches remain authoritative over their child screens. */
     public const PARENTS = [
         'interview-practice' => 'interview', 'interview-results' => 'interview',
-        'trend-details' => 'trends', 'event-details' => 'events', 'event-create' => 'events', 'event-registrants' => 'events',
+        'newsroom-details' => 'newsroom', 'event-details' => 'events', 'event-create' => 'events', 'event-registrants' => 'events',
         'post-details' => 'community', 'saved-posts' => 'community', 'member-profile' => 'members',
         'challenge-details' => 'challenge', 'challenge-participation' => 'challenge', 'challenge-saved' => 'challenge',
         'course-details' => 'courses', 'course-lesson' => 'courses', 'course-practice' => 'courses', 'course-practice-results' => 'course-practice',
@@ -134,9 +134,13 @@ final class PageVisibility
     public static function load(): array
     {
         $read = static function (): array {
-            $record = HomePageContent::query()->useWritePdo()->where('key', self::KEY)->first(['content', 'revision']);
+            // Module switches are read with page settings, so both stay one query and one cache entry.
+            $records = HomePageContent::query()->useWritePdo()->whereIn('key', [self::KEY, ModuleControl::KEY])
+                ->get(['key', 'content', 'revision'])->keyBy('key');
+            $record = $records->get(self::KEY);
 
-            return ['settings' => $record?->content ?? [], 'version' => (int) ($record?->revision ?? 0)];
+            return ['settings' => $record?->content ?? [], 'version' => (int) ($record?->revision ?? 0),
+                'modules' => $records->get(ModuleControl::KEY)?->content ?? []];
         };
         // Security decisions are never made from Redis in Phase 3. One live primary
         // read is shared by middleware, controller and Inertia for this request.
@@ -209,13 +213,19 @@ final class PageVisibility
     public static function rules(): array
     {
         if (! app()->bound('request')) {
-            return self::disabled(self::load()['settings']);
+            return self::active();
         }
         $request = request();
         if (! $request->attributes->has(self::CACHE_KEY)) {
-            $request->attributes->set(self::CACHE_KEY, self::disabled(self::load()['settings']));
+            $request->attributes->set(self::CACHE_KEY, self::active());
         }
         return $request->attributes->get(self::CACHE_KEY);
+    }
+
+    /** Switched-off modules come first, so their message wins over an individually hidden page. */
+    private static function active(): array
+    {
+        return [...ModuleControl::rules(), ...self::disabled(self::load()['settings'])];
     }
 
     public static function available(string $path): bool

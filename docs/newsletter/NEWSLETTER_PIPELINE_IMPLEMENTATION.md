@@ -59,7 +59,7 @@ The screenshots show a compact dark navy studio header inside the PMWaypoint con
 - PMWaypoint mark/name and the visible subtitle `AI Insights Studio`.
 - Four top-level navigation items: `1. Backend Setup`, `2. Review Queue` (with count badge `2` in the reference), `3. Live Preview`, and `4. Memory & Logs`.
 - A status indicator reading `100% Uptime • Smart Fallbacks On`.
-- `Simulate Pipeline Run` action.
+- `Generate Draft` action (renamed from `Simulate Pipeline Run`; staff without `newsletter.create` still see the old label).
 - Main page title `Backend Pipeline Setup` and supporting description `Zero-failure publishing with 30-day deduplication memory and low-token 2-stage generation.`
 - Smart-defaults status message.
 - A two-column desktop arrangement: four-step setup workspace on the left and persistent Configuration & Token Summary on the right.
@@ -140,7 +140,7 @@ Screenshot 01 and screenshot 02 are duplicate scheduled-mode references; screens
   - Stage 2: Single-Pass Write, approximately 1,650 tokens; writes editorial, key takeaways and SEO JSON in one structured call.
   - Max Retries (Circuit Breaker) selector; reference shows 2 retries (Recommended).
   - Monthly Cost Cap (Auto-Pause) value; reference shows 15.
-- Stage 4 footer shows Previous and `Step 4 of 4`; do not invent a next step.
+- Stage 4 footer shows Previous and `Step 4 of 4`; do not invent a next step. Later user change: the footer also has `Save Settings`; once the server confirms the save, all four stages stay ticked (`setup_complete` in the settings record) and the footer says the setup is complete.
 
 ### Persistent Configuration & Token Summary
 
@@ -155,7 +155,7 @@ Across all four setup stages, reproduce the right-side summary card and its hier
 - Est. Tokens / Article.
 - Est. Monthly Cost and progress bar.
 - Note explaining Stage 1 duplicate skips and token savings.
-- `Simulate Pipeline Run` action.
+- `Generate Draft` action (renamed from `Simulate Pipeline Run`; staff without `newsletter.create` still see the old label).
 
 All summary values must derive from saved/current form state and truthful backend estimates. Values shown in screenshots are reference/default state only. Do not hardcode fabricated runtime uptime, success, cost, savings or protection counts as live facts.
 

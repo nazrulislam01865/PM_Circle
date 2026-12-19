@@ -43,7 +43,11 @@ test('admin visibility uses button-based switches and searches across categories
     assert.ok(!editor.includes('type="checkbox"'));
     assert.ok(toggle.includes('type="button" role="switch" aria-checked={checked}'));
     assert.ok(editor.includes('pages.filter(page => !page.locked)'));
-    assert.ok(editor.includes('term || group ==='));
+    assert.ok(editor.includes("term !== '' || open.includes(key)"));
+    assert.ok(editor.includes('aria-expanded={expanded}'));
+    assert.ok(editor.includes('useState<string[]>([])'), 'every module, and the protected list, starts collapsed');
+    assert.ok(editor.includes('Expand all') && editor.includes('Collapse all'));
+    assert.ok(editor.includes('Full ${title} module'));
     assert.ok(editor.includes('Hidden by parent'));
 });
 

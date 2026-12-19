@@ -25,6 +25,7 @@ final class DeliverInsightWeekly implements ShouldQueue, ShouldBeUnique
     public function uniqueId(): string { return $this->userId.':'.$this->week; }
     public function handle(EmailService $mail): void
     {
+        if (! config('insights.enabled')) return;
         $user = User::query()->whereKey($this->userId)->where('status','active')->whereNotNull('email_verified_at')->first();
         if (! $user || ! DB::table('trend_subscribers')->where('user_id',$this->userId)->exists()) return;
         $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);

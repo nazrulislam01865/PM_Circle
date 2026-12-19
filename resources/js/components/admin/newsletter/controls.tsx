@@ -165,18 +165,16 @@ export function SelectField({
     );
 }
 
-/** Click a chip to switch it. Entries added by an administrator can also be removed. */
+/** Click a chip to switch it. Any entry can be removed except the last one a list needs. */
 export function ChipGroup({
     label,
     items,
-    builtIn,
     tone,
     onChange,
     minimum = 1,
 }: {
     label: string;
     items: Toggle[];
-    builtIn: string[];
     tone: 'navy' | 'blue' | 'red';
     onChange: (items: Toggle[]) => void;
     minimum?: number;
@@ -217,7 +215,7 @@ export function ChipGroup({
                             )}
                             {item.name}
                         </button>
-                        {!builtIn.includes(item.name) && !locked && (
+                        {!locked && (
                             <button
                                 type="button"
                                 className="nl-chip-remove"
@@ -238,37 +236,60 @@ export function ChipGroup({
     );
 }
 
+/** Matches NewsletterSettings::LIST_LIMIT and the name length in its rules. */
+const LIST_LIMIT = 100;
+const NAME_LIMIT = 60;
+
+/** Adds one name or several separated by commas. Names that cannot be added stay in the field. */
 export function AddItem({
     label,
     placeholder,
     action,
     items,
-    max,
     onAdd,
 }: {
     label: string;
     placeholder: string;
     action: string;
     items: Toggle[];
-    max: number;
     onAdd: (items: Toggle[]) => void;
 }) {
-    const [name, setName] = useState('');
+    const [text, setText] = useState('');
     const [error, setError] = useState('');
     const add = () => {
-        const value = name.trim();
-        if (!value) return setError('Type a name first.');
-        if (
-            items.some(
-                (item) => item.name.toLowerCase() === value.toLowerCase(),
-            )
-        )
-            return setError('That entry already exists.');
-        if (items.length >= max)
-            return setError(`The list holds up to ${max} entries.`);
-        onAdd([...items, { name: value, active: true }]);
-        setName('');
-        setError('');
+        const names = text
+            .split(',')
+            .map((name) => name.trim())
+            .filter(Boolean);
+        if (!names.length) return setError('Type a name first.');
+        const known = new Set(items.map((item) => item.name.toLowerCase()));
+        const added: Toggle[] = [];
+        const repeated: string[] = [];
+        const long: string[] = [];
+        const extra: string[] = [];
+        for (const name of names) {
+            if (known.has(name.toLowerCase())) repeated.push(name);
+            else if ([...name].length > NAME_LIMIT) long.push(name);
+            else if (items.length + added.length >= LIST_LIMIT)
+                extra.push(name);
+            else {
+                known.add(name.toLowerCase());
+                added.push({ name, active: true });
+            }
+        }
+        if (added.length) onAdd([...items, ...added]);
+        setText([...long, ...extra].join(', '));
+        setError(
+            [
+                repeated.length && `Already in the list: ${repeated.join(', ')}.`,
+                long.length &&
+                    `Shorten to ${NAME_LIMIT} characters or fewer: ${long.join(', ')}.`,
+                extra.length &&
+                    `The list holds up to ${LIST_LIMIT} entries. Not added: ${extra.join(', ')}.`,
+            ]
+                .filter(Boolean)
+                .join(' '),
+        );
     };
     return (
         <div>
@@ -277,10 +298,9 @@ export function AddItem({
                     className="nl-input"
                     aria-label={label}
                     placeholder={placeholder}
-                    maxLength={60}
-                    value={name}
+                    value={text}
                     onChange={(event) => {
-                        setName(event.target.value);
+                        setText(event.target.value);
                         setError('');
                     }}
                     onKeyDown={(event) => {
@@ -347,29 +367,32 @@ export function ChoiceCards<T extends string>({
 export function Stepper({
     steps,
     current,
+    complete = false,
     onSelect,
 }: {
     steps: string[];
     current: number;
+    /** The whole setup was finished and saved once, so every step is ticked. */
+    complete?: boolean;
     onSelect: (step: number) => void;
 }) {
     return (
         <ol className="nl-stepper">
             {steps.map((step, index) => {
-                const state =
-                    index + 1 === current
-                        ? 'current'
-                        : index + 1 < current
+                const selected = index + 1 === current;
+                const state = complete
+                    ? 'done'
+                    : selected
+                      ? 'current'
+                      : index + 1 < current
                           ? 'done'
                           : 'next';
                 return (
                     <li key={step}>
                         <button
                             type="button"
-                            className={`is-${state}`}
-                            aria-current={
-                                state === 'current' ? 'step' : undefined
-                            }
+                            className={`is-${state}${selected ? ' is-selected' : ''}`}
+                            aria-current={selected ? 'step' : undefined}
                             onClick={() => onSelect(index + 1)}
                         >
                             <span className="nl-step-dot" aria-hidden="true">

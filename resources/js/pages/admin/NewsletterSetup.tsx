@@ -11,7 +11,6 @@ import { SummaryCard } from '@/components/admin/newsletter/SummaryCard';
 import { Stepper } from '@/components/admin/newsletter/controls';
 import { useAutosave } from '@/components/admin/newsletter/useAutosave';
 import type {
-    BuiltIn,
     Readiness,
     StudioProps,
 } from '@/components/admin/newsletter/types';
@@ -19,15 +18,14 @@ import { useAdminAccess } from '@/lib/admin-access';
 
 type Props = StudioProps & {
     wordRanges: string[];
-    builtIn: BuiltIn;
     readiness: Readiness;
     timezones: { value: string; label: string }[];
 };
 const steps = [
-    'Mode & Caps',
-    'Topics & Freshness',
-    'Dedupe & Fallbacks',
-    'Quality & Tokens',
+    'Mode & caps',
+    'Topics & freshness',
+    'Dedupe & fallbacks',
+    'Quality & tokens',
 ];
 
 export default function NewsletterSetup(props: Props) {
@@ -37,6 +35,14 @@ export default function NewsletterSetup(props: Props) {
         props.version,
     );
     const [step, setStep] = useState(1);
+    // Finished once means ticked from then on; the mark appears only after the server has stored it.
+    const [confirmed, setConfirmed] = useState(props.settings.setup_complete);
+    const complete =
+        confirmed && state.status !== 'error' && state.status !== 'conflict';
+    const save = async () => {
+        if (!settings.setup_complete) update({ setup_complete: true });
+        if (await flush()) setConfirmed(true);
+    };
     const card = useRef<HTMLElement>(null);
     const moved = useRef(false);
     // Live settings decide what is published, so editing them while automation runs needs publish access.
@@ -55,7 +61,7 @@ export default function NewsletterSetup(props: Props) {
     };
     const status =
         state.status === 'saved'
-            ? 'Smart Defaults active — zero rigid failing validators'
+            ? 'Smart defaults active — zero rigid failing validators'
             : state.status === 'saving'
               ? 'Saving changes...'
               : state.message;
@@ -63,7 +69,7 @@ export default function NewsletterSetup(props: Props) {
     return (
         <NewsletterStudio
             tab="setup"
-            title="Backend Pipeline Setup"
+            title="Backend pipeline setup"
             subtitle="Zero-failure publishing with 30-day deduplication memory and low-token 2-stage generation."
             studio={{ ...props, settings }}
             flush={flush}
@@ -101,7 +107,12 @@ export default function NewsletterSetup(props: Props) {
                     className="nl-card nl-wizard"
                     aria-label={`Step ${step} of 4: ${steps[step - 1]}`}
                 >
-                    <Stepper steps={steps} current={step} onSelect={go} />
+                    <Stepper
+                        steps={steps}
+                        current={step}
+                        complete={complete}
+                        onSelect={go}
+                    />
                     <fieldset
                         className="nl-step"
                         disabled={!editable || state.status === 'conflict'}
@@ -126,14 +137,12 @@ export default function NewsletterSetup(props: Props) {
                             <TopicsStep
                                 settings={settings}
                                 update={update}
-                                builtIn={props.builtIn}
                             />
                         )}
                         {step === 3 && (
                             <DedupeStep
                                 settings={settings}
                                 update={update}
-                                builtIn={props.builtIn}
                             />
                         )}
                         {step === 4 && (
@@ -154,14 +163,43 @@ export default function NewsletterSetup(props: Props) {
                         >
                             ← Previous
                         </button>
-                        <span>Step {step} of 4</span>
+                        {step === 4 && complete && state.status === 'saved' ? (
+                            <span className="nl-wizard-done" role="status">
+                                Setup complete. All settings are saved.
+                            </span>
+                        ) : step === 4 &&
+                          (state.status === 'error' ||
+                              state.status === 'conflict') ? (
+                            <span className="nl-error" role="alert">
+                                {state.message}
+                            </span>
+                        ) : (
+                            <span>Step {step} of 4</span>
+                        )}
                         {step < 4 && (
                             <button
                                 type="button"
                                 className="nl-button is-navy"
                                 onClick={() => go(step + 1)}
                             >
-                                Next Step →
+                                Next step →
+                            </button>
+                        )}
+                        {step === 4 && editable && (
+                            <button
+                                type="button"
+                                className="nl-button is-blue"
+                                disabled={state.status === 'conflict'}
+                                aria-disabled={
+                                    state.status === 'saving' || undefined
+                                }
+                                onClick={() => void save()}
+                            >
+                                {state.status === 'saving'
+                                    ? 'Saving...'
+                                    : complete
+                                      ? '✓ Saved'
+                                      : 'Save Settings'}
                             </button>
                         )}
                     </footer>

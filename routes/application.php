@@ -139,6 +139,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
         Route::get('/issues/{issue}/cover', 'coverImage')->whereNumber('issue')->name('issues.cover');
         Route::get('/preview/{issue?}', 'preview')->whereNumber('issue')->name('preview');
         Route::get('/logs', 'logs')->name('logs');
+        Route::patch('/comment-reports/{report}', 'reviewCommentReport')->whereNumber('report')->middleware('throttle:20,1,newsletter-comment-reports')->name('comment-reports.review');
         Route::post('/feeds', 'storeFeed')->middleware('throttle:10,1,newsletter-feeds-store')->name('feeds.store');
         Route::delete('/feeds/{feed}', 'destroyFeed')->whereNumber('feed')->middleware('throttle:20,1,newsletter-feeds-destroy')->name('feeds.destroy');
     });
@@ -222,6 +223,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::post('/homepage/images', [HomepageController::class, 'upload'])->middleware('throttle:20,1')->name('homepage.upload');
     Route::get('/page-visibility', [\App\Http\Controllers\Admin\PageVisibilityController::class, 'edit'])->name('page-visibility.edit');
     Route::put('/page-visibility', [\App\Http\Controllers\Admin\PageVisibilityController::class, 'update'])->middleware('throttle:20,1')->name('page-visibility.update');
+    Route::get('/module-control', [\App\Http\Controllers\Admin\ModuleControlController::class, 'edit'])->name('module-control.edit');
+    Route::put('/module-control', [\App\Http\Controllers\Admin\ModuleControlController::class, 'update'])->middleware('throttle:20,1')->name('module-control.update');
     Route::get('/navigation', [MasterDataController::class, 'navigationIndex'])->name('navigation.index');
     Route::post('/navigation', [MasterDataController::class, 'store'])->middleware('throttle:20,1')->name('navigation.store');
     Route::patch('/navigation/{masterDataOption}', [MasterDataController::class, 'update'])->middleware('throttle:30,1')->name('navigation.update');
@@ -244,13 +247,21 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
 Route::get('/', [HomeController::class, 'index'])->name('home');
 // Public, browser-only career exploration; requires no account, API or database records.
 Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
-// Published newsletter issues. Independent of the Insights article store.
-Route::get('/newsroom', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'index'])->name('newsroom.index');
-Route::get('/newsroom/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('newsroom.show');
+// Published newsletter issues. Independent of the Insights article store, but under the same `trends` plan entitlement.
+Route::get('/newsroom', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsroom.index');
+Route::get('/newsroom/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsroom.show');
 Route::get('/newsroom/{slug}/cover', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'cover'])->where('slug', '[a-z0-9-]+')->name('newsroom.cover');
-Route::get('/newsletter/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('newsletter.show');
+Route::get('/newsroom/{slug}/comments', [\App\Http\Controllers\PublicSite\NewsroomInteractionController::class, 'comments'])->where('slug', '[a-z0-9-]+')->middleware([\App\Http\Middleware\EnforceModuleAccess::class.':trends', 'throttle:60,1,newsroom-comments'])->name('newsroom.comments');
+Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', \App\Http\Middleware\EnforceModuleAccess::class.':trends', 'throttle:40,1,newsroom-engagement'])->prefix('newsroom/{slug}')->where(['slug' => '[a-z0-9-]+'])->name('newsroom.')
+    ->controller(\App\Http\Controllers\PublicSite\NewsroomInteractionController::class)->group(function (): void {
+        Route::match(['POST', 'DELETE'], '/reaction', 'reaction')->name('reaction');
+        Route::match(['POST', 'DELETE'], '/bookmark', 'bookmark')->name('bookmark');
+        Route::post('/comments', 'comment')->name('comments.store');
+        Route::match(['POST', 'DELETE'], '/comments/{comment}/{action}', 'commentAction')->whereNumber('comment')->whereIn('action', ['like', 'reactions', 'report'])->name('comments.action');
+    });
+Route::get('/newsletter/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsletter.show');
 Route::get('/newsletter/{slug}/cover', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'cover'])->where('slug', '[a-z0-9-]+')->name('newsletter.cover');
-// Public Trends listing and report details use the existing editorial article store.
+// Insights (formerly Trends). Retired in favour of Newsroom by EnsureInsightsEnabled unless INSIGHTS_ENABLED is on.
 Route::get('/insights', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.index');
 Route::get('/insights/{slug}/cover/{filename}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trendCover'])
     ->where('slug', '[a-z0-9-]+')->where('filename', '[a-fA-F0-9-]{36}\.webp')->name('pm-trends.cover');

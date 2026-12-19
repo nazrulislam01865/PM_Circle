@@ -18,6 +18,7 @@ final class IngestInsightFeeds implements ShouldQueue
 
     public function handle(CareerTrendSettings $policy, InsightFeedIngestion $feeds): void
     {
+        if (! config('insights.enabled')) return;
         $settings = $policy->get();
         if (! $settings['rss_enabled']) return;
         $lock = Cache::lock('pm:insights:rss-ingestion', 120);

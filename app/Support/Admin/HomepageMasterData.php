@@ -103,7 +103,7 @@ final class HomepageMasterData
     /** Signup choices share the existing admin master-data editor, not the homepage editor. */
     public static function editableDropdownGroups(): array
     {
-        return self::CAREER_TREND_GROUPS + self::INSIGHT_CONFIGURATION_GROUPS + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
+        return (config('insights.enabled') ? self::CAREER_TREND_GROUPS + self::INSIGHT_CONFIGURATION_GROUPS : []) + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
     }
 
     // Icons are implemented in the existing frontend and require a code release to add a new kind.

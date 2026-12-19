@@ -1,3 +1,5 @@
+import type { ConnectionDisplay } from '@/components/admin/ai/ConnectionControls';
+
 export type Toggle = { name: string; active: boolean };
 export type NewsletterSettings = {
     mode: 'auto' | 'manual';
@@ -33,6 +35,7 @@ export type NewsletterSettings = {
     cover_fallback: boolean;
     max_retries: number;
     monthly_cap: number;
+    setup_complete: boolean;
 };
 export type Automation = {
     active: boolean;
@@ -52,6 +55,10 @@ export type Estimate = {
     writeRate: number | null;
     imageCost: number | null;
     spent: number;
+    /** All newsletter AI requests this month, including covers and connection tests. */
+    monthTokens: number;
+    /** Tokens of the latest finished article, or null before the first one. */
+    lastTokens: number | null;
     runs: number;
     failed: number;
     uptime: number | null;
@@ -60,6 +67,7 @@ export type Readiness = {
     ready: boolean;
     enabled: boolean;
     tested: boolean;
+    connection: ConnectionDisplay;
     items: {
         key: string;
         label: string;
@@ -68,10 +76,6 @@ export type Readiness = {
         href: string | null;
     }[];
 };
-export type BuiltIn = Record<
-    'topics' | 'audiences' | 'regions' | 'exclusions',
-    string[]
->;
 export type StudioProps = {
     settings: NewsletterSettings;
     version: number;
@@ -84,6 +88,8 @@ export type Stage = {
     detail: string;
     tokens: number | null;
     warning?: boolean;
+    /** The step is working now. */
+    running?: boolean;
 };
 export type Scenario = 'fresh' | 'duplicate' | 'empty' | 'image_timeout';
 export type Simulation = {

@@ -235,7 +235,7 @@ Artisan::command('membership:notify', function (): void {
 Schedule::command('membership:notify')->dailyAt('09:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::command('daily-challenge:expire')->everyMinute()->withoutOverlapping();
 if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
-    Schedule::command('ai:prepare-trends')->everyMinute()->withoutOverlapping();
+    if (config('insights.enabled')) Schedule::command('ai:prepare-trends')->everyMinute()->withoutOverlapping();
     Schedule::command('ai:prepare-scenarios')->everyMinute()->when(function () {
         $settings = app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)->get();
         $clock = now('Asia/Dhaka')->format('H:i');
@@ -272,7 +272,7 @@ Artisan::command('errors:sync-branding', function (): void {
 })->purpose('Refresh the local error page branding without requiring database access during errors');
 
 // Weekly opt-in digest; each recipient/week is claimed once before mail transport.
-Schedule::call(function (): void {
+if (config('insights.enabled')) Schedule::call(function (): void {
     $week = now('Asia/Dhaka')->startOfWeek()->toDateString();
     \Illuminate\Support\Facades\DB::table('trend_subscribers')->orderBy('user_id')->chunkById(200, function ($rows) use ($week): void {
         foreach ($rows as $row) \App\Jobs\DeliverInsightWeekly::dispatch((int)$row->user_id,$week)->onQueue('default');

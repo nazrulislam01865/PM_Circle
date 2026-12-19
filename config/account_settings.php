@@ -285,7 +285,7 @@ return json_decode(<<<'JSON'
                     },
                     {
                         "id": "careerNotify",
-                        "name": "Career Trends and opportunities",
+                        "name": "Newsroom articles and opportunities",
                         "help": "No optional delivery workflow is currently available for this topic.",
                         "type": "toggle",
                         "mode": "unavailable"

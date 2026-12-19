@@ -15,7 +15,7 @@ final class HomepageMasterDataSeeder extends Seeder
             'header_menu' => [
                 '/daily-challenge' => 'Daily Challenge', '/community' => 'Community Feed',
                 '/learning' => 'Learn & Practice', '/careers' => 'Careers',
-                '/members' => 'Members', '/insights' => 'Insights',
+                '/members' => 'Members', '/newsroom' => 'Newsroom',
             ],
             'footer_menu' => [
                 '/about' => 'About', '/community' => 'Community guidelines',

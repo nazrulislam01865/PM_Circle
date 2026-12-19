@@ -17,7 +17,7 @@ function sizeError(size:string, customAllowed:boolean, standardSizes:string[]) {
     if(width>3840||height>3840||width%16||height%16||Math.max(width,height)>3*Math.min(width,height)||width*height<655360||width*height>8294400)return 'Use multiples of 16, up to 3840 px per edge, a ratio of 1:3 to 3:1, and 655,360–8,294,400 total pixels.';
     return customAllowed?'':'This model supports only the three standard sizes.';
 }
-export function EditorialImageConnectionPicker({onSaved,initialCredentialId,sharedWith="Career Trends",title="Image generation connection"}:{onSaved?:()=>void;initialCredentialId?:string;sharedWith?:string;title?:string} = {}) {
+export function EditorialImageConnectionPicker({onSaved,initialCredentialId,sharedWith="Newsletter",title="Image generation connection"}:{onSaved?:()=>void;initialCredentialId?:string;sharedWith?:string;title?:string} = {}) {
     const [data,setData]=useState<Data|null>(null);
     const [model,setModel]=useState('');
     const [size,setSize]=useState('');

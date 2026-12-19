@@ -268,10 +268,10 @@ return [
     ],
     'trends' => [
         'enabled' => true,
-        'heading' => 'Insights',
+        'heading' => 'Newsroom',
         'description' => 'Weekly updates on project management, business analysis, technology, AI and more.',
-        'button_label' => 'Explore Insights',
-        'button_url' => '/insights',
+        'button_label' => 'Explore Newsroom',
+        'button_url' => '/newsroom',
         'photo' => 'leader',
         'image' => '',
     ],

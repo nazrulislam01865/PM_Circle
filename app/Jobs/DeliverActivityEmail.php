@@ -6,6 +6,7 @@ use App\Domain\Notifications\ActivityPreferences;
 use App\Mail\ActivityUpdate;
 use App\Models\User;
 use App\Services\Email\EmailService;
+use App\Support\Admin\ModuleControl;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -53,6 +54,8 @@ final class DeliverActivityEmail implements ShouldQueue, ShouldBeUnique
                 $data = json_decode($row->data, true);
                 $path = $data['url'] ?? '';
                 if (! is_string($path) || ! str_starts_with($path, '/') || str_starts_with($path, '//')) continue;
+                // Do not email members a link into a module that is switched off.
+                if (! ModuleControl::availableToMembers($path)) continue;
                 $items[] = ['message' => (string) ($data['message'] ?? ''), 'url' => rtrim(config('app.url'), '/').$path];
                 $ids[] = $row->id;
             }

@@ -444,8 +444,8 @@
   },
   {
     "group": "Career & events",
-    "name": "Career Trends",
-    "detail": "Browse, read, save and share updates on PM, BA, technology and AI.",
+    "name": "Newsroom",
+    "detail": "Read, save and discuss published Newsroom articles.",
     "key": "trends",
     "kind": "boolean",
     "options": [

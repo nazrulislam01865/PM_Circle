@@ -53,6 +53,8 @@ final class StaffAccess
         }
         $rows = [];
         foreach ($modules as $key => $module) {
+            // Hidden, not revoked: a role's saved Insights grants stay in its record.
+            if ($key === 'insights' && ! config('insights.enabled')) continue;
             $rowKey = $membership[$key] ?? $key;
             $group = $groups[$rowKey] ?? null;
             if (! isset($rows[$rowKey])) {
@@ -112,6 +114,7 @@ final class StaffAccess
     {
         $links = [];
         foreach (self::modules() as $key => $module) {
+            if ($key === 'insights' && ! config('insights.enabled')) continue;
             if ($module['href'] && self::allows($user, $key.'.view')) {
                 $links[] = ['title' => $module['label'], 'href' => $module['href'], 'group' => $module['group']];
             }
@@ -123,9 +126,10 @@ final class StaffAccess
         if (self::allows($user, 'courses.upload') && self::allows($user, 'courses.create')) $links[] = ['title' => 'Bulk import', 'href' => '/admin/learning/courses/import', 'group' => 'Learning'];
         if (self::allows($user, 'courses.manage')) foreach (['/admin/learning/courses/catalog-settings' => 'Browse Courses settings', '/admin/ai/course-assistant-settings' => 'Course AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
         if (self::allows($user, 'pmp_bank.manage')) foreach (['/admin/exam-simulator/pmp' => 'PMP public page', '/admin/ai/pmp-settings' => 'PMP AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
+        if (self::allows($user, 'visibility.view')) $links[] = ['title' => 'Module control', 'href' => '/admin/module-control', 'group' => 'Website'];
         if (self::allows($user, 'legal.view')) $links[] = ['title' => 'Privacy policy', 'href' => '/admin/legal/privacy', 'group' => 'Website'];
-        if (self::allows($user, 'public_pages.view')) foreach (['explore-ai', 'ai-resume-assistant', 'insights', 'compare-plans', 'refund-policy'] as $page) $links[] = ['title' => ucfirst(str_replace('-', ' ', $page)), 'href' => '/admin/public-pages/'.$page, 'group' => 'Website'];
-        if (self::allows($user, 'insights.view')) foreach (['/admin/ai/insights' => 'Insights setup', '/admin/insight-reports/subscribers' => 'Insights subscribers', '/admin/insight-reports/comment-reports' => 'Reported insight comments'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Editorial'];
+        if (self::allows($user, 'public_pages.view')) foreach (['explore-ai', 'ai-resume-assistant', ...(config('insights.enabled') ? ['insights'] : []), 'compare-plans', 'refund-policy'] as $page) $links[] = ['title' => ucfirst(str_replace('-', ' ', $page)), 'href' => '/admin/public-pages/'.$page, 'group' => 'Website'];
+        if (config('insights.enabled') && self::allows($user, 'insights.view')) foreach (['/admin/ai/insights' => 'Insights setup', '/admin/insight-reports/subscribers' => 'Insights subscribers', '/admin/insight-reports/comment-reports' => 'Reported insight comments'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Editorial'];
         if (self::allows($user, 'ai_workspace.view')) foreach (['providers','keys','models','features','budget','usage','health','audit','resume-assistant','interview-assistant'] as $section) $links[] = ['title' => 'AI '.ucfirst(str_replace('-', ' ', $section)), 'href' => '/admin/ai/workspace/'.$section, 'group' => 'AI'];
         return $links;
     }

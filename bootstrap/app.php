@@ -41,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\AuthenticateMemberSession::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
+            \App\Http\Middleware\EnsureInsightsEnabled::class,
             \App\Http\Middleware\EnforcePageVisibility::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

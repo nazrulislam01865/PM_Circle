@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Check, Zap } from 'lucide-react';
+import { Check, LoaderCircle, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
     Dialog,
@@ -9,33 +9,39 @@ import {
 } from '@/components/ui/dialog';
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
-import { requestKey } from '@/lib/request-key';
-import { api, errorText, followRun } from './api';
-import type { Run, Scenario, Simulation } from './types';
+import { api, errorText } from './api';
+import type { Estimate, Scenario, Simulation } from './types';
+import type { DraftRun } from './useDraftRun';
 import { useReturnFocus } from './useReturnFocus';
 
 const scenarios: { key: Scenario; title: string; detail: string }[] = [
     {
         key: 'fresh',
-        title: '1. Normal Fresh News Run',
+        title: '1. Normal fresh news run',
         detail: 'Passes 30d cooldown → writes → publishes',
     },
     {
         key: 'duplicate',
-        title: '2. Duplicate News Detected',
+        title: '2. Duplicate news detected',
         detail: 'Caught at 410 tok (84% match) → auto-pivots',
     },
     {
         key: 'empty',
-        title: '3. No Fresh News Available',
+        title: '3. No fresh news available',
         detail: 'Triggers Step 3 Fallback seamlessly (0% fail)',
     },
     {
         key: 'image_timeout',
-        title: '4. Image API Timeout',
+        title: '4. Image API timeout',
         detail: 'Applies clean Fallback Cover without crashing',
     },
 ];
+
+type Row = Omit<Simulation['rows'][number], 'tone'> & {
+    tone: Simulation['rows'][number]['tone'] | 'running';
+};
+const openReview = (issue: number) =>
+    router.visit(applicationUrl(`/admin/newsletter/review?issue=${issue}`));
 
 /**
  * The simulation is a dry run on sample headlines. The real draft is a separate paid run with the saved setup; it
@@ -43,101 +49,89 @@ const scenarios: { key: Scenario; title: string; detail: string }[] = [
  */
 export function SimulationDialog({
     warning,
+    draft: real,
+    estimate,
     onClose,
 }: {
     warning: string;
+    draft: DraftRun;
+    estimate: Estimate;
     onClose: () => void;
 }) {
     const returnFocus = useReturnFocus();
     const { can } = useAdminAccess();
     const [scenario, setScenario] = useState<Scenario>('fresh');
     const [result, setResult] = useState<Simulation | null>(null);
-    const [draft, setDraft] = useState<Run | null>(null);
-    const [waiting, setWaiting] = useState(false);
-    const [busy, setBusy] = useState<'simulation' | 'draft' | null>(null);
-    const [error, setError] = useState('');
-    const key = useRef(requestKey());
-    const mounted = useRef(true);
-    useEffect(() => {
-        mounted.current = true;
-        return () => {
-            mounted.current = false;
-        };
-    }, []);
+    const [simulating, setSimulating] = useState(false);
+    const [failure, setFailure] = useState('');
+    const watched = useRef(false);
+    const draft = real.run;
+    const busy = real.working ? 'draft' : simulating ? 'simulation' : null;
+    const error = failure || real.error;
 
-    async function generate() {
-        if (busy) return;
-        setBusy('draft');
-        setError('');
-        setResult(null);
-        setDraft(null);
-        setWaiting(false);
-        try {
-            const started = await api<{ run: number }>('/drafts', 'POST', {
-                topic: null,
-                key: key.current,
-            });
-            const finished = await followRun(started.run, (current, stuck) => {
-                if (!mounted.current) return false;
-                setDraft(current);
-                setWaiting(stuck);
-                return true;
-            });
-            if (finished) {
-                key.current = requestKey();
-                if (finished.issue_id) {
-                    // Redirect to the Review Queue instead of leaving the
-                    // finished run stranded on this popup.
-                    router.visit(
-                        applicationUrl(
-                            `/admin/newsletter/review?issue=${finished.issue_id}`,
-                        ),
-                    );
-                    return;
-                }
-                router.reload({
-                    only: ['estimate', 'pendingReviews', 'readiness'],
-                });
-            } else if (mounted.current) {
-                setError(
-                    'This is taking longer than usual. See Memory & Logs for the result.',
-                );
-            }
-        } catch (failure) {
-            if (mounted.current) setError(errorText(failure));
-        }
-        if (mounted.current) setBusy(null);
-    }
+    // The result stays readable for a moment before the Review Queue opens. A reopened popup never moves the page.
+    const issue = draft?.status === 'completed' ? draft.issue_id : null;
+    useEffect(() => {
+        if (busy === 'draft') watched.current = true;
+        if (!issue || !watched.current) return;
+        const timer = setTimeout(() => openReview(issue), 5000);
+        return () => clearTimeout(timer);
+    }, [busy, issue]);
 
     async function run() {
         if (busy) return;
-        setBusy('simulation');
-        setError('');
+        setSimulating(true);
+        setFailure('');
         setResult(null);
-        setDraft(null);
+        real.clear();
         try {
             setResult(await api<Simulation>('/simulate', 'POST', { scenario }));
-        } catch (failure) {
-            setError(errorText(failure));
+        } catch (problem) {
+            setFailure(errorText(problem));
         }
-        setBusy(null);
+        setSimulating(false);
     }
 
-    const rows: Simulation['rows'] =
+    const stages = draft?.stages ?? [];
+    const rows: Row[] =
         result?.rows ??
-        (draft?.stages ?? []).map((stage, index) => ({
+        stages.map((stage, index) => ({
             label: `${index + 1}. ${stage.name}: ${stage.detail}`,
-            tone: stage.warning ? 'warning' : 'success',
+            tone: stage.running
+                ? 'running'
+                : stage.warning
+                  ? 'warning'
+                  : 'success',
             tokens: stage.tokens,
-            result: stage.warning ? 'CHECK' : 'OK',
+            result: stage.running
+                ? 'WORKING'
+                : stage.warning
+                  ? 'CHECK'
+                  : 'OK',
         }));
-    const progress = !draft
-        ? 'Starting the draft...'
-        : draft.status === 'queued'
-          ? waiting
-              ? 'Still waiting. The queue worker may not be running; see Pipeline Readiness.'
-              : 'Waiting for the queue worker...'
-          : 'Researching and writing...';
+    // There is always one live row while the draft is open, also between two recorded steps.
+    if (busy === 'draft' && !stages.some((stage) => stage.running))
+        rows.push({
+            label: !draft
+                ? 'Starting the draft...'
+                : draft.status !== 'queued'
+                  ? `${stages.length + 1}. Working on the next step...`
+                  : real.waiting
+                    ? 'Still waiting. The queue worker may not be running; see Pipeline readiness.'
+                    : 'Waiting for the queue worker...',
+            tone: 'running',
+            tokens: null,
+            result: 'WORKING',
+        });
+    // Keep the newest step in view as the list grows.
+    const list = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (rows.length)
+            list.current?.lastElementChild?.scrollIntoView({
+                block: 'nearest',
+            });
+    }, [rows.length, busy]);
+    const tokens = result?.tokens ?? draft?.tokens ?? 0;
 
     return (
         <Dialog
@@ -154,11 +148,14 @@ export function SimulationDialog({
             >
                 <div className="nl-dialog-heading">
                     <DialogTitle>
-                        Simulate Zero-Failure Pipeline Run
+                        {can('newsletter.create')
+                            ? 'Generate draft'
+                            : 'Simulate zero-failure pipeline run'}
                     </DialogTitle>
                     <DialogDescription>
-                        Choose a real-world scenario to test deduplication,
-                        fallbacks, and token savings.
+                        {can('newsletter.create')
+                            ? 'Generate a real draft from your saved setup, or choose a scenario to test the pipeline for free.'
+                            : 'Choose a real-world scenario to test deduplication, fallbacks, and token savings.'}
                     </DialogDescription>
                 </div>
                 <div
@@ -182,8 +179,8 @@ export function SimulationDialog({
                                 onChange={() => {
                                     setScenario(item.key);
                                     setResult(null);
-                                    setDraft(null);
-                                    setError('');
+                                    setFailure('');
+                                    real.clear();
                                 }}
                             />
                             <strong>{item.title}</strong>
@@ -196,7 +193,11 @@ export function SimulationDialog({
                         {warning}
                     </p>
                 )}
-                <div aria-live="polite" className="nl-simulation-result">
+                <div
+                    ref={list}
+                    aria-live="polite"
+                    className="nl-simulation-result"
+                >
                     {busy === 'simulation' && <p>Running the dry run...</p>}
                     {result && (
                         <p className="nl-dry-run">
@@ -220,7 +221,14 @@ export function SimulationDialog({
                                         key={row.label}
                                         className={`is-${row.tone}`}
                                     >
-                                        {row.tone === 'warning' ? (
+                                        {row.tone === 'running' ? (
+                                            <LoaderCircle
+                                                size={13}
+                                                className="animate-spin motion-reduce:animate-none"
+                                                role="img"
+                                                aria-label="Working"
+                                            />
+                                        ) : row.tone === 'warning' ? (
                                             <Zap
                                                 size={13}
                                                 role="img"
@@ -237,7 +245,7 @@ export function SimulationDialog({
                                         <b className="nl-mono">
                                             {row.tokens === null
                                                 ? row.result
-                                                : `+${row.tokens}`}
+                                                : `+${row.tokens.toLocaleString('en-US')} tok`}
                                         </b>
                                     </li>
                                 ))}
@@ -246,15 +254,25 @@ export function SimulationDialog({
                     )}
                     {busy === 'draft' && (
                         <p>
-                            {progress} You can close this window; the draft
-                            continues.
+                            You can close this window; the draft continues.
+                            Tokens are added when each AI step finishes.
                         </p>
                     )}
                     {draft?.status === 'completed' &&
                         (draft.issue_id ? (
                             <p>
-                                <b>The draft is ready.</b> Redirecting to the
-                                Review Queue...
+                                <b>The draft is ready.</b> It used{' '}
+                                {draft.tokens.toLocaleString('en-US')} tokens.{' '}
+                                <button
+                                    type="button"
+                                    className="nl-link"
+                                    onClick={() =>
+                                        draft.issue_id &&
+                                        openReview(draft.issue_id)
+                                    }
+                                >
+                                    Open in Review Queue
+                                </button>
                             </p>
                         ) : (
                             <p>No draft was created. {draft.message}</p>
@@ -267,15 +285,19 @@ export function SimulationDialog({
                 </div>
                 <footer className="nl-dialog-footer">
                     <p>
-                        Live Tokens:{' '}
+                        Live tokens:{' '}
                         <b className="nl-mono">
-                            {(
-                                result?.tokens ??
-                                draft?.tokens ??
-                                0
-                            ).toLocaleString('en-US')}
+                            {tokens.toLocaleString('en-US')}
                         </b>
                         {result && <small> simulated</small>}
+                        {busy === 'draft' && (
+                            <small>
+                                {' '}
+                                used, about{' '}
+                                {estimate.write.toLocaleString('en-US')}{' '}
+                                expected for writing
+                            </small>
+                        )}
                     </p>
                     <div>
                         <button
@@ -294,7 +316,7 @@ export function SimulationDialog({
                         >
                             {busy === 'simulation'
                                 ? 'Running...'
-                                : 'Run Simulation'}
+                                : 'Run simulation'}
                         </button>
                         {can('newsletter.create') && (
                             <button
@@ -302,11 +324,15 @@ export function SimulationDialog({
                                 className="nl-button is-blue"
                                 title="Makes paid AI calls"
                                 disabled={busy !== null}
-                                onClick={generate}
+                                onClick={() => {
+                                    setResult(null);
+                                    setFailure('');
+                                    void real.start();
+                                }}
                             >
                                 {busy === 'draft'
                                     ? 'Generating...'
-                                    : 'Generate Real Draft'}
+                                    : 'Generate real draft'}
                             </button>
                         )}
                     </div>

@@ -20,6 +20,7 @@ import { applicationUrl } from '@/lib/application-url';
 import { api, dateTime, errorText } from './api';
 import { SimulationDialog } from './SimulationDialog';
 import type { StudioProps } from './types';
+import { useDraftRun } from './useDraftRun';
 
 const tabs = [
     { key: 'setup', label: 'Backend Setup', href: '/admin/newsletter' },
@@ -37,11 +38,14 @@ type Actions = {
     simulate: () => void;
     automation: () => void;
     simulating: boolean;
+    /** Tokens used so far by the draft being generated, or null when none is. */
+    draftTokens: number | null;
 };
 const StudioActions = createContext<Actions>({
     simulate: () => {},
     automation: () => {},
     simulating: false,
+    draftTokens: null,
 });
 export const useStudioActions = () => useContext(StudioActions);
 
@@ -71,6 +75,7 @@ export function NewsletterStudio({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const { automation, estimate, settings } = studio;
+    const draft = useDraftRun();
     // Scheduled runs finish in the background, so the figures on screen are refreshed while the page is open.
     usePoll(60_000, {
         only: ['estimate', 'automation', 'pendingReviews', 'readiness'],
@@ -136,19 +141,20 @@ export function NewsletterStudio({
                 <div className="nl-body">
                     <div className="nl-navigation">
                         <nav
-                            className="nl-tabs"
+                            className="pm-workspace-tabs"
                             aria-label="Newsletter sections"
                         >
-                            {tabs.map((item, index) => (
+                            {tabs.map((item) => (
                                 <Link
                                     key={item.key}
+                                    className="pm-workspace-tab"
                                     href={applicationUrl(item.href)}
                                     onClick={(event) => void changeTab(event, item.href)}
                                     aria-current={
                                         item.key === tab ? 'page' : undefined
                                     }
                                 >
-                                    {index + 1}. {item.label}
+                                    {item.label}
                                     {item.key === 'review' &&
                                         studio.pendingReviews > 0 && (
                                             <span
@@ -169,7 +175,7 @@ export function NewsletterStudio({
                                 onClick={openAutomation}
                             >
                                 <i aria-hidden="true" />
-                                {health} • Smart Fallbacks{' '}
+                                {health} • Smart fallbacks{' '}
                                 {settings.cover_fallback ? 'On' : 'Partial'}
                             </button>
                             {can('newsletter.manage') && (
@@ -181,7 +187,9 @@ export function NewsletterStudio({
                                     onClick={simulate}
                                 >
                                     <Play size={14} aria-hidden="true" />
-                                    Simulate Pipeline Run
+                                    {can('newsletter.create')
+                                        ? 'Generate draft'
+                                        : 'Simulate pipeline run'}
                                 </button>
                             )}
                         </div>
@@ -192,6 +200,9 @@ export function NewsletterStudio({
                             simulate,
                             automation: openAutomation,
                             simulating: busy,
+                            draftTokens: draft.working
+                                ? (draft.run?.tokens ?? 0)
+                                : null,
                         }}
                     >
                         {children}
@@ -290,6 +301,8 @@ export function NewsletterStudio({
                 {dialog === 'simulate' && (
                     <SimulationDialog
                         warning={error}
+                        draft={draft}
+                        estimate={estimate}
                         onClose={() => setDialog(null)}
                     />
                 )}

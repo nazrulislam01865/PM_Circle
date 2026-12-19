@@ -19,6 +19,10 @@ final class RepairCareerTrendCovers extends Command
 
     public function handle(CareerTrendCoverWorkflow $workflow): int
     {
+        if (! config('insights.enabled')) {
+            $this->error('Insights is switched off (INSIGHTS_ENABLED).');
+            return self::FAILURE;
+        }
         $limit = max(1, min(100, (int) $this->option('limit')));
         $rows = DB::table('ai_editorial_drafts')->where('feature', 'trend_draft')->where('status', 'published')
             ->when($this->option('draft'), fn ($q, $id) => $q->where('id', (int) $id))->orderByDesc('id')->limit($limit)->pluck('id');

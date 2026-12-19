@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Support\WorkerHeartbeat;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -158,7 +159,7 @@ final class NewsletterTest extends TestCase
         $this->actingAs($this->admin())->get('/admin/newsletter')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterSetup')
             ->where('settings.times', ['08:30', '17:00'])->where('settings.weekdays', [2, 4, 7])->where('settings.cooldown_days', 30)->where('automation.active', false)
             ->where('estimate.uptime', null)->where('estimate.measured', false)->where('estimate.manualRuns', 0)
-            ->where('readiness.enabled', true)->where('readiness.ready', false)->where('settings.ai_layout', true)->has('builtIn.topics', 6)->etc());
+            ->where('readiness.enabled', true)->where('readiness.ready', false)->where('settings.ai_layout', true)->has('settings.topics', 6)->etc());
         $this->get('/admin/newsletter/review')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterReviewQueue')->where('issue', null)->etc());
         $this->get('/admin/newsletter/preview')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterPreview')->where('issue', null)->etc());
         $this->get('/newsroom')->assertOk()->assertInertia(fn (Assert $page) => $page->component('newsletter/Index')->has('issues.data', 0)->etc());
@@ -176,11 +177,12 @@ final class NewsletterTest extends TestCase
             'times' => ['17:00', '08:30', '12:15'], 'max_posts_per_day' => 3,
             'freshness_hours' => 72, 'domain_cap' => 3,
             'cooldown_days' => 45, 'fallback' => 'notify', 'confidence' => 82,
-            'hero_style' => 'abstract', 'max_retries' => 1, 'monthly_cap' => 22.5,
+            'hero_style' => 'abstract', 'max_retries' => 1, 'monthly_cap' => 22.5, 'setup_complete' => true,
         ];
         $this->putJson('/admin/newsletter/settings', ['version' => 1, 'settings' => $settings])->assertOk()->assertJsonPath('version', 2);
         $saved = app(NewsletterSettings::class)->get();
         $this->assertSame(['08:30', '12:15', '17:00'], $saved['times']);
+        $this->assertTrue($saved['setup_complete']);
         $this->assertSame(45, $saved['cooldown_days']);
         foreach (['max_posts_per_day', 'freshness_hours', 'domain_cap', 'fallback', 'confidence', 'hero_style', 'max_retries', 'monthly_cap'] as $key) {
             $this->assertEquals($settings[$key], $saved[$key], "Setting {$key} survives a server round trip.");
@@ -190,6 +192,27 @@ final class NewsletterTest extends TestCase
             ->assertJsonValidationErrors(['settings.cooldown_days', 'settings.similarity', 'settings.timezone', 'settings.times.0']);
         $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$settings, 'topics' => [['name' => 'Agile', 'active' => false]]]])->assertJsonValidationErrors('settings.topics');
         $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$settings, 'surprise' => 1]])->assertJsonValidationErrors('settings');
+    }
+
+    public function test_setup_lists_hold_one_hundred_entries_and_shipped_entries_can_be_removed(): void
+    {
+        $this->actingAs($this->admin());
+        $list = static fn (int $count): array => array_map(static fn (int $n): array => ['name' => str_pad("Entry $n ", 60, 'x'), 'active' => true], range(1, $count));
+        $keys = ['topics', 'audiences', 'regions', 'exclusions'];
+        $full = [...NewsletterSettings::defaults(), ...array_fill_keys($keys, $list(100))];
+        $this->putJson('/admin/newsletter/settings', ['version' => 1, 'settings' => $full])->assertOk()->assertJsonPath('version', 2);
+        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$full, ...array_fill_keys($keys, $list(101))]])
+            ->assertJsonValidationErrors(array_map(static fn (string $key): string => 'settings.'.$key, $keys));
+        // Full lists still leave room for the article brief.
+        $this->assertSame('review', $this->draft([$this->article()])->outcome);
+
+        $short = [...$full, ...array_fill_keys(['topics', 'audiences', 'regions'], $list(1)), 'exclusions' => []];
+        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => $short])->assertOk();
+        $saved = app(NewsletterSettings::class)->get();
+        $this->assertSame([1, 1, 1, 0], array_map(static fn (string $key): int => count($saved[$key]), $keys));
+        foreach (['topics', 'audiences', 'regions'] as $key) {
+            $this->putJson('/admin/newsletter/settings', ['version' => 3, 'settings' => [...$short, $key => []]])->assertJsonValidationErrors('settings.'.$key);
+        }
     }
 
     public function test_public_newsroom_lists_only_published_articles_and_opens_a_detail_page(): void
@@ -205,6 +228,48 @@ final class NewsletterTest extends TestCase
         $this->get('/newsroom/better-sprint-reviews')->assertOk();
     }
 
+    public function test_newsroom_engagement_is_saved_separately_from_insights_and_reports_can_be_reviewed(): void
+    {
+        config(['newsletter.enabled' => true]);
+        $issue = $this->issue(['status' => 'published', 'published_at' => now()]);
+        $this->issue(['slug' => 'private-draft', 'entity_slug' => 'private-draft']);
+        $member = User::factory()->create(['onboarding_step' => 3, 'status' => 'active']);
+        $other = User::factory()->create(['onboarding_step' => 3, 'status' => 'active']);
+        $path = '/newsroom/better-sprint-reviews';
+
+        $this->postJson($path.'/reaction', ['type' => 'like'])->assertUnauthorized();
+        $this->postJson($path.'/comments', ['body' => 'Hi', 'request_key' => (string) Str::uuid()])->assertUnauthorized();
+        $this->actingAs($member)->postJson('/newsroom/private-draft/reaction', ['type' => 'like'])->assertNotFound();
+        $this->getJson('/newsroom/private-draft/comments')->assertNotFound();
+        $this->postJson($path.'/reaction', ['type' => 'love'])->assertOk()->assertJson(['reaction' => 'love', 'count' => 1]);
+        $this->postJson($path.'/bookmark')->assertOk()->assertJson(['saved' => true]);
+        $comment = ['body' => 'Useful article', 'request_key' => (string) Str::uuid()];
+        $this->postJson($path.'/comments', $comment)->assertOk()->assertJsonPath('count', 1);
+        $this->postJson($path.'/comments', $comment)->assertOk()->assertJsonPath('count', 1);
+        $id = (int) DB::table('newsletter_comments')->where('article_id', $issue)->value('id');
+
+        $this->actingAs($other)->postJson($path.'/comments', ['body' => 'Agreed', 'request_key' => (string) Str::uuid(), 'parent_id' => $id])->assertOk()->assertJsonPath('data.0.replies.0.body', 'Agreed');
+        $this->postJson("$path/comments/$id/reactions", ['type' => 'like'])->assertOk()->assertJson(['count' => 1]);
+        $this->postJson("$path/comments/$id/report", ['reason' => 'Off topic'])->assertOk();
+        $this->assertDatabaseCount('trend_comments', 0);
+        $this->assertDatabaseCount('trend_reactions', 0);
+
+        $this->actingAs($member)->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('issue.saved', true)->where('issue.viewerReaction', 'love')
+            ->where('issue.reactionCount', 1)->where('issue.commentCount', 2)->where('issue.reviewed', false)->where('comments.data.0.likes_count', 1)->etc());
+
+        $this->get('/newsroom?saved=1')->assertOk()->assertInertia(fn (Assert $page) => $page->where('saved', true)->has('issues.data', 1)->where('issues.data.0.slug', 'better-sprint-reviews')->etc());
+        $this->actingAs($other)->get('/newsroom?saved=1')->assertInertia(fn (Assert $page) => $page->has('issues.data', 0)->etc());
+        $this->actingAs($this->admin())->postJson($path.'/bookmark')->assertForbidden();
+
+        $report = DB::table('newsletter_comment_reports')->value('id');
+        $this->actingAs($this->admin(['newsletter.view']))->patchJson("/admin/newsletter/comment-reports/$report", ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs($this->admin());
+        $this->get('/admin/newsletter/logs')->assertOk()->assertInertia(fn (Assert $page) => $page->where('commentReports.0.body', 'Useful article')->etc());
+        $this->patchJson("/admin/newsletter/comment-reports/$report", ['decision' => 'approved'])->assertOk();
+        $this->getJson($path.'/comments')->assertOk()->assertJsonPath('count', 0)->assertJsonCount(0, 'data');
+        $this->get('/admin/newsletter/logs')->assertInertia(fn (Assert $page) => $page->has('commentReports', 0)->etc());
+    }
+
     public function test_one_ai_setup_connection_updates_both_newsletter_stages(): void
     {
         $this->actingAs($this->admin());
@@ -214,6 +279,55 @@ final class NewsletterTest extends TestCase
         ])->assertOk();
         $this->assertSame(['newsletter_scan' => 'gpt-5-nano', 'newsletter_write' => 'gpt-5-nano'],
             DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->orderBy('code')->pluck('model', 'code')->all());
+    }
+
+    private function credential(string $name, string $adapter, string $slot): int
+    {
+        $provider = DB::table('ai_workspace_providers')->where('adapter', $adapter)->value('id')
+            ?? DB::table('ai_workspace_providers')->insertGetId(['name' => $name, 'adapter' => $adapter, 'status' => 'Active', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_workspace_providers')->where('id', $provider)->update(['status' => 'Active']);
+
+        return DB::table('ai_workspace_credentials')->insertGetId(['name' => $name, 'provider_id' => $provider, 'slot' => $slot, 'secret_encrypted' => Crypt::encryptString('test-secret-'.$name), 'suffix' => '1234',
+            'enabled' => true, 'health_code' => 'OPERATION_VERIFIED', 'checked_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    public function test_central_routing_controls_both_stages_and_the_status_follows_real_checks(): void
+    {
+        $this->settings();
+        $this->actingAs($this->admin());
+        $status = fn (): array => $this->getJson('/admin/ai/workspace/connection/newsletter_write')->assertOk()->json('connection');
+        $this->assertSame(['NOT_TESTED', false], [$status()['code'], $status()['connected']]);
+        $this->provider->queue = [$this->scan()];
+        $this->postJson('/admin/newsletter/ai/test')->assertOk();
+        $this->assertSame(['OPERATION_VERIFIED', true], [$status()['code'], $status()['connected']]);
+
+        // A model, key or status saved centrally for one stage reaches the other; output limits stay separate.
+        config(['pm-ai.allowed_models' => ['gpt-5-nano', 'gpt-5-mini']]);
+        DB::table('ai_model_prices')->insert(['model' => 'gpt-5-mini', 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1, 'output_usd_per_m' => 4, 'effective_from' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
+        $backup = $this->credential('Backup', 'openai', 'api_key');
+        $limit = DB::table('ai_features')->where('code', 'newsletter_write')->value('max_output_tokens');
+        $route = ['primary_model' => 'gpt-5-nano', 'primary_credential_id' => null, 'backup_credential_id' => $backup, 'backup_model' => 'gpt-5-mini', 'strategy' => 'priority_failover'];
+        $this->putJson('/admin/ai/workspace/features/newsletter_scan', [...$route, 'enabled' => true, 'output_token_limit' => 900])->assertOk();
+        $this->assertSame([[$backup, 'gpt-5-mini'], [$backup, 'gpt-5-mini']], DB::table('ai_workspace_feature_routes')->whereIn('feature_code', ['newsletter_scan', 'newsletter_write'])->get()->map(fn ($row) => [(int) $row->backup_credential_id, $row->backup_model])->all());
+        $this->assertSame([900, $limit], [DB::table('ai_features')->where('code', 'newsletter_scan')->value('max_output_tokens'), DB::table('ai_features')->where('code', 'newsletter_write')->value('max_output_tokens')]);
+
+        // A definite rejection moves the run to the backup model. A connection test judges the primary only.
+        $rejected = new AiFailure('PROVIDER_UNAVAILABLE', 503, retrySafe: true);
+        $this->assertSame('review', $this->draft([$rejected, $this->article()])->outcome);
+        $this->assertSame(['gpt-5-nano', 'gpt-5-mini'], DB::table('ai_requests')->where('subject_type', 'newsletter_run')->orderBy('id')->pluck('model')->all());
+        $this->provider->queue = [$rejected, $this->scan()];
+        $this->postJson('/admin/newsletter/ai/test')->assertJsonValidationErrors('connection');
+        $this->assertFalse($status()['connected']);
+
+        // Central settings cannot switch on a connection that has not passed its test.
+        $this->putJson('/admin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => false])->assertOk();
+        $this->assertSame(0, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
+        $this->putJson('/admin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->assertSame(0, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
+        $this->provider->queue = [$this->scan()];
+        $this->postJson('/admin/newsletter/ai/test')->assertOk();
+        $this->putJson('/admin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => true])->assertOk();
+        $this->assertSame(2, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
     }
 
     public function test_permissions_separate_viewing_managing_and_publishing(): void
@@ -479,6 +593,13 @@ final class NewsletterTest extends TestCase
         });
         app(NewsletterPipeline::class)->run($run);
         $this->assertStringContainsString('Free checks', (string) $seen);
+        // The paid step is visible while it works, and never stays behind once the run ends.
+        $this->assertTrue(collect(json_decode((string) $seen, true))->last()['running']);
+        $this->assertStringContainsString('Writing the article', (string) $seen);
+        $this->assertStringNotContainsString('running', DB::table('newsletter_runs')->where('id', $run)->value('stages'));
+        // A worker that died mid-step leaves the marker, which a finished run must not show.
+        DB::table('newsletter_runs')->where('id', $run)->update(['status' => 'failed', 'stages' => $seen]);
+        $this->assertNotContains('Stage 2: write', array_column($this->getJson("/admin/newsletter/runs/$run")->json('stages'), 'name'));
     }
 
     private function edit(int $revision, array $changes = []): array
@@ -770,6 +891,23 @@ final class NewsletterTest extends TestCase
             ->where('issue.contents', [['id' => 'section-1', 'text' => 'First step'], ['id' => 'section-2', 'text' => 'Second & last']])->etc());
     }
 
+    public function test_a_failed_rewrite_keeps_the_paid_draft(): void
+    {
+        $this->settings(['mode' => 'manual', 'hero' => false]);
+        $this->actingAs($this->admin());
+        // The first draft is too short, and the provider may already have charged for the rewrite.
+        $run = $this->draft([$this->article(['body_markdown' => 'Too short.']), new AiFailure('PROVIDER_STATUS_UNKNOWN', 503)]);
+        $this->assertSame(['completed', 'review'], [$run->status, $run->outcome]);
+        $this->assertStringContainsString('the previous draft is kept', $run->stages);
+        $this->assertCount(2, $this->provider->calls);
+        $issue = DB::table('newsletter_issues')->sole();
+        $this->assertSame(['pending_review', 'Too short.'], [$issue->status, $issue->body_markdown]);
+
+        // Without a first draft there is nothing to keep.
+        $this->assertSame('failed', $this->draft([new AiFailure('PROVIDER_STATUS_UNKNOWN', 503)], 'Planning a second supplier review')->outcome);
+        $this->assertSame(1, DB::table('newsletter_issues')->count());
+    }
+
     public function test_the_ai_layout_is_limited_to_known_blocks_and_can_be_switched_off_or_changed(): void
     {
         $this->assertNull(NewsletterPresentation::normalize(['layout' => '<script>', 'blocks' => [], 'highlight' => null]));
@@ -805,7 +943,9 @@ final class NewsletterTest extends TestCase
         DB::table('newsletter_issues')->delete();
         DB::table('newsletter_sources')->update(['used_at' => null]);
         $this->provider->calls = [];
-        $this->assertSame('failed', $this->draft([new AiFailure('INVALID_AI_RESPONSE', 503), $this->scan(), $this->article()])->outcome);
+        $failed = $this->draft([new AiFailure('INVALID_AI_RESPONSE', 503, usage: ['input_tokens' => 70, 'output_tokens' => 30]), $this->scan(), $this->article()]);
+        // The unusable answer was metered, so the run reports its tokens.
+        $this->assertSame(['failed', 100], [$failed->outcome, (int) $failed->scan_tokens]);
         $this->assertCount(1, $this->provider->calls);
     }
 
@@ -823,6 +963,7 @@ final class NewsletterTest extends TestCase
         $after = app(NewsletterEstimate::class)->get();
         $this->assertSame([450, true, false, 1], [$after['write'], $after['writeMeasured'], $after['measured'], $after['manualRuns']]);
         $this->assertGreaterThan(0, $after['spent']);
+        $this->assertSame([450, 450], [$after['monthTokens'], $after['lastTokens']]);
         // 400 input and 50 output tokens at $1 and $4 per million.
         $this->assertEqualsWithDelta(0.0006, $after['write'] * $after['writeRate'], 0.0000001);
     }
@@ -862,5 +1003,18 @@ final class NewsletterTest extends TestCase
         $this->travelBack();
         $xml = '<rss><channel><item><title>Delivery news</title><link>https://example.org/a</link><description>Body</description><pubDate>'.now()->subDay()->toRssString().'</pubDate></item></channel></rss>';
         $this->assertCount(1, app(InsightFeedIngestion::class)->parse($xml, ['lookback_days' => 8]));
+    }
+
+    public function test_an_editor_can_select_every_reference(): void
+    {
+        $keys = \App\Domain\Newsletter\Services\NewsletterReferences::keys();
+        $this->assertGreaterThan(3, count($keys));
+        $issue = $this->issue();
+        $edit = ['revision' => 1, 'category' => 'Agile & Scrum', 'title' => 'Better sprint reviews', 'slug' => 'better-sprint-reviews', 'summary' => 'Summary.', 'meta_description' => 'Meta.',
+            'takeaways' => ['One', 'Two', 'Three'], 'body_markdown' => "## Start\n\nText", 'references' => $keys];
+        $this->actingAs($this->admin());
+        $this->putJson("/admin/newsletter/issues/$issue", [...$edit, 'references' => ['invented']])->assertJsonValidationErrors('references.0');
+        $this->putJson("/admin/newsletter/issues/$issue", $edit)->assertOk();
+        $this->assertSame($keys, json_decode(DB::table('newsletter_issues')->where('id', $issue)->value('references'), true));
     }
 }

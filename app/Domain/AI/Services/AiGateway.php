@@ -329,7 +329,7 @@ final class AiGateway
     public function submitEditorial(string $feature, int $draftId, array $context): array
     {
         if (! in_array($feature, ['scenario_generate', 'trend_draft'], true)
-            || ! config('pm-ai.editorial_enabled')) {
+            || ! config('pm-ai.editorial_enabled') || ($feature === 'trend_draft' && ! config('insights.enabled'))) {
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
         $settings = $this->catalog->get($feature);

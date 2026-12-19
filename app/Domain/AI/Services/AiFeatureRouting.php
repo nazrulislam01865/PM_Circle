@@ -9,6 +9,8 @@ use Illuminate\Validation\ValidationException;
 /** Operation-level routing. Defaults preserve all existing feature settings. */
 final class AiFeatureRouting
 {
+    public const NEWSLETTER = ['newsletter_scan', 'newsletter_write'];
+
     private array $routes = [];
 
     public static function codes(): array
@@ -115,6 +117,32 @@ final class AiFeatureRouting
                 if (! $key || ! $account || isset($seen[$account['ref']])) continue;
                 $seen[$account['ref']] = true;
                 yield ['key' => $key, 'account' => $account];
+            } finally { $runtime->clearCredentialSelection($slot); }
+        }
+    }
+
+    /** Primary, then the approved backup with its own provider, model and price. One credential is selected at a time. */
+    public function directRoutes(string $feature, string $model): \Generator
+    {
+        $runtime = app(AiRuntimeSettings::class);
+        $route = $this->route($feature);
+        $plan = [[self::primaryProvider($feature, $model), $model, $route?->primary_credential_id]];
+        if ($route?->strategy === 'priority_failover' && $route->backup_credential_id) {
+            $adapter = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p', 'p.id', '=', 'c.provider_id')->where('c.id', $route->backup_credential_id)->value('p.adapter');
+            $backup = $route->backup_model ?: $model;
+            if ($adapter && $this->compatible($feature, $adapter, $backup)) $plan[] = [$adapter, $backup, $route->backup_credential_id];
+        }
+        $seen = [];
+        foreach ($plan as [$provider, $candidate, $id]) {
+            if (! $price = self::price($candidate)) continue;
+            $slot = self::slot($feature, $provider);
+            $runtime->clearCredentialSelection($slot);
+            try {
+                if ($id !== null && ! $runtime->selectCredential($slot, (int) $id)) continue;
+                $account = $runtime->credentialAccounting($slot);
+                if (! $runtime->credential($slot) || ! $account || isset($seen[$account['ref'].'|'.$candidate])) continue;
+                $seen[$account['ref'].'|'.$candidate] = true;
+                yield ['provider' => $provider, 'model' => $candidate, 'price' => $price, 'account' => $account];
             } finally { $runtime->clearCredentialSelection($slot); }
         }
     }
@@ -369,7 +397,28 @@ final class AiFeatureRouting
         }
     }
 
+    /** Newsletter scanning and writing share one connection, so every workspace writer updates both together. */
     public function save(string $feature, array $data, int $actor, AiAdminAccess $access): void
+    {
+        if (! in_array($feature, self::NEWSLETTER, true)) {
+            $this->write($feature, $data, $actor, $access);
+
+            return;
+        }
+        try {
+            DB::transaction(function () use ($feature, $data, $actor, $access): void {
+                $data['primary_model'] ??= DB::table('ai_features')->where('code', $feature)->value('model');
+                $this->write($feature, $data, $actor, $access);
+                // Output limits and daily budgets stay separate for each stage.
+                $shared = array_intersect_key($data, array_flip(['primary_model', 'primary_credential_id', 'backup_credential_id', 'backup_model', 'strategy', 'enabled']));
+                foreach (array_diff(self::NEWSLETTER, [$feature]) as $other) $this->write($other, $shared, $actor, $access);
+            }, 3);
+        } finally {
+            $this->forget();
+        }
+    }
+
+    private function write(string $feature, array $data, int $actor, AiAdminAccess $access): void
     {
         DB::transaction(function () use ($feature, $data, $actor, $access): void {
             // Serialize PMP toggles with the dedicated settings page in the same lock order.

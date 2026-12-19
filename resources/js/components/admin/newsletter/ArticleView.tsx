@@ -1,5 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
-import type { PageBlock, Presentation, Reference, Section, Source } from './types';
+import type {
+    PageBlock,
+    Presentation,
+    Reference,
+    Section,
+    Source,
+} from './types';
 import { applicationUrl } from '@/lib/application-url';
 
 export type Article = {
@@ -23,9 +29,12 @@ export type Article = {
 export function ArticleView({
     article,
     heading: Heading = 'h1',
+    byline,
 }: {
     article: Article;
     heading?: 'h1' | 'h2';
+    /** Replaces the plain date line. The public page passes the author row with its reader actions. */
+    byline?: ReactNode;
 }) {
     const { layout, blocks, highlight } = article.presentation;
     const summary = <p className="nl-article-summary">{article.summary}</p>;
@@ -41,7 +50,7 @@ export function ArticleView({
         ),
         takeaways: article.takeaways.length > 0 && (
             <section className="nl-takeaways" aria-label="Key takeaways">
-                <h2>Key Takeaways</h2>
+                <h2>Key takeaways</h2>
                 <ul>
                     {article.takeaways.map((item, index) => (
                         <li key={index}>{item}</li>
@@ -79,27 +88,29 @@ export function ArticleView({
                 <p className="nl-article-kicker">{article.category}</p>
                 <Heading>{article.title}</Heading>
                 {lead && summary}
-                <p className="nl-article-meta">
-                    PMwaypoint Newsletter
-                    {article.published_at && (
-                        <>
-                            {' '}
-                            ·{' '}
-                            <time
-                                dateTime={`${article.published_at.replace(' ', 'T')}Z`}
-                            >
-                                {new Intl.DateTimeFormat('en-GB', {
-                                    dateStyle: 'long',
-                                    timeZone: 'UTC',
-                                }).format(
-                                    new Date(
-                                        `${article.published_at.replace(' ', 'T')}Z`,
-                                    ),
-                                )}
-                            </time>
-                        </>
-                    )}
-                </p>
+                {!byline && (
+                    <p className="nl-article-meta">
+                        PMwaypoint Newsletter
+                        {article.published_at && (
+                            <>
+                                {' '}
+                                ·{' '}
+                                <time
+                                    dateTime={`${article.published_at.replace(' ', 'T')}Z`}
+                                >
+                                    {new Intl.DateTimeFormat('en-GB', {
+                                        dateStyle: 'long',
+                                        timeZone: 'UTC',
+                                    }).format(
+                                        new Date(
+                                            `${article.published_at.replace(' ', 'T')}Z`,
+                                        ),
+                                    )}
+                                </time>
+                            </>
+                        )}
+                    </p>
+                )}
                 {article.tags.length > 0 && (
                     <ul className="nl-article-tags" aria-label="Tags">
                         {article.tags.map((tag) => (
@@ -107,6 +118,7 @@ export function ArticleView({
                         ))}
                     </ul>
                 )}
+                {byline}
             </header>
             {(lead ? blocks.slice(1) : blocks).map((block) => (
                 <Fragment key={block}>{parts[block]}</Fragment>

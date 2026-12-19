@@ -88,6 +88,7 @@
 .pm-insights .pm-insight-discussion .pm-thread-body > p { margin-block:var(--s1); }
 .pm-insights .pm-insight-discussion > button { justify-self:start; color:var(--pm-guide-blue); background:none; border:0; cursor:pointer; }
 .pm-insights .pm-insight-thread { display:grid; gap:var(--s4); border-top:1px solid var(--border); padding-top:var(--s4); }
+.pm-insights :is(.pm-insight-byline,.pm-insight-reader-byline) > .pm-insight-error { flex:0 0 100%; margin:0; text-align:end; }
 .pm-insights .pm-insight-error { color:var(--pm-guide-error); font-size:var(--pm-guide-text-meta); }
 @media(max-width:65rem) { .pm-insights .pm-insight-detail-grid { grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); } }
 @media(max-width:48rem) { .pm-insights .pm-insight-detail-grid { grid-template-columns:minmax(0,1fr); } }

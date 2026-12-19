@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AI;
 use App\Domain\AI\Services\AiGateway;
 use App\Domain\AI\Support\AiFailure;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\ModuleControl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -57,6 +58,7 @@ final class AiConversationController extends Controller
         }
         $input['conversation_id'] = $conversation;
         try {
+            if (! ModuleControl::allowsAi($input['feature'])) throw new AiFailure('FEATURE_DISABLED', 503);
             $result = $gateway->submit($request->user(), $input);
             return response()->json($result, 202);
         } catch (AiFailure $e) {

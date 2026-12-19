@@ -59,7 +59,7 @@ function ScheduleBuilder({
         <Panel>
             <div className="nl-row">
                 <div>
-                    <h3>Schedule Builder</h3>
+                    <h3>Schedule builder</h3>
                     <p>
                         Pick weekly recurring days or specific calendar dates.
                     </p>
@@ -71,8 +71,8 @@ function ScheduleBuilder({
                 >
                     {(
                         [
-                            ['weekly', 'Weekly Days'],
-                            ['dates', 'Specific Dates'],
+                            ['weekly', 'Weekly days'],
+                            ['dates', 'Specific dates'],
                         ] as const
                     ).map(([value, label]) => (
                         <button
@@ -187,7 +187,7 @@ function ScheduleBuilder({
                                 className="nl-link"
                                 onClick={() => setAdding(true)}
                             >
-                                + Add Slot
+                                + Add slot
                             </button>
                         )}
                     </div>
@@ -303,13 +303,7 @@ function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
                 setWaiting(stuck);
                 return true;
             });
-            if (finished) {
-                key.current = requestKey();
-                // Token, cost and review figures come from the run that just ended.
-                router.reload({
-                    only: ['estimate', 'pendingReviews', 'readiness'],
-                });
-            }
+            if (finished) key.current = requestKey();
         } catch (failure) {
             if (mounted.current) setError(errorText(failure));
         }
@@ -319,7 +313,7 @@ function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
         ? ''
         : run.status === 'queued'
           ? waiting
-              ? 'Still waiting. The editorial queue worker may not be running; see Pipeline Readiness.'
+              ? 'Still waiting. The editorial queue worker may not be running; see Pipeline readiness.'
               : 'Waiting for the editorial queue...'
           : run.status === 'running'
             ? 'Researching and writing...'
@@ -329,7 +323,7 @@ function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
     return (
         <Panel>
             <div className="nl-field">
-                <label htmlFor={`${id}-topic`}>Topic / Headline Idea</label>
+                <label htmlFor={`${id}-topic`}>Topic / headline idea</label>
                 <input
                     id={`${id}-topic`}
                     className="nl-input"
@@ -343,7 +337,7 @@ function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
                 />
             </div>
             <div className="nl-field">
-                <label htmlFor={`${id}-angle`}>Optional Focus Angle</label>
+                <label htmlFor={`${id}-angle`}>Optional focus angle</label>
                 <input
                     id={`${id}-angle`}
                     className="nl-input"
@@ -370,7 +364,7 @@ function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
                     >
                         {busy
                             ? 'Generating...'
-                            : 'Generate Draft to Review Queue →'}
+                            : 'Generate draft to Review Queue →'}
                     </button>
                 )}
             </div>
@@ -415,7 +409,7 @@ export function ModeStep({
     return (
         <>
             <div className="nl-step-heading">
-                <h2>1. Mode, Schedule &amp; Daily Caps</h2>
+                <h2>1. Mode, schedule &amp; daily caps</h2>
                 <p>
                     Choose automated scheduled publishing or on-demand manual
                     research drafts.
@@ -431,13 +425,13 @@ export function ModeStep({
                         [
                             'auto',
                             'Recommended',
-                            'Auto Mode (Scheduled)',
+                            'Auto mode (scheduled)',
                             'Researches, deduplicates, writes, generates visual, and auto-publishes with safety confidence gate.',
                         ],
                         [
                             'manual',
                             'On-demand',
-                            'Manual Mode (Research & Review)',
+                            'Manual mode (research & review)',
                             'Enter a custom topic/angle anytime; AI drafts into the editable Review Queue for human approval.',
                         ],
                     ] as const
@@ -481,8 +475,8 @@ export function ModeStep({
                 <div className="nl-row">
                     <div className="nl-inline">
                         <div>
-                            <h4>Max Posts Per Day</h4>
-                            <p>Prevents Auto + Manual collision</p>
+                            <h4>Max posts per day</h4>
+                            <p>Prevents auto + manual collision</p>
                         </div>
                         <div className="nl-counter">
                             <button
@@ -518,7 +512,7 @@ export function ModeStep({
                     </div>
                     <div className="nl-inline is-end">
                         <div>
-                            <h4>Share Deduplication Memory</h4>
+                            <h4>Share deduplication memory</h4>
                             <p>Auto skips topics published manually</p>
                         </div>
                         <Switch

@@ -30,11 +30,21 @@ type Memory = {
     published_at: string | null;
     created_at: string;
 };
+type CommentReport = {
+    id: number;
+    reason: string;
+    created_at: string;
+    body: string;
+    title: string;
+    slug: string;
+    reporter: string;
+};
 type Props = StudioProps & {
     filters: Partial<Record<'kind' | 'result' | 'q' | 'topic', string>>;
     runs: { data: Run[]; total: number; page: number; pages: number };
     memory: Memory[];
     feeds: Feed[];
+    commentReports: CommentReport[];
 };
 const kinds = {
     auto: 'Scheduled',
@@ -52,10 +62,10 @@ const outcomes: Record<string, string> = {
 };
 
 const scenarios = {
-    fresh: 'Normal Fresh News Run',
-    duplicate: 'Duplicate News Detected',
-    empty: 'No Fresh News Available',
-    image_timeout: 'Image API Timeout',
+    fresh: 'Normal fresh news run',
+    duplicate: 'Duplicate news detected',
+    empty: 'No fresh news available',
+    image_timeout: 'Image API timeout',
 };
 
 export default function NewsletterLogs({
@@ -63,6 +73,7 @@ export default function NewsletterLogs({
     runs,
     memory,
     feeds,
+    commentReports,
     ...studio
 }: Props) {
     const { can } = useAdminAccess();
@@ -71,6 +82,7 @@ export default function NewsletterLogs({
     const [url, setUrl] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [reportError, setReportError] = useState('');
     const [query, setQuery] = useState(filters.q ?? '');
     const [topic, setTopic] = useState(filters.topic ?? '');
     const address = (changes: Props['filters'] & { page?: string }) => {
@@ -119,6 +131,26 @@ export default function NewsletterLogs({
             refresh();
         } catch (failure) {
             setError(errorText(failure));
+        }
+        setBusy(false);
+    }
+    async function review(report: CommentReport, decision: string) {
+        if (
+            busy ||
+            !window.confirm(
+                decision === 'approved'
+                    ? 'Hide this comment and its replies?'
+                    : 'Keep this comment and close the report?',
+            )
+        )
+            return;
+        setBusy(true);
+        setReportError('');
+        try {
+            await api(`/comment-reports/${report.id}`, 'PATCH', { decision });
+            router.reload({ only: ['commentReports'] });
+        } catch (failure) {
+            setReportError(errorText(failure));
         }
         setBusy(false);
     }
@@ -482,6 +514,100 @@ export default function NewsletterLogs({
                 {error && (
                     <p className="nl-error" role="alert">
                         {error}
+                    </p>
+                )}
+            </section>
+            <section className="nl-card nl-section">
+                <div>
+                    <h2>Reported comments</h2>
+                    <p>
+                        Newsroom comments that readers reported. Hiding a
+                        comment also hides its replies.
+                    </p>
+                </div>
+                {!commentReports.length ? (
+                    <p>No reports are waiting.</p>
+                ) : (
+                    <div className="nl-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Comment</th>
+                                    <th scope="col">Reason</th>
+                                    <th scope="col">Reported</th>
+                                    {can('newsletter.manage') && (
+                                        <th scope="col">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </th>
+                                    )}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {commentReports.map((report) => (
+                                    <tr key={report.id}>
+                                        <td>
+                                            <Link
+                                                href={applicationUrl(
+                                                    `/newsroom/${report.slug}`,
+                                                )}
+                                            >
+                                                {report.title}
+                                            </Link>
+                                            <br />
+                                            <span>{report.body}</span>
+                                        </td>
+                                        <td>
+                                            {report.reason}
+                                            <br />
+                                            <span>{report.reporter}</span>
+                                        </td>
+                                        <td>
+                                            {dateTime(
+                                                report.created_at,
+                                                settings.timezone,
+                                            )}
+                                        </td>
+                                        {can('newsletter.manage') && (
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    className="nl-button is-danger"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        review(
+                                                            report,
+                                                            'approved',
+                                                        )
+                                                    }
+                                                >
+                                                    Hide comment
+                                                </button>{' '}
+                                                <button
+                                                    type="button"
+                                                    className="nl-button"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        review(
+                                                            report,
+                                                            'rejected',
+                                                        )
+                                                    }
+                                                >
+                                                    Keep comment
+                                                </button>
+                                            </td>
+                                        )}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+                {reportError && (
+                    <p className="nl-error" role="alert">
+                        {reportError}
                     </p>
                 )}
             </section>

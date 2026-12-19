@@ -36,7 +36,7 @@ test('only the matching Courses item is selected, including nested import and co
         const actual = runInNewContext(`${declarations}\n[isCourseAi, isBulkUpload, isCourseLibrary, isLearning]`, { active });
         assert.deepEqual(Array.from(actual), expected, active);
     }
-    assert.match(layout, /aiManagementGroupFor\(isTrend \|\| isCourseAi \? '' : active,/);
+    assert.match(layout, /aiManagementGroupFor\(isCourseAi \? '' : active,/);
     assert.match(layout, /aria-current=\{isCourseLibrary \? 'page' : undefined\}/);
 });
 

@@ -10,7 +10,7 @@ final class HomepagePresentation
 {
     private static function cacheKey(bool $demo): string
     {
-        return 'pmwaypoint:homepage-presentation:v1:'.app()->environment().($demo ? ':demo' : ':public');
+        return 'pmwaypoint:homepage-presentation:v2:'.app()->environment().($demo ? ':demo' : ':public');
     }
 
     public static function load(bool $demo): array
@@ -113,6 +113,14 @@ final class HomepagePresentation
             $saved = $old('homepage_v2.'.$key);
             if (is_array($saved)) $page[$key] = array_replace($section, array_intersect_key($saved, $section));
         }
+        // Newsroom replaced Insights: move saved banner settings over, but keep custom wording and destinations.
+        $banner = &$page['trends'];
+        if (in_array($banner['button_url'], \App\Support\Admin\SiteNavigation::REPLACED_BY_NEWSROOM, true)) {
+            $banner['button_url'] = self::defaults()['trends']['button_url'];
+            if (in_array($banner['heading'], ['Insights', 'Trends', 'Career Trends', 'PM Trends'], true)) $banner['heading'] = self::defaults()['trends']['heading'];
+            if (in_array($banner['button_label'], ['Explore Insights', 'Explore Trends', 'View Trends', 'Browse Trends'], true)) $banner['button_label'] = self::defaults()['trends']['button_label'];
+        }
+        unset($banner);
         // Redirect only the former Explore AI placeholder; preserve custom destinations.
         if ($page['ai_features']['button_label'] === 'Explore AI tools' && $page['ai_features']['button_url'] === '/learning') {
             $page['ai_features']['button_url'] = '/explore-ai';

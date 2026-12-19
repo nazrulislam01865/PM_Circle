@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, CalendarDays, ClipboardCheck, FileText, GitFork, History, KeyRound, Layers, LayoutDashboard, Mic, Server, Settings2, TrendingUp, Wallet } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, CalendarDays, ClipboardCheck, FileText, GitFork, History, KeyRound, Layers, LayoutDashboard, Mic, Newspaper, Server, Settings2, Wallet } from 'lucide-react';
 
 const base = '/admin/ai/workspace';
 
@@ -17,7 +17,7 @@ export const aiWorkspaceLinks = [
 
 export const aiSettingsLinks = [
     { group: 'assistants', title: 'Course AI Assistant', href: '/admin/ai/course-assistant-settings', icon: BookOpen, description: 'Lesson tutoring, connection and member access.' },
-    { group: 'assistants', title: 'Insights', href: '/admin/ai/insights?section=setup&tab=ai', icon: TrendingUp, description: 'Generate career reports and manage editorial instructions.' },
+    { group: 'assistants', title: 'Newsletter', href: '/admin/newsletter/ai-setup', icon: Newspaper, description: 'News scan, article writing, hero image and connection status.' },
     { group: 'assistants', title: 'Daily Challenge AI', href: '/admin/ai/daily-challenge/workspace?section=setup&tab=ai', icon: CalendarDays, description: 'Generate scenarios, review answers and manage scheduling and fallback.' },
     { group: 'assistants', title: 'PMP Exam Simulator AI', href: '/admin/ai/pmp-settings', icon: ClipboardCheck, description: 'Question explanations and follow-up tutoring.' },
     { group: 'assistants', title: 'AI Resume Assistant', href: '/admin/ai/workspace/resume-assistant', icon: FileText, description: 'Resume extraction, analysis and writing suggestions.' },

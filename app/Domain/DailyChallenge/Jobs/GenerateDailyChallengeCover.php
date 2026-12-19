@@ -43,6 +43,7 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
         $feature = $this->feature ?? 'scenario_generate';
         if (! in_array($feature, ['scenario_generate', 'trend_draft'], true)) return;
         $trend = $feature === 'trend_draft';
+        if ($trend && ! config('insights.enabled')) { $this->failQueued('FEATURE_DISABLED'); return; }
         if ($trend) {
             $rules = app(CareerTrendSettings::class)->get();
         } else {

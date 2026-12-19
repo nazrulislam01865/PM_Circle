@@ -1039,13 +1039,29 @@
     border-radius: var(--radius-control);
     box-shadow: var(--pm-guide-shadow);
 }
-.pm-visibility-tabs{overflow-x:auto}
-.pm-visibility-groups{gap:var(--s5);min-width:0}
+.pm-visibility-groups{gap:var(--s3);min-width:0}
 .pm-visibility-group{display:grid;gap:var(--s2);min-width:0}
-.pm-visibility-group>h3{padding-block:var(--s2);margin:0}
+.pm-visibility-group>h4{padding-block:var(--s2);margin:0}
+.pm-visibility-module{border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);min-width:0}
+.pm-visibility-module-header{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4);padding:var(--s2) var(--s4)}
+.pm-visibility-module-header>h3{flex:1 1 15rem;min-width:0;margin:0;font:inherit}
+.pm-visibility-module-toggle{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:var(--control-touch);padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.pm-visibility-module-toggle>svg{flex:none;color:var(--muted);transition:transform .15s}
+.pm-visibility-module-toggle[aria-expanded="true"]>svg{transform:rotate(90deg)}
+.pm-visibility-module-toggle>span{display:grid;min-width:0}
+.pm-visibility-module-toggle small{color:var(--muted);font-size:var(--text-sm);font-weight:var(--regular)}
+.pm-visibility-module-toggle:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:var(--radius-control)}
+.pm-visibility-module-body{display:grid;gap:var(--s2);padding:0 var(--s4) var(--s4);min-width:0}
+.pm-visibility-module-body[hidden]{display:none}
+.pm-visibility-module-link{color:var(--blue);font-weight:var(--semibold);text-decoration:underline}
+.pm-visibility-expand{display:flex;flex-wrap:wrap;gap:var(--s2)}
+@media(prefers-reduced-motion:reduce){.pm-visibility-module-toggle>svg{transition:none}}
 .pm-visibility-row{padding:var(--s3) var(--s4)}
 .pm-visibility-row .pm-admin-repeat-header{flex-wrap:wrap}
 .pm-visibility-label{min-width:0;flex:1 1 15rem;overflow-wrap:anywhere}
+.pm-visibility-state.pm-module-state{flex:0 1 auto;flex-wrap:wrap;min-width:0}
+.pm-module-audiences{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s6);margin-top:var(--s2)}
+.pm-module-audience{display:flex;align-items:center;gap:var(--s2);min-height:var(--control-touch);font-size:var(--text-sm)}
 .pm-visibility-state{display:flex;align-items:center;gap:var(--s2);font-size:var(--text-sm);font-weight:var(--semibold);color:var(--muted);margin-inline-start:auto;flex-shrink:0}
 
 /* Shared admin tab labels. Keep existing navigation behavior and section layout. */

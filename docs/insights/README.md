@@ -1,5 +1,7 @@
 # Insights implementation documentation
 
+> Retired on 2026-12-19. Newsroom replaces Insights while `INSIGHTS_ENABLED` is off, which is the default. These documents describe the dormant module.
+
 Read in this order:
 
 1. `UI_NAVIGATION_AND_TABS.md` — Newsroom tab structure and the supplied navigation screenshot.

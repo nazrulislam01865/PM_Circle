@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 final class AiRuntimeSettings
 {
     public const SLOTS = [
-        'api_key' => ['name' => 'OpenAI Primary', 'provider' => 'openai', 'pool' => 'Interactive / OpenAI trends'],
-        'editorial_image_api_key' => ['name' => 'Editorial image generation', 'provider' => 'openai', 'pool' => 'Daily Challenge / Career Trends covers'],
+        'api_key' => ['name' => 'OpenAI Primary', 'provider' => 'openai', 'pool' => 'Interactive'],
+        'editorial_image_api_key' => ['name' => 'Editorial image generation', 'provider' => 'openai', 'pool' => 'Daily Challenge / Newsletter covers'],
         'daily_challenge_api_key' => ['name' => 'Daily Challenge', 'provider' => 'openai', 'pool' => 'Editorial'],
         'resume_extract_api_key' => ['name' => 'Resume Extraction', 'provider' => 'openai', 'pool' => 'Private resume extraction'],
     ];

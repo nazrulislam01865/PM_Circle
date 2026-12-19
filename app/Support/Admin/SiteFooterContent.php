@@ -149,9 +149,9 @@ final class SiteFooterContent
     {
         $rename = static function (array $links): array {
             foreach ($links as &$link) {
-                if (in_array($link['href'] ?? '', ['/pm-trends','/home/pm-trends'], true)) {
-                    $link['href'] = '/insights';
-                    $link['label'] = 'Insights';
+                if (in_array($link['href'] ?? '', SiteNavigation::REPLACED_BY_NEWSROOM, true)) {
+                    $link['href'] = '/newsroom';
+                    $link['label'] = 'Newsroom';
                 }
             }
             return $links;
@@ -181,7 +181,7 @@ final class SiteFooterContent
         $legal = $legacy['show_legal'] !== false;
         $columns = [
             ['title' => 'Company', 'visible' => true, 'links' => [
-                ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Insights', '/insights')] : [])] : []),
+                ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Newsroom', '/newsroom')] : [])] : []),
                 ...($support ? [$link('Help Centre', '/help-center'), ...self::PUBLIC_LINK_ADDITIONS['Company']] : []),
             ]],
             ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('Explore AI', '/explore-ai'), ...self::PUBLIC_LINK_ADDITIONS['Learning']] : []],

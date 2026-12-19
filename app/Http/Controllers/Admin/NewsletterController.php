@@ -17,6 +17,7 @@ use App\Domain\Newsletter\Services\NewsletterSchedule;
 use App\Domain\Newsletter\Services\NewsletterSettings;
 use App\Domain\Newsletter\Services\NewsletterSimulation;
 use App\Domain\Newsletter\Services\NewsletterSources;
+use App\Domain\Trends\InsightEngagement;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveNewsletterSettingsRequest;
 use App\Support\Admin\StaffAccess;
@@ -38,8 +39,6 @@ final class NewsletterController extends Controller
     public function setup(): Response
     {
         return Inertia::render('admin/NewsletterSetup', [...$this->studio(), 'readiness' => fn () => $this->readiness(), 'wordRanges' => NewsletterSettings::WORD_RANGES,
-            // Shipped entries can be switched off; entries added by an administrator can also be removed.
-            'builtIn' => array_map(static fn (array $items): array => array_column($items, 'name'), array_intersect_key(NewsletterSettings::defaults(), array_flip(['topics', 'audiences', 'regions', 'exclusions']))),
             'timezones' => array_map(static function (string $zone): array {
                 $offset = now($zone)->format('P');
 
@@ -152,7 +151,7 @@ final class NewsletterController extends Controller
             'takeaways' => ['required', 'array', 'size:3'], 'takeaways.*' => ['required', 'string', 'max:300'], 'body_markdown' => ['required', 'string', 'max:30000'],
             'layout' => ['sometimes', Rule::in(['standard', ...NewsletterPresentation::LAYOUTS])],
             'tags' => ['sometimes', 'array', 'max:'.\App\Domain\Newsletter\Services\NewsletterTags::MAX], 'tags.*' => ['string', 'max:'.\App\Domain\Newsletter\Services\NewsletterTags::LENGTH],
-            'references' => ['sometimes', 'array', 'max:3'], 'references.*' => ['string', Rule::in(\App\Domain\Newsletter\Services\NewsletterReferences::keys())],
+            'references' => ['sometimes', 'array'], 'references.*' => ['string', 'distinct', Rule::in(\App\Domain\Newsletter\Services\NewsletterReferences::keys())],
         ], ['category.in' => 'Choose a topic from Backend Setup.', 'title.max' => 'Keep the headline within :max characters.', 'takeaways.*.required' => 'Fill in all three takeaways.', 'takeaways.*.max' => 'Keep each takeaway within :max characters.', 'tags.max' => 'Use at most :max tags.', 'tags.*.max' => 'Keep each tag within :max characters.', 'references.max' => 'Choose at most three references.'],
             ['category' => 'topic badge', 'title' => 'headline', 'summary' => 'standfirst', 'body_markdown' => 'article body', 'slug' => 'SEO slug']);
         if (! $review->update($issue, $data, (int) $data['revision'], $request->user()->id)) {
@@ -314,7 +313,18 @@ final class NewsletterController extends Controller
             'memory' => DB::table('newsletter_issues')->whereIn('id', $memory)->when($filters['topic'] ?? null, fn ($query, $topic) => $query->whereRaw("LOWER(title || ' ' || category) LIKE ? ESCAPE '\\'", [$like($topic)]))
                 ->orderByDesc('id')->get(['id', 'title', 'entity_slug', 'category', 'mode', 'status', 'published_at', 'created_at']),
             'feeds' => DB::table('newsletter_feeds as f')->leftJoin('newsletter_sources as s', 's.feed_id', '=', 'f.id')->groupBy('f.id', 'f.label', 'f.url', 'f.last_checked_at', 'f.last_error')->orderBy('f.label')->selectRaw('f.id, f.label, f.url, f.last_checked_at, f.last_error, count(s.id) as headlines')->get(),
+            'commentReports' => DB::table('newsletter_comment_reports as r')->join('newsletter_comments as c', 'c.id', '=', 'r.comment_id')->join('newsletter_issues as i', 'i.id', '=', 'c.article_id')->join('users as u', 'u.id', '=', 'r.user_id')
+                ->where('r.status', 'pending')->orderBy('r.id')->limit(50)->get(['r.id', 'r.reason', 'r.created_at', 'c.body', 'i.title', 'i.slug', 'u.name as reporter']),
         ]);
+    }
+
+    public function reviewCommentReport(Request $request, int $report, AiAdminAccess $access): JsonResponse
+    {
+        $decision = $request->validate(['decision' => ['required', 'in:approved,rejected']])['decision'];
+        InsightEngagement::reviewReport($report, $decision, $request->user()->id, 'newsletter');
+        $access->audit($request->user()->id, 'newsletter.comment_report.review', 'newsletter_comment_reports', $report, null, ['decision' => $decision], 'Newsroom comment report reviewed');
+
+        return response()->json(['status' => $decision]);
     }
 
     public function storeFeed(Request $request, NewsletterSources $sources, AiAdminAccess $access): JsonResponse
@@ -413,8 +423,13 @@ final class NewsletterController extends Controller
     private function runData(object $run): array
     {
         $brief = json_decode($run->brief ?? '[]', true) ?: [];
+        $stages = json_decode($run->stages ?? '[]', true) ?: [];
+        if ($run->status !== 'running') {
+            // An interrupted run can leave its last step marked as working.
+            $stages = array_values(array_filter($stages, static fn ($stage) => ! ($stage['running'] ?? false)));
+        }
 
-        return ['id' => $run->id, 'kind' => $run->kind, 'status' => $run->status, 'outcome' => $run->outcome, 'topic' => $brief['topic'] ?? null, 'scenario' => $brief['scenario'] ?? null, 'stages' => json_decode($run->stages ?? '[]', true) ?: [],
+        return ['id' => $run->id, 'kind' => $run->kind, 'status' => $run->status, 'outcome' => $run->outcome, 'topic' => $brief['topic'] ?? null, 'scenario' => $brief['scenario'] ?? null, 'stages' => $stages,
             'message' => NewsletterMessages::describe($run->error_code) ?: null, 'tokens' => $run->scan_tokens + $run->write_tokens, 'slot_at' => $run->slot_at, 'created_at' => $run->created_at,
             'issue_id' => $run->issue_id ?? DB::table('newsletter_issues')->where('run_id', $run->id)->value('id'), 'issue_title' => $run->issue_title ?? null];
     }

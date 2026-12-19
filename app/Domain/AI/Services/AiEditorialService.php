@@ -157,7 +157,7 @@ final class AiEditorialService
 
     public function createTrendDraft(array $sourceIds, string $slot, ?string $brief = null, ?\DateTimeInterface $publication = null, ?array $researchSettings = null, bool $manualRetry = false, ?array $manualSettings = null): array
     {
-        if (! config('pm-ai.editorial_enabled')) {
+        if (! config('insights.enabled') || ! config('pm-ai.editorial_enabled')) {
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
         $sources = DB::table('trend_sources')->whereIn('id', $sourceIds)
@@ -299,6 +299,7 @@ final class AiEditorialService
         $this->access->authorize($actor, 'ai.manage_editorial');
         DB::transaction(function () use ($actor, $id, $reason, $allowPrivateTestReview, $trendPublication, $releaseImmediately): void {
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->exists()) {
+                if (! config('insights.enabled')) throw new AiFailure('FEATURE_DISABLED', 503);
                 DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
             }
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {
@@ -356,6 +357,7 @@ final class AiEditorialService
 
     public function publishAutomaticTrend(User $actor, int $id): ?int
     {
+        if (! config('insights.enabled')) return null;
         $this->access->authorize($actor, 'ai.manage_editorial');
         return DB::transaction(function () use ($actor, $id): ?int {
             $settingsRow = DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
@@ -393,6 +395,7 @@ final class AiEditorialService
         $this->access->authorize($actor, 'ai.manage_editorial');
         return DB::transaction(function () use ($actor, $id, $reason, $releaseTrendNow): int {
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'trend_draft')->exists()) {
+                if (! config('insights.enabled')) throw new AiFailure('FEATURE_DISABLED', 503);
                 DB::table('career_trend_settings')->where('id', 1)->lockForUpdate()->first();
             }
             if (DB::table('ai_editorial_drafts')->where('id', $id)->where('feature', 'scenario_generate')->exists()) {

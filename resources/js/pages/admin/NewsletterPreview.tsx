@@ -48,8 +48,8 @@ export default function NewsletterPreview({
                     label="Preview mode"
                     value={view}
                     options={[
-                        ['feed', 'Insights Feed'],
-                        ['detail', 'Article Detail View'],
+                        ['feed', 'Newsroom feed'],
+                        ['detail', 'Article detail view'],
                     ]}
                     onChange={(next) => show(issue?.id, next)}
                 />

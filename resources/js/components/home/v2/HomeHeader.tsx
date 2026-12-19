@@ -147,7 +147,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false }: { events
                         { href: '/daily-challenge', label: 'Daily Challenge' },
                         { href: '/events', label: 'Community events' },
                     ]}/>
-                    {available('/insights') && <Link href={applicationUrl("/insights")} onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/insights')}>Insights</Link>}
+                    {available('/newsroom') && <Link href={applicationUrl("/newsroom")} onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/newsroom')}>Newsroom</Link>}
                     {eventsVisible && available('/events') && <Link href={applicationUrl("/events")} onClick={closeOnVisit} aria-current={navigationCurrent(pathname, '/events')}>Events</Link>}
                     {!auth?.user?.is_admin && <Link href={applicationUrl("/login")} className="pm-v2-mobile-login" onClick={closeOnVisit}>Log in</Link>}
                 </nav>

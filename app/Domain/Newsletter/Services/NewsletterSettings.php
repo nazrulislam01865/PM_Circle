@@ -23,6 +23,9 @@ final class NewsletterSettings
     /** always: every article carries a table and a chart or diagram; when_data: only when the brief supports one. */
     public const VISUALS = ['always', 'when_data', 'off'];
 
+    /** Most entries each toggle list can hold. Matches LIST_LIMIT in controls.tsx. */
+    public const LIST_LIMIT = 100;
+
     public static function defaults(): array
     {
         $list = static fn (array $items): array => array_map(static fn ($name, $active) => ['name' => $name, 'active' => $active], array_keys($items), $items);
@@ -41,13 +44,15 @@ final class NewsletterSettings
             'tags' => true, 'references' => true, 'visuals' => 'always',
             'hero' => true, 'hero_style' => 'monochrome', 'cover_fallback' => true,
             'max_retries' => 2, 'monthly_cap' => 15,
+            // Set by the final Save in Backend Setup; only decides whether its steps are ticked.
+            'setup_complete' => false,
         ];
     }
 
     public static function rules(): array
     {
-        $names = static fn (string $key, int $max): array => [
-            $key => ['required', 'array', 'min:1', 'max:'.$max],
+        $names = static fn (string $key): array => [
+            $key => ['present', 'array', 'max:'.self::LIST_LIMIT],
             $key.'.*' => ['array:name,active'],
             $key.'.*.name' => ['required', 'string', 'max:60', 'distinct:ignore_case'],
             $key.'.*.active' => ['required', 'boolean'],
@@ -61,7 +66,7 @@ final class NewsletterSettings
             'times' => ['required', 'array', 'min:1', 'max:6'], 'times.*' => ['date_format:H:i', 'distinct'],
             'timezone' => ['required', 'timezone:all'],
             'max_posts_per_day' => ['required', 'integer', 'between:1,6'], 'share_memory' => ['required', 'boolean'],
-            ...$names('topics', 20), ...$names('audiences', 12), ...$names('regions', 12), ...$names('exclusions', 20),
+            ...$names('topics'), ...$names('audiences'), ...$names('regions'), ...$names('exclusions'),
             'rotation' => ['required', 'boolean'], 'freshness_hours' => ['required', 'integer', Rule::in(self::FRESHNESS)],
             'domain_cap' => ['required', 'integer', 'between:1,5'],
             'cooldown_days' => ['required', 'integer', 'between:7,60'], 'similarity' => ['required', 'integer', 'between:60,90'],
@@ -72,6 +77,7 @@ final class NewsletterSettings
             'tags' => ['required', 'boolean'], 'references' => ['required', 'boolean'], 'visuals' => ['required', Rule::in(self::VISUALS)],
             'hero' => ['required', 'boolean'], 'hero_style' => ['required', Rule::in(self::HERO_STYLES)], 'cover_fallback' => ['required', 'boolean'],
             'max_retries' => ['required', 'integer', 'between:0,3'], 'monthly_cap' => ['required', 'numeric', 'between:1,500'],
+            'setup_complete' => ['required', 'boolean'],
         ];
     }
 

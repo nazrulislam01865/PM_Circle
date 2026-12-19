@@ -12,9 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-final class InsightInteractionController extends Controller
+class InsightInteractionController extends Controller
 {
-    private function article(string $slug, ?string $setting = null): object
+    /** Table prefix of the article store; the Newsroom subclass uses its own tables. */
+    protected const STORE = 'trend';
+
+    protected function article(string $slug, ?string $setting = null): object
     {
         if ($setting) abort_unless(PublicPageContent::load('trends')['detail'][$setting],403);
         $row = TrendReports::published()->where('slug',$slug)->first(['id']);
@@ -27,17 +30,17 @@ final class InsightInteractionController extends Controller
         $article = $this->article($slug);
         $key = ['article_id'=>$article->id,'user_id'=>$request->user()->id];
         $type = $request->isMethod('DELETE') ? null : $request->validate(['type'=>['required',Rule::in(ReactionIconCatalog::activeTypes())]])['type'];
-        if ($type === null) DB::table('trend_reactions')->where($key)->delete();
-        else DB::table('trend_reactions')->upsert([$key+['type'=>$type,'created_at'=>now(),'updated_at'=>now()]],['article_id','user_id'],['type','updated_at']);
-        return response()->json(['reaction'=>$type,'count'=>DB::table('trend_reactions')->where('article_id',$article->id)->count()]);
+        if ($type === null) DB::table(static::STORE.'_reactions')->where($key)->delete();
+        else DB::table(static::STORE.'_reactions')->upsert([$key+['type'=>$type,'created_at'=>now(),'updated_at'=>now()]],['article_id','user_id'],['type','updated_at']);
+        return response()->json(['reaction'=>$type,'count'=>DB::table(static::STORE.'_reactions')->where('article_id',$article->id)->count()]);
     }
 
     public function bookmark(Request $request, string $slug)
     {
         $article = $this->article($slug,'saveEnabled');
         $key = ['article_id'=>$article->id,'user_id'=>$request->user()->id];
-        if ($request->isMethod('DELETE')) DB::table('trend_bookmarks')->where($key)->delete();
-        else DB::table('trend_bookmarks')->insertOrIgnore($key+['created_at'=>now(),'updated_at'=>now()]);
+        if ($request->isMethod('DELETE')) DB::table(static::STORE.'_bookmarks')->where($key)->delete();
+        else DB::table(static::STORE.'_bookmarks')->insertOrIgnore($key+['created_at'=>now(),'updated_at'=>now()]);
         return response()->json(['saved'=>!$request->isMethod('DELETE')]);
     }
 
@@ -45,7 +48,7 @@ final class InsightInteractionController extends Controller
     {
         $article = $this->article($slug,'commentsEnabled');
         $data = $request->validate(['page'=>['nullable','integer','min:1','max:10000']]);
-        return response()->json(InsightEngagement::comments($article->id,$request->user()?->id,$data['page']??1));
+        return response()->json(InsightEngagement::comments($article->id,$request->user()?->id,$data['page']??1, store: static::STORE));
     }
 
     public function comment(Request $request, string $slug)
@@ -55,33 +58,33 @@ final class InsightInteractionController extends Controller
         $parent = $data['parent_id']??null;
         abort_if(trim($data['body'])==='',422);
         DB::transaction(function () use ($article,$request,$data,$parent): void {
-            if ($parent !== null) abort_unless(DB::table('trend_comments')->where('article_id',$article->id)->where('id',$parent)->whereNull('parent_id')->whereNull('hidden_at')->lockForUpdate()->first(['id']),404);
+            if ($parent !== null) abort_unless(DB::table(static::STORE.'_comments')->where('article_id',$article->id)->where('id',$parent)->whereNull('parent_id')->whereNull('hidden_at')->lockForUpdate()->first(['id']),404);
             $replyAuthor = null;
             if ($parent !== null && ! empty($data['mentions'])) {
-                $replyAuthor = DB::table('trend_comments')->where('article_id', $article->id)->where('id', $data['reply_to_id'] ?? $parent)->where(fn ($q) => $q->where('id', $parent)->orWhere('parent_id', $parent))->whereNull('hidden_at')->value('user_id');
+                $replyAuthor = DB::table(static::STORE.'_comments')->where('article_id', $article->id)->where('id', $data['reply_to_id'] ?? $parent)->where(fn ($q) => $q->where('id', $parent)->orWhere('parent_id', $parent))->whereNull('hidden_at')->value('user_id');
             }
             $mentions = CommentMentions::resolve($request->user(), trim($data['body']), $data['mentions'] ?? [], $replyAuthor === null ? null : (int) $replyAuthor);
-            DB::table('trend_comments')->insertOrIgnore(['article_id'=>$article->id,'user_id'=>$request->user()->id,'parent_id'=>$parent,'body'=>trim($data['body']),'mentions'=>$mentions ? json_encode($mentions, JSON_THROW_ON_ERROR) : null,'request_key'=>$data['request_key'],'created_at'=>now(),'updated_at'=>now()]);
+            DB::table(static::STORE.'_comments')->insertOrIgnore(['article_id'=>$article->id,'user_id'=>$request->user()->id,'parent_id'=>$parent,'body'=>trim($data['body']),'mentions'=>$mentions ? json_encode($mentions, JSON_THROW_ON_ERROR) : null,'request_key'=>$data['request_key'],'created_at'=>now(),'updated_at'=>now()]);
         });
-        return response()->json(InsightEngagement::comments($article->id, $request->user()->id, rootId: $parent === null ? null : (int) $parent));
+        return response()->json(InsightEngagement::comments($article->id, $request->user()->id, rootId: $parent === null ? null : (int) $parent, store: static::STORE));
     }
 
     public function commentAction(Request $request, string $slug, int $comment, string $action)
     {
         $article = $this->article($slug,'commentsEnabled');
-        $row = DB::table('trend_comments')->where('article_id',$article->id)->where('id',$comment)->whereNull('hidden_at')->first();
+        $row = DB::table(static::STORE.'_comments')->where('article_id',$article->id)->where('id',$comment)->whereNull('hidden_at')->first();
         abort_unless($row,404);
         $key = ['comment_id'=>$comment,'user_id'=>$request->user()->id];
         if ($action === 'report') {
             abort_if($request->isMethod('DELETE') || $row->user_id == $request->user()->id,403);
             $reason = $request->validate(['reason'=>['required','string','max:500']])['reason'];
-            DB::table('trend_comment_reports')->insertOrIgnore($key+['reason'=>$reason,'created_at'=>now(),'updated_at'=>now()]);
+            DB::table(static::STORE.'_comment_reports')->insertOrIgnore($key+['reason'=>$reason,'created_at'=>now(),'updated_at'=>now()]);
             return response()->json(['reported'=>true]);
         }
         $type = $request->isMethod('DELETE') ? null : ($action === 'like' ? 'like' : $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes())]])['type']);
-        if ($type === null) DB::table('trend_comment_likes')->where($key)->delete();
-        else DB::table('trend_comment_likes')->upsert([$key + ['type' => $type]], ['comment_id', 'user_id'], ['type']);
-        return response()->json(['count'=>DB::table('trend_comment_likes')->where('comment_id',$comment)->count(), 'reaction'=>$type, 'liked'=>$type === 'like']);
+        if ($type === null) DB::table(static::STORE.'_comment_likes')->where($key)->delete();
+        else DB::table(static::STORE.'_comment_likes')->upsert([$key + ['type' => $type]], ['comment_id', 'user_id'], ['type']);
+        return response()->json(['count'=>DB::table(static::STORE.'_comment_likes')->where('comment_id',$comment)->count(), 'reaction'=>$type, 'liked'=>$type === 'like']);
     }
 
     public function subscription(Request $request)

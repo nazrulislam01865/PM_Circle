@@ -12,7 +12,7 @@ export function ReadinessCard({ readiness }: { readiness: Readiness }) {
             aria-label="Pipeline readiness"
         >
             <div className="nl-summary-title">
-                <h2>Pipeline Readiness</h2>
+                <h2>Pipeline readiness</h2>
                 <span
                     className={`nl-mono${readiness.ready ? '' : ' is-blocked'}`}
                 >

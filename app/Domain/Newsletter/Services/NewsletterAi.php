@@ -73,16 +73,16 @@ final class NewsletterAi
     public function call(string $code, array $context, ?int $run, bool $screen): array
     {
         $feature = $this->feature($code, $run !== null);
-        $provider = AiFeatureRouting::primaryProvider($code, $feature->model);
-        $slot = AiFeatureRouting::slot($code, $provider);
-        $price = AiFeatureRouting::price($feature->model) ?? throw new AiFailure('MODEL_PRICE_NOT_CONFIGURED', 503);
+        AiFeatureRouting::price($feature->model) ?? throw new AiFailure('MODEL_PRICE_NOT_CONFIGURED', 503);
         $prompt = DB::table('ai_prompt_versions')->where('feature_code', $code)->where('version', $feature->prompt_version)->whereNotNull('published_at')->first(['template', 'schema_version'])
             ?? throw new AiFailure('PROMPT_NOT_PUBLISHED', 503);
         $version = max(1, (int) $prompt->schema_version);
         $prompt = $prompt->template;
         $schema = $this->catalog->schema($code, $version);
         $characters = mb_strlen(json_encode($context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
-        if ($characters > $feature->max_input_chars) {
+        // The Backend Setup lists have their own limit, so long lists must not use up the room for sources. Their cost still counts below.
+        $lists = array_intersect_key($context, array_flip(['allowed_categories', 'excluded_subjects', 'audiences', 'regions']));
+        if ($characters - mb_strlen(json_encode($lists, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) > $feature->max_input_chars) {
             throw new AiFailure('MESSAGE_TOO_LONG', 422);
         }
         // Reserve the worst case, including the two safety calls around screened generation.
@@ -92,13 +92,14 @@ final class NewsletterAi
             $input = 2 * $input + 2 * $output + 1600;
             $output += 1024;
         }
-        $estimate = max(0.000001, ($input * (float) $price['input'] + $output * (float) $price['output']) / 1000000 * 1.2);
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
-        foreach ($this->routing->directCandidates($code, $slot) as $candidate) {
-            $request = $this->usage->begin($code, $feature->model, $price, $estimate, $candidate['account'], provider: $provider, subjectType: $run === null ? 'newsletter_test' : 'newsletter_run', subjectId: $run);
+        // A backup chosen in AI Management may use another provider and model, each with its own price.
+        foreach ($this->routing->directRoutes($code, $feature->model) as ['provider' => $provider, 'model' => $model, 'price' => $price, 'account' => $account]) {
+            $estimate = max(0.000001, ($input * (float) $price['input'] + $output * (float) $price['output']) / 1000000 * 1.2);
+            $request = $this->usage->begin($code, $model, $price, $estimate, $account, provider: $provider, subjectType: $run === null ? 'newsletter_test' : 'newsletter_run', subjectId: $run);
             try {
                 $response = AiHttp::forRequest($request, false, fn () => AiProviderRegistry::resolve($provider, app(AiProvider::class))
-                    ->generate($feature->model, $prompt, ['_ai_feature_code' => $code, ...$context], $schema, (int) $feature->max_output_tokens, $screen));
+                    ->generate($model, $prompt, ['_ai_feature_code' => $code, ...$context], $schema, (int) $feature->max_output_tokens, $screen));
                 try {
                     $result = $this->catalog->validate($code, $response['result'], null, $version, $schema);
                 } catch (AiFailure $invalid) {
@@ -118,7 +119,8 @@ final class NewsletterAi
                     throw $failure;
                 }
                 $this->usage->reject($request, $failure->safeCode);
-                if (! $failure->retrySafe) {
+                // A connection test must judge the primary connection, never pass because the backup answered.
+                if (! $failure->retrySafe || $run === null) {
                     throw $failure;
                 }
                 $last = $failure;

@@ -27,7 +27,8 @@ final class NewsletterEstimate
         $measured = true;
         foreach ([NewsletterAi::SCAN => ['scan', 'scan_tokens'], NewsletterAi::WRITE => ['write', 'write_tokens']] as $code => [$stage, $column]) {
             $feature = $planned[$stage]['feature'];
-            $used = $runs->where($column, '>', 0);
+            // A failed run stops part way, so only finished runs show what an article really takes.
+            $used = $runs->where('status', 'completed')->where($column, '>', 0);
             $real = $used->isEmpty() ? null : DB::table('ai_requests')->where('feature_code', $code)->where('subject_type', 'newsletter_run')->where('status', 'completed')
                 ->selectRaw('SUM(input_tokens) as input, SUM(output_tokens) as output')->first();
             $total = $real ? (float) $real->input + (float) $real->output : 0;
@@ -44,6 +45,9 @@ final class NewsletterEstimate
             'measured' => $measured,
             'imageCost' => (($average = DB::table('ai_requests')->where('subject_type', 'newsletter_image')->where('status', 'completed')->avg('cost_usd')) === null) ? null : (float) $average,
             'spent' => (float) (DB::table('ai_budget_usage')->where('scope', 'newsletter-month')->where('utc_day', now('UTC')->startOfMonth()->toDateString())->value('spent_usd') ?? 0),
+            'monthTokens' => (int) DB::table('ai_requests')->whereIn('subject_type', ['newsletter_run', 'newsletter_image', 'newsletter_test'])
+                ->where('created_at', '>=', now('UTC')->startOfMonth())->sum(DB::raw('COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)')),
+            'lastTokens' => ($last = $runs->where('status', 'completed')->firstWhere('write_tokens', '>', 0)) ? $last->scan_tokens + $last->write_tokens : null,
             // Manual drafting has no schedule, so its monthly volume is what people really started.
             'manualRuns' => DB::table('newsletter_runs')->where('kind', 'manual')->where('created_at', '>=', now()->subDays(30))->count(),
             'runs' => $runs->count(), 'failed' => $failed,

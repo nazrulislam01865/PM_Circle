@@ -27,6 +27,8 @@ final class AiFeatureCatalog
         'resume_rewrite' => ['family' => 'feature:resume', 'min_plan' => 'plus', 'chat' => false],
         'scenario_generate' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
         'trend_draft' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
+        'newsletter_scan' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
+        'newsletter_write' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
     ];
 
     /** Paid-member operations use the shared wallet, not additional feature caps. */
@@ -121,6 +123,14 @@ final class AiFeatureCatalog
                 ])], ...($version >= 3 ? ['template_issues' => $strings()] : [])]),
             'trend_draft' => $version >= 4 ? \App\Domain\Careers\Services\CareerTrendArticleTemplate::schema($version === 5) : $object(['title' => $str(), 'summary' => $str(),
                 'body_markdown' => $str(), 'source_urls' => $strings(), ...($version >= 3 ? ['quality' => $object(['accuracy'=>['type'=>'integer'], 'credibility'=>['type'=>'integer'], 'relevance'=>['type'=>'integer'], 'originality'=>['type'=>'integer'], 'usefulness'=>['type'=>'integer'], 'notes'=>$str()])] : [])]),
+            'newsletter_scan' => $object(['ranked' => ['type' => 'array', 'items' => $object(['index' => ['type' => 'integer'], 'category' => $str(), 'entity' => $str(),
+                'similarity' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'breaking' => ['type' => 'boolean'], 'safe' => ['type' => 'boolean'],
+                'relevance' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100]])]]),
+            'newsletter_write' => $object(['title' => $str(), 'entity' => $str(), 'summary' => $str(), 'takeaways' => $strings(), 'body_markdown' => $str(), 'seo_slug' => $str(),
+                'meta_description' => $str(), 'hero_alt' => $str(), 'confidence' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100],
+                ...($version >= 2 ? ['presentation' => \App\Domain\Newsletter\Services\NewsletterPresentation::schema()] : []),
+                ...($version >= 3 ? ['reference_keys' => \App\Domain\Newsletter\Services\NewsletterReferences::schema()] : []),
+                ...($version >= 4 ? ['tags' => \App\Domain\Newsletter\Services\NewsletterTags::schema()] : [])]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),
         };
     }

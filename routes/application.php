@@ -117,6 +117,31 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/trend-reports/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
         return redirect(\App\Support\ApplicationPath::url('/admin/insight-reports'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
     })->where('path','[a-zA-Z0-9./-]+')->name('trend-reports.legacy');
+    Route::prefix('newsletter')->name('newsletter.')->controller(\App\Http\Controllers\Admin\NewsletterController::class)->group(function (): void {
+        Route::get('/', 'setup')->name('setup');
+        Route::get('/ai-setup', 'aiSetup')->name('ai-setup');
+        Route::post('/ai/test', 'testAi')->middleware('throttle:5,1,newsletter-ai-test')->name('ai.test');
+        Route::post('/ai/activate', 'activateAi')->middleware('throttle:10,1,newsletter-ai-activate')->name('ai.activate');
+        Route::put('/settings', 'update')->middleware('throttle:60,1,newsletter-settings-update')->name('settings.update');
+        Route::post('/automation', 'automate')->middleware('throttle:10,1,newsletter-automation')->name('automation');
+        Route::post('/simulate', 'simulate')->middleware('throttle:20,1,newsletter-simulate')->name('simulate');
+        Route::post('/drafts', 'draft')->middleware('throttle:6,1,newsletter-drafts-store')->name('drafts.store');
+        Route::get('/runs/{run}', 'run')->whereNumber('run')->middleware('throttle:60,1,newsletter-runs-show')->name('runs.show');
+        Route::get('/review', 'review')->name('review');
+        Route::put('/issues/{issue}', 'edit')->whereNumber('issue')->middleware('throttle:30,1,newsletter-issues-update')->name('issues.update');
+        Route::get('/issues/{issue}', 'show')->whereNumber('issue')->middleware('throttle:60,1,newsletter-issues-show')->name('issues.show');
+        Route::post('/render', 'render')->middleware('throttle:30,1,newsletter-render')->name('render');
+        Route::post('/issues/{issue}/check', 'check')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-check')->name('issues.check');
+        Route::post('/issues/{issue}/approve', 'approve')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-approve')->name('issues.approve');
+        Route::post('/issues/{issue}/reject', 'reject')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-reject')->name('issues.reject');
+        Route::post('/issues/{issue}/hold', 'hold')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-hold')->name('issues.hold');
+        Route::post('/issues/{issue}/cover', 'cover')->whereNumber('issue')->middleware('throttle:6,1,newsletter-issues-cover-update')->name('issues.cover.update');
+        Route::get('/issues/{issue}/cover', 'coverImage')->whereNumber('issue')->name('issues.cover');
+        Route::get('/preview/{issue?}', 'preview')->whereNumber('issue')->name('preview');
+        Route::get('/logs', 'logs')->name('logs');
+        Route::post('/feeds', 'storeFeed')->middleware('throttle:10,1,newsletter-feeds-store')->name('feeds.store');
+        Route::delete('/feeds/{feed}', 'destroyFeed')->whereNumber('feed')->middleware('throttle:20,1,newsletter-feeds-destroy')->name('feeds.destroy');
+    });
     Route::get('/insight-reports', [\App\Http\Controllers\Admin\TrendReportController::class, 'index'])->name('trend-reports.index');
     Route::delete('/insight-reports/{report}', [\App\Http\Controllers\Admin\TrendReportController::class, 'destroy'])->whereNumber('report')->middleware('throttle:20,1')->name('trend-reports.destroy');
     Route::get('/insight-reports/subscribers', [\App\Http\Controllers\Admin\TrendReportController::class, 'subscribers'])->name('trend-reports.subscribers');
@@ -219,6 +244,12 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
 Route::get('/', [HomeController::class, 'index'])->name('home');
 // Public, browser-only career exploration; requires no account, API or database records.
 Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
+// Published newsletter issues. Independent of the Insights article store.
+Route::get('/newsroom', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'index'])->name('newsroom.index');
+Route::get('/newsroom/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('newsroom.show');
+Route::get('/newsroom/{slug}/cover', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'cover'])->where('slug', '[a-z0-9-]+')->name('newsroom.cover');
+Route::get('/newsletter/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('newsletter.show');
+Route::get('/newsletter/{slug}/cover', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'cover'])->where('slug', '[a-z0-9-]+')->name('newsletter.cover');
 // Public Trends listing and report details use the existing editorial article store.
 Route::get('/insights', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trends'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('pm-trends.index');
 Route::get('/insights/{slug}/cover/{filename}', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'trendCover'])

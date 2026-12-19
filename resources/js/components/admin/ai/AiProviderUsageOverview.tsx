@@ -17,6 +17,7 @@ const featureNames: Record<string, string> = {
     interview_answer_review: 'Interview review', scenario_generate: 'Daily Challenge',
     daily_challenge_review: 'Challenge assessment', scenario_review: 'Scenario review',
     scenario_comment_review: 'Scenario comment review', trend_draft: 'Career Trends',
+    newsletter_scan: 'Newsletter scan', newsletter_write: 'Newsletter writing',
 };
 const operationNames: Record<string, string> = { generation: 'Generation', safety: 'Safety screening', research: 'Research', image: 'Image', diagnostic: 'Connection test', other: 'Other' };
 const number = (value: number | null) => value === null ? 'Not reported' : value.toLocaleString();

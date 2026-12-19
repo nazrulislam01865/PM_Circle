@@ -4,7 +4,7 @@ const roots = new Set([
     'community', 'contact', 'daily-challenge', 'dashboard', 'discover-pm', 'email',
     'events', 'exam-simulator', 'exams', 'explore-ai', 'forgot-password', 'help-center',
     'how-to-purchase', 'interview-preparation', 'join', 'learning', 'login', 'logout',
-    'members', 'membership', 'notifications', 'passkeys', 'pm-trends', 'insights', 'post-media',
+    'members', 'membership', 'newsletter', 'newsroom', 'notifications', 'passkeys', 'pm-trends', 'insights', 'post-media',
     'posts', 'pricing', 'privacy', 'profile-media', 'refund-policy', 'register',
     'reset-password', 'saved-courses', 'saved-posts', 'scenarios', 'settings', 'simulators',
     'terms', 'two-factor-challenge', 'user',

@@ -249,6 +249,11 @@ if (config('pm-ai.enabled') && config('pm-ai.editorial_enabled')) {
     })->withoutOverlapping();
 }
 
+// Publishes to the on-site newsletter page only; it never sends email.
+if (config('newsletter.enabled')) {
+    Schedule::command('newsletter:prepare')->everyMinute()->withoutOverlapping(10);
+}
+
 // One indexed scan; transport work stays on the existing default queue.
 Schedule::call(function (): void {
     $batches = \Illuminate\Support\Facades\DB::table('notifications')

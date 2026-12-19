@@ -4,9 +4,13 @@ namespace App\Providers;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -36,6 +40,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        if ($this->app->runningInConsole()) {
+            // Let admin pages tell whether the AI queues are being processed, by "queue:work" or "queue:listen".
+            Event::listen(function (Looping $event): void {
+                \App\Support\WorkerHeartbeat::beat($event->queue);
+            });
+            Event::listen(function (CommandStarting $event): void {
+                if ($event->command === 'queue:work') \App\Support\WorkerHeartbeat::beat((string) ($event->input->getParameterOption('--queue', null) ?: 'default'));
+            });
+            // "composer dev" otherwise listens to the default queue only, so AI drafts would wait forever.
+            if (class_exists(DevCommands::class)) {
+                DevCommands::artisan('queue:listen --queue='.config('pm-ai.queue').','.config('pm-ai.editorial_queue').' --tries=1 --timeout=175', 'ai-queue');
+            }
+        }
 
         if (config('community.feed_performance_timing')) {
             DB::listen(static function (\Illuminate\Database\Events\QueryExecuted $query): void {

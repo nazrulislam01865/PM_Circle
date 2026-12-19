@@ -129,6 +129,7 @@ final class OpenAiResponsesProvider implements AiProvider
         $callTimeout = $feature === 'daily_challenge_review'
             ? ($safetyCall ? 15 : 35)
             : ($safetyCall ? ($feature === 'trend_draft' && ! $diagnostic ? 15 : 10) : (in_array($feature, ['scenario_generate','trend_draft'], true) ? $timeout : min(35, $timeout)));
+        if ($feature === 'newsletter_write' && ! $safetyCall) $callTimeout = (int) config('pm-ai.newsletter_write_timeout_seconds', 50);
         $client->withoutRedirecting()->connectTimeout(4)->timeout($callTimeout);
         $workspaceGeneration = $feature === 'scenario_generate' && ! $safetyCall
             && isset($schema['properties']['template_issues']);
@@ -155,6 +156,9 @@ final class OpenAiResponsesProvider implements AiProvider
         } elseif (str_starts_with($model, 'gpt-6-luna') && ($safetyCall || $isPmp || $careerReview || $lessonAssistant)) {
             $body['reasoning'] = ['effort' => 'low'];
         } elseif ($feature === 'trend_draft' && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
+            $body['reasoning'] = ['effort' => 'low'];
+        } elseif (in_array($feature, ['newsletter_scan', 'newsletter_write'], true) && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
+            // Default reasoning would use up the article's output limit and time.
             $body['reasoning'] = ['effort' => 'low'];
         } elseif ($daily && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
             // Low reasoning is shared by the supported GPT-5 and GPT-6 text families;

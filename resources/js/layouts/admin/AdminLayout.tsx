@@ -4,7 +4,7 @@ import { NotificationCenterProvider } from '@/components/notifications/Notificat
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Award, History } from 'lucide-react';
+import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Award, History, Newspaper } from 'lucide-react';
 import { aiManagementGroupFor, aiManagementGroups, aiSettingsLinks, aiWorkspaceLinks } from '@/components/admin/ai/workspace-navigation';
 import { Brand } from '@/components/pm/Brand';
 import { CompactWorkspaceHeader } from '@/components/pm/CompactWorkspaceHeader';
@@ -87,6 +87,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Insights generation runs', href: '/admin/ai/insights?section=operations&view=runs' },
         { title: 'Published & saved reports', href: '/admin/insight-reports' },
         { title: 'Insights setup', href: '/admin/ai/insights?section=setup' },
+        { title: 'Newsletter', href: '/admin/newsletter' },
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
         { title: 'Privacy Policy', href: '/admin/legal/privacy' },
         { title: 'Membership overview', href: '/admin/membership-overview' },
@@ -350,6 +351,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                 </div>}
                 <button type="button" className={`pm-admin-nav-link pm-admin-nav-group-button ${isTrend ? 'is-active' : ''}`} aria-expanded={trendOpen} aria-controls="pm-admin-trend-submenu" onClick={() => setTrendOpen(open => !open)}><PanelTop size={18} aria-hidden="true"/><span>Insights</span>{trendOpen ? <ChevronDown size={17}/> : <ChevronRight size={17}/>}</button>
                 {trendOpen && <div id="pm-admin-trend-submenu" className="pm-admin-submenu" aria-label="Insights sections">{primaryTabs.map(({ key, label, href }) => {const selected = isTrend && (selectedTrendSection ?? (active.startsWith('/admin/insight-reports') ? 'articles' : active.endsWith('/dashboard') ? 'dashboard' : 'setup')) === key; return <Link key={key} href={applicationUrl(href)} aria-current={selected ? 'page' : undefined} className={`pm-admin-submenu-link ${selected ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{label}</span></Link>;})}</div>}
+                <Link href={applicationUrl("/admin/newsletter")} aria-current={active === '/admin/newsletter' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/newsletter' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><Newspaper size={18} aria-hidden="true"/><span>Newsletter</span></Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Website &amp; navigation</h2>
                 <Link href={applicationUrl("/admin/branding")} aria-current={isBranding ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isBranding ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>

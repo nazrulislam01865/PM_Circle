@@ -53,7 +53,7 @@ final class AiBudgetService
             ['global', $day, $runtime->budget('global_daily_budget_usd')],
             ['feature:'.$feature, $day, $featureLimit === null ? null : (float) $featureLimit],
         ];
-        if (in_array($feature, ['scenario_generate', 'trend_draft'], true)) {
+        if (in_array($feature, ['scenario_generate', 'trend_draft', 'newsletter_scan', 'newsletter_write'], true)) {
             $limits[] = ['editorial', $day, $runtime->budget('editorial_budget_usd')];
         }
         if ($feature === 'trend_draft') {
@@ -64,6 +64,9 @@ final class AiBudgetService
             if (! empty($insightsSettings['budget_per_month']) && is_numeric($insightsSettings['budget_per_month']) && (float) $insightsSettings['budget_per_month'] > 0) {
                 $limits[] = ['insights-month', $month, (float) $insightsSettings['budget_per_month']];
             }
+        }
+        if (in_array($feature, ['newsletter_scan', 'newsletter_write'], true)) {
+            $limits[] = ['newsletter-month', $month, (float) app(\App\Domain\Newsletter\Services\NewsletterSettings::class)->get()['monthly_cap']];
         }
         foreach ($limits as [$scope, $date, $limit]) {
             if ($limit !== null && $limit <= 0 && $usd > 0) {
@@ -77,6 +80,7 @@ final class AiBudgetService
                     $scope === 'feature:'.$feature => 'FEATURE_AI_BUDGET_REACHED',
                     $scope === 'insights-month' => 'INSIGHTS_MONTHLY_BUDGET_REACHED',
                     $scope === 'insights-day' => 'INSIGHTS_DAILY_BUDGET_REACHED',
+                    $scope === 'newsletter-month' => 'NEWSLETTER_MONTHLY_BUDGET_REACHED',
                     $scope === 'editorial' => 'EDITORIAL_DAILY_BUDGET_REACHED',
                     default => 'DAILY_AI_BUDGET_REACHED',
                 };

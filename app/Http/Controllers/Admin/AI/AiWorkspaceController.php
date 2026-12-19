@@ -170,7 +170,7 @@ final class AiWorkspaceController extends Controller
             $daily = in_array($code, ['scenario_generate', 'daily_challenge_review'], true);
             $provider = $code === 'trend_draft' ? ($trends ?? AiFeatureRouting::primaryProvider($code, $row?->model)) : AiFeatureRouting::primaryProvider($code, $row?->model);
             $slot = AiFeatureRouting::slot($code, $provider);
-            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/insights' : '/admin/ai/usage-management'));
+            $href = $daily ? '/admin/ai/daily-challenge/workspace?section=setup&tab=ai' : (str_starts_with($code, 'pmp_') ? '/admin/ai/pmp-settings' : ($code === 'trend_draft' ? '/admin/ai/insights' : (str_starts_with($code, 'newsletter_') ? '/admin/newsletter' : '/admin/ai/usage-management')));
             if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
             if (in_array($code, self::FEATURE_SETTINGS['resume-assistant'], true)) $href = '/admin/ai/workspace/resume-assistant';
             if ($code === 'interview_answer_review') $href = '/admin/ai/workspace/interview-assistant';
@@ -385,9 +385,9 @@ final class AiWorkspaceController extends Controller
             'unpriced_models' => $modelOptions['unpriced'],
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
-            'connection' => $feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
+            'connection' => in_array($feature, ['newsletter_scan', 'newsletter_write'], true) ? ['model' => $operation['model'], 'provider' => AiRuntimeSettings::slots()[$slot]['provider'], 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model']), 'connected' => false, 'checked_at' => null, 'message' => 'Test the selected credential in AI Workspace. Production readiness also checks the feature, price and budget.'] : ($feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
                 'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', AiFeatureCatalog::LESSON_ASSISTANT => AiFeatureCatalog::LESSON_ASSISTANT,
-            }, $operation['model'], $operation['enabled']),
+            }, $operation['model'], $operation['enabled'])),
             'credentials' => $options,
             'providers' => array_values($providers), 'current_adapter' => AiRuntimeSettings::slots()[$slot]['provider'],
         ])->header('Cache-Control', 'no-store');
@@ -417,6 +417,14 @@ final class AiWorkspaceController extends Controller
                 'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
                 'strategy' => $route?->strategy ?? 'primary_only',
             ], $request->user()->id, $access);
+            if ($feature === 'newsletter_write') {
+                // Newsletter scan and write share the one connection selected in AI Setup.
+                $routing->save('newsletter_scan', [
+                    'primary_model' => $data['primary_model'], 'primary_credential_id' => $id,
+                    'backup_credential_id' => $route?->backup_credential_id, 'backup_model' => $route?->backup_model,
+                    'strategy' => $route?->strategy ?? 'primary_only',
+                ], $request->user()->id, $access);
+            }
         }, 3);
         return response()->json(['message' => 'Workspace connection saved. Test the saved feature connection.']);
     }
@@ -436,7 +444,7 @@ final class AiWorkspaceController extends Controller
 
     private function connectionOperation(string $feature): array
     {
-        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
+        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
         $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
         $provider = AiFeatureRouting::primaryProvider($feature, $catalog?->model);
         $model = match ($feature) {

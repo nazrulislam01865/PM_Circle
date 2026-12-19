@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (path) =>
+    readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const folder = 'resources/js/components/admin/newsletter/';
+const sources = readdirSync(new URL(`../../${folder}`, import.meta.url))
+    .map((file) => read(folder + file))
+    .join('\n');
+const pages = ['Setup', 'ReviewQueue', 'Preview', 'Logs']
+    .map((name) => read(`resources/js/pages/admin/Newsletter${name}.tsx`))
+    .join('\n');
+
+test('newsletter keeps every label from the twelve prototype screens', () => {
+    for (const label of [
+        'Backend Setup',
+        'Review Queue',
+        'Live Preview',
+        'Memory & Logs',
+        'Simulate Pipeline Run',
+        'Auto Mode (Scheduled)',
+        'Manual Mode (Research & Review)',
+        'Schedule Builder',
+        'Weekly Days',
+        'Specific Dates',
+        '+ Add Slot',
+        'Max Posts Per Day',
+        'Share Deduplication Memory',
+        'Topic / Headline Idea',
+        'Optional Focus Angle',
+        'Generate Draft to Review Queue',
+        'Similarity Filter',
+        'Breaking Update',
+        '+ Exclude',
+        'Auto-Publish Confidence Gate',
+        'Review & Publish Queue',
+        'Edit headlines, takeaways, prose, and SEO metadata inline before approving live.',
+        'Queued & Recent Articles',
+        'Save Draft',
+        'Approve & Publish',
+        '16:9 Editorial Hero Visual',
+        'Regenerate Editorial Visual',
+        'Test Fallback Cover',
+        'Topic Badge',
+        'Subheadline / Standfirst',
+        'Key Takeaways (3 Bullets)',
+        'Pipeline Readiness',
+        'Details Page Layout',
+        'AI-Arranged Details Page',
+        'Article Body (Separate Paragraphs With Blank Line)',
+        'SEO Slug',
+        'Meta Description',
+        'Verified Source Attribution (Live Grounded URLs)',
+        'Insights Feed',
+        'Article Detail View',
+        'Mobile (390px)',
+        'Published Insights & Intelligence',
+        'Read full story',
+        'Simulate Zero-Failure Pipeline Run',
+        'Normal Fresh News Run',
+        'Duplicate News Detected',
+        'No Fresh News Available',
+        'Image API Timeout',
+        'Live Tokens',
+        'Run Simulation',
+        'Generate Real Draft',
+    ]) {
+        assert.ok(
+            (sources + pages)
+                .replaceAll('&amp;', '&')
+                .replace(/\s+/g, ' ')
+                .includes(label),
+            `missing: ${label}`,
+        );
+    }
+});
+
+test('newsletter stays separate from insights', () => {
+    assert.doesNotMatch(
+        sources + pages,
+        /from ['"][^'"]*(newsroom|insights|trends)/i,
+    );
+    assert.match(
+        read('routes/application.php'),
+        /prefix\('newsletter'\)->name\('newsletter\.'\)/,
+    );
+});
+
+test('newsletter styles are scoped and use theme font sizes', () => {
+    const css = read('resources/css/pm-newsletter.css').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+    );
+    for (const [, selector] of css.matchAll(/([^{}]+)\{/g)) {
+        if (selector.trim().startsWith('@')) continue;
+        assert.match(
+            selector,
+            /\.(?:pm-newsletter-studio|nl-|is-)/,
+            `unscoped: ${selector.trim()}`,
+        );
+    }
+    assert.doesNotMatch(css, /font-size:(?!\s*(?:var\(|inherit))/);
+});
+
+test('every newsletter admin route has a permission and its own rate limit', () => {
+    const routes = read('routes/application.php');
+    const start = routes.indexOf("Route::prefix('newsletter')");
+    const group = routes.slice(start, routes.indexOf('\n    });', start));
+    const names = [...group.matchAll(/->name\('([\w.-]+)'\);/g)].map(
+        (match) => match[1],
+    );
+    const access = read('config/admin-access.php');
+    assert.equal(names.length, 23);
+    for (const name of names)
+        assert.ok(
+            access.includes(`'admin.newsletter.${name}'`),
+            `unmapped: ${name}`,
+        );
+    // Without a prefix Laravel shares one counter per person, so autosaves would use up smaller limits.
+    assert.doesNotMatch(group, /throttle:\d+,1'/);
+});

@@ -47,6 +47,8 @@ return [
     'pmp_external_moderation' => (bool) env('PM_AI_PMP_EXTERNAL_MODERATION', false),
     'endpoint' => 'https://api.openai.com/v1',
     'allowed_models' => array_values(array_filter(array_map('trim', explode(',', (string) env('PM_AI_ALLOWED_MODELS', 'gpt-4.1-mini,gpt-4.1,gpt-5-nano'))))),
+    // A full newsletter article in one structured call. The run's queue job allows for this plus both safety checks.
+    'newsletter_write_timeout_seconds' => min(50, max(20, (int) env('PM_AI_NEWSLETTER_WRITE_TIMEOUT_SECONDS', 50))),
     'timeout_seconds' => min(45, max(8, (int) env('PM_AI_TIMEOUT_SECONDS', 25))),
     'lease_seconds' => max(120, (int) env('PM_AI_LEASE_SECONDS', 300)),
     // Shared physical-call capacity per distinct provider credential; no per-page settings.

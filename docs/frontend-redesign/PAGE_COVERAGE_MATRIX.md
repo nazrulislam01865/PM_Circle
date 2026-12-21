@@ -117,4 +117,11 @@ All 34 core states above loaded in the final compiled app at both 390 and 520 pi
 
 ### Community dashboard post-card correction (2026-12-21)
 
+### Community card and offer-bar follow-up (2026-12-21)
+
+| Area | Current result |
+| --- | --- |
+| Public and member Community cards | Format chips (including Experience and Poll) removed from both feed cards; authored tags remain. Public body and title now align with author text, and public poll controls regain the shared button styling. Guest voting still uses the join flow. Rendered comparison pending. |
+| Offer bar | Offer background uses the existing primary theme token. Rendered comparison pending. |
+
 The signed-in Community-style dashboard feed card suppresses the generic Experience chip and aligns post text with the author name on desktop. Other format labels and tags remain. Mobile keeps full-width post text. Rendered guest/member comparison is pending.

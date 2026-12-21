@@ -9,7 +9,7 @@ import { PostContent } from '@/components/community/PostContent';
 import { usePostSecondaryActions } from '@/components/community/usePostSecondaryActions';
 import { PostActionMenu } from '@/components/community/PostActionMenu';
 import { PostPoll } from '@/components/community/PostPoll';
-import { communityPostByline, formatName } from './postAppearance';
+import { communityPostByline } from './postAppearance';
 import type { ReactionCounts } from '@/components/community/PostReactions';
 
 export type PostPreview = {
@@ -77,8 +77,6 @@ export function PostCard({
     const authorUnavailable = postAuthorUnavailable(post);
     const categoryLabel = post.topic === 'Ask the community' || post.topic === 'Questions'
         ? 'Question' : post.topic === 'Poll' ? 'Poll' : null;
-    const communityFormat = formatName(post.topic);
-    const showCommunityFormat = useCommunityAppearance && communityFormat !== 'Experience';
 
     return (
         <article className={`pm-discussion-card pm-unified-post-card${mode === 'detail' ? ' pm-post-detail-card' : ''}${useCommunityAppearance ? ' pm-community-feed-card pm-community-dashboard-card' : ''}`}>
@@ -94,8 +92,7 @@ export function PostCard({
                     onRemoved={onRemoved} onUpdated={onUpdated} onMuteChange={onMuteChange} onHiddenChange={onHiddenChange} />}
             </header>
 
-            {useCommunityAppearance && (showCommunityFormat || !!post.tags?.length) && <div className="pm-tag-pills-row pm-community-dashboard-tags">
-                {showCommunityFormat && <span className="pm-tag-pill pm-community-format">{communityFormat}</span>}
+            {useCommunityAppearance && !!post.tags?.length && <div className="pm-tag-pills-row pm-community-dashboard-tags">
                 {post.tags?.map(tag => <span key={tag} className="pm-tag-pill">{tag}</span>)}
             </div>}
 

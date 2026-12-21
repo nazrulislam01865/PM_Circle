@@ -161,7 +161,7 @@ html[data-pm-brand="growth"] .pmw-prototype .pmw-type-caption {font-size: var(--
     --accent: var(--pm-guide-pale);
     --accent-foreground: var(--pm-guide-ink);
     --pm-v2-navy: var(--pmw-ink);
-    --pm-v2-offer: var(--pmw-ink);
+    --pm-v2-offer: var(--pmw-primary);
     --pm-v2-tabs-bg: var(--pmw-ink);
     --pm-v2-panel: var(--pm-guide-soft);
     --pm-v2-tab-active: var(--pmw-primary);

@@ -22,6 +22,30 @@
 
 .growth-ui .gc-comment-actions{justify-content:flex-start;border:0;margin:0;padding:0}.growth-ui .gc-comments .comment .pm-thread-branch{margin:0}.growth-ui .gc-comments .author{gap:10px}
 
+/* Match the member Community card while retaining the public feed's guest actions. */
+.growth-ui .gc-community .post.pm-community-feed-card {
+    padding: var(--pmw-space-5);
+    border: var(--pmw-border-width) solid var(--pmw-border);
+    border-radius: var(--pmw-radius-card);
+}
+.growth-ui .gc-community .post.pm-community-feed-card :is(.gc-post-tags, h3, .gc-body) {
+    margin-inline-start: calc(42px + 10px);
+}
+.growth-ui .gc-community .post.pm-community-feed-card .pm-post-poll-options button {
+    background: var(--surface);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+}
+.growth-ui .gc-community .post.pm-community-feed-card .pm-post-poll-options button.is-selected {
+    border-color: var(--blue);
+    color: var(--blue);
+}
+@media (max-width: 520px) {
+    .growth-ui .gc-community .post.pm-community-feed-card { padding: calc(var(--pmw-space-4) + var(--pmw-border-width)); }
+    .growth-ui .gc-community .post.pm-community-feed-card :is(.gc-post-tags, h3, .gc-body) { margin-inline-start: 0; }
+}
+
 /* The public prototype's Community photograph, shown only in the guest feed. */
 .gc-community .gc-guest-editorial { margin: 3px 0 16px; min-width: 0; }
 .gc-community .gc-guest-editorial-media {

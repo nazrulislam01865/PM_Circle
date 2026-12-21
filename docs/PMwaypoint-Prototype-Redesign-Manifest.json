@@ -1,0 +1,581 @@
+{
+  "source_archive": "Archive(20261221-084837).zip",
+  "source_sha256": "0dc94a788c383364003f31c9eb5814f49565b0700a97cb26ddee9109115e7f4c",
+  "previous_review_sha256": "5fef9df023adc7ea418b970c15c08796fd5cc7592e6eed823a6e5ddd1b5cfa65",
+  "intent": "Staging design and QA; no deployment or legacy cleanup",
+  "scope": "Public and authenticated member pages; admin and standalone launch excluded",
+  "edits": [
+    {
+      "path": "app/Domain/Growth/GrowthWorkspace.php",
+      "change": "updated",
+      "baseline_sha256": "04b0a1fa7ae5b227da11eb8a1110be41c9a0f9d6aa198b6f653e66eee1a8aabc",
+      "review_sha256": "4d55d38e1c53483704aaa4e2bf8269bdd5f31d848aa42d43c88c1b405c3c7960"
+    },
+    {
+      "path": "app/Http/Controllers/Account/ResumeAssistantController.php",
+      "change": "updated",
+      "baseline_sha256": "42c10bd865c19eb306bdb5a83cac0537bf1b6f9dac379a5eb25ac40a7cb4353a",
+      "review_sha256": "ccaa74ca10ce2b7cd3c87df1bc57b3983982a61d8539a096c78eb1d21598dd2f"
+    },
+    {
+      "path": "app/Http/Controllers/Billing/TemporaryMembershipController.php",
+      "change": "updated",
+      "baseline_sha256": "9601b4ffa5a116275ea676e15227754cf0e1ef56eb392bcaa45715516860fb5e",
+      "review_sha256": "edf3a74a12a00652155f3888b5f245dfab9367245d5853e4950942ceb29e71e0"
+    },
+    {
+      "path": "app/Http/Controllers/Learning/CourseLearningController.php",
+      "change": "updated",
+      "baseline_sha256": "e511b81ac7dae9887f361c16653bb2da54349257e9203065dfa90bba8fd6f8e2",
+      "review_sha256": "efc8614a0907a7d26674862799d7c9d29ef76765eff0dbf81b73a5ce66ce7aa5"
+    },
+    {
+      "path": "app/Http/Controllers/Learning/DemoCourseController.php",
+      "change": "updated",
+      "baseline_sha256": "b0a20166f76735bd8098d67961f429ac7612d686a73640dfd9f1850566b54b76",
+      "review_sha256": "4056a8de4f90812d423889d20e85327e7b61d2b4d39b407910fecb6b178a75c6"
+    },
+    {
+      "path": "app/Http/Controllers/PublicSite/ContentPagesController.php",
+      "change": "updated",
+      "baseline_sha256": "ff488bd094612fb0b0c6ba5ff3617fda4edb7cfb431e784e1a9f46d8c3beca67",
+      "review_sha256": "43d7bb4ba19833e08e3c3c353560c18e0d07fee69e966bebbdb692f190aed713"
+    },
+    {
+      "path": "app/Http/Controllers/PublicSite/GrowthSearchController.php",
+      "change": "updated",
+      "baseline_sha256": "a8bb761f24a46d0742681f6a72018127f02c3f60a3575918fa3680c4ffce7e16",
+      "review_sha256": "e5469c1974c171d59e5ae9994073fe86b9b32358b1c07e67cd4f4ece6881c8e4"
+    },
+    {
+      "path": "app/Http/Controllers/Scenario/ScenarioController.php",
+      "change": "updated",
+      "baseline_sha256": "5b985491944a48e4d733feec50852905fd7564bc7f05df43da1a16ef256c35a1",
+      "review_sha256": "a0163beb75ff825ecb71249376a99785674324175165f17e616c20fedbd28f73"
+    },
+    {
+      "path": "app/Services/Learning/CatalogSettings.php",
+      "change": "updated",
+      "baseline_sha256": "bf3d91d8a2da5fe269f0390c99ac4645a7bedd19569a83c49f20a4769063888b",
+      "review_sha256": "04437fffcda5e6fe88d585820acb7b172a15243a54117c73c27296f536ada113"
+    },
+    {
+      "path": "app/Services/Learning/CourseLessonProgress.php",
+      "change": "updated",
+      "baseline_sha256": "7f96aa6c54cb42a29e5edc2d3a236639f31c2ae7c98e7fcd1d21619bea210c01",
+      "review_sha256": "8745667bdc4b3e1fed8efb04297f8beb471c9cc8e3693b6a6b09946e3faee369"
+    },
+    {
+      "path": "app/Services/Resume/ResumeTextExtractor.php",
+      "change": "updated",
+      "baseline_sha256": "80e1bf44e0060fb2536d621aff9d5a15f414a65b79be47ca9df622f9e16a1454",
+      "review_sha256": "f7d6387ca5103db7cf94f09301c12e8f696bfb60dc4fe812483d12aea5043db1"
+    },
+    {
+      "path": "resources/css/app.css",
+      "change": "updated",
+      "baseline_sha256": "02f9a5344ccbc97e4b159e9b034803e1037cd9a5c7d8d35ac4c0814b4e63f051",
+      "review_sha256": "cc29e6bbcc509b9aaa521399ff5ac0452c5507f2549dab1c9eec1c5396b4ad63"
+    },
+    {
+      "path": "resources/css/pm-growth-challenge.css",
+      "change": "updated",
+      "baseline_sha256": "4848e8cc8b8868417a1f26f96a0785d13cd714745298bd4a08cb35dc1413453f",
+      "review_sha256": "c7528d8c90ed21530bb8483bb0f339273b1d6c98811b1870a0bd1881ff475338"
+    },
+    {
+      "path": "resources/css/pm-growth-community.css",
+      "change": "updated",
+      "baseline_sha256": "eee1165801df0e0d34722f2b00eed9fc1aaa6e7cf50534a7549ab329458f3c0c",
+      "review_sha256": "729fb0080e1b3d8f8914d7204cbbe65862d33d9037a7486a604e084fee351b2e"
+    },
+    {
+      "path": "resources/css/pm-growth-news.css",
+      "change": "updated",
+      "baseline_sha256": "9eeebd0ae13715e3da685d450783e33b97a68a8421e23cdea9ef68ddf8662e29",
+      "review_sha256": "6d21884c7e54df3322d3861763793713163528bdb19e75faa45f0952fbe086c0"
+    },
+    {
+      "path": "resources/css/pm-growth-prototype.css",
+      "change": "updated",
+      "baseline_sha256": "a4b41c1860c1c09108c74c60986d2e7d935693f1916edd8e53a58b6edfd5481e",
+      "review_sha256": "ffe664ce550c1b3239944034257224bf549e9772a1675cd1ce71b96c2d9fe042"
+    },
+    {
+      "path": "resources/css/pm-insights-reader-v2.css",
+      "change": "updated",
+      "baseline_sha256": "094ac2e2de15278822e1dae61eeaca3141c16da7d112bc3d3f9b0d43c7a9c965",
+      "review_sha256": "9a1cebfbb887a8be16b01fad2f67f5f240446142857eee37746dc9e4bfa9c412"
+    },
+    {
+      "path": "resources/js/app.tsx",
+      "change": "updated",
+      "baseline_sha256": "b7c268034693c0304198440a2a10a695bd3102f830616c084852d01d63da3d39",
+      "review_sha256": "9dfdbe83e62b1e08eaa1a2bf697b4b050eed5764969ae25893829cf2b7e63e03"
+    },
+    {
+      "path": "resources/js/components/home/v2/HomeHeader.tsx",
+      "change": "updated",
+      "baseline_sha256": "1b93c1c3b8970cd50e3e5527d201c0c235d8afb2c27c6ac40681e45c4f381bb1",
+      "review_sha256": "80b04d87a93d3d29bcbff7d533bbd5a6c9eedef9469fd689158eef1dd18267b1"
+    },
+    {
+      "path": "resources/js/components/interview/InterviewFlow.tsx",
+      "change": "updated",
+      "baseline_sha256": "6c42c36dd85179807aadbd6db2585f080a756ce999f2bca12f61dcf40b26d1e8",
+      "review_sha256": "ea8fb24b969717e46f6edf27ed394d4d595c653d68b4d30e468b7ce95683b7aa"
+    },
+    {
+      "path": "resources/js/components/interview/types.ts",
+      "change": "updated",
+      "baseline_sha256": "ae8346c554d4b51fcd167534341d866a0e7e718ce8150cfb61fe0cf31e8bfa09",
+      "review_sha256": "bbdc231d365f94debc9521e1544ff28820b86e7f4485c96334a86363d6a70325"
+    },
+    {
+      "path": "resources/js/components/learning/LessonReading.tsx",
+      "change": "updated",
+      "baseline_sha256": "5db5d1d4c760aa0a43a8efa9473c9c46e428dff3b1e255eb2347a60538570502",
+      "review_sha256": "b26e71bce9cc2c3b8067416bd95a025a60a271f94af5168ed9e6ba840ccb2e23"
+    },
+    {
+      "path": "resources/js/components/pm/LegalPage.tsx",
+      "change": "updated",
+      "baseline_sha256": "be3de56a21d31941471bf1109b3e8a72ea9e56598f5696119fdea27dd8a79ec8",
+      "review_sha256": "f18a5cc4a6fd3d2f8e2eaa75b1dcf6609524ee433a8276a5f015a6f7c920b047"
+    },
+    {
+      "path": "resources/js/components/settings/PaymentHistory.tsx",
+      "change": "updated",
+      "baseline_sha256": "e41c3f11e827de3d1834fa28a436aeca4db76948b583ba7a5a8e9d3f00ae062b",
+      "review_sha256": "f512ab0500cc7e89f4af63ba570f0ba29e86bb68c4470804175b656eacae9d5c"
+    },
+    {
+      "path": "resources/js/layouts/pm/GrowthLayout.tsx",
+      "change": "updated",
+      "baseline_sha256": "c2117e7282d1a1908c0669a47cb512118fc7673b4ee63013bcefcb66facc8668",
+      "review_sha256": "804102bd1e278496781495dfde91f417bc809789a7f1e5bf6f3e227379196a20"
+    },
+    {
+      "path": "resources/js/pages/account/Growth.tsx",
+      "change": "updated",
+      "baseline_sha256": "09f62d32eca13dcb20f2e542bb2fee76fe1fd5a0a32cd0c7f8237803cfce669b",
+      "review_sha256": "b1290715a882ac6b2545673a12b09352914c5a934db12baddd7629ed9595afd8"
+    },
+    {
+      "path": "resources/js/pages/account/ResumeAssistant.tsx",
+      "change": "updated",
+      "baseline_sha256": "c0814ccc68012a270626b1f278f4abff9c916d08285fe2ca13a374e0c24c4f4e",
+      "review_sha256": "37e042308be564208b5c7e2ed4f55dd7dfe2cfe39f8ecc09612a17eb0849653e"
+    },
+    {
+      "path": "resources/js/pages/account/growth-workspace.css",
+      "change": "updated",
+      "baseline_sha256": "0e11cfa5582759bc3da6fa49ec89f3356bbc22481c771ff07e7c3be7e2452263",
+      "review_sha256": "e5580046a28e75cff87c509c6dd7b2fc52431a36e993ecadac6a0634e4ad011f"
+    },
+    {
+      "path": "resources/js/pages/billing/GrowthMembership.tsx",
+      "change": "updated",
+      "baseline_sha256": "6d79942480b785b2b2d9b65b2aa4c045d2c85d2b525ec76c23c3adeab23f4191",
+      "review_sha256": "28323466845b25b7d5595a523ec0d6dc1340f582f4575b8a5b1518ca4ac2ad83"
+    },
+    {
+      "path": "resources/js/pages/billing/Membership.tsx",
+      "change": "updated",
+      "baseline_sha256": "d810a4f7a96d845769dd638d9350291cf37f13ec01dd38715a4310afe7af7359",
+      "review_sha256": "eb2f9f1eb0879222ed42a9d8451baa1ef9c7bc9edc600aabc58f8516b7e711c4"
+    },
+    {
+      "path": "resources/js/pages/billing/PlanUsage.tsx",
+      "change": "updated",
+      "baseline_sha256": "e0ce295ea3137b315f625b961e9226a8555395f2cc2d148e7659f9b817476ee7",
+      "review_sha256": "c5d58e26e31b23b2b85d9f9ff42c8bfd8c14d9bae885ef1e285cc7b1b6ac2978"
+    },
+    {
+      "path": "resources/js/pages/community/Feed.tsx",
+      "change": "updated",
+      "baseline_sha256": "0497a59a20da2921ea3f94cbb3bad3ec0e48b1e2b0cbdcae4123180c7d11c48f",
+      "review_sha256": "64d41ca77e2c6a950ff442af5a74c16cd6ca28ae4a0eada1aea933de71a0e08a"
+    },
+    {
+      "path": "resources/js/pages/interview/Index.tsx",
+      "change": "updated",
+      "baseline_sha256": "ed2514334754b2ca6da5a6cfc4f3c1d3c4f71b02401dae83b9f4fcc33174e97e",
+      "review_sha256": "69b92a854ad809032f47451c5ffdc9d61a69caa2a3bc61312838b5c0c7c2c66a"
+    },
+    {
+      "path": "resources/js/pages/interview/Practice.tsx",
+      "change": "updated",
+      "baseline_sha256": "21c54b59708a58cf4294b6e1a2ead4dba35dd16d3c3069d2c64e2c881fc5796d",
+      "review_sha256": "65f8c93cbcfe956e3202479967f9c345f62121c2173fa3a7a5cbb76582ddda6c"
+    },
+    {
+      "path": "resources/js/pages/interview/Results.tsx",
+      "change": "updated",
+      "baseline_sha256": "0965d3ba7b0dd998355c1a5a259ab1f12aa63f13061fc1588062ee2338467bcd",
+      "review_sha256": "738f241ba0f3b75a790ec6e9953adbbc949f7c246588a961fe9f54ec7c5c8d4f"
+    },
+    {
+      "path": "resources/js/pages/learning/Catalog.tsx",
+      "change": "updated",
+      "baseline_sha256": "3ecac69556724e8ef9cc5e2c3bccf700a473da4f2ce781d430b5579f260bda2b",
+      "review_sha256": "20e2d7d0eae5a96bbbbf23fe3645ea93987d28becb4014d0369db9cb37401281"
+    },
+    {
+      "path": "resources/js/pages/learning/CertificateShow.tsx",
+      "change": "updated",
+      "baseline_sha256": "15a72776319ca18d08f6e3e6d3ab3a734e62c28e69c39e9a878043d030218d27",
+      "review_sha256": "d85b2942c03f9dfb483725d01d5464ec4b7b6ca4b56b72e839433517f4cafc57"
+    },
+    {
+      "path": "resources/js/pages/learning/CourseShow.tsx",
+      "change": "updated",
+      "baseline_sha256": "7f9125d7a03dbf157fcfaf524b8cd78ca790e1711f6f187f0ff07624a431b4ea",
+      "review_sha256": "096bf27e57191d5385e4e9c8c7b10637b482b67228d0db9a23b24b1bdade95e0"
+    },
+    {
+      "path": "resources/js/pages/learning/Lesson.tsx",
+      "change": "updated",
+      "baseline_sha256": "e842b84d089725a5943b3053e70afc77a38d0155d62bf68d380e1ea2abc033b6",
+      "review_sha256": "47d5591428d00c361895311860dd7ef8bded2d4452b0146b45e2fe4cea87d0ab"
+    },
+    {
+      "path": "resources/js/pages/learning/MyLearning.tsx",
+      "change": "updated",
+      "baseline_sha256": "e391154ad06e038ae189c80051e73fa0e8bcb73fb8ff5447e58ce17207571de4",
+      "review_sha256": "fcaad11849ebada51ad5986608c7ba645ac83ab63efc5d81d60cf01087a8b4fa"
+    },
+    {
+      "path": "resources/js/pages/learning/SavedCourses.tsx",
+      "change": "updated",
+      "baseline_sha256": "e464d1c60d066d1064236443b93060a2cd2a326ef27d06c8a846392b6776d94b",
+      "review_sha256": "d614012253f9afc13d218fdc95e5e09c32eda58e501da31bdc46597a2162b4c0"
+    },
+    {
+      "path": "resources/js/pages/members/Show.tsx",
+      "change": "updated",
+      "baseline_sha256": "a4730853f22932a573480ac103d6f8be0a70221c0f11b28a68a1ca6785f5da2a",
+      "review_sha256": "531d3b1f1c046538bc30ed83724a97268f185d46595ced59d578285be5f07b92"
+    },
+    {
+      "path": "resources/js/pages/public/AiResumeAssistant.tsx",
+      "change": "updated",
+      "baseline_sha256": "ff42aab1eddb6410f7d2b6a431ea352dd22d9590eeb9fa67e303d6fbeb26bccc",
+      "review_sha256": "dbf18b92bd49b93dfab63128f1fbf79e115c68c018e2c656df89d3979ac73016"
+    },
+    {
+      "path": "resources/js/pages/public/ExploreAi.tsx",
+      "change": "updated",
+      "baseline_sha256": "00fc07e3cf26ba9b4d79285c787d8c72754ae19e0eafaaaab0ef6af3a6b8f77d",
+      "review_sha256": "d247401fdaf5e2f25d00aa0932f4f7ac3c407f7eb9b277280737c848abb10a4c"
+    },
+    {
+      "path": "resources/js/pages/public/GrowthSearch.tsx",
+      "change": "updated",
+      "baseline_sha256": "42dc7642ef205a5cd54bd191fda608b965152a599c918ad6add9e91b82a740fe",
+      "review_sha256": "b6962b397c09c555d7a637e510be5d8fd97cafcc3ddf56b304378d18122de593"
+    },
+    {
+      "path": "resources/js/pages/public/PolicyNotice.tsx",
+      "change": "updated",
+      "baseline_sha256": "e666ea482392499acca7f88f7c9e1b9d03ba76d72d44c7cae4f33398261c3ac7",
+      "review_sha256": "8e20a2d2c14c9b0d7e36618599988365432b8f3c66ef1bfeed340ded243f8033"
+    },
+    {
+      "path": "resources/js/pages/public/Support.tsx",
+      "change": "updated",
+      "baseline_sha256": "89c676c5bb304b452e3e6edf70e4d4fc9ac32548e97fa536d44f65ba6ac55e63",
+      "review_sha256": "b7a00610747410b1700f801a8113d552a42873578816b729c5e56f51ab5d966a"
+    },
+    {
+      "path": "resources/js/pages/scenarios/Index.tsx",
+      "change": "updated",
+      "baseline_sha256": "721537b79335867eb24b33d2b733d7be7a647dfbcfcce6bc7e0dcc2e991293c9",
+      "review_sha256": "d393a9574f6ef07a00c6a46739f5bda001ee34e7fb909f773a84931a586224b3"
+    },
+    {
+      "path": "resources/js/pages/support/ContactSupport.tsx",
+      "change": "updated",
+      "baseline_sha256": "04efad6696d42b8b485762130da6340258b0167868605d8bf609a954a42e1707",
+      "review_sha256": "ebfe32ceef77ae78c291d0c7febf548a6994bff3e27a9c70df5c154304fc3ab6"
+    },
+    {
+      "path": "resources/js/pages/support/HelpCentre.tsx",
+      "change": "updated",
+      "baseline_sha256": "65428aa126f6bd086cb4ddf07df09e33382f7daf23cbedb7fa37cae7dad84425",
+      "review_sha256": "af727365816321b96ef06314d20cd59f3c38ae9c2cdc09da14b41558505cee3c"
+    },
+    {
+      "path": "resources/js/types/learning.ts",
+      "change": "updated",
+      "baseline_sha256": "55c1ac4cfc074f0413340f382278ef96d16f1b3b663e05d355012af6e0a7f061",
+      "review_sha256": "b2148308e1fa0a372760d5c71354f4b53a7913578707043024b759593d55f63e"
+    },
+    {
+      "path": "resources/views/app.blade.php",
+      "change": "updated",
+      "baseline_sha256": "791997cd8cb16bf8658cb4ac00fc2d2498240ff79537a74e0445d727b4de0495",
+      "review_sha256": "2d86811a4910d73ecaf7e6115ad7542f60ad8b0c5d3d51e5eb8b970b578ae5a4"
+    },
+    {
+      "path": "tests/Feature/Account/GrowthWorkspaceTest.php",
+      "change": "updated",
+      "baseline_sha256": "5ff5f71443aaba1178a57598bb6b1fda9409e244cc730ac94db545973c36e31a",
+      "review_sha256": "bc548e300de129d1b85f4f4f884ac78f1e4154047662bb6e6b2ecd44bf8c6c7e"
+    },
+    {
+      "path": "tests/Feature/Account/ResumeAssistantBuilderTest.php",
+      "change": "updated",
+      "baseline_sha256": "8fc4c7840cff0e7023a7ca663999d9e011bd7a9973dc41b6eeb9df98d406ee1f",
+      "review_sha256": "0c30a6805339ebd53ffb07855802f66cf02c8f86949f74e1ac3a4984b56594c8"
+    },
+    {
+      "path": "tests/Feature/Learning/LessonInteractionsTest.php",
+      "change": "updated",
+      "baseline_sha256": "c7f927d84d3115ad63ad29b939d8aa642d0fb899fb6e1e05210a549f2cace69b",
+      "review_sha256": "ae759e43683b556fc4f56adf1c8b2d723183589cff57578f4d9aad03a16ffb8b"
+    },
+    {
+      "path": "tests/Feature/Navigation/GrowthPublicFrontendTest.php",
+      "change": "updated",
+      "baseline_sha256": "3bea88cc1864f7b78e2ebf986d84d4d1da1e616c4b6050499759a2208f04e35a",
+      "review_sha256": "2f79f10b47a975c79ae5427fcf290b1b96f0fa6ad9f9136ff3f7b3d9d0df83be"
+    },
+    {
+      "path": "tests/Regression/centralAiUsageInlineResume.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "fec8fe2edf8b3bfdc8c15ea7506176cd4f6d084b4c6c6879333daa5f05b63667",
+      "review_sha256": "cdf77927abff4eef1ac4100b43af2c0a4a57f2e4570e7cb37b1619e6d087417e"
+    },
+    {
+      "path": "tests/Regression/courseLearnerReviews.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "34096e7f77da42caf4355ed51a9e54c08448fc4929f7c707c1fa5711a98ba2ea",
+      "review_sha256": "7300bc008876684a11abbdaf66770eb8d670eaf017eeccd2351b0e2fbfcefdbb"
+    },
+    {
+      "path": "tests/Regression/exploreAiPage.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "1dd6562044e681d9ce31d204d9a6cd30b6b216c03b89588748a2d84316a018f1",
+      "review_sha256": "d69b6e4ae7f106fef534b79c03c108e67148e1c5802c579572b86a200d8bce80"
+    },
+    {
+      "path": "tests/Regression/interviewMemberUX.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "144e09ee550c5176320ffcc4edeccd061d380d3a445001c714562ab904019c63",
+      "review_sha256": "8af1b84040f62704eafc0a6062a477df790c433f62d077e3ce9b23af6106c887"
+    },
+    {
+      "path": "tests/Regression/interviewPrototypeFlow.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "3adf7409582d956a4b2fd003b0fdea09d6c9fabbbcf76b42b42a3ce79f71e052",
+      "review_sha256": "e4e6cf576dbc5d6fd8ed47322ca24b648058f99a3e094cccaf205bf75729b58a"
+    },
+    {
+      "path": "tests/Regression/lessonReadingSelection.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "eab44a6392f26d663e60304abfd209c5dbe318b7aa705e183319810fc4408db9",
+      "review_sha256": "a08b5f947edf91107dfe25101453d5180dc66b36201e211308c4106a4b3ab804"
+    },
+    {
+      "path": "tests/Regression/publicHeaderStyleIsolation.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "85b47821f6649e7eaaa0dce14144aef4f4dd83010c3c77600680fafa3e7a096f",
+      "review_sha256": "327306b43984c80151f16864c4e59a6a501f9c19c757c208b15645f2879536c8"
+    },
+    {
+      "path": "tests/Regression/resumeCurrentExport.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "ecb62270d546a4c9cd875f5ad3199a507da29bd0add9e84dcb5db5c7362a72da",
+      "review_sha256": "5ffb1f1a7872bd145eb78ae6d33d34097a7f61c21e13fff0b9172d281524dc70"
+    },
+    {
+      "path": "tests/Regression/resumeQueuedImportReliability.test.mjs",
+      "change": "updated",
+      "baseline_sha256": "d2fe3d7adf6240d39b3f0dbdbcc1d08a6685f91397140ce2b3f6b5f16e4d50ae",
+      "review_sha256": "81a57fd88bad39234eb6a2cd772bb25fd0b6c33f7575ee74f547652538bf6abb"
+    },
+    {
+      "path": "app/Http/Controllers/Billing/MemberBillingViews.php",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "21e899a3b5ead751d35299570b943d3c1ed55ba4efc1791df87ffdbe8b5733b0"
+    },
+    {
+      "path": "app/Services/Learning/CourseReadingLibrary.php",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "3e5677d4df5ee210637b68fe580a4388a9b06777bdf2e617a3c2445f82b00c1b"
+    },
+    {
+      "path": "docs/PMwaypoint-Mobile-Screen-Coverage.md",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "8a80190f6eb6a886b2d3ebb4d9a0f17f8b908cb80c4fcaa0eb14989f9c95a5c6"
+    },
+    {
+      "path": "public/images/ai-overview/ai-human-ambition.png",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "e0d0fce1910fee7b6ce7af185ace8faed782ddbf89a51aa98ea16296a6cba0b0"
+    },
+    {
+      "path": "public/images/ai-overview/ai-in-action.png",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "5d77f6a9a011e9060162f07d09dc76a676335e9fa4bf7b61de76f935af8ec947"
+    },
+    {
+      "path": "public/images/growth/community/community-team.webp",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "1ef51e550363cc8541f148ad59564033e521f249f5d68adc41d4a0f1186cae6b"
+    },
+    {
+      "path": "resources/css/pm-ai-overview.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "7f2ed9b5f8061785827b6f49a42304749487da04ba7cdcb02058eb954920c6bf"
+    },
+    {
+      "path": "resources/css/pm-career-prototype.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "af9cc2b5c24e38971c3b1e183dc904e3d0e1c2d1e1b0185cb2f3fa555b188f81"
+    },
+    {
+      "path": "resources/css/pm-course-prototype.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "35d0d11410adb7f3fe9d1e97d564b0757ec0df0b4b860bdb743e58314806fecc"
+    },
+    {
+      "path": "resources/css/pm-frontend-brand.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "5ca035ad2245bb662dbdad73411a83e24a1a8fc7696da6188588046f1866358a"
+    },
+    {
+      "path": "resources/css/pm-growth-policy-nav.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "6aa9b4623a6f321facd7800b86268918fc04b796d785028556531f39bfde159b"
+    },
+    {
+      "path": "resources/css/pm-prototype-guest-menu.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "75af287bae7bd8ea6dcc2175060d724268a2e82fbe921b3e6c552b318f732491"
+    },
+    {
+      "path": "resources/js/components/ai-overview/editorial.json",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "89b46d1ab8c75cf7b645ed785a18a18c4992bb5a7bd274ac8bb6918ea19d2c67"
+    },
+    {
+      "path": "resources/js/components/billing/LaunchPanels.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "c4c64f43ed3558ba8d7483cc1970f58281211eece54b0ba8b1fbff303d0571b4"
+    },
+    {
+      "path": "resources/js/components/billing/launch-panels.css",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "bc0295de73d0eb980ad7a116e6bab60da99dc4976b7166203ef6eff6333c706b"
+    },
+    {
+      "path": "resources/js/components/learning/CoursePrototype.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "aec51d74440c793a13613b699bd6c7e0fd5a6a1591c7d22c8697af939409c68e"
+    },
+    {
+      "path": "resources/js/components/learning/PrototypeCourseCatalog.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "f28dfc6ac37b72516b353ae15b77e241c4a9644508938be01b9b107005f4f23e"
+    },
+    {
+      "path": "resources/js/components/pm/GrowthMobileIcon.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "2612e53ec50487d17c0a7504d7410d83f4cdae87f7de80a1e8dd845d1a07cdd4"
+    },
+    {
+      "path": "resources/js/components/pm/PolicyNavigation.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "865d253a31703628e62fc10d44913b47133b4bdb812f72875d0482e63fc9b29c"
+    },
+    {
+      "path": "resources/js/components/profile/ResumeStartPanel.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "050cec05cb15000bdf90112a616c98e7fcade30303926acc7a234cdc4d27fde2"
+    },
+    {
+      "path": "resources/js/components/profile/resumeImportChoices.ts",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "336aa06458260b3b073b80513b2bc46c9fa050d403b1761fe8c0e073f406cc3b"
+    },
+    {
+      "path": "resources/js/components/profile/resumePlainText.ts",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "ecb6844cb6f89927b637b1b0fe541b49487a43899b27d69d91ac830321ec1612"
+    },
+    {
+      "path": "resources/js/pages/billing/MemberBilling.tsx",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "11f8c5874e1bc52c4819d2c2963477ab7d4a2ee15dec029a731fd145852e1561"
+    },
+    {
+      "path": "scripts/phase4/homepage-css.mjs",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "a47105e6929740e44779a343fe223a51c9b49bd56cdedfba7eae6abbd0b69ab3"
+    },
+    {
+      "path": "tests/Feature/Billing/MemberBillingViewsTest.php",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "e9d9000866cdeceb17d939c8ce334151c73d5837b1fbdd10b4a7868d4eb59168"
+    },
+    {
+      "path": "tests/Feature/Navigation/AiOverviewLiveContentTest.php",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "2af855dd84b647cceeb5c0a9525a41ec7c28bc696f994da5fc843b248443717e"
+    },
+    {
+      "path": "tests/Regression/careerImportChoices.test.mjs",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "ac2615a68e0dff5d7c0cea52c3428bb196a9cc2a4831302ef207304e1eb06bdb"
+    },
+    {
+      "path": "tests/Regression/growthFrontendTheme.test.mjs",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "4cacf7e2a18ac586764f4d629fca975637d0b164ea75333957f5d6d8c2bf22c6"
+    },
+    {
+      "path": "tests/Regression/memberBillingReviewRender.test.cjs",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "c6e83ba7d86e52cfdcce776d9e80006a6754a3c8ee74ffe48950a2fc032d8a96"
+    },
+    {
+      "path": "tests/Regression/prototypeGuestMobileMenu.test.mjs",
+      "change": "added",
+      "baseline_sha256": null,
+      "review_sha256": "6d4b6b139630f82038b87f8b01d8460c48f54042574431895f763c15fccc6ca8"
+    }
+  ],
+  "source_paths_deleted": [],
+  "excluded": "Generated frontend builds, caches, dependencies, secrets and transient data"
+}

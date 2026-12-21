@@ -125,9 +125,10 @@ test('every newsletter admin route has a permission and its own rate limit', () 
 
 test('newsroom list and studio follow the central design guideline', () => {
     const index = read('resources/js/pages/newsletter/Index.tsx');
-    assert.match(index, /banner=\{/);
-    assert.match(index, /memberBanner/);
-    assert.doesNotMatch(index, /<h1/); // The shared banner owns the page title.
+    assert.match(index, /GrowthLayout/);
+    assert.match(index, /<h1>News &amp; Insights<\/h1>/);
+    assert.match(index, /aria-label="Newsroom views"/);
+    assert.match(index, /aria-current=/); // Public and member readers use the same prototype shell.
     const css = read('resources/css/pm-newsletter.css');
     const studio = css.slice(0, css.indexOf('/* The AI arranges the article'));
     assert.match(studio, /--nl-blue: var\(--pm-action-blue\)/);

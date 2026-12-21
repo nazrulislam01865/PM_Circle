@@ -1,3 +1,4 @@
+import { GrowthProfileEditor } from '@/components/profile/GrowthProfileEditor';
 import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { LatestBadgeCards } from '@/components/achievements/AchievementCards';
@@ -52,6 +53,7 @@ type ProjectItem = {
 };
 
 type ProfilePageProps = {
+    advancedEditor?: boolean; growthSection?: string; growthAwards?: { id: string; name: string; visibility:string }[];
     canUseAssistant: boolean;
     activeTab: 'overview' | 'edit' | 'imports' | 'privacy';
     profileReward: ProfileRewardData | null;
@@ -105,7 +107,7 @@ type ProfilePageProps = {
     };
 };
 
-export default function Profile({ activeTab: initialTab = 'overview', profileData, profileReward, privacyFieldGroups = [], canUseAssistant }: ProfilePageProps) {
+export default function Profile({ advancedEditor=false, growthSection='basic', growthAwards=[], activeTab: initialTab = 'overview', profileData, profileReward, privacyFieldGroups = [], canUseAssistant }: ProfilePageProps) {
     const { memberShell, profileResumeImportsVisible } = usePage<{ memberShell?: DashboardShellData; profileResumeImportsVisible?: boolean }>().props;
 
     const staleReward = hasFinalizedProfileReward(profileData.id, profileReward?.status ?? null);
@@ -198,6 +200,8 @@ export default function Profile({ activeTab: initialTab = 'overview', profileDat
             router.post(applicationUrl(ProfileController.uploadResume.url()), uploadData);
         }
     };
+
+    if (!advancedEditor && (initialTab === 'edit' || initialTab === 'privacy')) return <GrowthProfileEditor key={initialTab + growthSection} profile={profileData} section={initialTab === 'privacy' ? 'privacy' : growthSection} groups={privacyFieldGroups} awards={growthAwards} canUseAssistant={canUseAssistant} resumeImportsVisible={profileResumeImportsVisible === true}/>;
 
     return (
         <MemberDashboardLayout dashboard={dashboardShell}>

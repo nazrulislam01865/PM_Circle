@@ -8,6 +8,8 @@ use App\Models\LearningCourse;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\Learning\CatalogSettings;
+use App\Support\Admin\ModuleControl;
+use App\Support\Admin\PageVisibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -86,6 +88,31 @@ final class HomepageOptimizationTest extends TestCase
         $this->assertSame('Explore course', $settings->get()['detail_button']);
         $this->sections(['courses' => true]);
         $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->where('courseCardButton', 'Explore course'));
+    }
+
+    public function test_home_shows_only_public_cards_when_learning_is_closed(): void
+    {
+        $this->sections(['courses' => true]);
+        HomePageContent::updateOrCreate(['key' => ModuleControl::KEY], [
+            'content' => ['courses' => ['public' => false, 'members' => false, 'message' => 'Closed']],
+        ]);
+        PageVisibility::clearCache();
+        LearningCourse::query()->update(["is_published" => false]);
+        foreach ([false, true] as $published) {
+            LearningCourse::create([
+                'slug' => $published ? 'published' : 'draft', 'title' => $published ? 'Published' : 'Draft',
+                'summary' => 'Public summary', 'overview' => 'Private material', 'category' => 'Planning',
+                'level' => 'Beginner', 'minutes' => 30, 'thumbnail' => 2, 'access_tier' => 'free',
+                'is_published' => $published, 'sort_order' => 0, 'objectives' => [], 'outline' => [], 'lessons' => [],
+            ]);
+        }
+        $this->get('/')->assertOk()->assertInertia(fn ($page) => $page
+            ->has('courses', 0)->has('coursePreviews', 1)
+            ->where('coursePreviews.0.title', 'Published')->where('coursePreviews.0.thumbnail', 2)
+            ->missing('coursePreviews.0.slug')->missing('coursePreviews.0.lessons')->missing('coursePreviews.0.overview'));
+        $this->get('/learning')->assertStatus(503);
+        $this->sections(['courses' => false]);
+        $this->get('/')->assertInertia(fn ($page) => $page->has('coursePreviews', 0));
     }
 
     public function test_bounded_preview_matches_catalog_in_one_statement(): void

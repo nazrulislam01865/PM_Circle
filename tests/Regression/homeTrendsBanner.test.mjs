@@ -4,13 +4,14 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('homepage Trends promotion appears once between resume and events, without changing their visibility', () => {
+test('Home links published News & Insights before community, respecting visibility', () => {
     const page = read('resources/js/pages/public/Home.tsx');
-    assert.equal((page.match(/<HomeTrends\b/g) || []).length, 1);
-    assert.ok(page.indexOf('<HomeResume ') < page.indexOf('<HomeTrends '));
-    assert.ok(page.indexOf('<HomeTrends ') < page.indexOf('<HomeEvents '));
+    assert.equal(page.split('pmw-editorial').length, 2);
+    assert.ok(page.indexOf('pmw-editorial') < page.indexOf('<HomeCommunity'));
+    assert.ok(page.includes("applicationUrl('/newsroom/' + item.slug)"));
+    assert.ok(page.includes("applicationUrl('/newsroom')"));
     for (const key of ['resume','trends','events']) assert.ok(page.includes(`visible('${key}')`));
-    assert.match(page, /<PublicLayout siteLayout homePrototype/);
+    assert.match(page, /<PublicLayout\s+siteLayout\s+homePrototype/);
 });
 
 test('Trends promotion reuses approved copy, existing photo, action and route', () => {

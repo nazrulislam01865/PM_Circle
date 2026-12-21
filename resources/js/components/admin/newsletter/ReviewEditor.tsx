@@ -9,6 +9,8 @@ import type { Issue, NewsletterSettings, PageLayout } from './types';
 
 const contentOf = (issue: Issue) => ({
     category: issue.category,
+    editorial_type: issue.editorial_type ?? '',
+    geography: issue.geography ?? '',
     title: issue.title,
     summary: issue.summary,
     takeaways: [0, 1, 2].map((index) => issue.takeaways[index] ?? ''),
@@ -523,6 +525,19 @@ export function ReviewEditor({
                         />
                         {problem('title')}
                     </div>
+                </div>
+                <div className="nl-topic-headline">
+                    {(['editorial_type', 'geography'] as const).map(key => {
+                        const options = key === 'editorial_type' ? (issue.editorial_type_options ?? []) : settings.regions.map(region => region.name);
+                        return <div className="nl-field" key={key}>
+                            {label(key, key === 'editorial_type' ? 'Public story type' : 'Geographic focus')}
+                            <select {...common(key)} className="nl-input" value={fields[key]} disabled={!editable}
+                                onChange={event => set({ [key]: event.target.value })}>
+                                <option value="">Not specified</option>
+                                {[...new Set([...options, ...(fields[key] ? [fields[key]] : [])])].map(option => <option key={option}>{option}</option>)}
+                            </select>{problem(key)}
+                        </div>;
+                    })}
                 </div>
                 <div className="nl-field">
                     {label('tags', 'Tags (comma separated, 3 to 6)')}

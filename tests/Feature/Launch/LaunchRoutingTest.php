@@ -51,7 +51,7 @@ final class LaunchRoutingTest extends TestCase
             'dashboard' => '/home/dashboard', 'admin.login' => '/home/admin/login',
             'admin.dashboard' => '/home/admin', 'admin.coming-soon.index' => '/home/admin/coming-soon',
             'community.index' => '/home/community', 'learning.index' => '/home/learning',
-            'pm-trends.index' => '/home/pm-trends', 'events.index' => '/home/events',
+            'pm-trends.index' => '/home/insights', 'events.index' => '/home/events',
             'pricing' => '/home/pricing', 'scenarios.index' => '/home/daily-challenge',
             'profile.edit' => '/home/settings/profile', 'passkey.login-options' => '/home/passkeys/login/options',
             'launch.subscribe' => '/coming-soon/subscribe', 'well-known.passkeys' => '/.well-known/passkey-endpoints',
@@ -69,7 +69,7 @@ final class LaunchRoutingTest extends TestCase
 
     public function test_root_isolated_preview_and_guest_navigation(): void
     {
-        $this->get('/')->assertOk()->assertSee('Your next chapter.')
+        $this->get('/')->assertOk()->assertSee('Your next waypoint')
             ->assertDontSee('<nav', false)->assertDontSee('/home/login')->assertDontSee('build/assets/')
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->get('/coming-soon')->assertRedirect('/');

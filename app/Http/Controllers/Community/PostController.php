@@ -21,13 +21,18 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Support\Facades\DB;
+use App\Support\Admin\PageVisibility;
 
 class PostController extends Controller
 {
     public function index(Request $request, \App\Domain\Community\Queries\FeedQuery $feed): Response
     {
         $validated = $request->validate([
-            'topic' => ['nullable', 'in:All,Questions,I learned,From my project,Ask the community'],
+            'topic' => ['nullable', \Illuminate\Validation\Rule::in(['All', ...\App\Domain\Community\Queries\GrowthConversations::LEGACY, ...\App\Domain\Community\Queries\GrowthConversations::FORMATS])],
+            'tag' => ['nullable', 'string', 'max:80'],
+            'sort' => ['nullable', 'in:newest,liked'],
+            'view' => ['nullable', 'in:latest,for-you'],
             'search' => ['nullable', 'string', 'max:80'],
             'tab' => ['nullable', 'in:all,following,mine,saved,hidden,private,restricted'],
             'private_before' => ['nullable', 'integer', 'min:1'],
@@ -35,9 +40,6 @@ class PostController extends Controller
         $topic = $validated['topic'] ?? 'All';
         $tab = ($validated['tab'] ?? 'all') === 'restricted' ? 'private' : ($validated['tab'] ?? 'all');
         $search = $validated['search'] ?? null;
-
-        $todayScenario = Scenario::query()->where('status', 'published')
-            ->latest('published_at')->first(['id', 'slug', 'title', 'summary']);
 
         $viewer = $request->user();
         $canCompose = $viewer && $viewer->status === 'active' && ! $viewer->is_admin
@@ -47,18 +49,39 @@ class PostController extends Controller
         abort_if($tab === 'private' && ! $canCompose, 403);
 
         return Inertia::render('community/Feed', [
+            'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
             'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id, $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
             'posts' => $tab === 'private'
                 ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false]
-                : $feed->page($tab, $topic, $search, $request->user()),
+                : $feed->page($tab, $topic, $search, $request->user(), growthTag: $validated['tag'] ?? '', growthSort: $validated['sort'] ?? 'newest', growthView: $validated['view'] ?? ''),
+            'growthFilters' => ['tag' => $validated['tag'] ?? '', 'sort' => $validated['sort'] ?? 'newest', 'view' => $validated['view'] ?? ''],
+            'growthTopics' => fn () => \App\Domain\Community\Queries\GrowthConversations::topics(),
+            'growthFormats' => \App\Domain\Community\Queries\GrowthConversations::FORMATS,
             'activeTopic' => $topic,
             'feedTab' => $tab,
             'feedScopeCounts' => app(FeedTabAvailability::class)->forViewer($request->user()),
             'search' => $search,
-            'todayScenario' => $todayScenario,
+            'todayScenario' => fn () => $this->todayScenario(),
+            'growthNews' => fn () => $this->latestStory(),
             'virtualFeedEnabled' => (bool) config('pmwaypoint.virtual_feed_enabled', true),
         ]);
+    }
+
+    private function todayScenario(): ?Scenario
+    {
+        if (PageVisibility::blocked(PageVisibility::rules(), '/daily-challenge', [])) return null;
+        return Scenario::query()->where('status', 'published')->whereNotNull('published_at')->where('published_at','<=', now())
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where(fn ($q) => $q->where('daily_slot', now('Asia/Dhaka')->toDateString())->orWhere(fn ($manual) => $manual->whereNull('daily_slot')->whereDate('published_at', now()->toDateString())))
+            ->latest('published_at')->first(['id', 'slug', 'title', 'summary']);
+    }
+
+    private function latestStory(): ?object
+    {
+        if (! config('newsletter.enabled') || PageVisibility::blocked(PageVisibility::rules(), '/newsroom', [])) return null;
+        return DB::table('newsletter_issues')->where('status', 'published')->whereNotNull('published_at')->where('published_at', '<=', now())
+            ->orderByDesc('published_at')->orderByDesc('id')->first(['slug', 'title']);
     }
 
     /** 12-item JSON cursor pages; no Inertia shell or extra scenario query. */
@@ -66,7 +89,10 @@ class PostController extends Controller
     {
         $validated = $request->validate([
             'tab' => ['nullable', 'in:all,following,mine,saved,hidden'],
-            'topic' => ['nullable', 'in:All,Questions,I learned,From my project,Ask the community'],
+            'topic' => ['nullable', \Illuminate\Validation\Rule::in(['All', ...\App\Domain\Community\Queries\GrowthConversations::LEGACY, ...\App\Domain\Community\Queries\GrowthConversations::FORMATS])],
+            'tag' => ['nullable', 'string', 'max:80'],
+            'sort' => ['nullable', 'in:newest,liked'],
+            'view' => ['nullable', 'in:latest,for-you'],
             'search' => ['nullable', 'string', 'max:80'],
             'cursor' => ['required', 'string', 'max:4096'],
             'context' => ['nullable', 'in:community,dashboard'],
@@ -79,7 +105,7 @@ class PostController extends Controller
         }
 
         $page = $feed->page($validated['tab'] ?? 'all', $validated['topic'] ?? 'All',
-            $validated['search'] ?? null, $request->user(), $validated['cursor'], $dashboard);
+            $validated['search'] ?? null, $request->user(), $validated['cursor'], $dashboard, growthTag: $dashboard ? '' : ($validated['tag'] ?? ''), growthSort: $dashboard ? 'newest' : ($validated['sort'] ?? 'newest'), growthView: $dashboard ? '' : ($validated['view'] ?? ''));
         if ($dashboard) {
             $page['data'] = $feed->dashboardPosts($page['data']);
         }
@@ -122,7 +148,7 @@ class PostController extends Controller
                 $post->setAttribute($type.'_count', $stats ? (int) $stats->{$type.'_count'} : null);
             }
         }
-        PostReactionSummary::attach(collect([$post]));
+        PostReactionSummary::attach(collect([$post]), growth: true);
 
         $commentQuery = $post->comments()
             ->threadRoots()->notReportedBy($request->user()?->id)
@@ -131,9 +157,10 @@ class PostController extends Controller
             ->with(['replies' => fn ($query) => $query->visible()->notReportedBy($request->user()?->id)->orderBy('created_at')->orderBy('id')->limit(2)
                 ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,role,avatar_path,visibility,field_visibility'])->withEngagement()])
             ;
-        $commentSort = $request->query('sort') === 'newest' ? 'newest' : 'relevant';
-        if ($commentSort === 'newest') {
-            $page = $commentQuery->orderByDesc('created_at')->orderByDesc('id')->cursorPaginate(12)->appends(['sort' => 'newest']);
+        $commentSort = in_array($request->query('sort'), ['newest', 'oldest'], true) ? $request->query('sort') : 'relevant';
+        if ($commentSort !== 'relevant') {
+            $direction = $commentSort === 'oldest' ? 'asc' : 'desc';
+            $page = $commentQuery->orderBy('created_at', $direction)->orderBy('id', $direction)->cursorPaginate(12)->appends(['sort' => $commentSort]);
             $commentRows = $page->getCollection();
             $nextCommentPage = $page->nextPageUrl();
             $refreshRelevant = false;
@@ -152,20 +179,30 @@ class PostController extends Controller
         $post->setAttribute('viewer_is_author', (bool) ($request->user() && $post->author_id === $request->user()->id));
         $post->setAttribute('viewer_muted', (bool) ($post->viewer_is_author && $post->notifications_muted_at));
         MemberProfileAccess::decorateAuthor($post->author, $request->user());
+        if ($request->user() && ! $post->is_anonymous) {
+            $post->setAttribute('viewer_follows', DB::table('member_follows')->where('follower_id', $request->user()->id)->where('followed_id', $post->author_id)->exists());
+        }
         $post->anonymizeForPublic();
 
         foreach ($commentRows as $comment) {
             $comment->redactDeletedThread();
             $comment->setAttribute('viewer_is_author', ! $comment->trashed() && $request->user()?->id === $comment->author_id);
             if (! $comment->trashed()) MemberProfileAccess::decorateAuthor($comment->author, $request->user());
+            $comment->anonymizeForPublic();
             foreach ($comment->replies as $reply) {
                 $reply->setAttribute('viewer_is_author', $request->user()?->id === $reply->author_id);
                 MemberProfileAccess::decorateAuthor($reply->author, $request->user());
+                $reply->anonymizeForPublic();
             }
         }
 
         $visibleCommentIds = $commentRows->flatMap(fn ($root) =>
             $root->replies->pluck('id')->push($root->id))->all();
+        $counts=\App\Domain\Community\Queries\GrowthConversations::reactionCounts($visibleCommentIds);
+        foreach ($commentRows as $root) {
+            if (! $root->trashed()) $root->setAttribute('growth_counts', $counts[$root->id]??[]);
+            foreach ($root->replies as $child) $child->setAttribute('growth_counts', $counts[$child->id]??[]);
+        }
         $viewerCommentReactions = $request->user() && $visibleCommentIds
             ? \Illuminate\Support\Facades\DB::table('comment_likes')
                 ->where('user_id', $request->user()->id)
@@ -173,7 +210,10 @@ class PostController extends Controller
             : collect();
 
         return Inertia::render('community/PostShow', [
+            'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
             'post' => $post,
+            'todayScenario' => fn () => $this->todayScenario(),
+            'growthNews' => fn () => $this->latestStory(),
             'comments' => ['data' => $commentRows, 'next_page_url' => $nextCommentPage, 'refresh_relevant' => $refreshRelevant],
             'commentSort' => $commentSort,
             'viewerReaction' => $request->user() ? $post->reactions()->where('user_id', $request->user()->id)->value('type') : null,
@@ -195,7 +235,7 @@ class PostController extends Controller
                     ->selectRaw("COALESCE(related_stats.comments_count, (SELECT COUNT(*) FROM comments c WHERE c.post_id = posts.id AND c.deleted_at IS NULL AND (c.check_status IS NULL OR c.check_status = 'approved') AND (c.parent_id IS NULL OR EXISTS (SELECT 1 FROM comments r WHERE r.id = c.parent_id AND r.post_id = c.post_id AND r.parent_id IS NULL AND (r.deleted_at IS NULL OR r.thread_retained = true) AND (r.check_status IS NULL OR r.check_status = 'approved'))))) AS comments_count"))
                 ->when(! EngagementStats::readsEnabled(), fn ($query) => $query->withCount(['comments' => fn ($query) => $query->visible()]))
                 ->latest('posts.published_at')
-                ->limit(2)
+                ->limit(3)
                 ->get(['posts.id', 'posts.title', 'posts.body']),
         ]);
     }

@@ -1,0 +1,122 @@
+/* Structure and responsive rules come from the common, scoped growth prototype.
+   These are bridges for actual cover media, Laravel links and published long-form content. */
+.growth-ui .growth-news .tabs a {
+    padding: 12px 15px;
+    white-space: nowrap;
+    color: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    border-bottom: 2px solid transparent;
+    text-decoration: none;
+}
+.growth-ui .growth-news .tabs a.active {
+    color: var(--pm-growth-primary, #5535d4);
+    border-color: currentColor;
+}
+.growth-ui .growth-news .art:has(img)::before,
+.growth-ui .growth-news .art:has(img)::after {
+    display: none;
+}
+.growth-ui .growth-news-cover {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    object-fit: cover;
+}
+.growth-ui .growth-news-tiles {
+    margin: 22px 0 34px;
+}
+.growth-ui .growth-news-spaced,
+.growth-ui .growth-news-related {
+    margin-top: 16px;
+}
+.growth-ui .growth-news .intro h1 {
+    margin-top: 8px;
+}
+.growth-ui .growth-news .growth-news-summary {
+    font-size: 19px;
+}
+.growth-ui .growth-news-byline {
+    margin: 14px 0;
+}
+.growth-ui .growth-news-prose ul,
+.growth-ui .growth-news-prose ol {
+    padding-inline-start: 1.5em;
+}
+.growth-ui .growth-news-prose li {
+    display: list-item;
+}
+.growth-ui .growth-news-prose ul {
+    list-style: disc;
+}
+.growth-ui .growth-news-prose ol {
+    list-style: decimal;
+}
+.growth-ui .growth-news-prose a {
+    color: var(--pm-growth-primary, #5535d4);
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+}
+.growth-ui .growth-news-prose :is(h2, h3) {
+    scroll-margin-top: 6rem;
+}
+.growth-ui .growth-news-body {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+}
+.growth-ui .growth-news-body svg {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+}
+.growth-ui .growth-news-body table {
+    border-collapse: collapse;
+    min-width: min(26rem, 100%);
+    margin-block: 1rem;
+}
+.growth-ui .growth-news-body :is(td, th) {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border, currentColor);
+}
+.growth-ui .growth-news-composer,
+.growth-ui .growth-news-more-actions {
+    margin-block: 16px;
+}
+.growth-ui .growth-news-more-actions summary {
+    cursor: pointer;
+}
+.growth-ui .growth-news-discussion .pm-insight-discussion {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.growth-ui .growth-news .icon:focus-visible,
+.growth-ui .growth-news a:focus-visible {
+    outline-offset: 2px;
+}
+@media (max-width: 520px) {
+    .growth-ui .growth-news .mintcard.between {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+}
+
+.growth-ui .growth-news .growth-news-comment-actions {
+    justify-content: start;
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+.growth-ui .growth-news .comment .body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.growth-ui .growth-news .avatar img {
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}

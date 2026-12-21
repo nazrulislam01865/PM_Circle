@@ -18,9 +18,9 @@ test('manual creation and restored private test generation coexist; scheduled ge
     assert.ok(admin.includes('Generating…'));
 });
 test('scenario content and responses share a single discussion surface', () => {
-    assert.ok(scenario.includes('pm-post-discussion pm-scenario-discussion'));
-    assert.ok(scenario.includes('pm-post-comments-panel pm-scenario-discussion-panel'));
+    assert.match(scenario, /<GrowthLayout mainClassName="reader gc-reader">/);
     assert.equal((scenario.match(/id="scenario-responses"/g)??[]).length, 1);
-    assert.ok(scenario.includes('CommentEngagementActions'));
-    assert.ok(scenario.includes('CommentComposer'));
+    assert.match(scenario, /<GrowthResponseForm/);
+    assert.match(scenario, /<CommentEngagementActions/);
+    assert.match(scenario, /<CommentComposer/);
 });

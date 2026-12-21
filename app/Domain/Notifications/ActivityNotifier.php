@@ -39,7 +39,8 @@ final class ActivityNotifier
             ? (int) Comment::query()->whereKey($comment->parent_id)->value('author_id')
             : (int) $post->author_id;
         if (($recipientId === (int) $comment->author_id || $post->notifications_muted_at) && empty($comment->mentions)) return;
-        $name = $actorName ?? User::query()->whereKey($comment->author_id)->value('name') ?? 'A member';
+        $name = $comment->is_anonymous ? 'An anonymous member' : ($actorName ?? User::query()->whereKey($comment->author_id)->value('name') ?? 'A member');
+        $actorId = $comment->is_anonymous ? null : $comment->author_id;
         $url = route('posts.show', $post->id, false).'#comment-'.$comment->id;
         $mentioned = array_unique(array_map('intval', array_column($comment->mentions ?? [], 'id')));
         foreach ($mentioned as $id) {
@@ -47,11 +48,11 @@ final class ActivityNotifier
             // Do not notify a member about content they cannot access or have hidden.
             if (! Post::query()->whereKey($post->id)->notHiddenBy($id)->exists()
                 || ! Comment::query()->whereKey($comment->id)->notReportedBy($id)->exists()) continue;
-            $this->send($id, $comment->author_id, 'comment:'.$comment->id, 'mention',
+            $this->send($id, $actorId, 'comment:'.$comment->id, 'mention',
                 $name.' mentioned you in a comment.', $url, $post->visibility === 'members');
         }
-        if (! $post->notifications_muted_at && ! in_array($recipientId, $mentioned, true)) {
-            $this->send($recipientId, $comment->author_id, 'comment:'.$comment->id,
+        if ($recipientId !== (int)$comment->author_id && ! $post->notifications_muted_at && ! in_array($recipientId, $mentioned, true)) {
+            $this->send($recipientId, $actorId, 'comment:'.$comment->id,
                 $comment->parent_id ? 'reply' : 'comment',
                 $name.($comment->parent_id ? ' replied to your comment.' : ' commented on your post.'), $url);
         }

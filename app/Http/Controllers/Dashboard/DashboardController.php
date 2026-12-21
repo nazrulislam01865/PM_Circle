@@ -2,20 +2,40 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Domain\Billing\Queries\ModuleAccess;
 use App\Domain\Dashboard\Queries\DashboardOverview;
+use App\Domain\Growth\GrowthWorkspace;
+use App\Domain\Identity\Services\ProfileCompleteness;
+use App\Models\User;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\PageVisibility;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 final class DashboardController extends Controller
 {
-    public function __invoke(Request $request, DashboardOverview $overview): Response|RedirectResponse
+    public function __invoke(Request $request, DashboardOverview $overview): Response|\Symfony\Component\HttpFoundation\Response
     {
         if ($request->user()->onboarding_step < 3) {
             return to_route('join.profile');
+        }
+
+        // The private growth workspace is the new member home. Explicit old feed
+        // URLs keep their original behavior; released clients can still navigate them.
+        if ($request->filled('growth') && $request->query('view') !== 'community' && ! $request->hasAny(['tab', 'private_before', 'demo_plan'])
+            && (! $request->header('X-Inertia-Partial-Data') || $request->header('X-Inertia-Partial-Component') === 'account/Growth')) {
+            $filters = $request->validate([
+                'growth' => ['sometimes', 'in:overview,activity,progress,saved,milestones'],
+                'period' => ['sometimes', 'in:week,month,all'],
+                'kind' => ['sometimes', 'in:challenge,news,community'],
+                'page' => ['sometimes', 'integer', 'min:1', 'max:100000'],
+            ]);
+            $member = $request->user();
+            return Inertia::render('account/Growth', [
+                'workspace' => fn () => app(GrowthWorkspace::class)->view($member, $filters),
+                'member' => fn () => ['name' => $member->name, 'completion' => $this->profileCompletion($member)],
+            ])->toResponse($request)->header('Cache-Control', 'private, no-store');
         }
 
         $validated = $request->validate([
@@ -57,6 +77,19 @@ final class DashboardController extends Controller
             'flashStatus' => $request->session()->get('status'),
         ]);
     }
+    private function profileCompletion(User $user): ?int
+    {
+        try {
+            if (PageVisibility::available('/settings/profile') && ModuleAccess::memberEnabled($user, 'profile')) {
+                return app(ProfileCompleteness::class)->profilePercentage($user);
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
+        return null;
+    }
+
     private function displaySummary(callable $load): ?array
     {
         try {

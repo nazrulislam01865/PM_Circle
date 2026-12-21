@@ -20,8 +20,7 @@ test('admin section registry and canonical defaults match all current homepage s
     assert.match(editor, /defaults\[selected\]/);
     for (const key of expected.filter(k=>!['community_intro','scenario'].includes(k))) assert.ok(publicHome.includes(`visible('${key}')`),key);
     assert.match(read('resources/js/components/home/v2/HomeCommunity.tsx'), /content.community_intro.enabled/);
-    // Legacy scenario settings are retained for compatibility, but no longer render on Home.
-    assert.doesNotMatch(publicHome, /visible\('scenario'\)|scenario=\{/);
+    assert.match(publicHome, /visible\('scenario'\)/);
     for (const key of ['career_features','careers','pathway']) assert.ok(!Object.hasOwn(defaults,key));
 });
 

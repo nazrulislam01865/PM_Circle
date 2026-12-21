@@ -1,13 +1,11 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { UserRoundX } from 'lucide-react';
-import { PublicLayout } from '@/layouts/pm/PublicLayout';
-import { FeatureEmpty } from '@/components/pm/ContentPage';
+import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
+import { applicationUrl } from '@/lib/application-url';
 
-export default function Unavailable() {
-    return <PublicLayout active="/members" banner={{title: 'Profile unavailable', parents: [{label: 'Members', href: '/members'}]}}>
-        <Head title="Profile unavailable"/>
-        <div className="pm-container pm-page pm-feature-page">
-            <FeatureEmpty title="Profile unavailable" description="This member’s public profile is not available." href="/members" linkLabel="View member directory" icon={<UserRoundX size={28}/>}/>
-        </div>
-    </PublicLayout>;
+export default function Unavailable({ownerPreviewHref}:{ownerPreviewHref?:string}) {
+    return <GrowthLayout mainClassName="wrap section"><Head title="Profile unavailable"/>
+        {ownerPreviewHref&&<Link className="btn outline" href={applicationUrl(ownerPreviewHref)}>Back to owner view</Link>}
+        <div className="empty"><UserRoundX className="ico" aria-hidden="true"/><p>{ownerPreviewHref?'This profile is private.':'This member’s public profile is not available.'}</p>
+        {!ownerPreviewHref&&<Link className="link" href={applicationUrl('/members')}>View member directory</Link>}</div></GrowthLayout>;
 }

@@ -103,7 +103,7 @@ final class HomepageMasterData
     /** Signup choices share the existing admin master-data editor, not the homepage editor. */
     public static function editableDropdownGroups(): array
     {
-        return (config('insights.enabled') ? self::CAREER_TREND_GROUPS + self::INSIGHT_CONFIGURATION_GROUPS : []) + self::EDITORIAL_IMAGE_GROUPS + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
+        return [\App\Domain\Community\Queries\GrowthConversations::CATEGORY => 'Community conversation topics'] + (config('insights.enabled') ? self::CAREER_TREND_GROUPS + self::INSIGHT_CONFIGURATION_GROUPS : []) + self::EDITORIAL_IMAGE_GROUPS + ['newsletter_editorial_type' => 'Newsroom editorial types'] + SignupMasterData::GROUPS + CourseMasterData::GROUPS + InterviewMasterData::GROUPS + DailyChallengeMasterData::GROUPS + PmpClassificationMasterData::GROUPS;
     }
 
     // Icons are implemented in the existing frontend and require a code release to add a new kind.
@@ -150,11 +150,18 @@ final class HomepageMasterData
 
     public static function isAllowedNewValue(string $category, string $value): bool
     {
+        if ($category === \App\Domain\Community\Queries\GrowthConversations::CATEGORY) {
+            return $value === trim($value) && mb_strlen($value) <= 80 && preg_match('/^[^\p{C}<>]+$/uD', $value) === 1;
+        }
         if (isset(PmpClassificationMasterData::GROUPS[$category])) {
             return in_array($value, PmpClassificationMasterData::supported($category), true);
         }
         if ($category === QuestionTypeMasterData::CATEGORY) {
             return in_array($value, QuestionTypeMasterData::supported('course'), true);
+        }
+        if ($category === 'newsletter_editorial_type') {
+            return $value === trim($value) && mb_strlen($value) <= 100
+                && preg_match('/^[^\p{C}<>]*[\p{L}\p{N}][^\p{C}<>]*$/uD', $value) === 1;
         }
         if ($category === self::EDITORIAL_IMAGE_RATIO) {
             return EditorialImageRatio::normalize($value) === $value;

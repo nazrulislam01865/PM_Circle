@@ -1,0 +1,35 @@
+{
+  "base_archive_sha256": "f723bbf6eaec5202ba32e35ffcaf6ead7b2c0949072426ca1694931139381184",
+  "prototype_design_sha256": "81474b69affa159caa25137736f76ed045c7efed2362ceb27595fb32c8d3c9a0",
+  "deletions": [],
+  "paths": {
+    "app/Http/Controllers/PublicSite/ComingSoonController.php": {
+      "base_sha256": "714c26ccce1ad7ac5d1087b74aa9f1cc3a200c786eaebbd25a18193916896c48",
+      "result_sha256": "57a103bc69426eb0d4e57a37d5883dd362d5da12064f9627d7156dc2b1514576"
+    },
+    "app/Support/Admin/LaunchSettings.php": {
+      "base_sha256": "906ede4526eec32f9875219d59c8d420eb134a567eb46bf7f40c61a816b3f4fe",
+      "result_sha256": "4062dbedbb0230c45a6420cc3933054ff550c02ae3691ee90384f866a08687dc"
+    },
+    "config/launch.php": {
+      "base_sha256": "001bb789644407635e9ec5f7fed7f7871ff601cd0ce924c8d8101500ea0aa014",
+      "result_sha256": "3266d461def75daa837dc6215121f16fce0f3874b1a22eb8c328693af4c2800a"
+    },
+    "resources/views/launch/index.blade.php": {
+      "base_sha256": "07ee72c634ee58fb9007f89d95351ba411a92c977105b52b8b692bad32e5d29a",
+      "result_sha256": "b88e2710a2fae76f5d71841a5f9c96e60def5a4b6d0d816a3df50e7c9142aeb3"
+    },
+    "tests/Feature/Launch/ComingSoonAdminTest.php": {
+      "base_sha256": "20849623c0d1e42a6a3ba85f1db186b35b270ef40f1268d833d0f016f22ddcec",
+      "result_sha256": "15b99154cc52a2896a06bde3218444d962a62adf9da391bc75cd42c71190dac3"
+    },
+    "tests/Feature/Launch/ComingSoonTest.php": {
+      "base_sha256": "43825f9c60ef07f2873e6afc8ba0103e3c115ee21dd12cce9245abbdf04e8b6f",
+      "result_sha256": "e89239a355ca5bfecf97fe737b102b29e4f4019f6a087a25f41f7fe99f2b9de3"
+    },
+    "tests/Feature/Launch/LaunchRoutingTest.php": {
+      "base_sha256": "c82a96cca6ad234cf673bf12adb100cecbeb69d273ad5edd0fe567a6acf00111",
+      "result_sha256": "acc1bcfa18a898f8006171a0a1fa01448e73769693269d7e9c5b74f891b8f08a"
+    }
+  }
+}

@@ -43,6 +43,7 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'branding' => \Inertia\Inertia::always(fn () => \App\Support\Admin\SiteBranding::load()),
             'profileResumeImportsVisible' => (bool) config('pmwaypoint.profile_resume_imports_visible', false),
+            'growthNewsroomEnabled' => (bool) config('newsletter.enabled'),
             'emailVerificationRequired' => config('pmwaypoint.email_verification_required'),
             'pageVisibility' => \Inertia\Inertia::always(fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') ? [] : \App\Support\Admin\PageVisibility::rules()),
             'siteNavigation' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*') || ($request->routeIs('home') && (! $request->user() || $request->user()->is_admin)) ? null : \App\Support\Admin\SiteNavigation::links(),

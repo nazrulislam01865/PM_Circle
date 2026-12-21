@@ -18,7 +18,7 @@ final class PostReactionSummary
         return $query->selectRaw("{$alias}.version AS engagement_version");
     }
 
-    public static function forPost(int $postId): array
+    public static function forPost(int $postId, bool $growth = false): array
     {
         $post = new \App\Models\Post;
         $post->id = $postId;
@@ -28,18 +28,18 @@ final class PostReactionSummary
             $post->setAttribute('engagement_version', $stats->version ?? null);
             $post->setAttribute('reactions_count', $stats->reactions_count ?? null);
         }
-        self::attach(collect([$post]));
+        self::attach(collect([$post]), growth: $growth);
         return ['counts' => $post->reaction_breakdown, 'version' => $post->engagement_version === null ? null : (int) $post->engagement_version];
     }
 
-    public static function attach(Collection $posts, bool $deriveExactTotals = false): void
+    public static function attach(Collection $posts, bool $deriveExactTotals = false, bool $growth = false): void
     {
         if ($posts->isEmpty()) return;
         $typeReads = EngagementStats::typeReadsEnabled();
         // Homepage totals require a complete type snapshot; legacy built-in-only
         // projections cannot reliably represent unregistered historical reactions.
         $reads = EngagementStats::readsEnabled() && (! $deriveExactTotals || $typeReads);
-        $allTypes = ReactionIconCatalog::allTypes();
+        $allTypes = ReactionIconCatalog::allTypes($growth);
         $counts = collect();
         $missing = $reads && ! $typeReads ? $posts->filter(fn ($p) => $p->engagement_version === null)->pluck('id')->all() : [];
         if ($typeReads) {
@@ -70,7 +70,7 @@ final class PostReactionSummary
                 $post->setAttribute('likes_count', (int) $stat->like_count);
                 $post->setAttribute('loves_count', (int) $stat->love_count);
             }
-        } elseif (! $reads || ReactionIconCatalog::custom() !== []) {
+        } elseif (! $reads || ReactionIconCatalog::custom($growth) !== []) {
             $counts = DB::table('post_reactions')->whereIn('post_id', $posts->pluck('id'))
                 ->when($reads, fn ($q) => $q->whereNotIn('type', EngagementStats::TYPES))
                 ->selectRaw('post_id, type, COUNT(*) AS total')->groupBy('post_id', 'type')->get()->groupBy('post_id');

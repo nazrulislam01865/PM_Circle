@@ -17,9 +17,9 @@ final class ComingSoonController extends Controller
     public function index(): Response
     {
         return response()->view('launch.index', [
-            'launchAt' => LaunchSettings::launchAt(),
+            'launchAt' => LaunchSettings::announcedLaunchAt(),
         ])->withHeaders([
-            // The form contains a per-session CSRF token; never cache its HTML publicly.
+            // The public countdown must reflect updates to Admin’s launch setting.
             'Cache-Control' => 'no-store, private',
             'X-Robots-Tag' => 'noindex, nofollow',
         ]);

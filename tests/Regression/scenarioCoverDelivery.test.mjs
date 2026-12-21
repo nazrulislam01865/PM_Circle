@@ -4,7 +4,7 @@ import test from 'node:test';
 const read = p => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const image = read('resources/js/components/scenarios/ScenarioImage.tsx');
 const controller = read('app/Http/Controllers/Scenario/ScenarioController.php');
-const route = read('routes/web.php');
+const route = read('routes/application.php');
 const delivery = controller.split('public function cover(')[1].split('public function show(')[0];
 
 test('generated covers use static delivery first and retry the exact stored cover, not the generic thumbnail', () => {
@@ -18,6 +18,7 @@ test('server-rendered failures are recovered after hydration, and a second failu
     assert.match(image, /if \(!src\) return null/);
 });
 test('delivery only serves the exact published cover and rejects private draft paths', () => {
+    assert.ok(read('routes/web.php').includes("base_path('routes/application.php')"));
     assert.match(route, /\/scenarios\/\{scenario\}\/cover\/\{filename\}/);
     assert.match(route, /whereNumber\('scenario'\)->where\('filename'/);
     assert.match(delivery, /\['published', 'closed'\]/);

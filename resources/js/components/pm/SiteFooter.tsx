@@ -7,9 +7,11 @@ import type { PmpPublicContent } from '@/types/pmp-public';
 import { shouldShowMemberFooter, shouldShowSiteFooter } from '@/components/pm/siteFooterVisibility';
 
 /** One approved footer presentation for public, member and auth pages. */
-export function SiteFooter({ member = false, pmpFooterContent, variant, homeEventsVisible = true, homeAiVisible = true }: { member?: boolean; pricingPrototype?: boolean; variant?: 'pmp' | 'contact' | 'home'; homeEventsVisible?: boolean; homeAiVisible?: boolean; pmpFooterContent?: PmpPublicContent['footer'] }) {
-    const page = usePage<{ siteFooter?: PmpPublicContent['footer'] }>();
-    const { available } = usePageVisibility();
+export function SiteFooter({ member = false, pmpFooterContent, variant: _variant, homepageChrome = false, homeEventsVisible = true, homeAiVisible = true }: { member?: boolean; pricingPrototype?: boolean; homepageChrome?: boolean; variant?: 'pmp' | 'contact' | 'home'; homeEventsVisible?: boolean; homeAiVisible?: boolean; pmpFooterContent?: PmpPublicContent['footer'] }) {
+    const page = usePage<{ siteFooter?: PmpPublicContent['footer']; growthNewsroomEnabled?: boolean }>();
+    const visibility = usePageVisibility();
+    // Growth pages previously withheld Newsroom links when its feature was off.
+    const available = (href: string) => visibility.available(href) && (!homepageChrome || page.props.growthNewsroomEnabled !== false || !/^\/(?:home\/)?(?:newsletter|newsroom)(?:[/?#]|$)/.test(href));
     const source = page.props.siteFooter ?? pmpFooterContent;
     const content = source ? { ...source,
         columns: source.columns.map(column => ({ ...column, links: column.links.filter(link => available(link.href)) })),
@@ -23,5 +25,5 @@ export function SiteFooter({ member = false, pmpFooterContent, variant, homeEven
     // Existing Laravel shared props provide the cached footer. Avoid additional frontend requests.
     if (!shouldShowSiteFooter(page.url) || !content) return null;
 
-    return <HomeFooter content={content} eventsVisible={homeEventsVisible} aiVisible={homeAiVisible}/>;
+    return <HomeFooter content={content} homepageChrome={homepageChrome} eventsVisible={homeEventsVisible} aiVisible={homeAiVisible}/>;
 }

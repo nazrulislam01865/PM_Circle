@@ -14,13 +14,15 @@ test('public and auth shells share the reference rail and responsive guide gutte
     assert.match(tokens, /\.pm-app\.pm-member-sidebar-layout \.pm-dash-body\s*\{[^}]*--pm-v2-container-width: 100%/);
 });
 
-test('public homepage never renders or queries the daily scenario preview, including demo mode', () => {
+test('Home shows a published scenario outside the community feed and excludes private activity', () => {
     const page = read('resources/js/pages/public/Home.tsx');
     const community = read('resources/js/components/home/v2/HomeCommunity.tsx');
     const controller = read('app/Http/Controllers/PublicSite/HomeController.php');
-    assert.doesNotMatch(page, /visible\('scenario'\)|scenario=\{|ScenarioSummary/);
+    assert.match(page, /visible\('scenario'\)/);
     assert.doesNotMatch(community, /DailyScenarioCard|pm-v2-scenario-card|scenario\.slug|visibility\.scenario/);
-    assert.doesNotMatch(controller, /Scenario::query|daily_challenge_settings|scenario_reactions|'scenario'\s*=>/);
+    assert.match(controller, /Scenario::query\(\)->where\('status', 'published'\)->where\('published_at', '<=', now\(\)\)/);
+    assert.match(controller, /orWhere\('expires_at', '>', now\(\)\)/);
+    assert.doesNotMatch(controller, /scenario_reactions|scenario_responses/);
     assert.match(page, /\['community', 'members', 'skills'\]/);
     assert.match(community, /<PostCardV2/);
     assert.match(community, /<CommunitySidebar/);

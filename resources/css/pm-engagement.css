@@ -296,3 +296,45 @@
 .pm-engagement-shell .pm-inline-reply-note button:hover {
     background: color-mix(in srgb, var(--primary-soft) 80%, var(--pm-action-blue) 20%);
 }
+
+/* The absolutely positioned tray must size to the choices, not the Like trigger. */
+:is(.growth-ui .gc-page, .growth-ui .gc-reader, .growth-ui .postactions, .pm-engagement-actions.pm-post-controls) .pm-home-reaction-root .pm-home-reaction-options {
+    display: flex; flex-flow: row nowrap; width: max-content;
+    max-width: min(320px, calc(100vw - 64px)); justify-content: flex-start;
+    overflow-x: auto; padding: 6px; gap: 4px; border-radius: 30px;
+    bottom: 100%;
+}
+:is(.growth-ui .gc-page, .growth-ui .gc-reader, .growth-ui .postactions, .pm-engagement-actions.pm-post-controls) .pm-home-reaction-options .pm-home-reaction-choice {
+    flex: 0 0 32px; min-width: 32px; width: 32px; min-height: 32px; height: 32px; padding: 0; border-radius: 50%;
+}
+.pm-engagement-actions.pm-post-controls, .growth-ui .postactions:has(.pm-home-reaction-root) {
+    display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap;
+}
+.pm-engagement-actions.pm-post-controls .pm-home-action,
+.growth-ui .postactions .pm-home-action {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    gap: 5px; padding: 5px 8px; font: 400 13px/1.5 var(--pmw-font); color: var(--pmw-muted);
+}
+:is(.pm-post-controls,.postactions) .pm-home-action[aria-pressed=true] {color:var(--pmw-primary);background:#eee9fc}
+@media(max-width:520px){
+    .pm-engagement-actions.pm-post-controls .pm-home-action,
+    .growth-ui .postactions:has(.pm-home-reaction-root) :is(.pm-home-action,button:not(.pm-home-reaction-choice),a) {
+        font-size: 12px; gap: 2px; padding-inline: 2px;
+    }
+}
+
+@media(max-width: 700px) {
+    :is(.pm-v2-post-actions,.pm-card-action-bar) .pm-engagement-shell .pm-engagement-actions.pm-post-controls .pm-home-action {
+        padding-inline: 2px; gap: 3px; font-size: 12px; min-height: 40px;
+    }
+    .pm-engagement-actions.pm-post-controls .pm-home-reaction-main .pm-home-reaction-label {display:inline}
+}
+@media(max-width: 380px) {
+    :is(.pm-post-controls,.postactions) .pm-action-label {
+        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+    }
+    :is(.pm-post-controls,.postactions) .pm-home-reaction-options .pm-home-reaction-choice,
+    .growth-ui .gc-page .pm-home-reaction-root .pm-home-reaction-options .pm-home-reaction-choice {
+        flex-basis:28px; min-width:28px; width:28px; height:28px; min-height:28px;
+    }
+}

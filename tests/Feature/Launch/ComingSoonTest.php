@@ -16,7 +16,7 @@ final class ComingSoonTest extends TestCase
 
     public function test_launch_page_is_isolated_and_existing_home_controller_is_preserved(): void
     {
-        config(['launch.launch_at' => '2027-01-01T00:00:00+06:00']);
+        config(['launch.launch_at' => '2027-01-05T09:00:00+06:00']);
         Http::preventStrayRequests();
         DB::enableQueryLog();
         DB::flushQueryLog();
@@ -25,17 +25,22 @@ final class ComingSoonTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
-            ->assertSee('Your next chapter.')
-            ->assertSee('Connected by AI.')
-            ->assertSee('January 1, 2027')
-            ->assertSee('2027-01-01T00:00:00+06:00')
-            ->assertSee('name="_token"', false)
-            ->assertSee('launch/hero.webp')
+            ->assertSee('<title>PMwaypoint — Your Next Waypoint</title>', false)
+            ->assertSee('<meta name="theme-color" content="#211D35">', false)
+            ->assertSee('Your next waypoint<span>is almost here.</span>', false)
+            ->assertSee('PMwaypoint is coming on 5 January 2027.')
+            ->assertSee('5 January 2027 · 9:00 AM (Dhaka)')
+            ->assertSee('const LAUNCH_TIMESTAMP = "2027-01-05T09:00:00+06:00";', false)
+            ->assertSee('https://www.linkedin.com/company/pmwaypoint/')
+            ->assertSeeInOrder(['Challenge your thinking.', 'Stay curious.', 'Grow together.'])
+            ->assertSee('Enable JavaScript to see the live countdown.')
+            ->assertDontSee('<form', false)
+            ->assertDontSee('launch/hero.webp')
             ->assertDontSee('data-page=', false)
             ->assertDontSee('<nav', false)
             ->assertDontSee('build/assets/');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control', ''));
-        $this->assertSame(9, substr_count($response->getContent(), '<article class="feature"'));
+        $this->assertSame(3, substr_count($response->getContent(), '<article class="tile '));
         $queries = DB::getQueryLog();
         $this->assertCount(1, $queries);
         $this->assertStringContainsString('home_page_contents', $queries[0]['query']);
@@ -43,6 +48,18 @@ final class ComingSoonTest extends TestCase
         $this->assertSame(config('launch.enabled') ? '/home' : '/', route('home', [], false));
         $this->assertSame(HomeController::class.'@index', app('router')->getRoutes()->getByName('home')->getActionName());
         Http::assertNothingSent();
+    }
+
+    public function test_unconfirmed_date_does_not_publish_a_fictitious_deadline(): void
+    {
+        foreach ([null, '', 'not a launch date'] as $value) {
+            config(['launch.launch_at' => $value]);
+            $this->get(route('launch.index'))->assertOk()
+                ->assertSee('const LAUNCH_TIMESTAMP = null;', false)
+                ->assertSee('Launch date to be announced.')
+                ->assertDontSee('PMwaypoint is coming on ')
+                ->assertDontSee('2027-01-05');
+        }
     }
 
     public function test_valid_submission_is_stored_once_and_does_not_create_an_account_or_send_mail(): void
@@ -72,7 +89,7 @@ final class ComingSoonTest extends TestCase
         $this->assertDatabaseCount('launch_subscribers', 0);
     }
 
-    public function test_no_javascript_form_can_submit_and_redirect_to_the_launch_form(): void
+    public function test_legacy_form_post_still_saves_and_returns_its_existing_redirect(): void
     {
         $this->post(route('launch.subscribe'), ['name' => 'Visitor', 'profession' => 'Engineer', 'email' => 'visitor@example.com'])
             ->assertStatus(303)->assertRedirect(route('launch.index').'#notify')->assertSessionHas('launch_status');

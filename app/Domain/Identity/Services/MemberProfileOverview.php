@@ -9,10 +9,10 @@ use Illuminate\Support\Arr;
 /** Explicit read-only projection: never send the owner's account or resume payload. */
 final class MemberProfileOverview
 {
-    public function forMember(User $member, Profile $profile, ?User $viewer, bool $includeSections = true): array
+    public function forMember(User $member, Profile $profile, ?User $viewer, bool $includeSections = true, bool $previewAudience = false): array
     {
         $visible = array_values(array_filter(ProfileFieldPrivacy::keys(),
-            fn (string $key) => ProfileFieldPrivacy::visible($profile, $key, $viewer, $member->id)));
+            fn (string $key) => ProfileFieldPrivacy::visible($profile, $key, $viewer, $previewAudience ? -1 : $member->id)));
         $can = fn (string $key): bool => in_array($key, $visible, true);
         $value = fn (string $key, mixed $value, mixed $default = '') => $can($key) ? $value : $default;
         $details = $profile->editor_details ?? [];

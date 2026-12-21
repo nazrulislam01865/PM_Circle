@@ -8,7 +8,7 @@ import type { RequestToJoin } from '@/components/home/HomeEngagement';
 import type { HomePost } from '@/components/home/HomePostPreview';
 import type { HomeMember } from '@/types/home';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
-import { HomeSectionTitle } from './HomeUi';
+
 
 const samplePosts: HomePost[] = [
     { id: -1, title: 'How do you handle a last-minute scope request?', body: 'Our sponsor asked for an extra report two days before launch. What would you ask before deciding whether to take it on?', topic: 'Questions', likes_count: 8, comments_count: 0, published_at: null, author: { name: 'Nadia Rahman', profile: { role: 'Project Coordinator' } } },
@@ -49,21 +49,20 @@ export function HomeCommunity({ posts, members, content, canInteract, onJoin, vi
     const showMain = visibility.community;
     const showSide = visibility.members || visibility.skills;
     if (!showMain && !showSide) return null;
-    return <section className="pm-v2-community-section" id="pm-v2-community" aria-labelledby={content.community_intro.enabled ? "pm-v2-community-title" : undefined} aria-label={!content.community_intro.enabled ? content.community_intro.heading : undefined}><div className="pm-v2-container">
-        {content.community_intro.enabled && <HomeSectionTitle id="pm-v2-community-title" title={content.community_intro.heading} description={content.community_intro.description}/>}
-        <div className={`pm-v2-community-columns${!showMain || !showSide ? ' pm-v2-community-one-column' : ''}`}>
-            {showMain && <div className="pm-v2-community-feed">
-                <div className="pm-v2-subsection-line">{content.community.heading}</div>
-                {visibility.community && <GuestDiscussionComposer onJoin={onJoin} label={content.community.compose_label}/>}
-                {visibility.community && <div className="pm-v2-community-posts">
-                    {(posts.length ? posts : isDemo ? samplePosts.slice(0, content.community.limit) : []).map(post => <PostCardV2 key={post.id} post={post} sample={!posts.length}
-                        canInteract={canInteract} onJoin={onJoin}/>) }
-                    {!posts.length && !isDemo && <p>{content.community.empty_message}</p>}
-                    {!posts.length && isDemo && <p className="sr-only">Example discussions · <Link href={applicationUrl("/community")}>Browse published posts</Link></p>}
-                </div>}
-            </div>}
+    return <section className="gr-wrap gr-band" id="pm-v2-community">
+        {content.community_intro.enabled && <div className="gr-line"><div><h2>Grow together</h2><p>A community that learns from one another.</p></div>
+        {showMain && <Link href={applicationUrl('/community')}>Join the conversation</Link>}</div>}
+        {showMain && <>
+            <img className="gr-people" loading="lazy" src="/images/home/growth/grow-together-notes.webp" alt="Two colleagues comparing handwritten notes"/>
+            <div className="gr-two gr-posts">
+                {(posts.length ? posts : isDemo ? samplePosts.slice(0, content.community.limit) : []).map(post => <PostCardV2 key={post.id} post={post} sample={!posts.length} canInteract={canInteract} onJoin={onJoin}/>)}
+                {!posts.length && <p>{isDemo?'Example discussions':content.community.empty_message}</p>}
+            </div>
+        </>}
+        <details className="gr-resources"><summary className="pm-v2-subsection-line">{content.community.heading}</summary>
+            {showMain && <GuestDiscussionComposer onJoin={onJoin} label={content.community.compose_label}/>}
             {showSide && <CommunitySidebar members={visibility.members ? members : []}
                 content={visibility.members ? content.members : undefined} skills={visibility.skills ? content.skills : undefined} isDemo={isDemo}/>}
-        </div>
-    </div></section>;
+        </details>
+    </section>;
 }

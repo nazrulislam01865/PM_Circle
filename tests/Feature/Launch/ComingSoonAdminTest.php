@@ -27,7 +27,7 @@ final class ComingSoonAdminTest extends TestCase
         $this->put(route('admin.coming-soon.update'), ['launch_at' => '2027-02-15T09:30'])
             ->assertRedirect(route('admin.coming-soon.index'))->assertSessionHas('status');
         $this->assertDatabaseHas('home_page_contents', ['key' => LaunchSettings::KEY, 'revision' => 1]);
-        $this->get(route('launch.index'))->assertOk()->assertSee('February 15, 2027')->assertSee('2027-02-15T09:30:00+06:00');
+        $this->get(route('launch.index'))->assertOk()->assertSee('15 February 2027 · 9:30 AM (Dhaka)')->assertSee('PMwaypoint is coming on 15 February 2027.')->assertSee('2027-02-15T09:30:00+06:00');
         $this->get(route('admin.coming-soon.index'))->assertInertia(fn (Assert $page) => $page->where('launchAt', '2027-02-15T09:30'));
         $this->put(route('admin.coming-soon.update'), ['launch_at' => '2027-02-30T09:30'])->assertSessionHasErrors('launch_at');
         $this->get(route('launch.index'))->assertSee('2027-02-15T09:30:00+06:00');

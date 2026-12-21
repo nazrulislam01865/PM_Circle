@@ -72,6 +72,7 @@
 
 /* Public homepage styles must load after legacy site styles to prevent cascade overrides. */
 @import './pm-home-v2-layout.css';
+@import './pmw.css';
 @import './pm-home-v2-sections.css';
 @import './pm-home-v2-responsive.css';
 @import './pm-simulator-catalog.css';

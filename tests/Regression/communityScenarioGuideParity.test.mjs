@@ -16,6 +16,9 @@ function rule(css, selector) {
     return css.slice(start, css.indexOf('}', start) + 1);
 }
 
+const response = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
+const growthCss = read('resources/css/pm-growth-challenge.css');
+
 test('scenario library uses page H1 while the detail article uses section H2 and subsection H3 visual roles', () => {
     const pageHeading = rule(daily, '.pm-challenge-heading-row h1');
     assert.match(pageHeading, /font-size: var\(--text-h1\)/);
@@ -41,21 +44,19 @@ test('scenario library uses page H1 while the detail article uses section H2 and
 });
 
 test('community and scenario fields use shared control and error contracts in both shells', () => {
-    for (const selector of ['.pm-feed-search-input', '.pm-inline-guest-textarea', '.pm-response-textarea', '.pm-challenge-search input', '.pm-challenge-sort-wrap select', '.pm-sort-dropdown']) {
-        assert.ok(controls.includes(selector));
-    }
-    assert.match(controls, /\)\[aria-invalid="true"\]\s*\{\s*border-color: var\(--red\)/);
-    assert.match(detail, /aria-invalid=\{Boolean\(form.errors.body\)\}/);
-    assert.doesNotMatch(detail, /className="pm-sort-dropdown"\s+style=/);
+    assert.match(controls, /\)\[aria-invalid="true"\]\s*\{/);
+    assert.match(response, /aria-invalid=\{Boolean\(error\)\}/);
+    assert.match(response, /aria-describedby=\{error \? statusId \+ ' ' \+ errorId : statusId\}/);
+    assert.match(response, /id=\{errorId\} role="alert"/);
+    assert.match(growthCss, /\.growth-ui \.gc-reader textarea\[aria-invalid="true"\]/);
     assert.match(rule(tabs, '.pm-feed-scope-tab'), /font-size: var\(--text-ui\)/);
     assert.doesNotMatch(feed, /fontSize:/);
 });
 
 test('scenario response body avoids the profile card padding and keeps the original text', () => {
-    assert.match(rule(daily, '.pm-scenario-detail-page .pm-response-card > .pm-card-body'), /padding: 0/);
-    assert.match(rule(daily, '.pm-scenario-detail-page .pm-response-card > .pm-card-body'), /var\(--text-body\)\/var\(--line-body\)/);
-    assert.match(detail, /\{resp.body\}/);
-    assert.match(detail, /<ScenarioStoryContent scenario=\{scenario\}/);
-    assert.match(detail, /<ScenarioDetailsAside scenario=\{scenario\}/);
-    assert.match(feed, /<PostCard post=\{post\}/);
+    assert.match(growthCss, /\.growth-ui \.gc-reader \.gc-body \{[^}]*white-space: pre-wrap/);
+    assert.match(growthCss, /\.growth-ui \.gc-reader \.gc-body \{[^}]*padding: 0/);
+    assert.match(detail, /<CommentMentionText body=\{item.body\} mentions=\{item.mentions\}/);
+    assert.match(detail, /className="gc-body">\{ownAnswer.body\}/);
+    assert.match(feed, /<GrowthPost post=\{post\}/);
 });

@@ -5,11 +5,11 @@ import { edge, initialWindow, mergeWindow, removeFromWindow, type Direction, typ
 export type { FeedPage } from './feedWindow';
 
 type Filter = { tab: string; viewerId?: number; topic?: string; search?: string | null;
-    context?: 'community' | 'dashboard'; bounded?: boolean; estimateHeight?: number };
+    tag?: string; sort?: string; growthView?: string; context?: 'community' | 'dashboard'; bounded?: boolean; estimateHeight?: number };
 
 /** Never restore stale private feed snapshots: the server authorizes every continuation. */
 export function useSlidingFeed<T extends Keyed>(initial: FeedPage<T>, filter: Filter) {
-    const key = JSON.stringify([filter.viewerId ?? 0, filter.tab, filter.topic ?? 'All', filter.search ?? '', filter.context ?? 'community', Boolean(filter.bounded)]);
+    const key = JSON.stringify([filter.viewerId ?? 0, filter.tab, filter.topic ?? 'All', filter.search ?? '', filter.tag ?? '', filter.sort ?? 'newest', filter.growthView ?? '', filter.context ?? 'community', Boolean(filter.bounded)]);
     const [state, setState] = useState(() => initialWindow(initial));
     const [identity, setIdentity] = useState({ key, initial });
     const [loading, setLoading] = useState(false);
@@ -43,6 +43,9 @@ export function useSlidingFeed<T extends Keyed>(initial: FeedPage<T>, filter: Fi
         const stillCurrent = () => request.current === operation && generation.current === operation.generation && !operation.abort.signal.aborted;
         setLoading(true);
         const params = new URLSearchParams({ cursor, tab: filter.tab, topic: filter.topic ?? 'All', context: filter.context ?? 'community' });
+        if (filter.tag) params.set('tag', filter.tag);
+        if (filter.sort && filter.sort !== 'newest') params.set('sort', filter.sort);
+        if (filter.growthView) params.set('view', filter.growthView);
         if (filter.search?.trim()) params.set('search', filter.search.trim());
         try {
             const response = await fetch(applicationUrl(`/community/feed-page?${params}`), { credentials: 'same-origin', signal: operation.abort.signal,
@@ -69,7 +72,7 @@ export function useSlidingFeed<T extends Keyed>(initial: FeedPage<T>, filter: Fi
             // Object identity, not just the filter key: an older finally cannot clear a newer request.
             if (stillCurrent()) { request.current = null; setLoading(false); }
         }
-    }, [ready, error, filter.tab, filter.topic, filter.search, filter.context, filter.bounded, filter.estimateHeight, commit]);
+    }, [ready, error, filter.tab, filter.topic, filter.search, filter.tag, filter.sort, filter.growthView, filter.context, filter.bounded, filter.estimateHeight, commit]);
     const loadMore = useCallback(() => { void load('next'); }, [load]);
     const loadPrevious = useCallback(() => { if (filter.bounded) void load('previous'); }, [load, filter.bounded]);
     const removeItem = useCallback((id: number) => {

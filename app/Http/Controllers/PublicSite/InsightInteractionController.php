@@ -51,20 +51,27 @@ class InsightInteractionController extends Controller
         return response()->json(InsightEngagement::comments($article->id,$request->user()?->id,$data['page']??1, store: static::STORE));
     }
 
+    /** Per-store fields. Insights keeps its existing schema and behavior. */
+    protected function commentAttributes(Request $request): array
+    {
+        return [];
+    }
+
     public function comment(Request $request, string $slug)
     {
         $article = $this->article($slug,'commentsEnabled');
         $data = $request->validate(['body'=>['required','string','max:2000'],'parent_id'=>['nullable','integer'],'request_key'=>['required','uuid']] + CommentMentions::rules());
         $parent = $data['parent_id']??null;
         abort_if(trim($data['body'])==='',422);
-        DB::transaction(function () use ($article,$request,$data,$parent): void {
+        $attributes = $this->commentAttributes($request);
+        DB::transaction(function () use ($article,$request,$data,$parent,$attributes): void {
             if ($parent !== null) abort_unless(DB::table(static::STORE.'_comments')->where('article_id',$article->id)->where('id',$parent)->whereNull('parent_id')->whereNull('hidden_at')->lockForUpdate()->first(['id']),404);
             $replyAuthor = null;
             if ($parent !== null && ! empty($data['mentions'])) {
                 $replyAuthor = DB::table(static::STORE.'_comments')->where('article_id', $article->id)->where('id', $data['reply_to_id'] ?? $parent)->where(fn ($q) => $q->where('id', $parent)->orWhere('parent_id', $parent))->whereNull('hidden_at')->value('user_id');
             }
             $mentions = CommentMentions::resolve($request->user(), trim($data['body']), $data['mentions'] ?? [], $replyAuthor === null ? null : (int) $replyAuthor);
-            DB::table(static::STORE.'_comments')->insertOrIgnore(['article_id'=>$article->id,'user_id'=>$request->user()->id,'parent_id'=>$parent,'body'=>trim($data['body']),'mentions'=>$mentions ? json_encode($mentions, JSON_THROW_ON_ERROR) : null,'request_key'=>$data['request_key'],'created_at'=>now(),'updated_at'=>now()]);
+            DB::table(static::STORE.'_comments')->insertOrIgnore([...$attributes,'article_id'=>$article->id,'user_id'=>$request->user()->id,'parent_id'=>$parent,'body'=>trim($data['body']),'mentions'=>$mentions ? json_encode($mentions, JSON_THROW_ON_ERROR) : null,'request_key'=>$data['request_key'],'created_at'=>now(),'updated_at'=>now()]);
         });
         return response()->json(InsightEngagement::comments($article->id, $request->user()->id, rootId: $parent === null ? null : (int) $parent, store: static::STORE));
     }

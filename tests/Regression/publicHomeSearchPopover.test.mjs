@@ -34,7 +34,7 @@ test('old compact search control and centered navigation are restored at all wid
     const header = read('resources/js/components/home/v2/HomeHeader.tsx');
     const css = read('resources/css/pm-home-v2-layout.css');
     assert.match(header, /className="pm-v2-search-toggle"/);
-    assert.match(header, /\{!brandOnly && searchOpen && <HomeSearch onClose=\{close\}\/>\}/);
+    assert.match(header, /\{!brandOnly && searchOpen && <HomeSearch onClose=\{close\} unifiedSearchHref=\{unifiedSearchHref\}\/>\}/);
     assert.doesNotMatch(header, /HomeSearchForm|pm-v2-search-anchor|authEntry/);
     assert.match(css, /\.pm-v2-header-nav \{ flex: 1; justify-content: center; \}/);
     assert.doesNotMatch(css, /pm-v2-search-inline|pm-v2-search-anchor/);

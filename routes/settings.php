@@ -12,10 +12,16 @@ Route::middleware(['auth', 'pm.member'])->group(function () {
     Route::redirect('settings', \App\Support\ApplicationPath::url('/settings/account'));
     Route::get('settings/account', [AccountSettingsController::class, 'edit'])->middleware(['verified', 'pm.onboarded'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':account')->name('account-settings.edit');
     Route::get('settings/account/payments', [AccountSettingsController::class, 'payments'])->middleware(['verified', 'pm.onboarded', 'throttle:30,1'])->name('account-settings.payments');
+    Route::patch('settings/account/email', [AccountSettingsController::class, 'email'])->middleware(['verified','pm.onboarded','throttle:5,1',\App\Http\Middleware\EnforceModuleAccess::class.':account'])->name('account-settings.email');
     Route::patch('settings/account', [AccountSettingsController::class, 'update'])->middleware(['verified', 'pm.onboarded', 'throttle:20,1'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':account')->name('account-settings.update');
     Route::post('settings/account/revoke-sessions', [AccountSettingsController::class, 'revokeOtherSessions'])->middleware(['verified', 'pm.onboarded', 'throttle:5,1'])->name('account-settings.revoke-sessions');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile')->name('profile.edit');
+    Route::middleware(['verified','pm.onboarded', \App\Http\Middleware\EnforceModuleAccess::class.':profile'])->group(function () {
+        Route::get('settings/profile/setup', [\App\Http\Controllers\Settings\GrowthProfileSetupController::class,'show'])->name('profile.growth.setup');
+        Route::patch('settings/profile/setup', [\App\Http\Controllers\Settings\GrowthProfileSetupController::class,'update'])->middleware(['throttle:30,1',SyncProfileCompletionReward::class])->name('profile.growth.setup.update');
+    });
+    Route::patch('settings/profile/growth/{section}', \App\Http\Controllers\Settings\GrowthProfileSectionController::class)->whereIn('section',['basic','about','experience','education','certifications','skills','links','achievements','privacy'])->middleware(['verified','pm.onboarded', 'throttle:45,1', SyncProfileCompletionReward::class, \App\Http\Middleware\EnforceModuleAccess::class.':profile'])->name('profile.growth.section');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware(SyncProfileCompletionReward::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile')->name('profile.update');
     Route::post('settings/profile/experiences', [ProfileController::class, 'saveExperience'])->middleware(SyncProfileCompletionReward::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile')->name('profile.experiences.save');
     Route::post('settings/profile/projects', [ProfileEntryController::class, 'saveProject'])->middleware(SyncProfileCompletionReward::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile')->name('profile.projects.save');

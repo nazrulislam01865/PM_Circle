@@ -1,0 +1,112 @@
+<?php
+
+namespace Tests\Feature\Members;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class GrowthProfileTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    private function member(array $profile=[]): User
+    {
+        $user = User::factory()->create(['onboarding_step'=>3]);
+        $user->profile()->create(['visibility'=>'public',...$profile]);
+        return $user;
+    }
+
+    public function test_owner_guest_preview_and_other_member_cannot_expand_visibility(): void
+    {
+        $owner=$this->member(['about'=>'Members only bio','field_visibility'=>['professional_summary'=>'community','current_job_title'=>'private'],'role'=>'Secret role']);
+        $viewer=$this->member();
+        $page='/members/'.$owner->id;
+        $this->actingAs($owner)->get($page.'?preview=guest')->assertOk()->assertInertia(fn($p)=>$p->where('overview.profile.about','')->where('overview.profile.role','')->where('preview','guest')->where('canInteract',false)->missing('overview.profile.email'));
+        $this->get($page.'?preview=member')->assertOk()->assertInertia(fn($p)=>$p->where('overview.profile.about','Members only bio')->where('overview.profile.role',''));
+        $this->actingAs($viewer)->get($page.'?preview=owner')->assertOk()->assertInertia(fn($p)=>$p->where('overview.profile.role','')->where('isOwnProfile',false)->where('preview',null)->where('network',null));
+        $owner->profile()->update(['visibility'=>'private']);
+        $this->get($page.'?preview=owner')->assertNotFound();
+        $this->actingAs($owner)->get($page.'?preview=guest')->assertOk()->assertInertia(fn($p)=>$p->component('members/Unavailable')->missing('overview'));
+    }
+
+    public function test_connections_require_reciprocal_opt_in_and_private_records_never_become_public(): void
+    {
+        $owner=$this->member(['field_visibility'=>['connections'=>'public','full_name'=>'private']]);
+        $follower=$this->member(['field_visibility'=>['connections'=>'public']]);
+        $private=$this->member(['field_visibility'=>['connections'=>'private']]);
+        foreach([$follower,$private] as $u) \Illuminate\Support\Facades\DB::table('member_follows')->insert(['follower_id'=>$u->id,'followed_id'=>$owner->id,'created_at'=>now(),'updated_at'=>now()]);
+        $base='/members/'.$owner->id;
+        $this->get($base.'?network=followers')->assertOk()->assertInertia(fn($p)=>$p->where('network.followers',1)->where('network.people.0.id',$follower->id)->missing('network.people.0.email'));
+        $create=fn($visibility,$anon=false)=>\App\Models\Post::create(['author_id'=>$owner->id,'body'=>'Contribution','topic'=>'Questions','visibility'=>$visibility,'status'=>'published','published_at'=>now(),'is_anonymous'=>$anon]);
+        $public=$create('public');$members=$create('members');$create('members',true);
+        $this->actingAs($owner)->get($base.'?preview=member&tab=posts')->assertOk()->assertInertia(fn($p)=>$p->has('posts.data',2)->where('posts.data.0.id',$members->id)->where('posts.data.0.author.name','PMwaypoint member')->where('posts.data.0.viewer_is_author',false));
+        $this->get($base.'?preview=guest&tab=posts')->assertOk()->assertInertia(fn($p)=>$p->has('posts.data',1)->where('posts.data.0.id',$public->id));
+    }
+
+    public function test_section_updates_only_owned_fields_and_retains_private_records(): void
+    {
+        $owner=$this->member(['about'=>'Original','editor_details'=>['records'=>['research'=>[['title'=>'Keep']]]]]);
+        $other=$this->member();
+        $this->actingAs($owner)->patch('/settings/profile/growth/about',['about'=>'Updated','user_id'=>$other->id])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('Updated',$owner->fresh()->profile->about);
+        $this->assertSame('Keep',$owner->fresh()->profile->editor_details['records']['research'][0]['title']);
+        $this->assertNull($other->fresh()->profile->about);
+        $row=$other->experiences()->create(['job_title'=>'Keep','organization'=>'Org','start_date'=>'2022']);
+        $this->patch('/settings/profile/growth/experience',['action'=>'remove','id'=>$row->id])->assertNotFound();
+        $this->assertDatabaseHas('experiences',['id'=>$row->id,'job_title'=>'Keep']);
+        $this->patch('/settings/profile/growth/experience',['action'=>'save','title'=>'Lead','organization'=>'Org','period'=>'2022 – Present'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertDatabaseHas('experiences',['user_id'=>$owner->id,'job_title'=>'Lead','start_date'=>'2022','is_current'=>true]);
+        $this->patch('/settings/profile/growth/achievements',['badge'=>'not-earned','audience'=>'public'])->assertNotFound();
+        $this->patch('/settings/profile/growth/links',['links'=>['invalid-url']])->assertSessionHasErrors('links.0');
+    }
+
+    public function test_growth_profile_basics_cannot_change_sign_in_email(): void
+    {
+        $owner = $this->member();
+        $existingEmail = $owner->email;
+        $this->actingAs($owner)->patch('/settings/profile/growth/basic', [
+            'name' => 'New display name', 'headline' => 'New headline', 'email' => 'other@example.test',
+        ])->assertSessionHasErrors('email');
+        $this->assertSame($existingEmail, $owner->fresh()->email);
+        $this->patch('/settings/profile/growth/basic', [
+            'name' => 'New display name', 'headline' => 'New headline',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('New display name', $owner->fresh()->name);
+        $this->assertSame('New headline', $owner->fresh()->profile->headline);
+        $this->assertSame($existingEmail, $owner->fresh()->email);
+    }
+
+    public function test_account_email_requires_password_and_a_changed_identity_requires_verification(): void
+    {
+        config()->set('pmwaypoint.email_verification_required',true);
+        $owner=$this->member();
+        $other=$this->member();
+        $old=$owner->email;
+        $this->actingAs($owner)->patch('/settings/account/email',['email'=>'new@example.test','password'=>'wrong'])->assertSessionHasErrors('password');
+        $this->assertSame($old,$owner->fresh()->email);
+        $this->patch('/settings/account/email',['email'=>$other->email,'password'=>'password'])->assertSessionHasErrors('email');
+        $this->patch('/settings/account/email',['email'=>'new@example.test','password'=>'password'])->assertSessionHasNoErrors()->assertRedirect(route('verification.notice'));
+        $this->assertSame('new@example.test',$owner->fresh()->email);
+        $this->assertNull($owner->fresh()->email_verified_at);
+    }
+
+    public function test_optional_steps_persist_without_replacing_original_interests(): void
+    {
+        $owner=$this->member(['editor_details'=>['records'=>['interests'=>[['title'=>'Previous','description'=>'Keep']]]]]);
+        $this->actingAs($owner)->get('/settings/profile/setup?step=3')->assertOk()->assertInertia(fn($p)=>$p->component('settings/GrowthProfileSetup')->where('step',3));
+        $this->patch('/settings/profile/setup',['step'=>2,'value'=>'Delivery manager'])->assertSessionHasNoErrors()->assertRedirect(route('profile.growth.setup',['step'=>3]));
+        $this->assertSame('Delivery manager',$owner->fresh()->profile->headline);
+        $topic=\App\Domain\Community\Queries\GrowthConversations::topics()[0];
+        $this->patch('/settings/profile/setup',['step'=>3,'value'=>$topic])->assertSessionHasNoErrors()->assertRedirect(route('profile.growth.setup',['step'=>4]));
+        $this->assertSame([$topic,'Previous'],array_column($owner->fresh()->profile->editor_details['records']['interests'],'title'));
+        $this->patch('/settings/profile/setup',['step'=>3,'value'=>'Not a configured topic'])->assertSessionHasErrors('value');
+        $this->assertSame(3,$owner->fresh()->onboarding_step);
+    }
+}

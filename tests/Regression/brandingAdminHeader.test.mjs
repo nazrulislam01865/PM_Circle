@@ -41,8 +41,8 @@ test('admin sign-in shares the public header in logo-only mode and preserves the
 test('logo-only header excludes navigation, utilities and search from the rendered branch', () => {
     const header = read('resources/js/components/home/v2/HomeHeader.tsx');
     assert.match(header, /brandOnly = false/);
-    assert.match(header, /<Brand \/>\s*\{!brandOnly && <>[\s\S]*?<nav[^>]*className=[\s\S]*?pm-v2-header-utilities[\s\S]*?<\/>\}/);
-    assert.match(header, /\{!brandOnly && searchOpen && <HomeSearch onClose=\{close\}\/?>\}/);
+    assert.match(header, /<Brand \/>\}?\s*\{!brandOnly && <>[\s\S]*?<nav[^>]*className=[\s\S]*?pm-v2-header-utilities[\s\S]*?<\/>\}/);
+    assert.match(header, /\{!brandOnly && searchOpen && <HomeSearch onClose=\{close\} unifiedSearchHref=\{unifiedSearchHref\}\/>\}/);
 });
 test('uploaded artwork has no added background in any theme or footer', () => {
     const css = read('resources/css/pm-branding.css');

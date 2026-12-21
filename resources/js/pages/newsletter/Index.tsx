@@ -1,230 +1,239 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { BookOpen, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import { applicationUrl } from '@/lib/application-url';
+import { usePageVisibility } from '@/components/availability/pageVisibility';
+import { GrowthNewsCard, shortDate, storyPath, type NewsStory } from '@/components/newsroom/GrowthNewsCard';
+import '../../../css/pm-growth-news.css';
 
-type Story = {
-    slug: string;
-    title: string;
-    summary: string;
-    category: string;
-    published_at: string;
-    cover: string | null;
-    hero_alt: string;
-    tags: string[];
-};
+type Filters = { q: string; type: string; topic: string; geo: string };
 type Props = {
-    issues: { data: Story[]; page: number; pages: number };
+    issues: { data: NewsStory[]; page: number; pages: number; total: number };
     saved: boolean;
+    filters: Filters;
+    facets: { types: string[]; topics: string[]; geographies: string[] };
+};
+const currentUrl = (f: Filters, saved: boolean, page = 1) => {
+    const params = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
+    if (saved) params.set('saved', '1');
+    if (page > 1) params.set('page', String(page));
+    return applicationUrl('/newsroom' + (params.size ? '?' + params : ''));
 };
 
-const date = (value: string) =>
-    new Intl.DateTimeFormat('en-GB', {
-        dateStyle: 'medium',
-        timeZone: 'Asia/Dhaka',
-    }).format(
-        new Date(
-            /[zZ]|[+-]\d\d:?\d\d$/.test(value)
-                ? value
-                : `${value.replace(' ', 'T')}Z`,
-        ),
-    );
-const address = (story: Story) => applicationUrl(`/newsroom/${story.slug}`);
-
-/** The title beside it is the real link, so the picture is decorative and skipped by the keyboard. */
-const Cover = ({ story }: { story: Story }) => (
-    <Link
-        className="nl-news-cover"
-        href={address(story)}
-        tabIndex={-1}
-        aria-hidden="true"
-    >
-        {story.cover ? (
-            <img src={applicationUrl(story.cover)} alt="" loading="lazy" />
-        ) : (
-            <span className="nl-news-cover-empty">No cover image</span>
-        )}
-    </Link>
-);
-const Meta = ({ story }: { story: Story }) => (
-    <p className="nl-news-meta">
-        <span className="nl-news-pill">{story.category}</span>
-        <time dateTime={story.published_at}>{date(story.published_at)}</time>
-    </p>
-);
-const Tags = ({ story }: { story: Story }) => {
-    const tags = story.tags.filter((tag) => tag !== story.category);
-    return tags.length > 0 ? (
-        <ul className="nl-news-tags" aria-label="Tags">
-            {tags.map((tag) => (
-                <li key={tag}>{tag}</li>
-            ))}
-        </ul>
-    ) : null;
-};
-
-export default function NewsletterIndex({ issues, saved }: Props) {
-    const user = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>()
-        .props.auth?.user;
-    const lead = saved ? undefined : issues.data[0];
-    const rest = saved ? issues.data : issues.data.slice(1);
-    const page = (number: number) =>
-        applicationUrl(`/newsroom?${saved ? 'saved=1&' : ''}page=${number}`);
-
+function NewsList({ issues, saved, filters, facets }: Props) {
+    const member = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>().props.auth?.user;
+    const { available } = usePageVisibility();
+    const [q, setQ] = useState(filters.q);
+    const [prior, setPrior] = useState<NewsStory[]>([]);
+    const [hidden, setHidden] = useState<string[]>([]);
+    const [loading, setLoading] = useState(false);
+    useEffect(() => {
+        setQ(filters.q);
+    }, [filters.q]);
+    const all = [
+        ...new Map(
+            [...prior, ...issues.data].filter((s) => !hidden.includes(s.slug)).map((s) => [s.slug, s]),
+        ).values(),
+    ];
+    const filtered = saved || Object.values(filters).some(Boolean) || (issues.page > 1 && !prior.length);
+    const browse = (next: Partial<Filters>) =>
+        router.get(currentUrl({ ...filters, q, ...next }, saved), {}, { preserveScroll: true });
+    const changeSaved = (s: NewsStory, b: boolean) => {
+        if (saved && !b) setHidden((v) => [...v, s.slug]);
+    };
+    const more = () => {
+        if (loading) return;
+        setLoading(true);
+        const before = all;
+        router.get(
+            currentUrl(filters, saved, issues.page + 1),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                only: ['issues'],
+                onSuccess: () => setPrior(before),
+                onFinish: () => setLoading(false),
+            },
+        );
+    };
     return (
-        <PublicLayout
-            siteLayout
-            homePrototype
-            guideLayout
-            active="/newsroom"
-            memberBanner
-            banner={
-                saved
-                    ? {
-                          title: 'Saved articles',
-                          description: 'Newsroom articles you saved to read later.',
-                          parents: [{ label: 'Newsroom', href: '/newsroom' }],
-                          titleId: 'pm-newsroom-title',
-                      }
-                    : {
-                          title: 'Newsroom',
-                          description:
-                              'Project management news, practical guides and analysis.',
-                          titleId: 'pm-newsroom-title',
-                      }
-            }
-        >
-            <Head title={saved ? 'Saved articles' : 'Newsroom'}>
-                <meta
-                    name="description"
-                    content="Project management news, practical guides and analysis from PMwaypoint."
+        <div className="growth-news">
+            <header className="intro">
+                <h1>News &amp; Insights</h1>
+                <p>Stay curious. Stay ahead.</p>
+            </header>
+            <div className="notice">
+                <Sparkles className="ico" aria-hidden="true" />{' '}
+                <strong>AI-assisted editorial content.</strong> Read the sources and editorial notes alongside
+                each story.
+            </div>
+            <form
+                className="filters"
+                role="search"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    browse({ q: q.trim() });
+                }}
+            >
+                <input
+                    aria-label="Search news and insights"
+                    type="search"
+                    placeholder="Search news and insights"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    onBlur={(e) => {
+                        if (q.trim() !== filters.q && !e.currentTarget.form?.contains(e.relatedTarget))
+                            browse({ q: q.trim() });
+                    }}
                 />
-            </Head>
-            <div className="nl-news">
-                <nav className="pm-workspace-tabs" aria-label="Newsroom views">
-                    <Link
-                        className="pm-workspace-tab"
-                        href={applicationUrl('/newsroom')}
-                        aria-current={saved ? undefined : 'page'}
+                {(
+                    [
+                        ['type', 'All types', facets.types],
+                        ['topic', 'All topics', facets.topics],
+                        ['geo', 'All geographies', facets.geographies],
+                    ] as const
+                ).map(([key, label, choices]) => (
+                    <select
+                        key={key}
+                        aria-label={label}
+                        value={filters[key]}
+                        onChange={(e) => browse({ [key]: e.target.value })}
                     >
-                        Latest
-                    </Link>
+                        <option value="">{label}</option>
+                        {[...new Set([...choices, ...(filters[key] ? [filters[key]] : [])])].map((c) => (
+                            <option key={c}>{c}</option>
+                        ))}
+                    </select>
+                ))}
+            </form>
+            <nav className="tabs" aria-label="Newsroom views">
+                <Link
+                    href={currentUrl(filters, false)}
+                    preserveScroll
+                    className={!saved ? 'active' : ''}
+                    aria-current={!saved ? 'page' : undefined}
+                >
+                    Latest stories
+                </Link>
+                {(member || saved) && (
                     <Link
-                        className="pm-workspace-tab"
-                        href={applicationUrl('/newsroom?saved=1')}
+                        href={currentUrl(filters, true)}
+                        preserveScroll
+                        className={saved ? 'active' : ''}
                         aria-current={saved ? 'page' : undefined}
                     >
                         Saved
                     </Link>
-                </nav>
-                {!issues.data.length && (
-                    <div className="nl-news-empty">
-                        <h2>
-                            {saved
-                                ? 'No saved articles'
-                                : 'No published articles yet'}
-                        </h2>
+                )}
+            </nav>
+            {!filtered && all.length > 0 && (
+                <>
+                    <section className="tiles growth-news-tiles" aria-label="Featured stories">
+                        <div className="lead">
+                            <GrowthNewsCard key={all[0].slug} story={all[0]} />
+                        </div>
+                        <div className="stack">
+                            {all.slice(1, 4).map((s, i) => (
+                                <GrowthNewsCard key={s.slug} story={s} index={i + 1} compact />
+                            ))}
+                        </div>
+                    </section>
+                    {all.length > 4 && (
+                        <section className="card soft">
+                            <div className="between">
+                                <h3>Daily Brief</h3>
+                                <small>
+                                    {shortDate(all[4].published_at)} · {Math.min(3, all.length - 4)} things to
+                                    know
+                                </small>
+                            </div>
+                            <div className="grid g3 growth-news-spaced">
+                                {all.slice(4, 7).map((s) => (
+                                    <Link key={s.slug} href={applicationUrl(storyPath(s.slug))}>
+                                        <div className="meta">
+                                            {[s.kind, s.geography].filter(Boolean).join(' · ')}
+                                        </div>
+                                        <h4>{s.title}</h4>
+                                    </Link>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+                </>
+            )}
+            <section className="section">
+                <header className="sectionhead">
+                    <div>
+                        <h2>{filtered ? 'Search results' : 'More news & insights'}</h2>
                         <p>
-                            {!saved
-                                ? 'New articles will appear here after publication.'
-                                : !user
-                                  ? 'Log in to see the articles you saved.'
-                                  : user.is_admin
-                                    ? 'Saving is for member accounts. Administrators cannot save articles.'
-                                    : 'Open an article and choose Save to keep it here.'}
+                            {filtered
+                                ? `${Math.max(0, issues.total - hidden.length)} stories`
+                                : 'Explore perspectives across industries.'}
                         </p>
-                        {saved && (
-                            <Link
-                                className="nl-news-button is-primary"
-                                href={applicationUrl(
-                                    user ? '/newsroom' : '/login',
-                                )}
-                            >
-                                {user ? 'Browse latest articles' : 'Log in'}
+                    </div>
+                </header>
+                <div className="grid g3">
+                    {all.slice(filtered ? 0 : 4).map((s, i) => (
+                        <GrowthNewsCard
+                            key={s.slug}
+                            story={s}
+                            index={i}
+                            onSaved={(now) => changeSaved(s, now)}
+                        />
+                    ))}
+                </div>
+                {!all.length && (
+                    <div className="empty">
+                        <BookOpen className="ico" />
+                        <p>
+                            {saved && !member
+                                ? 'Sign in to see your saved articles.'
+                                : saved
+                                  ? 'No saved articles match these filters.'
+                                  : filtered
+                                    ? 'No matching articles.'
+                                    : 'No published articles yet.'}
+                        </p>
+                        {saved && !member && (
+                            <Link className="link" href={applicationUrl('/login')}>
+                                Sign in
                             </Link>
                         )}
                     </div>
                 )}
-                {lead && (
-                    <article className="nl-news-lead">
-                        <Cover story={lead} />
-                        <div className="nl-news-copy">
-                            <Meta story={lead} />
-                            <h2>
-                                <Link href={address(lead)}>{lead.title}</Link>
-                            </h2>
-                            <p>{lead.summary}</p>
-                            <Tags story={lead} />
-                            <Link
-                                className="nl-news-button is-primary"
-                                href={address(lead)}
-                                aria-label={`Read full story: ${lead.title}`}
-                            >
-                                Read full story
-                            </Link>
-                        </div>
-                    </article>
+                {issues.page > 1 && !prior.length && (
+                    <Link className="link" href={currentUrl(filters, saved)}>
+                        Back to first page
+                    </Link>
                 )}
-                {rest.length > 0 && (
-                    <section
-                        className="nl-news-list"
-                        aria-labelledby="nl-news-list-title"
-                    >
-                        <h2 id="nl-news-list-title">
-                            {saved ? 'Your saved articles' : 'More articles'}
-                        </h2>
-                        <div className="nl-news-grid">
-                            {rest.map((story) => (
-                                <article
-                                    className="nl-news-card"
-                                    key={story.slug}
-                                >
-                                    <Cover story={story} />
-                                    <div className="nl-news-copy">
-                                        <Meta story={story} />
-                                        <h3>
-                                            <Link href={address(story)}>
-                                                {story.title}
-                                            </Link>
-                                        </h3>
-                                        <p>{story.summary}</p>
-                                        <Tags story={story} />
-                                    </div>
-                                    <Link
-                                        className="nl-news-button"
-                                        href={address(story)}
-                                        aria-label={`Read full story: ${story.title}`}
-                                    >
-                                        Read full story
-                                    </Link>
-                                </article>
-                            ))}
-                        </div>
-                    </section>
+                {issues.page < issues.pages && (
+                    <button className="btn outline" type="button" disabled={loading} onClick={more}>
+                        {loading ? 'Loading…' : 'Load more'}
+                    </button>
                 )}
-                {issues.pages > 1 && (
-                    <nav className="nl-news-pages" aria-label="Newsroom pages">
-                        {issues.page > 1 && (
-                            <Link
-                                className="nl-news-button"
-                                href={page(issues.page - 1)}
-                            >
-                                Previous
-                            </Link>
-                        )}
-                        <span>
-                            Page {issues.page} of {issues.pages}
-                        </span>
-                        {issues.page < issues.pages && (
-                            <Link
-                                className="nl-news-button"
-                                href={page(issues.page + 1)}
-                            >
-                                Next
-                            </Link>
-                        )}
-                    </nav>
-                )}
-            </div>
-        </PublicLayout>
+            </section>
+            {available('/daily-challenge') && (
+                <div className="card mintcard between">
+                    <div>
+                        <h3>Put what you read into practice.</h3>
+                        <p>Try today’s Daily Challenge.</p>
+                    </div>
+                    <Link href={applicationUrl('/daily-challenge')} className="btn outline">
+                        Explore challenges
+                    </Link>
+                </div>
+            )}
+            <div className="spacer" />
+        </div>
+    );
+}
+export default function NewsletterIndex(props: Props) {
+    return (
+        <GrowthLayout mainClassName="wrap">
+            <Head title="News & Insights" />
+            <NewsList key={currentUrl(props.filters, props.saved)} {...props} />
+        </GrowthLayout>
     );
 }

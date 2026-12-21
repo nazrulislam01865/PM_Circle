@@ -1,0 +1,140 @@
+.growth-ui .gc-page .intro h1 {
+    margin-top: 8px;
+}
+.growth-ui .gc-cta,
+.growth-ui .gc-more {
+    margin-top: 24px;
+}
+.growth-ui .gc-more {
+    text-align: center;
+}
+.growth-ui .gc-feature-time {
+    font-size: 3rem;
+    margin: 18px 0 6px;
+}
+.growth-ui .gc-top-grid {
+    margin-top: 20px;
+}
+.growth-ui .gc-page .week .day,
+.growth-ui .gc-page .stat {
+    min-width: 0;
+}
+.growth-ui .gc-art img {
+    z-index: 1;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.growth-ui .gc-art {
+    position: relative;
+}
+.growth-ui .gc-page .article > .tag {
+    align-self: start;
+}
+.growth-ui .gc-page .article {
+    overflow-wrap: anywhere;
+}
+.growth-ui .gc-page .listmode .article > a:first-child {
+    grid-row: span 8;
+}
+.growth-ui .gc-facts {
+    list-style: disc;
+    margin: 12px 0;
+    padding-inline-start: 1.5rem;
+}
+.growth-ui .gc-reader .gc-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 12px 0;
+}
+.growth-ui .gc-reader .gc-criterion,
+.growth-ui .gc-reader .gc-note,
+.growth-ui .gc-thread {
+    margin-top: 14px;
+}
+.growth-ui .gc-reader progress {
+    display: block;
+    width: 100%;
+    height: 8px;
+    accent-color: currentColor;
+}
+.growth-ui .gc-reader summary {
+    cursor: pointer;
+}
+.growth-ui .gc-reader .gc-wall {
+    margin-top: 16px;
+}
+.growth-ui .gc-reader .gc-wall .card {
+    margin: 0;
+}
+.growth-ui .gc-reader .gc-wall p {
+    font-size: 1rem;
+}
+@media (max-width: 520px) {
+    .growth-ui .gc-page .listmode .article > a:first-child {
+        grid-row: auto;
+    }
+    .growth-ui .gc-top-grid .week {
+        gap: 3px;
+    }
+}
+
+.growth-ui .gc-extra-filters {
+    margin-block: 8px 16px;
+}
+.growth-ui .gc-extra-filters summary {
+    cursor: pointer;
+}
+.growth-ui .gc-reader .comment + .comment {
+    margin-block-start: 12px;
+}
+
+.growth-ui .gc-card-actions { flex-wrap: wrap; }
+
+.growth-ui .gc-save span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.growth-ui .gc-reader .gc-body {
+    padding: 0;
+}
+.growth-ui .gc-reader .gc-review-pending,
+.growth-ui .gc-reader .gc-guest-actions,
+.growth-ui .gc-reader .gc-emoji > .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.growth-ui .gc-reader textarea[aria-invalid="true"] {
+    border-color: var(--red);
+}
+@media (max-width: 420px) {
+    .growth-ui .gc-reader .gc-guest-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}
+
+
+/* The public grid keeps discussion tools on the challenge detail page. */
+.growth-ui .gc-card-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.growth-ui .gc-public-grid .gc-card-tools {
+    display: none;
+}
+.growth-ui .gc-public-grid .article > .tag {
+    align-self: stretch;
+}
+.growth-ui .gc-public-grid .article > .between .tag {
+    white-space: normal;
+}

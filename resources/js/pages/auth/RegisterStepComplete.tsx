@@ -8,7 +8,7 @@ export default function RegisterStepComplete({ name, plan, emailVerified, mobile
         <div className="signup-form signup-success-content">
             <p className="signup-hint">You can complete any optional profile information later.</p>
             <div className="signup-success-summary">{emailVerified && <strong>✓ Email verified</strong>}{mobileVerified && <strong>✓ Mobile verified</strong>}<strong>✓ Basic profile completed</strong><span>{plan} membership selected</span></div>
-            <Link className="signup-button signup-button--primary signup-button--full" href={applicationUrl("/dashboard")}>Go to dashboard →</Link>
+            <Link className="btn" href={applicationUrl("/settings/profile/setup")}>Personalize my profile</Link><Link className="link" href={applicationUrl("/dashboard?growth=overview")}>Skip for now · Open My Growth</Link>
         </div>
     </OnboardingLayout>;
 }

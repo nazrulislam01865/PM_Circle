@@ -8,10 +8,14 @@ const story = read('resources/js/components/scenarios/ScenarioStoryContent.tsx')
 const aside = read('resources/js/components/scenarios/ScenarioDetailsAside.tsx');
 const css = read('resources/css/pm-daily-challenge.css');
 
+const growth = read('resources/css/pm-growth-challenge.css');
+
 test('scenario detail uses isolated, reusable story and context components', () => {
-    assert.match(page, /<ScenarioStoryContent scenario=\{scenario\}/);
-    assert.match(page, /<ScenarioDetailsAside scenario=\{scenario\} isGuest=\{isGuest\}/);
-    assert.match(page, /pm-scenario-detail-page/);
+    assert.match(page, /<GrowthLayout mainClassName="reader gc-reader">/);
+    assert.match(page, /<ChallengeArt scenario=\{scenario\}/);
+    assert.match(page, /<GrowthResponseForm/);
+    assert.match(page, /<GrowthAssessment answer=\{ownAnswer\}/);
+    assert.match(page, /function WallCard/);
 });
 
 test('prototype story sections render server scenario facts, topics, and expiry', () => {
@@ -33,28 +37,21 @@ test('prototype sidebar reuses its stat row, AI disclosure, and existing communi
 });
 
 test('scoped visual rules use centralized tokens and leave actions intact', () => {
-    assert.match(css, /\.pm-scenario-detail-layout \.pm-scenario-detail-article/);
-    assert.match(css, /\.pm-scenario-detail-info-row/);
-    assert.match(css, /var\(--s10\)/);
-    assert.match(css, /var\(--blue-soft\)/);
-    for (const label of ['<ReactionPicker', 'scenarioShare.share()', '<CommentComposer', 'scenario-responses', 'scenario-submit-card']) {
+    assert.match(growth, /\.growth-ui \.gc-reader \.gc-body/);
+    assert.match(growth, /\.growth-ui \.gc-reader textarea\[aria-invalid="true"\]/);
+    for (const label of ['<ReactionPicker', '<SocialShareDialog', '<SaveContentAction', '<CommentComposer', 'scenario-responses', '<GrowthResponseForm']) {
         assert.ok(page.includes(label), `Existing interaction altered: ${label}`);
     }
 });
 
 
 test('guest and member details share the in-card title and the same illustration before the situation', () => {
-    const routes = read('routes/web.php');
+    const routes = read('routes/application.php');
     assert.match(routes, /Route::get\('\/scenarios\/\{scenario:slug\}', \[ScenarioController::class, 'show'\]\)/);
     assert.match(routes, /Route::get\('\/dashboard\/daily-challenge\/\{scenario:slug\}', \[ScenarioController::class, 'show'\]\)/);
-    assert.doesNotMatch(page, /<PublicLayout[^\n]*banner=/);
-    assert.doesNotMatch(story, /LegacyPageHeading/);
-    assert.match(story, /<h1 className="pm-scenario-detail-title">\{scenario.title\}<\/h1>/);
-    assert.match(page, /aria-current="page">\{scenario.title\}/);
-    assert.match(story, /<ScenarioImage scenario=\{scenario\} className="pm-scenario-detail-image" \/>\s*<section className="pm-scenario-detail-section" aria-labelledby="scenario-situation-heading">/);
-    const image = read('resources/js/components/scenarios/ScenarioImage.tsx');
-    assert.match(image, /onError=\{\(\) => setSrc/);
-    assert.match(css, /\.pm-scenario-detail-article \.pm-scenario-detail-image \{[^}]*width: 100%;[^}]*object-fit: cover;[^}]*var\(--radius-control\)/);
+    assert.match(page, /<h1>\{scenario.title\}<\/h1>[\s\S]*?<ChallengeArt scenario=\{scenario\}[\s\S]*?<h2>The situation<\/h2>/);
+    assert.match(read('resources/js/components/scenarios/GrowthScenarioCard.tsx'), /<ScenarioImage scenario=\{scenario\}/);
+    assert.match(growth, /\.growth-ui \.gc-art img \{[^}]*object-fit: cover/);
 });
 
 

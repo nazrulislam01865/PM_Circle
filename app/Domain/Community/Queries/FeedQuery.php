@@ -18,12 +18,15 @@ final class FeedQuery
     public const INITIAL_SIZE = 20;
     public const NEXT_SIZE = 12;
 
-    public function page(string $tab, string $topic, ?string $search, ?User $viewer, ?string $token = null, bool $includeSaved = false, ?int $authorId = null): array
+    public function page(string $tab, string $topic, ?string $search, ?User $viewer, ?string $token = null, bool $includeSaved = false, ?int $authorId = null, string $growthTag = '', string $growthSort = 'newest', string $growthView = ''): array
     {
         $search = trim($search ?? '');
         $scope = [2, $viewer?->getKey(), $tab, $topic, $search, $includeSaved ? 'dashboard' : 'community'];
         if ($authorId !== null) {
             $scope[] = $authorId;
+        }
+        if ($growthTag !== '' || $growthSort !== 'newest' || $growthView !== '') {
+            $scope[] = [$growthTag, $growthSort, $growthView];
         }
         $key = hash('sha256', json_encode($scope));
         $anchor = null;
@@ -52,15 +55,13 @@ final class FeedQuery
         $query = Post::query()->forFeed($tab, $viewer && $viewer->status === 'active' && ! $viewer->is_admin
                 && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail() ? $viewer->getKey() : null)
             ->whereNotNull('posts.published_at')
+            ->when($tab === 'following' && $growthView !== '' && $viewer, fn ($q) => $q->where('posts.is_anonymous', false)->whereIn('posts.author_id', DB::table('member_follows')->select('followed_id')->where('follower_id', $viewer->id)))
             ->when($authorId !== null, fn ($query) => $query->where('posts.author_id', $authorId)->where('posts.is_anonymous', false))
             ->when(in_array($tab, ['restricted', 'private'], true), fn ($query) => $query->whereRaw('1 = 0'))
             ->when($topic !== 'All', function ($query) use ($topic): void {
-                if ($topic === 'Questions') {
-                    $query->whereIn('posts.topic', ['Questions', 'Ask the community']);
-                } else {
-                    $query->where('posts.topic', $topic);
-                }
+                $query->whereIn('posts.topic', GrowthConversations::formatsFor($topic));
             })
+            ->when($growthTag !== '', fn ($items) => $items->whereJsonContains('posts.tags', $growthTag))
             ->when($search !== '', function ($query) use ($search): void {
                 $escaped = addcslashes(mb_strtolower($search), '\\%_');
                 $query->where(function ($query) use ($escaped): void {
@@ -81,6 +82,9 @@ final class FeedQuery
         $columns = ['posts.id', 'posts.author_id', 'posts.title', 'posts.body', 'posts.image_path',
             'posts.is_anonymous', 'posts.visibility', 'posts.ai_generated', 'posts.topic', 'posts.tags',
             'posts.claps_count', 'posts.notifications_muted_at', 'posts.published_at'];
+        if (! $includeSaved && $authorId === null) {
+            $columns[] = 'posts.comments_closed';
+        }
         if (EngagementStats::readsEnabled()) {
             $query->leftJoin('post_engagement_stats as engagement_stats',
                 'engagement_stats.post_id', '=', 'posts.id')
@@ -96,6 +100,16 @@ final class FeedQuery
             ]);
         }
 
+        $ranked = $growthSort === 'liked';
+        if ($ranked) {
+            // No user data or bindings in the expression: Laravel reuses it in its cursor WHERE clause.
+            $query->selectRaw("(select count(*) from post_reactions gr where gr.post_id = posts.id and gr.type = 'like') as growth_rank")
+                ->reorder()->orderByDesc('growth_rank')->orderByDesc('posts.published_at')->orderByDesc('posts.id');
+        }
+        if ($viewer && ! $includeSaved && $authorId === null) {
+            $query->selectSub(DB::table('member_follows')->selectRaw('count(*)')->whereColumn('followed_id', 'posts.author_id')
+                ->where('follower_id', $viewer->id), 'viewer_follows');
+        }
         $page = $query->cursorPaginate(
             $token === null ? self::INITIAL_SIZE : self::NEXT_SIZE,
             $columns,
@@ -107,13 +121,13 @@ final class FeedQuery
         if ($anchor === null && $posts->isNotEmpty()) {
             $newest = $posts->first();
             $anchor = [
-                'time' => $newest->published_at->format('Y-m-d H:i:s.u'),
-                'id' => $newest->id,
+                'time' => $ranked ? now()->format('Y-m-d H:i:s.u') : $newest->published_at->format('Y-m-d H:i:s.u'),
+                'id' => $ranked ? PHP_INT_MAX : $newest->id,
             ];
         }
 
         // Batched viewer state. Never serialize private author IDs for anonymous posts.
-        PostReactionSummary::attach($posts);
+        PostReactionSummary::attach($posts, growth: ! $includeSaved && $authorId === null);
         $ids = $posts->pluck('id')->all();
         $viewerReactions = $viewer && $ids
             ? DB::table('post_reactions')->where('user_id', $viewer->getKey())
@@ -152,6 +166,7 @@ final class FeedQuery
                 && ! ProfileFieldPrivacy::visible($post->author->profile, 'full_name', $viewer, $post->author->id)) {
                 $post->author->name = 'PMwaypoint member';
             }
+            if ($post->is_anonymous) $post->makeHidden('viewer_follows');
             $post->anonymizeForPublic();
         }
 

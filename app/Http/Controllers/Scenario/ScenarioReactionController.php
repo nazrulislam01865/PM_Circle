@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Scenario;
 
+use App\Domain\Notifications\ActivityNotifier;
 use App\Http\Controllers\Controller;
 use App\Models\Scenario;
 use App\Models\ScenarioResponse;
@@ -14,7 +15,6 @@ use Illuminate\Validation\Rule;
 
 class ScenarioReactionController extends Controller
 {
-
     /** The existing save reaction is independent of emoji reactions. */
     public function bookmark(Request $request, Scenario $scenario): RedirectResponse
     {
@@ -80,7 +80,7 @@ class ScenarioReactionController extends Controller
             ['user_id' => $request->user()->id], ['type' => $type],
         );
         if ($reaction->wasRecentlyCreated) {
-            app(\App\Domain\Notifications\ActivityNotifier::class)
+            app(ActivityNotifier::class)
                 ->forScenarioReaction($request->user(), $response, $scenario->slug);
         }
 
@@ -97,8 +97,8 @@ class ScenarioReactionController extends Controller
 
     private function ensureResponse(Scenario $scenario, ScenarioResponse $response): void
     {
-        abort_unless($scenario->status === 'published' && $response->scenario_id === $scenario->id
-            && ($response->parent_id === null || $response->parent()->exists()), 404);
+        abort_unless($scenario->status === 'published' && $scenario->published_at?->lte(now()) && $response->scenario_id === $scenario->id
+            && ($response->parent_id === null ? $response->sharedWith((int) request()->user()->id) : ($response->parent?->sharedWith((int) request()->user()->id) ?? false)), 404);
     }
 
     private function result(Request $request, ?string $reaction, int $count): JsonResponse|RedirectResponse

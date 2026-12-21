@@ -16,8 +16,10 @@ class StorePostRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'title' => ['nullable', 'string', 'max:120'],
+            'growth_topic' => ['nullable', 'string', 'max:80', fn ($attribute, $value, $fail) => in_array($value, \App\Domain\Community\Queries\GrowthConversations::topics(), true) ?: $fail('Choose an available topic.')],
             'body' => ['nullable', 'required_without:image', 'string', 'max:5000'],
-            'topic' => ['required', Rule::in(['I learned', 'From my project', 'Ask the community', 'Poll'])],
+            'topic' => ['required', Rule::in([...\App\Domain\Community\Queries\GrowthConversations::FORMATS, ...\App\Domain\Community\Queries\GrowthConversations::LEGACY])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'is_anonymous' => [
                 'sometimes', 'boolean',

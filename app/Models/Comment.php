@@ -14,13 +14,21 @@ class Comment extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['post_id', 'author_id', 'parent_id', 'body', 'mentions', 'media_path', 'check_status', 'submission_key', 'request_hash'];
+    protected $fillable = ['post_id', 'author_id', 'parent_id', 'body', 'mentions', 'media_path', 'check_status', 'submission_key', 'request_hash', 'is_anonymous'];
     protected $hidden = ['media_path', 'submission_key', 'request_hash', 'check_version', 'engagement_stats_missing'];
     protected $appends = ['media_url'];
 
     protected function casts(): array
     {
-        return ['mentions' => 'array', 'checked_at' => 'datetime', 'thread_retained' => 'boolean'];
+        return ['is_anonymous'=>'boolean','is_highlighted'=>'boolean','mentions' => 'array', 'checked_at' => 'datetime', 'thread_retained' => 'boolean'];
+    }
+
+    public function anonymizeForPublic(): void
+    {
+        if ($this->is_anonymous && ! $this->trashed()) {
+            $this->setRelation('author', new User(['name' => 'Anonymous member']));
+            $this->makeHidden('author_id');
+        }
     }
 
     /** Historic NULL values remain public; only new pending comments are hidden. */

@@ -24,15 +24,16 @@ const searches = [
 ] as const;
 
 /** Compact, keyboard-accessible public-home search using existing application routes. */
-export function HomeSearch({ onClose }: { onClose: () => void }) {
+export function HomeSearch({ onClose, unifiedSearchHref }: { onClose: () => void; unifiedSearchHref?: string }) {
     const [query, setQuery] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const { available } = usePageVisibility();
     const visibleDestinations = destinations.filter(item => available(item.href));
     const visibleSearches = searches.filter(item => available(item.href));
-    const destination = visibleSearches[0];
-    const searchText = query.trim().slice(0, 80);
+    const destination = unifiedSearchHref && available('/search')
+        ? { href: unifiedSearchHref, parameter: 'q' } : visibleSearches[0];
+    const searchText = query.trim().slice(0, unifiedSearchHref ? 100 : 80);
     const matched = searchText
         ? visibleDestinations.filter(item => item.label.toLowerCase().includes(searchText.toLowerCase())).slice(0, 4)
         : visibleDestinations.filter(item => ['/exam-simulator/pmp', '/learning', '/community', '/daily-challenge'].includes(item.href));
@@ -99,7 +100,7 @@ export function HomeSearch({ onClose }: { onClose: () => void }) {
                     ref={inputRef}
                     type="search"
                     value={query}
-                    maxLength={80}
+                    maxLength={unifiedSearchHref ? 100 : 80}
                     onChange={event => setQuery(event.target.value)}
                     placeholder="Search topics or discussions"
                     autoComplete="off"

@@ -204,7 +204,19 @@ final class MemberDirectoryController extends Controller
         }
         $isOwnProfile = $viewer?->id === $member->id;
         $profile = $member->profile;
-        $filters = $request->validate(['tab' => ['nullable', 'in:overview,posts'], 'cursor' => ['nullable', 'string', 'max:4096']]);
+        $filters = $request->validate([
+            'tab' => ['nullable', 'in:overview,posts,learning,background'], 'cursor' => ['nullable', 'string', 'max:4096'],
+            'preview' => ['nullable', 'in:owner,member,guest'], 'network' => ['nullable','in:followers,following'], 'network_page' => ['nullable','integer','min:1','max:100000'],
+        ]);
+        $preview = $isOwnProfile ? ($filters['preview'] ?? 'owner') : null;
+        $narrowed = $isOwnProfile && $preview !== 'owner';
+        $audienceViewer = $preview === 'guest' ? null : $viewer;
+        $ownerScope = $isOwnProfile && ! $narrowed;
+        if ($narrowed && ! in_array($profile->visibility, ProfileFieldPrivacy::profileAudiences($audienceViewer), true)) {
+            return Inertia::render('members/Unavailable', ['ownerPreviewHref' => route('members.show', $member->id, false)]);
+        }
+        $project = $overview->forMember($member, $profile, $audienceViewer, true, $narrowed);
+        $social = app(\App\Domain\Identity\Services\GrowthProfileCommunity::class);
         $tab = $filters['tab'] ?? 'overview';
 
         if ($viewer && ! $isOwnProfile && $viewer->status === 'active' && ! $viewer->is_admin) {
@@ -217,23 +229,34 @@ final class MemberDirectoryController extends Controller
             ]);
         }
 
+        $audience = $ownerScope ? 'owner' : (in_array('members_only', ProfileFieldPrivacy::profileAudiences($audienceViewer), true) ? 'member' : 'guest');
+        $postPage = $feed->page('all', 'All', null, $audienceViewer, $tab === 'posts' ? ($filters['cursor'] ?? null) : null, false, $member->id);
+        // Read through the same member/guest visibility scope as the real page, but do not
+        // decorate the owner preview with self-only controls, saves, poll votes or identity fields.
+        if ($narrowed) {
+            foreach ($postPage['data'] as &$item) {
+                $item['author'] = ['id'=>$member->id, 'name'=>$project['profile']['name'], 'profile_url'=>route('members.show',$member->id,false),
+                    'profile'=>['role'=>$project['profile']['role'] ?: null, 'avatar_path'=>$project['profile']['avatar_path']]];
+                foreach (['viewer_is_author','viewer_muted','viewer_saved','viewer_hidden'] as $field) $item[$field] = false;
+                foreach (['viewer_reaction','viewer_vote'] as $field) $item[$field] = null;
+                unset($item['viewer_follows']);
+            }
+            unset($item);
+        }
         return Inertia::render('members/Show', [
-            'member' => [
-                'id' => $member->id,
-                'name' => ProfileFieldPrivacy::visible($profile, 'full_name', $viewer, $member->id) ? $member->name : 'PMwaypoint member',
-                'profile' => [
-                    'role' => ProfileFieldPrivacy::visible($profile, 'current_job_title', $viewer, $member->id) ? $profile->role : null,
-                    'headline' => ProfileFieldPrivacy::visible($profile, 'professional_headline', $viewer, $member->id) ? $profile->headline : null,
-                    'bio' => ProfileFieldPrivacy::visible($profile, 'professional_summary', $viewer, $member->id) ? $profile->bio : null,
-                ],
-            ],
-            'isOwnProfile' => $isOwnProfile,
-            'following' => $viewer ? DB::table('member_follows')->where('follower_id', $viewer->id)->where('followed_id', $member->id)->exists() : false,
-            'overview' => $overview->forMember($member, $profile, $viewer, $tab === 'overview'),
+            'member' => ['id' => $member->id, 'name' => $project['profile']['name'], 'profile' => [
+                'role' => $project['profile']['role'] ?: null, 'headline' => $project['profile']['headline'] ?: null,
+                'bio' => in_array('professional_summary', $project['visibleFields'], true) ? $profile->bio : null]],
+            'isOwnProfile' => $isOwnProfile, 'preview' => $preview,
+            'following' => ! $narrowed && $viewer ? DB::table('member_follows')->where('follower_id', $viewer->id)->where('followed_id', $member->id)->exists() : false,
+            'overview' => $project,
             'activeTab' => $tab,
-            'canFollow' => in_array($profile->visibility, ProfileFieldPrivacy::profileAudiences($viewer), true) && ($member->account_preferences['follow'] ?? 'Members only') !== 'No one',
-            'canInteract' => in_array('members_only', ProfileFieldPrivacy::profileAudiences($viewer), true),
-            'posts' => $feed->page('all', 'All', null, $viewer, $tab === 'posts' ? ($filters['cursor'] ?? null) : null, false, $member->id),
+            'canFollow' => ! $isOwnProfile && in_array($profile->visibility, ProfileFieldPrivacy::profileAudiences($viewer), true) && ($member->account_preferences['follow'] ?? 'Members only') !== 'No one',
+            'canInteract' => ! $narrowed && in_array('members_only', ProfileFieldPrivacy::profileAudiences($viewer), true),
+            'posts' => $postPage,
+            'network' => in_array('connections', $project['visibleFields'], true) ? $social->network($member, $audienceViewer, $ownerScope, $filters['network'] ?? null, (int) ($filters['network_page'] ?? 1)) : null,
+            'milestones' => in_array('earned_milestones', $project['visibleFields'], true) ? $social::awards($member, $audience) : [],
+            'suggestions' => $social->suggestions($member, $audienceViewer),
         ]);
     }
 

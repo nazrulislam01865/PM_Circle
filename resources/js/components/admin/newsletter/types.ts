@@ -152,6 +152,9 @@ export type Issue = {
     mode: string;
     kind: string;
     status: IssueStatus;
+    geography?: string | null;
+    editorial_type?: string | null;
+    editorial_type_options?: string[];
     category: string;
     title: string;
     slug: string;

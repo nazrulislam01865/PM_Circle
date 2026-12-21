@@ -11,7 +11,7 @@ test('About Us follows approved screenshot content, order and homepage shared sh
     const defaults = read('app/Support/Admin/PublicPageContent.php');
     assert.match(route, /Route::get\('\/about', \[.*ContentPagesController::class, 'about'\]\)/);
     assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout banner=\{\{[^\n]*\}\}>/);
-    assert.match(publicLayout, /<HomeHeader eventsVisible=\{homeEventsVisible\}\/>/);
+    assert.match(publicLayout, /<HomeHeader eventsVisible=\{homeEventsVisible\} homepageChrome=\{homepageChrome\}\/>/);
     assert.match(publicLayout, /<SiteFooter pricingPrototype=/);
     assert.match(page, /<Head title=\{banner.title\}/);
     assert.match(page, /<nav className="pm-about-breadcrumb" aria-label="Breadcrumb">/);

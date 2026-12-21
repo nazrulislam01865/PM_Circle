@@ -144,9 +144,14 @@ final class NewsletterController extends Controller
         $row = DB::table('newsletter_issues')->where('id', $issue)->first();
         abort_unless($row, 404);
         // Any configured topic is allowed, and an article may keep the topic it already has.
-        $topics = [...array_column($settings['topics'], 'name'), NewsletterReview::draft($row)->category];
+        $draft = NewsletterReview::draft($row);
+        $topics = [...array_column($settings['topics'], 'name'), $draft->category];
+        $types = DB::table('master_data_options')->where('category', 'newsletter_editorial_type')->where('is_active', true)->pluck('label')->all();
+        $regions = array_column($settings['regions'], 'name');
         $data = $request->validate([
             'revision' => ['required', 'integer', 'min:1'], 'category' => ['required', 'string', Rule::in($topics)], 'title' => ['required', 'string', 'max:'.$settings['headline_max']],
+            'editorial_type' => ['sometimes', 'nullable', 'string', 'max:100', Rule::in([...$types, $draft->editorial_type])],
+            'geography' => ['sometimes', 'nullable', 'string', 'max:60', Rule::in([...$regions, $draft->geography])],
             'slug' => ['required', 'string', 'max:180'], 'summary' => ['required', 'string', 'max:600'], 'meta_description' => ['required', 'string', 'max:160'],
             'takeaways' => ['required', 'array', 'size:3'], 'takeaways.*' => ['required', 'string', 'max:300'], 'body_markdown' => ['required', 'string', 'max:30000'],
             'layout' => ['sometimes', Rule::in(['standard', ...NewsletterPresentation::LAYOUTS])],
@@ -220,7 +225,7 @@ final class NewsletterController extends Controller
         $action = $request->validate(['action' => ['required', 'in:retry,fallback,test']])['action'];
         $row = DB::table('newsletter_issues')->where('id', $issue)->first();
         abort_unless($row, 404);
-        $file = NewsletterReview::fallbackCover($row->hero_style);
+        $file = NewsletterReview::fallbackCover($row->hero_style, growth: true);
         if ($action === 'test') {
             $enabled = $this->settings->get()['cover_fallback'];
             $access->audit($request->user()->id, 'newsletter.cover.fallback_test', 'newsletter_issues', $issue, null, ['available' => $file !== null, 'enabled' => $enabled], 'Newsletter fallback cover tested');
@@ -250,7 +255,7 @@ final class NewsletterController extends Controller
         return Inertia::render('admin/NewsletterPreview', [...$this->studio(), 'issue' => $row ? $this->issueData($row) : null, 'view' => $request->query('view') === 'detail' ? 'detail' : 'feed',
             'publicPages' => (bool) config('newsletter.enabled'),
             'feed' => ['data' => array_map(static fn (object $item) => ['id' => $item->id, 'slug' => $item->slug, 'title' => $item->title, 'summary' => $item->summary, 'category' => $item->category, 'published_at' => $item->published_at, 'hero_alt' => $item->hero_alt,
-                'cover' => self::coverUrl($item, '/admin/newsletter/issues/'.$item->id.'/cover?live=1&v='.crc32((string) $item->cover_path))], $feed->items()), 'page' => $feed->currentPage(), 'pages' => $feed->lastPage()]]);
+                'cover' => self::coverUrl($item, '/admin/newsletter/issues/'.$item->id.'/cover?live=1&v='.crc32((string) $item->cover_path), growth: true)], $feed->items()), 'page' => $feed->currentPage(), 'pages' => $feed->lastPage()]]);
     }
 
     public function aiSetup(): Response
@@ -401,19 +406,20 @@ final class NewsletterController extends Controller
         $html = NewsletterReview::html($issue->body_markdown);
 
         return [
-            ...array_intersect_key((array) $issue, array_flip(['id', 'mode', 'kind', 'status', 'category', 'title', 'slug', 'summary', 'meta_description', 'body_markdown', 'confidence', 'hero_alt', 'hero_style', 'reject_reason', 'revision', 'publication_at', 'published_at', 'created_at', 'updated_at', 'has_changes'])),
+            ...array_intersect_key((array) $issue, array_flip(['id', 'mode', 'kind', 'status', 'category', 'geography', 'editorial_type', 'title', 'slug', 'summary', 'meta_description', 'body_markdown', 'confidence', 'hero_alt', 'hero_style', 'reject_reason', 'revision', 'publication_at', 'published_at', 'created_at', 'updated_at', 'has_changes'])),
             'takeaways' => json_decode($issue->takeaways, true) ?: [], 'sources' => json_decode($issue->sources, true) ?: [],
             'references' => \App\Domain\Newsletter\Services\NewsletterReferences::view(json_decode($issue->references ?? '[]', true) ?: []),
+            'editorial_type_options' => DB::table('master_data_options')->where('category', 'newsletter_editorial_type')->where('is_active', true)->orderBy('sort_order')->orderBy('id')->pluck('label')->unique()->values(),
             'reference_options' => \App\Domain\Newsletter\Services\NewsletterReferences::options(), 'tags' => json_decode($issue->tags ?? '[]', true) ?: [], 'review_reasons' => json_decode($issue->review_reasons ?? '[]', true) ?: [],
             'html' => $html, 'contents' => NewsletterPresentation::contents($html), 'presentation' => NewsletterPresentation::view($issue->presentation, $issue->body_markdown), 'badge' => self::badge($row, $this->settings->get()['confidence']), 'cover_status' => $issue->cover_progress,
-            'cover' => self::coverUrl($issue, '/admin/newsletter/issues/'.$issue->id.'/cover?v='.crc32((string) $issue->cover_path)), 'cover_message' => NewsletterMessages::describe($issue->cover_error) ?: null,
+            'cover' => self::coverUrl($issue, '/admin/newsletter/issues/'.$issue->id.'/cover?v='.crc32((string) $issue->cover_path), growth: true), 'cover_message' => NewsletterMessages::describe($issue->cover_error) ?: null,
         ];
     }
 
-    public static function coverUrl(object $issue, string $url): ?string
+    public static function coverUrl(object $issue, string $url, bool $growth = false): ?string
     {
         return match (true) {
-            $issue->cover_status === 'fallback' => ($file = NewsletterReview::fallbackCover($issue->hero_style)) ? asset($file) : null,
+            $issue->cover_status === 'fallback' => ($file = NewsletterReview::fallbackCover($issue->hero_style, growth: $growth)) ? asset($file) : null,
             // While a replacement is on its way the image already in use stays visible.
             in_array($issue->cover_status, ['ready', 'queued', 'running'], true) && $issue->cover_path !== null => $url,
             default => null,

@@ -8,15 +8,15 @@ const filters = read('resources/js/components/scenarios/ScenarioLibraryFilters.t
 const card = read('resources/js/components/scenarios/ScenarioLibraryCard.tsx');
 const css = read('resources/css/pm-daily-challenge.css');
 const index = read('app/Http/Controllers/Scenario/ScenarioController.php').split('public function show(')[0];
+const growth = read('resources/css/pm-growth-prototype.css');
+
 test('library uses one horizontal filter form, shared controls and responsive wrapping', () => {
-    assert.equal((filters.match(/<PMDropdown /g) || []).length, 4);
-    for (const label of ['Search', 'Topic', 'Status', 'Published', 'Sort by']) assert.ok(filters.includes(`label="${label}"`));
-    assert.match(filters, /Reset filters/);
-    assert.doesNotMatch(filters, /MobileFilterPanel/);
-    assert.match(css, /\.pm-challenge-filter-panel \{[\s\S]*?grid-template-columns:/);
-    assert.match(css, /@container member-workspace \(max-width: 38rem\)/);
-    assert.match(page, /Publication times in Dhaka/);
-    assert.match(page, /scenarios\.last_page > 1/);
+    for (const label of ['Search challenges', 'Topic', 'Level', 'Completion status', 'Sort', 'Discussion status', 'Publication date']) assert.ok(page.includes(`aria-label="${label}"`));
+    assert.match(page, /Reset filters/);
+    assert.match(page, /className="filters"/);
+    assert.match(page, /scenarios.current_page < scenarios.last_page/);
+    assert.match(page, /Load more/);
+    assert.match(growth, /\.growth-ui \.filters\{[^}]*flex-wrap:wrap/);
 });
 test('cards show dynamic image, metadata, reaction and share actions including featured scenarios', () => {
     assert.match(read('resources/js/components/scenarios/ScenarioPublicationMeta.tsx'), /timeZone: 'Asia\/Dhaka'/);
@@ -33,7 +33,7 @@ test('cards show dynamic image, metadata, reaction and share actions including f
 test('library projects viewer-specific bookmark state without unused status counts and keeps pagination and visibility', () => {
     assert.doesNotMatch(index, /statusCounts/);
     assert.match(index, /withExists\(\[[\s\S]*viewer_bookmarked/);
-    assert.match(index, /paginate\(10\)/);
+    assert.match(index, /paginate\(9\)/);
     assert.match(index, /whereIn\('status', \['published', 'closed'\]\)/);
     assert.match(index, /where\('published_at', '<=', now\(\)\)/);
 });

@@ -12,9 +12,9 @@ use InvalidArgumentException;
 final class ReactToComment
 {
     /** For legacy /like only, toggle Like. All typed reactions use desired-state semantics. */
-    public function execute(User $user, Comment $comment, ?string $type, bool $toggleLike = false): array
+    public function execute(User $user, Comment $comment, ?string $type, bool $toggleLike = false, bool $growth = false): array
     {
-        if ($type !== null && ! in_array($type, ReactionIconCatalog::activeTypes(), true)) {
+        if ($type !== null && ! in_array($type, ReactionIconCatalog::activeTypes($growth), true)) {
             throw new InvalidArgumentException('Unsupported comment reaction type.');
         }
         return DB::transaction(function () use ($user, $comment, $type, $toggleLike): array {
@@ -45,7 +45,7 @@ final class ReactToComment
                 DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)
                     ->forCommentReaction($user, $comment));
             }
-            return ['comment_id' => $comment->id, 'reaction' => $type, ...EngagementStats::commentSummary($comment->id)];
+            return ['comment_id' => $comment->id, 'reaction' => $type,'breakdown'=>\App\Domain\Community\Queries\GrowthConversations::reactionCounts([$comment->id])[$comment->id]??[], ...EngagementStats::commentSummary($comment->id)];
         }, 3);
     }
 }

@@ -248,6 +248,7 @@ Route::get('/', [HomeController::class, 'index'])->name('home');
 // Public, browser-only career exploration; requires no account, API or database records.
 Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
 // Published newsletter issues. Independent of the Insights article store, but under the same `trends` plan entitlement.
+Route::get('/search', \App\Http\Controllers\PublicSite\GrowthSearchController::class)->middleware('throttle:60,1,growth-search')->name('growth.search');
 Route::get('/newsroom', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsroom.index');
 Route::get('/newsroom/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsroom.show');
 Route::get('/newsroom/{slug}/cover', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'cover'])->where('slug', '[a-z0-9-]+')->name('newsroom.cover');
@@ -257,6 +258,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', \App\Http\Mi
         Route::match(['POST', 'DELETE'], '/reaction', 'reaction')->name('reaction');
         Route::match(['POST', 'DELETE'], '/bookmark', 'bookmark')->name('bookmark');
         Route::post('/comments', 'comment')->name('comments.store');
+        Route::match(['PATCH', 'DELETE'], '/comments/{comment}', 'manageComment')->whereNumber('comment')->name('comments.manage');
         Route::match(['POST', 'DELETE'], '/comments/{comment}/{action}', 'commentAction')->whereNumber('comment')->whereIn('action', ['like', 'reactions', 'report'])->name('comments.action');
     });
 Route::get('/newsletter/{slug}', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsletter.show');
@@ -281,7 +283,7 @@ Route::middleware(['auth','pm.member','verified','pm.onboarded',\App\Http\Middle
     Route::match(['POST','DELETE'],'/insights/{slug}/comments/{comment}/{action}', [$controller,'commentAction'])->whereNumber('comment')->whereIn('action',['like','reactions','report']);
 });
 Route::delete('/insights/subscription', [\App\Http\Controllers\PublicSite\InsightInteractionController::class, 'subscription'])->middleware(['auth','verified','throttle:40,1']);
-Route::get('/pricing', [HomeController::class, 'pricing'])->name('pricing');
+Route::get('/pricing', [\App\Http\Controllers\Billing\TemporaryMembershipController::class, 'publicPricing'])->name('pricing');
 Route::get('/explore-ai', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'exploreAi'])->name('explore-ai');
 Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
 Route::get('/community', [PostController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('community.index');
@@ -506,6 +508,10 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::delete('/posts/{post}/hide', [PostManagementController::class, 'unhide'])->middleware('throttle:30,1,community-post-hide:')->name('posts.unhide');
     Route::post('/posts/{post}/report', [PostManagementController::class, 'report'])->middleware('throttle:10,1,community-report:')->name('posts.report');
     Route::post('/posts/{post}/poll-votes', [PostPollController::class, 'vote'])->middleware('throttle:30,1,community-poll-vote:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.poll-vote');
+    Route::get('/community/post-options', [\App\Http\Controllers\Community\ConversationControlController::class, 'options'])->middleware('throttle:60,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('growth.community.options');
+    Route::patch('/posts/{post}/discussion-settings', [\App\Http\Controllers\Community\ConversationControlController::class, 'close'])->middleware('throttle:30,1,community-controls:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('growth.community.closed');
+    Route::patch('/posts/{post}/comments/{comment}/highlight', [\App\Http\Controllers\Community\ConversationControlController::class, 'highlight'])->middleware('throttle:30,1,community-controls:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('growth.community.highlight');
+    Route::patch('/posts/{post}/comments/{comment}', [\App\Http\Controllers\Community\ConversationControlController::class, 'edit'])->middleware('throttle:30,1,community-controls:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('growth.community.edit');
     Route::post('/posts/{post}/comments', [PostInteractionController::class, 'comment'])->middleware('throttle:20,1,community-comment-write:')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.comments');
     Route::post('/posts/{post}/comments/{comment}/report', [PostInteractionController::class, 'reportComment'])->middleware('throttle:10,1,community-report:')->name('comments.report');
     Route::delete('/posts/{post}/comments/{comment}', [PostInteractionController::class, 'destroyComment'])->middleware('throttle:20,1,community-comment-delete:')->name('comments.destroy');
@@ -517,6 +523,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::post('/posts/{post}/save', [PostInteractionController::class, 'save'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('posts.save');
     Route::delete('/posts/{post}/save', [PostInteractionController::class, 'unsave'])->name('posts.unsave');
     Route::delete('/scenarios/{scenario}/responses/{response}', [ScenarioController::class, 'destroyResponse'])->middleware('throttle:20,1,challenge-answer-delete:')->name('scenarios.responses.destroy');
+    Route::put('/scenarios/{scenario}/response-draft', [ScenarioController::class, 'draft'])->middleware('throttle:60,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.draft');
     Route::post('/scenarios/{scenario}/responses', [ScenarioController::class, 'respond'])->middleware('throttle:10,1')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.responses');
     Route::post('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'bookmark'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':daily')->name('scenarios.bookmark');
     Route::delete('/scenarios/{scenario}/bookmark', [ScenarioReactionController::class, 'unbookmark'])->name('scenarios.bookmark.remove');
@@ -710,3 +717,5 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])
         Route::post('/ai-refill', [$controller, 'refill'])->middleware('throttle:6,1')->name('ai.refill');
         Route::get('/ai-orders/{uuid}', [$controller, 'order'])->middleware('throttle:60,1')->whereUuid('uuid')->name('ai.orders');
     });
+
+require __DIR__.'/growth-workspace.php';

@@ -18,13 +18,16 @@ test('assessment fields are hidden by default and exposed only to the answer aut
     const model = read('app/Models/ScenarioResponse.php');
     const controller = read('app/Http/Controllers/Scenario/ScenarioController.php');
     const page = read('resources/js/pages/scenarios/Show.tsx');
+    const review = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
     assert.match(model, /PRIVATE_ASSESSMENT_FIELDS = \['ai_score', 'ai_feedback', 'ai_review_status'\]/);
     assert.match(model, /protected \$hidden = \[\.\.\.self::PRIVATE_ASSESSMENT_FIELDS, 'ai_review_error_code'\]/);
-    assert.match(controller, /if \(\$viewerId !== null && \(int\) \$response->user_id === \(int\) \$viewerId\) \{\s*\$response->makeVisible\(ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS\)/);
+    assert.match(controller, /if \(\$canSeeFeedback && \(int\) \$response->user_id === \(int\) \$viewerId\) \{\s*\$response->makeVisible\(ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS\)/);
+    assert.match(controller, /\$canSeeFeedback \? 'ai_feedback' : null/);
     assert.match(controller, /header\('Cache-Control', 'private, no-store'\)/);
-    assert.match(page, /const ownsAssessment = !!auth\?\.user && resp.user.id === auth.user.id/);
-    for (const state of ['queued','failed']) assert.ok(page.includes(`ownsAssessment && resp.ai_review_status === '${state}'`));
-    assert.match(page, /ownsAssessment && resp.ai_score !== null/);
+    assert.match(page, /<GrowthAssessment answer=\{ownAnswer\}/);
+    assert.match(review, /status === 'queued'/);
+    assert.match(review, /status === 'failed'/);
+    assert.match(review, /answer.ai_score != null/);
 });
 test('review timeouts cover both safety checks and scoring within the queued job limit', () => {
     const provider = read('app/Domain/AI/Providers/OpenAiResponsesProvider.php');
@@ -41,9 +44,8 @@ test('review timeouts cover both safety checks and scoring within the queued job
 });
 test('guest prompt uses centralized spacing and responsive login actions', () => {
     const page = read('resources/js/pages/scenarios/Show.tsx');
-    const css = read('resources/css/pm-daily-challenge.css');
-    assert.match(page, /className="pm-scenario-guest-prompt"/);
-    assert.match(page, /className="pm-scenario-guest-actions"/);
-    assert.match(css, /\.pm-scenario-discussion \.pm-scenario-guest-prompt \{display:grid;gap:var\(--s3\)/);
-    assert.match(css, /\.pm-scenario-discussion \.pm-scenario-guest-actions \{align-items:stretch;flex-direction:column/);
+    const css = read('resources/css/pm-growth-challenge.css');
+    assert.match(page, /className="row gc-guest-actions"/);
+    assert.match(page, /!expired && !auth.user && \(/);
+    assert.match(css, /@media \(max-width: 420px\) \{\s*\.growth-ui \.gc-reader \.gc-guest-actions \{\s*align-items: stretch;\s*flex-direction: column/);
 });

@@ -40,8 +40,8 @@ test('Saved tab is filtered at database level before pagination and isolated to 
     assert.match(backend, /in:library,open,discussed,mine,saved/);
     assert.match(backend, /when\(\$tab === 'saved'[\s\S]*?whereHas\('reactions'[\s\S]*?where\('user_id', \$viewerId\)->where\('type', 'save'\)[\s\S]*?whereRaw\('1 = 0'\)/);
     assert.match(backend, /'reactions as viewer_bookmarked' => fn \(\$q\) => \$q->where\('user_id', \$viewerId\)->where\('type', 'save'\)/);
-    assert.ok(backend.indexOf("when($tab === 'saved'") < backend.indexOf('paginate(10)'));
-    assert.match(read('resources/js/pages/scenarios/Index.tsx'), /id: 'saved', label: 'Saved scenarios'/);
+    assert.match(backend, /when\(\$tab === 'saved'[\s\S]*?->paginate\(9\)/);
+    assert.match(read('resources/js/pages/scenarios/Index.tsx'), /\['saved', 'Saved'\]/);
     assert.match(read('app/Support/Admin/PageVisibility.php'), /'challenge-saved' => 'challenge'/);
 });
 test('list and detail share authoritative bookmark props and the existing protected endpoints', () => {

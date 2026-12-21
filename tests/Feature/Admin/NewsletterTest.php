@@ -14,6 +14,7 @@ use App\Domain\Newsletter\Services\NewsletterHttp;
 use App\Domain\Newsletter\Services\NewsletterPipeline;
 use App\Domain\Newsletter\Services\NewsletterPresentation;
 use App\Domain\Newsletter\Services\NewsletterReadiness;
+use App\Domain\Newsletter\Services\NewsletterReview;
 use App\Domain\Newsletter\Services\NewsletterSchedule;
 use App\Domain\Newsletter\Services\NewsletterSettings;
 use App\Domain\Newsletter\Services\NewsletterSources;
@@ -226,6 +227,88 @@ final class NewsletterTest extends TestCase
         auth()->logout();
         $this->get('/newsroom')->assertOk()->assertInertia(fn (Assert $page) => $page->component('newsletter/Index')->has('issues.data', 1)->etc());
         $this->get('/newsroom/better-sprint-reviews')->assertOk();
+    }
+
+    public function test_growth_newsroom_filters_the_whole_released_catalog_and_keeps_future_issues_private(): void
+    {
+        for ($n = 0; $n < 14; $n++) {
+            $this->issue(['slug' => "recent-$n", 'status' => 'published', 'published_at' => now()->subHours($n + 1)]);
+        }
+        $this->issue(['slug' => 'older-research', 'title' => 'Holding reserves of 12%', 'status' => 'published', 'published_at' => now()->subWeek(), 'editorial_type' => 'Research & Reports', 'geography' => 'Global']);
+        $this->issue(['slug' => 'future-report', 'title' => 'Holding reserves of 50%', 'status' => 'published', 'published_at' => now()->addDay(), 'geography' => 'Secret region']);
+        $this->issue(['slug' => 'draft-report', 'geography' => 'Private region']);
+
+        $this->get('/newsroom')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('issues.total', 15)->has('issues.data', 12)->where('facets.geographies', ['Global'])->etc());
+        $this->get('/newsroom?page=2')->assertInertia(fn (Assert $page) => $page->where('issues.page', 2)->where('issues.data.2.slug', 'older-research')->etc());
+        $this->get('/newsroom?'.http_build_query(['q' => '%', 'type' => 'Research & Reports', 'geo' => 'Global', 'topic' => 'Agile & Scrum']))->assertInertia(fn (Assert $page) => $page
+            ->where('issues.total', 1)->where('issues.data.0.slug', 'older-research')->where('issues.data.0.geography', 'Global')->where('issues.data.0.kind', 'Research & Reports')->etc());
+        $this->get('/newsroom/future-report')->assertNotFound();
+        $this->get('/newsroom/future-report/cover')->assertNotFound();
+        $this->getJson('/newsroom/future-report/comments')->assertNotFound();
+        $this->get('/newsroom/older-research')->assertInertia(fn (Assert $page) => $page->has('related', 2)->where('related.0.slug', 'recent-0')->etc());
+    }
+
+    public function test_growth_newsroom_editorial_classification_changes_only_when_the_new_revision_is_published(): void
+    {
+        $id = $this->issue(['status' => 'published', 'published_at' => now()->subDay()]);
+        $this->settings();
+        $this->actingAs($this->admin());
+        $this->putJson("/admin/newsletter/issues/$id", $this->edit(1, ['editorial_type' => 'Unlisted', 'geography' => 'Unlisted']))->assertJsonValidationErrors(['editorial_type', 'geography']);
+        $this->putJson("/admin/newsletter/issues/$id", $this->edit(1, ['editorial_type' => 'Analysis', 'geography' => 'Global']))
+            ->assertOk()->assertJsonPath('issue.editorial_type', 'Analysis')->assertJsonPath('issue.geography', 'Global');
+        $this->get('/newsroom?geo=Global')->assertInertia(fn (Assert $page) => $page->where('issues.total', 0)->etc());
+        $this->postJson("/admin/newsletter/issues/$id/approve", ['revision' => 2])->assertOk();
+        $this->get('/newsroom?geo=Global&type=Analysis')->assertInertia(fn (Assert $page) => $page->where('issues.total', 1)->where('issues.data.0.geography', 'Global')->etc());
+    }
+
+    public function test_growth_newsroom_anonymous_comments_sort_replies_and_owner_controls_are_enforced_in_the_database(): void
+    {
+        $id = $this->issue(['status' => 'published', 'published_at' => now()]);
+        $author = User::factory()->create(['name' => 'Hidden editorial reader', 'onboarding_step' => 3, 'status' => 'active']);
+        $reader = User::factory()->create(['onboarding_step' => 3, 'status' => 'active']);
+        $p = '/newsroom/better-sprint-reviews/comments';
+        $post = fn ($text, $extra=[]) => ['body' => $text, 'request_key' => (string) Str::uuid(), ...$extra];
+        $this->actingAs($author)->postJson($p, $post('Private attribution', ['anonymous' => true]))->assertOk()->assertJsonPath('data.0.mine', true)->assertJsonPath('data.0.author.id', 0);
+        $cid = DB::table('newsletter_comments')->where('article_id',$id)->value('id');
+        $this->actingAs($reader)->postJson($p, $post('Newer comment'))->assertOk();
+        $this->postJson("$p/$cid/like")->assertOk();
+        $this->getJson("$p?sort=relevant")->assertOk()->assertDontSee('Hidden editorial reader')->assertJsonPath('data.0.author.name', 'Anonymous member')
+            ->assertJsonPath('data.0.mine', false)->assertJsonPath('data.0.can_view_profile', false)->assertJsonPath('data.0.author.avatar_path', null)->assertJsonPath('data.0.likes_count', 1);
+        $this->getJson("$p?sort=newest")->assertJsonPath('data.0.body', 'Newer comment');
+        $this->getJson("$p?sort=oldest")->assertJsonPath('data.0.body', 'Private attribution');
+        $this->patchJson("$p/$cid", ['body'=>'Other edit'])->assertForbidden();
+        $this->deleteJson("$p/$cid")->assertForbidden();
+        $this->postJson($p, $post('Reply to this perspective', ['parent_id'=>$cid]))->assertOk();
+        $this->actingAs($author)->patchJson("$p/$cid", ['body'=>'Revised wording'])->assertOk()->assertJsonPath('data.0.body','Revised wording')->assertJsonPath('data.0.author.id',0);
+        $this->deleteJson("$p/$cid")->assertOk()->assertJsonPath('count',1);
+        $this->assertDatabaseHas('newsletter_comments', ['id'=>$cid, 'user_id'=>$author->id, 'anonymous'=>true,'body'=>'Revised wording']);
+        $this->getJson($p)->assertJsonCount(1, 'data')->assertDontSee('Reply to this perspective');
+    }
+
+    public function test_growth_newsroom_fallback_assets_never_override_original_artwork_and_live_covers_survive_regeneration(): void
+    {
+        $disk = Storage::fake('local');
+        $original = public_path();
+        $fixture = $disk->path('public');
+        try {
+            $disk->makeDirectory('public/images/growth/newsroom');
+            $disk->makeDirectory('public/images/newsletter');
+            $this->app->usePublicPath($fixture);
+            $this->assertNull(NewsletterReview::fallbackCover('minimal'));
+            $disk->put('public/images/growth/newsroom/minimal.svg','growth');
+            $this->assertNull(NewsletterReview::fallbackCover('minimal'));
+            $this->assertSame('images/growth/newsroom/minimal.svg', NewsletterReview::fallbackCover('minimal', growth: true));
+            $disk->put('public/images/newsletter/minimal.svg','original');
+            $this->assertSame('images/newsletter/minimal.svg', NewsletterReview::fallbackCover('minimal', growth: true));
+            $this->assertSame('images/newsletter/minimal.svg', NewsletterReview::fallbackCover('minimal'));
+            $this->assertNull(NewsletterReview::fallbackCover('unknown'));
+        } finally {
+            $this->app->usePublicPath($original);
+        }
+        $disk->put('newsletter/approved.webp','previously-approved');
+        $this->issue(['status'=>'published','published_at'=>now(),'cover_status'=>'queued','cover_path'=>'newsletter/approved.webp']);
+        $this->get('/newsroom/better-sprint-reviews/cover')->assertOk()->assertHeader('Content-Type','image/webp');
     }
 
     public function test_newsroom_engagement_is_saved_separately_from_insights_and_reports_can_be_reviewed(): void
@@ -686,7 +769,7 @@ final class NewsletterTest extends TestCase
         Storage::disk('local')->put('newsletter/old.webp', 'x');
         $this->actingAs($this->admin());
         $before = DB::table('newsletter_issues')->first();
-        $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'test'])->assertOk()->assertJsonPath('enabled', true)->assertJsonPath('cover', asset('images/newsletter/minimal.svg'));
+        $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'test'])->assertOk()->assertJsonPath('enabled', true)->assertJsonPath('cover', asset(is_file(public_path('images/newsletter/minimal.svg')) ? 'images/newsletter/minimal.svg' : 'images/growth/newsroom/minimal.svg'));
         $this->assertEquals($before, DB::table('newsletter_issues')->first());
         $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'retry'])->assertOk()->assertJsonPath('issue.cover_status', 'queued');
         Queue::assertPushed(GenerateNewsletterCover::class, 1);
@@ -752,7 +835,8 @@ final class NewsletterTest extends TestCase
         $this->assertDatabaseHas('newsletter_issues', ['id' => $held, 'status' => 'pending_review', 'cover_status' => 'failed']);
         Http::assertNothingSent();
         foreach (NewsletterSettings::HERO_STYLES as $style) {
-            $this->assertFileExists(public_path("images/newsletter/$style.svg"));
+            $this->assertFileExists(public_path("images/growth/newsroom/$style.svg"));
+            $this->assertSame(is_file(public_path("images/newsletter/$style.svg")) ? "images/newsletter/$style.svg" : "images/growth/newsroom/$style.svg", NewsletterReview::fallbackCover($style, growth: true));
         }
     }
 

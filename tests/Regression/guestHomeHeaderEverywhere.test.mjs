@@ -16,7 +16,7 @@ const courseStyles = read('resources/css/pm-learning-course-detail.css');
 test('every logged-out PublicLayout uses the exact homepage navigation and its styling shell', () => {
     assert.match(layout, /const isGuest = !auth\?\.user;/);
     assert.match(layout, /const showHomeHeader = homePrototype \|\| isPublicView;/);
-    assert.match(layout, /showHomeHeader \? <HomeHeader eventsVisible=\{homeEventsVisible\}\/> : <SiteHeader/);
+    assert.match(layout, /showHomeHeader \? <HomeHeader eventsVisible=\{homeEventsVisible\} homepageChrome=\{homepageChrome\}\/> : <SiteHeader/);
     assert.match(layout, /showHomeHeader \? ' pm-home-v2-shell'/);
     assert.match(layout, /isPublicView \? ' pm-guest-public-shell'/);
     assert.doesNotMatch(layout, /fetch\(|axios\.|router\.get\(/);

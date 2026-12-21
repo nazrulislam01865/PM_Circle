@@ -42,6 +42,9 @@ return [
                 ['key' => 'volunteering', 'label' => 'Volunteering'],
                 ['key' => 'languages', 'label' => 'Languages'],
                 ['key' => 'portfolio_and_links', 'label' => 'Portfolio & links'],
+                ['key' => 'connections', 'label' => 'Follower and following lists'],
+                ['key' => 'learning_journey', 'label' => 'Learning journey'],
+                ['key' => 'earned_milestones', 'label' => 'Earned milestones'],
             ],
         ],
         [

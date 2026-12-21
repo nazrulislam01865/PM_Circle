@@ -44,7 +44,7 @@ final class RelevantCommentPage
             } else {
                 $ranking->withCount('likes');
             }
-            $ranked = $ranking->orderByDesc('likes_count')->orderByDesc('comments.id')->limit(self::WINDOW + 1)->get()->pluck('id');
+            $ranked = $ranking->orderByDesc('comments.is_highlighted')->orderByDesc('likes_count')->orderByDesc('comments.id')->limit(self::WINDOW + 1)->get()->pluck('id');
             $truncated = $ranked->count() > self::WINDOW;
             $ids = $ranked->take(self::WINDOW)->values()->all();
             $expires = time() + 300;

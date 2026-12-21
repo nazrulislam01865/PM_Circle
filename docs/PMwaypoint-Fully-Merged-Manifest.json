@@ -1,0 +1,114 @@
+{
+  "base": "PMwaypoint-Design-Merge-Full-Source.zip",
+  "base_sha256": "f723bbf6eaec5202ba32e35ffcaf6ead7b2c0949072426ca1694931139381184",
+  "protected": [
+    "resources/js/pages/public/Home.tsx",
+    "app/Http/Controllers/PublicSite/HomeController.php",
+    "resources/css/app.css",
+    "routes/web.php",
+    "routes/launch.php",
+    "routes/application.php",
+    "routes/settings.php",
+    "package-lock.json",
+    "composer.lock"
+  ],
+  "updates": {
+    "app/Http/Controllers/PublicSite/ComingSoonController.php": {
+      "base_sha256": "714c26ccce1ad7ac5d1087b74aa9f1cc3a200c786eaebbd25a18193916896c48",
+      "merged_sha256": "57a103bc69426eb0d4e57a37d5883dd362d5da12064f9627d7156dc2b1514576"
+    },
+    "app/Support/Admin/LaunchSettings.php": {
+      "base_sha256": "906ede4526eec32f9875219d59c8d420eb134a567eb46bf7f40c61a816b3f4fe",
+      "merged_sha256": "4062dbedbb0230c45a6420cc3933054ff550c02ae3691ee90384f866a08687dc"
+    },
+    "config/launch.php": {
+      "base_sha256": "001bb789644407635e9ec5f7fed7f7871ff601cd0ce924c8d8101500ea0aa014",
+      "merged_sha256": "3266d461def75daa837dc6215121f16fce0f3874b1a22eb8c328693af4c2800a"
+    },
+    "docs/PMwaypoint-Coming-Soon-Manifest.json": {
+      "base_sha256": null,
+      "merged_sha256": "d830a157382e71ea66b4ac1a4321d1566fb0d7a7d9128487f62c823b4e0fc480"
+    },
+    "docs/PMwaypoint-Coming-Soon-QA.md": {
+      "base_sha256": null,
+      "merged_sha256": "1905ac98d7be5ca9c4c85947be2f9df34513b2c69984b2e123fbfbc5305e5603"
+    },
+    "resources/css/pm-growth-prototype.css": {
+      "base_sha256": "3020896d20864e2939503f50e0dcbdfd912a859a4a0da67db09adb5ec30cf988",
+      "merged_sha256": "47e7b3d589f1f1101b8038738fcd69ae8a19e9be1102f045ab71627557b51884"
+    },
+    "resources/css/pmw.css": {
+      "base_sha256": "2afcb40366969cd2690ef640b0c235ae816ce34f2c7f21653dc63131b4f44091",
+      "merged_sha256": "feb578d5fd7a8cc34e08b668a7852be726036cd8477f1551a07c9972442804d6"
+    },
+    "resources/js/components/home/v2/HomeFooter.tsx": {
+      "base_sha256": "0a10a3bcc6c70ea50175243d7c1c3363f5414103e73164f0e284a08923331386",
+      "merged_sha256": "52ee2584484eeef14edb87a502180de1fdd688c25423bfafa0678ade2743fa47"
+    },
+    "resources/js/components/home/v2/HomeHeader.tsx": {
+      "base_sha256": "b26934efb1f4f5ebecc4529744f2dad045b0b46d4ab0a8b77d46b04e9fd12527",
+      "merged_sha256": "e889bfdbe013f2c58dc9aa58802e04d356cdc970663e73750cec45da2f9b905d"
+    },
+    "resources/js/components/home/v2/HomeSearch.tsx": {
+      "base_sha256": "61ea5fa5f1b7ddae0f26dc1389609b53aab390dc048fbc39c69d56e391da1840",
+      "merged_sha256": "6967fd78d6a560de8b1d173f4f44383497d6363f2ae5a2f4319b6311b7d26cac"
+    },
+    "resources/js/components/pm/SiteFooter.tsx": {
+      "base_sha256": "4a23126793f21c7c1086b78c85180623681774b2badef0b5ff18808ace258f68",
+      "merged_sha256": "74c11b3eed0b315f730da41db7189acd1519aa0fbb6400f2de38510e823f8abb"
+    },
+    "resources/js/layouts/pm/AuthPageFrame.tsx": {
+      "base_sha256": "57b0e2989de884e788f28d99476c79fcd0aa593e66787c5bbadc923c86256171",
+      "merged_sha256": "e740c6defffb7fb5e00c02875f3cb731ef77fc146929f47e5192ade83a802f45"
+    },
+    "resources/js/layouts/pm/GrowthLayout.tsx": {
+      "base_sha256": "0220a64d29f263c6577cada8c99a429a388e6372ac6f9c0d523fec38fbf0c29c",
+      "merged_sha256": "c2117e7282d1a1908c0669a47cb512118fc7673b4ee63013bcefcb66facc8668"
+    },
+    "resources/js/layouts/pm/PublicLayout.tsx": {
+      "base_sha256": "b580f5356cf901488eeaaa94f2061a755efb886d50174abe0f7e31815336fcef",
+      "merged_sha256": "f543d9a627d249edcb4bcb18b9427d939417a040faa6d46c51056cfe9411b8e2"
+    },
+    "resources/views/launch/index.blade.php": {
+      "base_sha256": "07ee72c634ee58fb9007f89d95351ba411a92c977105b52b8b692bad32e5d29a",
+      "merged_sha256": "b88e2710a2fae76f5d71841a5f9c96e60def5a4b6d0d816a3df50e7c9142aeb3"
+    },
+    "tests/Feature/Launch/ComingSoonAdminTest.php": {
+      "base_sha256": "20849623c0d1e42a6a3ba85f1db186b35b270ef40f1268d833d0f016f22ddcec",
+      "merged_sha256": "15b99154cc52a2896a06bde3218444d962a62adf9da391bc75cd42c71190dac3"
+    },
+    "tests/Feature/Launch/ComingSoonTest.php": {
+      "base_sha256": "43825f9c60ef07f2873e6afc8ba0103e3c115ee21dd12cce9245abbdf04e8b6f",
+      "merged_sha256": "e89239a355ca5bfecf97fe737b102b29e4f4019f6a087a25f41f7fe99f2b9de3"
+    },
+    "tests/Feature/Launch/LaunchRoutingTest.php": {
+      "base_sha256": "c82a96cca6ad234cf673bf12adb100cecbeb69d273ad5edd0fe567a6acf00111",
+      "merged_sha256": "acc1bcfa18a898f8006171a0a1fa01448e73769693269d7e9c5b74f891b8f08a"
+    },
+    "tests/Feature/Navigation/PublicChromeRoutingTest.php": {
+      "base_sha256": null,
+      "merged_sha256": "68afd8ecbbc6e79bea8ad34c7cd61af031f344e356e58f8d256626850543c8b6"
+    },
+    "tests/Regression/brandingAdminHeader.test.mjs": {
+      "base_sha256": "f78e8e2c6c5641ed53abf30ebea30b0573f9611287ac39c14a9c7e63fd122ea6",
+      "merged_sha256": "70b032d9bf4608aa5c7aeb4e910696d88d0f24ef0a4d160fbb81fe9cfd2e13e4"
+    },
+    "tests/Regression/guestHomeHeaderEverywhere.test.mjs": {
+      "base_sha256": "2def215a75a160b95eccc4d3fa0c0412c54b85bae4a02456f52e8d5ab7ecd82c",
+      "merged_sha256": "a4349629bade080078e3beca4203958c31350b97bc7f8d05551bf3401dd278dd"
+    },
+    "tests/Regression/publicAboutPrototype.test.mjs": {
+      "base_sha256": "b04c269ed86c32db9fca7c60ef649f7eac311d34bed5a4d2d5fff47481eb003e",
+      "merged_sha256": "dc6589061036fac3d02cadedf797a59ec26dd1b7456c7dbfdb859bfd5f129665"
+    },
+    "tests/Regression/publicChromeRender.test.cjs": {
+      "base_sha256": null,
+      "merged_sha256": "c4ebac4abe15fb37724e0ea3a80084179990e9f0f7de13a0134ff27d5cd0e0e4"
+    },
+    "tests/Regression/publicHomeSearchPopover.test.mjs": {
+      "base_sha256": "932329b5f94feb5e6734a2a50c28530c706793a886d7373f55aca85e99d7d0c9",
+      "merged_sha256": "4e98a10c466073da10d6a6b87400a48f5dbae03f86ac0f2fd03c56ad4cea210f"
+    }
+  },
+  "deleted_files": []
+}

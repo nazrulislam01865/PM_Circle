@@ -121,6 +121,23 @@ final class AccountSettingsController extends Controller
             }, 3);
         }
 
+        $request->user()->unsetRelation('profile');
+        return to_route('account-settings.edit');
+    }
+
+    /** A sign-in identifier change is separate from general preference PATCHes. */
+    public function email(Request $request): RedirectResponse
+    {
+        if (is_string($request->input('email'))) $request->merge(['email'=>mb_strtolower(trim($request->input('email')))]);
+        $user=$request->user();
+        $v=$request->validate(['email'=>['required','email','max:255',\Illuminate\Validation\Rule::unique('users','email')->ignore($user->id)],
+                              'password'=>['required','current_password:web']]);
+        if ($v['email'] !== $user->email) {
+            $user->email=$v['email'];
+            $user->email_verified_at=null;
+            $user->save();
+            if (config('pmwaypoint.email_verification_required')) return to_route('verification.notice');
+        }
         return to_route('account-settings.edit');
     }
 

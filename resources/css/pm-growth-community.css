@@ -1,0 +1,23 @@
+.growth-ui .gc-community .gc-stream{min-width:0;align-content:start}
+.growth-ui .gc-community .sidebar{align-content:start}
+.growth-ui .gc-community .filters{margin:0}
+.growth-ui .gc-post-tags,.growth-ui .gc-person{margin:12px 0}
+.growth-ui .gc-body{margin:14px 0;overflow-wrap:anywhere}
+.growth-ui .gc-body p{color:inherit}
+.growth-ui .postactions a{display:inline-flex;align-items:center;gap:5px;font-size:13px;padding:5px 8px}
+.growth-ui .postactions svg,.growth-ui .composer svg{width:18px;height:18px}
+.growth-ui .composer button.icon{flex:0 0 auto}
+.growth-ui .gc-post-list{display:grid;gap:18px}
+.growth-ui .gc-post-list .pm-virtual-feed-item{padding-bottom:18px}
+.growth-ui .gc-manage{margin:24px 0}
+.growth-ui .gc-person{gap:8px}
+.growth-ui .gc-person .row{min-width:0}
+.growth-ui .gc-person b,.growth-ui .gc-person p{overflow-wrap:anywhere}
+.growth-ui .gc-comments{min-width:0;display:grid;gap:16px}
+.growth-ui.gc-dialog{max-height:90dvh;overflow:auto}
+.growth-ui .gc-thread .sidebar{align-content:start}
+.growth-ui .gc-saved-box{margin-bottom:20px}
+@media(max-width:520px){.growth-ui .postactions a{padding:5px 4px}.growth-ui .post .between{align-items:flex-start}}
+.growth-ui .gc-detail{padding-top:26px}.growth-ui .gc-comment-box{margin:16px 0}.growth-ui .gc-related{margin:10px 0}
+
+.growth-ui .gc-comment-actions{justify-content:flex-start;border:0;margin:0;padding:0}.growth-ui .gc-comments .comment .pm-thread-branch{margin:0}.growth-ui .gc-comments .author{gap:10px}

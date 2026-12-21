@@ -38,6 +38,8 @@ class PublishPost
                 $post = $user->posts()->create([
                     'body' => trim((string) ($data['body'] ?? '')),
                     'topic' => $data['topic'],
+                    'title' => $data['title'] ?? null,
+                    'tags' => isset($data['growth_topic']) ? [$data['growth_topic']] : null,
                     'is_anonymous' => (bool) ($data['is_anonymous'] ?? false),
                     'image_path' => $storedPath && ! $anonymous && ($data['visibility'] ?? 'public') !== 'members' ? '/post-media/'.basename($storedPath) : null,
                     'visibility' => $data['visibility'] ?? 'public',

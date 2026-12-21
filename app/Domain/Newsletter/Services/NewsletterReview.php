@@ -15,7 +15,7 @@ final class NewsletterReview
     private const COVER_WAIT_MINUTES = 10;
 
     /** Content that belongs to a revision. */
-    private const FIELDS = ['category', 'title', 'slug', 'summary', 'meta_description', 'takeaways', 'body_markdown', 'presentation', 'tags', 'references'];
+    private const FIELDS = ['editorial_type', 'geography', 'category', 'title', 'slug', 'summary', 'meta_description', 'takeaways', 'body_markdown', 'presentation', 'tags', 'references'];
 
     public function __construct(private readonly AiAdminAccess $access, private readonly NewsletterHttp $http) {}
 
@@ -161,6 +161,9 @@ final class NewsletterReview
             $fields = ['category' => $data['category'], 'title' => $data['title'], 'slug' => $slug, 'summary' => $data['summary'], 'meta_description' => $data['meta_description'],
                 'takeaways' => json_encode(array_values($data['takeaways']), JSON_THROW_ON_ERROR), 'body_markdown' => $data['body_markdown']];
             $before = self::payload($issue);
+            foreach (['editorial_type', 'geography'] as $classification) {
+                $fields[$classification] = array_key_exists($classification, $data) ? $data[$classification] : ($before[$classification] ?? null);
+            }
             $fields['presentation'] = isset($data['layout']) ? NewsletterPresentation::choose($before['presentation'], $data['layout']) : $before['presentation'];
             $fields += self::lists(app(NewsletterSettings::class)->get(),
                 $data['tags'] ?? (json_decode($before['tags'] ?? '[]', true) ?: []),
@@ -321,9 +324,20 @@ final class NewsletterReview
     }
 
     /** The bundled cover for a style, or null when the file is not deployed. */
-    public static function fallbackCover(string $style): ?string
+    public static function fallbackCover(string $style, bool $growth = false): ?string
     {
         $file = 'images/newsletter/'.$style.'.svg';
+        if (is_file(public_path($file))) {
+            return $file;
+        }
+
+        // The homepage keeps its original behavior, even when the new
+        // illustrations are available. Newsroom/Studio opt in explicitly.
+        if (! $growth || ! in_array($style, NewsletterSettings::HERO_STYLES, true)) {
+            return null;
+        }
+
+        $file = 'images/growth/newsroom/'.$style.'.svg';
 
         return is_file(public_path($file)) ? $file : null;
     }

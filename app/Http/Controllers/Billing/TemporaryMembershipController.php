@@ -14,8 +14,28 @@ use Inertia\Response;
 
 final class TemporaryMembershipController extends Controller
 {
+    public function publicPricing(Request $request, OnboardingController $onboarding, \App\Http\Controllers\PublicSite\HomeController $original): Response
+    {
+        if ($request->query('view') !== 'membership') {
+            return $original->pricing($onboarding);
+        }
+
+        $entry = collect($onboarding->catalog())->firstWhere('code', 'free');
+
+        return Inertia::render('billing/GrowthMembership', [
+            'plan' => $entry === null ? null : ['name' => $entry['name'], 'code' => $entry['code']],
+            'guest' => true,
+        ]);
+    }
+
     public function index(Request $request, OnboardingController $onboarding, CurrentMemberPlan $current): Response
     {
+        if (! $request->filled('view') && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
+            $code = $current->code($request->user());
+            $plan = \App\Models\Plan::query()->where('code', $code)->first(['code', 'name']);
+
+            return Inertia::render('billing/GrowthMembership', ['plan' => ['code' => $code, 'name' => $plan?->name ?? ucfirst($code)]]);
+        }
         if ($request->query('view') !== 'plans' && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
             return Inertia::render('billing/PlanUsage', app(\App\Domain\Billing\Queries\MemberPlanUsage::class)->forMember($request->user()));
         }

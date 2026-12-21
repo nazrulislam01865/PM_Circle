@@ -58,6 +58,9 @@ final class PostManagementController extends Controller
         }
 
         try {
+            if (array_key_exists('title', $data)) $post->title=$data['title'];
+            if (array_key_exists('topic', $data)) $post->topic=$data['topic'];
+            if (array_key_exists('growth_topic', $data) && ($post->tags[0]??null) !== $data['growth_topic']) $post->tags=$data['growth_topic']?[$data['growth_topic']]:[];
             $post->body = trim((string) ($data['body'] ?? ''));
             if ($newImage) {
                 $post->image_path = $manualReview ? '/posts/'.$post->id.'/check-media/'.basename($newImage) : ($post->visibility === 'members' ? '/posts/'.$post->id.'/media/'.basename($newImage) : '/post-media/'.basename($newImage));
@@ -86,7 +89,7 @@ final class PostManagementController extends Controller
         }
 
         return $request->expectsJson()
-            ? response()->json(['body' => $post->body, 'image_path' => $post->image_path, 'status' => $post->status])
+            ? response()->json(['title'=>$post->title,'topic'=>$post->topic,'tags'=>$post->tags ?? [],'body' => $post->body, 'image_path' => $post->image_path, 'status' => $post->status])
             : back()->with('status', $manualReview ? 'Post submitted for administrator review.' : 'Post updated.');
     }
 

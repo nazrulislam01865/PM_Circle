@@ -7,19 +7,22 @@ const admin = read('resources/js/pages/admin/DailyChallenge.tsx');
 const adminCss = read('resources/css/pm-daily-challenge-admin.css');
 const scenarioCss = read('resources/css/pm-daily-challenge.css');
 
+const response = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
+const growthCss = read('resources/css/pm-growth-challenge.css');
+
 test('queued review reuses the exam chat typing component and displays only the shortened message', () => {
-    assert.match(scenario, /import \{ AiChatMessage \} from '@\/components\/ai\/AiChatTranscript'/);
-    assert.match(scenario, /resp\.ai_review_status === 'queued' && <div className="pm-ai-review-pending">\s*<AiChatMessage role="assistant" typing\/>\s*<p>Your response is already posted; return shortly to see the score\.<\/p>/);
-    assert.doesNotMatch(scenario, /AI evaluation is queued\./);
-    assert.match(scenario, /resp\.ai_review_status === 'failed'/);
-    assert.match(scenario, /resp\.ai_score !== null && resp\.ai_score !== undefined/);
-    assert.match(scenarioCss, /\.pm-scenario-discussion \.pm-ai-review-pending \{[^}]*flex-wrap: wrap/);
+    assert.match(response, /import \{ AiChatMessage \} from '@\/components\/ai\/AiChatTranscript'/);
+    assert.match(response, /status === 'queued'[\s\S]*?<AiChatMessage role="assistant" typing/);
+    assert.match(response, /Evaluation pending\. Your response was saved\./);
+    assert.match(response, /status === 'failed'/);
+    assert.match(response, /answer.ai_score != null/);
+    assert.match(growthCss, /\.growth-ui \.gc-reader \.gc-review-pending,[\s\S]*?flex-wrap: wrap/);
 });
 test('pending response polling remains owner-scoped, bounded and partial', () => {
-    assert.match(scenario, /const ownQueued = responses\.data\.filter\([\s\S]*?item\.user\.id === auth\?\.user\?\.id/);
-    assert.match(scenario, /if \(attempts\+\+ >= 19\)/);
-    assert.match(scenario, /router\.reload\(\{ only: \['responses'\] \}\)/);
-    assert.match(scenario, /return \(\) => window\.clearInterval\(timer\)/);
+    assert.match(scenario, /if \(ownAnswer\?\.ai_review_status !== 'queued'\) return/);
+    assert.match(scenario, /if \(count\+\+ >= 19\)/);
+    assert.match(scenario, /router.reload\(\{ only: \['ownAnswer', 'responses'\] \}\)/);
+    assert.match(scenario, /return \(\) => window.clearInterval\(id\)/);
 });
 test('challenge filter uses one grid cell and both actions share the second cell', () => {
     assert.match(admin, /pm-dc-list-toolbar[^\n]*<AdminChoice id="status-filter"[^\n]*<div className="pm-dc-list-actions">\{challengeList==='drafts'&&<Button[^\n]*?Generate test drafts\x27\}<\/Button>\}<Button[^\n]*?Refresh<\/Button><\/div><\/div>/);

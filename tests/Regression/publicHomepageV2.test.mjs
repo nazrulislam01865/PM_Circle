@@ -6,13 +6,16 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 
 test('public-home prototype composition respects administrator visibility and shared layout', () => {
     const page = read('resources/js/pages/public/Home.tsx');
-    for (const component of ['HomeHero', 'HomeCertification', 'HomeCourses', 'HomeCommunity', 'HomeAiPractice', 'HomeResume', 'HomeEvents']) {
+    const sections = ['Get better.', 'Today on PMwaypoint', 'Your daily brain gym', 'pmw-editorial', '<HomeResume', '<HomeAiPractice', '<HomeCourses', '<HomeCommunity', 'The everyday habit', 'More ways to grow', 'Make today count.'];
+    const positions = sections.map(section=>page.lastIndexOf(section));
+    assert.ok(positions.every((pos,i)=>pos>=0 && (!i || pos>positions[i-1])));
+    for (const component of ['HomeAction', 'HomeCertification', 'HomeCourses', 'HomeCommunity', 'HomeAiPractice', 'HomeResume', 'HomeEvents']) {
         assert.match(page, new RegExp(`<${component}\\b`), component);
     }
     for (const section of ['hero', 'quick_links', 'certification', 'courses', 'ai_features', 'community', 'members', 'skills', 'resume', 'trends', 'events', 'join']) {
         assert.ok(page.includes(`visible('${section}')`), section);
     }
-    assert.match(page, /<PublicLayout siteLayout homePrototype/);
+    assert.match(page, /<PublicLayout\s+siteLayout\s+homePrototype/);
     const layout = read('resources/js/layouts/pm/PublicLayout.tsx');
     assert.match(layout, /const showHomeHeader = homePrototype \|\| isPublicView/);
     assert.match(layout, /showHomeHeader \? <HomeHeader eventsVisible=\{homeEventsVisible\}\/> : <SiteHeader/);

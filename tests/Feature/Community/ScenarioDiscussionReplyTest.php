@@ -59,6 +59,8 @@ final class ScenarioDiscussionReplyTest extends TestCase
 
     public function test_nested_reply_receives_its_own_reaction_and_is_visible_on_discussion_page(): void
     {
+        // This HTTP test asserts Inertia data; frontend bundle coverage runs separately.
+        $this->withoutVite();
         $author = $this->member();
         $scenario = $this->scenario();
         $parent = $scenario->responses()->create(['user_id' => $author->id, 'body' => 'A main response']);

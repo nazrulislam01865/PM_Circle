@@ -1,59 +1,49 @@
-import { applicationUrl } from '@/lib/application-url';
-import { CommentSortMenu } from '@/components/community/CommentSortMenu';
-import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { LockKeyhole, Users } from 'lucide-react';
-import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
-import { useState } from 'react';
-import { PublicLayout } from '@/layouts/pm/PublicLayout';
-import { CommentThreadHeading } from '@/components/community/CommentThreadEntry';
-import { CommunityComment, type CommunityCommentData } from '@/components/community/CommunityComment';
-import { CommentComposer, type SavedComment } from '@/components/community/CommentComposer';
-import { postAuthorHref, postAuthorUnavailable } from '@/components/community/PostAuthorLinks';
-import { PostSidebar } from '@/components/community/PostSidebar';
-import { PostCard, type PostPreview } from '@/components/community/PostCard';
+import { useEffect, useState } from 'react';
+import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
+import { formatName, GrowthPost } from '@/components/community/growth/GrowthPost';
+import { GrowthRelated } from '@/components/community/growth/GrowthAside';
+import { Avatar } from '@/components/pm/Avatar';
+import { postAuthorHref } from '@/components/community/PostAuthorLinks';
+import { GrowthCommunityComment, type GrowthCommunityCommentData } from '@/components/community/GrowthCommunityComment';
+import { GrowthCommentComposer, type SavedComment } from '@/components/community/GrowthCommentComposer';
+import { JoinCommunityDialog, type ReactionType } from '@/components/home/HomeEngagement';
+import type { GrowthPostPreview as PostPreview } from '@/components/community/growth/GrowthPost';
+import { applicationUrl as url } from '@/lib/application-url';
+import '../../../css/pm-growth-community.css';
 
-type Post = PostPreview & { reactions_count: number; likes_count: number; loves_count: number; author: { name: string; id?: number; profile?: { role?: string; avatar_path?: string | null } | null } };
-type Related = { id: number; title?: string | null; body: string; comments_count: number };
-type Props = {
-    post: Post;
-    comments: { data: CommunityCommentData[]; next_page_url: string | null; refresh_relevant?: boolean };
-    commentSort?: 'relevant' | 'newest';
-    viewerReaction: string | null; viewerSaved: boolean;
-    viewerLikedCommentIds: number[]; viewerCommentReactions?: Record<number, import('@/components/home/HomeEngagement').ReactionType>; showDemoContent: boolean; relatedPosts: Related[];
-};
-export default function PostShow({ post, comments, viewerReaction, viewerSaved, commentSort = 'relevant', viewerLikedCommentIds = [], viewerCommentReactions = {}, showDemoContent, relatedPosts = [] }: Props) {
-    const { auth, emailVerificationRequired } = usePage<{ emailVerificationRequired: boolean; auth: { user: { name: string; avatar_path?: string | null; email_verified_at: string | null; onboarding_step: number } | null } }>().props;
-    const canInteract = Boolean(auth?.user && (!emailVerificationRequired || auth.user.email_verified_at) && auth.user.onboarding_step >= 3);
-    const [newComments, setNewComments] = useState<CommunityCommentData[]>([]);
-    const [commentCount, setCommentCount] = useState(post.comments_count);
-    const viewer = { name: auth?.user?.name ?? 'Community member', avatar_path: auth?.user?.avatar_path };
-    const addComment = (saved: SavedComment) => {
-        setNewComments(previous => [{ ...saved, author: { id: saved.author.id, name: saved.author.name, profile_url: saved.author.profile_url ?? null, profile: { avatar_path: saved.author.avatar_path } }, replies: [] }, ...previous.filter(item => item.id !== saved.id)]);
-        setCommentCount(previous => saved.post_comments_count ?? previous + 1);
-    };
-    const [joinAction, setJoinAction] = useState<string | null>(null);
-    const commentsShown = [...newComments, ...comments.data.filter(item => !newComments.some(local => local.id === item.id))];
-    return <PublicLayout active="/community" joinLabel="Join the Circle" banner={{title: post.title || 'Community discussion', parents: [{label: 'Community', href: '/community'}], currentLabel: 'Member post'}}><Head title={post.title || 'Community discussion'}/>
-        <div className="pm-container pm-page pm-member-post-page"><LegacyPageHeading><div className="pm-crumbs">Community &nbsp;/&nbsp; Member post</div></LegacyPageHeading><Link className="pm-back" href={applicationUrl("/community")}>← &nbsp;Back to community</Link>
-            <div className="pm-two-column"><div className="pm-post-discussion">
-                <PostCard post={{ ...post, comments_count: commentCount, viewer_reaction: viewerReaction as PostPreview['viewer_reaction'], viewer_saved: viewerSaved }}
-                    mode="detail" isGuest={!canInteract} onJoin={setJoinAction}
-                    onRemoved={() => router.visit(applicationUrl('/community'))}
-                    onUpdated={updated => updated.status && updated.status !== 'published' ? router.visit(applicationUrl('/community?tab=private')) : router.reload({ only: ['post'] })}/>
-                <section className="pm-post-comments-panel" id="post-comments"><CommentThreadHeading count={commentCount}/>
-                    <CommentComposer postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
-                        canInteract={canInteract} onJoin={setJoinAction} onCreated={addComment}/>
-                    {!canInteract && <div className="pm-post-composer-footer"><span><LockKeyhole size={14}/>Log in or join to comment and reply.</span><div><Link href={applicationUrl("/login")} className="pm-button pm-button-outline pm-button-sm">Log in</Link><Link href={applicationUrl("/register")} className="pm-button pm-button-sm">Join free</Link></div></div>}
-                    <CommentSortMenu value={commentSort} onChange={sort => router.get(applicationUrl(`/posts/${post.id}`), { sort }, { preserveScroll: true })}/>
-                    {commentsShown.map(comment => <CommunityComment key={comment.id} comment={comment} postId={post.id} postAuthor={post.author.name} canInteract={canInteract} likedIds={viewerLikedCommentIds} viewerReactions={viewerCommentReactions} demo={showDemoContent} viewer={viewer} onCommentAdded={count => setCommentCount(previous => count ?? previous + 1)}/>) }
-                    {!commentsShown.length && <p className="pm-empty">No comments yet. Start the conversation.</p>}
-                    {comments.refresh_relevant && <div className="pm-pager"><Link href={applicationUrl(`/posts/${post.id}?sort=relevant`)}>Refresh relevant comments</Link></div>}
-                    {comments.next_page_url && <div className="pm-pager"><Link href={applicationUrl(comments.next_page_url)}>Load more comments⌄</Link></div>}
-                </section>
-            </div><PostSidebar unavailable={postAuthorUnavailable(post)} name={post.author.name} authorHref={postAuthorHref(post)} avatar={post.author.profile?.avatar_path} role={post.author.profile?.role} demo={showDemoContent} loggedIn={canInteract} relatedPosts={relatedPosts}/></div>
-            <div className="pm-post-bottom-banner"><Users size={42}/><div><strong>Your experience could help another project manager.</strong><p>Join PMwaypoint to share your ideas, ask questions and learn from a global community.</p></div><Link className="pm-button" href={applicationUrl(canInteract ? '/community' : '/register')}>{canInteract ? 'Back to community' : 'Join the Circle — it’s free'} →</Link></div>
-        </div>
-        <JoinCommunityDialog action={joinAction} onClose={() => setJoinAction(null)} hasAccount={Boolean(auth?.user)} />
-    </PublicLayout>;
+type Props = {post:PostPreview; comments:{data:GrowthCommunityCommentData[];next_page_url:string|null;refresh_relevant?:boolean};
+    commentSort:'relevant'|'newest'|'oldest'; viewerReaction:ReactionType|null; viewerSaved:boolean; viewerLikedCommentIds:number[];
+    viewerCommentReactions?:Record<number,ReactionType>; relatedPosts:{id:number;title?:string;body:string}[];
+    todayScenario?:{slug:string;title:string;summary:string}|null; growthNews?:{slug:string;title:string}|null };
+export default function PostShow(props:Props){return <Conversation key={props.post.id} {...props}/>;}
+function Conversation({post,comments,commentSort='relevant',viewerReaction,viewerSaved,viewerLikedCommentIds=[],viewerCommentReactions={},relatedPosts=[],todayScenario,growthNews}:Props){
+    const {auth,emailVerificationRequired,memberShell}=usePage<{memberShell?:{plan?:string;featureAccess?:{anonymous?:boolean}};auth:{user:{id:number;name:string;avatar_path?:string|null;onboarding_step:number;is_admin?:boolean;status?:string;email_verified_at?:string|null}|null};emailVerificationRequired:boolean}>().props;
+    const user=auth?.user,member=Boolean(user && !user.is_admin && (!user.status || user.status==='active') && user.onboarding_step>=3 && (!emailVerificationRequired || user.email_verified_at));
+    const [join,setJoin]=useState<string|null>(null),[composing,compose]=useState(false),[local,setLocal]=useState<GrowthCommunityCommentData[]>([]),[count,setCount]=useState(post.comments_count??0);
+    const viewer={name:user?.name??'',avatar_path:user?.avatar_path},profile=postAuthorHref(post),back=()=>router.visit(url('/community'));
+    function added(saved:SavedComment){setLocal(prev=>[{...saved,author:{id:saved.author.id,name:saved.author.name,profile_url:saved.author.profile_url??null,profile:{avatar_path:saved.author.avatar_path}},replies:[]},...prev.filter(x=>x.id!==saved.id)]);setCount(n=>saved.post_comments_count??n+1);compose(false);}
+    const [closed,setClosed]=useState(Boolean(post.comments_closed));
+    const anonymousAllowed=Boolean(memberShell?.featureAccess?.anonymous??['pro','premium'].includes(memberShell?.plan??''));
+    useEffect(()=>{const change=(e:Event)=>{const d=(e as CustomEvent<{id:number;closed:boolean}>).detail;if(d?.id===post.id){setClosed(d.closed);if(d.closed)compose(false);}};window.addEventListener('growth-comments',change);return ()=>window.removeEventListener('growth-comments',change);},[post.id]);
+    const rows=comments.data.filter(c=>!local.some(l=>l.id===c.id)),shown=commentSort==='oldest'?[...rows,...local.slice().reverse()]:[...local,...rows];
+    return <GrowthLayout mainClassName="wrap section gc-detail"><Head title={post.title||'Community conversation'}/>
+        <Link className="link" href={url('/community')}>Community / Conversation</Link><div className="spacer"/>
+        <div className="split"><div className="stack">
+            <GrowthPost post={{...post,comments_count:count,viewer_reaction:viewerReaction,viewer_saved:viewerSaved}} mode="detail" isGuest={!member} onJoin={setJoin}
+              onRemoved={back} onHiddenChange={v=>{if(v)back();}} onUpdated={updated=>updated.status && updated.status!=='published'?router.visit(url('/community?tab=private')):router.reload({only:['post']})}/>
+            <section className="card gc-comments" id="post-comments"><div className="between"><h2>Conversation <small>({count})</small></h2>
+              <select aria-label="Sort comments" value={commentSort} onChange={e=>router.get(url('/posts/'+post.id),{sort:e.target.value},{preserveScroll:true})}>{['relevant','newest','oldest'].map(v=><option key={v} value={v}>{v[0].toUpperCase()+v.slice(1)}</option>)}</select></div>
+              <div className="gc-comment-box">{closed?<p className="notice">Comments are closed.</p>:composing&&member?<GrowthCommentComposer allowAnonymous={anonymousAllowed} maxLength={2000} postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path} canInteract={member} onJoin={setJoin} onCreated={added}/>:member?<button className="btn outline" onClick={()=>compose(true)}>Write a comment</button>:<Link className="btn outline" href={url('/login')}>Sign in to comment</Link>}</div>
+              {shown.map(c=><GrowthCommunityComment growthControls={{closed,anonymousAllowed,canHighlight:member&&Boolean(post.viewer_is_author)&&formatName(post.topic)==='Question'}} key={c.id} comment={c} postId={post.id} postAuthor={post.author.name} canInteract={member} likedIds={viewerLikedCommentIds} viewerReactions={viewerCommentReactions} demo={false} viewer={viewer} onCommentAdded={n=>setCount(p=>n??p+1)}/>)}
+              {!shown.length&&<div className="empty">Be the first to share a perspective.</div>}
+              {comments.refresh_relevant&&<Link className="link" href={url('/posts/'+post.id+'?sort=relevant')}>Refresh relevant comments</Link>}
+              {comments.next_page_url&&<Link className="link" href={url(comments.next_page_url)}>More comments</Link>}
+            </section>
+        </div><aside className="sidebar stack">{!post.is_anonymous&&<section className="card"><h3>About the author</h3><div className="author row"><Avatar name={post.author.name} src={post.author.profile?.avatar_path} disableDemoFallback/><div><strong>{post.author.name}</strong><div className="small">{post.author.profile?.role}</div></div></div>{profile&&<Link className="link" href={url(profile)}>View profile</Link>}</section>}
+          <section className="card"><h3>Related conversations</h3>{relatedPosts.length?relatedPosts.map(p=><p className="gc-related" key={p.id}><Link className="link" href={url('/posts/'+p.id)}>{p.title||p.body.slice(0,60)}</Link></p>):<p>No other public conversations yet.</p>}</section>
+          <section className="card"><h3>Community guidelines</h3><p>Be respectful, constructive and kind. Protect personal information.</p><Link className="link" href={url('/help-center')}>Read guidelines</Link></section>
+          <GrowthRelated scenario={todayScenario} story={growthNews}/></aside></div>
+        <JoinCommunityDialog action={join} onClose={()=>setJoin(null)} hasAccount={Boolean(user)}/>
+    </GrowthLayout>;
 }

@@ -15,12 +15,12 @@ use InvalidArgumentException;
 final class ReactToPost
 {
     /** Desired-state operation: null removes a reaction, repeat requests make no change. */
-    public function execute(User $user, Post $post, ?string $type, bool $includeBreakdown = false): int|array
+    public function execute(User $user, Post $post, ?string $type, bool $includeBreakdown = false, bool $growth = false): int|array
     {
-        if ($type !== null && ! in_array($type, ReactionIconCatalog::activeTypes(), true)) {
+        if ($type !== null && ! in_array($type, ReactionIconCatalog::activeTypes($growth), true)) {
             throw new InvalidArgumentException('Unsupported post reaction type.');
         }
-        return DB::transaction(function () use ($user, $post, $type, $includeBreakdown): int|array {
+        return DB::transaction(function () use ($user, $post, $type, $includeBreakdown, $growth): int|array {
             EngagementStats::lockReaction($user->id);
             $post = EngagementStats::lockAccessiblePost($post->id, $user);
             $old = DB::table('post_reactions')->where('post_id', $post->id)
@@ -57,7 +57,7 @@ final class ReactToPost
             }
 
             if ($includeBreakdown) {
-                $summary = PostReactionSummary::forPost($post->id);
+                $summary = PostReactionSummary::forPost($post->id, $growth);
                 return ['post_id' => $post->id, 'reaction' => $type, 'count' => array_sum($summary['counts']),
                     'breakdown' => $summary['counts'], 'reaction_breakdown' => $summary['counts'], 'version' => $summary['version']];
             }

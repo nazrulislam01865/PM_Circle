@@ -54,7 +54,7 @@ final class ProfileFieldPrivacy
             default => 'community',
         };
 
-        return array_replace(array_fill_keys(self::keys(), $default), ['research_work' => 'private', 'interests' => 'private']);
+        return array_replace(array_fill_keys(self::keys(), $default), ['research_work' => 'private', 'interests' => 'private', 'connections' => 'private', 'learning_journey' => 'private', 'earned_milestones' => 'private']);
     }
 
     /** @return array<string, string> */

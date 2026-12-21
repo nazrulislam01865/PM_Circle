@@ -6,23 +6,24 @@ const composer = read('resources/js/components/community/CommentComposer.tsx');
 const scenario = read('resources/js/pages/scenarios/Show.tsx');
 const insight = read('resources/js/components/trends/InsightDiscussion.tsx');
 test('all scenario and insight composers use shared text and emoji only controls', () => {
-    for (const source of [scenario, insight]) {
-        const calls = source.match(/<CommentComposer\b[\s\S]*?\/>/g);
-        assert.ok(calls.length >= 2);
-        for (const call of calls) assert.match(call,/allowMedia=\{false\}/);
-        assert.doesNotMatch(source, /<DiscussionResponseField/);
-    }
-    assert.match(composer, /allowMedia = true/);
+    const scenarioReply = scenario.match(/<CommentComposer\b[\s\S]*?\/>/g);
+    assert.ok(scenarioReply?.length);
+    for (const call of scenarioReply) assert.match(call,/allowMedia=\{false\}/);
+    const insightCalls = insight.match(/<CommentComposer\b[\s\S]*?\/>/g);
+    assert.ok(insightCalls?.length >= 2);
+    for (const call of insightCalls) assert.match(call,/allowMedia=\{false\}/);
     assert.match(composer, /<Smile size=\{22\}/);
-    assert.match(composer, /<Send size=\{21\}/);
     assert.match(composer, /\{allowMedia && <>[\s\S]*?Attach a GIF[\s\S]*?Attach an image/);
+    const response = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
+    assert.match(response, /aria-label="Insert emoji"/);
+    assert.doesNotMatch(response, /type="file"/);
 });
 test('scenario retains its root response endpoint, AI review and error handling', () => {
-    assert.match(scenario, /router.post\(applicationUrl\(`\/scenarios\/\$\{scenario.id\}\/responses`\), \{ body \}/);
-    assert.match(scenario, /onSubmitText=\{submitScenarioResponse\}/);
-    assert.match(scenario, /onError: errors => fail/);
-    assert.match(scenario, /onNetworkError:/);
-    assert.match(scenario, /canRespond && <CommentComposer/);
+    const response = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
+    assert.match(response, /router.post\(\s*applicationUrl\('\/scenarios\/' \+ scenarioId \+ '\/responses'\),\s*\{ body, visibility \}/);
+    assert.match(response, /onError: \(e\)/);
+    assert.match(response, /onNetworkError:/);
+    assert.match(scenario, /canRespond \? \(\s*<GrowthResponseForm/);
     assert.match(read('app/Http/Controllers/Scenario/ScenarioController.php'), /QueueDailyChallengeReview::dispatch/);
 });
 test('insight root comment retains request key and text validation limits', () => {
@@ -45,7 +46,7 @@ test('all scenario and insight save actions share filled bookmark and identical 
     assert.match(action, /fill=\{saved \? 'currentColor' : 'none'\}/);
     assert.match(action, /saved \? 'Saved' : 'Save'/);
     assert.match(action, /aria-pressed=\{saved\}/);
-    for (const source of [scenario,read('resources/js/components/scenarios/ScenarioLibraryCard.tsx'),read('resources/js/components/trends/InsightActions.tsx')]) assert.match(source, /<SaveContentAction/);
+    for (const source of [scenario, read('resources/js/components/scenarios/GrowthScenarioCard.tsx'), read('resources/js/components/trends/InsightActions.tsx')]) assert.match(source, /<SaveContentAction/);
 });
 
 test('saving insights does not insert another header action; saved tab remains available', () => {

@@ -3,16 +3,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ScenarioResponse extends Model
 {
     use SoftDeletes;
+
     protected $fillable = [
         'user_id',
         'scenario_id',
+        'visibility',
         'parent_id',
         'body',
         'mentions',
@@ -41,6 +43,25 @@ class ScenarioResponse extends Model
             'likes_count' => 'integer',
             'loves_count' => 'integer',
         ];
+    }
+
+    /** Public discussion counts never include private answers. */
+    public function scopePublicWall($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('visibility')->orWhereIn('visibility', ['public', 'anonymous']));
+    }
+
+    /** Legacy public discussions remain accessible. Growth wall unlocks after answering. */
+    public function sharedWith(?int $viewerId): bool
+    {
+        if ($this->visibility === null) {
+            return true;
+        }
+        if ($this->visibility === 'private' || $viewerId === null) {
+            return false;
+        }
+
+        return self::query()->where('scenario_id', $this->scenario_id)->where('user_id', $viewerId)->whereNull('parent_id')->exists();
     }
 
     public function user(): BelongsTo

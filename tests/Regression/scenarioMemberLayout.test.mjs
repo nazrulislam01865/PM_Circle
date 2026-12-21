@@ -7,22 +7,28 @@ const detail = read('resources/js/pages/scenarios/Show.tsx');
 const css = read('resources/css/pm-daily-challenge.css');
 const memberCss = read('resources/css/pm-member-pages.css');
 
+const shell = read('resources/js/layouts/pm/GrowthLayout.tsx');
+
 test('both scenario views select the shared workspace from authenticated member data', () => {
     for (const page of [index, detail]) {
-        assert.match(page, /const memberView = Boolean\(memberShell && auth\?\.user && !auth\.user\.is_admin && auth\.user\.onboarding_step >= 3\)/);
-        assert.match(page, /if \(memberView && memberShell\) return <MemberDashboardLayout dashboard=\{memberShell\}>/);
-        assert.match(page, /return <PublicLayout /);
-        assert.match(page, /const libraryRoot = memberView \? '\/dashboard\/daily-challenge' : '\/daily-challenge'/);
-        assert.doesNotMatch(page, /const memberView = page\.url/);
+        assert.match(page, /<GrowthLayout/);
+        assert.match(page, /\/dashboard\/daily-challenge/);
+        assert.match(page, /!auth.user.is_admin/);
+        assert.match(page, /memberShell/);
+        assert.doesNotMatch(page, /const member = page.url/);
     }
+    assert.match(shell, /onboarding_step \?\? 0\) >= 3/);
+    assert.match(shell, /!emailVerificationRequired \|\| user.email_verified_at/);
 });
 test('member pages use the shared rail and only guests get the public container and breadcrumb', () => {
     assert.doesNotMatch(css, /\.pm-dash-body:has\([^)]*\.pm-challenge-container/);
     assert.doesNotMatch(memberCss, /\.pm-member-public-content \.pm-challenge-container/);
-    assert.match(index, /memberView \? "pm-member-workspace-heading pm-challenge-heading-row"/);
-    assert.match(index, /memberView \? undefined : "pm-container pm-challenge-container"/);
-    assert.match(detail, /memberView \? "pm-scenario-detail-page" : "pm-container pm-page pm-scenario-detail-page"/);
-    assert.match(detail, /\{!memberView && <nav className="pm-crumbs"/);
+    assert.match(index, /member && progress && \(/);
+    assert.match(index, /member \? root : '\/scenarios'/);
+    assert.match(detail, /member && memberShell/);
+    assert.match(detail, /!expired && !auth.user/);
+    assert.match(shell, /aria-label="Mobile navigation"/);
+    assert.match(shell, /aria-label="Main navigation"/);
 });
 test('missing scenario images collapse without creating new image requests', () => {
     assert.match(css, /\.pm-challenge-image:not\(:has\(> img\)\) \{ display: none; \}/);

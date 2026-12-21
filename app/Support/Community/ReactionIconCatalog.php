@@ -36,11 +36,15 @@ final class ReactionIconCatalog
     }
 
     /** Custom types remain registered after deactivation, preserving all historical reactions. */
-    public static function custom(): array
+    public static function custom(bool $growth = false): array
     {
         $raw = self::configuration()['custom_reactions'] ?? [];
         if (! is_array($raw)) {
             return [];
+        }
+
+        if ($growth) {
+            $raw += ['clap' => ['label' => 'Clap', 'active' => true]];
         }
 
         $custom = [];
@@ -80,16 +84,16 @@ final class ReactionIconCatalog
         return $definitions;
     }
 
-    public static function activeTypes(): array
+    public static function activeTypes(bool $growth = false): array
     {
         return [...array_keys(self::LABELS), ...array_keys(array_filter(
-            self::custom(), static fn (array $item): bool => $item['active']
+            self::custom($growth), static fn (array $item): bool => $item['active']
         ))];
     }
 
-    public static function allTypes(): array
+    public static function allTypes(bool $growth = false): array
     {
-        return [...array_keys(self::LABELS), ...array_keys(self::custom())];
+        return [...array_keys(self::LABELS), ...array_keys(self::custom($growth))];
     }
 
     /** Keep the original shape for existing seven-icon installations and tests. */

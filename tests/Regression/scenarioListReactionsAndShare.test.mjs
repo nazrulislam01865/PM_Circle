@@ -16,7 +16,7 @@ test('shared dialog renders local brand-colored vector marks and preserves link 
     assert.match(dialog, /rel="noopener noreferrer"/);
 });
 test('scenario list reuses the detail reaction picker and never implements a separate Like-only write path', () => {
-    const card = read('resources/js/components/scenarios/ScenarioLibraryCard.tsx');
+    const card = read('resources/js/components/scenarios/GrowthScenarioCard.tsx');
     const shared = read('resources/js/components/home/HomeEngagement.tsx');
     assert.match(card, /<ReactionPicker endpoint=\{`\/scenarios\/\$\{scenario.id\}\/reactions`\} initial=\{scenario.viewer_reaction\}/);
     assert.match(card, /total=\{scenario.reactions_count\}[^\n]*showZeroCount/);
@@ -30,7 +30,7 @@ test('list projects only actual reactions and the current viewer selection in th
     assert.match(index, /\$reactionTypes = ReactionIconCatalog::allTypes\(\)/);
     assert.match(index, /'reactions as reactions_count' => fn \(\$q\) => \$q->whereIn\('type', \$reactionTypes\)/);
     assert.match(index, /'viewer_reaction' => DB::table\('scenario_reactions'\)->select\('type'\)[\s\S]*?whereColumn\('scenario_id', 'scenarios.id'\)->where\('user_id', \$viewerId\)[\s\S]*?whereIn\('type', \$reactionTypes\)->orderByDesc\('id'\)->limit\(1\)/);
-    assert.ok(index.indexOf("'viewer_reaction' =>") < index.indexOf('paginate(10)'));
+    assert.ok(index.indexOf("'viewer_reaction' =>") < index.indexOf('paginate(9)'));
 });
 test('library compact button rules do not override picker choices and picker wraps on narrow screens', () => {
     const css = read('resources/css/pm-daily-challenge.css');

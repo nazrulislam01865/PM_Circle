@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Scenario;
 
-use App\Http\Controllers\Controller;
+use App\Domain\AI\Services\ScenarioAssessmentFeedback;
+use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Community\Services\CommentMentions;
+use App\Domain\Community\Services\PostCheckPolicy;
 use App\Domain\DailyChallenge\Jobs\QueueDailyChallengeReview;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
-use App\Domain\Community\Services\PostCheckPolicy;
-use Throwable;
+use App\Domain\DailyChallenge\Services\GrowthChallengeRead;
+use App\Domain\Notifications\ActivityNotifier;
+use App\Http\Controllers\Controller;
 use App\Models\Scenario;
 use App\Models\ScenarioResponse;
 use App\Support\Community\ReactionIconCatalog;
@@ -16,13 +20,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class ScenarioController extends Controller
 {
     /** Public, paginated scenario library. Topics are calculated in one grouped query. */
-    public function index(Request $request): Response|RedirectResponse
+    public function index(Request $request): Response
     {
         $filters = $request->validate([
             'tab' => ['nullable', 'in:library,open,discussed,mine,saved'],
@@ -30,6 +36,8 @@ class ScenarioController extends Controller
             'topic' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:all,open,closed'],
             'time' => ['nullable', 'in:all,30d,3m,year'],
+            'level' => ['nullable', 'string', 'max:80'],
+            'completion' => ['nullable', 'in:completed,incomplete'],
             'sort' => ['nullable', 'in:latest,oldest,discussed'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
@@ -45,11 +53,20 @@ class ScenarioController extends Controller
 
         $query = Scenario::query()->whereIn('status', ['published', 'closed'])
             ->whereNotNull('published_at')->where('published_at', '<=', now())
-            ->select(['id', 'slug', 'title', 'summary', 'topics', 'status', 'published_at', 'expires_at', 'daily_slot', 'cover_image_path'])
+            ->select(['id', 'slug', 'title', 'summary', 'topics', 'status', 'published_at', 'expires_at', 'daily_slot', 'cover_image_path', 'difficulty', 'minutes'])
             ->withCount([
-                'responses as responses_count' => fn ($q) => $q->whereNull('parent_id'),
+                'responses as responses_count' => fn ($q) => $q->whereNull('parent_id')->publicWall(),
                 'reactions as reactions_count' => fn ($q) => $q->whereIn('type', $reactionTypes),
             ])
+            ->when(! empty($filters['level']), fn ($q) => $q->where('difficulty', $filters['level']))
+            ->when(! empty($filters['completion']), function ($q) use ($filters, $viewerId) {
+                if (! $viewerId) {
+                    return $filters['completion'] === 'completed' ? $q->whereRaw('1 = 0') : $q;
+                }
+                $method = $filters['completion'] === 'completed' ? 'whereHas' : 'whereDoesntHave';
+
+                return $q->$method('responses', fn ($r) => $r->where('user_id', $viewerId)->whereNull('parent_id'));
+            })
             ->when($search !== '', fn ($q) => $q->where(fn ($inner) => $inner
                 ->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($search).'%'])
                 ->orWhereRaw('LOWER(summary) LIKE ?', ['%'.mb_strtolower($search).'%'])))
@@ -58,7 +75,7 @@ class ScenarioController extends Controller
                 ->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhere('expires_at', '>', now())))
             ->when($status === 'closed', fn ($q) => $q->where(fn ($closed) => $closed
                 ->where('status', 'closed')->orWhere(fn ($expired) => $expired
-                    ->whereNotNull('expires_at')->where('expires_at', '<=', now()))))
+                ->whereNotNull('expires_at')->where('expires_at', '<=', now()))))
             ->when($tab === 'mine', function ($q) use ($viewerId) {
                 $q->when($viewerId, fn ($items) => $items->whereHas('responses', fn ($responses) => $responses->where('user_id', $viewerId)->where(fn ($branch) => $branch->whereNull('parent_id')->orWhereHas('parent'))),
                     fn ($items) => $items->whereRaw('1 = 0'));
@@ -71,11 +88,16 @@ class ScenarioController extends Controller
             ->when($time === 'year', fn ($q) => $q->where('published_at', '>=', now()->startOfYear()));
 
         if ($viewerId) {
+            if (ModuleAccess::memberEnabled($request->user(), 'daily_history')) {
+                $query->addSelect(['viewer_score' => ScenarioResponse::query()->select('ai_score')
+                    ->whereColumn('scenario_id', 'scenarios.id')->where('user_id', $viewerId)->whereNull('parent_id')->latest('id')->limit(1)]);
+            }
             $query->addSelect([
                 'viewer_reaction' => DB::table('scenario_reactions')->select('type')
                     ->whereColumn('scenario_id', 'scenarios.id')->where('user_id', $viewerId)
                     ->whereIn('type', $reactionTypes)->orderByDesc('id')->limit(1),
             ])->withExists([
+                'responses as viewer_completed' => fn ($q) => $q->where('user_id', $viewerId)->whereNull('parent_id'),
                 'reactions as viewer_bookmarked' => fn ($q) => $q->where('user_id', $viewerId)->where('type', 'save'),
             ]);
         }
@@ -83,7 +105,7 @@ class ScenarioController extends Controller
         $scenarios = ($tab === 'discussed' || $sort === 'discussed'
             ? $query->orderByDesc('responses_count')->orderByDesc('published_at')
             : ($sort === 'oldest' ? $query->orderBy('published_at') : $query->orderByDesc('published_at')))
-            ->orderByDesc('id')->paginate(10)->withQueryString();
+            ->orderByDesc('id')->paginate(9)->withQueryString();
 
         // Removing the final saved item on a later page must not strand the viewer.
         if ($tab === 'saved' && $scenarios->currentPage() > $scenarios->lastPage()) {
@@ -100,25 +122,31 @@ class ScenarioController extends Controller
             ->selectRaw('topic.value AS name, COUNT(*) AS total')
             ->groupBy('topic.value')->orderByDesc('total')->orderBy('name')->get();
         $today = now('Asia/Dhaka')->toDateString();
-        $latestSlug = Scenario::query()->where('status', 'published')
+        $todaysChallenge = Scenario::query()->where('status', 'published')
             ->where('published_at', '<=', now())
             ->where(fn ($todayQuery) => $todayQuery->where('daily_slot', $today)
                 ->orWhere(fn ($manual) => $manual->whereNull('daily_slot')
-                    ->whereDate('published_at', now()->toDateString())))
+                    ->where('published_at', '>=', now('Asia/Dhaka')->startOfDay()->utc())))
             ->where(fn ($open) => $open->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->orderByDesc('published_at')->orderByDesc('id')->value('slug');
+            ->orderByDesc('published_at')->orderByDesc('id')->first(['slug', 'title', 'summary', 'published_at', 'minutes']);
 
         return Inertia::render('scenarios/Index', [
             'scenarios' => $scenarios,
             'topics' => $topics,
-            'todaySlug' => $latestSlug,
+            'todaySlug' => $todaysChallenge?->slug,
+            'featured' => $todaysChallenge,
+            'week' => fn () => GrowthChallengeRead::week($viewerId),
+            'progress' => fn () => $viewerId ? GrowthChallengeRead::progress($request->user()) : null,
+            'levels' => fn () => Scenario::query()->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())
+                ->whereNotNull('difficulty')->where('difficulty', '!=', '')->distinct()->orderBy('difficulty')->pluck('difficulty'),
             'filters' => [
                 'tab' => $tab, 'search' => $search, 'topic' => $topic,
+                'level' => $filters['level'] ?? '', 'completion' => $filters['completion'] ?? '',
                 'status' => $status, 'time' => $time, 'sort' => $sort,
             ],
             'canInteract' => (bool) ($request->user()?->onboarding_step >= 3
-                && (!config('pmwaypoint.email_verification_required') || $request->user()?->hasVerifiedEmail())),
-        ]);
+                && (! config('pmwaypoint.email_verification_required') || $request->user()?->hasVerifiedEmail())),
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
 
     /** Serve only the exact cover attached to a released scenario, without relying on public/storage. */
@@ -145,7 +173,7 @@ class ScenarioController extends Controller
         ]);
     }
 
-    public function show(Scenario $scenario, Request $request): \Symfony\Component\HttpFoundation\Response
+    public function show(Scenario $scenario, Request $request): Response
     {
         abort_unless(in_array($scenario->status, ['published', 'closed'], true)
             && $scenario->published_at?->lte(now()), 404);
@@ -166,7 +194,10 @@ class ScenarioController extends Controller
             $scenario->setAttribute('viewer_bookmarked', false);
         }
 
+        $ownAnswer = $viewerId ? $scenario->responses()->whereNull('parent_id')->where('user_id', $viewerId)->latest('id')->first() : null;
         $responses = $scenario->responses()
+            ->where(fn ($q) => $q->whereNull('visibility') // pre-growth discussions
+                ->when($ownAnswer, fn ($wall) => $wall->orWhereIn('visibility', ['public', 'anonymous'])))
             ->whereNull('parent_id')
             ->with([
                 'user:id,name',
@@ -186,9 +217,10 @@ class ScenarioController extends Controller
 
         // Assessment details are private by default, including eager-loaded replies.
         // Only the author of a top-level response may receive their own review data.
-        $canSeeFeedback = $viewerId !== null && \App\Domain\Billing\Queries\ModuleAccess::memberEnabled($request->user(), 'daily_history');
+        $canSeeFeedback = $viewerId !== null && ModuleAccess::memberEnabled($request->user(), 'daily_history');
         $legacyFeedback = collect();
-        foreach ($responses->getCollection() as $response) {
+        $ownAnswer = $ownAnswer ? ($responses->getCollection()->firstWhere('id', $ownAnswer->id) ?? $ownAnswer) : null;
+        foreach ($responses->getCollection()->concat($ownAnswer ? [$ownAnswer] : [])->unique('id') as $response) {
             if ($canSeeFeedback && (int) $response->user_id === (int) $viewerId) {
                 $response->makeVisible(ScenarioResponse::PRIVATE_ASSESSMENT_FIELDS);
                 if (collect($response->ai_feedback['criteria'] ?? [])->contains(
@@ -212,20 +244,33 @@ class ScenarioController extends Controller
                 ->pluck('rubric.criteria_json', 'review.response_id');
             foreach ($legacyFeedback as $id => $response) {
                 $rubric = json_decode($versions->get($id) ?? '[]', true);
-                $response->ai_feedback = \App\Domain\AI\Services\ScenarioAssessmentFeedback::withRubric(
+                $response->ai_feedback = ScenarioAssessmentFeedback::withRubric(
                     $response->ai_feedback, $rubric ?? []
                 );
             }
         }
 
+        foreach ($responses->getCollection() as $response) {
+            if ($response->visibility !== 'anonymous') {
+                continue;
+            }
+            $response->setAttribute('viewer_is_author', $viewerId !== null && (int) $response->user_id === (int) $viewerId);
+            $response->makeHidden(['user_id', 'user']);
+        }
+
         $related = Scenario::query()
             ->where('status', 'published')
+            ->where('published_at', '<=', now())
             ->where('id', '!=', $scenario->id)
             ->limit(3)
             ->get(['id', 'slug', 'title', 'difficulty', 'focus']);
 
         return Inertia::render('scenarios/Show', [
             'scenario' => $scenario,
+            'ownAnswer' => $ownAnswer?->only(array_filter(['id', 'body', 'visibility', $canSeeFeedback ? 'ai_feedback' : null, $canSeeFeedback ? 'ai_review_status' : null, $canSeeFeedback ? 'ai_score' : null])),
+            'reviewAvailable' => fn () => (bool) $scenario->daily_slot && (bool) app(DailyChallengeSettings::class)->get()->auto_review,
+            'draft' => fn () => $viewerId && ! $ownAnswer ? DB::table('scenario_response_drafts')->where('scenario_id', $scenario->id)
+                ->where('user_id', $viewerId)->first(['body', 'visibility']) : null,
             'assessmentCriteria' => fn () => $this->assessmentCriteria($scenario),
             'responses' => $responses,
             'related' => $related,
@@ -252,14 +297,38 @@ class ScenarioController extends Controller
         $request->validate(['confirmation' => ['required', 'string', 'regex:/\A\s*DELETE\s*\z/i']]);
         DB::transaction(function () use ($response, $request): void {
             $locked = ScenarioResponse::withTrashed()->whereKey($response->id)->lockForUpdate()->firstOrFail();
-            if ($locked->trashed()) return;
-            if (! $locked->delete()) throw new \RuntimeException('Challenge answer deletion did not complete.');
+            if ($locked->trashed()) {
+                return;
+            }
+            if (! $locked->delete()) {
+                throw new \RuntimeException('Challenge answer deletion did not complete.');
+            }
             DB::table('activity_audit_events')->insert([
                 'actor_id' => $request->user()->id, 'member_id' => $locked->user_id,
                 'event' => 'challenge_answer_deleted', 'subject_id' => $locked->id, 'occurred_at' => now(),
             ]);
         }, 3);
+
         return response()->json(['deleted' => true]);
+    }
+
+    public function draft(Request $request, Scenario $scenario): JsonResponse
+    {
+        abort_unless($scenario->status === 'published' && $scenario->published_at?->lte(now()) && (! $scenario->expires_at || $scenario->expires_at->isFuture()), 404);
+        $data = $request->validate(['body' => ['nullable', 'string', 'max:10000'], 'visibility' => ['required', Rule::in(['private', 'public', 'anonymous'])]]);
+        DB::transaction(function () use ($data, $scenario, $request) {
+            $id = $request->user()->id;
+            DB::table('users')->where('id', $id)->lockForUpdate()->first(['id']);
+            abort_if($scenario->responses()->where('user_id', $id)->whereNull('parent_id')->exists(), 409, 'Response already submitted.');
+            $key = ['scenario_id' => $scenario->id, 'user_id' => $id];
+            if (trim($data['body'] ?? '') === '') {
+                DB::table('scenario_response_drafts')->where($key)->delete();
+            } else {
+                DB::table('scenario_response_drafts')->upsert([[...$key, 'body' => $data['body'], 'visibility' => $data['visibility'], 'created_at' => now(), 'updated_at' => now()]], ['scenario_id', 'user_id'], ['body', 'visibility', 'updated_at']);
+            }
+        }, 3);
+
+        return response()->json(['saved' => true])->header('Cache-Control', 'private, no-store');
     }
 
     public function respond(Request $request, Scenario $scenario): RedirectResponse|JsonResponse
@@ -271,12 +340,13 @@ class ScenarioController extends Controller
         }
         $validated = $request->validate([
             'body' => ['required', 'string', 'min:2', 'max:10000'],
-            ...\App\Domain\Community\Services\CommentMentions::rules(),
+            'visibility' => ['sometimes', Rule::in(['private', 'public', 'anonymous'])],
+            ...CommentMentions::rules(),
             'parent_id' => ['nullable', 'integer', Rule::exists('scenario_responses', 'id')
                 ->where('scenario_id', $scenario->id)->whereNull('parent_id')->whereNull('deleted_at')],
         ]);
 
-        $isReply = !empty($validated['parent_id']);
+        $isReply = ! empty($validated['parent_id']);
 
         // Community posting is independent of paid AI review. A score is persisted only
         // after an explicitly requested, validated rubric evaluation completes.
@@ -288,18 +358,22 @@ class ScenarioController extends Controller
 
         $createResponse = function () use ($scenario, $request, $validated, $reviewRequested, $aiScore, $aiFeedback): ScenarioResponse {
             if (isset($validated['parent_id'])) {
-                abort_unless($scenario->responses()->whereKey($validated['parent_id'])->whereNull('parent_id')->lockForUpdate()->first(['id']), 422, 'This answer is no longer available.');
+                $parent = $scenario->responses()->whereKey($validated['parent_id'])->whereNull('parent_id')->lockForUpdate()->first();
+                abort_unless($parent && $parent->sharedWith((int) $request->user()->id), 422, 'This answer is not available for replies.');
             }
             $mentions = [];
             if (! empty($validated['mentions']) && isset($validated['parent_id'])) {
                 $rootId = (int) $validated['parent_id'];
                 $targetId = (int) ($validated['reply_to_id'] ?? $rootId);
                 $replyAuthor = $scenario->responses()->whereKey($targetId)
-                    ->where(fn ($query) => $query->whereKey($rootId)->orWhere('parent_id', $rootId))->value('user_id');
-                $mentions = \App\Domain\Community\Services\CommentMentions::resolve($request->user(), $validated['body'], $validated['mentions'], $replyAuthor === null ? null : (int) $replyAuthor);
+                    ->where(fn ($query) => $query->whereKey($rootId)->orWhere('parent_id', $rootId))
+                    ->where(fn ($q) => $q->whereNull('visibility')->orWhere('visibility', '!=', 'anonymous'))->value('user_id');
+                $mentions = CommentMentions::resolve($request->user(), $validated['body'], $validated['mentions'], $replyAuthor === null ? null : (int) $replyAuthor);
             }
+
             return $scenario->responses()->create([
                 'user_id' => $request->user()->id,
+                'visibility' => isset($validated['parent_id']) ? null : ($validated['visibility'] ?? null),
                 'parent_id' => $validated['parent_id'] ?? null,
                 'body' => $validated['body'],
                 'mentions' => $mentions ?: null,
@@ -312,12 +386,25 @@ class ScenarioController extends Controller
                 'is_question' => str_ends_with(trim($validated['body']), '?'),
             ]);
         };
-        $created = $isReply ? DB::transaction($createResponse, 3) : $createResponse();
+        $created = DB::transaction(function () use ($isReply, $createResponse, $request, $scenario, $validated) {
+            if ($isReply) {
+                return $createResponse();
+            }
+            // Serializes submit with pending draft saves for this member.
+            DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first(['id']);
+            if (isset($validated['visibility']) && $scenario->responses()->where('user_id', $request->user()->id)->whereNull('parent_id')->exists()) {
+                throw ValidationException::withMessages(['body' => 'You already submitted a response to this challenge.']);
+            }
+            $answer = $createResponse();
+            DB::table('scenario_response_drafts')->where('user_id', $request->user()->id)->where('scenario_id', $scenario->id)->delete();
+
+            return $answer;
+        }, 3);
 
         if ($isReply) {
             $parentUserId = (int) DB::table('scenario_responses')
                 ->where('id', $validated['parent_id'])->value('user_id');
-            app(\App\Domain\Notifications\ActivityNotifier::class)
+            app(ActivityNotifier::class)
                 ->forScenarioReply($request->user(), $created, $parentUserId, $scenario->slug);
         }
 

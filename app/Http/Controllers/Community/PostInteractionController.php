@@ -56,7 +56,7 @@ class PostInteractionController extends Controller
             ->with(['replies' => fn ($replies) => $replies->visible()->notReportedBy($request->user()?->id)->orderBy('created_at')->orderBy('id')->limit(2)
                 ->with(['author:id,name,status,is_admin,email_verified_at', 'author.profile:id,user_id,avatar_path,visibility,field_visibility'])->withEngagement()]);
         if ($sort === 'relevant') {
-            $query->orderByDesc('likes_count');
+            $query->orderByDesc('comments.is_highlighted')->orderByDesc('likes_count');
         }
         $rows = ($sort === 'newest' ? $query->orderByDesc('created_at') : $query)->orderByDesc('id')->limit(6)->get();
         $hasMore = $rows->count() > 5;
@@ -88,7 +88,7 @@ class PostInteractionController extends Controller
                 'replies_count' => (int) ($comment->replies_count ?? 0),
                 'viewer_liked' => ($liked[$comment->id] ?? null) === 'like',
                 'viewer_reaction' => $liked[$comment->id] ?? null,
-                'author' => [
+                'author' => $comment->is_anonymous ? ['name' => 'Anonymous member'] : [
                     'id' => $comment->author_id,
                     'name' => $comment->author?->name ?? 'Member',
                     'profile_url' => MemberProfileAccess::url($comment->author, $viewer),
@@ -124,12 +124,18 @@ class PostInteractionController extends Controller
             'media' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'parent_id' => ['nullable', 'integer', 'min:1'],
             'submission_key' => ['nullable', 'uuid'],
+            'is_anonymous' => ['sometimes', 'boolean', Rule::prohibitedIf(function () use ($request) {
+                if (! $request->boolean('is_anonymous')) return false;
+                $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user());
+                return ! \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'anonymous', in_array($plan, ['plus', 'pro'], true));
+            })],
             ...\App\Domain\Community\Services\CommentMentions::rules(),
         ]);
         $key = isset($data['submission_key']) ? strtolower($data['submission_key']) : null;
         $body = trim($data['body'] ?? '');
         $parentId = isset($data['parent_id']) ? (int) $data['parent_id'] : null;
         $intent = [$post->id, $parentId, $body, isset($data['media']) ? hash_file('sha256', $data['media']->getRealPath()) : null];
+        if (! empty($data['is_anonymous'])) $intent[] = 'anonymous';
         if (! empty($data['mentions'])) $intent[] = [array_map(fn ($item) => ['id' => (int) $item['id'], 'start' => (int) $item['start']], $data['mentions']), (int) ($data['reply_to_id'] ?? 0)];
         $hash = $key ? hash('sha256', json_encode($intent, JSON_THROW_ON_ERROR)) : null;
         $path = null;
@@ -138,7 +144,7 @@ class PostInteractionController extends Controller
             $comment = DB::transaction(function () use ($post, $request, $data, $key, $hash, $body, $parentId, &$path, &$replayed): Comment {
                 $user = $request->user();
                 EngagementStats::lockMember($user->id);
-                EngagementStats::lockAccessiblePost($post->id, $user);
+                $lockedPost = EngagementStats::lockAccessiblePost($post->id, $user);
                 if ($key) {
                     $original = Comment::withTrashed()->where('author_id', $user->id)->where('submission_key', $key)->first();
                     if ($original) {
@@ -148,6 +154,7 @@ class PostInteractionController extends Controller
                         return $original;
                     }
                 }
+                abort_if($lockedPost->comments_closed, 423, 'Comments are closed.');
                 $policy = app(PostCheckPolicy::class);
                 $policy->assertCanContribute($user->id);
                 if ($parentId !== null) {
@@ -160,7 +167,7 @@ class PostInteractionController extends Controller
                     if ($parentId !== null) {
                         $targetId = (int) ($data['reply_to_id'] ?? $parentId);
                         $replyAuthor = Comment::query()->visible()->notReportedBy($user->id)->where('post_id', $post->id)
-                            ->whereKey($targetId)->where(fn ($query) => $query->whereKey($parentId)->orWhere('parent_id', $parentId))->value('author_id');
+                            ->where('is_anonymous', false)->whereKey($targetId)->where(fn ($query) => $query->whereKey($parentId)->orWhere('parent_id', $parentId))->value('author_id');
                     }
                     $mentions = \App\Domain\Community\Services\CommentMentions::resolve($user, $body, $data['mentions'], $replyAuthor === null ? null : (int) $replyAuthor);
                 }
@@ -172,7 +179,7 @@ class PostInteractionController extends Controller
                 $comment = $post->comments()->create([
                     'body' => $body, 'mentions' => $mentions ?: null, 'parent_id' => $parentId, 'author_id' => $user->id,
                     'media_path' => $path, 'submission_key' => $key, 'request_hash' => $hash,
-                    'check_status' => null,
+                    'check_status' => null, 'is_anonymous' => (bool)($data['is_anonymous'] ?? false),
                 ]);
                 DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forComment($comment, $user->name));
                 return $comment;
@@ -287,7 +294,7 @@ class PostInteractionController extends Controller
             'post_comments_count' => $postCount === null ? null : (int) $postCount,
             'root_replies_count' => $rootCount === null ? null : (int) $rootCount,
             'viewer_liked' => $reaction === 'like', 'viewer_reaction' => $reaction,
-            'author' => [
+            'author' => $comment->is_anonymous ? ['name' => 'Anonymous member'] : [
                 'id' => $request->user()->id,
                 'name' => $request->user()->name,
                 'avatar_path' => $request->user()->loadMissing('profile')->profile?->avatar_path,
@@ -311,8 +318,8 @@ class PostInteractionController extends Controller
     {
         $this->ensureWritesOpen();
         abort_unless($comment->post_id === $post->id, 404);
-        $data = $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes())]]);
-        $result = $action->execute($request->user(), $comment, $data['type']);
+        $data = $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes(true))]]);
+        $result = $action->execute($request->user(), $comment, $data['type'], growth: true);
 
         return $request->expectsJson() ? response()->json($result) : back();
     }
@@ -329,8 +336,8 @@ class PostInteractionController extends Controller
     public function react(Request $request, Post $post, ReactToPost $action): RedirectResponse|JsonResponse
     {
         $this->ensureWritesOpen();
-        $data = $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes())]]);
-        $result = $action->execute($request->user(), $post, $data['type'], $request->expectsJson());
+        $data = $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes(true))]]);
+        $result = $action->execute($request->user(), $post, $data['type'], $request->expectsJson(), growth: true);
         return $request->expectsJson()
             ? response()->json($result)
             : back();
@@ -339,7 +346,7 @@ class PostInteractionController extends Controller
     public function unreact(Request $request, Post $post, ReactToPost $action): RedirectResponse|JsonResponse
     {
         $this->ensureWritesOpen();
-        $result = $action->execute($request->user(), $post, null, $request->expectsJson());
+        $result = $action->execute($request->user(), $post, null, $request->expectsJson(), growth: true);
         return $request->expectsJson()
             ? response()->json($result)
             : back();
@@ -350,18 +357,18 @@ class PostInteractionController extends Controller
     {
         $this->ensurePublic($post, $request);
         $input = $request->validate([
-            'type' => ['nullable', Rule::in(ReactionIconCatalog::allTypes())],
+            'type' => ['nullable', Rule::in(ReactionIconCatalog::allTypes(true))],
             'after' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $summary = PostReactionSummary::forPost($post->id);
+        $summary = PostReactionSummary::forPost($post->id, true);
         $counts = $summary['counts'];
 
         $rows = DB::table('post_reactions as r')
             ->join('users as users', 'users.id', '=', 'r.user_id')
             ->leftJoin('profiles as profile', 'profile.user_id', '=', 'users.id')
             ->where('r.post_id', $post->id)
-            ->whereIn('r.type', ReactionIconCatalog::allTypes())
+            ->whereIn('r.type', ReactionIconCatalog::allTypes(true))
             ->when(isset($input['type']), fn ($query) => $query->where('r.type', $input['type']))
             ->when(isset($input['after']), fn ($query) => $query->where('r.id', '<', $input['after']))
             ->orderByDesc('r.id')->limit(21)
@@ -422,16 +429,17 @@ class PostInteractionController extends Controller
                 ->whereIn('comment_id', $rows->pluck('id'))->pluck('type', 'comment_id')
             : collect();
         $viewer = $request->user();
+        $growthCounts=\App\Domain\Community\Queries\GrowthConversations::reactionCounts($rows->pluck('id')->all());
 
         return response()->json([
             'data' => $rows->map(fn (Comment $reply) => [
-                'id' => $reply->id, 'viewer_is_author' => $viewer?->id === $reply->author_id, 'body' => $reply->body, 'mentions' => $reply->mentions, 'media_url' => $reply->media_url,
+                'id' => $reply->id, 'growth_counts'=>$growthCounts[$reply->id]??[], 'viewer_is_author' => $viewer?->id === $reply->author_id, 'body' => $reply->body, 'mentions' => $reply->mentions, 'media_url' => $reply->media_url,
                 'created_at' => $reply->created_at?->toIso8601String(),
                 'likes_count' => (int) $reply->likes_count,
                 'version' => $reply->engagement_version === null ? null : (int) $reply->engagement_version,
                 'viewer_liked' => $reactions->get($reply->id) === 'like',
                 'viewer_reaction' => $reactions->get($reply->id),
-                'author' => [
+                'author' => $reply->is_anonymous ? ['name' => 'Anonymous member'] : [
                     'id' => $reply->author_id,
                     'name' => $reply->author?->name ?? 'Member',
                     'profile_url' => MemberProfileAccess::url($reply->author, $viewer),

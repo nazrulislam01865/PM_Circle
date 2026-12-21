@@ -1,8 +1,8 @@
 import { applicationUrl } from '@/lib/application-url';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { UserRound, LockKeyhole, Shield, Bell, BookOpen, UsersRound, Sparkles, CreditCard, FileText, Settings, type LucideIcon } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
+import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
+import '@/../css/pm-growth-profile.css';
 import type { DashboardShellData } from '@/types/dashboard';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { SettingsCard, SettingsRow, type SettingField, type SettingsSection, type SettingsValues } from '@/components/settings/SettingsCard';
@@ -11,8 +11,6 @@ import { ProgressBar } from '@/components/pm/ProgressBar';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import PasswordInput from '@/components/password-input';
 import { PaymentHistory } from '@/components/settings/PaymentHistory';
-
-const sectionIcons: Record<string, LucideIcon> = { user: UserRound, lock: LockKeyhole, shield: Shield, bell: Bell, book: BookOpen, people: UsersRound, spark: Sparkles, card: CreditCard, file: FileText };
 
 const themeLabel = (mode: Appearance) => mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System';
 type Balance = { allocated: number; remaining: number; used: number; reserved: number };
@@ -24,6 +22,11 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
     const [baseline, setBaseline] = useState<SettingsValues>(() => ({ ...savedValues, theme: themeLabel(appearance) }));
     const [draft, setDraft] = useState<SettingsValues>(baseline);
     const [active, setActive] = useState(0);
+    const [advanced,setAdvanced] = useState(false);
+    const emailForm=useForm({email:String(savedValues.email??''),password:''});
+    const labels: Record<string,string>={'Learning & practice':'Preferences','Community':'Preferences','AI & usage':'Preferences','Plan & billing':'Membership'};
+    const groupTitle=(s:string)=>labels[s]??s;
+    const buttons=['Account','Security','Notifications','Privacy','Preferences','Membership','Data & account'];
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const [status, setStatus] = useState('');
@@ -61,7 +64,7 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
         router.reload({ only: ['aiBalance'], onSuccess: page => { const result = page.props.aiBalance as Balance | undefined; if (result) setCachedBalance(result); setBalanceState(result ? 'done' : 'failed'); }, onError: () => setBalanceState('failed'), onFinish: () => setBalanceState(state => state === 'loading' ? 'failed' : state) });
     };
     const selectSection = (index: number) => {
-        setActive(index); setStatus('');
+        setActive(index); setStatus(''); setAdvanced(false);
         if (sections[index][0] === 'AI & usage' && balanceState !== 'loading') loadBalance();
         requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); });
     };
@@ -104,16 +107,28 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
     };
     const planLabel = memberShell.plan === 'premium' ? 'Plus' : memberShell.plan === 'pro' ? 'Pro' : 'Free';
     const balance = <div className="pm-settings-balance">{currentBalance ? <><p>Available AI credits: <strong>{currentBalance.remaining.toLocaleString()}</strong></p><ProgressBar value={currentBalance.used} max={currentBalance.allocated} label="Shared AI credits used"/><p>{currentBalance.used.toLocaleString()} used · {currentBalance.reserved.toLocaleString()} reserved</p></> : balanceState === 'failed' ? <p>Balance could not be loaded. <button type="button" onClick={loadBalance} className="pm-btn pm-btn-secondary pm-btn-sm">Retry</button></p> : <p role="status">Loading current balance…</p>}</div>;
-    return <MemberDashboardLayout dashboard={memberShell}><Head title="Account settings"/>
+    return <GrowthLayout mainClassName="wrap section growth-account-settings"><Head title="Account settings"/>
         <div className="pm-account-page pm-settings-workspace" data-text-size={draft.size === 'Large' ? 'large' : 'default'} data-reduce-motion={String(draft.motion === true)}>
-            <header className="pm-settings-heading"><p className="pm-settings-eyebrow">Account / Settings</p><h1>Account settings</h1><p className="pm-account-lead">Manage how you learn, use AI, and share information on PMwaypoint.</p></header>
-            <nav className="pm-pmp-tabs pm-member-tertiary-sticky pm-workspace-tabs" aria-label="Settings sections">
-                {sections.map(([name, icon], index) => { const Icon = sectionIcons[icon] ?? Settings; return <button key={name} type="button" className={`pm-workspace-tab${index === active ? ' is-active' : ''}`}
-                        aria-current={index === active ? 'page' : undefined} aria-controls="settings-section-panel"
-                        disabled={saving} onClick={() => selectSection(index)}><Icon aria-hidden="true"/><span>{name}</span></button>; })}
+            <header className="intro"><h1>Account settings</h1><p>Manage your account and preferences.</p></header>
+            <div className="settings"><nav className="card side-nav" aria-label="Settings sections">
+                {buttons.map(name => {const index=sections.findIndex(s=>groupTitle(s[0])===name); if(index<0)return null;
+                    return <button key={name} type="button" className={groupTitle(title)===name?'active':''} aria-current={groupTitle(title)===name?'page':undefined} disabled={saving} onClick={()=>selectSection(index)}>{name}</button>;})}
             </nav>
-            <section id="settings-section-panel" className="pm-settings-panel" aria-labelledby="settings-section-title">
-                <header className="pm-settings-intro"><h2 id="settings-section-title" ref={heading} tabIndex={-1}>{title}</h2><p>{description}</p></header>
+            <section id="settings-section-panel" className="card" aria-labelledby="settings-section-title">
+                <h2 id="settings-section-title" ref={heading} tabIndex={-1}>{groupTitle(title)}</h2><div className="spacer"/>
+                {title==='Account'?<form className="stack" onSubmit={e=>{e.preventDefault();emailForm.patch(applicationUrl('/settings/account/email'),{onSuccess:()=>{emailForm.reset('password');setStatus('Account saved.');}});}}>
+                    <label>Email<input type="email" autoComplete="email" required value={emailForm.data.email} onChange={e=>emailForm.setData('email',e.target.value)}/></label>
+                    {emailForm.errors.email&&<small role="alert">{emailForm.errors.email}</small>}{emailForm.data.email!==savedValues.email&&<label>Confirm current password<input required type="password" autoComplete="current-password" value={emailForm.data.password} onChange={e=>emailForm.setData('password',e.target.value)}/></label>}
+                    {emailForm.errors.password&&<small role="alert">{emailForm.errors.password}</small>}
+                    <button type="submit" className="btn" disabled={emailForm.processing||emailForm.data.email===savedValues.email}>Save account</button></form>:
+                title==='Security'?<Link className="btn outline" href={applicationUrl('/settings/security')}>Change password</Link>:
+                title==='Privacy'?<Link className="link" href={applicationUrl('/settings/profile?tab=privacy')}>Manage profile privacy</Link>:
+                title==='Plan & billing'?<Link className="link" href={applicationUrl('/membership')}>View membership</Link>:
+                title==='Data & account'?<div className="stack"><p>Export your saved account preferences.</p><button type="button" className="btn outline" onClick={()=>act({id:'export'} as SettingField)}>Export my settings</button></div>:
+                <div className="stack">{[['challengeNotify','Daily reminders'],['communityNotify','Community updates'],['learnNotify','Learning updates']].map(([k,label])=><label className="check" key={k}><input type="checkbox" checked={draft[k]===true} disabled={saving} onChange={e=>editValue(k,e.target.checked)}/>{label}</label>)}</div>}
+                <details open={advanced} onToggle={e=>setAdvanced(e.currentTarget.open)} className="growth-settings-advanced"><summary>More {groupTitle(title).toLowerCase()} settings</summary>
+                {groupTitle(title)==='Preferences'&&<label>Preferences section<select value={active} onChange={e=>{const index=Number(e.target.value);selectSection(index);setAdvanced(true);}}>{sections.map(([name],i)=>groupTitle(name)==='Preferences'?<option key={name} value={i}>{name}</option>:null)}</select></label>}
+                <p>{description}</p>
                 {groups.map(([groupTitle, fields]) => <SettingsCard key={groupTitle} title={groupTitle} summary={groupTitle === 'Usage balance' ? balance : undefined}>{fields.map(original => {
                     const field: SettingField = original.id === 'plans' ? { ...original, name: `${planLabel} plan` } : original.id === 'otherDevice' && !sessionInfo.canRevokeOthers ? { ...original, mode: 'unavailable', help: 'Requires database-backed sessions.' } : original;
                     return <SettingsRow key={field.id} centralized field={field} value={draft[field.id]} error={errors[field.id]} disabled={saving || (field.id === 'delete' && !canDeleteAccount) || (field.id === 'digest' && draft.mail !== true) || (['quietStart', 'quietEnd'].includes(field.id) && draft.quiet !== true)} onChange={value => editValue(field.id, value)} onAction={() => act(field)} confirmNavigation={confirmNavigation}/>;
@@ -121,12 +136,13 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
                 {title === 'Privacy' && <ProfilePrivacyEditor centralized groups={privacyFieldGroups} choices={privacyChoices(draft)} globalVisibility={String(draft.visibility)} disabled={saving} onChange={(key, value) => editValue(`privacy_${key}`, value)} onGlobalChange={value => editValue('visibility', value)}>
                     {Object.entries(errors).filter(([key]) => key === 'visibility' || key.startsWith('field_visibility')).map(([key, error]) => <p key={key} className="pm-privacy-error" role="alert">{error}</p>)}
                 </ProfilePrivacyEditor>}
+                </details>
                 <p className={`pm-settings-status${Object.keys(errors).length ? ' pm-settings-error' : ''}`} role="status">{status}</p>
-                <div className="pm-settings-save-bar"><span>{changed.length ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}</span><div><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" disabled={saving || !changed.length} onClick={discard}>Discard</button><button type="button" className="pm-btn pm-btn-primary pm-btn-sm" disabled={saving || !changed.length} onClick={save}>{saving ? 'Saving…' : 'Save changes'}</button></div></div>
-            </section>
+                {(advanced||changed.length>0)&&<div className="pm-settings-save-bar"><span>{changed.length ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}</span><div><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" disabled={saving || !changed.length} onClick={discard}>Discard</button><button type="button" className="pm-btn pm-btn-primary pm-btn-sm" disabled={saving || !changed.length} onClick={save}>{saving ? 'Saving…' : 'Save changes'}</button></div></div>}
+            </section></div>
         </div>
         <Dialog open={modal !== null} onOpenChange={open => { if (!open && !deleteForm.processing && !revokeForm.processing) { setModal(null); deleteForm.resetAndClearErrors(); revokeForm.resetAndClearErrors(); } }}><DialogContent className={`pm-settings-dialog${modal === 'invoice' ? ' pm-settings-payment-dialog' : ''}`}><DialogTitle>{modal === 'delete' ? 'Delete account' : modal === 'otherDevice' ? 'Sign out other devices' : modal === 'invoice' ? 'Payment history' : 'Current session'}</DialogTitle><DialogDescription>{modal === 'delete' ? 'This permanently removes your account. Confirm with your current password to continue.' : modal === 'otherDevice' ? 'Confirm your current password. Other browser sessions and remembered sign-ins will be revoked.' : modal === 'invoice' ? 'Your central payment orders. These are payment records, not tax invoices.' : 'This is the browser used for your current authenticated session.'}</DialogDescription>
             {modal === 'delete' ? <form noValidate onSubmit={event => { event.preventDefault(); deleteForm.delete(applicationUrl('/settings/profile'), { preserveScroll: true, onSuccess: () => { setModal(null); deleteForm.reset(); } }); }}><label htmlFor="settings-delete-password">Current password <span className="pm-settings-error">*</span></label><PasswordInput id="settings-delete-password" autoComplete="current-password" value={deleteForm.data.password} onChange={event => deleteForm.setData('password', event.target.value)} required aria-invalid={Boolean(deleteForm.errors.password)}/>{deleteForm.errors.password && <p role="alert" className="pm-settings-error">{deleteForm.errors.password}</p>}<div className="pm-settings-dialog-actions"><button type="button" className="pm-btn pm-btn-secondary" disabled={deleteForm.processing} onClick={() => { setModal(null); deleteForm.resetAndClearErrors(); }}>Close</button><button type="submit" className="pm-btn pm-btn-secondary pm-settings-danger" disabled={deleteForm.processing || !deleteForm.data.password}>Delete account</button></div></form> : modal === 'otherDevice' ? <form noValidate onSubmit={event => { event.preventDefault(); revokeForm.post(applicationUrl('/settings/account/revoke-sessions'), { preserveScroll: true, preserveState: true, onSuccess: () => { setModal(null); revokeForm.resetAndClearErrors(); setStatus('Other browser sessions signed out.'); } }); }}><label htmlFor="settings-revoke-password">Current password <span className="pm-settings-error">*</span></label><PasswordInput id="settings-revoke-password" autoComplete="current-password" value={revokeForm.data.password} onChange={event => revokeForm.setData('password', event.target.value)} required aria-invalid={Boolean(revokeForm.errors.password)}/>{revokeForm.errors.password && <p role="alert" className="pm-settings-error">{revokeForm.errors.password}</p>}<div className="pm-settings-dialog-actions"><button type="button" className="pm-btn pm-btn-secondary" disabled={revokeForm.processing} onClick={() => { setModal(null); revokeForm.resetAndClearErrors(); }}>Cancel</button><button type="submit" className="pm-btn pm-btn-primary" disabled={revokeForm.processing || !revokeForm.data.password}>{revokeForm.processing ? 'Signing out…' : 'Sign out other devices'}</button></div></form> : modal === 'invoice' ? <PaymentHistory/> : <><p className="pm-settings-session-info">{sessionInfo.browser || 'Browser information unavailable'}</p><div className="pm-settings-dialog-actions"><button type="button" className="pm-btn pm-btn-primary" onClick={() => setModal(null)}>Close</button></div></>}
         </DialogContent></Dialog>
-    </MemberDashboardLayout>;
+    </GrowthLayout>;
 }

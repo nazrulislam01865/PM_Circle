@@ -21,6 +21,7 @@
 .pm-signup .signup-field { min-width:0; display:flex; flex-direction:column; gap:var(--space-2); }
 .pm-signup .signup-label { font-size:var(--pm-guide-text-control); font-weight:var(--pm-guide-weight-control); line-height:var(--line-body); color:var(--ink); }
 .pm-signup .signup-optional { font-weight:var(--type-weight-normal); color:var(--muted); }
+.pm-signup .signup-field > .signup-label { display:block; }
 .pm-signup .signup-required { color:var(--danger); }
 .pm-signup .signup-input, .pm-signup .signup-input:is(input,select) {
     appearance:auto; box-sizing:border-box; width:100%; height:var(--field-height); min-width:0; min-height:var(--field-height);
@@ -162,6 +163,7 @@
 .pm-login-v8 .signup-login-password[hidden] { display:none; }
 .pm-login-v8 .signup-login-password .signup-input { transition-property:border-color; }
 .pm-signup .signup-login-utilities { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); flex-wrap:wrap; }
+.pm-signup .signup-login-utilities > label { display:inline-flex; align-items:center; gap:var(--space-2); white-space:nowrap; }
 .pm-signup .signup-login-utilities input { accent-color:var(--primary); }
 .pm-signup .signup-link { font-size:var(--text-ui); }
 .pm-signup .signup-step-actions { display:flex; gap:var(--space-3); align-items:stretch; }

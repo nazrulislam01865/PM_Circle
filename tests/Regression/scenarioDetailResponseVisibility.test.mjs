@@ -8,20 +8,23 @@ const aside = read('resources/js/components/scenarios/ScenarioDetailsAside.tsx')
 const controller = read('app/Http/Controllers/Scenario/ScenarioController.php');
 
 test('the entire registration invitation is guest-only', () => {
-    assert.match(page, /const isGuest = !auth\?\.user/);
-    assert.match(aside, /\{isGuest && <section className="pm-cta-guest-card[\s\S]*?Your perspective belongs here\.[\s\S]*?href="\/register"[\s\S]*?href="\/login"[\s\S]*?<\/section>\}/);
-    assert.match(page, /<ScenarioDetailsAside scenario=\{scenario\} isGuest=\{isGuest\}/);
+    assert.match(page, /!expired && !auth.user && \([\s\S]*?applicationUrl\('\/register'\)[\s\S]*?applicationUrl\('\/login'\)/);
+    assert.match(page, /Complete member onboarding to submit a response/);
 });
 
 test('response count is real and empty state does not render fake filters', () => {
-    assert.match(page, /const responseCount = Math\.max\(0, \(responses\.total \?\? responses\.data\.length\) - removedAnswers\.filter/);
-    assert.match(page, /responseCount === 0 && <p[^>]*>No responses yet\.<\/p>/);
-    assert.doesNotMatch(page, /Most helpful|pm-sort-dropdown|responses\.total \?\? '128'/);
+    assert.match(page, /\{responses.total \?\? wall.length\} shared perspectives/);
+    assert.match(page, /!wall.length && <div className="empty">No shared perspectives/);
+    assert.doesNotMatch(page, /Most helpful|pm-sort-dropdown|responses.total \?\? '128'/);
+    assert.match(controller, /->whereNull\('visibility'\)[\s\S]*?->orWhereIn\('visibility', \['public', 'anonymous'\]\)/);
     assert.match(controller, /->orderByDesc\('is_community_helpful'\)[\s\S]*?->orderByDesc\('likes_count'\)[\s\S]*?->paginate\(10\)/);
 });
 
 test('pagination controls require real page links and remain within the discussion', () => {
-    assert.match(page, /responseCount > 0 && \(responses\.prev_page_url \|\| responses\.next_page_url\) &&/);
-    assert.match(page, /responses\.next_page_url && <Link href=\{`\$\{responses\.next_page_url\}#scenario-responses`\}[^>]*>Load more responses<\/Link>/);
-    assert.match(page, /responses\.prev_page_url && <Link href=\{`\$\{responses\.prev_page_url\}#scenario-responses`\}[^>]*>Previous responses<\/Link>/);
+    assert.match(page, /\(responses.prev_page_url \|\| responses.next_page_url\) && <nav/);
+    for (const key of ['next_page_url', 'prev_page_url']) {
+        assert.ok(page.includes(`responses.${key} && (`));
+        assert.ok(page.includes(`applicationUrl(responses.${key} + '#scenario-responses')`));
+    }
+    assert.match(page, /id="scenario-responses"/);
 });

@@ -10,8 +10,23 @@ export type EventDetail = EventPreview & {
     coverUrl: string | null; mapUrl: string | null; mapLink: string | null; agenda: AgendaItem[]; speakers: Speaker[]; endTime: string | null;
     registrationOpen: boolean; discussionOpen: boolean; startsAt?: string; endsAt?: string | null;
 };
-export type EventAdvertisement = { company: string; initials: string; category: string; title: string; description: string; image: string; action: string; href: string };
-export type EventPageContent = { title: string; description: string; host_title: string; host_description: string; host_visible: boolean; host_action: string; advertisements: EventAdvertisement[] };
+export type EventAdvertisement = { logo?: string | null; company: string; initials: string; category: string; title: string; description: string; image: string; action: string; href: string };
+export type EventSectionCopy = {
+    ad_heading: string;
+    listing_heading: string;
+    create_label: string;
+    search_placeholder: string;
+    empty_heading: string;
+    empty_description: string;
+    detail_about: string;
+    detail_agenda: string;
+    detail_speakers: string;
+    detail_location: string;
+    detail_related: string;
+    detail_discussion: string;
+    detail_registration: string;
+};
+export type EventPageContent = EventSectionCopy & { title: string; description: string; host_title: string; host_description: string; host_visible: boolean; host_action: string; advertisements: EventAdvertisement[] };
 export type EventPage<T> = { data: T[]; current_page: number; last_page: number; total: number; from: number | null; to: number | null; links: { url: string | null; label: string; active: boolean }[] };
 export type EventComment = { id: number; name: string; message: string };
 export type EventSummary = { id: number; title: string; slug: string; status: string };

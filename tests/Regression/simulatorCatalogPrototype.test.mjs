@@ -5,13 +5,14 @@ import test from 'node:test';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const card = read('resources/js/components/exam/SimulatorCatalog.tsx');
 const page = read('resources/js/pages/exam/Browse.tsx');
-const route = read('routes/web.php');
+const route = read('routes/application.php');
+const catalogCopy = JSON.parse(read('resources/js/data/simulator-catalog.json'));
 const styles = read('resources/css/pm-simulator-catalog.css');
 
 test('browse page is distinct from protected PMP and reuses homepage header and footer', () => {
-    assert.match(route, /Route::inertia\('\/simulators', 'exam\/Browse'\)/);
-    assert.match(route, /Route::inertia\('\/exam-simulator\/pmp', 'exam\/Browse'\)/);
-    assert.match(route, /Route::get\('\/exam-simulator\/pmp\/details', PmpPublicPageController::class\)/);
+    assert.match(route, /Route::get\('\/simulators', \[PmpPublicPageController::class, 'catalog'\]/);
+    assert.match(route, /Route::get\('\/exam-simulator\/pmp', \[PmpPublicPageController::class, 'catalog'\]/);
+    assert.match(route, /Route::get\('\/exam-simulator\/pmp\/details', \[PmpPublicPageController::class, 'details'\]/);
     assert.match(card, /href: '\/exam-simulator\/pmp\/details'/);
     assert.match(card, /<CatalogAction href="\/exam-simulator\/pmp\/details" primary>/);
     assert.match(page, /<PublicLayout siteLayout homePrototype/);
@@ -32,7 +33,7 @@ test('prototype preserves five certification cards, images and the PMP feature p
 
 test('filters, clear state, empty results and review paging are functional UI controls', () => {
     for (const token of ['type="search"', 'Certification area', 'Availability', 'Free or paid', 'Clear filters', 'No simulators match your filters', 'Previous reviews', 'Next reviews']) {
-        assert.ok(card.includes(token), token);
+        assert.ok(card.includes(token) || Object.values(catalogCopy).some(section => Object.values(section).includes(token)), token);
     }
     assert.match(card, /useMemo\(\(\) => prototypeSimulators.filter/);
     assert.doesNotMatch(card, /router\.(get|post)|fetch\(|axios|DB::/);

@@ -25,7 +25,7 @@ test('field suggestions are inline, use the existing gateway, and apply only to 
     const page = read('resources/js/pages/account/ResumeAssistant.tsx');
     const fields = read('resources/js/components/profile/ResumeDocumentFields.tsx');
     const review = read('resources/js/components/profile/ResumeAiReview.tsx');
-    assert.match(page, /<Dialog open=\{aiSection==='analysis'\}/);
+    assert.match(page, /aiSection==='analysis' && !sample \? <section className="career-panel career-review-panel/);
     assert.match(page, /inlineSuggestion\(aiSection\)/); assert.match(fields, /renderSuggestion\?\.\(index, key as ResumeLongField\)/);
     assert.match(page, /data\.summary!==target\.text/); assert.match(page, /cv\[target\.section\]\[target\.index\]\?\.\[target\.field\]!==target\.text/);
     assert.match(review, /if \(draftOnly\)/); assert.match(review, /Review suggested wording/); assert.match(review, /Apply suggestion/); assert.match(review, /Keep original/); assert.match(review, /Regenerate/);

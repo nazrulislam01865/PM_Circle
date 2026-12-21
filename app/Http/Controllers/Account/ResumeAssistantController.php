@@ -40,7 +40,7 @@ final class ResumeAssistantController extends Controller
         if ($request->boolean('use_ai')) {
             abort_unless(MemberFeatureAccess::resumeAi(app(CurrentMemberPlan::class)->code($request->user())), 403);
         }
-        $request->validate(['resume' => ['required', 'file', 'mimes:pdf,docx', 'max:5120'], 'use_ai' => ['sometimes', 'boolean'], 'ai_consent' => ['required_if:use_ai,1', 'sometimes', 'accepted']]);
+        $request->validate(['resume' => ['required', 'file', 'mimes:pdf,docx,txt', 'extensions:pdf,docx,txt', 'max:5120'], 'use_ai' => ['sometimes', 'boolean'], 'ai_consent' => ['required_if:use_ai,1', 'sometimes', 'accepted']]);
         if ($request->boolean('use_ai') && ! $request->boolean('ai_consent')) {
             throw \Illuminate\Validation\ValidationException::withMessages(['resume' => 'Consent is required before sending résumé text to AI.']);
         }

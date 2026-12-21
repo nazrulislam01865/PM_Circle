@@ -8,6 +8,10 @@ export type InterviewAiOffer = { credit_rate: number; max_credits: number };
 export type InterviewAiReceipt = { request_id: string; status: string; credits_charged?: number; code?: string; result?: Evaluation };
 export type InterviewAnswer = { id?: number; revision?: string; ai_review?: InterviewAiReceipt | null; position: number; answer: string | null; mode: string | null; status: 'submitted' | 'pending' | 'evaluated' | 'failed' | 'skipped'; score: number | null; evaluation: Evaluation | null };
 export type InterviewHistory = { id: number; industry: string; role: string; question_count: number; profession?: string | null; experience?: string; requested_experience?: string | null; minutes_per_question?: number; answered_count?: number; overall_score: number | string | null; status?: string; completed_at: string | null; created_at?: string };
+export const questionModeHint = (supported: boolean, secure: boolean) => !secure
+    ? 'Microphone access requires HTTPS or localhost. You can still type an answer.'
+    : !supported ? 'Dictation is unavailable in this browser. You can still type an answer.'
+    : 'Dictate with your browser, then review the editable transcript. PMwaypoint saves submitted text, not audio.';
 export const interviewBase = '/interview-preparation';
 export const resultsUrl = (id: number) => `${interviewBase}/results/${id}`;
 export const practiceUrl = (id: number) => `${interviewBase}/sessions/${id}`;

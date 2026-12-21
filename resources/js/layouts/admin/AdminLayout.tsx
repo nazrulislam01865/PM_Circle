@@ -45,6 +45,30 @@ const adminSidebarState = {
     groups: { daily: false, workspace: false, home: false, master: false, navigation: false, pmp: false, achievements: false, learning: false, settings: false },
 };
 
+const publicPageControls = [
+    { title: 'About PMwaypoint', href: '/admin/public-pages/about' },
+    { title: 'Daily Challenge page', href: '/admin/public-pages/daily-challenge' },
+    { title: 'Newsroom page', href: '/admin/public-pages/newsroom' },
+    { title: 'Insights page', href: '/admin/public-pages/insights' },
+    { title: 'Community page', href: '/admin/public-pages/community-public' },
+    { title: 'Member Directory', href: '/admin/public-pages/member-directory' },
+    { title: 'Public Search', href: '/admin/public-pages/public-search' },
+    { title: 'Discover PM', href: '/admin/public-pages/discover-pm-public' },
+    { title: 'Explore popup', href: '/admin/public-pages/explore-menu' },
+    { title: 'AI at PMwaypoint', href: '/admin/public-pages/explore-ai' },
+    { title: 'Public AI Resume Builder', href: '/admin/public-pages/ai-resume-assistant' },
+    { title: 'Compare Plans', href: '/admin/public-pages/compare-plans' },
+    { title: 'Policy Centre', href: '/admin/public-pages/policy-centre' },
+    { title: 'Cookies & local data', href: '/admin/public-pages/browser-data' },
+    { title: 'Refund Policy', href: '/admin/public-pages/refund-policy' },
+    { title: 'Payment & access', href: '/admin/public-pages/how-to-purchase' },
+    { title: 'Help & Complaints', href: '/admin/public-pages/public-support' },
+    { title: 'Help guide content', href: '/admin/public-pages/help-guides' },
+    { title: 'Exam simulator catalogue', href: '/admin/public-pages/simulator-catalog' },
+    { title: 'Simulator previews', href: '/admin/public-pages/simulator-previews' },
+    { title: 'Coming Soon sections', href: '/admin/public-pages/launch-content' },
+] as const;
+
 export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction, insightsMode = false }: Props) {
     const { auth } = usePage<{ auth?: { user?: { name?: string } | null } }>().props;
     const { access, can } = useAdminAccess();
@@ -52,6 +76,8 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchValue, setSearchValue] = useState('');
     const [profileOpen, setProfileOpen] = useState(false);
+    const [publicContentOpen, setPublicContentOpen] = useState(active.startsWith('/admin/public-pages/'));
+    useEffect(() => { if (active.startsWith('/admin/public-pages/')) setPublicContentOpen(true); }, [active]);
     const fullQuickLinks = [
         { title: 'Overview', href: '/admin' },
         { title: 'Reaction icons', href: '/admin/reaction-icons' },
@@ -74,11 +100,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         { title: 'Coming soon', href: '/admin/coming-soon' },
         { title: 'Module control', href: '/admin/module-control' },
         { title: 'Page visibility', href: '/admin/page-visibility' },
-        { title: 'About Us control', href: '/admin/public-pages/about' },
-        { title: 'Explore AI control', href: '/admin/public-pages/explore-ai' },
-        { title: 'AI Resume Assistant control', href: '/admin/public-pages/ai-resume-assistant' },
-        { title: 'Compare Plans control', href: '/admin/public-pages/compare-plans' },
-        { title: 'Refund Policy control', href: '/admin/public-pages/refund-policy' },
+        ...publicPageControls,
         { title: 'Newsletter', href: '/admin/newsletter' },
         { title: 'Terms and Conditions', href: '/admin/legal/terms' },
         { title: 'Privacy Policy', href: '/admin/legal/privacy' },
@@ -400,7 +422,19 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                                 className="pm-admin-submenu-link" onClick={() => setMobileOpen(false)}>{contents}</Link>;
                     })}
                 </div>}
-                {[{href: '/admin/public-pages/about', title: 'About Us control'}, {href: '/admin/public-pages/explore-ai', title: 'Explore AI control'}, {href: '/admin/public-pages/ai-resume-assistant', title: 'AI Resume Assistant control'}, {href: '/admin/public-pages/compare-plans', title: 'Compare Plans control'}, {href: '/admin/public-pages/refund-policy', title: 'Refund Policy control'}].map(item => <Link key={item.href} href={applicationUrl(item.href)} aria-current={active === item.href ? 'page' : undefined} className={`pm-admin-nav-link ${active === item.href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><PanelTop size={18} aria-hidden="true"/><span>{item.title}</span></Link>)}
+                <button type="button" className={`pm-admin-nav-link ${active.startsWith('/admin/public-pages/') ? 'is-active' : ''}`}
+                    aria-expanded={publicContentOpen} aria-controls="admin-public-page-content"
+                    onClick={() => setPublicContentOpen(value => !value)}>
+                    <PanelTop size={18} aria-hidden="true"/><span>Public page content</span>
+                    {publicContentOpen ? <ChevronDown size={16} aria-hidden="true"/> : <ChevronRight size={16} aria-hidden="true"/>}
+                </button>
+                {publicContentOpen && <div id="admin-public-page-content" className="pm-admin-submenu" aria-label="Public pages">
+                    {publicPageControls.map(item => <Link key={item.href} href={applicationUrl(item.href)}
+                        aria-current={active === item.href ? 'page' : undefined}
+                        className={`pm-admin-submenu-link ${active === item.href ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
+                        <span className="pm-admin-submenu-marker" aria-hidden="true"/><span>{item.title}</span>
+                    </Link>)}
+                </div>}
                 {adminGroup(<Route size={18} aria-hidden="true"/>, 'Navigation control', '/admin/navigation', navOpen, () => setNavOpen(value => !value), navigationGroups)}
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Legal &amp; support</h2>
                 <Link href={applicationUrl("/admin/legal/terms")} aria-current={active === '/admin/legal/terms' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/legal/terms' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><ClipboardCheck size={18} aria-hidden="true"/><span>Terms and Conditions</span></Link>

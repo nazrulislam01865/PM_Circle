@@ -35,7 +35,7 @@
     margin-top: 8px;
 }
 .growth-ui .growth-news .growth-news-summary {
-    font-size: 19px;
+    font-size: var(--pmw-type-subhead);
 }
 .growth-ui .growth-news-byline {
     margin: 14px 0;
@@ -119,4 +119,16 @@
     width: 100%;
     object-fit: cover;
     border-radius: inherit;
+}
+
+/* The Newsroom lead's mobile/desktop media uses the prototype figure ratio. */
+.growth-ui .growth-news-tiles .lead .art {
+    aspect-ratio: 16 / 9;
+    border-radius: 11px;
+}
+
+/* Editorial body uses the reading type role rather than the interface paragraph defaults. */
+html[data-pm-brand="growth"] .growth-ui .growth-news-prose .growth-news-body :is(p, li) {
+    font-size: var(--pmw-type-reader);
+    line-height: var(--pmw-reader-leading);
 }

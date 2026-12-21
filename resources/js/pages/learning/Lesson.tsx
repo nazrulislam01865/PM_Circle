@@ -3,7 +3,8 @@ import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
 import { BookOpen, Check, Clock3, FileText, Folder, MessageCircle, NotebookPen, Sparkles, Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { CourseProgress, CourseWorkspace, CourseWorkspacePanel } from '@/components/learning/CourseWorkspace';
+import { CourseLink, CourseSurface } from '@/components/learning/CoursePrototype';
+import { CourseProgress, CourseWorkspacePanel } from '@/components/learning/CourseWorkspace';
 import { CueCards, isCueDue, KnowledgeCheck } from '@/components/learning/LessonStudyCards';
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import { CourseResourceList } from '@/components/learning/CourseResourceList';
@@ -73,7 +74,11 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     const metadata=`Lesson ${lesson.position} of ${status.total} · ${readMinutes} min read${safeVideo&&duration?` · ${duration<60?`${Math.round(duration)} sec`:`${Math.floor(duration/60)} min${Math.round(duration%60)?` ${Math.round(duration%60)} sec`:''}`} video`:safeVideo?' · Video':''}`;
     const currentTab=(value:Tab)=>{setTab(value);window.history.replaceState(window.history.state,'',`#${value}`);};
     useEffect(()=>{const sync=()=>{const hash=window.location.hash.slice(1);if(['discussion','notes','transcript','lesson','resources','references','ai-assistant'].includes(hash)&&!(hash==='transcript'&&!safeVideo))setTab(hash as Tab);};sync();window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[safeVideo]);
-    useEffect(()=>{const id=window.location.hash.slice(1);if(/^lesson-(?:reading(?:-section-\d+)?|practice-scenario)$/.test(id)){let inner=0;const frame=requestAnimationFrame(()=>{inner=requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:'start'}));});return()=>{cancelAnimationFrame(frame);cancelAnimationFrame(inner);};}},[]);
+    useEffect(()=>{
+        let frame=0,inner=0;
+        const follow=()=>{cancelAnimationFrame(frame);cancelAnimationFrame(inner);const id=window.location.hash.slice(1);const note=id.match(/^reading-note-(\d+)$/);if(!note&&!/^lesson-(?:reading(?:-section-\d+)?|practice-scenario|cues)$/.test(id))return;
+            frame=requestAnimationFrame(()=>{inner=requestAnimationFrame(()=>{const el=note?document.querySelector<HTMLElement>(`#lesson-reading mark[data-reading-note-ids~="${note[1]}"]`):document.getElementById(id);if(el){if(note){setActiveAnnotationId(Number(note[1]));el.focus({preventScroll:true});}el.scrollIntoView({block:'start'});}else if(note){setTab('notes');setErrorAction('note-source');setError('This passage is no longer available in the current reading.');}});});};
+        follow();window.addEventListener('hashchange',follow);return()=>{window.removeEventListener('hashchange',follow);cancelAnimationFrame(frame);cancelAnimationFrame(inner);};},[lesson.key]);
     const scroll=(id:string)=>{const match=id.match(/^lesson-reading-section-(\d+)$/);if(match)setActiveReading(Number(match[1]));requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:'start',behavior:'auto'})));};
     const askAi=(value:LessonAiInvitation)=>{setInvitation(value);currentTab('ai-assistant');scroll('lesson-tab-ai-assistant');};
     const jump=(id:string)=>{currentTab('lesson');setPanel(null);scroll(id);};
@@ -109,12 +114,21 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     const saveNote=(value:string,done=()=>{})=>{setMessage('');void perform<{message:string}>('notes',{notes:value},()=>{setNote(value);setSavedNote(value);setMessage(value?'Notes saved.':'Note removed.');done();},'notes');};
     const complete=()=>{if(note.trim()!==savedNote.trim()){setError('Save your notes before completing the lesson.');setErrorAction('notes');showTab('notes','lesson-notes');return;}void perform<CourseLessonProgress>('complete',{},setStatus,'complete');};
     const nextPosition = currentDone ? status.lessons.find(item=>item.position>lesson.position&&!item.completed)?.position ?? (status.completed<status.total ? status.next : null) : lesson.position<status.total ? lesson.position+1 : null;
-    const next=nextPosition ? courseLessonHref(root,course.slug,nextPosition) : `${root}/my-learning`;
+    const next=nextPosition ? courseLessonHref(root,course.slug,nextPosition) : `${root}/my-learning${status.total > 0 && status.completed === status.total ? '?view=done' : ''}`;
     const startReview=()=>{setReviewing(true);setPanel(null);jump('lesson-cues');};
-    const sections=[['lesson-reading','Read'],['lesson-takeaways','Key takeaways'],['lesson-cues','Cue cards'],...(lesson.glossary?.length ? [['lesson-glossary','Glossary']] : []),...(lesson.faq?.length ? [['lesson-qa','Q&A']] : []),['lesson-check','Knowledge check'],...(lesson.practice_scenario?[['lesson-practice-scenario','Practice scenario']]:[])] as const;
-    const shortcut=<nav className="pm-course-lesson-tabs pm-lesson-shortcuts" aria-label="Lesson shortcuts">{sections.map(([id,label])=><button key={id} type="button" className="pm-guide-button is-outline" onClick={()=>{if(id==='lesson-cues')setReviewing(false);jump(id);}}>{label}</button>)}<button type="button" className="pm-guide-button is-outline" onClick={()=>showTab('resources','lesson-tab-content')}>Resources</button></nav>;
+    const practiceAnchor=lesson.practice_scenario?'lesson-practice-scenario':'lesson-cues';
+    const shortcut=<nav className="co-section-links" aria-label="Sections in this lesson">{[['lesson-reading','Reading'],[practiceAnchor,'Practice'],['lesson-check','Quiz']].map(([id,label])=><button type="button" className="link" key={id} onClick={()=>jump(id)}>{label}</button>)}</nav>;
+    const outline=<nav aria-label="Lesson outline">{status.lessons.map(item=>{
+        const here=item.position===lesson.position;
+        return <div key={item.position} className={here?'is-current':undefined}>
+            {here?<button type="button" className="co-current" aria-current="step" onClick={()=>jump('lesson-reading')}>{item.position}. {item.title}</button>
+                :<CourseLink to={courseLessonHref(root,course.slug,item.position)}>{item.position}. {item.title}</CourseLink>}
+            <small>{item.completed?'Done':item.readMinutes?item.readMinutes+' min':item.hasVideo?'Video & reading':'Reading'}</small>
+        </div>;
+    })}</nav>;
+    const outlineTools=<details className="co-outline-tools"><summary>Modules, progress and notes</summary><CourseProgress {...status} lesson/><LessonCourseOutline lessons={status.lessons} current={lesson.position} next={status.next} root={root} slug={course.slug} onJump={jump}/><button className="pm-lesson-link" type="button" aria-haspopup="dialog" onClick={openAllNotes} disabled={busy!==null}>All notes</button></details>;
     const panels:Record<Panel,()=>React.ReactNode>={
-        content:()=> <><CourseProgress {...status} lesson/><LessonCourseOutline lessons={status.lessons} current={lesson.position} next={status.next} root={root} slug={course.slug} onJump={jump}/><button className="pm-lesson-link" type="button" aria-haspopup="dialog" onClick={openAllNotes} disabled={busy!==null}>All notes</button></>,
+        content:()=> <><div className="co-outline">{outline}</div>{outlineTools}</>,
         'all-notes':()=> <div className="pm-course-all-notes">
             {inlineError('all-notes')?<div className="pm-course-all-notes-state"><p role="alert" className="pm-course-lesson-error">{inlineError('all-notes')}</p><button className="pm-guide-button is-outline" type="button" disabled={busy!==null} onClick={openAllNotes}>Retry</button></div>
             :allNotes===null?<div className="pm-course-all-notes-state"><p role="status">Loading notes…</p></div>
@@ -139,11 +153,11 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     useEffect(()=>{if(tab==='ai-assistant')setAiOpened(true);},[tab]);
     const activeTab=tabs.some(item=>item.id===tab)?tab:'lesson';
     const media=safeVideo||lesson.image_url?<>{safeVideo&&<>{!videoFailed?<video className="pm-course-lesson-video pm-lesson-player" src={applicationUrl(safeVideo)} controls preload="metadata" aria-label={`${title} video`} onLoadedMetadata={event=>{const video=event.currentTarget;if(Number.isFinite(video.duration))setDuration(video.duration);const pref=page.props.auth?.user?.settings;const rate=Number.parseFloat(pref?.playback_speed??'1');if([1,1.25,1.5,2].includes(rate))video.playbackRate=rate;for(const track of Array.from(video.textTracks)){if(track.kind==='captions'||track.kind==='subtitles')track.mode=pref?.show_captions===false?'disabled':'showing';}}} onError={()=>setVideoFailed(true)}/>:<div className="pm-course-lesson-feedback"><p role="status">The video could not be loaded. Please retry.</p><button className="pm-guide-button is-outline pm-lesson-fit" type="button" onClick={()=>setVideoFailed(false)}>Retry video</button></div>}</>}<LessonImage key={lesson.image_url ?? 'none'} src={lesson.image_url} title={title}/></>:undefined;
-    return <CourseWorkspace lesson lessonCourse={{title:course.title,href:`${root}/courses/${encodeURIComponent(course.slug)}`}} title={title} description={metadata}><Head title={`${title} | ${course.title}`}/>
-        <div className="pm-lesson-workspace">
-            {shortcut}
-            <div className="pm-course-lesson-grid pm-lesson-layout"><div className="pm-course-lesson-main pm-lesson-main">
-                <LessonReading {...{lesson,annotations,activeAnnotationId}} busy={busy!==null} error={inlineError('annotation')} onAnnotation={annotate} onAskAi={askAi} media={media}/>
+    return <CourseSurface><Head title={`${title} | ${course.title}`}/><CourseLink to={`${root}/courses/${encodeURIComponent(course.slug)}`}>Back to course</CourseLink>
+        <header className="co-reading-head"><div className="co-tags"><span className="tag">{course.title}</span><span className="tag ink">Lesson {lesson.position} of {status.total}</span><span className="tag green">{readMinutes} min</span>{safeVideo&&<span className="tag ink">{metadata.split(' · ').at(-1)}</span>}</div><h1>{title}</h1>{lesson.learning_outcome&&<div><strong>By the end: </strong><LessonFormattedText text={lesson.learning_outcome}/></div>}</header>
+        <div className="pm-lesson-workspace pm-course-reader-tools">
+            <div className="co-reader"><aside aria-label="Lesson tools"><div className="co-outline card"><h2>Course outline · {lesson.position} / {status.total}</h2>{outline}{outlineTools}</div>{engagement&&<CourseWorkspacePanel><h3>Course reviews</h3>{panels['course-review']()}</CourseWorkspacePanel>}<CourseWorkspacePanel><h3>Review due</h3>{panels.due()}</CourseWorkspacePanel></aside><details className="co-outline card co-reader-inline-outline"><summary>Course outline · {lesson.position} / {status.total}</summary>{outline}</details><div className="co-flow pm-course-lesson-main pm-lesson-main">{shortcut}
+                <LessonReading {...{lesson,annotations,activeAnnotationId}} busy={busy!==null} error={inlineError('annotation')} onAnnotation={annotate} onAskAi={askAi} media={media} onContinue={()=>jump(practiceAnchor)}/>
                 <nav className={`pm-feed-scope-tabs pm-lesson-tabbar${activeTab==='discussion'||activeTab==='notes'?' is-community-tab':''}`} aria-label="Lesson activities" role="tablist" onKeyDown={event=>{const index=tabs.findIndex(item=>item.id===activeTab);const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;if(next!==null){event.preventDefault();currentTab(tabs[next].id);document.getElementById(`lesson-tab-${tabs[next].id}`)?.focus();}}}>{tabs.map(item=><button key={item.id} id={`lesson-tab-${item.id}`} type="button" role="tab" tabIndex={activeTab===item.id?0:-1} aria-selected={activeTab===item.id} aria-controls="lesson-tab-content" className={`pm-feed-scope-tab${activeTab===item.id?' active':''}`} onClick={()=>currentTab(item.id)}>{item.icon&&<item.icon size={15}/>}<span>{item.label}</span>{item.count!==undefined&&<span className="pm-lesson-tab-count">{item.count}</span>}</button>)}</nav>
                 <div id="lesson-tab-content" role="tabpanel" aria-labelledby={`lesson-tab-${activeTab}`} className="pm-lesson-tab-content">
                     {activeTab==='lesson'&&<><CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-takeaways">Key takeaways</h2><LessonTakeawayTable lesson={lesson} labels={takeawayLabels}/></CourseWorkspacePanel></>}
@@ -163,15 +177,15 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
                     {activeTab==='resources'&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Lesson resources</h2>{resources.length ? <CourseResourceList courseSlug={course.slug} resources={resources} canRead/> : <p className="pm-learn-v3-meta">No resources have been published for this lesson yet.</p>}</CourseWorkspacePanel>}
                     {activeTab==='transcript'&&safeVideo&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Transcript</h2><div className="pm-course-lesson-copy"><LessonFormattedText text={lesson.transcript||'A transcript has not been published for this video.'}/></div></CourseWorkspacePanel>}
                 </div>
-            </div><aside className="pm-lesson-right-rail" aria-label="Lesson tools">{(['content',...(engagement?['course-review' as const]:[]),'due'] as const).map(key=>{const Icon=panelIcons[key];return <CourseWorkspacePanel key={key} className="pm-course-lesson-sidebar"><h3 className="pm-lesson-inline"><Icon aria-hidden="true"/>{panelNames[key]}</h3>{panels[key]()}</CourseWorkspacePanel>;})}</aside></div>
+            </div></div>
             <nav className="pm-lesson-mobile-bar" aria-label="Lesson tools">{(['content',...(engagement?['course-review' as const]:[]),'due'] as const).map(key=>{const Icon=panelIcons[key];return <button key={key} ref={key==='content'?mobileContentTrigger:undefined} type="button" aria-haspopup="dialog" className="pm-guide-button is-outline" onClick={()=>setPanel(key)}><Icon size={17}/>{panelNames[key]}</button>;})}</nav>
             <Sheet open={panel!==null&&panel!=='all-notes'} onOpenChange={open=>{if(!open)setPanel(current=>current==='all-notes'?current:null);}}>
-                <SheetContent side="bottom" className="pm-lesson-sheet pm-guide-public-shell pm-course-workspace" aria-label={panel&&panel!=='all-notes'?panelNames[panel]:'Lesson tools'} onCloseAutoFocus={event=>{if(panel==='all-notes')event.preventDefault();}}>
+                <SheetContent side="bottom" className="pm-lesson-sheet pmw-prototype pm-course-reference pm-guide-public-shell pm-course-workspace" aria-label={panel&&panel!=='all-notes'?panelNames[panel]:'Lesson tools'} onCloseAutoFocus={event=>{if(panel==='all-notes')event.preventDefault();}}>
                     <SheetTitle>{panel&&panel!=='all-notes'?panelNames[panel]:'Lesson tools'}</SheetTitle><SheetDescription className="sr-only">Lesson navigation and study tools</SheetDescription>{panel&&panel!=='all-notes'&&panels[panel]()}
                 </SheetContent>
             </Sheet>
             <Dialog open={panel==='all-notes'} onOpenChange={open=>{if(!open)setPanel(null);}}>
-                <DialogContent className="pm-course-all-notes-dialog pm-guide-public-shell pm-course-workspace" closeClassName="pm-course-all-notes-close" onOpenAutoFocus={event=>{event.preventDefault();notesTitle.current?.focus();}} onCloseAutoFocus={event=>{event.preventDefault();notesReturnFocus.current?.focus({preventScroll:true});}}>
+                <DialogContent className="pm-course-all-notes-dialog pmw-prototype pm-guide-public-shell pm-course-workspace" closeClassName="pm-course-all-notes-close" onOpenAutoFocus={event=>{event.preventDefault();notesTitle.current?.focus();}} onCloseAutoFocus={event=>{event.preventDefault();notesReturnFocus.current?.focus({preventScroll:true});}}>
                     <header className="pm-course-all-notes-header">
                         <DialogTitle ref={notesTitle} tabIndex={-1}>All notes</DialogTitle>
                         <DialogDescription>{course.title}</DialogDescription>
@@ -180,11 +194,11 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
                 </DialogContent>
             </Dialog>
         </div>
-    </CourseWorkspace>;
+    </CourseSurface>;
 }
 function LockedLesson({ course, lesson, progress }: Props) {
     const root = courseLearningRoot(usePage().url);
     const detail = `${root}/courses/${encodeURIComponent(course.slug)}`;
-    return <CourseWorkspace lesson title={course.title} description={`Lesson ${lesson.position} of ${progress.total}`}><Head title={`${lesson.title} | ${course.title}`}/><div className="pm-course-lesson-grid"><CourseWorkspacePanel className="pm-course-lesson-main"><div className="pm-course-lesson-tabs" aria-label="Lesson sections"><span className="pm-learn-v3-pill">Lesson outline</span></div><h2>{lesson.title}</h2><p>Enroll with an eligible membership to access this lesson, track progress and use the learning tools.</p><div className="pm-course-workspace-actions"><Link className="pm-guide-button" href={applicationUrl(detail)}>View course details</Link></div></CourseWorkspacePanel><aside className="pm-course-lesson-sidebar pm-course-workspace-panel" aria-label="Course content"><h2>Course content</h2><ol className="pm-course-lesson-list">{progress.lessons.map(item => <li key={item.position}><CourseContentLessonLink item={item} current={item.position === lesson.position} href={courseLessonHref(root, course.slug, item.position)}/></li>)}</ol></aside></div></CourseWorkspace>;
+    return <CourseSurface><Head title={`${lesson.title} | ${course.title}`}/><CourseLink to={detail}>Back to course</CourseLink><header className="co-reading-head"><div className="co-tags"><span className="tag">{course.title}</span><span className="tag ink">Lesson {lesson.position} of {progress.total}</span><span className="tag">Locked</span></div><h1>{lesson.title}</h1></header><section className="card co-panel"><h2>Enrollment required</h2><p>Enroll with an eligible membership to access this lesson, track progress and use the learning tools.</p><CourseLink to={detail} kind="btn">View course details</CourseLink></section><details className="co-unit"><summary>Course content</summary><ol>{progress.lessons.map(item=><li key={item.position}><CourseContentLessonLink item={item} current={item.position===lesson.position} href={courseLessonHref(root,course.slug,item.position)}/></li>)}</ol></details></CourseSurface>;
 }
 export default function Lesson(props: Props) { return props.canRead ? <LessonContent key={`${props.course.slug}:${props.lesson.key}`} {...props}/> : <LockedLesson {...props}/>; }

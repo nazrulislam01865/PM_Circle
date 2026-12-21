@@ -1,5 +1,5 @@
 /** Approved member menu order, with nested course and exam navigation. */
-export type MemberSidebarId = 'home' | 'learning' | 'course-group' | 'courses' | 'certificates' | 'exams' | 'pmp' | 'scrum' | 'challenge' | 'profile' | 'resume' | 'interview' | 'trends' | 'badges' | 'community' | 'members' | 'saved' | 'saved-courses' | 'plan' | 'settings' | 'activity' | 'help';
+export type MemberSidebarId = 'home' | 'learning' | 'course-group' | 'courses' | 'certificates' | 'exams' | 'pmp' | 'scrum' | 'challenge' | 'profile' | 'resume' | 'interview' | 'trends' | 'badges' | 'community' | 'members' | 'saved' | 'saved-courses' | 'plan' | 'settings' | 'activity' | 'help' | 'milestones';
 export type MemberSidebarItem = { id: MemberSidebarId; label: string; href: string; premium?: boolean };
 export type MemberSidebarEntry = MemberSidebarItem | { id: 'course-group' | 'exams'; label: string; children: MemberSidebarItem[]; premium?: boolean };
 export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }[] = [
@@ -17,7 +17,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
         { id: 'challenge', label: 'Daily challenge', href: '/dashboard/daily-challenge' },
     ] },
     { title: 'Profile & career', items: [
-        { id: 'profile', label: 'My profile', href: '/settings/profile' },
+        { id: 'profile', label: 'My profile', href: '/settings/profile?view=owner' },
         { id: 'resume', label: 'Resume Builder', href: '/dashboard/resume-assistant' },
         { id: 'interview', label: 'Interview preparation', href: '/interview-preparation', premium: true },
         { id: 'trends', label: 'Newsroom', href: '/newsroom' },
@@ -46,11 +46,14 @@ export function memberSidebarContains(entry: MemberSidebarEntry, id: MemberSideb
     return entry.id === id || ('children' in entry && entry.children.some(child => child.id === id));
 }
 
-export function memberSidebarActive(url: string): MemberSidebarId | undefined {
+export function memberSidebarActive(url: string, isOwnProfile = false): MemberSidebarId | undefined {
     const parsed = new URL(url, 'https://pmwaypoint.local');
     const path = parsed.pathname.replace(/\/+$/, '') || '/';
     const within = (base: string) => path === base || path.startsWith(`${base}/`);
-    if (path === '/dashboard' || path === '/dashboard/home') return parsed.searchParams.get('view') === 'community' ? 'community' : 'home';
+    if (path === '/dashboard' || path === '/dashboard/home') {
+        if (parsed.searchParams.get('view') === 'community') return 'community';
+        return parsed.searchParams.get('growth') === 'milestones' ? 'milestones' : 'home';
+    }
     if (within('/dashboard/learning/certificates') || within('/learning/certificates') || ((path === '/learning' || path === '/dashboard/learning') && parsed.searchParams.get('tab') === 'certificates')) return 'certificates';
     if (within('/dashboard/learning/my-learning') || within('/learning/my-learning') || /\/courses\/[^/]+\/lessons\/\d+$/.test(path)) return 'learning';
     if (path === '/dashboard/learning') return ['my-learning', 'paths', 'practice', 'exams'].includes(parsed.searchParams.get('tab') ?? '') ? 'learning' : 'courses';
@@ -67,7 +70,10 @@ export function memberSidebarActive(url: string): MemberSidebarId | undefined {
     if (within('/interview-preparation')) return 'interview';
     if (path === '/dashboard/features/achievements') return 'badges';
     if (within('/community') || within('/posts')) return 'community';
-    if (within('/members')) return 'members';
+    if (within('/members')) {
+        const preview = parsed.searchParams.get('preview');
+        return isOwnProfile && /^\/members\/\d+$/.test(path) && preview !== 'member' && preview !== 'guest' ? 'profile' : 'members';
+    }
     if (within('/saved-posts')) return 'saved';
     if (within('/saved-courses')) return 'saved-courses';
     if (within('/membership') || within('/billing')) return 'plan';

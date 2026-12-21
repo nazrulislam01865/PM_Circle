@@ -93,7 +93,9 @@
         "why": "The candidate gives an example of the blocker they addressed and the teams they brought together. That makes their coordination skills easier to assess."
       }
     ],
-    "note": "Before using a suggestion, verify any added detail, responsibility, or number against your own experience."
+    "note": "Before using a suggestion, verify any added detail, responsibility, or number against your own experience.",
+    "rewriteIcon": null,
+    "whyIcon": null
   },
   "cta": {
     "enabled": true,
@@ -109,5 +111,17 @@
     "importsHref": "/settings/profile?tab=imports",
     "registerHref": "/register",
     "loginHref": "/login"
+  },
+  "entry": {
+    "tag": "Career tools",
+    "title": "AI Resume Builder",
+    "description": "Turn your experience into a clear résumé you can update any time.",
+    "accessLabel": "Résumé workspace access",
+    "memberTitle": "Open your résumé workspace",
+    "guestTitle": "Sign in to your profile",
+    "memberDescription": "Continue your private draft, import an existing résumé, or review changes before saving.",
+    "guestDescription": "Sign in to build a private résumé from your profile, import an existing résumé and review suggestions.",
+    "guideLabel": "how it works",
+    "builderLabel": "Open builder start"
   }
 }

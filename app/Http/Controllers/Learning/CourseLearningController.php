@@ -29,6 +29,9 @@ final class CourseLearningController extends Controller
         return Inertia::render('learning/MyLearning', [
             'courses' => $member ? $progress->enrolledCourses($member, $plans->code($member)) : [],
             'isMember' => (bool) $member,
+            'readingLibrary' => $member && $request->query('view') === 'notes'
+                ? app(\App\Services\Learning\CourseReadingLibrary::class)->page($member, $plans->code($member), max(1, min(100000, $request->integer('page', 1))))
+                : null,
         ]);
     }
 
@@ -49,7 +52,9 @@ final class CourseLearningController extends Controller
             ->where('reference', $reference)->first();
         abort_unless($row, 404);
         return Inertia::render('learning/CertificateShow', [
-            'certificate' => CourseCertificateData::fromRecord($row), 'print' => $request->boolean('print'),
+            'certificate' => CourseCertificateData::fromRecord($row),
+            'reviewSlug' => LearningCourse::query()->whereKey($row->course_id)->where('is_published', true)->value('slug'),
+            'print' => $request->boolean('print'),
         ]);
     }
 

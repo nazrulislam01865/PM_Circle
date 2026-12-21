@@ -3,7 +3,7 @@ import { parseRichImage, paragraphStyle } from './readingFormattingRanges';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { FileText, Highlighter, Pencil, Sparkles } from 'lucide-react';
+import { FileText, Highlighter, Sparkles } from 'lucide-react';
 import { readingFormattingRanges, readingParagraphRanges, contentBoxRanges, contentBoxStyle, plainFormattedText, decorationFromClasses, decorationStyle } from './readingFormattingRanges';
 import { readingRangeText, workedExampleRanges } from './lessonReadingRanges';
 import { LessonFormattedText } from './LessonFormattedText';
@@ -12,7 +12,7 @@ import type { Annotation } from './LessonWorkspaceTypes';
 import type { CourseLesson } from '@/types/learning';
 import type { LessonAiInvitation } from './LessonAiAssistant';
 
-export function LessonReading({lesson,annotations,busy,onAnnotation,error,activeAnnotationId,onAskAi,media}: {lesson:CourseLesson;annotations:Annotation[];busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null;onAskAi?:(invitation:LessonAiInvitation)=>void;media?:ReactNode}) {
+export function LessonReading({lesson,annotations,busy,onAnnotation,error,activeAnnotationId,onAskAi,media,onContinue}: {lesson:CourseLesson;annotations:Annotation[];busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null;onAskAi?:(invitation:LessonAiInvitation)=>void;media?:ReactNode;onContinue?:()=>void}) {
     const bodyRef=useRef<HTMLDivElement>(null);
     const mediaRef=useRef<HTMLDivElement>(null);
     const toolbarRef=useRef<HTMLDivElement>(null);
@@ -123,21 +123,22 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         onAnnotation({kind,...selection,body:kind==='note'?note.trim():null},dismiss);
     };
     const openNote=()=>{setNote('');setAttempted(false);setAdding(true);window.getSelection()?.removeAllRanges();};
-    return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-reading-panel"><section id="lesson-reading" className="pm-course-lesson-reading">
+    return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-reading-panel co-reading"><section id="lesson-reading" tabIndex={-1} aria-labelledby="lesson-reading-title" className="pm-course-lesson-reading">
         {!hasReading&&mediaContent}
         {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><LessonFormattedText text={lesson.learning_outcome}/></div>}
-        {(hasReading||lesson.reading_heading)&&<h2>{lesson.reading_heading||lesson.title}</h2>}
-        {hasReading&&<p className="pm-learn-v3-meta pm-lesson-inline"><Pencil size={14}/>Select text to highlight it or add a private note.</p>}
+        <div className="co-reading-label"><h2 id="lesson-reading-title">Reading</h2>
+        {hasReading&&<p className="small">Select text to highlight it or attach a note.</p>}</div>
+        {lesson.reading_heading&&<h3 className="co-reading-heading">{lesson.reading_heading}</h3>}
         {hasReading&&<div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map((group,index)=>{const blocks:{paragraph:typeof group.parts[number]['paragraph'];content:ReactNode[]}[]=[];for(const part of group.parts){const image=part.format.split(' ').includes('pm-reading-inline-image')?parseRichImage(part.text):null;const element=<span key={part.start} id={part.heading&&group.headingAnchors.get(part.heading.index)===part.start?`lesson-reading-section-${part.heading.index}`:undefined} style={decorationStyle(decorationFromClasses(part.format.split(' ')))} className={[part.heading||part.legacyHeading?'pm-lesson-reading-heading':'',part.format].filter(Boolean).join(' ') || undefined}>{image?<><span className="pm-reading-image-source" aria-hidden="true">{part.text}</span><img className="pm-rich-image" src={applicationUrl(image.url)} alt={image.alt} style={{width:`${image.width}%`}} loading="lazy"/></>:part.marks.length?<mark data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{part.text}</mark>:<span>{part.text}</span>}</span>;const last=blocks.at(-1);if(last&&last.paragraph===part.paragraph)last.content.push(element);else blocks.push({paragraph:part.paragraph,content:[element]});}const content=blocks.map((block,i)=>block.paragraph?<span className="pm-rich-reading-paragraph" key={i} style={paragraphStyle(block.paragraph.align,block.paragraph.indent)}>{block.content}</span>:<Fragment key={i}>{block.content}</Fragment>);return <Fragment key={group.parts[0].start}>{index===exampleIndex&&mediaContent}{group.box?<span className="pm-rich-content-box" style={contentBoxStyle(group.box.decoration)}>{content}</span>:group.example===undefined?content:<span className="pm-lesson-worked-example">{content}</span>}</Fragment>;})}</div>}
         {hasReading&&exampleIndex===-1&&mediaContent}
-        {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
+        {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pmw-prototype pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>save('highlight')}><Highlighter aria-hidden="true"/>Highlight</button>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={openNote}><FileText aria-hidden="true"/>Add note</button>
             {onAskAi&&<button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>{onAskAi({text:'Explain this selected passage',context:{focus:'reading',selection_start:selection.start,selection_length:Math.min(2000,Array.from(selection.quote).length)},label:'Selected reading passage'});dismiss();}}><Sparkles aria-hidden="true"/>Ask AI</button>}
         </div>,document.body)}
         {attempted&&!adding&&error&&<p role="alert" className="pm-course-lesson-error">{error}</p>}
         <Dialog open={adding} onOpenChange={open=>{if(!open&&!busy)dismiss();}}>
-            <DialogContent className="pm-guide-public-shell pm-lesson-reading-note-dialog" showCloseButton={false} onCloseAutoFocus={event=>{event.preventDefault();bodyRef.current?.focus({preventScroll:true});}} onEscapeKeyDown={event=>{if(busy)event.preventDefault();}} onPointerDownOutside={event=>{if(busy)event.preventDefault();}}>
+            <DialogContent className="pmw-prototype pm-guide-public-shell pm-lesson-reading-note-dialog" showCloseButton={false} onCloseAutoFocus={event=>{event.preventDefault();bodyRef.current?.focus({preventScroll:true});}} onEscapeKeyDown={event=>{if(busy)event.preventDefault();}} onPointerDownOutside={event=>{if(busy)event.preventDefault();}}>
                 <DialogTitle>Reading note</DialogTitle>
                 <DialogDescription className="pm-lesson-reading-note-quote">{selection?.quote}</DialogDescription>
                 <form onSubmit={event=>{event.preventDefault();save('note');}}>
@@ -149,5 +150,6 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         </Dialog>
         {onAskAi&&!!lesson.reading_sections?.length&&<details className="pm-lesson-ai-reading-actions"><summary>Ask AI about a reading section</summary><div>{lesson.reading_sections.map((part,index)=><button key={index} type="button" className="pm-guide-button is-outline" onClick={()=>onAskAi({text:'Explain this reading section',context:{focus:'reading',reading_section:index+1},label:plainFormattedText(part.heading)})}><Sparkles size={15}/>{plainFormattedText(part.heading)}</button>)}</div></details>}
 
+        {onContinue&&<button className="btn outline" type="button" onClick={onContinue}>Continue to practice</button>}
     </section></CourseWorkspacePanel>;
 }

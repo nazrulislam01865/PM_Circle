@@ -50,6 +50,7 @@ final class EventPreviewController extends Controller
         $registered = $member && DB::table('community_event_registrations')->where('event_id', $event->id)->where('user_id', $request->user()->id)->exists();
 
         return Inertia::render('events/Show', [
+            'detailCopy' => fn () => array_filter(EventPageContent::load(), static fn ($key) => $key === 'title' || str_starts_with($key, 'detail_'), ARRAY_FILTER_USE_KEY),
             'event' => $event->detailData(), 'relatedEvents' => $related->map(fn (CommunityEvent $item) => $item->listingData()),
             'comments' => $comments, 'registered' => $registered,
             'calendarEnabled' => $registered && ($request->user()->account_preferences['eventCalendar'] ?? true), 'canRegister' => $member || ($event->open_to_everyone && ! $request->user()),

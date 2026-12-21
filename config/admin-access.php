@@ -99,6 +99,7 @@ return [
         'admin.homepage.edit' => 'homepage.view',
         'admin.public-pages.edit' => 'public_pages.view',
         'admin.public-pages.update' => 'public_pages.edit_all',
+        'admin.public-pages.upload-media' => 'public_pages.edit_all',
         'admin.newsletter.setup' => 'newsletter.view',
         'admin.newsletter.ai-setup' => 'newsletter.view',
         'admin.newsletter.ai.test' => 'ai_workspace.manage',

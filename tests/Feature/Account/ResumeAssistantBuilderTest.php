@@ -189,6 +189,21 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->get('/settings/profile?tab=assistant')->assertOk();
     }
 
+    public function test_reviewed_plain_text_import_is_private_and_does_not_need_ai(): void
+    {
+        $user = $this->member();
+        $plain = "Example Member\nProject Coordinator\nDhaka, Bangladesh\nPersonal Profile\nCoordinates delivery and reporting for a cross-functional product team.";
+        $this->actingAs($user)->postJson('/dashboard/resume-assistant/extract', [
+            'resume' => \Illuminate\Http\UploadedFile::fake()->createWithContent('Pasted résumé.txt', $plain),
+        ])->assertOk()->assertJsonPath('fields.name', 'Example Member')->assertJsonStructure(['fields', 'document', 'warnings', 'source_text']);
+        $this->assertDatabaseMissing('profile_resumes', ['user_id' => $user->id]);
+        $this->assertNull($user->fresh()->profile?->private_resume_document);
+        $this->assertNull(session('resume_assistant.'.$user->id));
+        $this->postJson('/dashboard/resume-assistant/extract', [
+            'resume' => \Illuminate\Http\UploadedFile::fake()->createWithContent('short.txt', 'Short'),
+        ])->assertUnprocessable()->assertJsonValidationErrors('resume');
+    }
+
     public function test_free_member_cannot_request_ai_extraction(): void
     {
         $this->actingAs($this->member('free'))->postJson('/dashboard/resume-assistant/extract', ['resume' => \Illuminate\Http\UploadedFile::fake()->create('resume.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])->assertForbidden();

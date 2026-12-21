@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Jobs\AnalyzeProfileResume;
 use App\Domain\Billing\Services\ProfileCompletionRewardService;
+use App\Domain\Identity\Services\MemberProfileAccess;
 use App\Domain\Identity\Services\ProfileCompleteness;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
+use App\Support\Admin\PageVisibility;
 use App\Services\Resume\ApplyProfileImport;
 use App\Services\Resume\ProfileImportPresenter;
 use App\Services\Resume\ResumeTextExtractor;
@@ -47,6 +49,16 @@ class ProfileController extends Controller
         }
         if ($activeTab === 'assistant') {
             return redirect()->route('member.resume-assistant');
+        }
+        // Dashboard "My profile" opens the same owner presentation as the Growth menu.
+        // Explicit settings/edit links remain the private management workspace.
+        if ($request->query('view') === 'owner' && ! $request->has('tab')) {
+            $user->loadMissing('profile');
+            if (MemberProfileAccess::allows($user, $user)
+                && ! PageVisibility::blocked(PageVisibility::rules(), '/members/'.$user->id)) {
+                return redirect()->route('members.show', ['member' => $user->id]);
+            }
+            // A new account or a disabled directory still gets its own settings.
         }
         if (! in_array($activeTab, ['overview', 'edit', 'imports', 'privacy'], true)) {
             $activeTab = 'overview';

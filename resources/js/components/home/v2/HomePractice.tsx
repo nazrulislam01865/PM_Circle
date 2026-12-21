@@ -1,141 +1,93 @@
+import type { HomepagePresentation } from '@/types/homepage-presentation';
+import { applicationUrl } from '@/lib/application-url';
 import { BookOpen, Users, Target, Pencil, MessageSquare } from 'lucide-react';
 import { demoCourseHref, type DemoCourseData } from '@/types/learning';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
+import { CourseCoverImage } from '@/components/learning/CourseCoverImage';
+import { HomeSlotIcon } from '@/components/home/HomeSlotIcon';
 import { HomeAction } from './HomeUi';
 
-export function HomeResume({ href }: { href: string }) {
+export function HomeResume({ content }: { content: HomepagePresentation['resume'] }) {
     return (
         <section className="gr-band gr-career">
             <div className="gr-wrap gr-two">
                 <div>
-                    <span className="gr-tag mint">AI Resume Builder</span>
-                    <h2>Make your experience easier to see.</h2>
-                    <p>
-                        You’ve done real work. Putting it into clear words
-                        shouldn’t be the hardest part. Start from your
-                        PMwaypoint profile or import an existing résumé.
-                    </p>
-                    <ul>
-                        <li>
-                            Review one responsibility or achievement at a time.
-                        </li>
-                        <li>
-                            Keep the original, edit the suggestion, or apply it
-                            yourself.
-                        </li>
-                        <li>
-                            Choose whether a change updates the résumé, your
-                            profile, or both.
-                        </li>
-                    </ul>
+                    <span className="gr-tag mint">{content.eyebrow}</span>
+                    <h2>{content.title}</h2>
+                    <p>{content.description}</p>
+                    <ul>{content.points.map((item, index) => <li key={index}>{item.label}</li>)}</ul>
                     <div className="gr-actions">
-                        <HomeAction primary href={href}>
-                            Explore Resume Builder
-                        </HomeAction>
-                        <HomeAction className="gr-text" href="/register">
-                            Create a free profile
-                        </HomeAction>
+                        <HomeAction primary href={content.button_url}>{content.button_label}</HomeAction>
+                        <HomeAction className="gr-text" href={content.secondary_url}>{content.secondary}</HomeAction>
                     </div>
-                    <p className="gr-small">
-                        Compare plans to see what’s included in AI review.
-                    </p>
+                    <p className="gr-small">{content.note}</p>
                 </div>
                 <article className="gr-box">
                     <img
                         loading="lazy"
-                        src="/images/home/growth/resume-builder.webp"
-                        alt="Reviewing a printed résumé alongside a laptop"
+                        src={applicationUrl(content.image || '/images/home/growth/resume-builder.webp')}
+                        alt={content.alt}
                     />
                     <div className="gr-row">
-                        <Pencil />
+                        <HomeSlotIcon image={content.example_icon_image} fallback={Pencil} />
                         <div>
-                            <h3>One bullet, clearer wording</h3>
-                            <small>Project Coordinator · Example</small>
+                            <h3>{content.example_heading}</h3>
+                            <small>{content.example_caption}</small>
                         </div>
                     </div>
                     <div className="gr-compare">
                         <div>
-                            <b>Current</b>
-                            <p>
-                                Responsible for preparing weekly project updates
-                                for three teams.
-                            </p>
+                            <b>{content.before_label}</b>
+                            <p>{content.before_text}</p>
                         </div>
                         <div>
-                            <b>AI suggestion</b>
-                            <p>
-                                Prepared weekly project updates for three teams.
-                            </p>
+                            <b>{content.after_label}</b>
+                            <p>{content.after_text}</p>
                         </div>
                     </div>
-                    <small>
-                        Same work. Same facts. The choice to apply it is yours.
-                    </small>
+                    <small>{content.example_note}</small>
                 </article>
             </div>
         </section>
     );
 }
 
-export function HomeAiPractice() {
+export function HomeAiPractice({ content }: { content: HomepagePresentation['ai_features'] }) {
     const { available } = usePageVisibility();
     return (
         <section className="gr-band gr-career gr-soft">
             <div className="gr-wrap gr-two">
                 <div>
-                    <span className="gr-tag mint">AI Interview Prep</span>
-                    <h2>Practise before the real interview.</h2>
-                    <p>
-                        It’s one thing to know what you did. It’s another to
-                        explain it clearly under pressure. Rehearse for a role,
-                        answer by voice or text, and see what to improve before
-                        you try again.
-                    </p>
-                    <ul>
-                        <li>
-                            Use a job description to focus your preparation.
-                        </li>
-                        <li>
-                            Get feedback on your examples, not on your accent.
-                        </li>
-                    </ul>
-                    {available('/interview-preparation') ? (
-                        <HomeAction primary href="/interview-preparation">
-                            Explore Interview Prep
-                        </HomeAction>
+                    <span className="gr-tag mint">{content.eyebrow}</span>
+                    <h2>{content.title}</h2>
+                    <p>{content.description}</p>
+                    <ul>{content.points.map((item, index) => <li key={index}>{item.label}</li>)}</ul>
+                    {available(content.button_url) ? (
+                        <HomeAction primary href={content.button_url}>{content.button_label}</HomeAction>
                     ) : (
                         <a className="gr-btn" href="#interview-example">
-                            Explore Interview Prep
+                            {content.button_label}
                         </a>
                     )}
-                    <p className="gr-small">
-                        Try a free practice question in the product preview.
-                    </p>
+                    <p className="gr-small">{content.note}</p>
                 </div>
                 <article className="gr-box gr-interview" id="interview-example">
                     <img
                         loading="lazy"
-                        src="/images/home/growth/interview-prep.webp"
-                        alt="Practising an interview answer"
+                        src={applicationUrl(content.image || '/images/home/growth/interview-prep.webp')}
+                        alt={content.alt}
                     />
                     <div className="gr-row">
-                        <MessageSquare />
+                        <HomeSlotIcon image={content.example_icon_image} fallback={MessageSquare} />
                         <div>
-                            <h3>Try thinking this one through</h3>
-                            <small>Practice question · Project delivery</small>
+                            <h3>{content.example_heading}</h3>
+                            <small>{content.example_caption}</small>
                         </div>
                     </div>
-                    <blockquote>
-                        “Tell me about a time a deadline was at risk. What did
-                        you do personally, and what changed?”
-                    </blockquote>
+                    <blockquote>{content.question}</blockquote>
                     <details>
-                        <summary>See coaching feedback</summary>
-                        <p>
-                            If your answer starts with “We saved the deadline,”
-                            name your own action next. What did you decide, who
-                            did you involve, and how did you know it helped?
-                        </p>
+                        <summary>{content.feedback_label}</summary>
+                        <p>{content.feedback}</p>
                     </details>
                 </article>
             </div>
@@ -155,35 +107,30 @@ function duration(minutes: number) {
 
 export function HomeCourses({
     courses,
-    empty,
+    content,
 }: {
     courses: (HomeCoursePreview & { slug?: string })[];
-    empty: string;
+    content: HomepagePresentation['courses'];
 }) {
     const { available } = usePageVisibility();
     const live = courses
         .filter((course) => !course.slug || available(demoCourseHref(course.slug)))
-        .slice(0, 3);
+        .slice(0, content.limit);
     return (
         <section className="gr-band gr-career" id="courses">
             <div className="gr-wrap">
                 <div className="gr-line">
                     <div>
-                        <span className="gr-tag mint">Courses</span>
-                        <h2>Learn something you can use this week.</h2>
-                        <p>
-                            Read a short lesson, practise one skill, and come
-                            back where you left off.
-                            <br />
-                            No long video to finish first.
-                        </p>
+                        <span className="gr-tag mint">{content.eyebrow}</span>
+                        <h2>{content.heading}</h2>
+                        <p>{content.description}</p>
                     </div>
-                    <HomeAction href="/learning">Browse all courses</HomeAction>
+                    <HomeAction href={content.button_url}>{content.button_label}</HomeAction>
                 </div>
                 {live.length ? (
                     <div className="gr-three gr-catalog">
                         {live.map((course, i) => {
-                            const Icon = [BookOpen, Users, Target][i];
+                            const Icon = [BookOpen, Users, Target][i % 3];
                             const free = course.accessTier === 'free';
                             return (
                                 <article
@@ -191,10 +138,11 @@ export function HomeCourses({
                                     className="gr-box gr-course"
                                 >
                                     <div className="gr-art" aria-hidden="true">
-                                        <Icon />
+                                        <HomeSlotIcon image={content.card_icons[i % content.card_icons.length]?.icon_image} fallback={Icon} />
+                                        <CourseCoverImage src={course.coverUrl}/>
                                     </div>
                                     <div className="gr-line">
-                                        <Icon aria-hidden="true" className={free ? 'gr-free-icon' : undefined} />
+                                        <HomeSlotIcon image={content.card_icons[i % content.card_icons.length]?.icon_image} fallback={Icon} className={free ? 'gr-free-icon' : undefined} />
                                         <span
                                             className={
                                                 'gr-tag ' +
@@ -221,8 +169,8 @@ export function HomeCourses({
                                             href={demoCourseHref(course.slug)}
                                         >
                                             {free
-                                                ? 'Start free course'
-                                                : 'Preview course'}
+                                                ? content.free_label
+                                                : content.preview_label}
                                         </HomeAction>
                                     )}
                                 </article>
@@ -230,12 +178,10 @@ export function HomeCourses({
                         })}
                     </div>
                 ) : (
-                    <p>{empty}</p>
+                    <p>{content.empty_message}</p>
                 )}
                 {live.length > 0 && (
-                    <small className="gr-course-note">
-                        Reading, quizzes and notes in courses you can access do not use AI credits.
-                    </small>
+                    <small className="gr-course-note">{content.note}</small>
                 )}
             </div>
         </section>

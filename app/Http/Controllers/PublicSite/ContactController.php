@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PublicPageContent;
 use App\Mail\ContactConfirmationLink;
 use App\Mail\ContactSupportMessage;
 use App\Services\Email\EmailService;
@@ -34,6 +35,7 @@ final class ContactController extends Controller
 
         return Inertia::render('public/Support', [
             'mode' => 'contact',
+            'content' => PublicPageContent::load('public-support'),
             'topics' => self::TOPICS,
             'supportEmail' => $configured ? $email : null,
             'contactAvailable' => $configured && $captchaReady && $mailReady,

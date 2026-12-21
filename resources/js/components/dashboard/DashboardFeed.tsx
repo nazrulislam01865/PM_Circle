@@ -29,7 +29,7 @@ function FeedItem({ post, demo, onReactionChange, onCommentAdded, onSavedChange,
         poll_options: post.pollOptions, viewer_vote: post.viewerVote,
         author: { name: post.author, id: post.authorId ?? undefined, profile_url: post.authorProfileUrl ?? null, profile: post.authorHasPublicProfile || (demo && !post.authorId) ? { avatar_path: avatar, role: post.authorRole } : null },
     };
-    return <PostCard post={preview} isGuest={false} onReactionChange={onReactionChange}
+    return <PostCard post={preview} isGuest={false} communityAppearance onReactionChange={onReactionChange}
         onCommentAdded={onCommentAdded} onSavedChange={onSavedChange} onHiddenChange={onHiddenChange}
         onRemoved={onRemoved} onUpdated={onUpdated} onMuteChange={onMuteChange} onVoteChanged={onVoteChanged}/>;
 }

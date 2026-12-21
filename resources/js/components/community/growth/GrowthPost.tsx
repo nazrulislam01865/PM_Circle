@@ -11,11 +11,12 @@ import { PostPoll } from '../PostPoll';
 import { PostAuthorLink, postAuthorHref, postAuthorUnavailable } from '../PostAuthorLinks';
 import { type PostCard, type PostPreview } from '../PostCard';
 import { ReactionPicker, type RequestToJoin } from '@/components/home/HomeEngagement';
+import { communityPostByline, formatName } from '../postAppearance';
+export { formatName } from '../postAppearance';
 
 export type GrowthPostPreview = PostPreview & { comments_closed?: boolean; viewer_follows?: boolean | number };
 
 const url = applicationUrl;
-export const formatName = (value: string) => ['Questions', 'Ask the community'].includes(value) ? 'Question' : ['I learned','From my project'].includes(value) ? 'Experience' : value;
 const headers = () => ({Accept: 'application/json', 'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? ''});
 export function GrowthFollow({post, canInteract, onJoin}: {post: GrowthPostPreview; canInteract: boolean; onJoin:RequestToJoin}) {
     const [following,setFollowing]=useState(Boolean(post.viewer_follows)),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -40,10 +41,9 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
     const [closed,setClosed]=useState(Boolean(post.comments_closed));
     useEffect(()=>setClosed(Boolean(post.comments_closed)),[post.id,post.comments_closed]);
     async function toggleComments(){if(busy)return;setBusy(true);setError('');try{const r=await fetch(url(postUrl+'/discussion-settings'),{method:'PATCH',credentials:'same-origin',headers:headers(),body:JSON.stringify({closed:!closed})});if(!r.ok)throw Error('Could not update comment settings.');const j=await r.json();setClosed(Boolean(j.closed));window.dispatchEvent(new CustomEvent('growth-comments',{detail:{id:post.id,closed:Boolean(j.closed)}}));}catch(e){setError(e instanceof Error?e.message:'Could not update comment settings.');}finally{setBusy(false);}}
-    const date = post.published_at ? new Intl.DateTimeFormat('en',{month:'short',day:'numeric'}).format(new Date(post.published_at)) : '';
-    return <article className="card post">
+    return <article className={`card post${mode==='feed'?' pm-community-feed-card':''}`}>
         <div className="between"><div className="author row"><PostAuthorLink href={href} name={post.author.name} avatar unavailable={unavailable}><Avatar src={post.author.profile?.avatar_path} name={post.author.name} disableDemoFallback/></PostAuthorLink>
-        <div><strong><PostAuthorLink href={href} unavailable={unavailable} name={post.author.name}>{post.author.name}</PostAuthorLink></strong><div className="small">{[post.is_anonymous?'Identity hidden':post.author.profile?.role,date].filter(Boolean).join(' · ')}</div></div></div>
+        <div><strong><PostAuthorLink href={href} unavailable={unavailable} name={post.author.name}>{post.author.name}</PostAuthorLink></strong><div className="small">{communityPostByline(post)}</div></div></div>
         <div className="row"><GrowthFollow post={post} canInteract={!isGuest} onJoin={onJoin}/><GrowthPostActionMenu onGrowthEdit={()=>setEditing(true)} commentControl={{closed,busy,run:()=>void toggleComments()}} post={post} isOwner={Boolean(auth?.user && post.viewer_is_author)} authorName={post.author.name} canInteract={!isGuest} onJoin={onJoin} muted={Boolean(post.viewer_muted)} hidden={Boolean(post.viewer_hidden)} secondary={secondary} onRemoved={props.onRemoved} onUpdated={props.onUpdated} onMuteChange={props.onMuteChange} onHiddenChange={props.onHiddenChange}/></div></div>
         <div className="chiprow gc-post-tags"><span className="tag">{formatName(post.topic)}</span>{post.tags?.map(tag=><span key={tag} className="tag ink">{tag}</span>)}</div>
         {post.title && (mode==='detail'?<h3>{post.title}</h3>:<h3>{post.viewer_hidden?post.title:<Link href={url(postUrl)}>{post.title}</Link>}</h3>)}

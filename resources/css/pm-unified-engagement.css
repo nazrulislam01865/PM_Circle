@@ -109,7 +109,7 @@
 }
 :is(.pm-v2-post-actions, .pm-v2-scenario-actions, .pm-scenario-engagement) .pm-engagement-actions.pm-post-engagement-row .pm-home-action:is(:hover,:focus-visible) { background: var(--blue-soft); color: var(--blue); }
 :is(.pm-v2-post-actions, .pm-v2-scenario-actions, .pm-scenario-engagement) .pm-engagement-actions.pm-post-engagement-row .pm-home-action svg { color: currentColor; width: var(--icon); height: var(--icon); }
-.pm-v2-post-actions .pm-post-reaction-summary { margin-inline-start: auto; }
+.pm-v2-post-actions .pm-post-reaction-summary { margin-inline-start: 0; }
 .pm-scenario-story-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
 .pm-scenario-story-heading .pm-scenario-detail-kicker { min-width: 0; }
 

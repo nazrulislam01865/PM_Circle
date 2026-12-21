@@ -158,4 +158,49 @@ final class LessonQuestionManagementTest extends TestCase
         $this->assertSame(['B'=>'Reason B','C'=>'Reason C','D'=>'Reason D'],$question->option_explanations);
         $this->assertStringStartsWith('course-', $question->code);
     }
+
+    public function test_course_section_copy_is_editable_without_replacing_record_owned_media_access_or_content(): void
+    {
+        $settings = app(CatalogSettings::class);
+        $settings->save([...CatalogSettings::DEFAULTS, 'detail_button' => 'Historic CTA']);
+        $course = $this->course();
+        $course->update(['cover_path' => 'learning/course-covers/record.jpg', 'presentation' => ['audience' => 'Project coordinators']]);
+        $url = '/admin/learning/courses/catalog-settings';
+        $admin = $this->user(true);
+        $this->actingAs($admin)->get($url)->assertInertia(fn (Assert $page) => $page->missing('settings.detail_button')->has('sections'));
+        $edits = [...$settings->get(), 'filter_title' => 'Narrow your search', 'audience_title' => 'Intended learners', 'detail_button' => 'Ignored stale option'];
+        $this->put($url, [...$edits, 'audience_title' => str_repeat('x', 121)])->assertSessionHasErrors('audience_title');
+        $this->put($url, $edits)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame('Historic CTA', $settings->get()['detail_button']);
+
+        $this->app['auth']->forgetGuards();
+        $this->get('/learning')->assertInertia(fn (Assert $page) => $page->where('catalogSettings.filter_title', 'Narrow your search'));
+        $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page
+            ->where('catalogSettings.audience_title', 'Intended learners')
+            ->where('course.title', $course->title)->where('course.accessTier', 'free')
+            ->where('course.presentation.audience', 'Project coordinators')
+            ->where('course.coverUrl', fn ($url) => str_ends_with($url, '/learning/course-covers/record.jpg'))
+            ->where('enrolled', false)->where('course.lessons.0.body', null));
+    }
+
+
+    public function test_catalog_artwork_uses_course_permission_and_real_assets_keep_priority(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('public');
+        $url = '/admin/learning/courses/catalog-settings';
+        $this->actingAs($this->user(false))->put($url, CatalogSettings::DEFAULTS)->assertForbidden();
+        $this->actingAs($this->user(true));
+        $this->put($url, [...CatalogSettings::DEFAULTS,'fallback_cover_file'=>UploadedFile::fake()->create('notes.txt',1,'text/plain')])->assertSessionHasErrors('fallback_cover_file');
+        $file = UploadedFile::fake()->image('cover.jpg',80,40);
+        $icon = UploadedFile::fake()->image('book.png',48,48);
+        $this->post($url, [...CatalogSettings::DEFAULTS,'_method'=>'put','fallback_cover_file'=>$file,'fallback_icon_file'=>$icon])->assertRedirect()->assertSessionHasNoErrors();
+        $settings = app(CatalogSettings::class);
+        $disk->assertExists('page-sections/courses/'.$file->hashName());
+        $this->assertStringEndsWith($icon->hashName(), $settings->get()['fallback_icon']);
+        $this->get('/learning')->assertInertia(fn (Assert $p) => $p->where('catalogSettings.fallback_cover',fn ($s)=>str_ends_with($s,$file->hashName())));
+        $this->put($url, [...CatalogSettings::DEFAULTS,'fallback_icon_remove'=>true])->assertSessionHasNoErrors();
+        $this->assertSame('', $settings->get()['fallback_icon']);
+        $this->assertStringEndsWith($file->hashName(), $settings->get()['fallback_cover']);
+    }
+
 }

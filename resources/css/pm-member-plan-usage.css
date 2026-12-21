@@ -1,0 +1,52 @@
+/* AI Usage alone follows the Growth prototype’s reader layout.
+   The advanced, authenticated billing details reuse the existing account controls. */
+.growth-ui main.pm-ai-usage.au-page {
+    min-width: 0;
+}
+
+.growth-ui .pm-ai-usage.au-page .au-notice {
+    margin-block: 0 var(--pmw-space-3, var(--s3));
+}
+
+.growth-ui .pm-ai-usage.au-page .au-meter {
+    gap: var(--pmw-space-4, var(--s4));
+    padding: calc(var(--pmw-space-4) - var(--pmw-border-width)) var(--pmw-control-pad-x);
+    background: var(--pmw-surface, var(--pm-ai-usage-meter-surface));
+    border-color: var(--pmw-border, var(--pm-ai-usage-meter-border));
+}
+
+.growth-ui .pm-ai-usage.au-page .au-meter .au-links > * {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--pmw-control-height, var(--control-touch));
+}
+
+.growth-ui .pm-ai-usage.au-page .au-metrics {
+    gap: var(--pmw-card-gap, 1.375rem);
+}
+
+.growth-ui .pm-ai-usage.au-page .au-metrics .au-card {
+    padding: clamp(var(--pmw-space-4, var(--s4)), 3vw, var(--pmw-card-padding, 1.4375rem));
+}
+
+.growth-ui .pm-ai-usage.au-page .au-metrics h3 {
+    margin-block-end: var(--pmw-space-2, .5rem);
+}
+
+.growth-ui .pm-ai-usage.au-page .au-panel {
+    padding: clamp(var(--pmw-space-4, var(--s4)), 3vw, var(--pmw-card-padding, 1.4375rem));
+}
+
+.growth-ui .pm-ai-usage.au-page .au-number {
+    font-variant-numeric: tabular-nums;
+    line-height: var(--pm-guide-line-h2);
+}
+
+.growth-ui .pm-ai-usage.au-page .au-preserved {
+    margin-block-start: var(--pmw-space-3, var(--s3));
+    border: var(--pmw-border-width, 1px) solid var(--pmw-border);
+    border-radius: var(--pmw-radius-card);
+    padding: var(--pmw-space-3, var(--s3));
+}
+
+.pm-ai-usage .au-refresh-icon {width:var(--pm-control-dimension-16px);height:var(--pm-control-dimension-16px)}

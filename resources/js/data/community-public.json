@@ -1,0 +1,79 @@
+{
+  "banner": {
+    "title": "Grow together",
+    "description": "Learn from real experiences. Ask questions, share ideas and meet professionals.",
+    "image": null,
+    "imageAlt": "Three colleagues sharing notes around a table"
+  },
+  "filters": {
+    "viewsLabel": "Conversation views",
+    "latestTab": "Latest",
+    "forYouTab": "For you",
+    "followingTab": "Following",
+    "searchLabel": "Search conversations",
+    "postTypeLabel": "Post type",
+    "allPostTypes": "All post types",
+    "topicLabel": "Topic",
+    "allTopics": "All topics",
+    "sortLabel": "Sort",
+    "newestLabel": "Newest",
+    "likedLabel": "Most liked"
+  },
+  "feed": {
+    "refreshLabel": "Refresh discussions",
+    "privateEmptyText": "No private posts yet. Posts waiting for review or retry will appear here.",
+    "viewAllLabel": "View all discussions",
+    "savedEmptyText": "No saved posts yet. Use Save on a discussion to find it here.",
+    "hiddenEmptyText": "No hidden posts. Posts you hide will appear here until you unhide them.",
+    "emptyText": "No discussions found in this topic. Try another search or category.",
+    "loadMoreLabel": "Load more discussions",
+    "manageLabel": "Manage my conversations"
+  },
+  "reader": {
+    "defaultTitle": "Community conversation",
+    "backLabel": "Community / Conversation",
+    "discussionTitle": "Conversation",
+    "sortLabel": "Sort comments",
+    "relevantLabel": "Relevant",
+    "closedNotice": "Comments are closed.",
+    "commentLabel": "Write a comment",
+    "signInLabel": "Sign in to comment",
+    "emptyText": "Be the first to share a perspective.",
+    "refreshLabel": "Refresh relevant comments",
+    "moreLabel": "More comments",
+    "authorTitle": "About the author",
+    "viewProfileLabel": "View profile",
+    "relatedTitle": "Related conversations",
+    "relatedEmptyText": "No other public conversations yet.",
+    "newestLabel": "Newest",
+    "oldestLabel": "Oldest"
+  },
+  "guidelines": {
+    "title": "Community guidelines",
+    "description": "Be respectful, constructive and kind. Protect personal information.",
+    "readLabel": "Read guidelines"
+  },
+  "related": {
+    "challengeTitle": "Today’s challenge",
+    "challengeEmptyText": "Explore the challenge library.",
+    "challengeLabel": "Take the challenge",
+    "libraryLabel": "View challenges",
+    "newsTitle": "News & Insights",
+    "newsEmptyText": "Explore the latest published stories.",
+    "articleLabel": "Read insight",
+    "newsLabel": "View stories"
+  },
+  "sidebar": {
+    "profileLabel": "View profile",
+    "growthLabel": "My Growth",
+    "joinTitle": "Join the community",
+    "joinDescription": "Connect and learn with others.",
+    "joinLabel": "Join free",
+    "focusTitle": "Conversation in focus",
+    "focusDescription": "Share your experience.",
+    "focusEmptyText": "No public conversation to feature yet.",
+    "topicsTitle": "Popular topics",
+    "peopleTitle": "People to follow",
+    "directoryLabel": "Explore the member directory"
+  }
+}

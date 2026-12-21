@@ -49,7 +49,8 @@ test('review modal has scrollable middle and compact operation diagnostics', () 
     assert.match(page,/while \(response.status===202\)/);
     assert.match(page,/pm-resume-import-body/);
     assert.match(page,/pm-resume-review-item/);
-    assert.match(page,/Use extracted details/);
+    assert.match(page,/Apply selected details/);
+    assert.match(page,/applyResumeImportChoices\(base,baseCv,importChoices,importSelection\)/);
     assert.match(css,/grid-template-rows:auto minmax\(0,1fr\) auto/);
     assert.match(css,/\.pm-resume-import-body \{[^}]*overflow:auto/);
     assert.match(admin,/pm-ai-resume-test-row/);

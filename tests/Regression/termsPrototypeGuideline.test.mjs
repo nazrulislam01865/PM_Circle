@@ -29,7 +29,9 @@ test('Original eleven sections and links are retained as the initial draft', () 
         'Consumer rights and disputes', 'Updates and contact',
     ];
     assert.deepEqual(defaults.sections.map(section=>section.title), expected);
-    assert.match(terms, /Draft for review · 22 November 2026/);
+    assert.match(terms, /Draft for review/);
+    assert.match(terms, /published_at/);
+    assert.doesNotMatch(terms, /Draft for review · [0-9]/); // No fabricated date for the default draft.
     assert.equal(defaults.toc_title, "On this page");
     assert.match(terms, /aria-label=\{content.toc_title\}/);
     assert.match(terms, /href=\{`#\$\{section.id\}`\}/);

@@ -1,5 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useState } from 'react';
+import { Link } from '@inertiajs/react';
 
 type Order = { uuid: string; product_type: string; amount_minor: number; currency: string; provider: string; status: string; created_at: string };
 type Result = { data: Order[]; page: number; hasMore: boolean };
@@ -30,7 +31,7 @@ export function PaymentHistory() {
     };
     const status = (value: string) => value.replaceAll('_', ' ');
     return <>
-        {result.data.length ? <div className="pm-account-table-wrap" role="region" aria-label="Payment history" tabIndex={0}><table><thead><tr><th scope="col">Date / order</th><th scope="col">Product</th><th scope="col">Amount</th><th scope="col">Status</th></tr></thead><tbody>{result.data.map(order => <tr key={order.uuid}><td>{date(order.created_at)}<br/><small>{order.uuid}</small></td><td>{order.product_type === 'membership' ? 'Membership' : 'AI credits'}<br/><small>{order.provider}</small></td><td>{(Number(order.amount_minor) / 100).toLocaleString('en-BD', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {order.currency}</td><td>{status(order.status)}</td></tr>)}</tbody></table></div> : <p>No payment orders on this page.</p>}
+        {result.data.length ? <div className="pm-account-table-wrap" role="region" aria-label="Payment history" tabIndex={0}><table><thead><tr><th scope="col">Date / order</th><th scope="col">Product</th><th scope="col">Amount</th><th scope="col">Status</th></tr></thead><tbody>{result.data.map(order => <tr key={order.uuid}><td>{date(order.created_at)}<br/><small><Link href={applicationUrl('/membership?view=checkout-result&order='+encodeURIComponent(order.uuid))}>{order.uuid}</Link></small></td><td>{order.product_type === 'membership' ? 'Membership' : 'AI credits'}<br/><small>{order.provider}</small></td><td>{(Number(order.amount_minor) / 100).toLocaleString('en-BD', {minimumFractionDigits: 2, maximumFractionDigits: 2})} {order.currency}</td><td>{status(order.status)}</td></tr>)}</tbody></table></div> : <p>No payment orders on this page.</p>}
         <div className="pm-settings-dialog-actions"><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous</button><span>Page {result.page}</span><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" disabled={!result.hasMore} onClick={() => setPage(value => value + 1)}>Next</button></div>
     </>;
 }

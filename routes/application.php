@@ -112,8 +112,9 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/legal/{document}', [\App\Http\Controllers\Admin\LegalPageController::class, 'update'])->whereIn('document', ['terms', 'privacy'])->middleware('throttle:20,1')->name('legal.update');
     Route::post('/legal/{document}/publish', [\App\Http\Controllers\Admin\LegalPageController::class, 'publish'])->whereIn('document', ['terms', 'privacy'])->middleware('throttle:5,1')->name('legal.publish');
     Route::get('/homepage', [HomepageController::class, 'edit'])->name('homepage.edit');
-    Route::get('/public-pages/{page}', [\App\Http\Controllers\Admin\PublicPageController::class, 'edit'])->whereIn('page', ['about', 'trends', 'insights', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->name('public-pages.edit');
-    Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', ['about', 'trends', 'insights', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'])->middleware('throttle:20,1')->name('public-pages.update');
+    Route::get('/public-pages/{page}', [\App\Http\Controllers\Admin\PublicPageController::class, 'edit'])->whereIn('page', \App\Support\Admin\PublicPageContent::editorPages())->name('public-pages.edit');
+    Route::post('/public-pages/media', [\App\Http\Controllers\Admin\PublicPageController::class, 'uploadMedia'])->middleware('throttle:20,1')->name('public-pages.upload-media');
+    Route::put('/public-pages/{page}/{section}', [\App\Http\Controllers\Admin\PublicPageController::class, 'update'])->whereIn('page', \App\Support\Admin\PublicPageContent::editorPages())->middleware('throttle:20,1')->name('public-pages.update');
     Route::get('/trend-reports/{path?}', function (\Illuminate\Http\Request $request, ?string $path = null) {
         return redirect(\App\Support\ApplicationPath::url('/admin/insight-reports'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''),301);
     })->where('path','[a-zA-Z0-9./-]+')->name('trend-reports.legacy');
@@ -246,7 +247,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 // Public, browser-only career exploration; requires no account, API or database records.
-Route::inertia('/discover-pm', 'public/DiscoverPm')->name('discover-pm.index');
+Route::get('/discover-pm', \App\Http\Controllers\PublicSite\DiscoverPmController::class)->name('discover-pm.index');
 // Published newsletter issues. Independent of the Insights article store, but under the same `trends` plan entitlement.
 Route::get('/search', \App\Http\Controllers\PublicSite\GrowthSearchController::class)->middleware('throttle:60,1,growth-search')->name('growth.search');
 Route::get('/newsroom', [\App\Http\Controllers\PublicSite\NewsletterController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':trends')->name('newsroom.index');
@@ -285,7 +286,7 @@ Route::middleware(['auth','pm.member','verified','pm.onboarded',\App\Http\Middle
 Route::delete('/insights/subscription', [\App\Http\Controllers\PublicSite\InsightInteractionController::class, 'subscription'])->middleware(['auth','verified','throttle:40,1']);
 Route::get('/pricing', [\App\Http\Controllers\Billing\TemporaryMembershipController::class, 'publicPricing'])->name('pricing');
 Route::get('/explore-ai', [\App\Http\Controllers\PublicSite\ContentPagesController::class, 'exploreAi'])->name('explore-ai');
-Route::inertia('/how-to-purchase', 'public/HowToPurchase')->name('how-to-purchase');
+Route::get('/how-to-purchase', \App\Http\Controllers\PublicSite\PurchaseGuideController::class)->name('how-to-purchase');
 Route::get('/community', [PostController::class, 'index'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('community.index');
 // Numeric throttles use explicit prefixes so background reads do not consume write quotas.
 Route::get('/community/feed-page', [PostController::class, 'feedPage'])->middleware(['throttle:90,1,community-feed-read:', \App\Http\Middleware\FeedPerformanceTiming::class])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':community')->name('community.feed-page');
@@ -372,12 +373,12 @@ Route::get('/exam-simulator/pmp', [PmpPublicPageController::class, 'catalog'])->
 // to their authorized exam flow from this dedicated details page.
 Route::get('/exam-simulator/pmp/details', [PmpPublicPageController::class, 'details'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.public');
 // Public status pages only; actual simulator APIs remain member/entitlement protected.
-Route::inertia('/simulators/project', 'public/ComingSoon', ['title' => 'Project Simulator'])->name('simulators.project.public');
+Route::get('/simulators/project', \App\Http\Controllers\PublicSite\SimulatorPreviewController::class)->name('simulators.project.public');
 Route::get('/simulators/scrum', [\App\Http\Controllers\Exam\ScrumSimulatorController::class, 'preview'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('simulators.scrum.public');
 // Preview cards have accurate destinations without creating additional data queries.
-Route::inertia('/simulators/business-analysis', 'public/ComingSoon', ['title' => 'Business Analysis Exam Simulator'])->name('simulators.business-analysis.public');
-Route::inertia('/simulators/capm', 'public/ComingSoon', ['title' => 'CAPM Exam Simulator'])->name('simulators.capm.public');
-Route::inertia('/simulators/pmi-acp', 'public/ComingSoon', ['title' => 'PMI-ACP Exam Simulator'])->name('simulators.pmi-acp.public');
+Route::get('/simulators/business-analysis', \App\Http\Controllers\PublicSite\SimulatorPreviewController::class)->name('simulators.business-analysis.public');
+Route::get('/simulators/capm', \App\Http\Controllers\PublicSite\SimulatorPreviewController::class)->name('simulators.capm.public');
+Route::get('/simulators/pmi-acp', \App\Http\Controllers\PublicSite\SimulatorPreviewController::class)->name('simulators.pmi-acp.public');
 
 Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
     Route::get('/join/complete', [OnboardingController::class, 'complete'])->name('join.complete');

@@ -1,3 +1,4 @@
+import type growthDefaults from '../../content/homepage-growth.json';
 import type { ReferencePhotoKey } from '@/components/home/v2/reference';
 
 type Section = { enabled: boolean };
@@ -6,7 +7,7 @@ type Action = { button_label: string; button_url: string };
 type Photo = { photo: ReferencePhotoKey; image: string | null };
 type LinkItem = { label: string; href: string };
 type TextCard = { title: string; description: string };
-export type HomepagePresentation = {
+export type HomepagePresentation = typeof growthDefaults & {
     hero: Section & { slides: (Photo & TextCard & { tab: string; eyebrow: string; primary: string; secondary: string; primary_url: string; secondary_url: string })[] };
     quick_links: Section & { items: LinkItem[] };
     certification: Section & Heading & Action & { items: (Photo & TextCard & LinkItem & { button: string })[] };

@@ -19,7 +19,7 @@ final class UpdatePublicPageRequest extends FormRequest
     {
         return static function (string $attribute, mixed $value, \Closure $fail): void {
             if (! is_string($value) || strpbrk($value, '()') !== false || preg_match('~[\s\\\\\x00-\x1f]~', $value)) { $fail('Enter a safe page path or HTTPS URL.'); return; }
-            if (preg_match('~^/(?!/)[a-zA-Z0-9/_-]*(?:#[a-zA-Z0-9_-]+)?$~D', $value)) return;
+            if (preg_match('~^/(?!/)[a-zA-Z0-9/_-]*(?:\?[a-zA-Z0-9_=&%-]+)?(?:#[a-zA-Z0-9_-]+)?$~D', $value)) return;
             $url = parse_url($value);
             if (! filter_var($value, FILTER_VALIDATE_URL) || ($url['scheme'] ?? '') !== 'https' || empty($url['host']) || isset($url['user']) || isset($url['pass'])) $fail('Enter a safe page path or HTTPS URL.');
         };
@@ -47,17 +47,20 @@ final class UpdatePublicPageRequest extends FormRequest
         $link = ['required', 'string', 'max:2048', self::linkRule()];
         $enabled = ['required', 'boolean'];
         $rules = ['version' => ['required', 'integer', 'min:0']];
-        $fields = in_array($page, ['explore-ai', 'ai-resume-assistant'], true)
+        $shape = PublicPageContent::scalarSection($page, $section);
+        $fields = $shape !== null ? $this->scalarRules($shape) : (in_array($page, ['explore-ai', 'ai-resume-assistant'], true)
             ? $this->aiPageRules($page, $section)
             : match ($page.':'.$section) {
-            'about:banner', 'trends:banner' => ['title' => $text, 'description' => $body],
+            'about:banner' => ['title' => $text, 'description' => $body, 'image' => ['sometimes','nullable','string','max:2048', self::managedMediaRule()], 'imageAlt' => ['sometimes','nullable','string','max:250']],
+            'trends:banner' => ['title' => $text, 'description' => $body],
             'about:intro' => ['enabled' => $enabled, 'title' => $text, 'description' => $body],
             'about:company' => ['enabled' => $enabled, 'title' => $text, 'description' => $body, 'linkLabel' => $text, 'href' => $link],
-            'about:features' => ['enabled' => $enabled, 'title' => $text, 'cards' => ['present', 'array', 'max:12'], 'cards.*' => ['required', 'array:title,description,linkLabel,href'], 'cards.*.title' => $text, 'cards.*.description' => $body, 'cards.*.linkLabel' => $text, 'cards.*.href' => $link],
+            'about:features' => ['enabled' => $enabled, 'title' => $text, 'cards' => ['present', 'array', 'max:12'], 'cards.*' => ['required', 'array:title,description,linkLabel,href,iconImage'], 'cards.*.iconImage' => ['sometimes','nullable','string','max:2048', self::managedMediaRule()], 'cards.*.title' => $text, 'cards.*.description' => $body, 'cards.*.linkLabel' => $text, 'cards.*.href' => $link],
             'trends:listing' => ['searchLabel' => $text, 'searchPlaceholder' => $text, 'topicLabel' => $text, 'allTopics' => $text, 'searchAction' => $text, 'clearAction' => $text, 'emptyText' => $text],
             'trends:detail' => ['noticeTitle' => $text, 'sourceTitle' => $text, 'sampleNoticeTitle' => $text, 'sampleNoticeText' => $body, 'noticeText' => $body, 'relatedTitle' => $text, 'allReportsLabel' => $text, 'relatedEnabled' => $enabled, 'commentsEnabled' => $enabled, 'saveEnabled' => $enabled, 'shareEnabled' => $enabled],
             'compare-plans:banner', 'compare-plans:comparison', 'compare-plans:actions', 'compare-plans:notes', 'compare-plans:profile-import', 'refund-policy:banner', 'refund-policy:navigation' => collect(PublicPageContent::defaults($page)[$section])->mapWithKeys(fn ($value, $key) => [
-                $key => is_bool($value) ? $enabled : (in_array($key, ['description', 'privacyNote', 'billingNote', 'note', 'dialogDescription', 'dialogBody'], true) ? $body : $text),
+                $key => PublicPageContent::isMediaField($key, $value) ? ['sometimes', 'nullable', 'string', 'max:2048', self::managedMediaRule()]
+                    : (is_bool($value) ? $enabled : ($value === null ? ['sometimes','nullable','string','max:250'] : (in_array($key, ['description', 'notice', 'privacyNote', 'billingNote', 'note', 'dialogDescription', 'dialogBody'], true) ? $body : $text))),
             ])->all(),
             'compare-plans:community', 'compare-plans:learning', 'compare-plans:career', 'compare-plans:exams', 'compare-plans:ai-support' => [
                 'enabled' => $enabled, 'title' => $text, 'rows' => ['present', 'array', 'list', 'max:25'],
@@ -74,11 +77,40 @@ final class UpdatePublicPageRequest extends FormRequest
                 'paragraphs.*.href' => ['nullable', 'required_with:content.paragraphs.*.linkLabel', 'string', 'max:2048', self::linkRule()],
             ],
             default => abort(404),
-        };
+        });
         $top = array_filter(array_keys($fields), fn ($key) => ! str_contains($key, '.'));
         $rules['content'] = ['required', 'array:'.implode(',', $top)];
         foreach ($fields as $key => $rule) $rules['content.'.$key] = $rule;
         return $rules;
+    }
+
+    private function scalarRules(array $shape): array
+    {
+        return collect($shape)->mapWithKeys(function ($default, string $key): array {
+            if (PublicPageContent::isMediaField($key, $default)) {
+                return [$key => ['sometimes', 'nullable', 'string', 'max:2048', self::managedMediaRule()]];
+            }
+            if (is_bool($default)) return [$key => ['required', 'boolean']];
+            if ($key === 'href' || str_ends_with($key, 'Href')) return [$key => [$default === '' || $default === null ? 'nullable' : 'required', 'string', 'max:2048', self::linkRule()]];
+            $required = $default === '' || $default === null ? ['sometimes', 'nullable'] : ['required'];
+            return [$key => [...$required, 'string', 'max:'.(preg_match('/description|body|notice|message|paragraph|text/i', $key) ? 4000 : 250)]];
+        })->all();
+    }
+
+    private static function managedMediaRule(): \Closure
+    {
+        return static function (string $attribute, mixed $value, \Closure $fail): void {
+            $disk = Storage::disk('public');
+            $prefix = $disk->url('homepage/');
+            if (! is_string($value) || ! str_starts_with($value, $prefix)) {
+                $fail('Use the image or icon upload control.');
+                return;
+            }
+            $name = substr($value, strlen($prefix));
+            if (! preg_match('~^[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$~D', $name) || ! $disk->exists('homepage/'.$name)) {
+                $fail('The uploaded image or icon could not be found.');
+            }
+        };
     }
 
     private function aiPageRules(string $page, string $section): array
@@ -94,7 +126,7 @@ final class UpdatePublicPageRequest extends FormRequest
             if (! is_string($value)) { $fail('Choose a valid image.'); return; }
             if (preg_match('~^/images/(?:home/(?:explore-ai|prototype)|resume)/[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$~D', $value) && is_file(public_path(ltrim($value, '/')))) return;
             $prefix = Storage::disk('public')->url('homepage/');
-            if (str_starts_with($value, $prefix) && preg_match('~^[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$~D', substr($value, strlen($prefix)))) return;
+            if (str_starts_with($value, $prefix) && preg_match('~^[a-zA-Z0-9_-]+\.(?:webp|png|jpe?g)$~D', substr($value, strlen($prefix))) && Storage::disk('public')->exists('homepage/'.substr($value, strlen($prefix)))) return;
             $fail('Choose an existing page image or upload a PNG, JPG or WebP image.');
         };
         $fields = [];
@@ -112,6 +144,8 @@ final class UpdatePublicPageRequest extends FormRequest
                     $walk($value[0], $path.'.*.');
                 } elseif ($key === 'id') {
                     $fields[$path] = ['required', 'string', 'max:48', 'regex:/^(?!(?:trigger|panel)-)[a-z][a-z0-9-]*$/D', 'distinct:strict'];
+                } elseif ($key !== 'image' && PublicPageContent::isMediaField($key, $value)) {
+                    $fields[$path] = ['sometimes', 'nullable', 'string', 'max:2048', self::managedMediaRule()];
                 } elseif ($key === 'icon') {
                     $fields[$path] = ['required', Rule::in(['BookOpen', 'CalendarDays', 'ChartNoAxesColumnIncreasing', 'ClipboardCheck', 'FileText', 'MessageSquare', 'Mic'])];
                 } elseif ($key === 'initiallyOpen') {

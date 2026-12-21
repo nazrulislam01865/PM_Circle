@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers\PublicSite;
 
+use App\Domain\Billing\Queries\CurrentMemberPlan;
+use App\Domain\Billing\Queries\ModuleAccess;
 use App\Domain\Careers\Services\CareerTrendSettings;
 use App\Domain\Trends\TrendReports;
 use App\Domain\Trends\InsightEngagement;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
+use App\Models\LearningCourse;
+use App\Support\Admin\PageVisibility;
 use App\Support\Admin\PublicPageContent;
+use App\Support\Home\GrowthPublicContent;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,9 +24,56 @@ final class ContentPagesController extends Controller
         return Inertia::render('public/About', ['content' => PublicPageContent::load('about')]);
     }
 
-    public function exploreAi(): Response
+    public function exploreAi(Request $request): Response
     {
-        return Inertia::render('public/ExploreAi', ['content' => PublicPageContent::load('explore-ai')]);
+        $content = PublicPageContent::load('explore-ai');
+
+        return Inertia::render('public/ExploreAi', [
+            'content' => $content,
+            'newsroomEnabled' => (bool) config('newsletter.enabled'),
+            'publishedItems' => fn () => $content['features']['enabled'] ? $this->aiDiscoveryItems($request, $content['features']['featureCards']) : [],
+        ]);
+    }
+
+    private function aiDiscoveryItems(Request $request, array $featureCards): array
+    {
+        $rules = PageVisibility::rules();
+        $visible = static fn (string $path): bool => PageVisibility::blocked($rules, $path) === null;
+        $catalog = collect($featureCards)->pluck('id')->all();
+        $user = $request->user();
+        $plan = $user && app(ModuleAccess::class)->published() !== null ? app(CurrentMemberPlan::class)->code($user) : null;
+        $canBrowse = static fn (string $feature): bool => $plan === null || ModuleAccess::value($plan, $feature, false) === true;
+        $sources = [];
+        if (in_array('challenge', $catalog, true) && $visible('/daily-challenge') && $canBrowse('daily')) {
+            $sources['challenge'] = [
+                GrowthPublicContent::challenges()->where('status', 'published')
+                    ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                    ->latest('published_at')->latest('id'), '/scenarios/',
+            ];
+        }
+        if (in_array('courses', $catalog, true) && $visible('/learning') && $canBrowse('course_browse')) {
+            $sources['learning'] = [
+                LearningCourse::query()->where('is_published', true)->where('slug', 'not like', 'workspace-demo-%')
+                    ->orderBy('sort_order')->orderBy('id'), '/learning/courses/',
+            ];
+        }
+        if (in_array('trends', $catalog, true) && config('newsletter.enabled') && $visible('/newsroom') && $canBrowse('trends')) {
+            $sources['news'] = [GrowthPublicContent::newsroom()->latest('published_at')->latest('id'), '/newsroom/'];
+        }
+        $items = [];
+        foreach ($sources as $key => [$query, $prefix]) {
+            try {
+                $row = $query->limit(8)->get(['slug', 'title', 'summary'])->first(fn ($item) => $visible($prefix.rawurlencode($item->slug)));
+                if ($row) {
+                    $items[$key] = ['title' => $row->title, 'summary' => \Illuminate\Support\Str::limit(strip_tags((string) $row->summary), 360), 'href' => $prefix.rawurlencode($row->slug)];
+                }
+            } catch (\Illuminate\Database\QueryException $error) {
+                // Optional public discovery metadata must not break the page.
+                report($error);
+            }
+        }
+
+        return $items;
     }
 
     public function resumeAssistant(): Response
@@ -31,7 +83,7 @@ final class ContentPagesController extends Controller
 
     public function refundPolicy(): Response
     {
-        return Inertia::render('public/PolicyNotice', ['content' => PublicPageContent::load('refund-policy')]);
+        return Inertia::render('public/PolicyNotice', ['content' => PublicPageContent::load('refund-policy'), 'policyFrame' => \App\Support\Legal\PublicPolicyFrame::for()]);
     }
 
     public function trends(Request $request): Response
@@ -60,8 +112,7 @@ final class ContentPagesController extends Controller
         $sources = TrendReports::sources($reports->getCollection());
         $reports->through(fn ($row) => TrendReports::serialize($row, $sources));
         $content = PublicPageContent::load('trends');
-        $content['banner']['title'] = 'Insights';
-        return Inertia::render('trends/Index', ['content' => $content['banner'], 'listing' => $content['listing'], 'settings' => $content['detail'], 'reports' => $reports, 'topics' => $topics, 'filters' => ['search' => $search, 'topic' => $topic, 'saved'=>$saved, 'sort'=>$sort]]);
+        return Inertia::render('trends/Index', ['content' => $content['banner'], 'listing' => $content['listing'], 'feedCopy' => $content['feed'], 'settings' => $content['detail'], 'reports' => $reports, 'topics' => $topics, 'filters' => ['search' => $search, 'topic' => $topic, 'saved'=>$saved, 'sort'=>$sort]]);
     }
 
     public function trendCover(string $slug, string $filename): \Symfony\Component\HttpFoundation\StreamedResponse
@@ -105,6 +156,6 @@ final class ContentPagesController extends Controller
             if (is_string($snapshot['typography'] ?? null)) $readerSettings['typography'] = $snapshot['typography'];
             if (is_numeric($snapshot['fontSize'] ?? null)) $readerSettings['fontSize'] = max(14, min(24, (int) $snapshot['fontSize']));
         }
-        return Inertia::render('trends/Show', ['article' => $article, 'related' => $related, 'recommended'=>$recommended, 'trending'=>$trending, 'comments'=>$content['detail']['commentsEnabled'] ? InsightEngagement::comments($row->id,$viewer) : ['data'=>[],'more'=>false], 'subscribed'=>$viewer ? DB::table('trend_subscribers')->where('user_id',$viewer)->exists() : false, 'settings' => $content['detail'], 'readerSettings' => $readerSettings, 'pageTitle' => 'Insights']);
+        return Inertia::render('trends/Show', ['article' => $article, 'related' => $related, 'recommended'=>$recommended, 'trending'=>$trending, 'comments'=>$content['detail']['commentsEnabled'] ? InsightEngagement::comments($row->id,$viewer) : ['data'=>[],'more'=>false], 'subscribed'=>$viewer ? DB::table('trend_subscribers')->where('user_id',$viewer)->exists() : false, 'settings' => $content['detail'], 'readerSettings' => $readerSettings, 'pageTitle' => $content['reader']['breadcrumbLabel'], 'readerCopy' => $content['reader']]);
     }
 }

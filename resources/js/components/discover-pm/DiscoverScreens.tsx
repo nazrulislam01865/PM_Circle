@@ -1,3 +1,4 @@
+import { discoverLabel as label, useDiscoverCopy } from './DiscoverContent';
 import type { ReactNode } from 'react';
 import { FormField } from '@/components/pm/FormField';
 import { DiscoverActions, DiscoverCard } from './DiscoverShell';
@@ -7,18 +8,19 @@ import {
 } from '@/data/discover-pm';
 
 export function IntroScreen({ onBegin }: { onBegin: () => void }) {
-    return <DiscoverCard eyebrow="PUBLIC DISCOVERY · ABOUT 10 MINUTES" title="A career journey that starts with you."
-        description="Tell us a little about your background. Explore relevant questions, try a small situation and choose what you want to learn next.">
+    const { intro: c } = useDiscoverCopy();
+    return <DiscoverCard eyebrow={c.eyebrow} title={c.title}
+        description={c.description}>
         <div className="pm-discover-info">
-            <h2>One question. One small step.</h2>
-            <p>No account needed. You can return, change answers or leave whenever you like.</p>
+            <h2>{c.summaryTitle}</h2>
+            <p>{c.summaryDescription}</p>
         </div>
         <p className="pm-discover-fine-print">Self-reflection is not a validated personality assessment. A short practice check gives limited evidence, not a career verdict.</p>
         <details className="pm-discover-privacy">
-            <summary>What happens to my information?</summary>
-            <p>Your choices are saved in this browser only, so you can continue later on the same device. They are not sent to PMwaypoint. Use your browser’s site-data controls to clear saved answers. Avoid using a shared device if you want your answers to remain private.</p>
+            <summary>{c.privacyLabel}</summary>
+            <p>{c.privacyText}</p>
         </details>
-        <button type="button" className="btn pm-discover-action pm-discover-begin" onClick={onBegin}>Let’s begin →</button>
+        <button type="button" className="btn pm-discover-action pm-discover-begin" onClick={onBegin}>{c.start}</button>
     </DiscoverCard>;
 }
 
@@ -29,24 +31,25 @@ export function AboutScreen({ profile, errors, onChange, onBack, onNext }: {
     onBack: () => void;
     onNext: () => void;
 }) {
-    return <DiscoverCard eyebrow="ABOUT YOU · A SHORT INTRODUCTION" title="Where are you starting from?"
-        description="Your experience and goal shape the questions. Age and education do not determine your ability.">
+    const { navigation, about: c } = useDiscoverCopy();
+    return <DiscoverCard eyebrow={c.eyebrow} title={c.title}
+        description={c.description}>
         <form noValidate onSubmit={event => { event.preventDefault(); onNext(); }}>
             <div className="pm-discover-form-grid">
                 {(Object.keys(profileFields) as ProfileField[]).map(field => <FormField key={field} htmlFor={`pm-discover-${field}`}
-                    label={profileFields[field].label}>
+                    label={label(c,field+'Label',profileFields[field].label)}>
                     <select id={`pm-discover-${field}`} value={profile[field]} onChange={event => onChange(field, event.target.value)}
                         aria-invalid={Boolean(errors[field])} aria-describedby={errors[field] ? `pm-discover-${field}-error` : undefined}>
-                        {!['education', 'age'].includes(field) && <option value="">Select an option</option>}
-                        {profileFields[field].options.map(option => <option key={option} value={option}>{option}</option>)}
+                        {!['education', 'age'].includes(field) && <option value="">{c.select}</option>}
+                        {profileFields[field].options.map((option,i) => <option key={option} value={option}>{label(c,field+'Option'+(i+1),option)}</option>)}
                     </select>
                     {errors[field] && <p className="pm-error" id={`pm-discover-${field}-error`} role="alert">{errors[field]}</p>}
                 </FormField>)}
             </div>
-            <p className="pm-discover-form-note">No name, email or date of birth required. You can change these choices later.</p>
+            <p className="pm-discover-form-note">{c.requirements}</p>
             <div className="pm-discover-actions">
-                <button type="button" className="btn secondary pm-discover-action" onClick={onBack}>← Back</button>
-                <button type="submit" className="btn pm-discover-action">Find my route →</button>
+                <button type="button" className="btn secondary pm-discover-action" onClick={onBack}>{navigation.back}</button>
+                <button type="submit" className="btn pm-discover-action">{c.next}</button>
             </div>
         </form>
     </DiscoverCard>;
@@ -66,14 +69,16 @@ export function QuestionScreen({ index, selected, onSelect, onBack, onNext }: {
     onBack: () => void;
     onNext: () => void;
 }) {
+    const { explore: c } = useDiscoverCopy();
     const question = reflectionQuestions[index];
-    return <DiscoverCard eyebrow={`START A PM CAREER · QUESTION ${index + 1} OF ${reflectionQuestions.length} · ${question.eyebrow}`}
-        title={question.title} description="Choose what is closest to you. These are preferences, not right or wrong answers.">
-        <fieldset className="pm-discover-choices"><legend className="sr-only">Select your answer</legend>
-            {question.options.map((option, choiceIndex) => <Choice key={option.label} label={option.label}
+    const k='question'+(index+1);
+    return <DiscoverCard eyebrow={`START A PM CAREER · QUESTION ${index + 1} OF ${reflectionQuestions.length} · ${label(c,k+'Eyebrow',question.eyebrow)}`}
+        title={label(c,k+'Title',question.title)} description={c.description}>
+        <fieldset className="pm-discover-choices"><legend className="sr-only">{c.legend}</legend>
+            {question.options.map((option, choiceIndex) => <Choice key={option.label} label={label(c,k+'Option'+(choiceIndex+1),option.label)}
                 selected={selected === choiceIndex} name={`pm-discover-question-${index}`} value={choiceIndex} onSelect={onSelect}/>)}
         </fieldset>
-        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel={index === reflectionQuestions.length - 1 ? 'See my reflection' : 'Next question'} disabled={selected === null}/>
+        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel={index === reflectionQuestions.length - 1 ? c.end : c.next} disabled={selected === null}/>
     </DiscoverCard>;
 }
 
@@ -82,18 +87,19 @@ export function FindingsScreen({ answers, onBack, onNext }: {
     onBack: () => void;
     onNext: () => void;
 }) {
+    const { findings: c } = useDiscoverCopy();
     const { scores } = getDiscoverResults(answers);
-    return <DiscoverCard eyebrow="YOUR FINDINGS → PROJECT MANAGEMENT" title="Where your preferences may connect."
-        description="These are areas to explore, not a judgement of your ability.">
+    return <DiscoverCard eyebrow={c.eyebrow} title={c.title}
+        description={c.description}>
         <div className="pm-discover-findings">
             {interestAreas.map(area => <section className="pm-discover-finding" key={area.id}>
-                <div className="pm-discover-finding-heading"><h2>{area.title}</h2><span className="pm-discover-mini-badge">{scores[area.id] > 0 ? 'Worth exploring' : 'Try to learn more'}</span></div>
-                <p className="pm-discover-area-description">{area.description}</p>
-                <p className="pm-discover-try"><strong>Try:</strong> {area.activity}</p>
+                <div className="pm-discover-finding-heading"><h2>{label(c,area.id+'Title',area.title)}</h2><span className="pm-discover-mini-badge">{scores[area.id] > 0 ? 'Worth exploring' : 'Try to learn more'}</span></div>
+                <p className="pm-discover-area-description">{label(c,area.id+'Description',area.description)}</p>
+                <p className="pm-discover-try"><strong>{c.suggestion}</strong> {label(c,area.id+'Activity',area.activity)}</p>
             </section>)}
         </div>
-        <p className="pm-discover-findings-note">A less-selected area is not a weakness. Use small exercises and feedback to identify what actually needs development.</p>
-        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel="What is project management?"/>
+        <p className="pm-discover-findings-note">{c.note}</p>
+        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel={c.next}/>
     </DiscoverCard>;
 }
 
@@ -109,18 +115,19 @@ export function PracticeScreen({ selected, onSelect, onBack, onNext }: {
     onBack: () => void;
     onNext: () => void;
 }) {
-    return <DiscoverCard eyebrow="PRACTICE CHECK · ONE SITUATION"
-        title="Your team has five tasks and two are blocking others. What is a useful first step?"
-        description="This question explores your reasoning about a project situation.">
-        <fieldset className="pm-discover-choices pm-discover-practice-choices"><legend className="sr-only">Choose a first step</legend>
-            {practiceAnswers.map((label, index) => <Choice key={label} label={label} name="pm-discover-practice" value={index} selected={selected === index} onSelect={onSelect}/>)}
+    const { practice: c } = useDiscoverCopy();
+    return <DiscoverCard eyebrow={c.eyebrow}
+        title={c.title}
+        description={c.description}>
+        <fieldset className="pm-discover-choices pm-discover-practice-choices"><legend className="sr-only">{c.legend}</legend>
+            {practiceAnswers.map((answer, index) => <Choice key={index} label={label(c,'answer'+(index+1),answer)} name="pm-discover-practice" value={index} selected={selected === index} onSelect={onSelect}/>)}
         </fieldset>
         <div className="pm-discover-feedback" aria-live="polite">
-            <h2>A useful starting approach</h2>
-            <p>Understanding dependencies helps a team sequence work and decide what needs attention first.</p>
+            <h2>{c.feedbackTitle}</h2>
+            <p>{c.feedbackText}</p>
             <small>One response does not measure your overall competence.</small>
         </div>
-        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel="See my learning direction"/>
+        <DiscoverActions onBack={onBack} onNext={onNext} nextLabel={c.next}/>
     </DiscoverCard>;
 }
 
@@ -129,24 +136,25 @@ function NextSection({ title, children }: { title: string; children: ReactNode }
 }
 
 export function NextStepScreen({ answers, onBack, onNext }: { answers: (number | null)[]; onBack: () => void; onNext: () => void }) {
+    const { navigation, findings, next: c } = useDiscoverCopy();
     const { career, recommended } = getDiscoverResults(answers);
     const area = interestAreas.find(item => item.id === recommended)!;
-    return <DiscoverCard eyebrow="YOUR NEXT STEP · A LEARNING DIRECTION" title="A path you could explore."
-        description="Based on the interests you selected, here is one possible PM-related career direction to investigate. It is not an assessment of job readiness.">
+    return <DiscoverCard eyebrow={c.eyebrow} title={c.title}
+        description={c.description}>
         <div className="pm-discover-next-section pm-discover-next-overview">
-            <h2>What is project management?</h2>
-            <p>Project management is the practice of organising people, tasks and resources to deliver an outcome. Project professionals plan work, communicate with stakeholders, manage changes and make thoughtful trade-offs.</p>
+            <h2>{c.overviewTitle}</h2>
+            <p>{c.overviewDescription}</p>
         </div>
         <div className="pm-discover-next-highlight">
-            <span className="pm-discover-next-label">Suggested career direction</span>
-            <h2>{career.title}</h2><p>{career.description}</p>
+            <span className="pm-discover-next-label">{c.careerLabel}</span>
+            <h2>{label(c,recommended+'Title',career.title)}</h2><p>{label(c,recommended+'Description',career.description)}</p>
         </div>
-        <NextSection title="Why explore this path?"><p>Your answers connected most often with {area.title.toLowerCase()}. That is an interest to explore, not a verified skill or a guarantee that this role will be the right fit.</p></NextSection>
-        <NextSection title="What to learn next"><ul>{career.skills.map(skill => <li key={skill}>{skill}</li>)}</ul></NextSection>
-        <NextSection title="One small starting activity"><p>{career.nextAction}</p></NextSection>
+        <NextSection title={c.reasonTitle}><p>Your answers connected most often with {label(findings,area.id+'Title',area.title).toLowerCase()}. That is an interest to explore, not a verified skill or a guarantee that this role will be the right fit.</p></NextSection>
+        <NextSection title={c.learningTitle}><ul>{career.skills.map((skill,i) => <li key={skill}>{label(c,recommended+'Skill'+(i+1),skill)}</li>)}</ul></NextSection>
+        <NextSection title={c.activityTitle}><p>{label(c,recommended+'NextAction',career.nextAction)}</p></NextSection>
         <div className="pm-discover-actions">
-            <button type="button" className="btn secondary pm-discover-action" onClick={onBack}>← Back</button>
-            <button type="button" className="btn pm-discover-action" onClick={onNext}>What is project management? →</button>
+            <button type="button" className="btn secondary pm-discover-action" onClick={onBack}>{navigation.back}</button>
+            <button type="button" className="btn pm-discover-action" onClick={onNext}>{c.next}</button>
         </div>
     </DiscoverCard>;
 }

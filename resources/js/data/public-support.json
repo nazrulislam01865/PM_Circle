@@ -1,0 +1,102 @@
+{
+  "banner": {
+    "title": "Contact us",
+    "description": "Tell us what you need help with and we'll get your message to the right team.",
+    "image": null,
+    "imageAlt": null
+  },
+  "complaints": {
+    "title": "Help & complaints",
+    "description": "Find help with access, billing and privacy, or tell us what happened.",
+    "notice": "Never include a password, PIN, one-time code, or card number in a support request.",
+    "formTitle": "Send a support request",
+    "helpLabel": "Help Centre",
+    "policyLabel": "Policy Centre",
+    "image": null,
+    "imageAlt": null
+  },
+  "form": {
+    "title": "Send us a message",
+    "nameLabel": "Full name",
+    "namePlaceholder": "Enter your full name",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "Enter your email address",
+    "topicLabel": "What can we help with?",
+    "topicPlaceholder": "Select a topic",
+    "topicHint": "Account, exam simulator, billing, feedback or complaints",
+    "subjectLabel": "Subject",
+    "subjectPlaceholder": "Enter a short subject",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Type your message here...",
+    "messageHint": "Include any details that will help us look into this.",
+    "submitLabel": "Send message"
+  },
+  "contactCards": {
+    "emailTitle": "Email support",
+    "emailLabel": "Email our support team",
+    "chatTitle": "Live chat",
+    "formLabel": "Contact form",
+    "emailIcon": null,
+    "chatIcon": null
+  },
+  "chat": {
+    "title": "PMwaypoint Live Chat",
+    "intro": "Chat is currently closed.",
+    "description": "Live chat is not connected yet. Please send our team a message using the contact form.",
+    "hoursLabel": "Support hours:",
+    "actionLabel": "Send us a message",
+    "launcher": "Live chat",
+    "icon": null
+  },
+  "questions": {
+    "title": "What can we help with?",
+    "courseQuestion": "I can’t enroll in a course",
+    "courseAnswer": "Check your current membership and the course’s access requirements.",
+    "coursesLabel": "Browse courses",
+    "billingQuestion": "Where is my receipt or refund?",
+    "billingAnswer": "Your payment history shows the status of orders recorded on your account. For a receipt or a refund question, include the order reference in your request.",
+    "signInLabel": "Sign in to view billing",
+    "dataQuestion": "How do I manage browser data?",
+    "dataAnswer": "Browser data and your saved account records are separate.",
+    "cookiesLabel": "Cookies & local data",
+    "privacyLabel": "Privacy policy",
+    "billingLabel": "View billing"
+  },
+  "helpCentre": {
+    "title": "Help & support",
+    "description": "Find answers and learn how PMwaypoint works.",
+    "searchLabel": "Search help",
+    "readLabel": "Read the guide",
+    "notAvailable": "Guide not available. Choose another guide below.",
+    "empty": "No guides found. Try another search or contact support.",
+    "singleResult": "guide found",
+    "pluralResult": "guides found",
+    "guideIcon": null,
+    "searchIcon": null
+  },
+  "guideReader": {
+    "backLabel": "Help Center",
+    "quickAnswer": "Quick answer",
+    "steps": "Step by step",
+    "related": "Related guides"
+  },
+  "helpContact": {
+    "title": "Still need help?",
+    "description": "Contact support. Include your email so the team can reply.",
+    "supportLabel": "Contact support",
+    "signInLabel": "Sign in",
+    "messageLabel": "Message",
+    "messagePlaceholder": "How can we help?",
+    "submitLabel": "Send request",
+    "requestsLabel": "My support requests",
+    "complaintsLabel": "Help & complaints"
+  },
+  "memberForm": {
+    "topic": "Topic",
+    "topicPlaceholder": "Select a topic",
+    "subject": "Subject",
+    "details": "Describe the issue",
+    "screenshot": "Screenshot (optional)",
+    "submit": "Submit request"
+  }
+}

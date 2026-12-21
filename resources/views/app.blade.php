@@ -1,5 +1,13 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-appearance="{{ $appearance ?? 'light' }}" @class(['dark' => ($appearance ?? 'light') == 'dark'])>
+@php
+    // Scope by page/URL, never by viewer role. An admin previewing a public page
+    // sees the public theme; the admin workspace and its login retain their design.
+    $component = (string) ($page['component'] ?? '');
+    $frontendBrand = $component !== '' && !str_starts_with($component, 'admin/')
+        && $component !== 'auth/admin-login' && !str_starts_with($component, 'errors/')
+        && !request()->is('admin', 'admin/*', 'home/admin', 'home/admin/*');
+@endphp
+<html @if($frontendBrand) data-pm-brand="growth" @endif lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-appearance="{{ $appearance ?? 'light' }}" @class(['dark' => ($appearance ?? 'light') == 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,7 +40,7 @@
         <link id="site-favicon" rel="icon" href="{{ $branding['favicon_url'] }}" sizes="any">
         <link id="site-apple-icon" rel="apple-touch-icon" href="{{ $branding['apple_icon_url'] }}">
 
-        {{-- The public homepage reference uses Inter-like metrics; central UI tokens select the typeface. --}}
+        {{-- Admin still uses the original Inter face. Frontend UI uses locally hosted Growth fonts. --}}
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">

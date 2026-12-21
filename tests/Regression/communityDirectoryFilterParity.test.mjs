@@ -31,7 +31,8 @@ test('directory options are server-derived, privacy-filtered, and exclude empty 
 });
 test('sort is mandatory, the search follows server state and the count is removed', () => {
     assert.match(directory, /useEffect\(\(\) => setTerm\(search\), \[search\]\)/);
-    assert.match(directory, /placeholder="Recently joined" required value=\{filters.sort\}/);
+    assert.match(directory, /placeholder=\{content\.filters\.recentSort\} required value=\{filters.sort\}/);
+    assert.equal(JSON.parse(read('resources/js/data/member-directory.json')).filters.recentSort, 'Recently joined');
     assert.doesNotMatch(directory, /visibleTotal/);
     assert.match(directory, /\{ search: term.trim\(\), \.\.\.filters, \.\.\.next \}/);
     assert.match(read('resources/css/pm-member-directory.css'), /\.pm-members-subheading \{[^}]*justify-content: flex-end;[^}]*margin-block: var\(--s4\)/);

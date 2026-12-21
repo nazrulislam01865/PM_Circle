@@ -11,6 +11,7 @@ use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
 use App\Domain\DailyChallenge\Services\GrowthChallengeRead;
 use App\Domain\Notifications\ActivityNotifier;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PublicPageContent;
 use App\Models\Scenario;
 use App\Models\ScenarioResponse;
 use App\Support\Community\ReactionIconCatalog;
@@ -128,9 +129,10 @@ class ScenarioController extends Controller
                 ->orWhere(fn ($manual) => $manual->whereNull('daily_slot')
                     ->where('published_at', '>=', now('Asia/Dhaka')->startOfDay()->utc())))
             ->where(fn ($open) => $open->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->orderByDesc('published_at')->orderByDesc('id')->first(['slug', 'title', 'summary', 'published_at', 'minutes']);
+            ->orderByDesc('published_at')->orderByDesc('id')->first(['id', 'slug', 'title', 'summary', 'published_at', 'minutes', 'cover_image_path']);
 
         return Inertia::render('scenarios/Index', [
+            'content' => fn () => PublicPageContent::load('daily-challenge'),
             'scenarios' => $scenarios,
             'topics' => $topics,
             'todaySlug' => $todaysChallenge?->slug,
@@ -266,6 +268,7 @@ class ScenarioController extends Controller
             ->get(['id', 'slug', 'title', 'difficulty', 'focus']);
 
         return Inertia::render('scenarios/Show', [
+            'content' => fn () => PublicPageContent::load('daily-challenge'),
             'scenario' => $scenario,
             'ownAnswer' => $ownAnswer?->only(array_filter(['id', 'body', 'visibility', $canSeeFeedback ? 'ai_feedback' : null, $canSeeFeedback ? 'ai_review_status' : null, $canSeeFeedback ? 'ai_score' : null])),
             'reviewAvailable' => fn () => (bool) $scenario->daily_slot && (bool) app(DailyChallengeSettings::class)->get()->auto_review,

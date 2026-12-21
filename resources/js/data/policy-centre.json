@@ -1,0 +1,55 @@
+{
+  "banner": {
+    "title": "Policies & customer support",
+    "description": "Find information about subscriptions, data and help in one place.",
+    "notice": "For a question about your own account or a payment, use Help & complaints. Do not share passwords, PINs or card details.",
+    "image": null,
+    "imageAlt": null
+  },
+  "terms": {
+    "title": "Terms of use",
+    "description": "Read the published terms for using PMwaypoint.",
+    "actionLabel": "Read page",
+    "iconImage": null,
+    "documentImage": null,
+    "documentImageAlt": null
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "description": "Read how PMwaypoint handles personal information and privacy requests.",
+    "actionLabel": "Read page",
+    "iconImage": null,
+    "documentImage": null,
+    "documentImageAlt": null
+  },
+  "refunds": {
+    "title": "Refunds, cancellations & returns",
+    "description": "Read the published information about refunds and cancellations.",
+    "actionLabel": "Read page",
+    "iconImage": null
+  },
+  "browser-data": {
+    "title": "Cookies & local data",
+    "description": "See how browser storage differs from your PMwaypoint account data.",
+    "actionLabel": "Read page",
+    "iconImage": null
+  },
+  "payment-help": {
+    "title": "Payments & digital access",
+    "description": "Find the available ways to purchase and access a plan.",
+    "actionLabel": "Read page",
+    "iconImage": null
+  },
+  "support": {
+    "title": "Help & complaints",
+    "description": "Get help with access, billing or a privacy question.",
+    "actionLabel": "Open support",
+    "iconImage": null
+  },
+  "navigation": {
+    "title": "Policy navigation",
+    "centreLabel": "Policy centre",
+    "helpLabel": "Get help",
+    "paymentLabel": "Payments & digital access"
+  }
+}

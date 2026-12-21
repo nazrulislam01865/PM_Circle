@@ -2220,3 +2220,169 @@
     --pm-error-button-line: #a0c0e5;
     --pm-error-action-top: #1475d1;
 }
+
+/* Shared prototype screen roles. Scoped feature styles consume these values;
+   desktop and mobile breakpoints select roles rather than redefining them. */
+
+/* Policy and support retain measured reference variants of the shared Growth controls. */
+:root[data-pm-brand="growth"] {
+    --pmw-policy-heading-size: var(--pmw-type-h1);
+    --pmw-policy-heading-leading: 1.12;
+    --pmw-policy-heading-tracking: -.125rem;
+    --pmw-policy-heading-padding: var(--pmw-space-10) 0 var(--pmw-space-6);
+    --pmw-policy-heading-description-space: .5625rem;
+    --pmw-policy-card-title-size: var(--pmw-type-h3);
+    --pmw-policy-card-title-leading: 1.25;
+    --pmw-policy-card-title-tracking: -.0625rem;
+    --pmw-policy-card-title-space: .55rem;
+    --pmw-policy-card-content-gap: .65rem;
+    --pmw-policy-card-frame-padding: clamp(var(--pmw-space-4), 3vw, var(--pmw-card-padding));
+    --pmw-policy-card-line: #e9e6ef;
+    --pmw-policy-card-hover-line: #d5cdef;
+    --pmw-policy-intake-line: var(--pmw-border);
+    --pmw-policy-gap: .9375rem;
+    --pmw-policy-stack-margin: 1.125rem;
+    --pmw-policy-reader-width: calc(var(--pmw-reader-width) + var(--pmw-space-10));
+    --pmw-policy-anchor-offset: 5.5rem;
+    --pmw-policy-focus-width: .1875rem;
+    --pmw-policy-focus-offset: .125rem;
+    --pmw-policy-nav-line: #ebe6f5;
+    --pmw-policy-nav-ink: #4e4565;
+    --pmw-policy-nav-active-surface: #efe9fb;
+    --pmw-policy-nav-active-ink: #472aaf;
+    --pmw-policy-nav-type: .92rem;
+    --pmw-policy-nav-margin-start: .875rem;
+    --pmw-policy-nav-margin-end: 1.1875rem;
+    --pmw-policy-nav-radius: .5625rem;
+    --pmw-policy-nav-gap: .4375rem;
+    --pmw-policy-nav-pad-y: .6rem;
+    --pmw-policy-nav-pad-x: .8rem;
+    --pmw-policy-notice-line: #d9d0f9;
+    --pmw-policy-notice-surface: #f7f4ff;
+    --pmw-policy-notice-ink: #51418a;
+    --pmw-policy-notice-pad-y: .8125rem;
+    --pmw-policy-notice-space-before: .7rem;
+    --pmw-policy-action-space-before: .8rem;
+    --pmw-policy-action-gap: .625rem;
+    --pmw-policy-faq-type: calc(var(--pmw-type-control) + .035rem);
+    --pmw-policy-faq-radius: calc((var(--pmw-radius-card) + var(--pmw-radius-button)) / 2);
+    --pmw-policy-faq-padding: .7rem .85rem;
+    --pmw-policy-faq-text-margin: .4rem;
+    --pmw-policy-member-field-line: #ddd9e8;
+    --pmw-policy-member-field-padding-y: .625rem;
+    --pmw-policy-field-label-gap: .375rem;
+    --pmw-policy-small-icon-size: .9375rem;
+}
+@media (max-width: 35rem) {
+    :root[data-pm-brand="growth"] {
+        --pmw-policy-nav-pad-y: var(--pmw-space-2);
+        --pmw-policy-nav-pad-x: .52rem;
+    }
+}
+
+:root {
+    /* Exact reference roles for private Growth and Learning surfaces. */
+    --pmw-type-feature-heading-mobile: 2.375rem;
+    --pmw-type-chart-label-narrow: .63rem;
+    --pmw-private-tab-pad-inline: .875rem;
+    --pmw-course-tab-pad-y: .6rem;
+    --pmw-course-tab-pad-x: .8rem;
+    --pmw-course-tab-pad-y-compact: .5rem;
+    --pmw-course-tab-pad-x-compact: .52rem;
+    --pmw-course-tab-radius: .5625rem;
+    --pmw-workspace-line: #e9e6ef;
+    --pmw-workspace-divider: #eeeaf3;
+    --pmw-workspace-card-hover: #d5cdef;
+    --pmw-workspace-track: #eeeaf5;
+    --pmw-workspace-chart-fill: #a79aef;
+    --pmw-workspace-selected-muted: #eee;
+    --pmw-workspace-badge: #eee9fd;
+    --pmw-workspace-badge-positive: #d8f8ef;
+    --pmw-workspace-badge-positive-ink: #116759;
+    --pmw-workspace-badge-neutral: #ecebf0;
+    --pmw-workspace-badge-neutral-ink: #514b63;
+    --pmw-art-lilac-surface: #ebe5fb;
+    --pmw-art-lilac-ink: #8975c6;
+    --pmw-art-mint-surface: #dff4ee;
+    --pmw-art-mint-ink: #509b88;
+    --pmw-art-sand-surface: #f0e7dc;
+    --pmw-art-sand-ink: #a78a65;
+    --pmw-art-blue-surface: #e1e9f4;
+    --pmw-art-blue-ink: #6d88aa;
+    --pmw-art-rose-surface: #eee7ee;
+    --pmw-art-rose-ink: #a17a9e;
+    --pmw-workspace-filter-border: #ddd9e8;
+    --pmw-workspace-notice-border: #d9d0f9;
+    --pmw-workspace-notice-surface: #f7f4ff;
+    --pmw-workspace-notice-ink: #51418a;
+}
+
+:root {
+    /* Résumé builder: keep dedicated titles distinct from paper/export typography. */
+    --pm-resume-entry-title: var(--pmw-type-hero);
+    --pm-resume-entry-lead: var(--pmw-type-subhead);
+    --pm-career-section-leading: 1.15;
+    --pm-career-support-leading: 1.55;
+    --pm-career-compact-leading: 1.25;
+    --pm-career-display-leading: 1.04;
+    --pm-career-display-tracking: -.045em;
+    --pm-career-section-tracking: -.035em;
+    --pm-career-badge-tracking: .01em;
+    --pm-career-control-disabled-opacity: .58;
+    --pm-career-note-leading: 1.5;
+    --pm-career-focus-width: 3px;
+    --pm-career-usage-copy-gap: .3rem;
+
+    /* Retain the AI Usage meter, receipt and notice tints independently of billing. */
+    --pm-ai-usage-card-border: #e9e6ef;
+    --pm-ai-usage-meter-border: #e9e2fb;
+    --pm-ai-usage-meter-surface: #faf8ff;
+    --pm-ai-usage-meter-muted: #625b77;
+    --pm-ai-usage-receipt-border: #ebe7f2;
+    --pm-ai-usage-receipt-surface: #fbfafc;
+    --pm-ai-usage-notice-border: #d9d0f9;
+    --pm-ai-usage-notice-surface: #f7f4ff;
+    --pm-ai-usage-notice-ink: #51418a;
+    --pm-ai-usage-refresh-opacity: .62;
+    --pm-ai-usage-metric-type: calc(var(--pmw-type-body, var(--text-body)) * 1.3125);
+    --pm-ai-usage-metric-leading: 1.3;
+    --pm-ai-usage-receipt-type: calc(var(--pmw-type-body, var(--text-body)) * .91);
+    --pm-ai-usage-link-underline-offset: .2em;
+}
+
+:root {
+    /* Exact prototype roles for the signed-in profile presentation. */
+    --pmw-type-profile-name: var(--pmw-type-h1);
+    --pmw-type-profile-role: var(--pmw-type-subhead);
+    --pmw-type-profile-rail: var(--pmw-type-h4);
+    --pmw-type-label-small: .8125rem;
+    --pmw-type-control-dense: .77rem;
+    --pmw-control-leading-relaxed: 1.6;
+    --pmw-control-dense-pad-y: .375rem;
+    --pmw-field-pad-y: .625rem;
+    --pmw-field-border: #ddd9e8;
+    --pmw-tab-pad-x: .9375rem;
+    --pmw-icon-size-compact: 1.125rem;
+    --pmw-space-16: 4rem;
+    --pmw-profile-tab-active: #eee9fc;
+}
+
+:root {
+    /* Prototype chrome roles. Layout breakpoints select these roles, not local font sizes. */
+    --pmw-menu-rail-height: 3.875rem;
+    --pmw-menu-rail-label: var(--pmw-type-nav-compact, .6875rem);
+    --pmw-menu-rail-gap: .1875rem;
+    --pmw-menu-rail-pad: .4375rem;
+    --pmw-menu-header-height: 4rem;
+    --pmw-menu-wordmark: calc(var(--pmw-type-body) * 1.625);
+    --pmw-menu-wordmark-phone: calc(var(--pmw-type-body) * 1.4375);
+    --pmw-menu-wordmark-tracking: -.1rem;
+    --pmw-menu-title: calc(var(--pmw-type-body) * 1.3125);
+    --pmw-menu-title-tracking: -.025rem;
+    --pmw-menu-small: calc(var(--pmw-type-body) * .8125);
+    --pmw-menu-body-leading: 1.6;
+    --pmw-menu-title-leading: 1.3;
+    --pmw-menu-card-pad-phone: 1.0625rem;
+    --pmw-menu-grid-gap: 1.375rem;
+    --pmw-menu-modal-inset: 1.125rem;
+}

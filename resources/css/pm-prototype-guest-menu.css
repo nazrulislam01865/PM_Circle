@@ -1,0 +1,167 @@
+/* Prototype mobile navigation only; desktop and homepage content are unchanged. */
+.pm-prototype-guest-rail.pmw-bottom { display:none; }
+.pm-prototype-guest-dialog {
+    color:var(--pmw-ink,#211d35);
+    background:var(--pmw-white,#fff);
+    font:var(--pmw-type-body,1rem)/1.6 var(--pmw-font,"Space Grotesk",sans-serif);
+    width:min(calc(100% - 2.25rem),38.75rem);
+    max-width:none;
+    max-height:min(90dvh,calc(100dvh - 2.25rem));
+    border:0;
+    border-radius:calc(var(--pmw-radius-card,.75rem) + .125rem);
+    margin:auto;
+    padding:0;
+    overflow:auto;
+    box-shadow:0 20px 70px #211d3533;
+}
+.pm-prototype-guest-dialog::backdrop { background:#211d356b; }
+.pm-prototype-guest-modal {padding:var(--pmw-space-6,1.5rem);}
+.pm-prototype-guest-modal-head {display:flex;align-items:center;justify-content:space-between;gap:var(--pmw-space-4,1rem);margin-bottom:1.125rem}
+.pm-prototype-guest-modal-head h2 {margin:0;font-size:var(--pmw-type-h3,1.3125rem);font-weight:var(--pmw-weight-bold,700);}
+.pm-prototype-guest-modal-head button {display:grid;place-items:center;flex:none;width:var(--pmw-control-compact,2.25rem);height:var(--pmw-control-compact,2.25rem);background:transparent;border:0;cursor:pointer;color:var(--pmw-muted,#716d80);}
+.pm-prototype-guest-modal :is(button,a):focus-visible,.pm-prototype-guest-rail :is(button,a):focus-visible {outline:3px solid var(--pmw-accent,#40dcc0);outline-offset:2px;}
+.pm-prototype-guest-modal svg {flex:none;width:var(--pmw-icon-size,1.25rem);height:var(--pmw-icon-size,1.25rem);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.pm-prototype-guest-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.375rem;}
+.pm-prototype-guest-grid a {display:flex;align-items:center;gap:var(--pmw-space-3,.75rem);min-width:0;border:var(--pmw-border-width,1px) solid var(--pmw-border,#eae7f1);border-radius:var(--pmw-radius-card,.75rem);padding:var(--pmw-space-6,1.5rem);color:inherit;text-decoration:none;}
+.pm-prototype-guest-grid a:hover {border-color:var(--pmw-strong-border,#dcd6f4);}
+.pm-prototype-guest-grid b {font-size:var(--pmw-type-body,1rem);}
+.pm-prototype-guest-grid p {margin:0;font-size:calc(var(--pmw-type-caption,.75rem) + .0625rem);color:var(--pmw-muted,#716d80);}
+@media(max-width:800px) {
+    .pm-prototype-guest-header.pm-v2-header :is(.pm-v2-menu-toggle,.pm-prototype-guest-search-caption) {display:none;}
+    .pm-home-v2-shell .pm-prototype-guest-header .pm-v2-header-utilities {gap:var(--pmw-space-3,.75rem);}
+    .pm-home-v2-shell .pm-prototype-guest-header .pm-v2-header-utilities .pm-v2-login {
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        min-height:var(--pmw-control-height,2.75rem);
+        padding-inline:var(--pmw-space-3,.75rem);
+        border:var(--pmw-border-width,1px) solid var(--pmw-strong-border,#dcd6f4);
+        border-radius:var(--pmw-radius-button,.5rem);
+        background:var(--pmw-white,#fff);
+        color:var(--pmw-primary,#5535d4);
+        white-space:nowrap;
+    }
+    .pmw-bottom.pm-prototype-guest-rail {
+        display:flex;
+        justify-content:space-around;
+        align-items:center;
+        height:calc(var(--pmw-menu-rail-height) + env(safe-area-inset-bottom,0px));
+        padding:0 0 env(safe-area-inset-bottom,0px);
+        box-shadow:none;
+        border-top:var(--pmw-border-width,1px) solid var(--pmw-border,#eae7f1);
+        background:var(--pmw-white,#fff);
+    }
+    .pmw-bottom.pm-prototype-guest-rail :is(a,button) {
+        box-sizing:border-box;
+        border:0;
+        background:transparent;
+        color:var(--pmw-muted,#716d80);
+        font-size:var(--pmw-menu-rail-label);
+        font-weight:var(--pmw-weight-normal,400);
+        gap:var(--pmw-menu-rail-gap);
+        padding:var(--pmw-menu-rail-pad);
+        line-height:1.6;
+        text-decoration:none;
+        min-width:0;
+        white-space:nowrap;
+    }
+    .pmw-bottom.pm-prototype-guest-rail :is(a[aria-current],button[aria-expanded=true]) {color:var(--pmw-primary,#5535d4);}
+    .pmw-bottom.pm-prototype-guest-rail svg {width:var(--pmw-icon-size,1.25rem);height:var(--pmw-icon-size,1.25rem);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+    .pm-page-shell:has(.pm-prototype-guest-rail) {padding-bottom:calc(4.125rem + env(safe-area-inset-bottom,0px));}
+}
+@media(max-width:520px) {
+    .pm-prototype-guest-modal {padding:1.125rem;}
+    .pm-prototype-guest-grid {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:380px) {
+    .pmw-bottom.pm-prototype-guest-rail :is(a,button) {padding-inline:.1875rem;}
+}
+
+@media(max-width:389px) {
+    .pm-home-v2-shell .pm-prototype-guest-header .pm-v2-header-utilities {gap:var(--pmw-space-1,.25rem);}
+    .pm-home-v2-shell .pm-prototype-guest-header .pm-v2-header-utilities :is(.pm-v2-login,.pm-v2-button) {padding-inline:var(--pmw-space-2,.5rem);}
+}
+
+/* Only the newly covered public policy, help and résumé screens opt in.
+   Preserve custom site branding, desktop chrome and previously designed pages. */
+.pm-prototype-compact-wordmark { display:none; }
+@media(max-width:800px) {
+    .pm-prototype-policy-wordmark .pm-v2-header-inner > .pm-brand { display:none; }
+    .pm-prototype-policy-wordmark .pm-prototype-compact-wordmark {
+        display:inline-block;
+        color:var(--pmw-ink,#211d35);
+        font-family:var(--pmw-font,"Space Grotesk",sans-serif);
+        font-size:var(--pmw-menu-wordmark);
+        font-weight:var(--pmw-weight-bold,700);
+        line-height:var(--pmw-menu-body-leading);
+        letter-spacing:var(--pmw-menu-wordmark-tracking);
+        white-space:nowrap;
+        text-decoration:none;
+    }
+    .pm-prototype-compact-wordmark i { color:var(--pmw-primary,#5535d4); font-style:italic; }
+}
+@media(max-width:520px) {
+    .pm-prototype-policy-wordmark .pm-prototype-compact-wordmark { font-size:var(--pmw-menu-wordmark-phone); }
+}
+
+.pm-prototype-member-explore .pm-mobile-explore-close {display:none;}
+
+/* The reference uses one Explore card grid for both roles. Keep the native
+   dialogs (focus trap, Escape, return focus) and actual destination guards. */
+@media(max-width:800px) {
+    .pm-app.pm-page-shell.pm-guest-public-shell .pm-v2-header.pm-prototype-policy-wordmark .pm-v2-header-inner {
+        width:calc(100% - 2 * var(--pmw-space-6)); padding-block:0;
+        min-height:var(--pmw-menu-header-height); gap:var(--pmw-space-1);
+    }
+    .pm-home-v2-shell .pm-prototype-policy-wordmark .pm-v2-header-utilities {gap:var(--pmw-space-1);}
+    .pm-prototype-member-explore .growth-dialog-heading .icon > svg:first-child {display:none;}
+    .pm-prototype-member-explore .growth-dialog-heading .pm-mobile-explore-close {display:inline-block;}
+    .pm-prototype-guest-modal-head, .growth-ui .pm-prototype-member-explore.modal .growth-dialog-heading {gap:0;}
+    .pm-prototype-guest-modal-head h2, .growth-ui .pm-prototype-member-explore.modal .growth-dialog-heading h3 {
+        margin:0; font:var(--pmw-weight-bold) var(--pmw-menu-title)/var(--pmw-menu-title-leading) var(--pmw-font);
+        letter-spacing:var(--pmw-menu-title-tracking);
+    }
+    .pm-prototype-guest-grid, .growth-ui .pm-prototype-member-explore.modal .growth-explore-grid {gap:var(--pmw-menu-grid-gap);}
+    .pm-prototype-guest-grid a, .growth-ui .pm-prototype-member-explore.modal .growth-explore-grid > .card {
+        background:var(--pmw-white); padding:var(--pmw-space-6);
+    }
+    .pm-prototype-guest-grid p, .growth-ui .pm-prototype-member-explore.modal .growth-explore-grid > .card p {
+        font-size:var(--pmw-menu-small); line-height:var(--pmw-menu-body-leading);
+    }
+    .growth-ui .growth-dialog.modal.pm-prototype-member-explore {max-height:90dvh;}
+    .growth-ui .pm-prototype-member-explore.modal .growth-dialog-body {margin-top:var(--pmw-menu-modal-inset);}
+    .growth-ui .mobilebar[aria-label="Mobile navigation"] {
+        height:calc(var(--pmw-menu-rail-height) + env(safe-area-inset-bottom,0px));
+    }
+    .growth-ui .mobilebar[aria-label="Mobile navigation"] > :is(a,button) {
+        font-size:var(--pmw-menu-rail-label); gap:var(--pmw-menu-rail-gap);
+        padding-block:var(--pmw-menu-rail-pad); line-height:var(--pmw-menu-body-leading);
+    }
+    .growth-ui .growth-expanded-nav .logo {
+        font-size:var(--pmw-menu-wordmark); line-height:var(--pmw-menu-body-leading);
+        letter-spacing:var(--pmw-menu-wordmark-tracking);
+    }
+}
+@media(max-width:520px) {
+    .pm-app.pm-page-shell.pm-guest-public-shell .pm-v2-header.pm-prototype-policy-wordmark .pm-v2-header-inner {
+        width:calc(100% - 2 * var(--pmw-space-4));
+    }
+    .growth-ui .growth-expanded-nav .logo {font-size:var(--pmw-menu-wordmark-phone);}
+    .pm-prototype-guest-grid a, .growth-ui .pm-prototype-member-explore.modal .growth-explore-grid > .card {padding:var(--pmw-menu-card-pad-phone);}
+}
+
+/* At 320px the demo clips its last action. Keep real sign-in and join links
+   on the same row without reducing them below a 44px tap target. */
+@media(max-width:360px) {
+    .pm-home-v2-shell .pm-v2-header.pm-prototype-policy-wordmark .pm-v2-header-utilities,
+    .pm-app.pm-page-shell.pm-guest-public-shell .pm-v2-header.pm-prototype-policy-wordmark .pm-v2-header-inner {gap:0;}
+    .pm-home-v2-shell .pm-v2-header.pm-prototype-policy-wordmark .pm-v2-header-utilities :is(.pm-v2-login,.pm-v2-button) {
+        min-width:var(--pmw-control-height); padding-inline:var(--pmw-space-1);
+    }
+}
+
+.pm-explore-upload-icon {flex:none;object-fit:contain;width:var(--pmw-icon-size,1.25rem);height:var(--pmw-icon-size,1.25rem);}
+
+.pm-public-explore-extra {margin-top:var(--pmw-space-4,1rem);border-top:1px solid var(--pmw-border,#eae7f1);padding-top:var(--pmw-space-3,.75rem);}
+.pm-public-explore-extra h3 {font-size:var(--pmw-type-body,1rem);margin:0;}
+.pm-public-explore-extra a {display:flex;justify-content:space-between;padding-block:var(--pmw-space-2,.5rem);color:var(--pmw-primary,#5535d4);text-decoration:none;}

@@ -1,6 +1,6 @@
-export type AboutFeature = { title: string; description: string; linkLabel: string; href: string };
+export type AboutFeature = { iconImage?:string|null; title: string; description: string; linkLabel: string; href: string };
 export type AboutContent = {
-    banner: { title: string; description: string };
+    banner: { image?: string | null; imageAlt?: string | null; title: string; description: string };
     intro: { enabled: boolean; title: string; description: string };
     features: { enabled: boolean; title: string; cards: AboutFeature[] };
     company: AboutFeature & { enabled: boolean };

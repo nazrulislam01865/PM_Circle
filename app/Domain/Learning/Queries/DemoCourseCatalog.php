@@ -4,6 +4,7 @@ namespace App\Domain\Learning\Queries;
 
 use App\Models\LearningCourse;
 use App\Models\User;
+use App\Services\Learning\CourseLessonProgress;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
@@ -95,21 +96,34 @@ final class DemoCourseCatalog
         ])->all();
     }
 
-    public function savedFor(User $user): Paginator
+    public function savedFor(User $user, string $tier, CourseLessonProgress $progress): Paginator
     {
-        return $this->catalogQuery()
+        $query = $this->catalogQuery()
             ->join('learning_demo_course_saves as member_saves', function ($join) use ($user): void {
                 $join->on('member_saves.course_slug', '=', 'learning_courses.slug')->where('member_saves.user_id', $user->id);
-            })
-            ->addSelect(['member_enrollment_id' => DB::table('learning_demo_course_enrollments')->where('user_id', $user->id)
-                ->whereColumn('course_slug', 'learning_courses.slug')->select('id')->limit(1)])
-            ->reorder('member_saves.created_at', 'desc')->orderByDesc('member_saves.id')
-            ->simplePaginate(12)->through(fn (LearningCourse $course) => [
+            });
+
+        // Count catalogue lessons without transferring restricted lesson bodies into the card payload.
+        $length = match ($query->getModel()->getConnection()->getDriverName()) {
+            'pgsql' => "CASE WHEN json_typeof(learning_courses.lessons::json) = 'array' THEN json_array_length(learning_courses.lessons::json) ELSE 0 END",
+            'mysql', 'mariadb' => "CASE WHEN JSON_TYPE(learning_courses.lessons) = 'ARRAY' THEN JSON_LENGTH(learning_courses.lessons) ELSE 0 END",
+            default => "CASE WHEN json_type(learning_courses.lessons) = 'array' THEN json_array_length(learning_courses.lessons) ELSE 0 END",
+        };
+        $page = $query->selectRaw("$length AS lesson_count")
+            ->reorder('member_saves.created_at', 'desc')->orderByDesc('member_saves.id')->simplePaginate(12);
+        $enrolled = collect($progress->enrolledCourses($user, $tier, $page->getCollection()->pluck('slug')->all()))->keyBy('slug');
+
+        return $page->through(function (LearningCourse $course) use ($enrolled): array {
+            $memberCourse = $enrolled->get($course->slug);
+            return [
                 ...$course->catalogData(),
+                'lessonCount' => (int) $course->getAttribute('lesson_count'),
                 'learnerCount' => (int) $course->getAttribute('learner_count'),
-                'enrolled' => $course->getAttribute('member_enrollment_id') !== null,
+                'enrolled' => $memberCourse !== null,
                 'saved' => true,
-            ]);
+                'progress' => $memberCourse ? array_intersect_key($memberCourse, array_flip(['percent', 'completed', 'total', 'next', 'eligible'])) : null,
+            ];
+        });
     }
 
     private function catalogQuery(): Builder

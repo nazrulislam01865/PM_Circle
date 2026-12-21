@@ -54,6 +54,28 @@ final class GrowthWorkspaceTest extends TestCase
         $this->get('/dashboard?growth=activity')->assertOk()->assertInertia(fn ($page) => $page->where('workspace.locked', true)->missing('workspace.stream'));
     }
 
+    public function test_saved_content_removal_uses_the_original_stores_and_does_not_cross_accounts(): void
+    {
+        $me = $this->member();
+        $other = $this->member();
+        $story = $this->issue('saved-story');
+        $post = DB::table('posts')->insertGetId([
+            'author_id' => $other->id, 'title' => 'Saved conversation', 'body' => 'Public body',
+            'visibility' => 'public', 'status' => 'published', 'published_at' => now()->subMinute(),
+        ]);
+        $this->actingAs($me)->postJson('/newsroom/saved-story/bookmark')->assertOk()->assertJson(['saved' => true]);
+        $this->postJson('/posts/'.$post.'/save')->assertOk()->assertJson(['saved' => true]);
+        $this->get('/dashboard?growth=saved')->assertOk()->assertInertia(fn ($p) => $p->has('workspace.stream.items', 2));
+        $this->actingAs($other)->get('/dashboard?growth=saved')->assertOk()->assertInertia(fn ($p) => $p->where('workspace.stream.items', []));
+        $this->deleteJson('/posts/'.$post.'/save')->assertOk();
+        $this->assertDatabaseHas('post_saves', ['post_id' => $post, 'user_id' => $me->id]);
+        $this->actingAs($me)->deleteJson('/newsroom/saved-story/bookmark')->assertOk()->assertJson(['saved' => false]);
+        $this->deleteJson('/posts/'.$post.'/save')->assertOk()->assertJson(['saved' => false]);
+        $this->assertDatabaseMissing('newsletter_bookmarks', ['article_id' => $story, 'user_id' => $me->id]);
+        $this->assertDatabaseMissing('post_saves', ['post_id' => $post, 'user_id' => $me->id]);
+        $this->get('/dashboard?growth=saved')->assertOk()->assertInertia(fn ($p) => $p->where('workspace.stream.items', []));
+    }
+
     public function test_owner_habits_persist_idempotently_and_cannot_modify_others(): void
     {
         $me = $this->member();

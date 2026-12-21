@@ -23,6 +23,38 @@ final class GrowthProfileTest extends TestCase
         return $user;
     }
 
+    public function test_my_profile_entry_uses_signed_in_owner_and_does_not_publish_private_profiles(): void
+    {
+        $owner = $this->member(['visibility' => 'private', 'about' => 'Only me']);
+        $other = $this->member();
+        $entry = route('profile.edit', ['view' => 'owner']);
+        $this->get($entry)->assertRedirect(route('login'));
+        $this->actingAs($owner)->get($entry.'&member='.$other->id)->assertRedirect(route('members.show', $owner->id));
+        $this->get(route('members.show', $owner->id))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('members/Show')->where('isOwnProfile', true)->where('preview', 'owner'));
+        $this->actingAs($other)->get(route('members.show', $owner->id))->assertNotFound();
+    }
+
+    public function test_my_profile_entry_keeps_private_settings_for_an_account_without_a_profile(): void
+    {
+        $user = User::factory()->create(['onboarding_step' => 3]);
+        $this->actingAs($user)->get(route('profile.edit', ['view' => 'owner']))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('settings/profile'));
+        $this->assertNull($user->fresh()->profile);
+    }
+
+    public function test_my_profile_still_opens_private_settings_when_public_directory_is_disabled(): void
+    {
+        $owner = $this->member();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'onboarding_step' => 3]);
+        $this->actingAs($admin)->put('/admin/page-visibility', ['version' => 0, 'settings' => [
+            'members' => ['enabled' => false, 'reason' => 'Directory offline'],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get(route('profile.edit', ['view' => 'owner']))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('settings/profile'));
+        $this->get(route('members.show', $owner->id))->assertStatus(503);
+    }
+
     public function test_owner_guest_preview_and_other_member_cannot_expand_visibility(): void
     {
         $owner=$this->member(['about'=>'Members only bio','field_visibility'=>['professional_summary'=>'community','current_job_title'=>'private'],'role'=>'Secret role']);

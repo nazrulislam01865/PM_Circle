@@ -81,7 +81,12 @@ final class DemoCourseController extends Controller
                 ->get(['learning_course_reviews.id', 'learning_course_reviews.rating', 'learning_course_reviews.body', 'learning_course_reviews.created_at', 'users.name as reviewer_name'])
             : collect();
 
+        $completion = $canRead ? $progress->summary(
+            $progress->lessons($courseModel), $progress->records($member, $courseModel->id), false
+        ) : null;
+
         return Inertia::render('learning/CourseShow', [
+            'catalogSettings' => fn () => app(\App\Services\Learning\CatalogSettings::class)->get(),
             'certificate' => $certificate ? CourseCertificateData::fromRecord($certificate) : null,
             'course' => [
                 ...collect($record)->except('lessons')->all(),
@@ -117,16 +122,15 @@ final class DemoCourseController extends Controller
             })->values()->all(),
             'hasMoreReviews' => $writtenReviews->count() > 10,
             'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
-            'nextLesson' => $joined && $enrolled && $eligible
-                ? $progress->summary($progress->lessons($courseModel), $progress->records($member, $courseModel->id))['next']
-                : 1,
+            'nextLesson' => $completion['next'] ?? 1,
+            'completion' => $completion ? array_intersect_key($completion, array_flip(['total', 'completed', 'percent'])) : null,
         ]);
     }
 
-    public function saved(Request $request, DemoCourseCatalog $catalog): Response
+    public function saved(Request $request, DemoCourseCatalog $catalog, CurrentMemberPlan $plans, CourseLessonProgress $progress): Response
     {
         return Inertia::render('learning/SavedCourses', [
-            'courses' => $catalog->savedFor($request->user()),
+            'courses' => $catalog->savedFor($request->user(), $plans->code($request->user()), $progress),
         ]);
     }
 

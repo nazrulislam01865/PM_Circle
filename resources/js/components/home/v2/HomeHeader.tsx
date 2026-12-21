@@ -1,15 +1,20 @@
+import { PublicExploreDialog } from '@/components/pm/PublicExploreDialog';
+import { useExploreMenu } from '@/components/pm/explore-menu';
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl, canonicalPath } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { listenToMediaQuery } from '@/lib/mediaQuery';
-import { House, Brain, Newspaper, Users, ChevronDown, Menu, Search, X } from 'lucide-react';
+import { House, Brain, Newspaper, Users, ChevronDown, Menu, Search, X, BookOpen, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { HomeSearch } from './HomeSearch';
-import { Brand } from '@/components/pm/Brand';
+import { Brand, useSiteBranding } from '@/components/pm/Brand';
+import { GrowthMobileIcon } from '@/components/pm/GrowthMobileIcon';
+import '@/../css/pm-prototype-guest-menu.css';
 
 type NavigationLink = { href: string; label: string };
+const mobileGlyph = { '/': 'home', '/daily-challenge': 'challenge', '/newsroom': 'news', '/community': 'community', '/learning': 'book', '/explore-ai': 'spark' } as const;
 
 // Use path segments, not loose prefixes, so filters and detail pages keep
 // the correct navigation state without highlighting unrelated URLs.
@@ -72,6 +77,9 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
     const headerRef = useRef<HTMLElement>(null);
     const navRef = useRef<HTMLElement>(null);
     const menuToggleRef = useRef<HTMLButtonElement>(null);
+    const opener = useRef<HTMLButtonElement | null>(null);
+    const [moreOpen, setMoreOpen] = useState(false);
+    const moreId = useId();
     const navId = useId();
     const page = usePage<{ content?: {courses?:{enabled:boolean}}; newsEnabled?: boolean; growthNewsroomEnabled?: boolean; auth?: { user?: { is_admin?: boolean } | null } }>();
     const { auth } = page.props;
@@ -81,15 +89,34 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
         {href:'/', label:'Home', Icon:House}, {href:'/daily-challenge', label:'Daily Challenge', short:'Challenge', Icon:Brain},
         {href:'/newsroom', label:'News & Insights', short:'News', Icon:Newspaper}, {href:'/community', label:'Community', Icon:Users},
     ];
-    const onHomepage = canonicalPath(pathname) === '/';
+    const publicPath = canonicalPath(pathname);
+    const onHomepage = publicPath === '/';
+    const branding = useSiteBranding();
+    const supportView = publicPath === '/contact' && /[?&]view=support(?:[&#]|$)/.test(page.url);
+    const pageUsesPrototypeWordmark = !brandOnly && !auth?.user && !branding.custom_logo && branding.name === 'PMwaypoint'
+        && (supportView || ['/terms', '/privacy', '/refund-policy', '/how-to-purchase', '/ai-resume-assistant'].includes(publicPath));
     const growth = !brandOnly && (homepageChrome || primary.some(item => item.href === canonicalPath(pathname)));
     const home = growth && (homepageChrome || onHomepage);
     const newsEnabled = page.props.newsEnabled ?? (homepageChrome ? page.props.growthNewsroomEnabled : undefined);
     const links = primary.filter(item => available(item.href) && (item.href !== '/newsroom' || newsEnabled !== false));
-    const explore = [{href:'/simulators',label:'Exam Simulator'}, {href:'/pricing',label:'Compare Plans'}, {href:'/learning',label:'Courses'}, {href:'/explore-ai',label:'AI at PMwaypoint'}, {href:'/events',label:'Events'}];
-    const homeExplore = [...explore.filter(item => !['/learning','/explore-ai'].includes(item.href)), {href:'/ai-resume-assistant',label:'AI Resume Builder'}, {href:'/interview-preparation',label:'AI Interview Prep'}];
+    const mobilePrimary = [
+        ...links,
+        { href: '/learning', label: 'Courses', short: undefined, Icon: BookOpen },
+        { href: '/explore-ai', label: 'AI at PMwaypoint', short: 'AI', Icon: Sparkles },
+    ].filter(item => available(item.href));
+    const {banner:menuCopy} = useExploreMenu();
+    const pathnameCurrent = (href: string) => navigationCurrent(pathname, href) ?? (
+        href === '/learning' && canonicalPath(pathname).startsWith('/dashboard/learning') ? 'location' : undefined
+    );
     const isCurrent = (href: string) => navigationCurrent(pathname, href) !== undefined;
-    const close = useCallback(() => { setMenuOpen(false); setSearchOpen(false); setOpenGroup(null); }, []);
+    const close = useCallback(() => {
+        setMenuOpen(false); setSearchOpen(false); setOpenGroup(null);
+        setMoreOpen(false);
+    }, []);
+    const openMore = (trigger:HTMLButtonElement) => {
+        opener.current = menuOpen && trigger.closest('.pm-v2-header-nav') ? menuToggleRef.current : trigger;
+        setMenuOpen(false); setOpenGroup(null); setSearchOpen(false); setMoreOpen(true);
+    };
     const closeOnVisit = Link === 'a' ? undefined : close;
     const changeGroup = (group: string, open: boolean) => setOpenGroup(current => open ? group : current === group ? null : current);
 
@@ -98,7 +125,10 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
     // Clear mobile disclosures when changing between desktop and compact navigation.
     useEffect(() => {
         const breakpoint = window.matchMedia('(max-width: 1050px)');
-        return listenToMediaQuery(breakpoint, close);
+        const mobileRail = window.matchMedia('(max-width: 800px)');
+        const off = listenToMediaQuery(breakpoint, close);
+        const offRail = listenToMediaQuery(mobileRail, close);
+        return () => { off(); offRail(); };
     }, [close]);
 
     useEffect(() => {
@@ -138,7 +168,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
         };
     }, [menuOpen]);
 
-    return <><header ref={headerRef} className={home ? 'pm-v2-header pmw-head growth-nav' : growth ? 'pm-v2-header pmw-head' : 'pm-v2-header'} aria-label="PMwaypoint site header" onKeyDown={event => {
+    return <><header ref={headerRef} className={(home ? 'pm-v2-header pmw-head growth-nav' : growth ? 'pm-v2-header pmw-head' : 'pm-v2-header') + (!brandOnly ? ' pm-prototype-guest-header' : '') + (pageUsesPrototypeWordmark ? ' pm-prototype-policy-wordmark' : '')} aria-label="PMwaypoint site header" onKeyDown={event => {
         if (event.key === 'Escape' && menuOpen) {
             event.preventDefault();
             close();
@@ -147,6 +177,9 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
     }}>
         <div className="pm-v2-container pm-v2-header-inner">
             <Brand />
+            {pageUsesPrototypeWordmark && (available('/')
+                ? <Link href={applicationUrl('/')} className="pm-prototype-compact-wordmark" aria-label="PMwaypoint home">PM<i>waypoint</i></Link>
+                : <span className="pm-prototype-compact-wordmark">PM<i>waypoint</i></span>)}
             {!brandOnly && <>
                 <nav ref={navRef} id={navId} className={`pm-v2-header-nav${menuOpen ? ' is-open' : ''}`} aria-label="Primary navigation">
                     {growth ? <>
@@ -155,7 +188,11 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
                             {available('/learning') ? <Link href={applicationUrl('/learning')} aria-current={navigationCurrent(pathname, '/learning')}>Courses</Link> : null}
                             {available('/explore-ai') && <Link href={applicationUrl('/explore-ai')} aria-current={navigationCurrent(pathname, '/explore-ai')}>AI at PMwaypoint</Link>}
                         </>}
-                        <HeaderDropdown label="Explore" pathname={pathname} active={homepageChrome && homeExplore.some(item => isCurrent(item.href))} open={openGroup === 'explore'} onOpenChange={open=>changeGroup('explore',open)} onNavigate={closeOnVisit} items={home ? homeExplore : explore}/>
+                        <div className="pm-v2-nav-menu"
+                            data-active={homepageChrome && ['/simulators','/pricing','/events','/ai-resume-assistant','/interview-preparation'].some(isCurrent) ? 'true' : undefined}
+                            data-open={moreOpen ? 'true' : undefined}>
+                            <button type="button" className="pm-v2-nav-trigger" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreId} onClick={e=>openMore(e.currentTarget)}>{menuCopy.headerLabel} <ChevronDown aria-hidden="true"/></button>
+                        </div>
                     </> : <>
                     <HeaderDropdown label="Exam Simulator" pathname={pathname} active={isCurrent('/simulators') || isCurrent('/pricing')} open={openGroup === 'exam'} onOpenChange={open => changeGroup('exam', open)} onNavigate={closeOnVisit} items={[
                         { href: '/simulators', label: 'Browse simulators' },
@@ -176,7 +213,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
                 </nav>
                 <div className="pm-v2-header-utilities">
                     <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setOpenGroup(null); setSearchOpen(value => !value); }}>
-                        <Search aria-hidden="true"/>{!home && " Search"}
+                        <Search aria-hidden="true"/>{!home && <span className="pm-prototype-guest-search-caption"> Search</span>}
                     </button>
                     {auth?.user?.is_admin ? <Link href={applicationUrl("/admin")} className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
                         <Link href={applicationUrl("/login")} className="pm-v2-login">{home ? "Sign in" : "Log in"}</Link>
@@ -190,8 +227,11 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
         </div>
         {!brandOnly && searchOpen && <HomeSearch onClose={close} unifiedSearchHref={unifiedSearchHref}/>}
     </header>
-    {growth && <nav className="pmw-bottom" aria-label="Mobile navigation">
-        {links.map(({href,label,short,Icon})=><Link key={href} href={applicationUrl(href)} aria-current={navigationCurrent(pathname,href)} onClick={closeOnVisit}><Icon aria-hidden/>{short ?? label}</Link>)}
-        <button type="button" aria-controls={navId} aria-expanded={menuOpen} onClick={()=>{setSearchOpen(false); setOpenGroup('explore');setMenuOpen(!menuOpen);window.scrollTo(0,0);}}><Menu aria-hidden/>More</button>
-    </nav>}</>;
+    {!brandOnly && <>
+        <nav className="pmw-bottom pm-prototype-guest-rail" aria-label="Mobile navigation">
+            {mobilePrimary.map(({href,label,short}) => <Link key={href} href={applicationUrl(href)} aria-current={pathnameCurrent(href)} onClick={closeOnVisit}><GrowthMobileIcon name={mobileGlyph[href as keyof typeof mobileGlyph]}/>{short ?? label}</Link>)}
+            <button type="button" aria-haspopup="dialog" aria-controls={moreId} aria-expanded={moreOpen} onClick={e=>openMore(e.currentTarget)}><GrowthMobileIcon name="more"/>{menuCopy.moreLabel}</button>
+        </nav>
+        {moreOpen && <PublicExploreDialog id={moreId} opener={opener.current} visible={href=>href!=='/newsroom'||newsEnabled!==false} onClose={close}/>}
+    </>}</>;
 }

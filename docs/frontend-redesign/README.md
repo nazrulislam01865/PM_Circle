@@ -1,52 +1,43 @@
-# PMwaypoint Frontend Redesign — Claude Code Handoff
+# PMwaypoint Frontend Redesign — Current Handoff
 
-## Goal
+## Current stage: targeted post-implementation corrections
 
-Implement the approved PMwaypoint experience in the existing Laravel + Inertia + React application. The immediate first delivery is **Home and Daily Challenge only**. News & Insights and Community remain documented for later batches and must not be implemented until explicitly authorized. Treat the provided screenshots as visual references and the uploaded Master Specification V1.0 as the approved requirement set. The result must be one integrated experience with a shared shell, not unrelated page redesigns.
+The initial frontend redesign has already been implemented. The current authorized work is limited to **eight targeted corrections**, described in:
 
-## Read these files in order
+- `06_POST_IMPLEMENTATION_CORRECTIONS.md` — authoritative COR-01 through COR-08 scope, acceptance criteria, implementation boundaries and verification requirements.
 
-1. `../../CLAUDE.md`
-2. `../../AGENTS.md`
-3. `01_DISCOVERY_AND_IMPLEMENTATION_PLAN.md`
-4. `02_SHARED_DESIGN_SYSTEM_AND_SHELL.md`
-5. `03_FOUR_PAGE_DESIGN_SPECS.md`
-6. `04_EXECUTION_AND_QA_GATES.md`
-7. `05_FIRST_DELIVERY_HOME_AND_DAILY_CHALLENGE.md`
-8. `reference/PMwaypoint_Frontend_Design_Discovery_Master_Specification_V1.0.md`
-9. `reference/` screenshots
+The root `CLAUDE.md` defines Claude Code's current reading order and execution workflow. Root `AGENTS.md` remains the shared repository rule set for Claude Code, Codex and other coding agents.
 
-## Reference screenshot map
+## Canonical layout reference
 
-| Screenshot | Page | Intended use |
-|---|---|---|
-| `reference/home-page-reference.png` | Home | Hero, content order, editorial/community placement, growth sections, CTA and footer |
-| `reference/daily-challenge-reference.png` | Daily Challenge | Today's scenario, time cue, week strip, progress, library filters and card grid |
-| `reference/news-insights-reference.png` | News & Insights | Editorial lead/supporting stories, filter row, brief/editorial strip, article-card rhythm and CTA |
-| `reference/community-reference.png` | Community | Compact intro/composer, three feed tabs, two-column feed/sidebar and post action row |
+The existing approved Home page is the reference for the shared public outer layout: header alignment, content max-width, horizontal gutters and standard section edges.
 
-The screenshots are tall page captures. Their pixel width is not a reliable browser viewport measurement. Do not derive a CSS breakpoint from screenshot pixel dimensions. Capture the implementation at documented browser viewport sizes and compare visual hierarchy, proportions, content order, card density, spacing, alignment and responsive behavior.
+Other public pages should use the same shared container/alignment system while retaining their own approved page composition. Do not copy Home's actual sections or card structure onto Daily Challenge, News & Insights, Community or other pages. Do not alter admin layout widths.
 
-## Important route and naming interpretation
+## Active correction scope
 
-The user-facing module name is **News & Insights**. In the supplied project archive, the public page at `/newsroom` is rendered by `NewsletterController` as `newsletter/Index`; it is the active news listing and is the correct implementation target for the supplied editorial screenshot. The older `/insights` route uses a separate Trends/Insights implementation and is marked retired in the route file. Do not confuse the route's legacy technical name with the approved UI label, and do not merge the two data stores.
+1. Put post reaction counts inline with the post action row for all affected post-card variants; remove the separate count row underneath while preserving Like behavior.
+2. Show real course images on Home cards when valid published media is available.
+3. Align Daily Challenge and other affected public pages to Home's shared outer layout and show original Daily Challenge cover images when available.
+4. Align News & Insights width to Home's shared container and show real article images when available.
+5. Remove the specified disclaimer sentence from AI at PMwaypoint.
+6. Standardize AI at PMwaypoint card backgrounds and spacing with the established public design system.
+7. Remove the “More AI resources and sources” section from the AI at PMwaypoint overview.
+8. Replace the Community composer text Post label with the established send/pencil icon treatment while keeping the submit button accessible and functional.
 
-Preserve newsletter detail routes, issue publishing/review, bookmarks, comments, reactions and references. Redesign only the public listing unless a minimal detail-page styling fix is required to keep navigation consistent.
+No other earlier correction requests are authorized by this handoff unless the user explicitly reintroduces them.
 
-## Snapshot-derived project baseline — verify again in the live repository
+## Historical documents
 
-The supplied `Archive 2.zip` contains:
+The discovery plan, design-system documentation, page specifications, master specification, project audit and page coverage matrix describe the original implementation and earlier verification. Consult only the relevant sections needed for the current correction. Revalidate historical audit claims against the live branch when relevant.
 
-- Laravel with route definitions in `routes/application.php` and `routes/web.php`.
-- Inertia Laravel 3, React 19, TypeScript 5.7 and Vite Plus (`vp`).
-- `npm run check`, `npm run types:check` and `npm run build` scripts.
-- Shared public layout: `resources/js/layouts/pm/PublicLayout.tsx`.
-- Shared public/member header loading: `resources/js/layouts/pm/memberPublicLayoutLoader.ts`, `resources/js/components/home/v2/HomeHeader.tsx` and member navigation components.
-- Shared footer: `resources/js/components/pm/SiteFooter` (verify current path/export before editing).
-- Page files and controllers listed in `01_DISCOVERY_AND_IMPLEMENTATION_PLAN.md`.
+## Read order
 
-The archive is a source snapshot, not a guarantee that the user's current working tree has identical code. Claude must verify every path, route and payload before changing it.
+1. `../../AGENTS.md`
+2. `../../CLAUDE.md`
+3. `06_POST_IMPLEMENTATION_CORRECTIONS.md`
+4. `PROJECT_AUDIT.md` and `PAGE_COVERAGE_MATRIX.md`
+5. Relevant parts of the shared design-system and page-specification documents.
+6. Directly related live source files and tests.
 
-## Completion standard
-
-A page is complete only when its information order and visible elements match the approved reference/specification, all controls have real behavior, responsive layouts work, shared navigation stays consistent, no private data leaks, relevant regression tests pass, and rendered screenshots have been compared against the supplied reference. A successful build alone is insufficient.
+Do not repeat initial project discovery, recreate `PROJECT_AUDIT.md`, redesign completed pages or change unrelated modules. Update only affected coverage rows and create/update `CORRECTION_QA_REPORT.md` with verified evidence.

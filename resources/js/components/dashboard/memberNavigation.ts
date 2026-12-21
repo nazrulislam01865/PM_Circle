@@ -11,7 +11,7 @@ export type MemberNavigationState = {
 const secondary: Record<MemberSection, MemberSecondaryLink[]> = {
     home: [
         { id: 'overview', label: 'Overview', href: '/dashboard' },
-        { id: 'profile', label: 'My profile', href: '/settings/profile' },
+        { id: 'profile', label: 'My profile', href: '/settings/profile?view=owner' },
         { id: 'achievements', label: 'Achievements', href: '/dashboard/features/achievements' },
         { id: 'activity', label: 'Activity Log', href: '/activity-log' },
         { id: 'settings', label: 'Settings', href: '/settings/account' },

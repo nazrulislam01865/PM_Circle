@@ -1,3 +1,4 @@
+import { useExploreMenu } from '@/components/pm/explore-menu';
 import '../../../css/pm-growth-prototype.css';
 import { HomeHeader } from '@/components/home/v2/HomeHeader';
 import { SiteFooter } from '@/components/pm/SiteFooter';
@@ -5,17 +6,34 @@ import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabi
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { NotificationCenterProvider } from '@/components/notifications/NotificationCenter';
+import { GrowthMobileIcon } from '@/components/pm/GrowthMobileIcon';
 import { applicationPrefix, applicationUrl, canonicalPath } from '@/lib/application-url';
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowRight, Bookmark, ChevronDown, Ellipsis, Home, Newspaper, Search, Sprout, UsersRound, X, Zap } from 'lucide-react';
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, Bookmark, ChevronDown, Search, X } from 'lucide-react';
+import { Suspense, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+import { memberPublicLayout } from './memberPublicLayoutLoader';
+import type { DashboardShellData } from '@/types/dashboard';
 
 const primary = [
-    { href: '/', label: 'Home', icon: Home },
-    { href: '/daily-challenge', label: 'Daily Challenge', icon: Zap },
-    { href: '/newsroom', label: 'News & Insights', icon: Newspaper },
-    { href: '/community', label: 'Community', icon: UsersRound },
-];
+    { href: '/', label: 'Home', mobileIcon: 'home' },
+    { href: '/daily-challenge', label: 'Daily Challenge', mobileIcon: 'challenge' },
+    { href: '/newsroom', label: 'News & Insights', mobileIcon: 'news' },
+    { href: '/community', label: 'Community', mobileIcon: 'community' },
+    { href: '/learning', label: 'Courses', mobileIcon: 'book' },
+    { href: '/explore-ai', label: 'AI at PMwaypoint', mobileIcon: 'spark' },
+] as const;
+const memberNavigation = {
+    growth: '/dashboard?growth=overview',
+    saved: '/dashboard?growth=saved',
+    learning: '/dashboard/learning/my-learning',
+    resume: '/dashboard/resume-assistant',
+    interview: '/interview-preparation',
+    usage: '/membership?view=usage',
+    billing: '/membership?view=billing',
+    plans: '/membership',
+};
+const popularSearches = ['AI', 'Project management', 'Career'];
 export const growthTools = [
     { href: '/simulators', label: 'Exam Simulator', description: 'Prepare with realistic practice and clear feedback.' },
     { href: '/ai-resume-assistant', label: 'AI Resume Assistant', description: 'Build a clearer, stronger professional resume.' },
@@ -25,7 +43,7 @@ export const growthTools = [
 ];
 type User = { id: number; name: string; is_admin?: boolean; onboarding_step?: number; email_verified_at?: string | null };
 type DialogKind = 'explore' | 'search' | 'account' | null;
-type Shared = { branding?: { name?: string; logo_url?: string; custom_logo?: boolean; footer_logo_url?: string; custom_footer_logo?: boolean }; auth?: { user?: User | null }; emailVerificationRequired?: boolean; growthNewsroomEnabled?: boolean };
+type Shared = { branding?: { name?: string; logo_url?: string; custom_logo?: boolean; footer_logo_url?: string; custom_footer_logo?: boolean }; auth?: { user?: User | null }; emailVerificationRequired?: boolean; growthNewsroomEnabled?: boolean; memberShell?: DashboardShellData | null };
 
 export function growthSearchUrl(query?: URLSearchParams): string {
     return applicationPrefix() + '/search' + (query?.size ? '?' + query.toString() : '');
@@ -45,17 +63,25 @@ function Logo({ href = '/', footer = false }: { href?: string; footer?: boolean 
         {logo ? <img className="growth-brand-image" src={logo} alt="" /> : name !== 'PMwaypoint' ? name : <>PM<i>waypoint</i></>}
     </Link>;
 }
-function MenuDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+function MenuDialog({ title, children, onClose, explore = false, closeLabel='Close' }: { title: string; children: ReactNode; onClose: () => void; explore?: boolean; closeLabel?:string }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const titleId = useId();
     useEffect(() => {
         const node = dialog.current;
-        if (node && !node.open) node.showModal();
+        if (node && !node.open) {
+            node.showModal();
+            node.querySelector<HTMLElement>('[data-growth-dialog-autofocus]')?.focus();
+        }
         return () => { if (node?.open) node.close(); };
     }, []);
-    return <dialog ref={dialog} className="growth-dialog modal" aria-labelledby={titleId} onCancel={onClose}
-        onClick={event => { if (event.target === event.currentTarget) { const b = event.currentTarget.getBoundingClientRect(); if (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom) onClose(); } }}>
-        <div className="between"><h3 id={titleId}>{title}</h3><button type="button" className="icon" aria-label="Close" onClick={onClose}><X className="ico" /></button></div>
+    const dismiss = () => {
+        // Close while attached so the browser returns focus to the original trigger.
+        dialog.current?.close();
+        onClose();
+    };
+    return <dialog ref={dialog} className={`growth-dialog modal${explore ? ' pm-prototype-member-explore' : ''}`} aria-labelledby={titleId} onCancel={e => { e.preventDefault(); dismiss(); }}
+        onClick={event => { if (event.target === event.currentTarget) { const b = event.currentTarget.getBoundingClientRect(); if (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom) dismiss(); } }}>
+        <div className="between growth-dialog-heading"><h3 id={titleId}>{title}</h3><button type="button" className="icon" aria-label={closeLabel} onClick={dismiss}><X className="ico" />{explore && <GrowthMobileIcon name="close" className="ico pm-mobile-explore-close" />}</button></div>
         <div className="growth-dialog-body">{children}</div>
     </dialog>;
 }
@@ -68,7 +94,11 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     const { available } = usePageVisibility();
     const isVisible = (href: string) => available(href) && (!href.startsWith('/newsroom') || growthNewsroomEnabled !== false);
     const path = canonicalPath(page.url.split(/[?#]/)[0]).replace(/\/+$/, '') || '/';
-    const isActive = (href: string) => path === href || (href !== '/' && path.startsWith(`${href}/`)) || (href === '/daily-challenge' && (/^\/(?:scenarios|dashboard\/daily-challenge)(?:\/|$)/).test(path));
+    const isActive = (href: string) => path === href
+        || (href !== '/' && path.startsWith(`${href}/`))
+        || (href === '/daily-challenge' && /^\/(?:scenarios|dashboard\/daily-challenge)(?:\/|$)/.test(path))
+        || (href === '/community' && /^\/(?:posts|saved-posts)(?:\/|$)/.test(path))
+        || (href === '/learning' && /^\/(?:dashboard\/learning|saved-courses)(?:\/|$)/.test(path));
     const [open, setOpen] = useState<DialogKind>(null);
     const homeHref = '/';
     const close = () => setOpen(null);
@@ -78,33 +108,55 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     const profileHref = user ? `/members/${user.id}` : '/login';
     const initials = user?.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
     const body = headerOnly ? children : <main id="growth-main" className={mainClassName} tabIndex={-1}>{children}</main>;
+    const plansHref = member ? memberNavigation.plans : '/pricing?view=membership';
+    const {banner:menuCopy,entries:exploreLinks} = useExploreMenu(member);
+    // Both functions are already available in the app; do not repeat the prototype’s “Coming soon” status.
+    const moreTools = growthTools.filter(x => ['/simulators', '/events'].includes(x.href) && isVisible(x.href));
     const dialogs = <>
-        {open === 'explore' && <MenuDialog title="Explore PMwaypoint" onClose={close}>
-            <div className="grid g2">{[
-                { href: '/newsroom', label: 'News & Insights', verb: 'Discover', icon: Newspaper },
-                { href: '/daily-challenge', label: 'Daily Challenge', verb: 'Practice', icon: Zap },
-                { href: '/community', label: 'Community', verb: 'Connect', icon: UsersRound },
-                { href: member ? '/dashboard?growth=overview' : '/login', label: 'Your personal workspace', verb: 'My Growth', icon: Sprout },
-            ].filter(x => isVisible(x.href)).map(({ href, label, verb, icon: Icon }) => <Link className="card" key={href} href={applicationUrl(href)} onClick={close}><Icon className="ico violet" /><h4>{verb}</h4><p>{label}</p></Link>)}</div>
-            <div className="line" /><h4>More ways to grow</h4><div className="stack growth-dialog-body">
-                {growthTools.filter(x => isVisible(x.href)).map(x => <Link className="between" key={x.href} href={applicationUrl(x.href)} onClick={close}><span>{x.label}</span><ArrowRight className="ico" /></Link>)}
-            </div>
+        {open === 'explore' && <MenuDialog title={menuCopy.title} onClose={close} explore closeLabel={menuCopy.closeLabel}>
+            <div className="grid g2 growth-explore-grid">{exploreLinks.filter(x => isVisible(x.href) && (x.href !== '/contact?view=support' || isVisible('/help-center'))).map(({ href, title, description, glyph, iconImage }) =>
+                <Link className="card row" key={href} href={applicationUrl(href)} onClick={close}>
+                    {iconImage?<img src={iconImage} width={20} height={20} alt="" className="pm-explore-upload-icon"/>:<GrowthMobileIcon name={glyph} />}<div><b>{title}</b><p className="small">{description}</p></div>
+                </Link>)}</div>
+            {moreTools.length > 0 && <><div className="line" /><h4>{menuCopy.extraTitle}</h4><div className="stack growth-dialog-body">
+                {moreTools.map(x => <Link className="between" key={x.href} href={applicationUrl(x.href)} onClick={close}><span>{x.href==='/events'?menuCopy.eventsLabel:menuCopy.examLabel}</span><ArrowRight className="ico" aria-hidden="true" /></Link>)}
+            </div></>}
         </MenuDialog>}
         {open === 'search' && <MenuDialog title="Search PMwaypoint" onClose={close}>
             <form className="stack" action={growthSearchUrl()} method="get">
                 <label className="sr-only" htmlFor="growth-quick-search">Search PMwaypoint</label>
-                <input id="growth-quick-search" type="search" name="q" placeholder="Search challenges, articles, posts and people…" required maxLength={100} autoFocus />
+                <input id="growth-quick-search" type="search" name="q" placeholder="Search challenges, articles, posts and people…" required maxLength={100} data-growth-dialog-autofocus />
                 <button type="submit" className="btn">Search</button>
             </form>
+            <div className="line" /><p>Popular searches</p><div className="chiprow growth-popular-searches">
+                {popularSearches.map(query => <Link className="tag" key={query} href={growthSearchUrl(new URLSearchParams({ q: query }))} onClick={close}>{query}</Link>)}
+            </div>
         </MenuDialog>}
-        {open === 'account' && user && <MenuDialog title="Your account" onClose={close}>
-            <div className="row author"><span className="avatar">{initials}</span><strong>{user.name}</strong></div><div className="line" />
-            <div className="stack">{[[profileHref,'My profile'],['/dashboard?growth=overview','My Growth'],['/dashboard?growth=saved','Saved content'],['/settings/account','Account settings'],['/settings/profile?tab=privacy','Privacy'],['/membership','Membership'],['/help-center','Help & support']].map(([href,label]) => footerLink(href,label))}
-                <Link as="button" href={applicationUrl('/logout')} method="post" className="btn ghost">Sign out</Link>
+        {open === 'account' && member && user && <MenuDialog title="Your account" onClose={close}>
+            <div className="row author"><span className="avatar" aria-hidden="true">{initials}</span><strong>{user.name}</strong></div><div className="line" />
+            <div className="stack growth-account-links">{[
+                [profileHref, 'My profile'], [memberNavigation.growth, 'My Growth'], [memberNavigation.resume, 'AI Resume Builder'],
+                [memberNavigation.interview, 'AI Interview Prep'], [memberNavigation.learning, 'My Learning'], [memberNavigation.usage, 'AI Usage'],
+                [memberNavigation.saved, 'Saved content'], ['/settings/account', 'Account settings'], ['/settings/profile?tab=privacy', 'Privacy'],
+                [plansHref, 'Compare plans'], [memberNavigation.billing, 'Billing'], ['/help-center', 'Help & complaints'],
+            ].map(([href, label]) => isVisible(href) && <Link key={href} href={applicationUrl(href)} onClick={close}>{label}</Link>)}
+                <Link as="button" href={applicationUrl('/logout')} method="post" className="btn outline" onClick={close}>Sign out</Link>
             </div>
         </MenuDialog>}
     </>;
-    // Auth and signed-in spaces retain their own navigation. Keep the PM shell's
+    // Keep the Growth presentation scoped to the content, not the shared controls.
+    // The member shell already owns main, header, sidebar, footer and notification state.
+    if (member && page.props.memberShell && !authFlow && !headerOnly) {
+        const MemberDashboardLayout = memberPublicLayout();
+        return <Suspense fallback={<div role="status" className="pm-page-shell">Loading workspace...</div>}>
+            <MemberDashboardLayout dashboard={page.props.memberShell} fullWidth unifiedSearch>
+                <ExploreContext.Provider value={openExplore}>
+                    <div className="growth-ui pm-member-growth-content"><div className={mainClassName}>{children}</div>{dialogs}</div>
+                </ExploreContext.Provider>
+            </MemberDashboardLayout>
+        </Suspense>;
+    }
+    // Keep the PM shell's
     // global control styles outside the independently styled Growth content.
     if (!user && !authFlow) {
         const chromeHost = 'pm-app pm-page-shell pm-home-v2-shell pm-guest-public-shell pm-growth-chrome-host';
@@ -121,12 +173,12 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     return <NotificationCenterProvider><ExploreContext.Provider value={openExplore}><div className="growth-ui">
         <PageAvailabilityBoundary />
         <a className="growth-skip" href="#growth-main">Skip to content</a>
-        <header className="nav" aria-label="PMwaypoint">
+        <header className="nav growth-expanded-nav" aria-label="PMwaypoint">
             <div className="wrap">
                 <Logo href={homeHref} />
                 <nav className="navlinks" aria-label="Main navigation">
                     {primary.filter(({ href }) => isVisible(href)).map(({ href, label }) => <Link key={href} className={`${isActive(href) ? 'active' : ''}${href === '/' ? ' home-link' : ''}`} aria-current={isActive(href) ? (path === href ? 'page' : 'location') : undefined} href={applicationUrl(href === '/' ? homeHref : href)} onClick={close}>{label}</Link>)}
-                    <button type="button" aria-haspopup="dialog" onClick={openExplore}>Explore <ChevronDown className="ico" aria-hidden="true" /></button>
+                    <button type="button" aria-haspopup="dialog" onClick={openExplore}>{menuCopy.headerLabel} <ChevronDown className="ico" aria-hidden="true" /></button>
                 </nav>
                 <div className="actions">
                     <button type="button" className="icon" aria-label="Search" aria-haspopup="dialog" onClick={() => setOpen('search')}><Search className="ico" /></button>
@@ -139,16 +191,25 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
             </div>
         </header>
         <nav className="mobilebar" aria-label="Mobile navigation">
-            {primary.filter(({ href }) => isVisible(href)).map(({ href, label, icon: Icon }) => <Link key={href} className={isActive(href) ? 'active' : ''} aria-current={isActive(href) ? 'location' : undefined} href={applicationUrl(href === '/' ? homeHref : href)} onClick={close}><Icon className="ico" aria-hidden="true" />{href === '/daily-challenge' ? 'Challenge' : href === '/newsroom' ? 'News' : label}</Link>)}
-            <button type="button" aria-haspopup="dialog" onClick={openExplore}><Ellipsis className="ico" />More</button>
+            {primary.filter(({ href }) => isVisible(href)).map(({ href, label, mobileIcon }) => <Link key={href} className={isActive(href) ? 'active' : ''} aria-current={isActive(href) ? (path === href ? 'page' : 'location') : undefined} aria-label={href === '/explore-ai' ? label : undefined} href={applicationUrl(href === '/' ? homeHref : href)} onClick={close}><GrowthMobileIcon name={mobileIcon} />{href === '/daily-challenge' ? 'Challenge' : href === '/newsroom' ? 'News' : href === '/explore-ai' ? 'AI' : label}</Link>)}
+            <button type="button" aria-haspopup="dialog" aria-expanded={open === 'explore'} onClick={openExplore}><GrowthMobileIcon name="more" />{menuCopy.moreLabel}</button>
         </nav>
         {body}
         <footer className="footer">
             <div className="wrap">
                 <div><Logo href={homeHref} footer /><p>Get better. Every day.</p><p className="small">A professional growth platform, built for lifelong learning.</p></div>
                 <div><h4>Explore</h4>{primary.slice(1).map(({ href, label }) => footerLink(href, label))}</div>
-                <div><h4>Your growth</h4>{footerLink(member ? '/dashboard?growth=overview' : '/login', 'My Growth')}{footerLink(profileHref, 'My profile')}{footerLink(member ? '/membership' : '/pricing?view=membership', 'Membership')}</div>
-                <div><h4>Support</h4>{footerLink('/help-center', 'Help Center')}{footerLink('/privacy', 'Privacy policy')}{footerLink('/terms', 'Terms of use')}</div>
+                <div><h4>Your growth</h4>
+                    {footerLink(member ? memberNavigation.growth : '/login', 'My Growth')}
+                    {member && footerLink(memberNavigation.learning, 'My Learning')}
+                    {member && footerLink(profileHref, 'My profile')}
+                    {footerLink(member ? memberNavigation.resume : '/ai-resume-assistant', 'AI Resume Builder')}
+                    {footerLink(memberNavigation.interview, 'AI Interview Prep')}
+                    {member && footerLink(memberNavigation.usage, 'AI Usage')}
+                    {footerLink(plansHref, 'Compare plans')}
+                    {member && footerLink(memberNavigation.billing, 'Billing & plan management')}
+                </div>
+                <div><h4>Support</h4>{footerLink('/help-center', 'Help & complaints')}{footerLink('/terms', 'Terms of use')}{footerLink('/privacy', 'Privacy policy')}{footerLink('/refund-policy', 'Refunds & cancellations')}{footerLink('/how-to-purchase', 'How to purchase')}</div>
             </div>
             <div className="wrap growth-copyright">© {new Date().getFullYear()} PMwaypoint</div>
         </footer>

@@ -26,8 +26,11 @@ type Issue = Article &
         readMinutes: number;
         reviewed: boolean;
     };
-type Props = { issue: Issue; comments: NewsComments; related: NewsStory[] };
-function Reader({ issue, comments, related }: Props) {
+import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
+import type newsroomCopy from '@/data/newsroom.json';
+
+type Props = { pageCopy: typeof newsroomCopy; issue: Issue; comments: NewsComments; related: NewsStory[] };
+function Reader({ issue, comments, related, pageCopy: c }: Props) {
     const href = storyPath(issue.slug);
     const bookmark = useInsightBookmark(issue, undefined, href);
     const [count, setCount] = useState(issue.commentCount ?? 0);
@@ -51,7 +54,7 @@ function Reader({ issue, comments, related }: Props) {
     const summary = <p className="growth-news-summary">{issue.summary}</p>;
     const contents = issue.contents.length > 0 && (
         <details className="card">
-            <summary>In this article</summary>
+            <summary>{c.reader.contents}</summary>
             <ol>
                 {issue.contents.map((s) => (
                     <li key={s.id}>
@@ -65,7 +68,7 @@ function Reader({ issue, comments, related }: Props) {
         summary,
         takeaways: issue.takeaways.length > 0 && (
             <div className="card subtle">
-                <h3>At a glance</h3>
+                <h3>{c.reader.glance}</h3>
                 <ul>
                     {issue.takeaways.map((t, i) => (
                         <li key={i}>{t}</li>
@@ -76,7 +79,7 @@ function Reader({ issue, comments, related }: Props) {
         contents,
         highlight: issue.presentation.highlight && (
             <aside className="card mintcard">
-                <h3>Key takeaway</h3>
+                <h3>{c.reader.takeaway}</h3>
                 <p>{issue.presentation.highlight}</p>
             </aside>
         ),
@@ -89,7 +92,7 @@ function Reader({ issue, comments, related }: Props) {
             </Head>
             <div className="progressline" ref={bar} aria-hidden="true" />
             <Link className="link" href={applicationUrl('/newsroom')}>
-                News &amp; Insights / {issue.kind}
+                {c.banner.title} / {issue.kind}
             </Link>
             <div className="spacer" />
             <div className="between">
@@ -115,7 +118,7 @@ function Reader({ issue, comments, related }: Props) {
             <h1>{issue.title}</h1>
             {summary}
             <div className="meta growth-news-byline">
-                PMwaypoint Editorial
+                {c.reader.author}
                 {issue.published_at && (
                     <>
                         {' '}
@@ -125,8 +128,8 @@ function Reader({ issue, comments, related }: Props) {
                 · {issue.readMinutes} min read
             </div>
             <div className="notice">
-                <Sparkles className="ico" /> AI-assisted editorial content
-                {issue.reviewed ? ' · Reviewed by an editor.' : '.'}
+                <SectionIcon icon={c.reader.disclosureIcon} fallback={<Sparkles className="ico" />} /> {c.reader.disclosure}
+                {issue.reviewed ? ' · ' + c.reader.reviewed : '.'}
             </div>
             <StoryArt story={issue} index={1} />
             <article className="growth-news-prose">
@@ -141,7 +144,7 @@ function Reader({ issue, comments, related }: Props) {
                                 contents}
                         </div>
                     ))}
-                <h2>Sources &amp; editorial transparency</h2>
+                <h2>{c.reader.sources}</h2>
                 {issue.sources.length > 0 ? (
                     <ul>
                         {issue.sources.map((src, i) => (
@@ -159,11 +162,11 @@ function Reader({ issue, comments, related }: Props) {
                         ))}
                     </ul>
                 ) : (
-                    <p>No source links were supplied for this article.</p>
+                    <p>{c.reader.empty}</p>
                 )}
                 {issue.references.length > 0 && (
                     <>
-                        <h3>References</h3>
+                        <h3>{c.reader.references}</h3>
                         <ul>
                             {issue.references.map((r) => (
                                 <li key={r.key}>
@@ -184,9 +187,9 @@ function Reader({ issue, comments, related }: Props) {
                 )}
             </article>
             <div className="card growth-news-discussion">
-                <GrowthNewsDiscussion href={href} initial={comments} onCount={setCount} />
+                <GrowthNewsDiscussion title={c.reader.discussion} empty={c.reader.discussionEmpty} href={href} initial={comments} onCount={setCount} />
                 <details className="growth-news-more-actions">
-                    <summary>More article actions</summary>
+                    <summary>{c.reader.actions}</summary>
                     <InsightActions
                         article={issue}
                         settings={{ saveEnabled: true, shareEnabled: true, commentsEnabled: true }}
@@ -197,13 +200,13 @@ function Reader({ issue, comments, related }: Props) {
                         detail
                     />
                     <button type="button" onClick={() => window.print()}>
-                        Print article
+                        {c.reader.print}
                     </button>
                 </details>
             </div>
             {related.length > 0 && (
                 <>
-                    <h2>Related reading</h2>
+                    <h2>{c.reader.related}</h2>
                     <div className="grid g2 growth-news-related">
                         {related.map((s, i) => (
                             <GrowthNewsCard key={s.slug} story={s} index={i} />
@@ -213,10 +216,10 @@ function Reader({ issue, comments, related }: Props) {
             )}
             {available('/daily-challenge') && (
                 <div className="card mintcard">
-                    <h3>Try a real scenario</h3>
-                    <p>Put your learning into practice with today’s challenge.</p>
+                    <h3>{c['reader-practice'].title}</h3>
+                    <p>{c['reader-practice'].description}</p>
                     <Link className="link" href={applicationUrl('/daily-challenge')}>
-                        Take today’s challenge
+                        {c['reader-practice'].action}
                     </Link>
                 </div>
             )}

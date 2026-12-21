@@ -1,0 +1,11 @@
+{
+  "banner": {"metaTitle": "PMwaypoint — Your Next Waypoint", "eyebrow": "Something good is coming", "title": "Your next waypoint", "accent": "is almost here.", "description": "A new place to discover ideas, challenge your thinking, connect with professionals and grow every day."},
+  "journey": {"image": null, "imageAlt": "Your growth journey: Discover, Practice, Connect, Grow", "discoverLabel": "Discover", "practiceLabel": "Practice", "connectLabel": "Connect", "growLabel": "Grow"},
+  "countdown": {"title": "Counting down to a new beginning", "daysLabel": "Days", "hoursLabel": "Hours", "minutesLabel": "Minutes", "secondsLabel": "Seconds"},
+  "modules": {"title": "Small steps. Meaningful progress."},
+  "challenge": {"label": "Daily Challenge", "title": "Challenge your thinking.", "description": "Real-life scenarios. AI-assisted feedback. A little improvement every day.", "iconImage": null},
+  "news": {"label": "News & Insights", "title": "Stay curious.", "description": "Discover what's changing in your industry.", "iconImage": null},
+  "community": {"label": "Community", "title": "Grow together.", "description": "Share experiences. Learn from others.", "iconImage": null},
+  "closing": {"title": "The beginning of something bigger.", "description": "More learning and career development tools to come."},
+  "footer": {"copyright": "© 2026 PMwaypoint · Professional growth, one day at a time.", "socialLabel": "LinkedIn", "socialHref": "https://www.linkedin.com/company/pmwaypoint/"}
+}

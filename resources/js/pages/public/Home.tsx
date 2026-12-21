@@ -14,13 +14,10 @@ import { HomeCommunity } from '@/components/home/v2/HomeCommunity';
 import { HomeEvents } from '@/components/home/v2/HomeEvents';
 import { applicationUrl } from '@/lib/application-url';
 import { Avatar } from '@/components/pm/Avatar';
+import { HomeSlotIcon } from '@/components/home/HomeSlotIcon';
 import { HomeAction } from '@/components/home/v2/HomeUi';
-import {
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    DialogDescription,
-} from '@/components/ui/dialog';
+import { PublicExploreDialog } from '@/components/pm/PublicExploreDialog';
+
 import {
     Newspaper,
     Users,
@@ -49,26 +46,23 @@ type Story = {
     date: string;
     cover: string | null;
     alt: string | null;
+    genericCover?: boolean;
 };
 
-function StoryCover({ story, className }: { story: Story; className?: string }) {
-    const [failed, setFailed] = useState(false);
-    const fallback = failed || !story.cover;
-
-    return (
-        <img
-            className={className}
-            loading="lazy"
-            src={applicationUrl(fallback ? '/images/newsletter/minimal.svg' : story.cover!)}
-            alt={fallback ? '' : story.alt ?? ''}
-            onError={fallback ? undefined : () => setFailed(true)}
-        />
-    );
+function StoryCover({ story, fallbackImage, fallbackAlt, className }: { story: Story; fallbackImage?: string | null; fallbackAlt?: string; className?: string }) {
+    const [retry, setRetry] = useState(0);
+    const sources = [
+        ...(story.cover && !story.genericCover ? [{src: story.cover, alt: story.alt || ''}] : []),
+        ...(fallbackImage ? [{src: fallbackImage, alt: fallbackAlt || ''}] : []),
+        ...(story.cover && story.genericCover ? [{src: story.cover, alt: ''}] : []),
+        {src: '/images/newsletter/minimal.svg', alt: ''},
+    ];
+    const image = sources[Math.min(retry, sources.length - 1)];
+    return <img className={className} loading="lazy" src={applicationUrl(image.src)} alt={image.alt}
+        onError={retry < sources.length - 1 ? () => setRetry(retry + 1) : undefined}/>;
 }
 
 type Props = {
-    heroOverrides: Partial<HomepagePresentation['hero']['slides'][number]>;
-    joinOverrides: Partial<HomepagePresentation['join']>;
     activity: {
         challenges: number | null;
         stories: number | null;
@@ -104,8 +98,6 @@ type User = {
 
 /** Homepage V2 only. Admin sections, public data, auth checks and shared footer remain centralized. */
 export default function Home({
-    heroOverrides,
-    joinOverrides,
     activity,
     challenge,
     stories,
@@ -147,9 +139,7 @@ export default function Home({
     const visible = (section: keyof HomepagePresentation) =>
         content[section].enabled &&
         (!destinations[section] || available(destinations[section]!));
-    const showCommunity = ['community', 'members', 'skills'].some((section) =>
-        visible(section as keyof HomepagePresentation),
-    );
+    const showCommunity = visible('community');
 
     const [explore, setExplore] = useState(false);
     const daily = visible('scenario');
@@ -162,26 +152,6 @@ export default function Home({
             : challenge
               ? '/scenarios/' + challenge.slug
               : '/daily-challenge';
-    const actions = [
-        ...(news ? [{ href: '/newsroom', label: 'News & Insights' }] : []),
-        ...(daily
-            ? [{ href: '/daily-challenge', label: 'Daily Challenge' }]
-            : []),
-        ...(visible('community')
-            ? [{ href: '/community', label: 'Community' }]
-            : []),
-        { href: '/learning', label: 'Courses' },
-        { href: '/dashboard', label: 'My Growth' },
-        { href: '/ai-resume-assistant', label: 'AI Resume Builder' },
-        { href: '/interview-preparation', label: 'AI Interview Prep' },
-        { href: '/explore-ai', label: 'AI at PMwaypoint' },
-        { href: '/pricing', label: 'Compare plans' },
-        ...(visible('quick_links') ? content.quick_links.items : []),
-    ].filter(
-        (a, i, items) =>
-            available(a.href) &&
-            items.findIndex((b) => b.href === a.href) === i,
-    );
     return (
         <PublicLayout
             siteLayout
@@ -195,56 +165,49 @@ export default function Home({
                         <div className="gr-wrap gr-two">
                             <div>
                                 <span className="gr-tag">
-                                    {heroOverrides.eyebrow ||
-                                        'Your daily professional growth space'}
+                                    {content.hero.eyebrow}
                                 </span>
                                 <h1>
-                                    {heroOverrides.title || (
-                                        <>
-                                            Get better.
-                                            <br />
-                                            <span>Every day.</span>
-                                        </>
-                                    )}
+                                    {content.hero.title}{content.hero.accent && <><br /><span>{content.hero.accent}</span></>}
                                 </h1>
                                 <p>
-                                    {heroOverrides.description ||
-                                        'Think, learn and connect. Small daily steps to build your confidence, improve your skills and prepare for what comes next.'}
+                                    {content.hero.description}
                                 </p>
                                 <div className="gr-actions">
                                     <HomeAction
                                         primary
                                         href={
-                                            heroOverrides.primary_url &&
-                                            available(heroOverrides.primary_url)
-                                                ? heroOverrides.primary_url
+                                            content.hero.primary_url &&
+                                            available(content.hero.primary_url)
+                                                ? content.hero.primary_url
                                                 : '/register'
                                         }
                                     >
-                                        {heroOverrides.primary_url &&
-                                        !available(heroOverrides.primary_url)
+                                        {content.hero.primary_url &&
+                                        !available(content.hero.primary_url)
                                             ? 'Start growing'
-                                            : heroOverrides.primary ||
+                                            : content.hero.primary ||
                                               'Start growing'}
                                     </HomeAction>
                                     <button
+                                        type="button" aria-haspopup="dialog" aria-expanded={explore}
                                         className="gr-outline"
                                         onClick={() => setExplore(true)}
                                     >
-                                        Explore platform
+                                        {content.hero.secondary}
                                     </button>
                                 </div>
                             </div>
                             <div className="gr-visual">
                                 <img
                                     src={
-                                        heroOverrides.image
+                                        content.hero.image
                                             ? applicationUrl(
-                                                  heroOverrides.image,
+                                                  content.hero.image,
                                               )
                                             : '/images/home/growth/hero-portrait.webp'
                                     }
-                                    alt=""
+                                    alt={content.hero.alt}
                                 />
                                 {daily && challenge && (
                                     <a
@@ -252,11 +215,11 @@ export default function Home({
                                         href={applicationUrl(challengeUrl)}
                                     >
                                         <span className="gr-tag">
-                                            Daily Challenge
+                                            {content.hero.challenge_badge}
                                         </span>
                                         <h3>{challenge.title}</h3>
-                                        <p>What would you do?</p>
-                                        <b>Take the challenge</b>
+                                        <p>{content.hero.challenge_prompt}</p>
+                                        <b>{content.hero.challenge_action}</b>
                                     </a>
                                 )}
                                 {news && lead && (
@@ -266,9 +229,9 @@ export default function Home({
                                     >
                                         <div className="gr-line">
                                             <span className="gr-tag mint">
-                                                Latest insight
+                                                {content.hero.insight_badge}
                                             </span>
-                                            <Newspaper size={17} />
+                                            <HomeSlotIcon image={content.hero.insight_icon_image} fallback={Newspaper} size={17} />
                                         </div>
                                         <b>{lead.title}</b>
                                         <p>
@@ -302,13 +265,11 @@ export default function Home({
                                                                 key={i}
                                                                 aria-hidden
                                                             >
-                                                                <Users
-                                                                    size={14}
-                                                                />
+                                                                <HomeSlotIcon image={content.hero.avatar_placeholder_icon_image} fallback={Users} size={14} />
                                                             </span>
                                                         ))}
                                             </div>
-                                            <strong>Read</strong>
+                                            <strong>{content.hero.insight_action}</strong>
                                         </div>
                                     </a>
                                 )}
@@ -316,43 +277,38 @@ export default function Home({
                         </div>
                     </section>
                 )}
-                <div className="gr-stats" aria-label="Today on PMwaypoint">
+                {visible('activity') && <div className="gr-stats" aria-label="Today on PMwaypoint">
                     {daily && activity.challenges != null && (
                         <a href={applicationUrl('/daily-challenge')}>
-                            <b>{activity.challenges}</b> Daily challenges
+                            <b>{activity.challenges}</b> {content.activity.challenges}
                         </a>
                     )}
                     {news && activity.stories != null && (
                         <a href={applicationUrl('/newsroom')}>
-                            <b>{activity.stories}</b> News &amp; insights
+                            <b>{activity.stories}</b> {content.activity.stories}
                         </a>
                     )}
                     {visible('community') && activity.discussions != null && (
                         <a href={applicationUrl('/community')}>
-                            <b>{activity.discussions}</b> Community
-                            conversations
+                            <b>{activity.discussions}</b> {content.activity.discussions}
                         </a>
                     )}
-                </div>
+                </div>}
                 {daily && (
                     <section className="gr-wrap gr-band">
                         <div className="gr-line">
                             <div>
-                                <h2>Your daily brain gym</h2>
-                                <p>
-                                    A little practice makes a real difference.
-                                </p>
+                                <h2>{content.scenario.heading}</h2>
+                                <p>{content.scenario.description}</p>
                             </div>
-                            <a href={applicationUrl('/daily-challenge')}>
-                                All challenges
-                            </a>
+                            <a href={applicationUrl('/daily-challenge')}>{content.scenario.button_label}</a>
                         </div>
                         <div className="gr-two gr-gym">
                             <article>
                                 <span className="gr-tag">
                                     {challenge?.today
-                                        ? 'Today’s challenge'
-                                        : 'Daily Challenge'}
+                                        ? content.scenario.today_badge
+                                        : content.scenario.older_badge}
                                     {challenge && ' · ' + challenge.date}
                                 </span>
                                 <h2>
@@ -364,65 +320,44 @@ export default function Home({
                                     src={
                                         challenge?.cover
                                             ? applicationUrl(challenge.cover)
-                                            : '/images/home/growth/delivery-tradeoff.webp'
+                                            : applicationUrl(content.scenario.image || '/images/home/growth/delivery-tradeoff.webp')
                                     }
-                                    alt="Colleagues considering a delivery decision"
+                                    alt={content.scenario.alt}
                                 />
                                 <HomeAction href={challengeUrl}>
                                     {challenge?.today
-                                        ? 'Take today’s challenge'
+                                        ? content.scenario.today_action
                                         : challenge
-                                          ? 'Take the challenge'
-                                          : 'Browse challenges'}
+                                          ? content.scenario.older_action
+                                          : content.scenario.empty_action}
                                 </HomeAction>
                             </article>
                             <aside>
                                 <div className="gr-line">
-                                    <Clock size={20} />
-                                    <span className="gr-tag mint">
-                                        Every day
-                                    </span>
+                                    <HomeSlotIcon image={content.scenario.aside_icon_image} fallback={Clock} size={20} />
+                                    <span className="gr-tag mint">{content.scenario.frequency}</span>
                                 </div>
                                 <h3>
                                     {challenge?.minutes
                                         ? challenge.minutes + ' min.'
-                                        : 'Daily practice'}
+                                        : content.scenario.practice_label}
                                 </h3>
-                                <h4>One real situation.</h4>
-                                <p>
-                                    Think it through, write your response and
-                                    get AI-assisted feedback when available.
-                                </p>
+                                <h4>{content.scenario.aside_heading}</h4>
+                                <p>{content.scenario.aside_description}</p>
                             </aside>
                         </div>
                         <div className="gr-three gr-steps">
-                            {(
-                                [
-                                    [
-                                        Zap,
-                                        'Think & respond',
-                                        'Practice with a real scenario.',
-                                    ],
-                                    [
-                                        Sparkles,
-                                        'Get AI feedback',
-                                        'See what you did well.',
-                                    ],
-                                    [
-                                        TrendingUp,
-                                        'Keep improving',
-                                        'Know what to work on next.',
-                                    ],
-                                ] as const
-                            ).map(([Icon, title, copy]) => (
+                            {content.scenario.steps.map(({title, description: copy, icon_image}, index) => {
+                                const Icon = [Zap, Sparkles, TrendingUp][index % 3];
+                                return (
                                 <div className="gr-box gr-row" key={title}>
-                                    <Icon />
+                                    <HomeSlotIcon image={icon_image} fallback={Icon} />
                                     <div>
                                         <b>{title}</b>
                                         <small>{copy}</small>
                                     </div>
                                 </div>
-                            ))}
+                            );})}
                         </div>
                     </section>
                 )}
@@ -431,22 +366,20 @@ export default function Home({
                         <div className="gr-wrap">
                             <div className="gr-line">
                                 <div>
-                                    <h2>News &amp; Insights</h2>
-                                    <p>Stay curious. Stay ahead.</p>
+                                    <h2>{content.trends.heading}</h2>
+                                    <p>{content.trends.description}</p>
                                 </div>
-                                <a href={applicationUrl('/newsroom')}>
-                                    Explore all
-                                </a>
+                                {available(content.trends.button_url) && <a href={applicationUrl(content.trends.button_url)}>{content.trends.button_label}</a>}
                             </div>
                             {lead ? (
                                 <div className="gr-two pmw-editorial">
                                     <article>
                                         <a href={storyLink(lead)} aria-label={lead.title}>
-                                            <StoryCover key={lead.cover} story={lead} />
+                                            <StoryCover key={lead.slug + lead.cover + content.trends.image} story={lead} fallbackImage={content.trends.image} fallbackAlt={content.trends.alt} />
                                         </a>
                                         <div className="gr-line">
                                             <span className="gr-tag">
-                                                {lead.category ?? 'Insights'}
+                                                {lead.category ?? content.trends.default_category}
                                             </span>
                                             {!user?.is_admin && (
                                                 <button
@@ -495,13 +428,13 @@ export default function Home({
                                                         />
                                                     ) : (
                                                         <div className="gr-art">
-                                                            <Icon />
+                                                            <HomeSlotIcon image={content.trends.story_icons[i % content.trends.story_icons.length]?.icon_image} fallback={Icon} />
                                                         </div>
                                                     )}
                                                     <div>
                                                         <span className="gr-tag">
                                                             {item.category ??
-                                                                'Insights'}
+                                                                content.trends.default_category}
                                                         </span>
                                                         <b>{item.title}</b>
                                                         <small>
@@ -519,83 +452,61 @@ export default function Home({
                                     </div>
                                 </div>
                             ) : (
-                                <p>No published stories yet.</p>
+                                <>{content.trends.image && <img className="gr-news-preview" style={{maxWidth: '100%', height: 'auto'}} loading="lazy" src={applicationUrl(content.trends.image)} alt={content.trends.alt} />}<p>{content.trends.empty_message}</p></>
                             )}
                         </div>
                     </section>
                 )}
                 {visible('resume') && (
-                    <HomeResume href={content.resume.button_url} />
+                    <HomeResume content={content.resume} />
                 )}
-                {visible('ai_features') && <HomeAiPractice />}
+                {visible('ai_features') && <HomeAiPractice content={content.ai_features} />}
                 {(visible('courses') || (content.courses.enabled && coursePreviews.length > 0)) && (
                     <HomeCourses
                         courses={visible('courses') ? courses : coursePreviews}
-                        empty={content.courses.empty_message}
+                        content={content.courses}
                     />
                 )}
                 {showCommunity && (
                     <HomeCommunity
-                        posts={posts.slice(0, 2)}
-                        members={members}
+                        posts={posts}
                         content={content}
                         canInteract={canInteract}
                         onJoin={setJoinAction}
                         isDemo={isDemo}
-                        visibility={{
-                            community: visible('community'),
-                            members: visible('members'),
-                            skills: visible('skills'),
-                        }}
                     />
                 )}
-                <section className="gr-soft gr-band">
+                {visible('habits') && <section className="gr-soft gr-band">
                     <div className="gr-wrap">
-                        <h2>The everyday habit</h2>
-                        <p>Find a few minutes for yourself.</p>
+                        <h2>{content.habits.heading}</h2>
+                        <p>{content.habits.description}</p>
                         <div className="gr-three gr-habits">
-                            <div className="gr-box">
-                                <BookOpen />
-                                <h3>Read something new</h3>
-                                <p>A fresh perspective each day.</p>
-                            </div>
-                            <div className="gr-box">
-                                <Target />
-                                <h3>Think through a challenge</h3>
-                                <p>Build judgment with practice.</p>
-                            </div>
-                            <div className="gr-box">
-                                <Users />
-                                <h3>Learn from others</h3>
-                                <p>Share an idea or ask a question.</p>
-                            </div>
+                            {content.habits.items.map((item, index) => {
+                                const Icon = [BookOpen, Target, Users][index % 3];
+                                return <div className="gr-box" key={index}><HomeSlotIcon image={item.icon_image} fallback={Icon} /><h3>{item.title}</h3><p>{item.description}</p></div>;
+                            })}
                         </div>
                     </div>
-                </section>
+                </section>}
                 {visible('certification') && (
                     <section className="gr-wrap gr-band">
-                        <h2>More ways to grow</h2>
-                        <div className="gr-box gr-exam">
+                        <h2>{content.certification.section_heading}</h2>
+                        {visible('certification') && <div className="gr-box gr-exam">
                             <div>
-                                <span>
+                                {content.certification.simulator_icon_image ? <img src={applicationUrl(content.certification.simulator_icon_image)} alt="" width={48} height={48} style={{objectFit:'contain'}} /> : <span>
                                     <i />
                                     <i />
                                     <i />
                                     <i />
-                                </span>
+                                </span>}
                             </div>
-                            <h3>Exam Simulator</h3>
-                            <p>
-                                Prepare with realistic practice and clear
-                                feedback.
-                            </p>
-                            <HomeAction primary href="/simulators">
-                                Explore simulators
-                            </HomeAction>
-                        </div>
-                        {rewardPromotion && (
+                            <h3>{content.certification.section_title}</h3>
+                            <p>{content.certification.section_description}</p>
+                            <HomeAction primary href={content.certification.explore_url}>{content.certification.explore_label}</HomeAction>
+                        </div>}
+                        {visible('certification') && rewardPromotion && (
                             <details>
-                                <summary>Simulator offers</summary>
+                                <summary>{content.certification.offers_label}</summary>
                                 <HomeCertification
                                     content={content.certification}
                                     promotion={rewardPromotion}
@@ -612,37 +523,19 @@ export default function Home({
                 )}
                 {visible('join') && (
                     <section className="gr-wrap gr-join">
-                        <h2>{joinOverrides.heading || 'Make today count.'}</h2>
+                        <h2>{content.join.heading}</h2>
                         <p>
-                            {joinOverrides.description ||
-                                'One small step toward the professional you want to become.'}
+                            {content.join.description}
                         </p>
                         <div className="gr-actions">
                             <HomeAction href={content.join.button_url}>
-                                {joinOverrides.button_label ||
-                                    'Join PMwaypoint'}
+                                {content.join.button_label}
                             </HomeAction>
-                            <HomeAction className="gr-text" href="/pricing">
-                                Compare plans
-                            </HomeAction>
+                            <HomeAction className="gr-text" href={content.join.secondary_url}>{content.join.secondary}</HomeAction>
                         </div>
                     </section>
                 )}
-                <Dialog open={explore} onOpenChange={setExplore}>
-                    <DialogContent>
-                        <DialogTitle>Explore PMwaypoint</DialogTitle>
-                        <DialogDescription>
-                            Choose where to start.
-                        </DialogDescription>
-                        <div className="gr-menu">
-                            {actions.map((a) => (
-                                <a key={a.href} href={applicationUrl(a.href)}>
-                                    {a.label}
-                                </a>
-                            ))}
-                        </div>
-                    </DialogContent>
-                </Dialog>
+                {explore && <PublicExploreDialog member={Boolean(user && !user.is_admin)} visible={href=>href!=='/newsroom'||newsEnabled} onClose={()=>setExplore(false)}/>}
                 <JoinCommunityDialog
                     action={joinAction}
                     onClose={() => setJoinAction(null)}

@@ -114,4 +114,42 @@ final class CommunityEventTest extends TestCase
         $this->assertDatabaseHas('community_events', ['id' => $event->id, 'map_link' => null, 'map_path' => null]);
         $disk->assertMissing('community-events/old-map.jpg');
     }
+
+    public function test_section_headings_save_in_existing_event_editor_without_replacing_event_records(): void
+    {
+        $this->withoutVite();
+        $event = $this->event();
+        $url = '/admin/events/settings';
+        $data = [...\App\Domain\Events\EventPageContent::defaults(), 'listing_heading' => 'Upcoming sessions', 'detail_about' => 'Session overview'];
+        $this->actingAs(User::factory()->create(['onboarding_step'=>3, 'email_verified_at'=>now()]))->put($url, $data)->assertForbidden();
+        $this->actingAs(User::factory()->create(['is_admin'=>true, 'onboarding_step'=>3, 'email_verified_at'=>now()]));
+        $this->put($url, [...$data, 'detail_about'=>str_repeat('x', 121)])->assertSessionHasErrors('detail_about');
+        $this->put($url, $data)->assertSessionHasNoErrors()->assertRedirect();
+        $this->app['auth']->forgetGuards();
+        $this->get('/events')->assertInertia(fn (Assert $page) => $page->where('content.listing_heading', 'Upcoming sessions')->where('events.data.0.title', $event->title));
+        $this->get('/events/'.$event->slug)->assertInertia(fn (Assert $page) => $page->where('detailCopy.detail_about','Session overview')->where('event.title',$event->title)->where('event.registrationOpen',true)->missing('detailCopy.advertisements'));
+    }
+
+
+    public function test_event_sponsor_banner_and_icon_can_be_uploaded_reused_or_cleared(): void
+    {
+        $this->withoutVite();
+        $disk = \Illuminate\Support\Facades\Storage::fake('public');
+        $url = '/admin/events/settings';
+        $defaults = \App\Domain\Events\EventPageContent::defaults();
+        $this->actingAs(User::factory()->create(['is_admin'=>true,'onboarding_step'=>3,'email_verified_at'=>now()]));
+        $ad = ['company'=>'Sponsor','initials'=>'S','title'=>'Banner','description'=>'Community event','category'=>'Workshop','action'=>'Learn more','href'=>'https://example.org/events'];
+        $file = \Illuminate\Http\UploadedFile::fake()->image('banner.jpg',60,30);
+        $logo = \Illuminate\Http\UploadedFile::fake()->image('logo.png',40,40);
+        $this->put($url,[...$defaults,'advertisements'=>[$ad]])->assertSessionHasErrors('advertisements.0.image');
+        $this->post($url, [...$defaults, '_method'=>'put','advertisements'=>[[...$ad,'image_file'=>$file,'logo_file'=>$logo]]])->assertRedirect()->assertSessionHasNoErrors();
+        $saved = \App\Domain\Events\EventPageContent::load();
+        $this->assertStringEndsWith($file->hashName(),$saved['advertisements'][0]['image']);
+        $disk->assertExists('page-sections/events/'.$logo->hashName());
+        $this->get('/events')->assertInertia(fn(Assert $p)=>$p->where('content.advertisements.0.logo',fn($v)=>str_ends_with($v,$logo->hashName())));
+        $saved['advertisements'][0]['logo']='';
+        $this->put($url,$saved)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertEmpty(\App\Domain\Events\EventPageContent::load()['advertisements'][0]['logo']);
+    }
+
 }

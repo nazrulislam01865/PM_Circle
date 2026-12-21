@@ -11,11 +11,16 @@ const index = read('app/Http/Controllers/Scenario/ScenarioController.php').split
 const growth = read('resources/css/pm-growth-prototype.css');
 
 test('library uses one horizontal filter form, shared controls and responsive wrapping', () => {
-    for (const label of ['Search challenges', 'Topic', 'Level', 'Completion status', 'Sort', 'Discussion status', 'Publication date']) assert.ok(page.includes(`aria-label="${label}"`));
-    assert.match(page, /Reset filters/);
+    const defaults = JSON.parse(read('resources/js/data/daily-challenge.json'));
+    assert.equal(defaults.filters.searchLabel, 'Search challenges');
+    assert.match(page, /aria-label=\{content\.filters\.searchLabel\}/);
+    for (const label of ['Topic', 'Level', 'Completion status', 'Sort', 'Discussion status', 'Publication date']) assert.ok(page.includes(`aria-label="${label}"`));
+    assert.match(page, /content\.library\.resetLabel/);
+    assert.equal(defaults.library.resetLabel, 'Reset filters');
     assert.match(page, /className="filters"/);
     assert.match(page, /scenarios.current_page < scenarios.last_page/);
-    assert.match(page, /Load more/);
+    assert.match(page, /content\.library\.moreLabel/);
+    assert.equal(defaults.library.moreLabel, 'Load more');
     assert.match(growth, /\.growth-ui \.filters\{[^}]*flex-wrap:wrap/);
 });
 test('cards show dynamic image, metadata, reaction and share actions including featured scenarios', () => {

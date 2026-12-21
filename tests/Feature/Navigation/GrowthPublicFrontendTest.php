@@ -46,6 +46,18 @@ final class GrowthPublicFrontendTest extends TestCase
         $this->get(route('growth.search', ['q' => 'scope']))->assertOk()->assertInertia(fn (Assert $page) => $page->missing('groups.articles'));
     }
 
+    public function test_career_search_adds_guarded_destinations_without_private_data(): void
+    {
+        $this->withoutVite();
+        $this->get(route('growth.search', ['q' => 'resume', 'type' => 'career']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('public/GrowthSearch')->where('selectedType', 'career')
+            ->has('groups.career', 1)->where('groups.career.0.href', '/ai-resume-assistant')
+            ->missing('groups.people')->missing('groups.platform'));
+        $this->get(route('growth.search', ['q' => 'AI at PMwaypoint']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('groups.platform', 1)->where('groups.platform.0.href', '/explore-ai'));
+        $this->get('/membership?view=usage')->assertRedirect(route('login'));
+    }
+
     public function test_the_original_member_home_redirect_is_preserved(): void
     {
         $this->withoutVite();

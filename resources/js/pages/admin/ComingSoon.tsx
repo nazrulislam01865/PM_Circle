@@ -39,6 +39,7 @@ export default function ComingSoon({ launchAt, timezone, updateUrl, previewUrl, 
             }});
         }}>
             <div className="pm-admin-section-heading"><h2>Launch settings</h2><p>Set the date and time displayed on the coming soon page.</p></div>
+            <a href={applicationUrl('/admin/public-pages/launch-content')} className="pm-admin-button pm-admin-button-quiet">Edit Coming Soon page sections</a>
             <fieldset className="pm-admin-field-grid" disabled={form.processing}>
                 <div className="pm-admin-field">
                     <label htmlFor="launch-at">Launch date and time (Bangladesh time)</label>

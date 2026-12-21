@@ -1,0 +1,28 @@
+{
+  "banner": {
+    "title": "Search",
+    "description": "Find content, conversations and people.",
+    "pageTitle": "Search PMwaypoint",
+    "image": null,
+    "imageAlt": null
+  },
+  "filters": {
+    "searchLabel": "Search PMwaypoint",
+    "typeLabel": "Search result type",
+    "action": "Search",
+    "all": "All results",
+    "challenges": "Challenges",
+    "articles": "Articles",
+    "posts": "Community",
+    "people": "People",
+    "career": "Career tools",
+    "platform": "Platform"
+  },
+  "results": {
+    "oneResult": "result",
+    "manyResults": "results",
+    "prompt": "Enter at least two characters to search.",
+    "empty": "No matching results. Try a different search.",
+    "emptyIcon": null
+  }
+}

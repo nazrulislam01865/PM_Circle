@@ -1,0 +1,25 @@
+/* Policy document navigation is scoped to the named prototype surfaces. */
+.pm-launch-policy-surface nav.pm-policy-navigation {
+    font-family: var(--pmw-font);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pmw-policy-nav-gap);
+    border-bottom: var(--pmw-border-width) solid var(--pmw-policy-nav-line);
+    margin: var(--pmw-policy-nav-margin-start) 0 var(--pmw-policy-nav-margin-end);
+}
+.pm-launch-policy-surface nav.pm-policy-navigation a {
+    padding: var(--pmw-policy-nav-pad-y) var(--pmw-policy-nav-pad-x);
+    border-radius: var(--pmw-policy-nav-radius) var(--pmw-policy-nav-radius) 0 0;
+    font-size: var(--pmw-policy-nav-type);
+    color: var(--pmw-policy-nav-ink);
+    text-decoration: none;
+}
+.pm-launch-policy-surface nav.pm-policy-navigation a:is([aria-current="page"], :hover) {
+    background: var(--pmw-policy-nav-active-surface);
+    color: var(--pmw-policy-nav-active-ink);
+    font-weight: var(--pmw-weight-bold);
+}
+.pm-launch-policy-surface nav.pm-policy-navigation a:focus-visible {
+    outline: var(--pmw-policy-focus-width) solid var(--pmw-accent);
+    outline-offset: var(--pmw-policy-focus-offset);
+}

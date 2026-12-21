@@ -315,6 +315,8 @@
         transform: translateX(0);
         visibility: visible;
         pointer-events: auto;
+        /* Make the drawer focusable immediately; only the slide animates on open. */
+        transition: transform .16s ease;
         box-shadow: 10px 0 32px color-mix(in srgb, var(--ink) 14%, transparent);
     }
     .pm-member-sidebar-layout .pm-dash-scrim { display: block; position: fixed; inset: 0; z-index: 120; border: 0; background: color-mix(in srgb, var(--pm-solid-navy) 42%, transparent); }
@@ -333,7 +335,8 @@
     .pm-member-compact-header .pm-member-compact-brand .pm-brand-copy { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .pm-member-content-frame > .pm-member-restored-sidebar { transition: none; }
+    .pm-member-content-frame > .pm-member-restored-sidebar,
+    .pm-member-content-frame > .pm-member-restored-sidebar.is-open { transition: none; }
 }
 
 @media (max-width: 1050px) {
@@ -520,3 +523,5 @@
 .pm-member-breadcrumb .pm-member-access-locked { font: inherit; padding: 0; color: var(--pm-guide-blue); text-decoration: underline; }
 .pm-member-access-locked:focus-visible { outline: 2px solid var(--pm-guide-focus); outline-offset: 2px; }
 
+
+.pm-member-growth-content { min-width: 0; }

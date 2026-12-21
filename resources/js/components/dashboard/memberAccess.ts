@@ -6,6 +6,7 @@ export function memberRouteAllowed(access: MemberFeatureAccess | undefined, href
     const url = new URL(href, 'https://pmwaypoint.local');
     const path = url.pathname.replace(/^\/home(?=\/|$)/, '').replace(/\/+$/, '') || '/';
     const tab = url.searchParams.get('tab');
+    if (path === '/dashboard' && url.searchParams.get('growth') === 'milestones' && url.searchParams.get('view') !== 'community') return access.activity !== false;
     if (path === '/exams/pmp/sample') return access.examSample === true;
     if (['/simulators', '/exam-simulator', '/exam-simulator/pmp', '/exam-simulator/pmp/details', '/exams/pmp', '/exams/pmp/enter', '/exams/scrum', '/simulators/scrum', '/dashboard/features/pmp', '/dashboard/features/scrum'].includes(path)) return access.examSimulator;
     if (path === '/learning' || path === '/dashboard/learning') {

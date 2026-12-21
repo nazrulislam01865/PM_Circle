@@ -7,6 +7,7 @@ use App\Domain\Billing\Queries\MemberFeatureAccess;
 use App\Domain\Billing\Queries\ModuleAccess;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Learning\CourseLessonProgress;
 use App\Support\Admin\PageVisibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -32,6 +33,11 @@ final class GrowthWorkspace
             'milestones' => PageVisibility::available('/dashboard/features/achievements') && ModuleAccess::enabled($plan, 'activity', MemberFeatureAccess::allows($plan, 'plus')),
             'challengeSaved' => $challenge && PageVisibility::blocked(PageVisibility::rules(), '/dashboard/daily-challenge', ['tab' => 'saved']) === null,
             'postSaved' => $community && PageVisibility::available('/saved-posts'),
+            'resumeBuilder' => $section('resume', '/dashboard/resume-assistant'),
+            'interviewPrep' => MemberFeatureAccess::interviewCounts($plan) !== [] && PageVisibility::available('/interview-preparation'),
+            'aiUsage' => PageVisibility::available('/membership'),
+            'myLearning' => $section('learning_progress', '/dashboard/learning/my-learning'),
+            'savedCourses' => $section('course_browse', '/saved-courses'),
         ];
     }
 
@@ -54,11 +60,11 @@ final class GrowthWorkspace
             $q = $saved
                 ? DB::table('scenario_reactions as b')->join('scenarios as s', 's.id', '=', 'b.scenario_id')->where('b.user_id', $id)->where('b.type', 'save')->whereIn('s.status', ['published', 'closed'])->where('s.published_at', '<=', now())
                 : $this->answers($id);
-            $sources['challenge'] = $q->groupBy('s.id', 's.slug', 's.title', 's.summary')->selectRaw("s.id, 'challenge' AS kind, s.slug AS handle, s.title, s.summary AS detail, MAX(s.cover_image_path) AS media, MAX(".($saved ? 'b' : 'r').'.created_at) AS occurred_at');
+            $sources['challenge'] = $q->groupBy('s.id', 's.slug', 's.title', 's.summary')->selectRaw("s.id, 'challenge' AS kind, s.slug AS handle, s.title, s.summary AS detail, MAX(s.cover_image_path) AS media, MAX(CAST(s.topics AS TEXT)) AS topic, MAX(s.difficulty) AS level, MAX(s.minutes) AS minutes, MAX(".($saved ? 'b' : 'r').'.created_at) AS occurred_at');
         }
         if ($a['news']) {
             $q = $this->issues()->join($saved ? 'newsletter_bookmarks as b' : 'member_growth_article_reads as b', $saved ? 'b.article_id' : 'b.issue_id', '=', 'n.id')->where('b.user_id', $id);
-            $sources['news'] = $q->selectRaw("n.id, 'news' AS kind, n.slug AS handle, n.title, n.summary AS detail, CASE WHEN n.cover_path IS NOT NULL AND n.cover_status='ready' THEN 'ready' ELSE NULL END AS media, ".($saved ? 'b.created_at' : 'b.first_read_at').' AS occurred_at');
+            $sources['news'] = $q->selectRaw("n.id, 'news' AS kind, n.slug AS handle, n.title, n.summary AS detail, CASE WHEN n.cover_path IS NOT NULL AND n.cover_status='ready' THEN 'ready' ELSE NULL END AS media, n.category AS topic, NULL AS level, NULL AS minutes, ".($saved ? 'b.created_at' : 'b.first_read_at').' AS occurred_at');
         }
         if ($a['community'] && (! $saved || $a['postSaved'])) {
             $q = Post::query()->forFeed($saved ? 'saved' : 'all', $id)->where('posts.published_at', '<=', now())->toBase();
@@ -69,7 +75,7 @@ final class GrowthWorkspace
             } else {
                 $q->where('posts.author_id', $id);
             }
-            $sources['community'] = $q->selectRaw("posts.id, 'community' AS kind, CAST(posts.id AS TEXT) AS handle, posts.title, SUBSTR(posts.body,1,240) AS detail, posts.image_path AS media, ".($saved ? 'b.created_at' : 'posts.published_at').' AS occurred_at');
+            $sources['community'] = $q->selectRaw("posts.id, 'community' AS kind, CAST(posts.id AS TEXT) AS handle, posts.title, SUBSTR(posts.body,1,240) AS detail, posts.image_path AS media, posts.topic, NULL AS level, NULL AS minutes, ".($saved ? 'b.created_at' : 'posts.published_at').' AS occurred_at');
         }
 
         return $sources;
@@ -100,7 +106,7 @@ final class GrowthWorkspace
         return null;
     }
 
-    private function stream(array $sources, ?string $kind, int $per, int $page = 1, ?string $after = null): array
+    private function stream(array $sources, ?string $kind, int $per, int $page = 1, ?string $after = null, bool $saved = false): array
     {
         $queries = $kind ? array_intersect_key($sources, [$kind => true]) : $sources;
         if (! $queries) {
@@ -119,6 +125,7 @@ final class GrowthWorkspace
             'items' => $rows->take($per)->map(fn ($r) => [
                 'id' => $r->kind.':'.$r->id, 'kind' => $r->kind, 'title' => $r->title ?: Str::limit((string) $r->detail, 90),
                 'media' => self::media($r), 'detail' => Str::limit((string) $r->detail, 200), 'date' => $r->occurred_at,
+                ...($saved ? ['topic' => $r->kind === 'challenge' ? (json_decode($r->topic ?? '[]', true)[0] ?? null) : $r->topic, 'level' => $r->level, 'minutes' => $r->minutes] : []),
                 'href' => match ($r->kind) {
                     'challenge' => '/dashboard/daily-challenge/', 'news' => '/newsroom/', default => '/posts/'
                 }.rawurlencode($r->handle),
@@ -142,7 +149,7 @@ final class GrowthWorkspace
         $events = $this->eventSources($id, $a, false);
         $saved = $this->eventSources($id, $a, true);
         if ($tab === 'saved') {
-            return $data + ['stream' => $this->stream($saved, $kind, 12, $page)];
+            return $data + ['stream' => $this->stream($saved, $kind, 12, $page, saved: true)];
         }
         if ($tab === 'progress') {
             return $data + $this->progress($id, $a, $period, $today, $page);
@@ -192,9 +199,24 @@ final class GrowthWorkspace
         }
         $todayChallenge = $challengeByDay->get($today->toDateString());
         $latest = $a['news'] ? $this->issues()->orderByDesc('published_at')->orderByDesc('id')->value('slug') : null;
+        $continue = null;
+        if ($a['myLearning']) {
+            $catalog = app(CourseLessonProgress::class)->enrolledCourses($user, app(CurrentMemberPlan::class)->code($user), includeNextLesson: true);
+            foreach ($catalog as $course) {
+                if (! $course['eligible'] || $course['completed'] >= $course['total']) {
+                    continue;
+                }
+                $href = '/dashboard/learning/courses/'.rawurlencode($course['slug']).'/lessons/'.$course['next'];
+                if (PageVisibility::available($href)) {
+                    $continue = ['title' => $course['title'], 'href' => $href, 'percent' => $course['percent'],
+                        'completed' => $course['completed'], 'total' => $course['total'], 'lesson' => $course['nextLesson']];
+                    break;
+                }
+            }
+        }
 
         return $data + ['completed' => $counts['challenge'] ?? null, 'read' => $counts['news'] ?? null, 'savedCount' => $savedCount,
-            'average' => $avg === null ? null : round((float) $avg, 1), 'habits' => $checked, 'week' => $week,
+            'average' => $avg === null ? null : round((float) $avg, 1), 'habits' => $checked, 'week' => $week, 'continueCourse' => $continue,
             'suggestions' => array_filter(['challenge' => $a['challenge'] ? ($todayChallenge ? '/dashboard/daily-challenge/'.rawurlencode($todayChallenge->slug) : '/dashboard/daily-challenge') : null, 'news' => $a['news'] ? ($latest ? '/newsroom/'.rawurlencode($latest) : '/newsroom') : null, 'community' => $a['community'] ? '/community' : null]),
             'stream' => $a['activity'] ? $this->stream($events, null, 5, 1, $cutoff) : null, 'milestones' => $a['milestones'] ? $milestones : []];
     }

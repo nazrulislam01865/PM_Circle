@@ -1,11 +1,13 @@
+import { EditorialIcon } from '@/components/pm/EditorialIcon';
+import type editorial from '@/data/member-directory.json';
 import { Head, Link } from '@inertiajs/react';
 import { UserRoundX } from 'lucide-react';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import { applicationUrl } from '@/lib/application-url';
 
-export default function Unavailable({ownerPreviewHref}:{ownerPreviewHref?:string}) {
-    return <GrowthLayout mainClassName="wrap section"><Head title="Profile unavailable"/>
-        {ownerPreviewHref&&<Link className="btn outline" href={applicationUrl(ownerPreviewHref)}>Back to owner view</Link>}
-        <div className="empty"><UserRoundX className="ico" aria-hidden="true"/><p>{ownerPreviewHref?'This profile is private.':'This member’s public profile is not available.'}</p>
-        {!ownerPreviewHref&&<Link className="link" href={applicationUrl('/members')}>View member directory</Link>}</div></GrowthLayout>;
+export default function Unavailable({content,ownerPreviewHref}:{content:Pick<typeof editorial, 'unavailable'>;ownerPreviewHref?:string}) {
+    return <GrowthLayout mainClassName="wrap section"><Head title={content.unavailable.title}/>
+        {ownerPreviewHref&&<Link className="btn outline" href={applicationUrl(ownerPreviewHref)}>{content.unavailable.ownerLinkLabel}</Link>}
+        <div className="empty"><EditorialIcon src={content.unavailable.icon} size={20} className="ico"><UserRoundX className="ico" aria-hidden="true"/></EditorialIcon><p>{ownerPreviewHref?content.unavailable.ownerPreviewText:content.unavailable.guestText}</p>
+        {!ownerPreviewHref&&<Link className="link" href={applicationUrl('/members')}>{content.unavailable.directoryLabel}</Link>}</div></GrowthLayout>;
 }

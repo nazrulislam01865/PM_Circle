@@ -21,7 +21,7 @@ final class ScrumSimulatorController extends Controller
                 : to_route('exams.scrum.index');
         }
 
-        return Inertia::render('public/ComingSoon', ['title' => 'Scrum / CSM Simulator']);
+        return \App\Http\Controllers\PublicSite\SimulatorPreviewController::render('scrum');
     }
 
     public function __invoke(Request $request, CurrentMemberPlan $plans): Response

@@ -1,4 +1,4 @@
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -13,6 +13,18 @@ const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
 // Apply the saved appearance before any page mounts.
 initializeTheme();
+
+// Inertia retains <html> across visits, including browser back/forward.
+// Sync only on navigation, not prefetch, to keep the admin boundary intact.
+if (typeof document !== 'undefined') {
+    router.on('navigate', ({ detail: { page } }) => {
+        const path = new URL(page.url, window.location.origin).pathname;
+        const frontend = !page.component.startsWith('admin/') && !page.component.startsWith('errors/')
+            && page.component !== 'auth/admin-login' && !/^\/(?:home\/)?admin(?:\/|$)/.test(path);
+        if (frontend) document.documentElement.dataset.pmBrand = 'growth';
+        else delete document.documentElement.dataset.pmBrand;
+    });
+}
 
 void createInertiaApp({
     async resolve(name, page) {

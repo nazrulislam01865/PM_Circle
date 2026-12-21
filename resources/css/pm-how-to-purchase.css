@@ -58,3 +58,30 @@
 }
 
 .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-member-public-content .pm-purchase-support.pm-container { padding: var(--pm-guide-card-padding); }
+
+/* The existing payment guide uses inline actions rather than the larger legacy banner buttons. */
+.growth-ui .pm-launch-policy-surface .pm-purchase-tabs {
+    gap: var(--pmw-space-1);
+    padding: var(--pmw-space-1);
+    margin-block: var(--pmw-policy-card-content-gap) var(--pmw-space-4);
+    background: var(--pm-guide-pale);
+    border: var(--pmw-border-width) solid var(--pm-guide-line);
+    border-radius: var(--pmw-radius-button);
+}
+.growth-ui .pm-launch-policy-surface .pm-guide-button {
+    font: var(--pmw-weight-normal) var(--pmw-type-body)/var(--line-body) var(--pmw-font);
+}
+.growth-ui .pm-launch-policy-surface .pm-guide-button svg {
+    width: var(--pmw-space-4);
+    height: var(--pmw-space-4);
+}
+.growth-ui .pm-launch-policy-surface .pm-purchase-step-number {
+    width: var(--pmw-space-8);
+    height: var(--pmw-space-8);
+    border: var(--pmw-border-width) solid var(--pm-guide-line);
+    border-radius: var(--pmw-radius-pill);
+    background: var(--pm-guide-pale);
+    color: var(--pm-guide-blue);
+    font-size: var(--pm-guide-text-control);
+    font-weight: var(--pmw-weight-bold);
+}

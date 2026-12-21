@@ -9,10 +9,10 @@ const controller=read('app/Http/Controllers/Account/ResumeAssistantController.ph
 const service=read('app/Domain/Identity/Services/ResumeAssistantProfile.php');
 const validation=read('app/Http/Requests/Settings/ResumeAssistantRequest.php');
 test('builder uses shared member shell and central UI control roles',()=>{
-    assert.match(page,/<MemberDashboardLayout dashboard=\{memberShell\}>/);
+    assert.match(page, /<GrowthLayout mainClassName="[^"]*pm-resume-route-body[^"]*">/);
     assert.match(page,/<FormField (?:key=\{key\} )?label=/);
     assert.match(page, /<ResumeBuilderStepper active=\{activeGroup\} completed=\{completeGroups\}/);
-    assert.match(page,/<h1>Resume Builder/);
+    assert.match(page,/<h1>AI Resume Builder<\/h1>/);
     assert.match(css,/var\(--text-h3\)/);
     assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i);
     assert.match(css,/grid-template-columns:minmax\(0,4fr\) minmax\(0,5fr\)/);

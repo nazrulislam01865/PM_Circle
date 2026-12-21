@@ -49,7 +49,8 @@ test('guest and member details share the in-card title and the same illustration
     const routes = read('routes/application.php');
     assert.match(routes, /Route::get\('\/scenarios\/\{scenario:slug\}', \[ScenarioController::class, 'show'\]\)/);
     assert.match(routes, /Route::get\('\/dashboard\/daily-challenge\/\{scenario:slug\}', \[ScenarioController::class, 'show'\]\)/);
-    assert.match(page, /<h1>\{scenario.title\}<\/h1>[\s\S]*?<ChallengeArt scenario=\{scenario\}[\s\S]*?<h2>The situation<\/h2>/);
+    assert.match(page, /<h1>\{scenario.title\}<\/h1>[\s\S]*?<ChallengeArt scenario=\{scenario\}[\s\S]*?<h2>\{content\.detail\.situationTitle\}<\/h2>/);
+    assert.equal(JSON.parse(read('resources/js/data/daily-challenge.json')).detail.situationTitle, 'The situation');
     assert.match(read('resources/js/components/scenarios/GrowthScenarioCard.tsx'), /<ScenarioImage scenario=\{scenario\}/);
     assert.match(growth, /\.growth-ui \.gc-art img \{[^}]*object-fit: cover/);
 });

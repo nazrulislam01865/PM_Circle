@@ -35,7 +35,10 @@ test('lesson notes and course-wide notes have distinct entry points', () => {
     const panels = read('resources/js/components/learning/LessonCommunityPanels.tsx');
     assert.match(lesson, /id:'notes',label:'My notes'/);
     assert.match(panels, /id="lesson-notes">My notes<\/h2>/);
-    assert.match(lesson, /content:\(\)=>[^\n]*<button className="pm-lesson-link"[^>]*onClick=\{openAllNotes\}[^>]*>All notes<\/button>/);
+    const outlineTools = lesson.match(/const outlineTools\s*=\s*([\s\S]*?);\n\s*const panels/)?.[1] ?? '';
+    assert.match(outlineTools, /<button[^>]*aria-haspopup="dialog"[^>]*onClick=\{openAllNotes\}[^>]*>All notes<\/button>/);
+    assert.match(lesson, /content:\(\)\s*=>[^\n]*\{outlineTools\}/);
+    assert.match(lesson, /<aside[^>]*aria-label="Lesson tools"[^>]*>[^\n]*\{outlineTools\}/);
     assert.match(lesson, /<Dialog open=\{panel==='all-notes'\}/);
     assert.match(lesson, /<Sheet open=\{panel!==null&&panel!=='all-notes'\}/);
     assert.match(lesson, /<SheetContent side="bottom"/);

@@ -1,18 +1,20 @@
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import {
-    CourseAccessCard, CourseDetailCurriculum, CourseDetailExtraPanel, CourseDetailHero,
+    CourseDetailExtraPanel, CourseEngagementActions, CourseDetailOverview, CourseDetailCurriculum,
     CourseDetailPracticePanel, CourseDetailResourcesPanel,
-    CourseDetailOverview, CourseDetailTabs, CourseProviderCard, courseActionError, type CourseDetailTab,
+    CourseProviderCard, courseActionError,
 } from '@/components/learning/CourseDetail';
-import { CertificateCard } from '@/components/learning/CourseWorkspace';
-import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import type { CatalogSettings } from '@/components/learning/catalogSettings';
+import { CourseDetailCopy } from '@/components/learning/CourseDetail';
+import { CourseArt, CourseLink, CourseNav, CourseSurface, durationLabel, tierLabel } from '@/components/learning/CoursePrototype';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview, CourseCertificate } from '@/types/learning';
 import { demoCourseHref } from '@/types/learning';
 
 type CourseShowProps = {
+    catalogSettings?: CatalogSettings;
     course: DemoCourseDetailData;
     isMember: boolean;
     isAuthenticated: boolean;
@@ -25,6 +27,7 @@ type CourseShowProps = {
     practice: CoursePracticeSettings;
     resources: CourseResourceData[];
     nextLesson?: number;
+    completion?: {total:number;completed:number;percent:number}|null;
     certificate?: CourseCertificate | null;
     reviews?: CourseReview[];
     ratingDistribution?: number[];
@@ -32,8 +35,8 @@ type CourseShowProps = {
     ownReview?: OwnCourseReview | null;
 };
 
-export default function CourseShow({ course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, certificate }: CourseShowProps) {
-    const [activeSection, setActiveSection] = useState<CourseDetailTab>('overview');
+export default function CourseShow({ catalogSettings, course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, certificate, completion }: CourseShowProps) {
+
     const [submitting, setSubmitting] = useState(false);
     const [saving, setSaving] = useState(false);
     const [recommending, setRecommending] = useState(false);
@@ -42,11 +45,11 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
         let frame = 0;
         const openAnchor = () => {
             if (window.location.hash !== '#course-reviews') return;
-            setActiveSection('reviews');
+            document.querySelector('details[data-course-extras]')?.setAttribute('open','');
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => document.getElementById('course-reviews')?.scrollIntoView({block:'start'}));
         };
-        setActiveSection('overview');
+
         openAnchor();
         window.addEventListener('hashchange', openAnchor);
         return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', openAnchor); };
@@ -60,13 +63,6 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
     const root = memberView ? '/dashboard/learning' : '/learning';
     const url = memberView ? `${root}/courses/${encodeURIComponent(course.slug)}` : demoCourseHref(course.slug);
 
-    const jump = (tab: CourseDetailTab) => {
-        const target = document.getElementById(`course-${tab}`);
-        if (!target) return;
-        setActiveSection(tab);
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    };
     const enroll = () => {
         if (actionLock.current || !isMember || !eligible || enrolled) return;
         actionLock.current = true;
@@ -106,33 +102,19 @@ export default function CourseShow({ course, isMember, isAuthenticated, eligible
         });
     };
 
-    return <PublicLayout siteLayout guideLayout active="/learning">
-        <Head title={`${course.title} | Learn & Practice`} />
-        <div className="pm-course-detail pm-guide-public-shell">
-            <div className="pm-container pm-course-detail-inner">
-                <nav className="pm-course-detail-breadcrumb" aria-label="Breadcrumb">
-                    <Link href={applicationUrl(memberView ? `${root}?tab=courses` : root)}>Browse courses</Link><span aria-hidden="true">/</span>
-                    <span aria-current="page">{course.title}</span>
-                </nav>
-                <div className="pm-course-detail-grid">
-                    <CourseDetailHero course={course} catalogRoot={root} isMember={isMember} saved={saved} saving={saving || submitting || recommending} onSave={toggleSave} recommended={recommended} recommendCount={recommendCount} recommendationBusy={saving || submitting || recommending} onRecommend={toggleRecommendation} recommendError={recommendError} recommendGuestHref={isMember || isAdmin ? undefined : isAuthenticated ? '/join/step/2' : '/login'} saveError={saveError} />
-                    <div className="pm-course-detail-main">
-                        <CourseDetailTabs onChange={jump} active={activeSection === 'resources' && !(canRead && resources.length) ? 'overview' : activeSection} showResources={canRead && resources.length > 0} showQuestions={!!course.presentation?.faq?.length} />
-                        <CourseDetailOverview course={course} />
-                        <CourseDetailCurriculum course={course} canRead={canRead} lessonRoot={root} />
-                        <CourseDetailPracticePanel course={course} practice={practice} canRead={canRead} lessonRoot={root} />
-                        <CourseDetailExtraPanel active="reviews" course={course} practice={practice} reviews={reviews} ratingDistribution={ratingDistribution} hasMoreReviews={hasMoreReviews} ownReview={ownReview} canRead={canRead} />
-                        <CourseDetailExtraPanel active="questions" course={course} practice={practice} />
-                        {canRead && resources.length > 0 && <CourseDetailResourcesPanel course={course} resources={resources} canRead={canRead} />}
-                    </div>
-                    <aside className="pm-course-detail-aside" aria-label="Course enrollment and provider">
-                        <CourseAccessCard course={course} practice={practice} resources={resources} isMember={isMember} isAuthenticated={isAuthenticated} isAdmin={isAdmin}
-                            eligible={eligible} enrolled={enrolled} memberTier={memberTier} submitting={submitting || saving || recommending} error={enrollmentError} lessonHref={course.lessons.length ? `${url}/lessons/${nextLesson}` : undefined} onEnroll={enroll} onViewCurriculum={() => jump('curriculum')} />
-                        {certificate && <CertificateCard certificate={certificate} root={root} />}
-                        <CourseProviderCard course={course} />
-                    </aside>
-                </div>
-            </div>
-        </div>
-    </PublicLayout>;
+    const units = new Map<string, {title:string;position:number}[]>();
+    course.lessons.forEach((lesson, index)=>{
+        const group=lesson.sectionTitle || 'Lessons';
+        units.set(group, [...(units.get(group)??[]), {title:lesson.title, position:index+1}]);
+    });
+    const busy=submitting||saving||recommending;
+    return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><CourseNav root={root}/>
+        <section className={'co-coursehero '+(course.accessTier==='free'?'mint':'violet')}><div><div className="co-tags"><span className="tag green">{tierLabel(course.accessTier)}</span>{course.level&&<span className="tag ink">{course.level}</span>}</div><h1>{course.title}</h1><p>{course.summary}</p><span className="tag">{course.lessons.length} {course.lessons.length===1?'lesson':'lessons'}{course.minutes?' · '+durationLabel(course.minutes):''}</span></div><CourseArt src={course.coverUrl || catalogSettings?.fallback_cover} fallbackIcon={catalogSettings?.fallback_icon} topic={course.category} tier={course.accessTier} hero/></section>
+        <div className="co-detail"><div className="stack"><section className="card co-panel"><h2>{catalogSettings?.outcomes_title ?? 'What you’ll learn'}</h2>{course.objectives?.length?<ul className="co-outcomes">{course.objectives.map((o,i)=><li key={i}>{o}</li>)}</ul>:<p>{course.overview||course.summary}</p>}{course.presentation?.audience&&<><h3>{catalogSettings?.audience_title ?? 'Who it’s for'}</h3><p>{course.presentation.audience}</p></>}</section>
+        <section className="card co-panel"><h2>{catalogSettings?.syllabus_title ?? 'Course syllabus'}</h2>{units.size?[...units].map(([name,lessons],i)=><details key={name} className="co-unit" open={i===0}><summary>{name}</summary><ol>{lessons.map(l=><li key={l.position}><div><b>{l.title}</b></div>{canRead?<CourseLink to={url+'/lessons/'+l.position}>Open lesson</CourseLink>:<span className="tag ink">Locked</span>}</li>)}</ol></details>):<p>{catalogSettings?.syllabus_empty ?? 'No lessons have been published yet.'}</p>}</section></div>
+        <aside className="stack"><section className="card co-panel"><h2>{canRead ? (catalogSettings?.progress_title ?? 'Your progress') : (catalogSettings?.access_title ?? 'Start learning')}</h2>{canRead&&completion&&<><progress className="co-progress" value={completion.percent} max={100} aria-label="Course completion"/><p>{completion.completed} of {completion.total} lessons completed</p></>}{!eligible&&isMember&&<p>This course is not included in your current membership.</p>}<div className="rb-actions">{!canRead&&course.lessons.length>0&&<CourseLink to={url+'/lessons/1'} kind="btn outline">View lesson outline</CourseLink>}{isAdmin?<p>Published course preview</p>:!isMember?<CourseLink to={isAuthenticated?'/join/step/2':'/login'} kind="btn">{isAuthenticated?'Finish joining':'Sign in to enroll'}</CourseLink>:!eligible?<CourseLink to="/membership" kind="btn">See plan &amp; usage</CourseLink>:!enrolled?<button type="button" className="btn" disabled={busy||!course.lessons.length} onClick={enroll}>{submitting?'Enrolling…':course.accessTier==='free'?'Enroll for free':'Enroll in course'}</button>:course.lessons.length?<CourseLink to={url+'/lessons/'+nextLesson} kind="btn">Continue learning</CourseLink>:<p>No lessons available yet.</p>}{isMember&&<button type="button" className="btn outline" disabled={busy} aria-pressed={saved} onClick={toggleSave}>{saved?'Saved ✓':'Save course'}</button>}</div>
+        {enrollmentError&&<p role="alert">{enrollmentError}</p>}{saveError&&<p role="alert">{saveError}</p>}{certificate&&<CourseLink to={root+'/certificates/'+encodeURIComponent(certificate.reference)} kind="btn outline">View certificate</CourseLink>}</section>{course.certificateEnabled&&<section className="card co-panel"><h2>{catalogSettings?.certificate_title ?? 'Completion certificate'}</h2><p>{catalogSettings?.certificate_description ?? 'Complete the course requirements to earn a PMwaypoint course completion certificate, not a professional credential.'}</p></section>}
+        <section className="card co-panel"><h2>{catalogSettings?.feedback_title ?? 'Course feedback'}</h2><CourseEngagementActions {...{course,isMember,saved,saving:busy,onSave:toggleSave,recommended,recommendCount,recommendationBusy:busy,onRecommend:toggleRecommendation,recommendGuestHref:isMember||isAdmin?undefined:isAuthenticated?'/join/step/2':'/login'}}/>{recommendError&&<p role="alert">{recommendError}</p>}</section></aside></div>
+        <details className="co-extras" data-course-extras><summary>{catalogSettings?.extras_title ?? 'Reviews, resources and course details'}</summary><div className="stack"><CourseDetailOverview course={course}/><CourseDetailCurriculum course={course} canRead={canRead} lessonRoot={root}/><CourseProviderCard course={course}/><CourseDetailPracticePanel {...{course,practice,canRead,lessonRoot:root}}/><CourseDetailExtraPanel active="reviews" {...{course,practice,reviews,ratingDistribution,hasMoreReviews,ownReview,canRead}}/><CourseDetailExtraPanel active="questions" {...{course,practice}}/>{canRead&&resources.length>0&&<CourseDetailResourcesPanel {...{course,resources,canRead}}/>}</div></details>
+    </CourseSurface></CourseDetailCopy.Provider>;
 }

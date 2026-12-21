@@ -6,6 +6,7 @@ use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Admin\PageVisibility;
+use App\Support\Admin\PublicPageContent;
 use App\Support\Home\GrowthPublicContent;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,7 +16,7 @@ final class GrowthSearchController extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        $input = $request->validate(['q' => 'nullable|string|max:100', 'type' => 'nullable|in:all,challenges,articles,posts,people']);
+        $input = $request->validate(['q' => 'nullable|string|max:100', 'type' => 'nullable|in:all,challenges,articles,posts,people,career']);
         $term = trim($input['q'] ?? '');
         $type = $input['type'] ?? 'all';
         $groups = [];
@@ -23,6 +24,25 @@ final class GrowthSearchController extends Controller
         $allowed = static fn (string $path): bool => PageVisibility::blocked($rules, $path) === null;
         $filter = '%'.strtr(mb_strtolower($term), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         if (mb_strlen($term) >= 2) {
+            if (in_array($type, ['all', 'career'], true)) {
+                // These are discovery links, not private records; the destination retains its permission checks.
+                $destinations = [
+                    ['/ai-resume-assistant', 'AI Resume Builder', 'Import, review and edit your resume'],
+                    ['/interview-preparation', 'AI Interview Prep', 'Role-based mock interviews'],
+                    ['/membership?view=usage', 'AI Usage', 'Credits, tokens and limits'],
+                    ['/learning', 'Courses', 'Self-paced learning and certificates'],
+                ];
+                $matches = static fn (array $entry): bool => $allowed(explode('?', $entry[0], 2)[0])
+                    && str_contains(mb_strtolower($entry[1].' '.$entry[2]), mb_strtolower($term));
+                $groups['career'] = array_values(array_map(
+                    static fn (array $entry): array => ['href' => $entry[0], 'title' => $entry[1], 'subtitle' => $entry[2]],
+                    array_filter($destinations, $matches),
+                ));
+                $overview = ['/explore-ai', 'AI at PMwaypoint', 'AI-assisted professional growth'];
+                if ($type === 'all' && $matches($overview)) {
+                    $groups['platform'] = [['href' => $overview[0], 'title' => $overview[1], 'subtitle' => $overview[2]]];
+                }
+            }
             if (in_array($type, ['all', 'challenges'], true) && $allowed('/daily-challenge')) {
                 $groups['challenges'] = GrowthPublicContent::challenges()
                     ->whereRaw("(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(summary) LIKE ? ESCAPE '!')", [$filter, $filter])
@@ -75,6 +95,6 @@ final class GrowthSearchController extends Controller
             }
         }
 
-        return Inertia::render('public/GrowthSearch', ['query' => $term, 'selectedType' => $type, 'groups' => (object) $groups]);
+        return Inertia::render('public/GrowthSearch', ['pageCopy' => PublicPageContent::load('public-search'), 'query' => $term, 'selectedType' => $type, 'groups' => (object) $groups]);
     }
 }

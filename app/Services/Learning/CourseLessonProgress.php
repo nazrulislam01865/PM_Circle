@@ -46,6 +46,7 @@ final class CourseLessonProgress
             }
             $items[] = ['position' => $index + 1, 'title' => $lesson['title'], 'completed' => $done, 'hasVideo' => ! empty($lesson['video_url']),
                 'moduleId' => $lesson['module_id'] ?? null, 'moduleTitle' => $lesson['section_title'] ?? null,
+                'readMinutes' => $includeReading ? ($lesson['read_minutes'] ?? null) : null,
                 'readingHeadings' => $includeReading ? array_column($lesson['reading_sections'] ?? [], 'heading') : [],
                 'readingTitle' => $includeReading ? ($lesson['reading_heading'] ?? null) : null,
             ];
@@ -110,10 +111,14 @@ final class CourseLessonProgress
         ], ['user_id', 'course_id', 'lesson_key'], ['notes', 'updated_at']);
     }
 
-    public function enrolledCourses(User $user, string $tier): array
+    public function enrolledCourses(User $user, string $tier, ?array $slugs = null, bool $includeNextLesson = false): array
     {
+        if ($slugs === []) {
+            return [];
+        }
         $courses = LearningCourse::query()->where('is_published', true)->whereIn('slug',
             DB::table('learning_demo_course_enrollments')->where('user_id', $user->id)->select('course_slug'))
+            ->when($slugs !== null, fn ($query) => $query->whereIn('slug', $slugs))
             ->orderBy('sort_order')->orderBy('id')
             ->select(['id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier', 'lessons'])
             ->addSelect(['saved_course_id' => DB::table('learning_demo_course_saves')->where('user_id', $user->id)
@@ -126,9 +131,11 @@ final class CourseLessonProgress
         $records = DB::table('learning_course_lesson_progress')->where('user_id', $user->id)->whereIn('course_id', $ids)
             ->whereNotNull('completed_at')->get(['course_id', 'lesson_key', 'completed_at'])->groupBy('course_id');
         $certificates = DB::table('learning_course_certificates')->where('user_id', $user->id)->whereIn('course_id', $ids)->pluck('reference', 'course_id');
-        return $courses->map(function (LearningCourse $course) use ($tier, $records, $certificates): array {
+        return $courses->map(function (LearningCourse $course) use ($tier, $records, $certificates, $includeNextLesson): array {
             $summary = $this->summary($this->lessons($course), $records->get($course->id, collect())->keyBy('lesson_key'));
+            $nextLesson = $summary['lessons'][$summary['next'] - 1] ?? null;
             return [...$course->catalogData(), ...collect($summary)->except('lessons')->all(),
+                ...($includeNextLesson ? ['nextLesson' => $nextLesson ? ['title' => $nextLesson['title'], 'minutes' => $nextLesson['readMinutes']] : null] : []),
                 'saved' => $course->getAttribute('saved_course_id') !== null,
                 'eligible' => \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($tier, $course->access_tier),
                 'certificate' => $certificates->get($course->id)];

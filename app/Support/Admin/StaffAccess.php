@@ -128,7 +128,13 @@ final class StaffAccess
         if (self::allows($user, 'pmp_bank.manage')) foreach (['/admin/exam-simulator/pmp' => 'PMP public page', '/admin/ai/pmp-settings' => 'PMP AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
         if (self::allows($user, 'visibility.view')) $links[] = ['title' => 'Module control', 'href' => '/admin/module-control', 'group' => 'Website'];
         if (self::allows($user, 'legal.view')) $links[] = ['title' => 'Privacy policy', 'href' => '/admin/legal/privacy', 'group' => 'Website'];
-        if (self::allows($user, 'public_pages.view')) foreach (['explore-ai', 'ai-resume-assistant', ...(config('insights.enabled') ? ['insights'] : []), 'compare-plans', 'refund-policy'] as $page) $links[] = ['title' => ucfirst(str_replace('-', ' ', $page)), 'href' => '/admin/public-pages/'.$page, 'group' => 'Website'];
+        if (self::allows($user, 'public_pages.view')) {
+            foreach (PublicPageContent::editorPages() as $page) {
+                if (in_array($page, ['about', 'trends'], true) || ($page === 'insights' && !config('insights.enabled'))) continue;
+                $title = PublicPageContent::SECTION_PAGES[$page]['title'] ?? ucfirst(str_replace('-', ' ', $page));
+                $links[] = ['title' => $title, 'href' => '/admin/public-pages/'.$page, 'group' => 'Website'];
+            }
+        }
         if (config('insights.enabled') && self::allows($user, 'insights.view')) foreach (['/admin/ai/insights' => 'Insights setup', '/admin/insight-reports/subscribers' => 'Insights subscribers', '/admin/insight-reports/comment-reports' => 'Reported insight comments'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Editorial'];
         if (self::allows($user, 'ai_workspace.view')) foreach (['providers','keys','models','features','budget','usage','health','audit','resume-assistant','interview-assistant'] as $section) $links[] = ['title' => 'AI '.ucfirst(str_replace('-', ' ', $section)), 'href' => '/admin/ai/workspace/'.$section, 'group' => 'AI'];
         return $links;

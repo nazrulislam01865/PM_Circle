@@ -1,0 +1,51 @@
+{
+  "banner": {
+    "title": "Insights & News",
+    "description": "Understand what is changing in your profession, explore industry developments and build the skills that matter.",
+    "image": null,
+    "imageAlt": ""
+  },
+  "listing": {
+    "searchLabel": "Search articles or topics",
+    "searchPlaceholder": "Search insights…"
+  },
+  "feed": {
+    "latestTab": "Latest",
+    "newsTab": "News & trends",
+    "careerTab": "Career & learning",
+    "savedTab": "Saved",
+    "latestTitle": "Latest stories",
+    "savedTitle": "Saved articles",
+    "featured": "Featured insight",
+    "read": "Read the insight",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "emptySaved": "No saved insights match these filters.",
+    "guestEmpty": "Sign in to view saved insights.",
+    "allRegions": "All regions",
+    "allTypes": "All types",
+    "allAccess": "All access"
+  },
+  "reader": {
+    "breadcrumbLabel": "Insights",
+    "back": "Back to Insights",
+    "contents": "In this article",
+    "overview": "Insight Overview",
+    "trending": "Trending in Insights",
+    "recommended": "Recommended For You",
+    "newsletter": "Get AI Insights Weekly",
+    "subscribeDescription": "Subscribe to curated news, trends, and career insights.",
+    "subscribe": "Subscribe",
+    "unsubscribe": "Unsubscribe",
+    "guestSubscribe": "Log in to subscribe",
+    "byline": "PMwaypoint Insights",
+    "bylineNote": "AI assisted, editor reviewed",
+    "relatedLabel": "Related insight",
+    "relatedEmpty": "No related insights yet.",
+    "topicsEmpty": "No topics yet.",
+    "discussion": "Discussion",
+    "discussionEmpty": "No comments yet. Start the conversation.",
+    "takeawayLabel": "AI Key Takeaway:",
+    "takeawayIcon": null
+  }
+}

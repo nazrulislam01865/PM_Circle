@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { shouldShowSiteFooter } from '../../resources/js/components/pm/siteFooterVisibility.ts';
 const read = filename => readFileSync(new URL(`../../${filename}`, import.meta.url), 'utf8');
-const defaults = JSON.parse(execFileSync('php', ['-r', `echo json_encode(require ${JSON.stringify(new URL('../../config/homepage-v2.php', import.meta.url).pathname)});`], {encoding:'utf8'}));
+const archived = JSON.parse(execFileSync('php', ['-r', `echo json_encode(require ${JSON.stringify(new URL('../../config/homepage-v2.php', import.meta.url).pathname)});`], {encoding:'utf8'}));
+const defaults = JSON.parse(read('resources/content/homepage-growth.json'));
 const sections = read('resources/js/components/admin/homepage-sections.ts');
 const editor = read('resources/js/pages/admin/Homepage.tsx');
 const fields = read('resources/js/components/admin/HomepageFields.tsx');
@@ -12,7 +13,7 @@ const controller = read('app/Http/Controllers/Admin/HomepageController.php');
 const request = read('app/Http/Requests/Admin/UpdateHomepageRequest.php');
 const publicHome = read('resources/js/pages/public/Home.tsx');
 const homeController = read('app/Http/Controllers/PublicSite/HomeController.php');
-const expected = ['hero','quick_links','certification','courses','community_intro','community','scenario','members','skills','ai_features','resume','trends','events','join'];
+const expected = ['hero','activity','scenario','trends','resume','ai_features','courses','community_intro','community','members','habits','certification','events','join'];
 
 test('admin section registry and canonical defaults match all current homepage sections in order', () => {
     assert.deepEqual(Object.keys(defaults), expected);
@@ -30,18 +31,20 @@ test('editor supports list reordering, real image previews and independently sav
     assert.match(fields, /fallbackImage/);
     assert.match(fields, /Move item/);
     assert.match(controller, /lockForUpdate\(\)/);
-    assert.match(controller, /\$content\['homepage_v2'\]\[\$validated\['section'\]\] = \$section/);
+    assert.match(controller, /\$content\['homepage_growth'\]\[\$validated\['section'\]\] = \$section/);
     assert.match(controller, /revision !== \(int\) \$validated\['version'\]/);
 });
 
-test('all current hero, exam, AI and resume cards have real editable defaults', () => {
-    assert.equal(defaults.hero.slides.length,3);
-    assert.equal(defaults.certification.items.length,5);
-    assert.equal(defaults.ai_features.cards.length,8);
-    assert.equal(defaults.resume.steps.length,4);
-    for (const [file,pattern] of [['HomeHero',/hero.slides/],['HomeLearning',/const items = content\.items\.filter[\s\S]*?items\.map/],['HomeAiResume',/const cards = content\.cards\.filter[\s\S]*?cards\.map/]]) {
-        assert.match(read(`resources/js/components/home/v2/${file}.tsx`),pattern);
-    }
+test('released Home exposes its real copy, images and icons, not the archived slider and AI grid', () => {
+    assert.equal(defaults.hero.title,'Get better.');
+    assert.equal(defaults.scenario.steps.length,3);
+    assert.equal(defaults.habits.items.length,3);
+    assert.equal(defaults.hero.image,'');
+    assert.equal(defaults.habits.items[0].icon_image,'');
+    assert.equal(archived.hero.slides.length,3);
+    assert.ok(!('slides' in defaults.hero) && !('cards' in defaults.ai_features) && !('skills' in defaults));
+    assert.ok(read('resources/js/components/home/v2/HomePractice.tsx').includes('content.example_icon_image'));
+    assert.ok(publicHome.includes('fallbackImage={content.trends.image}'));
 });
 
 test('public homepage uses the single existing shared footer and editor', () => {
@@ -50,7 +53,7 @@ test('public homepage uses the single existing shared footer and editor', () => 
     assert.equal(shouldShowSiteFooter('/dashboard'),false);
     assert.equal(shouldShowSiteFooter('/exams/pmp/attempts/5'),false);
     assert.ok(!Object.hasOwn(defaults,'footer'));
-    assert.match(editor,/href="\/admin\/footer"/);
+    assert.match(editor,/applicationUrl\("\/admin\/footer"\)/);
     assert.match(read('resources/js/layouts/pm/PublicLayout.tsx'), /<SiteFooter/);
 });
 

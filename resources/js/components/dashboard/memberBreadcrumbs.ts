@@ -4,7 +4,7 @@ export type BreadcrumbFallback = { title: string; currentLabel?: string; parents
 const home: MemberCrumb = { label: 'Home', href: '/dashboard' };
 const learn: MemberCrumb = { label: 'Learn & Practice', href: '/dashboard/learning' };
 const exams: MemberCrumb = { label: 'Exam Simulator', href: '/exams/pmp' };
-const profile: MemberCrumb = { label: 'My profile', href: '/settings/profile' };
+const profile: MemberCrumb = { label: 'My profile', href: '/settings/profile?view=owner' };
 const account: MemberCrumb = { label: 'Account', href: '/settings/account' };
 const career: MemberCrumb = { label: 'Profile & career', href: '/settings/profile' };
 const community: MemberCrumb = { label: 'Community', href: '/community' };
@@ -28,7 +28,11 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
     const path = parsed.pathname.replace(/\/+$/, '') || '/';
     const tab = parsed.searchParams.get('tab');
     const within = (base: string) => path === base || path.startsWith(`${base}/`);
-    if (path === '/' || path === '/dashboard' || path === '/dashboard/home') return parsed.searchParams.get('view') === 'community' ? trail(community, feed) : [];
+    if (path === '/' || path === '/dashboard' || path === '/dashboard/home') {
+        if (parsed.searchParams.get('view') === 'community') return trail(community, feed);
+        if (path === '/dashboard' && parsed.searchParams.get('growth') === 'milestones') return trail({label:'My Growth',href:'/dashboard?growth=overview'}, current('Milestones'));
+        return [];
+    }
     const learning = path.replace(/^\/dashboard(?=\/learning(?:\/|$))/, '');
     if (learning === '/learning') {
         if (tab === 'my-learning') return trail(learn, myLearning);
@@ -83,7 +87,11 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
     if (path === '/dashboard/features/achievements') return trail(career, current('Achievements'));
     if (path === '/dashboard/features/insights') return trail(career, profile, current('Profile insights'));
     if (path === '/dashboard/features/notifications') return trail(account, current('Notifications'));
-    if (within('/members')) return path === '/members' ? trail(community, members) : trail(community, members, current(text(field(props.member,'name'), 'Member profile')));
+    if (within('/members')) {
+        const preview = parsed.searchParams.get('preview');
+        if (props.isOwnProfile === true && /^\/members\/\d+$/.test(path) && preview !== 'member' && preview !== 'guest') return trail(career, profile);
+        return path === '/members' ? trail(community, members) : trail(community, members, current(text(field(props.member,'name'), 'Member profile')));
+    }
     if (path === '/saved-posts') return trail(community, current('Saved posts'));
     if (path === '/saved-courses') return trail(learn, current('Saved courses'));
     if (within('/posts')) return trail(community, feed, current('Member post'));

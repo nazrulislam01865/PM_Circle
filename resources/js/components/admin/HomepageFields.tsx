@@ -42,9 +42,9 @@ export function ContentField({ id: fieldId, label, value, onChange, type = 'text
     </div>;
 }
 
-export function RepeatableItems({ title, path, rows, fields, onChange, errors, max = 10, min = 0, layout = 'grid', collapsible = false, onUploadBusy, addLabel = 'Add item', emptyMessage = 'No items. Add a card to display it on the homepage.' }: {
+export function RepeatableItems({ title, path, rows, fields, onChange, errors, max = 10, min = 0, layout = 'grid', collapsible = false, onUploadBusy, addLabel = 'Add item', emptyMessage = 'No items. Add a card to display it on the homepage.', fixedRows = false, visibleField, uploadEndpoint }: {
     title: string; path: string; rows: Record<string, unknown>[]; fields: EditorField[];
-    onChange: (items: Record<string, unknown>[]) => void; errors: Record<string, string>; max?: number; min?: number; layout?: 'grid' | 'stacked'; collapsible?: boolean; onUploadBusy?: (busy: boolean) => void; addLabel?: string; emptyMessage?: string;
+    onChange: (items: Record<string, unknown>[]) => void; errors: Record<string, string>; max?: number; min?: number; layout?: 'grid' | 'stacked'; collapsible?: boolean; onUploadBusy?: (busy: boolean) => void; addLabel?: string; emptyMessage?: string; fixedRows?: boolean; visibleField?: (field: EditorField, row: Record<string, unknown>) => boolean; uploadEndpoint?: string;
 }) {
     const [expanded, setExpanded] = useState<number>(0);
     const setItem = (index: number, key: string, value: string) => onChange(rows.map((row, i) => i === index ? { ...row, [key]: fields.find(f => f.key === key)?.kind === 'lines'
@@ -58,22 +58,22 @@ export function RepeatableItems({ title, path, rows, fields, onChange, errors, m
     };
     return <div className="pm-admin-repeater">
         <div className="pm-admin-list-heading"><h3>{title} <span>({rows.length})</span></h3>
-            <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={rows.length >= max || needsMaster} onClick={() => onChange([...rows, Object.fromEntries(fields.map(field => [field.key, field.kind === 'lines' ? [] : field.kind === 'image' ? '' : field.kind === 'fixed-icon' && field.choices?.length ? field.choices[rows.length % field.choices.length].value : field.choices?.[0]?.value ?? '']))])}><Plus size={16}/> {addLabel}</button>
+            {!fixedRows && <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={rows.length >= max || needsMaster} onClick={() => onChange([...rows, Object.fromEntries(fields.map(field => [field.key, field.kind === 'lines' ? [] : field.kind === 'image' ? '' : field.kind === 'fixed-icon' && field.choices?.length ? field.choices[rows.length % field.choices.length].value : field.choices?.[0]?.value ?? '']))])}><Plus size={16}/> {addLabel}</button>}
         </div>
         {rows.length === 0 && <p className="pm-admin-empty">{emptyMessage}</p>}
         {rows.map((row, index) => <div className="pm-admin-repeat-card" key={`${path}-${index}`}>
             <div className="pm-admin-repeat-header">{collapsible ? <button type="button" className="pm-admin-repeat-toggle" aria-expanded={expanded === index} onClick={() => setExpanded(expanded === index ? -1 : index)}>
                 {expanded === index ? <ChevronDown size={16}/> : <ChevronRight size={16}/>}<strong>{String(row.title || row.category || row.name || `Item ${index + 1}`)}</strong></button>
                 : <strong>Item {index + 1}</strong>}
-                <div className="pm-admin-icon-actions">
+                {!fixedRows && <div className="pm-admin-icon-actions">
                     <button type="button" aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={16}/></button>
                     <button type="button" aria-label={`Move item ${index + 1} down`} disabled={index === rows.length - 1} onClick={() => move(index, 1)}><ArrowDown size={16}/></button>
                     <button type="button" aria-label={`Remove item ${index + 1}`} disabled={rows.length <= min} onClick={() => onChange(rows.filter((_, i) => i !== index))}><Trash2 size={16}/></button>
-                </div></div>
-            {(!collapsible || expanded === index) && <div className={`pm-admin-field-grid ${layout === 'stacked' ? 'pm-admin-field-stack' : ''}`}>{fields.map(field => field.kind === 'fixed-icon' ? null : field.kind === 'image'
+                </div>}</div>
+            {(!collapsible || expanded === index) && <div className={`pm-admin-field-grid ${layout === 'stacked' ? 'pm-admin-field-stack' : ''}`}>{fields.filter(field => !visibleField || visibleField(field, row)).map(field => field.kind === 'fixed-icon' ? null : field.kind === 'image'
                 ? <div className="pm-admin-field pm-admin-icon-upload-field" key={field.key}>
                     <span className="pm-admin-field-label">{field.label} · {index + 1} (optional)</span>
-                    <HomepageImageUploader onBusyChange={onUploadBusy} variant={field.imageVariant ?? 'icon'} imageKind={field.imageKind} imageSlot={field.imageSlot} value={String(row[field.key] ?? '')} onChange={value => setItem(index, field.key, value)}
+                    <HomepageImageUploader uploadEndpoint={uploadEndpoint} onBusyChange={onUploadBusy} variant={field.imageVariant ?? 'icon'} imageKind={field.imageKind} imageSlot={field.imageSlot} value={String(row[field.key] ?? '')} onChange={value => setItem(index, field.key, value)}
                         fallbackImage={row.photo && typeof row.photo === 'string' && row.photo in referencePhotos ? `/images/home/prototype/${referencePhotos[row.photo as ReferencePhotoKey]}` : undefined}
                         fallbackPreview={(() => {
                             const iconField = fields.find(candidate => candidate.kind === 'fixed-icon');
@@ -108,7 +108,7 @@ export function FeaturedSelector({ label, hint, options, selected, onChange, max
     </div>;
 }
 
-export function HomepageImageUploader({ value, onChange, imageKind, imageSlot, variant = 'portrait', fallbackPreview, fallbackImage, onBusyChange }: { value: string; onChange: (url: string) => void; variant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; imageSlot?: AiImageSlot; fallbackPreview?: ReactNode; fallbackImage?: string; onBusyChange?: (busy: boolean) => void }) {
+export function HomepageImageUploader({ value, onChange, imageKind, imageSlot, variant = 'portrait', fallbackPreview, fallbackImage, onBusyChange, uploadEndpoint = '/admin/homepage/images' }: { value: string; onChange: (url: string) => void; variant?: 'portrait' | 'icon'; imageKind?: ImageUploadKind; imageSlot?: AiImageSlot; fallbackPreview?: ReactNode; fallbackImage?: string; onBusyChange?: (busy: boolean) => void; uploadEndpoint?: string }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -127,7 +127,7 @@ export function HomepageImageUploader({ value, onChange, imageKind, imageSlot, v
             const body = new FormData(); body.append('image', file);
             if (imageSlot) body.append('image_slot', imageSlot);
             const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-            const response = await fetch(applicationUrl('/admin/homepage/images'), {
+            const response = await fetch(applicationUrl(uploadEndpoint), {
                 method: 'POST', body, credentials: 'same-origin', headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
             });
             if (!response.ok) {

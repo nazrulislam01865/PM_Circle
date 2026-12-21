@@ -7,17 +7,42 @@ use Illuminate\Support\Facades\Cache;
 
 final class PublicPageContent
 {
+    /** Only pages with real public consumers are exposed. */
+    public const SECTION_PAGES = [
+        'launch-content' => ['title' => 'Coming Soon page sections', 'href' => '/coming-soon'],
+        'simulator-catalog' => ['title' => 'Exam simulator catalogue sections', 'href' => '/simulators'],
+        'simulator-previews' => ['title' => 'Exam simulator preview sections', 'href' => '/simulators/project'],
+        'help-guides' => ['title' => 'Help guide sections', 'href' => '/help-center'],
+        'explore-menu' => ['title' => 'Explore menu content', 'href' => '/'],
+        'daily-challenge' => ['title' => 'Daily Challenge page control', 'href' => '/daily-challenge'],
+        'newsroom' => ['title' => 'Newsroom page control', 'href' => '/newsroom'],
+        'community-public' => ['title' => 'Community page control', 'href' => '/community'],
+        'public-search' => ['title' => 'Public Search control', 'href' => '/search'],
+        'member-directory' => ['title' => 'Member Directory page control', 'href' => '/members'],
+        'discover-pm-public' => ['title' => 'Discover Project Management control', 'href' => '/discover-pm'],
+        'policy-centre' => ['title' => 'Policy Centre control', 'href' => '/terms?view=policies'],
+        'browser-data' => ['title' => 'Cookies & local data control', 'href' => '/terms?view=browser-data'],
+        'how-to-purchase' => ['title' => 'Payments page control', 'href' => '/how-to-purchase'],
+        'public-support' => ['title' => 'Public Help & Complaints control', 'href' => '/contact?view=support'],
+    ];
+
+    public static function editorPages(): array
+    {
+        return [...array_keys(self::SECTION_PAGES), 'about', 'trends', 'insights', 'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant'];
+    }
+
     public static function defaults(string $page): array
     {
-        return match ($page) {
+        if (isset(self::SECTION_PAGES[$page])) return self::jsonDefaults($page);
+        $defaults = match ($page) {
             'compare-plans', 'refund-policy', 'explore-ai', 'ai-resume-assistant' => json_decode(file_get_contents(resource_path('js/data/'.$page.'.json')), true, 512, JSON_THROW_ON_ERROR),
             'about' => [
-                'banner' => ['title' => 'About PMwaypoint', 'description' => 'Learn, practise and connect with people who manage projects.'],
+                'banner' => ['title' => 'About PMwaypoint', 'description' => 'Learn, practise and connect with people who manage projects.', 'image' => null, 'imageAlt' => null],
                 'intro' => ['enabled' => true, 'title' => 'Built around real project work', 'description' => 'PMwaypoint by ITQAN Consulting is a learning and practice community for project professionals in Bangladesh. It brings project management courses, exam practice and peer discussions into one place, whether you are starting out or already leading projects.'],
                 'features' => ['enabled' => true, 'title' => 'What you can do on PMwaypoint', 'cards' => [
-                    ['title' => 'Learn', 'description' => 'Build practical skills in project planning, communication and delivery.', 'linkLabel' => 'Browse courses', 'href' => '/learning'],
-                    ['title' => 'Practise', 'description' => 'Work through realistic scenarios and prepare for certification with timed practice.', 'linkLabel' => 'Browse exam simulators', 'href' => '/simulators'],
-                    ['title' => 'Connect', 'description' => 'Discuss how others handle project challenges and join community events.', 'linkLabel' => 'Browse events', 'href' => '/events'],
+                    ['title' => 'Learn', 'iconImage' => null, 'description' => 'Build practical skills in project planning, communication and delivery.', 'linkLabel' => 'Browse courses', 'href' => '/learning'],
+                    ['title' => 'Practise', 'iconImage' => null, 'description' => 'Work through realistic scenarios and prepare for certification with timed practice.', 'linkLabel' => 'Browse exam simulators', 'href' => '/simulators'],
+                    ['title' => 'Connect', 'iconImage' => null, 'description' => 'Discuss how others handle project challenges and join community events.', 'linkLabel' => 'Browse events', 'href' => '/events'],
                 ]],
                 'company' => ['enabled' => true, 'title' => 'Developed by ITQAN Consulting', 'description' => 'The platform draws on ITQAN’s work in project delivery, consulting and training. AI tools support activities like résumé review and interview practice, while practical examples and peer discussion help members put ideas to work.', 'linkLabel' => 'Visit ITQAN Consulting', 'href' => 'https://www.itqanconsulting.com/'],
             ],
@@ -27,6 +52,45 @@ final class PublicPageContent
                 'detail' => ['noticeTitle' => 'Note', 'sourceTitle' => 'Source', 'sampleNoticeTitle' => 'AI-generated sample report', 'sampleNoticeText' => 'This article is illustrative. It may contain inaccuracies. Verify claims against current job listings, employer information and original sources before making career decisions.', 'noticeText' => 'This article is provided for learning and information purposes. Please verify key information from the original sources before making career or business decisions.', 'relatedTitle' => 'Related News & Reports', 'allReportsLabel' => 'All career reports', 'relatedEnabled' => true, 'commentsEnabled' => true, 'saveEnabled' => true, 'shareEnabled' => true],
             ],
         };
+    
+        return match ($page) {
+            'trends' => array_replace_recursive($defaults, self::jsonDefaults('insights-public')),
+            'compare-plans' => array_replace($defaults, self::jsonDefaults('growth-membership-public')),
+            default => $defaults,
+        };
+    }
+
+    private static function jsonDefaults(string $name): array
+    {
+        return json_decode(file_get_contents(resource_path('js/data/'.$name.'.json')), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public static function scalarSection(string $page, string $section): ?array
+    {
+        $additionalAi = match ($page) {
+            'explore-ai' => in_array($section, ['philosophy', 'journey', 'capabilities', 'experiences', 'trust'], true),
+            'ai-resume-assistant' => $section === 'entry',
+            default => false,
+        };
+        if (! isset(self::SECTION_PAGES[$page]) && $page !== 'trends' && ! $additionalAi && ! ($page === 'compare-plans' && str_starts_with($section, 'growth-'))) return null;
+
+        return self::defaults($page)[$section] ?? abort(404);
+    }
+
+    public static function hasManagedImage(string $page, string $section): bool
+    {
+        $shape = self::scalarSection($page, $section);
+
+        foreach ($shape ?? [] as $key => $value) {
+            if (self::isMediaField($key, $value)) return true;
+        }
+        return false;
+    }
+
+    public static function isMediaField(string $key, mixed $default): bool
+    {
+        return $key === 'image' || preg_match('/(?:Image|Icon)$/D', $key) === 1
+            || ($key === 'icon' && ($default === null || $default === ''));
     }
 
     public static function key(string $page): string
@@ -37,15 +101,10 @@ final class PublicPageContent
     public static function resolve(string $page, array $stored): array
     {
         // Replace entire section arrays so removed repeatable cards cannot reappear.
+        if ($page === 'explore-ai') $stored = AiOverviewPresentation::normalizeStored($stored);
         $defaults = self::defaults($page);
         foreach ($defaults as $section => $fields) {
             if (is_array($stored[$section] ?? null)) $defaults[$section] = array_replace($fields, array_intersect_key($stored[$section], $fields));
-        }
-        if ($page === 'trends') {
-            $defaults['banner']['title'] = 'Insights';
-            if ($defaults['banner']['description'] === 'Weekly reports on project management, business analysis, technology, AI and other topics shaping how we work.') $defaults['banner']['description'] = 'AI-curated news, trends, and career insights shaping how we work.';
-            if ($defaults['listing']['searchLabel'] === 'Search reports') $defaults['listing']['searchLabel'] = 'Search news';
-            if ($defaults['listing']['searchPlaceholder'] === 'Search titles or topics') $defaults['listing']['searchPlaceholder'] = 'Search news, trends, or topics';
         }
         return $defaults;
     }

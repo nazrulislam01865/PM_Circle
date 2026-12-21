@@ -1,0 +1,66 @@
+{
+  "banner": {
+    "title": "Payments & digital access",
+    "description": "Review your plan, payment information and access before checkout.",
+    "notice": "This is a guide. Opening it does not place an order or charge you.",
+    "image": null,
+    "imageAlt": null
+  },
+  "purchase": {
+    "title": "What to check before purchase",
+    "description": "Choose a membership or refill and check the price, currency, access and billing period shown for your selection. Available offers and payment options are shown in checkout.",
+    "compareLabel": "Compare plans",
+    "refillLabel": "Refill AI Balance"
+  },
+  "activation": {
+    "title": "Activation and billing status",
+    "description": "Your account changes only after payment is confirmed. If payment is pending, check its status before trying again.",
+    "memberLabel": "View billing",
+    "guestLabel": "Sign in to view billing"
+  },
+  "receipts": {
+    "title": "Receipts and support",
+    "description": "Keep your transaction reference. If access doesn’t update after confirmation, include that reference when you contact support.",
+    "actionLabel": "Contact Support"
+  },
+  "guide": {
+    "title": "Purchase guide",
+    "membershipLabel": "Membership",
+    "refillLabel": "AI Refill"
+  },
+  "membership": {
+    "title": "Buy or upgrade a membership",
+    "title1": "Sign in or create an account",
+    "description1": "Use the PMwaypoint account you want the membership on.",
+    "title2": "Compare Free, Plus, and Pro",
+    "description2": "Check which plan includes the features you need, such as the PMP® Exam Simulator, courses, or AI Interview Preparation.",
+    "title3": "Choose your plan and billing period",
+    "description3": "Review the price, billing period, and included benefits before continuing.",
+    "title4": "Complete your payment",
+    "description4": "At checkout, review the total and choose an available payment method.",
+    "title5": "Check your membership",
+    "description5": "Once payment is confirmed, open Plan & Usage to see your active plan and available AI balance."
+  },
+  "refill": {
+    "title": "Buy an AI refill",
+    "title1": "Open Plan & Usage",
+    "description1": "Sign in to your Plus or Pro account. If you’re on Free, upgrade to Plus or Pro first.",
+    "title2": "Select Refill AI Balance",
+    "description2": "Open the refill options in the PMP Exam Simulator’s AI Usage tab.",
+    "title3": "Choose a refill",
+    "description3": "Review how much AI balance it adds and what it costs.",
+    "title4": "Complete payment",
+    "description4": "Once confirmed, check your updated balance in Plan & Usage."
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "question1": "Do I need a paid plan to buy an AI refill?",
+    "answer1": "Yes. You need an active paid Plus or Pro membership to buy an AI refill. If you’re on Free, upgrade first.",
+    "question2": "Does an AI refill give me access to features on a higher plan?",
+    "answer2": "No. An AI refill adds credits for eligible AI features; it does not change your membership, unlock higher-plan features, or increase the monthly PMP token allowance.",
+    "question3": "Where can I see my current plan and remaining AI balance?",
+    "answer3": "Sign in and open Plan & Usage to check your membership, remaining PMP tokens and available AI credits.",
+    "question4": "What should I do if I paid but my plan or AI balance hasn’t updated?",
+    "answer4": "Allow the payment to be verified, then check Plan & Usage again. If it is still missing, contact support with your transaction reference. Do not repeat a pending payment. Purchase options are only available when the relevant checkout is enabled."
+  }
+}

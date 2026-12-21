@@ -122,7 +122,8 @@ export function PublicCourseCatalog({ courses, courseCategories = [], memberView
                         </p>}
                         {shown.length ? <div className="pm-learn-v3-rows pm-browse-course-grid">{shown.map(course => {
                             const allowed = isMember && !!featureAccess?.courseTiers && featureAccess.courseBrowse !== false && memberCourseAllowed(featureAccess, course.accessTier);
-                            return <BrowseCourseCard key={course.slug} course={course} href={courseHref(course.slug)}
+                            const presentedCourse = !course.coverUrl && settings.fallback_cover ? {...course, coverUrl:settings.fallback_cover} : course;
+                            return <BrowseCourseCard key={course.slug} course={presentedCourse} href={courseHref(course.slug)}
                                 included={allowed} locked={isMember && !allowed}
                                 bookmark={canBookmark ? {
                                     onToggle: () => toggleBookmark(course), disabled: savingSlug !== null, pending: savingSlug === course.slug,

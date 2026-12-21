@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { ImageIcon, UserRound } from 'lucide-react';
+import { Send, UserRound } from 'lucide-react';
 import { useState, useEffect, type FormEvent } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -16,7 +16,7 @@ export function GrowthCompose({member, formats, topics, locked, onJoin}: {member
         setBusy(true);setErrors({}); router.post(applicationUrl('/posts'),form,{forceFormData:true,preserveScroll:true,onError:setErrors,onSuccess:()=>setOpen(false),onFinish:()=>setBusy(false)});}
     return <><div className="card composer">{member?<Avatar name={member.member.name} src={member.member.avatar_path} disableDemoFallback/>:<span className="avatar"><UserRound/></span>}
         <button type="button" aria-haspopup="dialog" disabled={locked} onClick={start}>{locked?'Posting is temporarily paused':'Start a conversation…'}</button>
-        <button type="button" className="icon" aria-label="Attach image" aria-haspopup="dialog" disabled={locked} onClick={start}><ImageIcon/></button></div>
+        <button type="button" className="gc-compose-action" aria-label="Create a post" title="Create a post" aria-haspopup="dialog" disabled={locked} onClick={start}><Send aria-hidden="true"/></button></div>
         <Dialog open={open} onOpenChange={v=>{if(!busy)setOpen(v);}}><DialogContent className="growth-ui gc-dialog"><DialogTitle>Create a post</DialogTitle><DialogDescription className="sr-only">Share a conversation with the PMwaypoint community.</DialogDescription>
         <form onSubmit={submit} className="stack"><div className="grid g2"><label>Post type<select name="topic" required>{formats.map(x=><option key={x}>{x}</option>)}</select></label>
             <label>Topic<select name="growth_topic" required={topics.length>0}><option value="">Choose a topic</option>{topics.map(x=><option key={x}>{x}</option>)}</select></label></div>

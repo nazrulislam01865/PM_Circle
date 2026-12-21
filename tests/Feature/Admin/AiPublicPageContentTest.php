@@ -34,6 +34,12 @@ final class AiPublicPageContentTest extends TestCase
         foreach (['explore-ai' => 'ExploreAi', 'ai-resume-assistant' => 'AiResumeAssistant'] as $slug => $component) {
             $version = 0;
             foreach (PublicPageContent::defaults($slug) as $section => $content) {
+                if ($slug === 'explore-ai' && $section === 'stats') {
+                    // No statistics section is rendered. Keep historical settings but do not expose an inert editor.
+                    $this->get("/admin/public-pages/$slug?section=$section")->assertNotFound();
+                    $this->put("/admin/public-pages/$slug/$section", ['version'=>$version,'content'=>$content])->assertNotFound();
+                    continue;
+                }
                 $this->get("/admin/public-pages/$slug?section=$section")->assertInertia(fn (Assert $page) => $page->component('admin/PublicPageEditor')->where('section', $section));
                 $this->put("/admin/public-pages/$slug/$section", ['version' => $version++, 'content' => $content])->assertRedirect()->assertSessionHasNoErrors();
             }

@@ -8,7 +8,7 @@ const css = read('resources/css/pm-ai-resume-public.css');
 const tokens = read('resources/css/pm-design-tokens.css');
 
 test('resume preview uses a managed public route and the same homepage layout', () => {
-    assert.match(read('routes/web.php'), /Route::get\('\/ai-resume-assistant', .*'resumeAssistant'\]\)->name\('ai-resume-assistant'\)/);
+    assert.match(read('routes/application.php'), /Route::get\('\/ai-resume-assistant', .*'resumeAssistant'\]\)->name\('ai-resume-assistant'\)/);
     assert.match(read('app/Http/Controllers/PublicSite/ContentPagesController.php'), /PublicPageContent::load\('ai-resume-assistant'\)/);
     assert.match(page, /<PublicLayout siteLayout homePrototype guideLayout banner=\{\{[^\n]*\}\}>/);
     assert.match(page, /pm-terms-banner/);

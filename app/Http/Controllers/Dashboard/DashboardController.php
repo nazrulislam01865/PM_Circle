@@ -56,6 +56,8 @@ final class DashboardController extends Controller
                 return $actualPlan ??= app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
             };
             return Inertia::render('account/Dashboard', [
+                // This feed supplies its own identity. Other dashboard views still need the shared shell.
+                'memberShell' => null,
                 'dashboard' => fn () => $overview->identity($user, $validated['demo_plan'] ?? null, $plan()),
                 'feed' => fn () => $communityVisible ? $overview->feed($user, $tab) : null,
                 'postChecks' => fn () => $communityVisible ? $overview->checks($user, $before) : null,

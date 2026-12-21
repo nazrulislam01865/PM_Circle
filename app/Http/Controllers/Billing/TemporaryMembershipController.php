@@ -6,6 +6,7 @@ use App\Domain\Billing\Actions\SetTemporaryMembership;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Onboarding\OnboardingController;
+use App\Support\Admin\PublicPageContent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,25 +17,40 @@ final class TemporaryMembershipController extends Controller
 {
     public function publicPricing(Request $request, OnboardingController $onboarding, \App\Http\Controllers\PublicSite\HomeController $original): Response
     {
+        if ($request->query('view') === 'checkout') {
+            return app(MemberBillingViews::class)->checkout($request, $onboarding, guest: true);
+        }
         if ($request->query('view') !== 'membership') {
             return $original->pricing($onboarding);
         }
 
-        $entry = collect($onboarding->catalog())->firstWhere('code', 'free');
+        $plans = $onboarding->catalog();
+        $entry = collect($plans)->firstWhere('code', 'free');
 
         return Inertia::render('billing/GrowthMembership', [
+            'plans' => $plans,
             'plan' => $entry === null ? null : ['name' => $entry['name'], 'code' => $entry['code']],
+            'content' => PublicPageContent::membershipComparison(),
             'guest' => true,
         ]);
     }
 
     public function index(Request $request, OnboardingController $onboarding, CurrentMemberPlan $current): Response
     {
+        if ($screen = app(MemberBillingViews::class)->render($request, $onboarding, $current)) {
+            return $screen;
+        }
         if (! $request->filled('view') && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
+            $plans = $onboarding->catalog();
             $code = $current->code($request->user());
-            $plan = \App\Models\Plan::query()->where('code', $code)->first(['code', 'name']);
+            $name = collect($plans)->firstWhere('code', $code)['name'] ?? \App\Models\Plan::query()->where('code', $code)->value('name') ?? ucfirst($code);
 
-            return Inertia::render('billing/GrowthMembership', ['plan' => ['code' => $code, 'name' => $plan?->name ?? ucfirst($code)]]);
+            return Inertia::render('billing/GrowthMembership', [
+                'plans' => $plans,
+                'plan' => ['code' => $code, 'name' => $name],
+                'content' => PublicPageContent::membershipComparison(),
+                'currentPlanCode' => $code,
+            ]);
         }
         if ($request->query('view') !== 'plans' && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
             return Inertia::render('billing/PlanUsage', app(\App\Domain\Billing\Queries\MemberPlanUsage::class)->forMember($request->user()));
@@ -43,7 +59,7 @@ final class TemporaryMembershipController extends Controller
         $code = $current->code($request->user());
         return Inertia::render('billing/Membership', [
             'plans' => $plans,
-            'content' => \App\Support\Admin\PublicPageContent::membershipComparison(),
+            'content' => PublicPageContent::membershipComparison(),
             'currentPlan' => $code,
             'currentPlanName' => collect($plans)->firstWhere('code', $code)['name'] ?? \App\Models\Plan::query()->where('code', $code)->value('name') ?? ucfirst($code),
             'temporaryAccessEnabled' => SetTemporaryMembership::switchingEnabled(),

@@ -10,6 +10,19 @@
     margin-inline: auto;
 }
 
+/* Growth public routes retain their page composition on the Home rail. */
+.pm-growth-public-frame .growth-ui > main:is(.wrap.gc-page, .wrap:has(> .growth-news), .gc-community) {
+    width: min(var(--pmw-content-max), calc(100% - 72px));
+    max-width: none;
+    margin-inline: auto;
+    padding-inline: 0;
+}
+@media (max-width: 580px) {
+    .pm-growth-public-frame .growth-ui > main:is(.wrap.gc-page, .wrap:has(> .growth-news), .gc-community) {
+        width: calc(100% - 32px);
+    }
+}
+
 /* Course details share the approved catalog canvas while retaining the public rail. */
 .pm-app.pm-page-shell.pm-guest-public-shell > main .pm-course-detail {
     background: var(--canvas);
@@ -61,4 +74,54 @@
 /* Fortify's compact brand-only header follows the same edge alignment. */
 .pm-app.pm-auth-shell > .pm-auth-header {
     padding-inline: calc((100% - var(--pm-v2-container-width)) / 2);
+}
+
+/* The public Courses index uses the same heading rhythm and rail as News & Insights.
+   Only the catalogue includes a direct results grid; guided and member views are separate. */
+.pm-guest-public-shell > main > .pm-course-reference > .co.wrap:has(> .co-catalog) {
+    width: min(var(--pmw-content-max), calc(100% - 72px));
+    max-width: none;
+    margin-inline: auto;
+    padding-inline: 0;
+    padding-block-start: 0;
+}
+
+.pm-guest-public-shell > main > .pm-course-reference > .co:has(> .co-catalog) > .intro > h1 {
+    font-family: var(--pmw-font);
+    font-size: var(--pmw-type-h1);
+    font-weight: var(--pmw-weight-bold);
+    line-height: 1.12;
+    letter-spacing: -.125rem;
+    margin: var(--pmw-space-2) 0 0;
+}
+
+.pm-guest-public-shell > main > .pm-course-reference > .co:has(> .co-catalog) > .intro > p {
+    font-family: var(--pmw-font);
+    font-size: var(--pmw-type-body);
+    font-weight: var(--pmw-weight-normal);
+    line-height: 1.6;
+    margin-block-start: .5625rem;
+}
+
+@media (max-width: 580px) {
+    .pm-guest-public-shell > main > .pm-course-reference > .co.wrap:has(> .co-catalog) {
+        width: calc(100% - 2 * var(--pmw-space-4));
+    }
+}
+
+/* Shorten the public AI hero's upper whitespace, not its campaign typography. */
+.pm-guest-public-shell > main > #explore-ai-top {
+    padding-block-start: var(--pmw-space-2);
+}
+
+.pm-guest-public-shell > main > #explore-ai-top .aip-hero {
+    min-height: 0;
+    align-items: start;
+    padding-block-start: var(--pmw-space-4);
+}
+
+/* The public Community feed already sits on the News rail. Remove only its extra inner gutter. */
+.pm-growth-public-frame > .growth-ui > main.gc-community > .wrap {
+    max-width: none;
+    padding-inline: 0;
 }

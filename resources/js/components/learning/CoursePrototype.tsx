@@ -1,0 +1,38 @@
+import { Link } from '@inertiajs/react';
+import { BookOpen } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { applicationUrl } from '@/lib/application-url';
+import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { CourseCoverImage } from './CourseCoverImage';
+import type { DemoCourseData } from '@/types/learning';
+import '../../../css/pm-course-prototype.css';
+
+export function CourseSurface({children, compactMemberIntro = false}: {children:ReactNode; compactMemberIntro?:boolean}) {
+    return <PublicLayout siteLayout active="/learning"><div className={`pmw-prototype pm-course-reference${compactMemberIntro ? ' pm-member-learning-page' : ''}`}><div className="co wrap section">{children}</div></div></PublicLayout>;
+}
+export function CourseIntro({title,description}:{title:string;description:string}) {
+    return <header className="intro"><h1>{title}</h1><p>{description}</p></header>;
+}
+export function CourseLink({to,children,kind='link',current}:{to:string;children:ReactNode;kind?:string;current?:boolean}) {
+    return <Link href={applicationUrl(to)} className={kind} aria-current={current?'page':undefined}>{children}</Link>;
+}
+export function CourseNav({root,active}:{root:string;active?:'catalog'|'learning'|'notes'}) {
+    return <nav className="co-nav" aria-label="Courses">{([['catalog',root,'Explore courses'],['learning',root+'/my-learning','My Learning'],['notes',root+'/my-learning?view=notes','Highlights & notes']] as const).map(([key,to,label])=><CourseLink key={key} to={to} kind={key===active?'active':''} current={key===active}>{label}</CourseLink>)}</nav>;
+}
+export function LibraryTabs({root,active}:{root:string;active:'progress'|'saved'|'done'|'notes'}) {
+    return <nav className="co-nav co-library-tabs" aria-label="Learning library">{([['progress',root+'/my-learning','In progress'],['saved','/saved-courses','Saved courses'],['done',root+'/my-learning?view=done','Completed'],['notes',root+'/my-learning?view=notes','Highlights & notes']] as const).map(([key,to,label])=><CourseLink key={key} to={to} kind={key===active?'active':''} current={key===active}>{label}</CourseLink>)}</nav>;
+}
+export const tierLabel=(tier:string)=>tier==='free'?'Free':tier==='pro'?'Pro':tier==='plus'?'Plus':'Paid';
+export function durationLabel(m:number) { return m<1?'':m<60?m+' min':Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':''); }
+export function CourseArt({src,fallbackIcon,hero=false,topic,tier}:{src?:string|null;fallbackIcon?:string;hero?:boolean;topic:string;tier:DemoCourseData['accessTier']}) {
+    if (src) {
+        return <div className={'co-ref-art'+(hero?' is-hero':'')} aria-hidden="true"><BookOpen/><CourseCoverImage src={src} lazy={!hero}/></div>;
+    }
+    const icon = fallbackIcon ? <img src={applicationUrl(fallbackIcon)} alt="" className="ico" style={{objectFit:'contain'}}/> : <BookOpen className="ico"/>;
+    if (hero) return <div className="co-course-icon" aria-hidden="true">{icon}</div>;
+    return <div className={'co-art '+(tier==='free'?'mint':'violet')} aria-hidden="true">{icon}<span>{topic}</span></div>;
+}
+type TileData=Pick<DemoCourseData,'title'|'summary'|'level'|'accessTier'|'coverUrl'|'minutes'|'lessonCount'|'category'>;
+export function CourseTile({course,to,action,actionTo=to,extra,progress,library=false,fallbackCover,fallbackIcon}:{course:TileData;fallbackCover?:string;fallbackIcon?:string;to:string;action:string;actionTo?:string;extra?:ReactNode;library?:boolean;progress?:{percent:number;completed:number;total:number}}) {
+    return <article className="card co-card"><CourseArt src={course.coverUrl || fallbackCover} fallbackIcon={fallbackIcon} topic={course.category} tier={course.accessTier}/><div className="co-card-body"><div className="co-tags"><span className={'tag '+(course.accessTier==='pro'?'':'green')}>{tierLabel(course.accessTier)}</span>{course.level&&<span className="tag ink">{course.level}</span>}</div><h3><CourseLink to={to} kind="co-title">{course.title}</CourseLink></h3><p>{course.summary}</p>{(!library || course.lessonCount !== 0) && <p className="small">{[course.lessonCount!==undefined?course.lessonCount+' '+(course.lessonCount===1?'lesson':'lessons'):null,durationLabel(course.minutes), library ? 'Reading and practice' : null].filter(Boolean).join(' · ')}</p>}{progress&&<><progress className="co-progress" max="100" value={progress.percent} aria-label={progress.percent+' percent completed'}/><p className="small">{progress.completed} of {progress.total} lessons completed</p></>}<div className="rb-actions"><CourseLink to={actionTo} kind="btn">{action}</CourseLink>{extra}</div></div></article>;
+}

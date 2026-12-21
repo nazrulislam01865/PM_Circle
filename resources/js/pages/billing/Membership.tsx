@@ -52,13 +52,13 @@ export default function Membership({ plans, currentPlan, currentPlanName, tempor
                         ? 'Demo plan switching is enabled. Choose a plan and available duration to update your access; no payment or paid subscription is created.'
                         : 'Demo plan switching is disabled. Paid checkout is not yet available; your current membership remains unchanged.'}</p>
                 </div>}
-                renderAction={(code, months) => <button
+                renderAction={(code, months) => <><button
                     type="button"
                     className={`pm-button ${code === 'plus' ? '' : 'pm-button-outline'} pm-button-sm`}
                     disabled={processing !== null || code === currentPlan || !temporaryAccessEnabled || (code !== 'free' && !months)}
                     onClick={() => activate(code, months)}
                     title={!temporaryAccessEnabled && code !== currentPlan ? 'Demo plan switching is disabled' : undefined}
-                >{code === currentPlan ? 'Current plan' : processing === code ? 'Applying…' : `Switch to ${plans.find(plan=>plan.code===code)?.name ?? code}`}</button>}
+                >{code === currentPlan ? 'Current plan' : processing === code ? 'Applying…' : `Switch to ${plans.find(plan=>plan.code===code)?.name ?? code}`}</button>{code !== 'free' && months && <Link className="pm-button pm-button-outline pm-button-sm" href={applicationUrl('/membership?view=checkout&plan='+code+'&months='+months)}>Review checkout</Link>}</>}
             />
         </div>
     </MemberDashboardLayout>;

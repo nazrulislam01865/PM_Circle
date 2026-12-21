@@ -1,0 +1,27 @@
+{
+  "project": {
+    "title": "Project Simulator",
+    "description": "This module is planned in the PMwaypoint roadmap and is not yet available in this initial community build. The page is reserved for its secure, complete implementation.",
+    "linkLabel": "Back to homepage"
+  },
+  "business-analysis": {
+    "title": "Business Analysis Exam Simulator",
+    "description": "This module is planned in the PMwaypoint roadmap and is not yet available in this initial community build. The page is reserved for its secure, complete implementation.",
+    "linkLabel": "Back to homepage"
+  },
+  "capm": {
+    "title": "CAPM Exam Simulator",
+    "description": "This module is planned in the PMwaypoint roadmap and is not yet available in this initial community build. The page is reserved for its secure, complete implementation.",
+    "linkLabel": "Back to homepage"
+  },
+  "pmi-acp": {
+    "title": "PMI-ACP Exam Simulator",
+    "description": "This module is planned in the PMwaypoint roadmap and is not yet available in this initial community build. The page is reserved for its secure, complete implementation.",
+    "linkLabel": "Back to homepage"
+  },
+  "scrum": {
+    "title": "Scrum / CSM Simulator",
+    "description": "This module is planned in the PMwaypoint roadmap and is not yet available in this initial community build. The page is reserved for its secure, complete implementation.",
+    "linkLabel": "Back to homepage"
+  }
+}

@@ -1,71 +1,120 @@
 # PMwaypoint Project Page Coverage Matrix
 
-**Build:** PMwaypoint-Fully-Merged-Project.zip, 21 December 2026  
-**SHA-256:** `aa8f8ead78749206a8517693699e1c0afb56419c859deadb308d759a263436d6`  
-**Coverage:** Staging handoff. No production deployment. This is a screen and access matrix, not an export of all HTTP endpoints.
+## Central typography verification
 
-**Evidence key:** **Pixel** = screenshot comparison against the protected original or supplied prototype; **Browser** = recorded behavior or layout smoke check; **Feature** = focused application test; **Scope** = route/source inspection, not a tested end-to-end flow. Browser evidence is limited to the states and fixtures exercised; no record below implies full pixel parity unless marked **Pixel**.
+See the [guide typography audit and browser verification](CENTRAL_TYPOGRAPHY_QA.md) for the shared roles, scopes and measured page coverage.
 
-## Public and entry screens
+## Public layout, Community cards and Milestones
 
-| Page or state | Route (normal mode unless noted) | Final treatment | Evidence and staging follow-up |
-|---|---|---|---|
-| Homepage | `/`; `/home` in launch mode | **Preserved** from main, including shared elements and signed-in redirect | **Pixel** at 390px and 1440px, cold load and after Newsroom navigation. **Feature** for redirect. |
-| Coming Soon | `/coming-soon` in normal mode; `/` in launch mode | **Replaced** with standalone prototype. Admin-managed countdown. Own header/footer. | **Pixel + Browser + Feature**: animations, hover/links, saved-date changes, expiry and both mounts. Recheck approved date and route-mode configuration on staging. |
-| Daily Challenge list | `/daily-challenge`, also `/scenarios` | **Redesigned**. Guest shell shared; existing visibility applied. | **Browser + Feature**. Check filters with populated staging data. |
-| Daily Challenge detail | `/scenarios/{slug}` | **Redesigned**. Guest shell shared; access and visibility rules retained. | **Browser + Feature**. Verify private response visibility with a second account. |
-| News & Insights feed | `/newsroom` | **Redesigned** combined Newsroom. Guest shell shared; real editorial data. | **Browser + Feature** for filters and listing. Check saved view with a member. |
-| Newsroom reader | `/newsroom/{slug}`; legacy `/newsletter/{slug}` | **Redesigned**. Guest shell shared; retains revisions, charts, discussion and related reading. | **Browser + Feature**. Verify real covers and chart data; private/admin revisions must not be publicly visible. |
-| Standalone Insights listing | `/insights` | **Body preserved**, guest shell shared. | **Scope** establishes no separate donor redesign; public layout covered by shared-shell smoke. |
-| Standalone Insights reader | `/insights/{slug}` | **Body preserved**, guest shell shared. | **Scope**. Spot-check a staged report with comments and a cover. |
-| Community feed | `/community` | **Redesigned**. Guest shell shared; signed-in composing governed by existing roles. | **Browser + Feature** for feed, filters and access. |
-| Community post / discussion | `/posts/{post}` | **Redesigned**. Shared guest shell; underlying access and anonymity rules. | **Browser + Feature**. Verify anonymous display and notifications with two accounts. |
-| Public member profile / unavailable state | `/members/{member}` | **Redesigned**. Published fields and Community content filtered by audience. | **Browser + Feature**. Check public, private and unavailable profiles. |
-| Global search | `/search`; `/home/search` when launch-mounted | **Redesigned**, with published-content and permitted-profile filtering. | **Browser + Feature**. Verify search results remain correctly scoped for distinct users. |
-| Membership and pricing | `/pricing?view=membership`, `/pricing`; signed-in `/membership` | **Redesigned** membership view. Plain pricing/checkout body retained. | **Browser + Feature** coverage for membership; no live payment tested. |
-| Help Center | `/help-center` | **Redesigned** help presentation, existing support paths retained. | **Browser + Feature**. Check support handoff using staging mail if enabled. |
-| Terms / Privacy | `/terms`, `/privacy` | **Redesigned** presentation with existing documents; guest shell shared. | **Browser / Scope** for page layout and routes. Review current legal content separately. |
-| About / Contact | `/about`, `/contact` | **Shared shell only** for regular guests. Existing page content and behavior retained. | **Scope** for routes and shell. Contact delivery not tested live. |
-| Course / simulator public pages | E.g. `/learning/courses/{course}`, `/simulators`, `/exam-simulator/pmp/details`, `/simulators/scrum` | **Shared shell only** where the regular guest layout applies. No change to course or live exam behavior. | **Scope** for route retention. Dedicated authenticated flows not rewrapped. |
-| Sign-in / registration | `/login`, `/register`, registered `/join/step/*` pages | **Redesigned** auth presentation; dedicated auth layout, not public shell. | **Browser** on phone and desktop and both app mounts. Provider login not assumed. |
-| OTP, password recovery and verification | Existing auth/recovery routes | **Redesigned** auth frame where applied; existing authentication rules. | **Browser / Feature** for supported test flows; external mail/OTP delivery not tested live. |
+See the [combined release QA](PUBLIC_LAYOUT_AND_COMMUNITY_QA.md) for the public Courses, AI, and Community layout changes, dashboard cards, and private Milestones link.
 
-## Signed-in, admin and excluded screens
+## Signed-in Learning layout cleanup
 
-| Page or state | Route / entry point | Final treatment | Evidence and staging follow-up |
-|---|---|---|---|
-| Default member landing | `/dashboard` | **Preserved**. Not replaced with My Growth. | **Browser + Feature**; check role-based destinations. |
-| My Growth | `/dashboard?growth=overview` and activity, progress, saved and milestones tabs | **Redesigned** private Growth workspace; separate from public profile and default dashboard. | **Browser + Feature** for authorized workspace data. Verify records do not cross accounts. |
-| Notifications | `/dashboard/features/notifications` via bell → View all notifications | **Redesigned** member view. No bare `/notifications` page. | **Browser** on canonical route; **Feature** for anonymous-notification protection. |
-| Member Challenge list and detail | `/dashboard/daily-challenge`, `/dashboard/daily-challenge/{slug}` | **Redesigned** member variants. Persisted draft and visibility controls. | **Browser + Feature**; verify resume and privacy with real staging roles. |
-| Saved Community posts | `/saved-posts` | **Redesigned** protected list. | **Browser / Scope** for signed-in surface; verify saved state with staging records. |
-| Profile settings and setup | `/settings/profile`, `/settings/profile/setup`, `/settings/profile/growth/{section}` | **Redesigned** editor and optional setup. | **Browser + Feature** for profile access and controls. |
-| Account settings | `/settings/account` | **Redesigned** presentation. Password-confirmed email update retained. | **Browser + Feature**. Mail delivery not tested live. |
-| Coming Soon settings | Admin → Coming Soon | Existing admin page **retained**; saved date feeds the new standalone page. | **Feature** for saving the date and reading it publicly. |
-| Newsroom editorial review | Admin → Newsletter/Newsroom review | **Targeted update** to editorial type/geography; no blanket admin redesign. | **Feature / Scope**. Stage a reviewer draft-to-publish flow using test content. |
-| Other admin / protected tools / live exams | Existing role-protected routes; e.g. `/interview-preparation` | **Preserved**, not put in the regular guest shell. | **Scope / Browser** for shell isolation and login redirection; full tool and assessment flows not audited here. |
-| Error, unavailable and special recovery layouts | Existing status and recovery routes | **Preserved** where a dedicated layout applies. | **Scope**; verify representative states before production sign-off. |
-| What's New | No separate donor route | **Not applicable**. Relevant current-content designs live in Newsroom and Growth. | **Scope**. Do not count as a missing port. |
+[Learning navigation QA](LEARNING_NAVIGATION_QA.md) covers My Learning, Browse Courses, and Saved Courses. The shared member shell and public pages retain their existing behavior.
 
-**Route notes:** `/home` is the ordinary app mount when launch mode is enabled. The canonical paths above are shown without that prefix except where explicitly illustrated. Integrated route comparison was unchanged against the prior design merge: 607 entries in normal mode and 608 in launch mode. Where a collected test covers a feature family, it does not imply every alias or role permutation was exercised.
+## Current signed-in shell and footer coverage
 
-**Evidence:** `docs/PMwaypoint-Fully-Merged-QA.md`, `docs/PMwaypoint-Coming-Soon-QA.md`, and `docs/PMwaypoint-Design-Merge-QA.md`. This file updates the historical Batch 1 matrix; the canonical Notifications route supersedes a stale path in the earlier design-merge notes.
+See the [member route, viewport and interaction checklist](MEMBER_NAVIGATION_QA.md). It distinguishes ordinary signed-in pages, already-correct member routes, guest views, and intentionally separate full-screen processes.
 
-### Targeted corrections · December 21, 2026
+## Current static editor coverage
 
-| Surface | Findings | Verification |
+The [public-and-admin surface matrix](PUBLIC_STATIC_SECTION_CONTROLS.md) and [QA report](PUBLIC_STATIC_SECTION_CONTROLS_QA.md) describe latest independent controls, uploaded media, and default-render comparisons. Previous prototype coverage below is historical.
+
+## Current mobile and desktop regression coverage
+
+See the [screen matrix and measured comparison](MOBILE_CENTRAL_STYLING_QA.md) for current browser verification at four phone widths, same-data desktop checks, and live token mutation probes. The previous archive coverage remains available below.
+
+## Current named prototype-page coverage
+
+Use the [12-page public/member matrix](REQUESTED_PROTOTYPE_PAGES.md) and [current screen comparison and regression results](REQUESTED_PROTOTYPE_PAGES_QA.md). The broader staging coverage below is historical, not evidence for this archive.
+
+**Audited ZIP:** `PMwaypoint-Final-Staging.zip`  
+**ZIP SHA-256:** `3261c6a12767727a3c0e3ab80d1da4aa9a63148f1f9e1ed639db352e914bc5b1`  
+**Environment:** Isolated local/staging QA; not deployed.
+
+Compared the supplied published Growth prototype snapshot with the compiled staging copy in isolated Chromium. Both used 390×844 and 520×844. Project records were local QA fixtures, not live records. The final integrated build separately verified the native Search type selector after this broad route sweep. This is a route/state/control audit; it does not imply full-page pixel identity where records or production behavior differ.
+
+| State | Prototype state | Candidate | 390 px | 520 px | Notes and limits |
+| --- | --- | --- | --- | --- | --- |
+| Sign In | `#login` | `/login` | 200 / no overflow | 200 / no overflow | Same split layout/brand phrase; executable login instead of simulation. |
+| Registration | `#register` | `/register` | 200 / no overflow | 200 / no overflow | Production starts with email verification; reference starts name/password in a simulated flow. |
+| Password request | `#forgot` | `/forgot-password` | 200 / no overflow | 200 / no overflow | Real email-request form; differing headline. |
+| Password change | `#reset` | `/reset-password/{test-token}` | 200 / no overflow | 200 / no overflow | Real confirmation input and token gate; form only. |
+| Challenge library | `#challenges` | `/daily-challenge` | 200 / no overflow | 200 / no overflow | Week, feature and library; real published calendar data and extra filters. |
+| Challenge reader | `#challenge/c1` | `/scenarios/qa-mobile` | 200 / no overflow | 200 / no overflow | Situation, question, response gate, takeaway and wall; real access rules. |
+| News list | `#news` | `/newsroom` | 200 / no overflow | 200 / no overflow | Lead/compact stories and filters; one seeded article so secondary brief not exercised. |
+| News reader | `#article/n1` | `/newsroom/qa-mobile` | 200 / no overflow | 200 / no overflow | Reading progress, authored sections and related/discussion slots. |
+| Community list | `#community` | `/community` | 200 / no overflow | 200 / no overflow | Guest editorial photo, composer invitation, filters, sidebar. |
+| Conversation | `#post/p1` | `/posts/1` | 200 / no overflow | 200 / no overflow | Real public post, comment empty state and sidebar; authored content differs. |
+| Public profile | `#profile/1` | `/members/2` | 200 / no overflow | 200 / no overflow | Public identity and tabs. |
+| Search/results | `#search` | `/search?q=resume&type=career` | 200 / no overflow | 200 / no overflow | Actual Career tools result; candidate uses tabs instead of prototype select. |
+| Search/empty | `#search` | `/search?q=totally-unmatched-zyyx` | 200 / no overflow | 200 / no overflow | Unmatched query renders the real empty state. |
+| Terms | `#legal/terms` | `/terms` | 200 / no overflow | 200 / no overflow | Actual CMS terms and accessible policy navigation, not demo copy. |
+| Privacy | `#legal/privacy` | `/privacy` | 200 / no overflow | 200 / no overflow | Actual CMS privacy and accessible policy navigation, not demo copy. |
+| Refund | `#legal/refunds` | `/refund-policy` | 200 / no overflow | 200 / no overflow | Actual CMS refunds and accessible policy navigation, not demo copy. |
+| Help | `#help` | `/help-center` | 200 / no overflow | 200 / no overflow | Actual help catalogue rather than sample content. |
+| Challenge member | `#challenge/c1` | `/scenarios/qa-mobile` | 200 / no overflow | 200 / no overflow | Member response composer rendered; no submission or live AI. |
+| Challenge archive | `#challenges` | `/daily-challenge?tab=saved` | 200 / no overflow | 200 / no overflow | Saved list with fixture record. |
+| News saved | `#news` | `/newsroom?saved=1` | 200 / no overflow | 200 / no overflow | Saved list with fixture bookmark. |
+| Community following | `#community` | `/community?tab=following` | 200 / no overflow | 200 / no overflow | Following selected, empty fixture state. |
+| Conversation member | `#post/p1` | `/posts/1` | 200 / no overflow | 200 / no overflow | Member controls; no write or moderation action. |
+| Profile owner | `#profile/0` | `/members/1` | 200 / no overflow | 200 / no overflow | Owner controls with seeded public profile. |
+| Profile preview/guest | `#profile/0` | `/members/1?preview=guest` | 200 / no overflow | 200 / no overflow | Guest preview state for owner. |
+| Profile setup | `#onboarding` | `/settings/profile/setup` | 200 / no overflow | 200 / no overflow | First optional setup step; not submitted. |
+| Profile editor | `#edit/basic` | `/settings/profile?tab=edit` | 200 / no overflow | 200 / no overflow | Basic information editor; no write. |
+| Profile privacy | `#edit/privacy` | `/settings/profile?tab=privacy` | 200 / no overflow | 200 / no overflow | Privacy editor; no write. |
+| Account settings | `#settings` | `/settings/account` | 200 / no overflow | 200 / no overflow | Account tab and Notifications control; no write. |
+| Notifications | `#notifications` | `/dashboard/features/notifications` | 200 / no overflow | 200 / no overflow | Initial fixture feed empty; All/Unread controls. |
+| Growth overview | `#growth/overview` | `/dashboard?growth=overview` | 200 / no overflow | 200 / no overflow | Private overview and real suggestions. |
+| Growth activity | `#growth/activity` | `/dashboard?growth=activity` | 200 / no overflow | 200 / no overflow | Private activity history and filters. |
+| Growth progress | `#growth/progress` | `/dashboard?growth=progress` | 200 / no overflow | 200 / no overflow | Private progress with fixture records. |
+| Growth saved | `#growth/saved` | `/dashboard?growth=saved` | 200 / no overflow | 200 / no overflow | Saved challenge, article and post from fixtures. |
+| Growth milestones | `#growth/milestones` | `/dashboard?growth=milestones` | 200 / no overflow | 200 / no overflow | Private milestone rendering. |
+
+## Additional verified navigation
+
+- Isolated rendered signed-in mobile rail matched the reference pixel for pixel at 320, 360, 380, 390, 520, 768 and 800 px after excluding the prototype-only demo control shadow.
+- Rail is hidden at 801, 1024 and 1440 px. More/Explore opens with the same icon order; mobile-width card columns, Enter/Escape, trigger focus return, normal and /home link generation, and simulated page-visibility gating passed.
+- All loaded candidate headings use Space Grotesk. The prototype snapshot uses the original Space font downloads. The application uses the brand-configured Space Grotesk name with a Bangla-aware fallback.
+
+## Not exercised by this route check
+
+No actual email dispatch or verification-code consumption, AI provider calls, live notifications, paid operations, external support submissions, deployments, or admin changes were performed. Browser coverage complements application tests.
+
+
+## Additional design surfaces
+
+| Surface | Mobile verification | Production behavior preserved |
 | --- | --- | --- |
-| Four public pages and shared navigation | 1–2 · Hover decoration, project branding and role removal | Guest Chrome and custom-brand render check. Local logo uses bundled fallback. |
-| Home | 3–4, 6–7 · Article covers, published courses, simulator and closing CTA | CTA aligned at three widths. Missing cover files use project artwork. Enabled course and simulator paths verified in isolated renders only. |
-| Home and Community post cards | 5 · Shared action order and reaction menu | Single-row menu and guest join prompt checked. |
-| Daily Challenge and both readers | 8–9 · Horizontal menu and standard reader width | Chrome at 1680, 390 and 320 px. |
+| Guest home and More | 320 through 1440 px breakpoint/overflow checks; tab/icon order, modal width, keyboard and focus | Real destination links and existing visibility. |
+| Course browse/detail, protected lesson, My Learning, saved/completed, notes and certificate | Phone, tablet and desktop routes; drawer, focus and print checked. Catalogue geometry compared at 320/390/768/1280. | Existing enrolled roles, content, notes and print/export. |
+| Résumé and Interview | 390px/1240px; guided import, field conflicts, draft preview/download, dictation controls, retry and result layouts | Existing private app records and consent; no external provider or microphone check. |
+| AI Overview and AI Usage | 390px/1280px; capability navigation, real-item selection, role gate, balances and refresh | No simulated scores or live provider calls; only published eligible items or honest empty state. |
+| Membership/checkout/order/billing/support | 32 actual route/viewport comparisons at 320/390/768/1440. Support attachments and keyboard tested. | Authorized real plans/orders and verified forms. No merchant activation, payment, support send or forged status. |
 
-See [correction QA](../PMwaypoint-Fully-Merged-QA.md#targeted-corrections) for test limitations.
+### Final build recheck
+All 34 core states above loaded in the final compiled app at both 390 and 520 pixels (68/68, zero runtime page errors or horizontal overflow). The public profile's six professional background cards were also checked at 320/390/1280, with the original privacy rules intact. Selected comparable mobile geometry was matched; genuine data and authentication differences remain listed above.
 
-**Home Courses follow-up (supersedes finding 4 above)** — Verified three published database previews with stored thumbnails on Home at 1680, 390 and 320 px. The Home section switch controls preview visibility. Catalogue links and enrollment remain subject to module restrictions.
 
-**Home course card styling follow-up** — The latest reference supersedes the photo thumbnails. Home uses the gradient artwork and real published metadata. Restricted visitors can browse featured previews without opening protected routes.
+## How to read the numbers
 
-**Home course links** — Courses enabled locally for guests and members. Browse all courses opens /learning. Start free course and Preview course open the corresponding /learning/courses/{slug} pages. Removed the preview dialogs.
+- **68 core checks** = 34 route or state rows × 2 mobile widths. All responded 200 with no browser error or horizontal overflow in the scoped fixture.
+- **10 guest navigation widths** = seven mobile widths plus 801, 1024 and 1440px, which exercise the hidden-rail breakpoint. Mobile labels, glyphs, rail height and More panel measurements matched the reference.
+- **Focused comparisons** cover selected geometry and interactive states, not every possible data row, entitlement or layout. If the row mentions a production-only flow, it does not imply the simulation's behavior was copied.
 
-**Daily Challenge public grid** — Reference card proportions, full-width status, associated cover above placeholder, and viewer-only completion and scoring. Verified at 1440, 768, 390 and 320 px. Live image verification is limited by missing source files.
+## COR-01–COR-08 correction pass (2026-12-21)
+
+| Finding | Affected page | Current result |
+| --- | --- | --- |
+| COR-01 | Home and public post cards | Reaction roster total now follows the Like control before Clap in the shared action row; browser behavior not verified. |
+| COR-02 | Home courses | Existing published `coverUrl` path retained; live image rendering not verified. |
+| COR-03 | Daily Challenge | Public Growth page rail now uses Home’s 1280px maximum and responsive gutters; existing `cover_image_path` and fallback retained; live visual check pending. |
+| COR-04 | News & Insights | Public Growth page rail now uses Home’s 1280px maximum and responsive gutters; existing published article cover path retained; live visual check pending. |
+| COR-05 | AI overview | Exact requested sentence removed from component. |
+| COR-06 | AI overview | AI page now uses Home’s 1280px maximum and responsive gutters without an extra inset; hero and motif outlines removed. Live visual check pending. |
+| COR-07 | AI overview | Resources disclosure removed from this page. |
+| COR-08 | Community | Composer opener now uses an accessible Send icon; submit flow unchanged. |
+
+### Community dashboard post-card correction (2026-12-21)
+
+The signed-in Community-style dashboard feed card suppresses the generic Experience chip and aligns post text with the author name on desktop. Other format labels and tags remain. Mobile keeps full-width post text. Rendered guest/member comparison is pending.

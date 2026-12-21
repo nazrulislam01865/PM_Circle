@@ -127,11 +127,13 @@ function Composer({
 }
 
 export function GrowthNewsDiscussion({
+    title, empty,
     href,
     initial,
     onCount,
 }: {
     href: string;
+    title: string; empty: string;
     initial: NewsComments;
     onCount: (n: number) => void;
 }) {
@@ -300,10 +302,10 @@ export function GrowthNewsDiscussion({
         );
     }
     return (
-        <section id="report-comments" aria-label="Conversation">
+        <section id="report-comments" aria-label={title}>
             <div className="between">
                 <h2>
-                    Conversation <small>({view.count})</small>
+                    {title} <small>({view.count})</small>
                 </h2>
                 <select
                     aria-label="Sort comments"
@@ -335,7 +337,7 @@ export function GrowthNewsDiscussion({
             {!view.data.length && (
                 <div className="empty">
                     <MessageCircle className="ico" />
-                    <p>Be the first to share a perspective.</p>
+                    <p>{empty}</p>
                 </div>
             )}
             {view.more && (

@@ -161,6 +161,10 @@ final class LessonInteractions
             case 'cue':
                 abort_unless(in_array($data['card'], array_column($this->cards($lesson),'key'),true),404);
                 $card = [...$identity,'card_key'=>$data['card']];
+                if ($data['result']==='remove') {
+                    DB::table('learning_lesson_cues')->where($card)->delete();
+                    return ['dueAt'=>null];
+                }
                 if ($data['result']==='tried') {
                     DB::table('learning_lesson_cues')->insertOrIgnore([...$card,'due_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
                 } else {

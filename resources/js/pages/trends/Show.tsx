@@ -15,7 +15,10 @@ import '../../../css/pm-trends-detail.css';
 import '../../../css/pm-insights.css';
 import '../../../css/pm-insights-reader-v2.css';
 
-type Props = {article:TrendArticle;related:RelatedInsight[];recommended:RelatedInsight[];trending:string[];comments:InsightCommentPage;subscribed:boolean;settings:TrendDetailSettings;readerSettings?:TrendReaderSettings;pageTitle:string};
+import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
+import type insightCopy from '@/data/insights-public.json';
+
+type Props = {readerCopy: typeof insightCopy.reader;article:TrendArticle;related:RelatedInsight[];recommended:RelatedInsight[];trending:string[];comments:InsightCommentPage;subscribed:boolean;settings:TrendDetailSettings;readerSettings?:TrendReaderSettings;pageTitle:string};
 type SourceEntry = NonNullable<TrendArticle['readerDocument']>['sources'][number];
 const TYPOGRAPHY_MAP: Record<string, string> = {
     'Inter-style sans-serif': 'Inter, system-ui, -apple-system, sans-serif',
@@ -161,7 +164,7 @@ function ReaderBlocks({document, citationStyle}: {document: NonNullable<TrendArt
         </div>;
     })}</div>;
 }
-function StructuredReportDetail({article,related,comments,settings,readerSettings,member}: Props & {member:boolean}) {
+function StructuredReportDetail({article,related,comments,settings,readerSettings,readerCopy: c,member}: Props & {member:boolean}) {
     const bookmark = useInsightBookmark(article);
     const [count, setCount] = useState(article.commentCount ?? 0);
     const document = article.readerDocument!;
@@ -171,12 +174,12 @@ function StructuredReportDetail({article,related,comments,settings,readerSetting
         ...(readerSettings?.fontSize ? {fontSize: `${Math.min(24, Math.max(14, readerSettings.fontSize))}px`} : {}),
     };
     return <main className={`pm-insight-reader-detail${member ? ' pm-insight-reader-member' : ''}`}>
-        <Link className="pm-insight-reader-back" href={applicationUrl('/insights')}><ArrowLeft size={18}/>Back to insights</Link>
+        <Link className="pm-insight-reader-back" title={settings.allReportsLabel} href={applicationUrl('/insights')}><ArrowLeft size={18}/>{c.back}</Link>
         <header className="pm-insight-reader-head">
             <InsightLabels article={article}/>
             <h1>{article.articleTitle || article.title}</h1>
             <p className="pm-insight-reader-deck">{article.articleLead || article.summary}</p>
-            <InsightByline name="PMwaypoint Insights" date={article.publishedAt || article.date} readMinutes={article.readMinutes} note="AI assisted, editor reviewed">
+            <InsightByline name={c.byline} date={article.publishedAt || article.date} readMinutes={article.readMinutes} note={c.bylineNote}>
                 <InsightActions article={article} settings={settings} bookmark={bookmark} detail top count={count}/>
             </InsightByline>
         </header>
@@ -188,14 +191,14 @@ function StructuredReportDetail({article,related,comments,settings,readerSetting
                     {!!article.sources?.length && <section id="insight-sources" className="pm-insight-reader-sources"><h2>{settings.sourceTitle}</h2><ol>{article.sources.map(source => <li key={source.url} id={source.sourceId ? `insight-source-${source.sourceId}` : undefined}>{safeSourceUrl(source.url) ? <a href={safeSourceUrl(source.url)!} target="_blank" rel="noopener noreferrer">{source.reportTitle || source.title}</a> : <span>{source.reportTitle || source.title}</span>}{source.title && source.reportTitle && <span> · {source.title}</span>}{source.description && <small>{source.description}</small>}</li>)}</ol></section>}
                     <p className="pm-insight-reader-notice">{settings.noticeText}</p>
                 </article>
-                <div className="pm-insight-reader-engagement"><InsightActions article={article} settings={settings} bookmark={bookmark} detail count={count}/>{settings.commentsEnabled && <InsightDiscussion slug={article.slug} initial={comments} count={count} onCount={setCount}/>}</div>
+                <div className="pm-insight-reader-engagement"><InsightActions article={article} settings={settings} bookmark={bookmark} detail count={count}/>{settings.commentsEnabled && <InsightDiscussion title={c.discussion} empty={c.discussionEmpty} slug={article.slug} initial={comments} count={count} onCount={setCount}/>}</div>
             </div>
-            <nav className="pm-insight-reader-toc" aria-label="Article contents"><strong>In this article</strong>{headings.map(heading => <a key={heading.id} href={`#${heading.id}`}>{heading.title}</a>)}{!!article.sources?.length && <a href="#insight-sources">{settings.sourceTitle}</a>}</nav>
+            <nav className="pm-insight-reader-toc" aria-label="Article contents"><strong>{c.contents}</strong>{headings.map(heading => <a key={heading.id} href={`#${heading.id}`}>{heading.title}</a>)}{!!article.sources?.length && <a href="#insight-sources">{settings.sourceTitle}</a>}</nav>
         </div>
-        {settings.relatedEnabled && related.length > 0 && <section className="pm-insight-reader-related"><h2>{settings.relatedTitle}</h2><div>{related.map(item => <Link key={item.slug} href={applicationUrl(`/insights/${encodeURIComponent(item.slug)}`)}><small>Related insight · {formatLocalDate(item.date)}</small><strong>{item.title}</strong><span>{item.readMinutes} min read →</span></Link>)}</div></section>}
+        {settings.relatedEnabled && related.length > 0 && <section className="pm-insight-reader-related"><h2>{settings.relatedTitle}</h2><div>{related.map(item => <Link key={item.slug} href={applicationUrl(`/insights/${encodeURIComponent(item.slug)}`)}><small>{c.relatedLabel} · {formatLocalDate(item.date)}</small><strong>{item.title}</strong><span>{item.readMinutes} min read →</span></Link>)}</div></section>}
     </main>;
 }
-function ReportDetail({article,related,recommended,trending,comments,subscribed,settings,readerSettings,member}:Props & {member: boolean}) {
+function ReportDetail({article,related,recommended,trending,comments,subscribed,settings,readerSettings,readerCopy: c,pageTitle,member}:Props & {member: boolean}) {
     const title=article.articleTitle||article.title; const lead=article.articleLead||article.summary;
     const bookmark=useInsightBookmark(article); const [count,setCount]=useState(article.commentCount??0);
     const editorial=Boolean(article.articleType&&!article.sample);
@@ -212,10 +215,10 @@ function ReportDetail({article,related,recommended,trending,comments,subscribed,
     return <div className={member ? "pm-insight-detail" : "pm-container pm-page pm-insight-detail"}>
         {!member && <nav className="pm-crumbs pm-insight-breadcrumb" aria-label="Breadcrumb">
             <Link href={applicationUrl("/")}>Home</Link><span aria-hidden="true">/</span>
-            <Link href={applicationUrl("/insights")}>Insights</Link><span aria-hidden="true">/</span>
+            <Link href={applicationUrl("/insights")}>{pageTitle}</Link><span aria-hidden="true">/</span>
             <span aria-current="page">Article</span>
         </nav>}
-        <Link className="pm-insight-back" href={applicationUrl('/insights')}><ArrowLeft size={16}/>Back to Insights</Link>
+        <Link className="pm-insight-back" title={settings.allReportsLabel} href={applicationUrl('/insights')}><ArrowLeft size={16}/>{c.back}</Link>
         <header className="pm-insight-article-header"><InsightLabels article={article}/><h1>{title}</h1><p>{lead}</p>
             <div className="pm-insight-byline"><InsightPublication article={article} detail/><InsightActions article={article} settings={settings} bookmark={bookmark} detail top count={count}/></div>
         </header>
@@ -226,13 +229,13 @@ function ReportDetail({article,related,recommended,trending,comments,subscribed,
                 {!editorial&&article.sections?.map((section,i)=><section key={i} id={section.title ? `insight-section-${i}` : undefined}>{section.title&&<h2>{section.title}</h2>}{section.text&&<p>{section.text}</p>}{section.image&&<img src={applicationUrl(section.image)} alt={section.imageAlt??''} loading="lazy"/>}{section.chart&&<img src={applicationUrl(section.chart)} alt={section.imageAlt??section.title} loading="lazy"/>}{section.bullets&&<ul>{section.bullets.map((item,j)=><li key={j}>{item}</li>)}</ul>}</section>)}
                 {article.eventDate&&<p className="pm-insight-publication">Original event / report date: {article.eventDate}</p>}
                 {editorial && article.readerDocument ? <ReaderBlocks document={article.readerDocument} citationStyle={readerSettings?.inlineCitations}/> : article.bodyHtml && <div className="pm-report-markdown" dangerouslySetInnerHTML={{__html:article.bodyHtml}}/>}
-                {article.classification==='AI Analysis'&&article.keyTakeaway!==null&&!article.readerDocument?.blocks.some(block => block.type === 'callout')&&<aside className="pm-insight-takeaway"><Sparkles size={17}/><p><strong>AI Key Takeaway: </strong>{article.keyTakeaway??article.summary}</p></aside>}
+                {article.classification==='AI Analysis'&&article.keyTakeaway!==null&&!article.readerDocument?.blocks.some(block => block.type === 'callout')&&<aside className="pm-insight-takeaway"><SectionIcon size={17} icon={c.takeawayIcon} fallback={<Sparkles size={17}/>}/><p><strong>{c.takeawayLabel} </strong>{article.keyTakeaway??article.summary}</p></aside>}
                 {!!orderedSources?.length&&<section id="insight-sources"><h2>{settings.sourceTitle}</h2><ol>{orderedSources.map(source=><li key={source.url} id={source.sourceId ? `insight-source-${source.sourceId}` : undefined}>{safeSourceUrl(source.url) ? <a href={safeSourceUrl(source.url)!} target="_blank" rel="noopener noreferrer">{source.reportTitle?`${source.title} — ${source.reportTitle}`:source.title}</a> : <span>{source.reportTitle?`${source.title} — ${source.reportTitle}`:source.title}</span>}{source.description&&<> · {source.description}</>}</li>)}</ol></section>}
                 {article.tags?.length? <div className="pm-insight-tags"><span>Topics:</span>{article.tags.map(tag=><span key={tag}>{tag}</span>)}</div>:null}
                 <p className="pm-insight-disclaimer"><strong>{article.sample?settings.sampleNoticeTitle:settings.noticeTitle}: </strong>{article.sample?settings.sampleNoticeText:settings.noticeText}</p>
             </div><div className="pm-insight-bottom-actions"><InsightActions article={article} settings={settings} bookmark={bookmark} detail count={count}/></div>
-        </article>{settings.commentsEnabled&&<InsightDiscussion slug={article.slug} initial={comments} count={count} onCount={setCount}/>}</div>
-        <div className="pm-insight-reader-rail">{(sections.length > 0 || Boolean(article.sources?.length)) && <nav className="pm-insight-reader-contents" aria-label="Article contents"><strong>In this article</strong>{sections.map(section => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}{Boolean(article.sources?.length) && <a href="#insight-sources">{settings.sourceTitle}</a>}</nav>}<InsightSidebar article={article} related={related} recommended={recommended} trending={trending} subscribed={subscribed} showRelated={settings.relatedEnabled} relatedTitle={settings.relatedTitle}/></div></div>
+        </article>{settings.commentsEnabled&&<InsightDiscussion title={c.discussion} empty={c.discussionEmpty} slug={article.slug} initial={comments} count={count} onCount={setCount}/>}</div>
+        <div className="pm-insight-reader-rail">{(sections.length > 0 || Boolean(article.sources?.length)) && <nav className="pm-insight-reader-contents" aria-label="Article contents"><strong>{c.contents}</strong>{sections.map(section => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}{Boolean(article.sources?.length) && <a href="#insight-sources">{settings.sourceTitle}</a>}</nav>}<InsightSidebar copy={c} article={article} related={related} recommended={recommended} trending={trending} subscribed={subscribed} showRelated={settings.relatedEnabled} relatedTitle={settings.relatedTitle}/></div></div>
     </div>;
 }
 export default function Show(props:Props) {
@@ -241,6 +244,6 @@ export default function Show(props:Props) {
     const canonical = typeof window === 'undefined' ? canonicalPath : new URL(canonicalPath, window.location.origin).href;
     const structuredData = JSON.stringify({ '@context': 'https://schema.org', '@type': 'Article', headline: article.articleTitle || article.title, description: article.articleLead || article.summary, datePublished: article.publishedAt || article.date, mainEntityOfPage: canonical, ...(article.hero ? { image: article.hero } : {}) }).replace(/</g, '\\u003c');
     const content=<><Head title={article.articleTitle||article.title}><meta name="description" content={article.articleLead||article.summary}/><link rel="canonical" href={canonical}/><meta property="og:type" content="article"/><meta property="og:title" content={article.articleTitle||article.title}/><meta property="og:description" content={article.articleLead||article.summary}/><meta property="og:url" content={canonical}/>{article.hero&&<meta property="og:image" content={article.hero}/>}<script type="application/ld+json" dangerouslySetInnerHTML={{__html:structuredData}}/></Head><div className={`pm-insights pm-public-trends-page pm-insights-detail-page${memberShell ? ' pm-member-trends' : ''}`}>{article.readerDocument?.schemaVersion === 1 && article.articleType && !article.sample ? <StructuredReportDetail key={article.slug} {...props} member={Boolean(memberShell)}/> : <ReportDetail key={article.slug} {...props} member={Boolean(memberShell)}/>}</div></>;
-    if(memberShell)return <MemberDashboardLayout dashboard={memberShell} breadcrumbFallback={{title:"Insights", currentLabel:"Article"}}>{content}</MemberDashboardLayout>;
+    if(memberShell)return <MemberDashboardLayout dashboard={memberShell} breadcrumbFallback={{title:props.pageTitle, currentLabel:"Article"}}>{content}</MemberDashboardLayout>;
     return <PublicLayout siteLayout homePrototype guideLayout active="/insights">{content}</PublicLayout>;
 }

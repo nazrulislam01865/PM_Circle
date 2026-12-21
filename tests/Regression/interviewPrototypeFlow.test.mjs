@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 test('four stages share a single wizard and practice brief', () => {
     const shared = read('resources/js/components/interview/InterviewFlow.tsx');
-    for (const stage of ['Target role', 'Question set', 'Practice', 'Results']) assert.ok(shared.includes(stage));
+    for (const stage of ['Add the job', 'Prep plan', 'Interview', 'Feedback']) assert.ok(shared.includes(stage));
     for (const page of ['Index','Practice','Results']) {
         const text = read(`resources/js/pages/interview/${page}.tsx`);
         assert.match(text, /<FlowPage/);

@@ -1,0 +1,184 @@
+{
+  "features": [
+    {
+      "id": "challenge",
+      "name": "Daily Challenge",
+      "icon": "challenge",
+      "state": "Preview",
+      "short": "Real situations. Thoughtful decisions. AI-assisted feedback.",
+      "benefit": "Build judgment through daily practice.",
+      "what": "Helps draft workplace scenarios and gives feedback against a clear decision-making rubric.",
+      "dest": "challenges",
+      "cta": "Explore Daily Challenge",
+      "category": "Practice",
+      "featured": true
+    },
+    {
+      "id": "learning",
+      "name": "Courses & Learning",
+      "icon": "book",
+      "state": "Preview",
+      "short": "Understand concepts through guided learning.",
+      "benefit": "Build skills in short, practical lessons.",
+      "what": "Supports lesson drafting, cue cards and practice checks for human review.",
+      "dest": "courses",
+      "cta": "Explore Courses",
+      "category": "Learn",
+      "featured": false
+    },
+    {
+      "id": "simulation",
+      "name": "AI Simulations",
+      "icon": "target",
+      "state": "Coming Soon",
+      "short": "Practice real professional situations.",
+      "benefit": "Try difficult decisions in a low-pressure setting.",
+      "what": "Planned: rehearse a difficult conversation and reflect on the choices you made.",
+      "dest": "none",
+      "cta": "View related practice example",
+      "category": "Practice",
+      "featured": false
+    },
+    {
+      "id": "exam",
+      "name": "Exam Simulator",
+      "icon": "check",
+      "state": "Coming Soon",
+      "short": "Understand your knowledge gaps.",
+      "benefit": "Focus practice on areas that need more attention.",
+      "what": "Planned: help summarize patterns in practice results.",
+      "dest": "none",
+      "cta": "Not yet available",
+      "category": "Learn",
+      "featured": false
+    },
+    {
+      "id": "interview",
+      "name": "Interview Prep",
+      "icon": "person",
+      "state": "Preview",
+      "short": "Practice and improve your answers.",
+      "benefit": "Communicate your experience more clearly.",
+      "what": "Uses the role to frame practice questions and helps you make your answers more specific.",
+      "dest": "interview",
+      "cta": "Explore Interview Prep",
+      "category": "Prepare",
+      "featured": true
+    },
+    {
+      "id": "resume",
+      "name": "Resume Assistant",
+      "icon": "edit",
+      "state": "Preview",
+      "short": "Present your experience with clarity.",
+      "benefit": "Make your real contributions easier to understand.",
+      "what": "Suggests clearer wording without adding new employers, dates, or outcomes.",
+      "dest": "resume",
+      "cta": "Explore Resume Assistant",
+      "category": "Prepare",
+      "featured": false
+    },
+    {
+      "id": "news",
+      "name": "News & Insights",
+      "icon": "news",
+      "state": "Preview",
+      "short": "Stay informed about what matters.",
+      "benefit": "See why a development might matter to your work.",
+      "what": "Supports topical discovery and article drafting under editorial review.",
+      "dest": "news",
+      "cta": "Explore News & Insights",
+      "category": "Discover",
+      "featured": false
+    },
+    {
+      "id": "community",
+      "name": "Community",
+      "icon": "community",
+      "state": "Preview",
+      "short": "Ask better questions. Learn from different perspectives.",
+      "benefit": "Learn from professional conversations.",
+      "what": "AI-assisted moderation is planned. It would flag content for human review, not make the final call.",
+      "dest": "community",
+      "cta": "Explore Community",
+      "category": "Connect",
+      "featured": false
+    },
+    {
+      "id": "career",
+      "name": "Career Development",
+      "icon": "growth",
+      "state": "Coming Soon",
+      "short": "Identify your next professional step.",
+      "benefit": "Turn a broad career goal into a manageable action.",
+      "what": "Planned: support career reflection and structured next-step suggestions.",
+      "dest": "none",
+      "cta": "Not yet available",
+      "category": "Grow",
+      "featured": false
+    }
+  ],
+  "journey": [
+    {
+      "id": "discover",
+      "name": "Discover",
+      "icon": "news",
+      "headline": "Find what matters to you.",
+      "description": "Explore topics, perspectives and professional developments before deciding where to focus.",
+      "modules": [
+        "news",
+        "career"
+      ],
+      "visible": true
+    },
+    {
+      "id": "learn",
+      "name": "Learn",
+      "icon": "book",
+      "headline": "Build knowledge in manageable steps.",
+      "description": "Use structured lessons, cue cards and practical checks to understand new concepts.",
+      "modules": [
+        "learning",
+        "exam"
+      ],
+      "visible": true
+    },
+    {
+      "id": "practice",
+      "name": "Practice",
+      "icon": "target",
+      "headline": "Turn knowledge into experience.",
+      "description": "Work through realistic scenarios and receive structured feedback on your decisions.",
+      "modules": [
+        "challenge",
+        "simulation"
+      ],
+      "visible": true
+    },
+    {
+      "id": "prepare",
+      "name": "Prepare",
+      "icon": "person",
+      "headline": "Show what you can do.",
+      "description": "Practice how you tell your story in an interview or on a résumé, without losing the facts.",
+      "modules": [
+        "interview",
+        "resume"
+      ],
+      "visible": true
+    },
+    {
+      "id": "grow",
+      "name": "Grow",
+      "icon": "growth",
+      "headline": "Keep improving with other people.",
+      "description": "Reflect on your progress, share what worked and choose one next step.",
+      "modules": [
+        "community",
+        "career"
+      ],
+      "visible": true
+    }
+  ],
+  "disclosure": "Use AI to explore options and improve a draft. Bring your own judgment to the final decision, especially when it affects someone else."
+}

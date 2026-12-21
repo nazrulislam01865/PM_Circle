@@ -39,9 +39,18 @@ class ResumeTextExtractor
         if ($extension === 'docx' && ! class_exists(ZipArchive::class)) {
             throw new RuntimeException('Word extraction requires PHP ZipArchive on the server.');
         }
-        $text = trim($extension === 'docx' ? $this->readDocx($path, true) : $this->readText($path, $extension));
+        if ($extension === 'txt') {
+            // Plain UTF-8 text is accepted for the reviewed import only, not the legacy AI reader.
+            $raw = file_get_contents($path, false, null, 0, 120001);
+            if ($raw === false || strlen($raw) > 120000 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $raw)) {
+                throw new RuntimeException('Choose plain UTF-8 text with at most 30,000 characters.');
+            }
+            $text = trim(str_starts_with($raw, "\xEF\xBB\xBF") ? substr($raw, 3) : $raw);
+        } else {
+            $text = trim($extension === 'docx' ? $this->readDocx($path, true) : $this->readText($path, $extension));
+        }
         if (! mb_check_encoding($text, 'UTF-8') || mb_strlen($text) < 40) {
-            throw new RuntimeException('No readable text was found. Choose a text-based PDF or DOCX.');
+            throw new RuntimeException('No readable text was found. Choose a text-based PDF, DOCX or UTF-8 text file with at least 40 characters.');
         }
         if (mb_strlen($text) > 30000) {
             throw new RuntimeException('The document contains too much text. Choose a shorter CV.');

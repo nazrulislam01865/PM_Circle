@@ -8,6 +8,7 @@ use App\Domain\Trends\InsightEngagement;
 use App\Domain\Trends\TrendReports;
 use App\Http\Controllers\Admin\NewsletterController as Studio;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PublicPageContent;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,7 +43,7 @@ final class NewsletterController extends Controller
             ->when($topic !== '', fn ($query) => $query->where('i.category', $topic))
             ->orderByDesc('i.published_at')->orderByDesc('i.id')->paginate(12);
 
-        return Inertia::render('newsletter/Index', ['issues' => [
+        return Inertia::render('newsletter/Index', ['pageCopy' => PublicPageContent::load('newsroom'), 'issues' => [
             'data' => array_map($this->card(...), $issues->items()),
             'page' => $issues->currentPage(), 'pages' => $issues->lastPage(), 'total' => $issues->total(),
         ], 'saved' => $saved, 'filters' => compact('q', 'type', 'topic', 'geo'), 'facets' => compact('topics', 'types', 'geographies')]);
@@ -86,7 +87,7 @@ final class NewsletterController extends Controller
         $html = NewsletterReview::html($issue->body_markdown);
         \App\Domain\Growth\GrowthArticleReads::record($request, (int) $issue->id);
 
-        return Inertia::render('newsletter/Show', ['issue' => [
+        return Inertia::render('newsletter/Show', ['pageCopy' => PublicPageContent::load('newsroom'), 'issue' => [
             'kind' => $issue->editorial_type ?? ucfirst($issue->kind), 'geography' => $issue->geography, 'title' => $issue->title, 'summary' => $issue->summary, 'meta_description' => $issue->meta_description, 'category' => $issue->category, 'published_at' => $issue->published_at,
             'takeaways' => json_decode($issue->takeaways, true) ?: [], 'sources' => json_decode($issue->sources, true) ?: [],
             'references' => \App\Domain\Newsletter\Services\NewsletterReferences::view(json_decode($issue->references ?? '[]', true) ?: []),

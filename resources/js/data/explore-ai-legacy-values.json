@@ -1,0 +1,57 @@
+{
+  "banner": {
+    "metaTitle": "Explore AI tools",
+    "title": "Learn, practise, and prepare for",
+    "accent": "your next step.",
+    "description": "Find out why you missed a PMP® practice question. Get feedback on an interview answer. Make your résumé clearer using the experience you already have. PMwaypoint brings exam preparation, courses, career tools, and a professional community together, with AI assistance where it helps you take the next step.",
+    "primaryLabel": "Explore the PMP® Exam Simulator",
+    "primaryHref": "/exam-simulator/pmp",
+    "image": "/images/home/explore-ai/exam.webp"
+  },
+  "features": {
+    "title": "Explore AI features"
+  },
+  "notes": {
+    "description": "AI can miss context or make mistakes. Check important details against the original source and review suggestions before you use them. Availability depends on your plan and platform settings."
+  },
+  "cta": {
+    "title": "Start with something you’re working on",
+    "description": "Studying for PMP®? Revisit a question you missed. Applying for a role? Improve one résumé bullet or practise an interview answer. Facing a decision at work? Try a community challenge and see how other members reason through it.",
+    "primaryHref": "/exam-simulator/pmp",
+    "primaryLabel": "Start PMP® Practice",
+    "secondaryHref": "/daily-challenge",
+    "secondaryLabel": "Try Today’s Challenge"
+  },
+  "cards": {
+    "exam": {
+      "label": "PMP® Exam Simulator",
+      "title": "Understand why an answer is right",
+      "why": "The PMP® exam asks you to apply project management judgment to realistic scenarios. When you miss a practice question, understanding which detail should have changed your decision helps you tackle the next one."
+    },
+    "resume": {
+      "label": "AI Résumé Assistant",
+      "title": "Make your contribution easy to see",
+      "why": "Your résumé is often an employer’s first look at your work. During screening, clear descriptions help recruiters find the skills, responsibilities, and achievements that matter to the role."
+    },
+    "interview": {
+      "label": "AI Interview Preparation",
+      "title": "Practise answering with examples from your work",
+      "why": "You may know exactly what happened on a project and still find it hard to explain under pressure. A mock interview gives you room to practise and get feedback before the real conversation. Yale’s Office of Career Strategy offers mock interview resources."
+    },
+    "challenge": {
+      "label": "Daily Community Challenge",
+      "title": "See how other professionals would handle the same situation",
+      "why": "A project manager, a business analyst, and a product manager may see different risks in the same scenario. Discussing a shared problem gives you a chance to learn how others make decisions and what they notice first."
+    },
+    "trends": {
+      "label": "Newsroom",
+      "title": "Know what’s changing and where to focus",
+      "why": "Current project management news and guidance help you decide which skills to develop next."
+    },
+    "courses": {
+      "label": "AI-Assisted Courses",
+      "title": "See how a lesson applies to your work",
+      "why": "Applying a concept to a real project helps you make learning practical."
+    }
+  }
+}

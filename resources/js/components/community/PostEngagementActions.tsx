@@ -74,7 +74,7 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
     const reactionSummary = <PostReactionSummary postId={postId} total={summaryTotal} counts={summaryCounts}
         onRefresh={(count, counts, responseVersion) => { if (responseVersion != null && currentVersion.current != null && responseVersion < currentVersion.current) return; currentVersion.current = responseVersion ?? currentVersion.current; setSummaryTotal(count); setSummaryCounts(counts); }} />;
     return <div data-feed-pin={secondary.saveBusy || undefined} className="pm-engagement-shell"><EngagementActionBar className="pm-post-engagement-row pm-post-controls">
-        <ReactionPicker endpoint={`${url}/reactions`} initial={initial} total={total} version={version} canInteract={canInteract} onJoin={onJoin} onChanged={handleReactionChange} postCounts={summaryCounts} />
+        <ReactionPicker endpoint={`${url}/reactions`} initial={initial} total={total} version={version} canInteract={canInteract} onJoin={onJoin} onChanged={handleReactionChange} postCounts={summaryCounts} showCount={false} afterLike={summaryTotal > 0 ? reactionSummary : null} />
         {inlineComments ? <button type="button" className="pm-home-action" aria-label={commentCount+' comments'} aria-expanded={expanded} aria-controls={`inline-comments-${postId}`}
             onClick={() => { if (!canInteract) onJoin('comment on a discussion'); else toggleExpanded(); }}>
             <MessageCircle size={19} aria-hidden="true"/> {commentCount}
@@ -86,7 +86,6 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         {(secondary.saveError || secondary.error) && <span className="pm-post-secondary-error" role="alert">{secondary.saveError || secondary.error}</span>}
         {secondary.copied && <span className="pm-post-copy-status" role="status">Link copied.</span>}
     </EngagementActionBar>
-        {summaryTotal > 0 && reactionSummary}
         {inlineComments && expanded && <DeferredInteraction label="comments" onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }}><InlinePostComments postId={postId} canInteract={canInteract} onJoin={onJoin}
             onPosted={count => { setCommentCount(previous => count ?? previous + 1); onCommentAdded?.(count); }} onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }} /></DeferredInteraction>}
     </div>;

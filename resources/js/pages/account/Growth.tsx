@@ -1,5 +1,5 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { BookOpen, Grid2X2, List, Target, Newspaper, MessageCircle, Check } from "lucide-react";
+import { Bookmark, BookOpen, Grid2X2, List, Target, Newspaper, MessageCircle, Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { applicationUrl } from "@/lib/application-url";
 import { GrowthLayout } from "@/layouts/pm/GrowthLayout";
@@ -16,6 +16,9 @@ type Entry = {
   title: string;
   detail: string;
   date: string;
+  topic?: string | null;
+  level?: string | null;
+  minutes?: number | null;
 };
 type WeekDay = {
   day: string;
@@ -36,6 +39,7 @@ type Workspace = {
   completed?: number | null;
   read?: number | null;
   savedCount?: number;
+  continueCourse?: { title: string; href: string; percent: number; completed: number; total: number; lesson: { title: string; minutes: number | null } | null } | null;
   average?: number | null;
   habits?: string[];
   week?: WeekDay[];
@@ -77,6 +81,13 @@ function address({ growth, kind, period, page }: Filters) {
   if (page && page > 1) q.set("page", String(page));
   return applicationUrl("/dashboard?" + (q.size ? q.toString() : "growth=overview"));
 }
+const careerCards = [
+  { permission: "resumeBuilder", title: "AI Resume Builder", summary: "Build, review and update a private resume draft using your profile.", href: "/dashboard/resume-assistant", action: "Open AI Resume Builder" },
+  { permission: "interviewPrep", title: "AI Interview Prep", summary: "Practice for a job with a sample or your own job description.", href: "/interview-preparation", action: "Open AI Interview Prep" },
+  { permission: "aiUsage", title: "AI Usage", summary: "Check AI credits, token details and your reset date.", href: "/membership?view=usage", action: "View AI Usage" },
+  { permission: "myLearning", title: "My Learning", summary: "Find enrolled courses, certificates, saved passages and notes.", href: "/dashboard/learning/my-learning", action: "Open My Learning" },
+] as const;
+
 const NavLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link className="link" href={applicationUrl(to)}>
     {children}
@@ -121,13 +132,13 @@ function Kinds({ w, saved = false }: { w: Workspace; saved?: boolean }) {
         router.get(
           address({ growth: w.tab, kind: e.target.value as Kind }),
           {},
-          { preserveScroll: true },
+          { preserveScroll: true, preserveState: true },
         )
       }
     >
       <option value="">{saved ? "All items" : "All activities"}</option>
       {(Object.keys(types) as Kind[])
-        .filter((k) => w.allowed[k])
+        .filter((k) => w.allowed[k] && (!saved || k === "news" || (k === "challenge" ? w.allowed.challengeSaved : w.allowed.postSaved)))
         .map((k) => (
           <option key={k} value={k}>
             {saved ? types[k] : names[k]}
@@ -150,7 +161,7 @@ function Stream({ w }: { w: Workspace }) {
       </div>
     ))
   ) : (
-    <Empty>{w.kind ? "No activity matches this filter." : "Nothing to show yet."}</Empty>
+    <Empty>{w.kind ? "No activity matches this filter." : w.tab === "overview" ? "Your journey starts here." : "Nothing to show yet."}</Empty>
   );
 }
 function Overview({ w, completion }: { w: Workspace; completion: number | null }) {
@@ -177,6 +188,20 @@ function Overview({ w, completion }: { w: Workspace; completion: number | null }
   }
   return (
     <>
+      {w.continueCourse && (
+        <section className="gw-continue between" aria-labelledby="gw-continue-title">
+          <div>
+            <span className="tag green">Pick up where you left off</span>
+            <h2 id="gw-continue-title">{w.continueCourse.title}</h2>
+            {w.continueCourse.lesson?.title && (
+              <p>{w.continueCourse.lesson.title}{w.continueCourse.lesson.minutes != null && w.continueCourse.lesson.minutes > 0 ? " · " + w.continueCourse.lesson.minutes + " min lesson" : ""}</p>
+            )}
+            <progress aria-label={w.continueCourse.percent + " percent completed"} value={w.continueCourse.percent} max={100} />
+            <p className="small">{w.continueCourse.completed} of {w.continueCourse.total} lessons completed</p>
+          </div>
+          <Link className="btn" href={applicationUrl(w.continueCourse.href)}>Continue learning</Link>
+        </section>
+      )}
       <div className="grid g4">
         {metrics.map(([name, value]) => (
           <div className="card" key={name}>
@@ -268,10 +293,17 @@ function Overview({ w, completion }: { w: Workspace; completion: number | null }
                   <i style={{ width: Math.min(100, Math.max(0, completion)) + "%" }} />
                 </div>
               )}
-              <p>Add a few details to help people get to know you.</p>
-              <NavLink to="/settings/profile">Edit profile</NavLink>
+              <p className="gw-profile-copy">Add a few details to help people get to know you.</p>
+              <NavLink to="/settings/profile?tab=edit">Edit profile</NavLink>
             </div>
           )}
+          {careerCards.filter((card) => w.allowed[card.permission]).map((card) => (
+            <div className="card" key={card.permission}>
+              <h3>{card.title}</h3>
+              <p>{card.summary}</p>
+              <NavLink to={card.href}>{card.action}</NavLink>
+            </div>
+          ))}
           {w.allowed.milestones && (
             <div className="card">
               <h3>Your milestones</h3>
@@ -282,7 +314,7 @@ function Overview({ w, completion }: { w: Workspace; completion: number | null }
               <NavLink to={address({ growth: "milestones" })}>View milestones</NavLink>
             </div>
           )}
-          <div className="card">
+          <div className="card gw-saved-summary">
             <h3>Saved content</h3>
             <p>{w.savedCount} items to come back to.</p>
             <NavLink to={address({ growth: "saved" })}>Open saved content</NavLink>
@@ -353,8 +385,8 @@ function Progress({ w }: { w: Workspace }) {
           )}
         </div>
       </div>
-      <div className="card gw-top">
-        <h3>Private evaluation history</h3>
+      <section className="card gw-top" aria-labelledby="gw-evaluation-title">
+        <h3 id="gw-evaluation-title">Private evaluation history</h3>
         {w.evaluations?.length ? (
           w.evaluations.map((e, i) => (
             <div className="between gw-eval" key={e.slug + i}>
@@ -374,14 +406,99 @@ function Progress({ w }: { w: Workspace }) {
           <p>No evaluations to show.</p>
         )}
         <Paging w={w} more={w.hasMore} />
-      </div>
+      </section>
     </>
   );
 }
+function SavedVisual({ item, index }: { item: Entry; index: number }) {
+  const [failed, setFailed] = useState(false);
+  const Icon = item.kind === "community" ? MessageCircle : item.kind === "challenge" ? Target : Newspaper;
+  if (item.kind === "community" && (!item.media || failed)) return null;
+  return (
+    <Link href={applicationUrl(item.href)} className={"art m" + (index % 5)} aria-label={item.title}>
+      {item.media && !failed ? (
+        <img className="gw-cover" alt="" loading="lazy" src={applicationUrl(item.media)} onError={() => setFailed(true)} />
+      ) : (
+        <span aria-hidden="true"><Icon className="ico" />{item.topic || types[item.kind]}</span>
+      )}
+    </Link>
+  );
+}
+
+function SavedCard({ item, index, removing, onRemove }: { item: Entry; index: number; removing: string | null; onRemove: () => void }) {
+  const post = item.kind === "community";
+  const cover = <SavedVisual item={item} index={index} />;
+  const control = (
+    <button type="button" className="icon" disabled={removing !== null}
+      aria-busy={removing === item.id} aria-label={"Remove " + item.title + " from saved content"} onClick={onRemove}>
+      <Bookmark className="ico violet" fill="currentColor" aria-hidden="true" />
+    </button>
+  );
+  return (
+    <article className={"card gw-saved-card gw-saved-" + item.kind + (post ? " post" : " article")}>
+      {!post && cover}
+      <div className="between gw-saved-heading">
+        <div className="chiprow">
+          {post && <span className="tag">Community post</span>}
+          {(!post || item.topic) && <span className={post ? "tag ink" : "tag"}>{item.topic || types[item.kind]}</span>}
+        </div>
+        {control}
+      </div>
+      <h3><Link href={applicationUrl(item.href)}>{item.title}</Link></h3>
+      {item.detail && <p className={post ? "body" : undefined}>{item.detail}</p>}
+      {item.kind === "challenge" && (item.level || item.minutes != null) && (
+        <div className="meta">{[item.level, item.minutes != null && item.minutes > 0 ? item.minutes + " min" : null].filter(Boolean).join(" · ")}</div>
+      )}
+      {post && cover}
+    </article>
+  );
+}
+
 function Saved({ w }: { w: Workspace }) {
   const [list, setList] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [failed, setFailed] = useState(false);
+  const remove = async (entry: Entry) => {
+    if (removing) return;
+    setRemoving(entry.id);
+    setFeedback("");
+    setFailed(false);
+    const done = () => setFeedback("Removed from saved content.");
+    const fail = () => { setFailed(true); setFeedback("Could not remove this item. Try again."); };
+    const finish = () => setRemoving(null);
+    if (entry.kind === "challenge") {
+      const id = entry.id.split(":")[1];
+      if (!/^\d+$/.test(id ?? "")) { fail(); finish(); return; }
+      router.delete(applicationUrl("/scenarios/" + id + "/bookmark"), {
+        only: ["workspace"], preserveScroll: true, preserveState: true,
+        onSuccess: page => page.component === "account/Growth" ? done() : fail(),
+        onError: fail, onFinish: finish,
+      });
+      return;
+    }
+    try {
+      const endpoint = entry.href + (entry.kind === "news" ? "/bookmark" : "/save");
+      const response = await fetch(applicationUrl(endpoint), {
+        method: "DELETE", credentials: "same-origin", redirect: "error",
+        headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest",
+          "X-CSRF-TOKEN": document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? "" },
+      });
+      if (!response.ok || (await response.json()).saved !== false) throw new Error("Not removed");
+      done();
+      router.reload({ only: ["workspace"], onFinish: finish });
+    } catch {
+      fail();
+      finish();
+    }
+  };
   return (
     <>
+      {(w.allowed.savedCourses || w.allowed.myLearning) && <div className="notice gw-saved-links">
+        {w.allowed.savedCourses && <NavLink to="/saved-courses">Saved courses</NavLink>}
+        {w.allowed.savedCourses && w.allowed.myLearning && <span aria-hidden="true">·</span>}
+        {w.allowed.myLearning && <NavLink to="/dashboard/learning/my-learning?view=notes">Highlights, notes and cue cards</NavLink>}
+      </div>}
       <div className="filters">
         <Kinds w={w} saved />
         <button
@@ -403,37 +520,12 @@ function Saved({ w }: { w: Workspace }) {
           <List className="ico" />
         </button>
       </div>
+      {feedback && <p role={failed ? "alert" : "status"} className="notice">{feedback}</p>}
       {w.stream?.items.length ? (
         <div className={"grid g3 " + (list ? "listmode" : "")}>
-          {w.stream.items.map((r, i) => {
-            const Icon =
-              r.kind === "community" ? MessageCircle : r.kind === "challenge" ? Target : Newspaper;
-            return (
-              <article className="card article" key={r.id}>
-                <Link
-                  href={applicationUrl(r.href)}
-                  className={"art m" + (i % 5)}
-                  aria-label={r.title}
-                >
-                  {r.media ? (
-                    <img className="gw-cover" alt="" loading="lazy" src={applicationUrl(r.media)} />
-                  ) : (
-                    <span>
-                      <Icon className="ico" />
-                      {types[r.kind]}
-                    </span>
-                  )}
-                </Link>
-                <div className="pad">
-                  <span className="tag">{types[r.kind]}</span>
-                  <h3>
-                    <Link href={applicationUrl(r.href)}>{r.title}</Link>
-                  </h3>
-                  <p>{r.detail}</p>
-                </div>
-              </article>
-            );
-          })}
+          {w.stream.items.map((item, index) => (
+            <SavedCard key={item.id} item={item} index={index} removing={removing} onRemove={() => void remove(item)} />
+          ))}
         </div>
       ) : (
         <Empty>Save something to return to later.</Empty>
@@ -452,7 +544,7 @@ export default function Growth({
   return (
     <GrowthLayout>
       <Head title="My Growth" />
-      <div className="wrap section gw-workspace">
+      <div className="wrap section gw-workspace" data-growth-tab={w.tab}>
         <div className="intro">
           <h1>
             {w.tab === "overview"
@@ -492,6 +584,7 @@ export default function Growth({
           <Saved w={w} />
         ) : (
           <div className="grid g3">
+            {!w.milestones?.length && <Empty>No milestones are available right now.</Empty>}
             {w.milestones?.map((m) => (
               <div className="card" key={m.name}>
                 <Target aria-hidden="true" className="ico violet" />

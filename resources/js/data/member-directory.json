@@ -1,0 +1,123 @@
+{
+  "banner": {
+    "title": "Members",
+    "description": "Find and follow project professionals in PMwaypoint.",
+    "image": null,
+    "imageAlt": null
+  },
+  "filters": {
+    "searchLabel": "Search members by name or role",
+    "searchPlaceholder": "Search by name or role",
+    "filtersLabel": "Member filters",
+    "roleLabel": "Filter by role",
+    "rolePlaceholder": "Role",
+    "industryLabel": "Filter by industry",
+    "industryPlaceholder": "Industry",
+    "locationLabel": "Filter by location",
+    "locationPlaceholder": "Location",
+    "tabsLabel": "Member lists",
+    "allTab": "All members",
+    "followingTab": "Following",
+    "sortTitle": "Sort:",
+    "sortLabel": "Sort members",
+    "recentSort": "Recently joined",
+    "nameSort": "Name A–Z",
+    "followersSort": "Most followers",
+    "allIcon": null,
+    "followingIcon": null
+  },
+  "listing": {
+    "profileLabel": "View profile",
+    "roleFallback": "Community member",
+    "memberFallback": "PMwaypoint member",
+    "unfollowLabel": "Unfollow",
+    "followLabel": "Follow",
+    "followingLabel": "Following",
+    "unavailableLabel": "Not accepting follows",
+    "paginationLabel": "Member pages",
+    "privacyText": "Profile details are shown according to each member’s privacy settings.",
+    "privacyIcon": null
+  },
+  "empty": {
+    "filteredTitle": "No matching members",
+    "followingTitle": "No followed members yet",
+    "directoryTitle": "No members found",
+    "filteredText": "Try clearing the search or selecting different filters.",
+    "followingText": "Follow members to see them here.",
+    "directoryText": "No members are available in this directory yet.",
+    "allLabel": "View all members"
+  },
+  "unavailable": {
+    "title": "Profile unavailable",
+    "ownerLinkLabel": "Back to owner view",
+    "ownerPreviewText": "This profile is private.",
+    "guestText": "This member’s public profile is not available.",
+    "directoryLabel": "View member directory",
+    "icon": null
+  },
+  "profileHeader": {
+    "directory": "All members",
+    "preview": "Profile preview",
+    "owner": "Owner",
+    "member": "Member",
+    "guest": "Guest",
+    "edit": "Edit profile",
+    "growth": "My Growth",
+    "resume": "AI Resume Builder",
+    "follow": "Follow",
+    "following": "Following",
+    "share": "Share profile",
+    "opportunity": "Open to opportunities",
+    "profileSections": "Profile sections",
+    "overview": "Overview",
+    "posts": "Activity",
+    "learning": "Learning",
+    "background": "Professional background"
+  },
+  "profileOverview": {
+    "about": "About",
+    "journey": "Learning journey",
+    "journeyDescription": "Learning through practical challenges and reading.",
+    "journeyTag": "Continuous learning",
+    "contributions": "Recent contributions",
+    "contributionsEmpty": "No public contributions yet.",
+    "notAdded": "Not added yet.",
+    "notShared": "Not shared in this view.",
+    "learning": "Learning & practice",
+    "topics": "Professional development topics",
+    "scoreNotice": "Scores and AI feedback remain private.",
+    "learningPrivate": "Learning activity is private.",
+    "olderPosts": "Older posts",
+    "pagination": "Member post pages"
+  },
+  "profileBackground": {
+    "experience": "Experience",
+    "education": "Education",
+    "certifications": "Certifications",
+    "projects": "Projects",
+    "languages": "Languages",
+    "honours": "Honors & awards",
+    "more": "More professional details",
+    "notShared": "Not shared."
+  },
+  "profileSidebar": {
+    "skills": "Skills",
+    "interests": "Interests",
+    "milestones": "Milestones",
+    "certifications": "Certifications",
+    "noCertificates": "No public certifications.",
+    "links": "Professional links",
+    "noLinks": "No links added.",
+    "people": "People to follow",
+    "find": "Find members"
+  },
+  "profileDialogs": {
+    "followers": "Followers",
+    "following": "Following",
+    "empty": "No members to display.",
+    "previous": "Previous",
+    "next": "Next",
+    "share": "Share profile",
+    "link": "Profile link"
+  }
+}

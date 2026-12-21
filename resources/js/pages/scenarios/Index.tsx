@@ -1,3 +1,4 @@
+import type challengePage from '@/data/daily-challenge.json';
 import { Head, Link, router } from '@inertiajs/react';
 import { Check, Clock, Grid2X2, List } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -7,16 +8,19 @@ import { useApplicationPage } from '@/hooks/use-application-page';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
 import { GrowthScenarioCard, type GrowthScenario } from '@/components/scenarios/GrowthScenarioCard';
+import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
+import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
 import type { ChallengeFilters } from '@/components/scenarios/ScenarioLibraryFilters';
 import '../../../css/pm-growth-challenge.css';
 
 type Filters = ChallengeFilters & { level: string; completion: string };
 type Props = {
+    content: typeof challengePage;
     scenarios: { data: GrowthScenario[]; total: number; current_page: number; last_page: number };
     topics: { name: string }[];
     levels: string[];
     todaySlug: string | null;
-    featured: Pick<GrowthScenario, 'slug' | 'title' | 'summary' | 'minutes' | 'published_at'> | null;
+    featured: Pick<GrowthScenario, 'id' | 'slug' | 'title' | 'summary' | 'minutes' | 'published_at' | 'cover_image_path'> | null;
     week: {
         date: string;
         weekday: string;
@@ -30,6 +34,7 @@ type Props = {
     canInteract: boolean;
 };
 export default function Index({
+    content,
     scenarios,
     topics,
     levels,
@@ -106,57 +111,62 @@ export default function Index({
     );
     return (
         <GrowthLayout mainClassName="wrap gc-page">
-            <Head title="Daily Challenge · PMwaypoint" />
+            <Head title={content.banner.title + ' · PMwaypoint'} />
             <div className="intro">
-                <span className="tag">Daily brain gym</span>
-                <h1>Daily Challenge</h1>
-                <p>Exercise your thinking, one real professional situation at a time.</p>
+                <span className="tag">{content.banner.eyebrow}</span>
+                <h1>{content.banner.title}</h1>
+                <p>{content.banner.description}</p>
             </div>
             <div className="bento">
                 <div className="feature card">
                     <div>
                         <span className="tag">
                             {featured
-                                ? 'Today’s challenge · ' +
+                                ? content.featured.label + ' · ' +
                                   new Date(featured.published_at).toLocaleDateString('en-US', {
                                       month: 'short',
                                       day: 'numeric',
                                       timeZone: 'Asia/Dhaka',
                                   })
-                                : 'Today’s challenge'}
+                                : content.featured.label}
                         </span>
-                        <h2>{featured?.title ?? 'No challenge published today'}</h2>
+                        <h2>{featured?.title ?? content.featured.emptyTitle}</h2>
                         <p>
-                            {featured?.summary ?? 'Explore an available situation in the challenge library.'}
+                            {featured?.summary ?? content.featured.emptyDescription}
                         </p>
                     </div>
+                    {featured && <figure className="gc-feature-art" aria-hidden="true">
+                        {featured.cover_image_path
+                            ? <ScenarioImage scenario={{ ...featured, topics: [] }} loading="lazy" />
+                            : <img src={applicationUrl(content.featured.image || '/images/home/growth/delivery-tradeoff.webp')} width={1280} height={720} loading="lazy" decoding="async" alt="" />}
+                    </figure>}
                     <div className="gc-cta">
                         {featured ? (
                             <Link className="btn mintbtn" href={applicationUrl(detail(featured.slug))}>
-                                Take today’s challenge
+                                {content.featured.startLabel}
                             </Link>
                         ) : (
                             <a className="btn mintbtn" href="#challenge-library">
-                                Explore the library
+                                {content.featured.libraryLabel}
                             </a>
                         )}
                     </div>
                 </div>
                 <div className="card mintcard">
                     <div className="between">
-                        <Clock className="ico" />
-                        <span className="tag green">Every day</span>
+                        <SectionIcon icon={content.practice.icon} fallback={<Clock className="ico" />} />
+                        <span className="tag green">{content.practice.badge}</span>
                     </div>
                     <h2 className="gc-feature-time">
-                        {featured?.minutes ? featured.minutes + ' min.' : 'Practice.'}
+                        {featured?.minutes ? featured.minutes + ' min.' : content.practice.emptyLabel}
                     </h2>
-                    <h3>One real situation.</h3>
-                    <p>Think it through, write your response and get AI-assisted feedback.</p>
+                    <h3>{content.practice.title}</h3>
+                    <p>{content.practice.description}</p>
                 </div>
             </div>
             <div className={'grid gc-top-grid ' + (member ? 'g2' : '')}>
                 <div className="card">
-                    <h3>This week</h3>
+                    <h3>{content.week.title}</h3>
                     <div className="spacer" />
                     <div className="week">
                         {(week ?? []).map((d) => {
@@ -165,7 +175,7 @@ export default function Index({
                                     <small>{d.weekday}</small>
                                     <b>{d.number}</b>
                                     {d.today ? (
-                                        'Today'
+                                        content.week.todayLabel
                                     ) : d.completed ? (
                                         <Check className="ico" aria-label="Completed" />
                                     ) : (
@@ -198,19 +208,19 @@ export default function Index({
                 {member && progress && (
                     <div className="card">
                         <div className="between">
-                            <h3>Your progress</h3>
+                            <h3>{content.progress.title}</h3>
                             {available(root + '?tab=mine') && (
                                 <Link href={applicationUrl('/dashboard?growth=progress')} className="link">
-                                    View progress
+                                    {content.progress.linkLabel}
                                 </Link>
                             )}
                         </div>
                         <div className="grid g3 gc-top-grid">
-                            {count(progress.completed, 'Completed')}
-                            {count(progress.average, 'Average score')}
+                            {count(progress.completed, content.progress.completedLabel)}
+                            {count(progress.average, content.progress.averageLabel)}
                             {count(
                                 progress.streak + ' ' + (progress.streak === 1 ? 'day' : 'days'),
-                                'Streak',
+                                content.progress.streakLabel,
                             )}
                         </div>
                     </div>
@@ -219,20 +229,20 @@ export default function Index({
             <section id="challenge-library" className="section">
                 <div className="sectionhead">
                     <div>
-                        <h2>Challenge library</h2>
-                        <p>Find something to think about.</p>
+                        <h2>{content.library.title}</h2>
+                        <p>{content.library.description}</p>
                     </div>
                 </div>
                 <div className="tabs">
                     {(
                         [
-                            ['library', 'All Challenges'],
-                            ['open', 'Open discussions'],
-                            ['discussed', 'Most discussed'],
+                            ['library', content.library.allTab],
+                            ['open', content.library.openTab],
+                            ['discussed', content.library.discussedTab],
                             ...(member
                                 ? [
-                                      ['mine', 'My Activity'],
-                                      ['saved', 'Saved'],
+                                      ['mine', content.library.activityTab],
+                                      ['saved', content.library.savedTab],
                                   ]
                                 : []),
                         ] as [Filters['tab'], string][]
@@ -260,8 +270,8 @@ export default function Index({
                 >
                     <input
                         type="search"
-                        aria-label="Search challenges"
-                        placeholder="Search challenges"
+                        aria-label={content.filters.searchLabel}
+                        placeholder={content.filters.searchLabel}
                         maxLength={80}
                         value={query}
                         onChange={(e) => changeSearch(e.target.value)}
@@ -271,7 +281,7 @@ export default function Index({
                         value={filters.topic ?? ''}
                         onChange={(e) => navigate({ topic: e.target.value })}
                     >
-                        <option value="">All topics</option>
+                        <option value="">{content.filters.topicLabel}</option>
                         {topics.map((t) => (
                             <option key={t.name}>{t.name}</option>
                         ))}
@@ -281,7 +291,7 @@ export default function Index({
                         value={filters.level ?? ''}
                         onChange={(e) => navigate({ level: e.target.value })}
                     >
-                        <option value="">All levels</option>
+                        <option value="">{content.filters.levelLabel}</option>
                         {(levels ?? []).map((l) => (
                             <option key={l}>{l}</option>
                         ))}
@@ -291,18 +301,18 @@ export default function Index({
                         value={filters.completion ?? ''}
                         onChange={(e) => navigate({ completion: e.target.value })}
                     >
-                        <option value="">All statuses</option>
-                        <option value="completed">Completed</option>
-                        <option value="incomplete">Not completed</option>
+                        <option value="">{content.filters.statusLabel}</option>
+                        <option value="completed">{content.filters.completeLabel}</option>
+                        <option value="incomplete">{content.filters.incompleteLabel}</option>
                     </select>
                     <select
                         aria-label="Sort"
                         value={filters.sort}
                         onChange={(e) => navigate({ sort: e.target.value as Filters['sort'], ...(filters.tab === 'discussed' && e.target.value !== 'discussed' ? { tab: 'library' as const } : {}) })}
                     >
-                        <option value="latest">Newest</option>
-                        <option value="oldest">Oldest</option>
-                        <option value="discussed">Most discussed</option>
+                        <option value="latest">{content.filters.latestLabel}</option>
+                        <option value="oldest">{content.filters.oldestLabel}</option>
+                        <option value="discussed">{content.filters.discussedLabel}</option>
                     </select>
                     <button
                         type="button"
@@ -324,20 +334,20 @@ export default function Index({
                     </button>
                 </form>
                 <details className="gc-extra-filters" open={filters.status !== 'all' || filters.time !== 'all' ? true : undefined}>
-                    <summary>More filters</summary>
+                    <summary>{content.filters.moreLabel}</summary>
                     <div className="filters">
                         <select aria-label="Discussion status" value={filters.status} onChange={(e) => navigate({ status: e.target.value as Filters['status'], ...(filters.tab === 'open' && e.target.value !== 'open' ? { tab: 'library' as const } : {}) })}>
-                            <option value="all">All discussions</option>
-                            <option value="open">Open discussions</option>
-                            <option value="closed">Closed discussions</option>
+                            <option value="all">{content.filters.allDiscussions}</option>
+                            <option value="open">{content.filters.openLabel}</option>
+                            <option value="closed">{content.filters.closedLabel}</option>
                         </select>
                         <select aria-label="Publication date" value={filters.time} onChange={(e) => navigate({ time: e.target.value as Filters['time'] })}>
-                            <option value="all">All dates</option>
-                            <option value="30d">Last 30 days</option>
-                            <option value="3m">Last 3 months</option>
-                            <option value="year">This year</option>
+                            <option value="all">{content.filters.allDates}</option>
+                            <option value="30d">{content.filters.monthLabel}</option>
+                            <option value="3m">{content.filters.quarterLabel}</option>
+                            <option value="year">{content.filters.yearLabel}</option>
                         </select>
-                        <button type="button" className="btn outline" onClick={resetFilters}>Reset filters</button>
+                        <button type="button" className="btn outline" onClick={resetFilters}>{content.library.resetLabel}</button>
                     </div>
                 </details>
                 <p className="small" aria-live="polite">{scenarios.total} {scenarios.total === 1 ? 'challenge' : 'challenges'}</p>
@@ -357,8 +367,8 @@ export default function Index({
                     ))}
                 </div>
                 {!cards.length && <div className="empty">
-                    <p>No challenges match these filters.</p>
-                    <button className="btn outline" type="button" onClick={resetFilters}>Reset filters</button>
+                    <p>{content.library.emptyText}</p>
+                    <button className="btn outline" type="button" onClick={resetFilters}>{content.library.resetLabel}</button>
                 </div>}
                 {scenarios.current_page < scenarios.last_page && (
                     <div className="gc-more">
@@ -368,7 +378,7 @@ export default function Index({
                             className="btn outline"
                             onClick={() => navigate({}, scenarios.current_page + 1, true)}
                         >
-                            Load more
+                            {content.library.moreLabel}
                         </button>
                     </div>
                 )}

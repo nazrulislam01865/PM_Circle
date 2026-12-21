@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { CareerScreen, BeginnerGoalScreen, BeginnerReviewScreen, PlatformScreen, FinalChoiceScreen } from '@/components/discover-pm/CareerScreens';
+import { DiscoverCopyContext, type DiscoverCopy } from '@/components/discover-pm/DiscoverContent';
 import { DiscoverShell, type DiscoverStage } from '@/components/discover-pm/DiscoverShell';
 import { AboutScreen, FindingsScreen, IntroScreen, NextStepScreen, PracticeScreen, QuestionScreen } from '@/components/discover-pm/DiscoverScreens';
 import { careerTotal, industries, salaryExamples, supportAreas, type IndustryId, type SalaryMarket, type SupportAreaId } from '@/data/discover-career';
@@ -83,7 +84,7 @@ function readProgress(): Progress {
     }
 }
 
-export default function DiscoverPm() {
+export default function DiscoverPm({ pageCopy }: { pageCopy: DiscoverCopy }) {
     const [progress, setProgress] = useState<Progress>(readProgress);
     const [errors, setErrors] = useState<Partial<Record<ProfileField, string>>>({});
     const [goalError, setGoalError] = useState('');
@@ -164,7 +165,7 @@ export default function DiscoverPm() {
         move('review');
     }
 
-    return <><Head title="Discover PM — Explore your career direction" />
+    return <DiscoverCopyContext.Provider value={pageCopy}><Head title={pageCopy.banner.pageTitle} />
         <DiscoverShell stage={stage} questionIndex={questionIndex} careerIndex={careerIndex}>
             {stage === 'intro' && <IntroScreen onBegin={() => move('about')}/>}
             {stage === 'about' && <AboutScreen profile={profile} errors={errors} onChange={changeField}
@@ -195,5 +196,5 @@ export default function DiscoverPm() {
                 onSelect={value => setProgress(previous => ({ ...previous, finalChoice: value }))}
                 onBack={() => move('platform')} onBeginSample={() => move('sample')}/>}
         </DiscoverShell>
-    </>;
+    </DiscoverCopyContext.Provider>;
 }

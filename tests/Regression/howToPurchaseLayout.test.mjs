@@ -9,13 +9,20 @@ const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'ut
 test('purchase guide delegates all chrome to the shared public and member shells', () => {
     const page = read('resources/js/pages/public/HowToPurchase.tsx');
     const css = read('resources/css/pm-how-to-purchase.css');
-    assert.match(page, /<PublicLayout active="\/how-to-purchase" siteLayout guideLayout memberBanner banner=\{banner\}/);
-    assert.match(page, /showBreadcrumb: !isMember/);
-    assert.match(page, /<LegacyPageHeading><PublicPageBanner/);
+    const launch = read('resources/js/components/billing/LaunchPanels.tsx');
+    const shell = read('resources/js/layouts/pm/GrowthLayout.tsx');
+    assert.match(page, /<LaunchPage policy title=\{title\} subtitle=\{subtitle\}>/);
+    assert.match(launch, /<GrowthLayout mainClassName=/);
+    assert.match(shell, /<HomeHeader/);
+    assert.match(shell, /<SiteFooter/);
+    assert.match(page, /<PolicyNavigation current="payment-help"/);
+    assert.match(page, /<PolicyDocumentBody>/);
+    assert.match(page, /role="tablist"/);
+    assert.match(page, /role="tabpanel"/);
+    assert.match(page, /onKeyDown=\{handleTabKey\}/);
+    assert.match(page, /<PurchaseSteps steps=/);
     assert.doesNotMatch(page, /<(header|footer|main)\b|<Brand\b/);
     assert.doesNotMatch(css, /pm-purchase-(header|footer|hero-grid)|pm-brand|66\.667vw/);
-    assert.match(page, /pm-container pm-purchase-wrap/);
-    assert.match(page, /pm-panel pm-purchase-card/);
     assert.match(page, /pm-guide-button is-outline/);
     assert.match(css, /@container member-workspace/);
     assert.equal(shouldShowSiteFooter('/how-to-purchase'), true);

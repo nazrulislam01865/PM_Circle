@@ -3,7 +3,7 @@
    Desktop keeps the count and Save right-aligned; mobile groups the count
    with the reaction picker and keeps comments in the same row. */
 .pm-unified-post-card .pm-engagement-actions > .pm-post-reaction-summary {
-    margin-inline-start: auto;
+    margin-inline-start: 0;
 }
 .pm-unified-post-card .pm-engagement-actions > .pm-post-save-action {
     margin-inline-start: 0;

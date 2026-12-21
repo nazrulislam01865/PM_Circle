@@ -1,0 +1,16 @@
+/* The reference uses a wide launch header/policy rail and single-column detail cards. */
+.pm-launch-policy-surface .pm-launch-policy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pmw-policy-gap);
+    margin: var(--pmw-policy-stack-margin) 0;
+    max-width: var(--pmw-policy-reader-width);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.pm-launch-policy-surface .pm-launch-policy > article { display: grid; gap: inherit; min-width: 0; margin-top: 0; }
+.pm-launch-policy-surface .pm-launch-policy .pm-launch-card { scroll-margin-top: var(--pmw-policy-anchor-offset); }
+.pm-launch-policy-surface .pm-launch-policy .pm-launch-card ul,
+.pm-launch-policy-surface .pm-launch-policy .pm-launch-card ol { padding-inline-start: var(--pmw-space-5); }
+.pm-launch-policy-surface .pm-launch-policy .pm-launch-card a { color: var(--pmw-primary); }
+.growth-ui .pm-launch-policy-surface .pm-launch-policy .growth-list { margin-block: 0; }

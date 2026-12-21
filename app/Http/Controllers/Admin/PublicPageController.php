@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePublicPageRequest;
+use App\Http\Requests\Admin\UploadHomepageImageRequest;
 use App\Models\HomePageContent;
 use App\Support\Admin\PublicPageContent;
 use App\Support\Admin\AiPublicImage;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,14 +25,35 @@ final class PublicPageController extends Controller
         $page = $page === 'insights' ? 'trends' : $page;
         $record = HomePageContent::query()->where('key', PublicPageContent::key($page))->first();
         $content = PublicPageContent::resolve($page, $record?->content ?? []);
-        $section = $request->query('section', 'banner');
+        $section = $request->query('section', array_key_first($content));
+        if ($page === 'explore-ai') unset($content['stats']);
         abort_unless(is_string($section) && array_key_exists($section, $content), 404);
-        return Inertia::render('admin/PublicPageEditor', ['page' => $page, 'section' => $section, 'content' => $content[$section], 'version' => (int) ($record?->revision ?? 0)]);
+        $sectionMeta = PublicPageContent::SECTION_PAGES[$page] ?? null;
+        $sectionKeys = array_keys($content);
+        $imageSections = array_values(array_filter($sectionKeys, fn ($key) => PublicPageContent::hasManagedImage($page, $key)));
+        return Inertia::render('admin/PublicPageEditor', [
+            'page' => $page, 'section' => $section, 'content' => $content[$section], 'version' => (int) ($record?->revision ?? 0),
+            'registeredPage' => $sectionMeta, 'sectionKeys' => $sectionKeys, 'imageSections' => $imageSections,
+            'flash' => ['status' => $request->session()->get('status')],
+            'mediaFields' => array_values(array_filter(array_keys($content[$section]), fn ($key) =>
+                PublicPageContent::isMediaField($key, PublicPageContent::defaults($page)[$section][$key])
+                && !(in_array($page, ['explore-ai', 'ai-resume-assistant'], true) && $key === 'image'
+                    && in_array($section, ['banner', 'experience'], true)))),
+
+        ]);
+    }
+
+    public function uploadMedia(UploadHomepageImageRequest $request): JsonResponse
+    {
+        $path = $request->file('image')->storePublicly('homepage', 'public');
+
+        return response()->json(['url' => Storage::disk('public')->url($path)]);
     }
 
     public function update(UpdatePublicPageRequest $request, string $page, string $section): RedirectResponse
     {
         $page = $page === 'insights' ? 'trends' : $page;
+        abort_if($page === 'explore-ai' && $section === 'stats', 404);
         $data = $request->validated();
         DB::transaction(function () use ($request, $page, $section, $data): void {
             $key = PublicPageContent::key($page);
@@ -44,7 +68,8 @@ final class PublicPageController extends Controller
             if (in_array($page, ['explore-ai', 'ai-resume-assistant'], true)) {
                 AiPublicImage::validateSection($page, $section, $data['content'], PublicPageContent::resolve($page, $content)[$section]);
             }
-            $content[$section] = $data['content'];
+            $content[$section] = array_replace(PublicPageContent::resolve($page, $content)[$section], $data['content']);
+            if ($page === 'explore-ai') $content['_currentSections'][$section] = true;
             $record->forceFill(['content' => $content, 'revision' => $record->revision + 1, 'updated_by' => $request->user()->id])->save();
         }, 3);
         PublicPageContent::clear($page);

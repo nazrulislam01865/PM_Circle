@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PublicPageContent;
 use App\Support\Exam\PmpPublicContent;
 use App\Services\Exam\PmpExamSettings;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ final class PmpPublicPageController extends Controller
         if ($request->user()?->is_admin) return to_route('admin.dashboard');
         if ($request->user()) return to_route('exams.pmp.entry');
 
-        return Inertia::render('exam/Browse');
+        return Inertia::render('exam/Browse', ['catalogContent' => PublicPageContent::load('simulator-catalog')]);
     }
 
     public function details(Request $request, PmpExamSettings $examSettings): Response|RedirectResponse

@@ -1,0 +1,130 @@
+{
+  "banner": {
+    "title": "Browse Exam Simulators",
+    "description": "Find practice for your certification, see what each simulator covers, and choose how to get started.",
+    "homeLabel": "Home",
+    "metaDescription": "Explore PMP, Scrum, CAPM and business analysis exam simulator practice with PMwaypoint."
+  },
+  "listing": {
+    "title": "Exam simulators",
+    "compareLabel": "Compare plans",
+    "detailsLabel": "View details"
+  },
+  "filters": {
+    "searchLabel": "Search simulators",
+    "searchPlaceholder": "Search by certification or topic",
+    "areaLabel": "Certification area",
+    "allAreas": "All areas",
+    "availabilityLabel": "Availability",
+    "allStatuses": "All statuses",
+    "accessLabel": "Access",
+    "allAccess": "Free or paid",
+    "clearLabel": "Clear filters",
+    "emptyTitle": "No simulators match your filters",
+    "emptyDescription": "Try a different certification, availability or access type.",
+    "searchGroupLabel": "Filter exam simulators",
+    "areaProject": "Project Management",
+    "areaAgile": "Agile & Scrum",
+    "areaBusiness": "Business Analysis",
+    "statusAvailable": "Available",
+    "statusPreview": "Preview",
+    "accessFree": "Free",
+    "accessPaid": "Paid"
+  },
+  "reward": {
+    "title": "Complete your profile. Get {discount}.",
+    "description": "Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.",
+    "buttonLabel": "See how it works",
+    "iconImage": ""
+  },
+  "pmp": {
+    "title": "PMP Exam Simulator",
+    "summary": "Timed practice, question review, and performance by topic.",
+    "topics": "Timed practice · Answer explanations",
+    "image": "",
+    "imageAlt": ""
+  },
+  "csm": {
+    "title": "CSM Exam Simulator",
+    "summary": "Practise Scrum concepts and review explanations after each attempt.",
+    "topics": "Scrum scenarios · Answer explanations",
+    "image": "",
+    "imageAlt": ""
+  },
+  "pba": {
+    "title": "Business Analysis Exam Simulator",
+    "summary": "Practise requirements, stakeholder analysis and solution evaluation.",
+    "topics": "Requirements · Stakeholder analysis",
+    "image": "",
+    "imageAlt": ""
+  },
+  "capm": {
+    "title": "CAPM Exam Simulator",
+    "summary": "Practise project management fundamentals and review answer explanations.",
+    "topics": "Foundations · Practice questions",
+    "image": "",
+    "imageAlt": ""
+  },
+  "acp": {
+    "title": "PMI-ACP Exam Simulator",
+    "summary": "Practise scenario-based questions on agile delivery and team collaboration.",
+    "topics": "Agile scenarios · Team collaboration",
+    "image": "",
+    "imageAlt": ""
+  },
+  "spotlight": {
+    "title": "Practise for the PMP exam with PMwaypoint",
+    "image": "",
+    "imageAlt": "Learner practising on a laptop",
+    "buttonLabel": "Explore the PMP Simulator",
+    "benefitTitle1": "3,000+ practice questions",
+    "benefitDescription1": "Planned question bank with scenario-based practice.",
+    "benefitTitle2": "Traceable answer references",
+    "benefitDescription2": "See the PMBOK® Guide edition, chapter and page where applicable, plus the PMP exam domain.",
+    "benefitTitle3": "Exam-style mock tests",
+    "benefitDescription3": "Practise with timed sessions, flagged questions and a review screen before you finish.",
+    "benefitTitle4": "AI chat during answer review",
+    "benefitDescription4": "Ask why an answer is correct or work through the reasoning behind another option.",
+    "benefitTitle5": "Performance dashboard",
+    "benefitDescription5": "Track scores across attempts and see which exam domains need more practice."
+  },
+  "reviews": {
+    "title": "What learners say",
+    "description": "Sample testimonials for this prototype.",
+    "buttonLabel": "Write a review",
+    "notice": "Review submissions are not available yet. These testimonials are illustrative samples.",
+    "previousLabel": "Previous reviews",
+    "nextLabel": "Next reviews",
+    "paginationLabel": "Learner reviews"
+  },
+  "review-1": {
+    "quote": "The explanations helped me see why my first answer was only partly right.",
+    "initials": "SR",
+    "name": "Sample learner 1",
+    "subtitle": "Project Coordinator · PMP"
+  },
+  "review-2": {
+    "quote": "I used the Scrum practice questions to review the topics I kept missing.",
+    "initials": "TH",
+    "name": "Sample learner 2",
+    "subtitle": "Scrum Master · CSM"
+  },
+  "review-3": {
+    "quote": "Timed practice helped me get more comfortable making decisions under pressure.",
+    "initials": "NA",
+    "name": "Sample learner 3",
+    "subtitle": "Project Manager · PMI-ACP"
+  },
+  "review-4": {
+    "quote": "The question review made it easy to focus on what I needed to study next.",
+    "initials": "KA",
+    "name": "Sample learner 4",
+    "subtitle": "Team Lead · CAPM"
+  },
+  "review-5": {
+    "quote": "Working through the scenarios helped me practise structured decision-making.",
+    "initials": "AM",
+    "name": "Sample learner 5",
+    "subtitle": "Business Analyst · PMI-PBA"
+  }
+}

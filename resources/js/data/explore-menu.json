@@ -1,0 +1,71 @@
+{
+  "banner": {
+    "title": "Explore PMwaypoint",
+    "headerLabel": "Explore",
+    "moreLabel": "More",
+    "closeLabel": "Close",
+    "extraTitle": "More ways to grow",
+    "examLabel": "Exam Simulator",
+    "eventsLabel": "Events"
+  },
+  "discover": {
+    "title": "Discover",
+    "description": "News & Insights",
+    "iconImage": null
+  },
+  "practice": {
+    "title": "Practice",
+    "description": "Daily Challenge",
+    "iconImage": null
+  },
+  "connect": {
+    "title": "Connect",
+    "description": "Community",
+    "iconImage": null
+  },
+  "courses": {
+    "title": "Courses",
+    "description": "Reading, quizzes and practice",
+    "iconImage": null
+  },
+  "my-learning": {
+    "title": "My Learning",
+    "description": "Resume a lesson, see saved courses and notes",
+    "iconImage": null
+  },
+  "my-growth": {
+    "title": "My Growth",
+    "description": "Your personal workspace",
+    "iconImage": null
+  },
+  "resume": {
+    "title": "AI Resume Builder",
+    "description": "Import, review and build your resume",
+    "iconImage": null
+  },
+  "interview": {
+    "title": "AI Interview Prep",
+    "description": "Practice for a specific job",
+    "iconImage": null
+  },
+  "usage": {
+    "title": "AI Usage",
+    "description": "Credits, usage and limits",
+    "iconImage": null
+  },
+  "plans": {
+    "title": "Compare plans",
+    "description": "Choose the plan that fits your goals",
+    "iconImage": null
+  },
+  "help": {
+    "title": "Help & complaints",
+    "description": "Billing, access and privacy support",
+    "iconImage": null
+  },
+  "ai": {
+    "title": "AI at PMwaypoint",
+    "description": "See how AI supports your professional growth",
+    "iconImage": null
+  }
+}

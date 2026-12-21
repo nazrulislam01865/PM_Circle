@@ -10,7 +10,7 @@ final class HomepagePresentation
 {
     private static function cacheKey(bool $demo): string
     {
-        return 'pmwaypoint:homepage-presentation:v2:'.app()->environment().($demo ? ':demo' : ':public');
+        return 'pmwaypoint:homepage-presentation:growth3:'.app()->environment().($demo ? ':demo' : ':public');
     }
 
     public static function load(bool $demo): array
@@ -39,6 +39,34 @@ final class HomepagePresentation
     public static function defaults(): array
     {
         return config('homepage-v2');
+    }
+
+    /** Only slots consumed by the currently rendered Growth homepage are editable. */
+    public static function editorDefaults(): array
+    {
+        $fields = config('homepage-growth');
+        $legacy = self::defaults();
+        $keep = [
+            'scenario' => ['featured_id', 'read_url', 'empty_message'],
+            'courses' => ['limit', 'empty_message'],
+            'community' => ['limit', 'empty_message'],
+            'members' => ['featured_ids'],
+            'certification' => ['heading', 'description', 'button_label', 'button_url', 'items'],
+            'events' => array_keys($legacy['events']),
+        ];
+        foreach ($keep as $key => $names) {
+            $fields[$key] += array_intersect_key($legacy[$key], array_flip($names));
+        }
+        return $fields;
+    }
+
+    public static function editorContent(array $presentation): array
+    {
+        $fields = self::editorDefaults();
+        foreach ($fields as $key => $defaults) {
+            $fields[$key] = array_replace($defaults, array_intersect_key($presentation[$key] ?? [], $defaults));
+        }
+        return $fields;
     }
 
     public static function resolve(array $legacy): array
@@ -134,6 +162,51 @@ final class HomepagePresentation
         }
         unset($card);
 
+        $oldDefaults = self::defaults();
+        $previouslyRendered = [
+            'scenario'=>['featured_id','read_url','empty_message'], 'members'=>['featured_ids'],
+            'courses'=>['empty_message'], 'community'=>['empty_message'], 'resume'=>['button_url'],
+            'certification'=>['heading','description','button_label','button_url','items'],
+            'events'=>array_keys($oldDefaults['events']),
+            'join'=>['heading','description','button_label','button_url'],
+        ];
+        foreach (self::editorDefaults() as $key => $fields) {
+            $current = $page[$key] ?? [];
+            $saved = (array) ($legacy['homepage_growth'][$key] ?? []);
+            $previous = (array) ($legacy['homepage_v2'][$key] ?? []);
+            foreach ($fields as $field => $default) {
+                $value = $default;
+                if ($field === 'enabled' || in_array($field, $previouslyRendered[$key] ?? [], true)
+                    || ($key === 'trends' && array_key_exists($field, $previous))) {
+                    $value = $current[$field] ?? $default;
+                    if ($key === 'join' && $value === ($oldDefaults['join'][$field] ?? null)) $value = $default;
+                } elseif ($field === 'limit' && in_array($key, ['courses','community'], true)) {
+                    // The released UI displayed at most 3 courses / 2 posts, even when a higher fetch limit was saved.
+                    $value = min($default, $current[$field] ?? $default);
+                }
+                if (array_key_exists($field, $saved)) {
+                    $value = $saved[$field];
+                    // Enrich earlier saved rows with later optional media fields, preserving order and values.
+                    if (is_array($default) && isset($default[0]) && is_array($default[0]) && is_array($value)) {
+                        $shape = $default[0];
+                        $value = array_map(static fn (array $row) => array_replace($shape, array_intersect_key($row, $shape)), $value);
+                    }
+                }
+                $current[$field] = $value;
+            }
+            // Retain meaningful custom text from the former first slide until changed.
+            if ($key === 'hero') {
+                $slide = $current['slides'][0] ?? [];
+                $stock = collect($oldDefaults['hero']['slides'])->firstWhere('photo', $slide['photo'] ?? null) ?? [];
+                foreach (['eyebrow','title','description','primary','primary_url','image'] as $field) {
+                    if (!array_key_exists($field,$saved) && !empty($slide[$field]) && $slide[$field] !== ($stock[$field] ?? null)) {
+                        $current[$field] = $slide[$field];
+                        if ($field === 'title' && !array_key_exists('accent',$saved)) $current['accent'] = '';
+                    }
+                }
+            }
+            $page[$key] = $current;
+        }
         return $page;
     }
 }

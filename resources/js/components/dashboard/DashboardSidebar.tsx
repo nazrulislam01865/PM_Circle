@@ -1,4 +1,5 @@
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
+import { useExploreMenu } from '@/components/pm/explore-menu';
 import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 
@@ -7,8 +8,8 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import {
     Award, Bookmark, BookOpen, CalendarDays, ClipboardCheck, FileCheck2,
     ChevronDown, ChevronLeft, ClipboardList, Crown, History,
-    Home, Info, LayoutGrid, CirclePlay, MessagesSquare, Mic, Settings, Sparkles,
-    Newspaper, UserRound, UsersRound, X,
+    Home, Compass, Info, LayoutGrid, CirclePlay, MessagesSquare, Mic, Settings, Sparkles,
+    Newspaper, Target, UserRound, UsersRound, X,
 } from 'lucide-react';
 import { AiBadge } from '@/components/pm/AiBadge';
 import { Brand } from '@/components/pm/Brand';
@@ -20,26 +21,29 @@ import { memberSidebarActive, memberSidebarContains, memberSidebarGroups, member
 const icons = { home: Home, learning: CirclePlay, 'course-group': BookOpen, courses: LayoutGrid, certificates: Award, exams: ClipboardList, pmp: ClipboardCheck, scrum: FileCheck2,
     challenge: CalendarDays, profile: UserRound,
     resume: Sparkles, interview: Mic, trends: Newspaper, badges: Award, community: MessagesSquare, members: UsersRound,
-    saved: Bookmark, 'saved-courses': Bookmark, plan: Crown, settings: Settings, activity: History, help: Info };
+    saved: Bookmark, 'saved-courses': Bookmark, plan: Crown, settings: Settings, activity: History, help: Info, milestones: Target };
 
 function SidebarLabel({ item }: { item: Pick<MemberSidebarItem, 'id' | 'label'> }) {
     const hasAi = memberSidebarHasAi(item.id);
     return <><span className={hasAi ? 'pm-member-parent-label' : undefined}>{item.label}</span>{hasAi && <AiBadge/>}</>;
 }
 
-export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }: {
+export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle, onExplore, exploreOpen = false }: {
     dashboard: DashboardShellData;
     open: boolean;
     close: () => void;
     collapsed: boolean;
     onToggle: () => void;
+    onExplore?: (button: HTMLButtonElement) => void;
+    exploreOpen?: boolean;
 }) {
     const Link = usePrimaryNavigationLink();
     const closeOnVisit = Link === 'a' ? undefined : close;
-    const { url, props } = usePage<{ memberShell?: DashboardShellData }>();
+    const { url, props } = usePage<{ memberShell?: DashboardShellData; isOwnProfile?: boolean }>();
     const { available } = usePageVisibility();
+    const { banner: exploreCopy } = useExploreMenu(true);
     const access = props.memberShell?.featureAccess ?? dashboard.featureAccess;
-    const active = memberSidebarActive(url);
+    const active = memberSidebarActive(url, props.isOwnProfile === true);
     const activeGroup = memberSidebarGroups.find(group => group.items.some(item => memberSidebarContains(item, active)))?.title;
     const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() =>
         Object.fromEntries(memberSidebarGroups.map(group => [group.title, group.title === 'Learn & practise' || group.title === activeGroup])),
@@ -105,6 +109,12 @@ export function DashboardSidebar({ dashboard, open, close, collapsed, onToggle }
             </div>
             <nav className="pm-dash-sidebar-links" aria-label="Member sections">
                 {renderItem({ id: 'home', label: 'Home', href: '/dashboard' })}
+                {onExplore && <button type="button" className="pm-dash-nav-link pm-member-explore-trigger" aria-haspopup="dialog"
+                    aria-expanded={exploreOpen} aria-controls={exploreOpen ? 'pm-member-explore' : undefined} title={compact ? exploreCopy.headerLabel : undefined}
+                    aria-label={exploreCopy.headerLabel} onClick={event => onExplore(event.currentTarget)}>
+                    <Compass className="pm-member-nav-icon" size={20} strokeWidth={1.9} aria-hidden="true"/><span>{exploreCopy.headerLabel}</span>
+                </button>}
+                {available('/dashboard/features/achievements') && renderItem({ id: 'milestones', label: 'Milestones', href: '/dashboard?growth=milestones' })}
                 {memberSidebarGroups.filter(group => group.items.some(entry => 'children' in entry ? (entry.id === 'exams' && access?.examSimulator === false ? available('/exams/pmp') : entry.children.some(item => available(item.href))) : available(entry.href))).map(group => <details className="pm-member-sidebar-group" key={group.title} open={compact || expandedGroups[group.title]}>
                     <summary onClick={event => toggleGroup(event, group.title)}><span>{group.title}</span><ChevronDown size={16} aria-hidden="true"/></summary>
                     <div className="pm-member-sidebar-submenu">{group.items.map(renderEntry)}</div>

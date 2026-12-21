@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Members;
 
 use App\Domain\Billing\Actions\SetTemporaryMembership;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PublicPageContent;
 use App\Domain\Community\Queries\FeedQuery;
 use App\Domain\Identity\Services\MemberProfileOverview;
 use App\Domain\Identity\Services\MemberProfileAccess;
@@ -155,6 +156,7 @@ final class MemberDirectoryController extends Controller
         ]);
 
         return Inertia::render('members/Directory', [
+            'content' => fn () => PublicPageContent::load('member-directory'),
             'members' => $members,
             'search' => $search,
             'filters' => compact('role', 'industry', 'location', 'tab', 'sort'),
@@ -200,7 +202,7 @@ final class MemberDirectoryController extends Controller
         if (! MemberProfileAccess::allows($member, $viewer)) {
             abort_if($request->expectsJson(), 404);
 
-            return Inertia::render('members/Unavailable')->toResponse($request)->setStatusCode(404);
+            return Inertia::render('members/Unavailable', ['content' => fn () => PublicPageContent::load('member-directory')])->toResponse($request)->setStatusCode(404);
         }
         $isOwnProfile = $viewer?->id === $member->id;
         $profile = $member->profile;
@@ -213,7 +215,7 @@ final class MemberDirectoryController extends Controller
         $audienceViewer = $preview === 'guest' ? null : $viewer;
         $ownerScope = $isOwnProfile && ! $narrowed;
         if ($narrowed && ! in_array($profile->visibility, ProfileFieldPrivacy::profileAudiences($audienceViewer), true)) {
-            return Inertia::render('members/Unavailable', ['ownerPreviewHref' => route('members.show', $member->id, false)]);
+            return Inertia::render('members/Unavailable', ['content' => fn () => PublicPageContent::load('member-directory'), 'ownerPreviewHref' => route('members.show', $member->id, false)]);
         }
         $project = $overview->forMember($member, $profile, $audienceViewer, true, $narrowed);
         $social = app(\App\Domain\Identity\Services\GrowthProfileCommunity::class);
@@ -244,6 +246,7 @@ final class MemberDirectoryController extends Controller
             unset($item);
         }
         return Inertia::render('members/Show', [
+            'copy' => fn () => array_intersect_key(PublicPageContent::load('member-directory'), array_flip(['profileHeader', 'profileOverview', 'profileBackground', 'profileSidebar', 'profileDialogs'])),
             'member' => ['id' => $member->id, 'name' => $project['profile']['name'], 'profile' => [
                 'role' => $project['profile']['role'] ?: null, 'headline' => $project['profile']['headline'] ?: null,
                 'bio' => in_array('professional_summary', $project['visibleFields'], true) ? $profile->bio : null]],

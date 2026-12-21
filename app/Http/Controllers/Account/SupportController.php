@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Account;
 
 use App\Domain\Support\SupportTopics;
 use App\Http\Controllers\Controller;
+use App\Support\Admin\PublicPageContent;
 use App\Http\Requests\Support\CreateSupportRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,13 +18,21 @@ final class SupportController extends Controller
     public function entry(Request $request)
     {
         if ($request->user() && ! $request->user()->is_admin && $request->user()->onboarding_step >= 3) {
-            return to_route('support.guides');
+            $guide = $request->query('guide');
+
+            return to_route('support.guides', is_string($guide) && preg_match('/^[a-z0-9-]+\/[a-z0-9-]+$/D', $guide)
+                ? ['guide' => $guide] : []);
         }
-        return Inertia::render('support/HelpCentre', ['publicView' => true]);
+        return Inertia::render('support/HelpCentre', ['publicView' => true, 'copy' => $this->helpCopy(), 'guideCopy' => PublicPageContent::load('help-guides')]);
     }
 
-    public function guides() { return Inertia::render('support/HelpCentre'); }
-    public function create() { return Inertia::render('support/ContactSupport', ['topics' => SupportTopics::ALL]); }
+    private function helpCopy(): array
+    {
+        return array_intersect_key(PublicPageContent::load('public-support'), array_flip(['helpCentre', 'guideReader', 'helpContact']));
+    }
+
+    public function guides() { return Inertia::render('support/HelpCentre', ['copy' => $this->helpCopy(), 'guideCopy' => PublicPageContent::load('help-guides')]); }
+    public function create() { return Inertia::render('support/ContactSupport', ['topics' => SupportTopics::ALL, 'copy' => array_intersect_key(PublicPageContent::load('public-support'), array_flip(['complaints', 'questions', 'memberForm', 'helpContact']))]); }
 
     public function store(CreateSupportRequest $request)
     {

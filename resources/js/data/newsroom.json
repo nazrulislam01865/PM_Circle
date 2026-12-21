@@ -1,0 +1,67 @@
+{
+  "banner": {
+    "title": "News & Insights",
+    "description": "Stay curious. Stay ahead.",
+    "image": null,
+    "imageAlt": ""
+  },
+  "editorial": {
+    "title": "AI-assisted editorial content.",
+    "description": "Read the sources and editorial notes alongside each story.",
+    "icon": null
+  },
+  "filters": {
+    "searchLabel": "Search news and insights",
+    "allTypes": "All types",
+    "allTopics": "All topics",
+    "allAreas": "All geographies",
+    "latest": "Latest stories",
+    "saved": "Saved"
+  },
+  "features": {
+    "featured": "Featured stories",
+    "title": "Daily Brief",
+    "description": "things to know"
+  },
+  "listing": {
+    "title": "More news & insights",
+    "description": "Explore perspectives across industries.",
+    "results": "Search results",
+    "empty": "No published articles yet.",
+    "emptyFiltered": "No matching articles.",
+    "emptySaved": "No saved articles match these filters.",
+    "guestEmpty": "Sign in to see your saved articles.",
+    "back": "Back to first page",
+    "load": "Load more",
+    "loading": "Loading…",
+    "signIn": "Sign in",
+    "emptyIcon": null
+  },
+  "practice": {
+    "title": "Put what you read into practice.",
+    "description": "Try today’s Daily Challenge.",
+    "action": "Explore challenges"
+  },
+  "reader": {
+    "contents": "In this article",
+    "glance": "At a glance",
+    "takeaway": "Key takeaway",
+    "author": "PMwaypoint Editorial",
+    "sources": "Sources & editorial transparency",
+    "reviewed": "Reviewed by an editor.",
+    "empty": "No source links were supplied for this article.",
+    "references": "References",
+    "actions": "More article actions",
+    "print": "Print article",
+    "related": "Related reading",
+    "discussion": "Conversation",
+    "discussionEmpty": "Be the first to share a perspective.",
+    "disclosure": "AI-assisted editorial content",
+    "disclosureIcon": null
+  },
+  "reader-practice": {
+    "title": "Try a real scenario",
+    "description": "Put your learning into practice with today’s challenge.",
+    "action": "Take today’s challenge"
+  }
+}

@@ -75,6 +75,20 @@ final class CourseLearningWorkspaceTest extends TestCase
         $this->post($save)->assertNotFound();
     }
 
+    public function test_my_growth_resumes_first_unfinished_lesson_and_only_the_owners_course(): void
+    {
+        $course = $this->course();
+        $member = $this->member();
+        $other = $this->member();
+        $this->enroll($member, $course);
+
+        $this->actingAs($member)->get('/dashboard?growth=overview')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('workspace.continueCourse.lesson.title', 'First lesson')
+            ->where('workspace.continueCourse.completed', 0)->where('workspace.continueCourse.percent', 0)
+            ->where('workspace.continueCourse.href', '/dashboard/learning/courses/'.$course->slug.'/lessons/1'));
+        $this->actingAs($other)->get('/dashboard?growth=overview')->assertInertia(fn (Assert $page) => $page->where('workspace.continueCourse', null));
+    }
+
     public function test_guest_and_unenrolled_members_receive_public_outline_only(): void
     {
         $course = $this->course();

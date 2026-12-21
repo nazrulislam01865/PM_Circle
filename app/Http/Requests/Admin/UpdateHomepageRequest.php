@@ -17,9 +17,9 @@ final class UpdateHomepageRequest extends FormRequest
 
     public function rules(): array
     {
-        $sections = HomepagePresentation::defaults();
+        $sections = HomepagePresentation::editorDefaults();
         $key = $this->input('section');
-        $rules = ['version'=>['required','integer','min:1'], 'section'=>['required','string',Rule::in(array_keys($sections))], 'content'=>['required','array']];
+        $rules = ['version'=>['required','integer','min:0'], 'section'=>['required','string',Rule::in(array_keys($sections))], 'content'=>['required','array']];
         if (! is_string($key) || ! isset($sections[$key])) return $rules;
         $route = static function ($attribute, $value, $fail): void {
             if (! is_string($value) || ! HomepageMasterData::isAllowedNewValue('header_menu', $value)) $fail('Choose a valid same-site page destination.');
@@ -39,13 +39,15 @@ final class UpdateHomepageRequest extends FormRequest
                     $rules[$p] = ['present','array','list','max:2'];
                     $rules[$p.'.*'] = ['integer','distinct',Rule::exists('users','id')->where(fn ($query) => $query->where('status','active')->where('is_admin',false)->when(config('pmwaypoint.email_verification_required'), fn ($q) => $q->whereNotNull('email_verified_at'))->whereExists(fn ($q) => $q->selectRaw('1')->from('profiles')->whereColumn('profiles.user_id','users.id')->where('profiles.visibility','public')))];
                 } elseif (is_array($value)) {
-                    $rules[$p] = ['required','array','list','min:1','max:'.($field === 'slides' ? 6 : 12)];
+                    $rules[$p] = ['required','array','list', ...(in_array($field,['story_icons','card_icons'],true) ? ['size:3'] : ['min:1','max:12'])];
                     $walk($value[0], $p.'.*');
                 } elseif (is_bool($value)) {
                     $rules[$p] = ['required','boolean'];
                 } elseif (is_int($value)) {
                     $rules[$p] = ['required','integer','min:1','max:'.($key === 'courses' ? 12 : 6)];
-                } elseif ($field === 'image') {
+                } elseif (in_array($field,['accent','alt'],true)) {
+                    $rules[$p] = ['present','nullable','string','max:500'];
+                } elseif ($field === 'image' || str_ends_with($field,'icon_image')) {
                     $rules[$p] = ['present','nullable','string','max:1024',$image];
                 } elseif ($field === 'href' || str_ends_with($field,'_url')) {
                     $rules[$p] = [$field === 'read_url' ? 'present' : 'required', $field === 'read_url' ? 'nullable' : 'string','string','max:160',$route];

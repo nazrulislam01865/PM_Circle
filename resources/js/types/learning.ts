@@ -77,7 +77,7 @@ export const learningPathHref = (slug: string) => `/learning/${slug}`;
 export const learningActivityHref = (slug: string, module: number, activity: number) =>
     `${learningPathHref(slug)}/modules/${module}/activities/${activity}`;
 
-export type CourseLessonSummary = { position: number; title: string; completed: boolean; hasVideo?: boolean; moduleId?: string | null; moduleTitle?: string | null; readingHeadings?: string[]; readingTitle?: string | null };
+export type CourseLessonSummary = { position: number; title: string; completed: boolean; hasVideo?: boolean; readMinutes?: number | null; moduleId?: string | null; moduleTitle?: string | null; readingHeadings?: string[]; readingTitle?: string | null };
 export type CourseLessonProgress = { lessons: CourseLessonSummary[]; completed: number; total: number; percent: number; next: number };
 export type EnrolledCourse = Omit<DemoCourseData, 'enrolled'> & Omit<CourseLessonProgress, 'lessons'> & { eligible: boolean; certificate: string | null };
 export type CourseCertificate = { reference: string; memberName: string; courseTitle: string; issuedAt: string };

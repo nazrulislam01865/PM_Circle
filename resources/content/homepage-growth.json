@@ -1,0 +1,229 @@
+{
+  "hero": {
+    "enabled": true,
+    "eyebrow": "Your daily professional growth space",
+    "title": "Get better.",
+    "accent": "Every day.",
+    "description": "Think, learn and connect. Small daily steps to build your confidence, improve your skills and prepare for what comes next.",
+    "primary": "Start growing",
+    "primary_url": "/register",
+    "secondary": "Explore platform",
+    "image": "",
+    "alt": "",
+    "challenge_badge": "Daily Challenge",
+    "challenge_prompt": "What would you do?",
+    "challenge_action": "Take the challenge",
+    "insight_badge": "Latest insight",
+    "insight_action": "Read",
+    "insight_icon_image": "",
+    "avatar_placeholder_icon_image": ""
+  },
+  "activity": {
+    "enabled": true,
+    "challenges": "Daily challenges",
+    "stories": "News & insights",
+    "discussions": "Community conversations"
+  },
+  "scenario": {
+    "enabled": true,
+    "heading": "Your daily brain gym",
+    "description": "A little practice makes a real difference.",
+    "button_label": "All challenges",
+    "today_badge": "Today’s challenge",
+    "older_badge": "Daily Challenge",
+    "today_action": "Take today’s challenge",
+    "older_action": "Take the challenge",
+    "empty_action": "Browse challenges",
+    "image": "",
+    "alt": "Colleagues considering a delivery decision",
+    "frequency": "Every day",
+    "practice_label": "Daily practice",
+    "aside_icon_image": "",
+    "aside_heading": "One real situation.",
+    "aside_description": "Think it through, write your response and get AI-assisted feedback when available.",
+    "steps": [
+      {
+        "title": "Think & respond",
+        "description": "Practice with a real scenario.",
+        "icon_image": ""
+      },
+      {
+        "title": "Get AI feedback",
+        "description": "See what you did well.",
+        "icon_image": ""
+      },
+      {
+        "title": "Keep improving",
+        "description": "Know what to work on next.",
+        "icon_image": ""
+      }
+    ]
+  },
+  "trends": {
+    "enabled": true,
+    "heading": "News & Insights",
+    "description": "Stay curious. Stay ahead.",
+    "button_label": "Explore all",
+    "button_url": "/newsroom",
+    "image": "",
+    "alt": "",
+    "empty_message": "No published stories yet.",
+    "default_category": "Insights",
+    "story_icons": [
+      {
+        "icon_image": ""
+      },
+      {
+        "icon_image": ""
+      },
+      {
+        "icon_image": ""
+      }
+    ]
+  },
+  "resume": {
+    "enabled": true,
+    "eyebrow": "AI Resume Builder",
+    "title": "Make your experience easier to see.",
+    "description": "You’ve done real work. Putting it into clear words shouldn’t be the hardest part. Start from your PMwaypoint profile or import an existing résumé.",
+    "points": [
+      {
+        "label": "Review one responsibility or achievement at a time."
+      },
+      {
+        "label": "Keep the original, edit the suggestion, or apply it yourself."
+      },
+      {
+        "label": "Choose whether a change updates the résumé, your profile, or both."
+      }
+    ],
+    "button_url": "/ai-resume-assistant",
+    "button_label": "Explore Resume Builder",
+    "secondary_url": "/register",
+    "secondary": "Create a free profile",
+    "note": "Compare plans to see what’s included in AI review.",
+    "image": "",
+    "alt": "Reviewing a printed résumé alongside a laptop",
+    "example_icon_image": "",
+    "example_heading": "One bullet, clearer wording",
+    "example_caption": "Project Coordinator · Example",
+    "before_label": "Current",
+    "before_text": "Responsible for preparing weekly project updates for three teams.",
+    "after_label": "AI suggestion",
+    "after_text": "Prepared weekly project updates for three teams.",
+    "example_note": "Same work. Same facts. The choice to apply it is yours."
+  },
+  "ai_features": {
+    "enabled": true,
+    "eyebrow": "AI Interview Prep",
+    "title": "Practise before the real interview.",
+    "description": "It’s one thing to know what you did. It’s another to explain it clearly under pressure. Rehearse for a role, answer by voice or text, and see what to improve before you try again.",
+    "points": [
+      {
+        "label": "Use a job description to focus your preparation."
+      },
+      {
+        "label": "Get feedback on your examples, not on your accent."
+      }
+    ],
+    "button_url": "/interview-preparation",
+    "button_label": "Explore Interview Prep",
+    "note": "Try a free practice question in the product preview.",
+    "image": "",
+    "alt": "Practising an interview answer",
+    "example_icon_image": "",
+    "example_heading": "Try thinking this one through",
+    "example_caption": "Practice question · Project delivery",
+    "question": "“Tell me about a time a deadline was at risk. What did you do personally, and what changed?”",
+    "feedback_label": "See coaching feedback",
+    "feedback": "If your answer starts with “We saved the deadline,” name your own action next. What did you decide, who did you involve, and how did you know it helped?"
+  },
+  "courses": {
+    "enabled": true,
+    "eyebrow": "Courses",
+    "heading": "Learn something you can use this week.",
+    "description": "Read a short lesson, practise one skill, and come back where you left off.",
+    "button_label": "Browse all courses",
+    "button_url": "/learning",
+    "limit": 3,
+    "free_label": "Start free course",
+    "preview_label": "Preview course",
+    "note": "Reading, quizzes and notes in courses you can access do not use AI credits.",
+    "card_icons": [
+      {
+        "icon_image": ""
+      },
+      {
+        "icon_image": ""
+      },
+      {
+        "icon_image": ""
+      }
+    ]
+  },
+  "community_intro": {
+    "enabled": true,
+    "heading": "Grow together",
+    "description": "A community that learns from one another.",
+    "button_label": "Join the conversation",
+    "button_url": "/community"
+  },
+  "community": {
+    "enabled": true,
+    "image": "",
+    "alt": "Two colleagues comparing handwritten notes",
+    "limit": 2
+  },
+  "members": {
+    "enabled": true
+  },
+  "habits": {
+    "enabled": true,
+    "heading": "The everyday habit",
+    "description": "Find a few minutes for yourself.",
+    "items": [
+      {
+        "title": "Read something new",
+        "description": "A fresh perspective each day.",
+        "icon_image": ""
+      },
+      {
+        "title": "Think through a challenge",
+        "description": "Build judgment with practice.",
+        "icon_image": ""
+      },
+      {
+        "title": "Learn from others",
+        "description": "Share an idea or ask a question.",
+        "icon_image": ""
+      }
+    ]
+  },
+  "certification": {
+    "enabled": true,
+    "section_heading": "More ways to grow",
+    "section_title": "Exam Simulator",
+    "section_description": "Prepare with realistic practice and clear feedback.",
+    "explore_url": "/simulators",
+    "explore_label": "Explore simulators",
+    "offers_label": "Simulator offers",
+    "offer_prefix": "Complete your profile. Get",
+    "offer_suffix": "off.",
+    "offer_copy": "Complete the required profile fields to receive a discount code for any PMwaypoint Exam Simulator.",
+    "offer_button": "See how it works",
+    "offer_icon_image": "",
+    "simulator_icon_image": ""
+  },
+  "events": {
+    "enabled": true
+  },
+  "join": {
+    "enabled": true,
+    "heading": "Make today count.",
+    "description": "One small step toward the professional you want to become.",
+    "button_label": "Join PMwaypoint",
+    "button_url": "/register",
+    "secondary": "Compare plans",
+    "secondary_url": "/pricing"
+  }
+}

@@ -13,7 +13,9 @@ test('selection actions are anchored to a range and preserve selected text', () 
     assert.match(css, /\.pm-lesson-selection-toolbar\s*\{\s*position: fixed/);
 });
 test('note editor reuses the shared dialog, retains the quote and only closes after save succeeds', () => {
-    assert.match(reading, /<DialogContent className="pm-guide-public-shell pm-lesson-reading-note-dialog"/);
+    const dialogClasses = reading.match(/<DialogContent className="([^"]+)"/)?.[1].split(/\s+/) ?? [];
+    assert.ok(dialogClasses.includes('pm-guide-public-shell'));
+    assert.ok(dialogClasses.includes('pm-lesson-reading-note-dialog'));
     assert.match(reading, /<DialogTitle>Reading note<\/DialogTitle>/);
     assert.match(reading, /\{selection\?\.quote\}/);
     assert.match(reading, /onAnnotation\(\{kind,\.\.\.selection,body:kind==='note'\?note.trim\(\):null\},dismiss\)/);

@@ -116,3 +116,52 @@
     .pm-unified-post-card .pm-tag-pills-row { margin-inline-start: calc(var(--pm-unified-avatar, 40px) + var(--s3)); }
     .pm-post-comments-panel { padding: var(--s4); }
 }
+
+/* The dashboard feed matches public Community card presentation without changing
+   its existing inline replies, menu actions or role-specific engagement. */
+.pm-app .pm-dash-posts .pm-unified-post-card.pm-community-dashboard-card {
+    margin: 0;
+    padding: var(--pmw-space-5);
+    border: var(--pmw-border-width) solid var(--pmw-border);
+    border-radius: var(--pmw-radius-card);
+    background: var(--pmw-white);
+    box-shadow: none;
+}
+.pm-app .pm-dash-posts .pm-unified-post-card.pm-community-dashboard-card:hover {
+    border-color: var(--pmw-strong-border);
+}
+.pm-unified-post-card.pm-community-dashboard-card .pm-card-author-header,
+.pm-unified-post-card.pm-community-dashboard-card .pm-author-info-wrap {
+    align-items: center;
+}
+.pm-unified-post-card.pm-community-dashboard-card .pm-author-meta strong {
+    font: var(--pmw-weight-bold) var(--pmw-type-body)/1.6 var(--pmw-font);
+}
+.pm-unified-post-card.pm-community-dashboard-card .pm-author-meta small {
+    font: var(--pmw-weight-normal) calc(var(--pmw-type-caption) + .0625rem)/1.6 var(--pmw-font);
+    color: var(--pmw-muted);
+}
+.pm-app .pm-dash-posts .pm-unified-post-card.pm-community-dashboard-card .pm-community-dashboard-tags {
+    margin-inline-start: 0;
+}
+.pm-app .pm-dash-posts .pm-unified-post-card.pm-community-dashboard-card .pm-post-card-main.pm-post-aligned-content {
+    margin-inline-start: calc(var(--pm-unified-avatar) + var(--s3));
+}
+.pm-unified-post-card.pm-community-dashboard-card .pm-community-dashboard-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pmw-space-2);
+    margin-block: var(--pmw-space-3);
+}
+.pm-unified-post-card.pm-community-dashboard-card .pm-community-format {
+    padding: var(--pmw-space-1) .625rem;
+    background: var(--pmw-primary-soft);
+    border: 0;
+    border-radius: var(--pmw-radius-pill);
+    color: var(--pmw-primary);
+    font: var(--pmw-weight-bold) var(--pmw-type-caption)/1.6 var(--pmw-font);
+}
+@media (max-width: 520px) {
+    .pm-app .pm-dash-posts .pm-unified-post-card.pm-community-dashboard-card { padding: calc(var(--pmw-space-4) + var(--pmw-border-width)); }
+    .pm-app .pm-dash-posts .pm-unified-post-card.pm-community-dashboard-card .pm-post-card-main.pm-post-aligned-content { margin-inline-start: 0; }
+}

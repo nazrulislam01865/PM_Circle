@@ -1,3 +1,4 @@
+import type challengePage from '@/data/daily-challenge.json';
 import { Head, Link, router } from '@inertiajs/react';
 import { Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -58,6 +59,7 @@ type WallItem = {
     replies?: WallItem[];
 };
 type Props = {
+    content: typeof challengePage;
     scenario: Scenario;
     responses: {
         data: WallItem[];
@@ -159,6 +161,7 @@ function WallCard({
     );
 }
 export default function Show({
+    content,
     scenario,
     responses,
     ownAnswer,
@@ -219,7 +222,7 @@ export default function Show({
         <GrowthLayout mainClassName="reader gc-reader">
             <Head title={scenario.title + ' · PMwaypoint'} />
             <Link className="link" href={applicationUrl(library)}>
-                Daily Challenge / Library
+                {content.detail.libraryLabel}
             </Link>
             <div className="spacer" />
             <div className="between">
@@ -248,17 +251,17 @@ export default function Show({
             {bookmark.error && <p role="alert">{bookmark.error}</p>}
             <h1>{scenario.title}</h1>
             <div className="meta">
-                <span>By PMwaypoint Editorial</span>
-                {scenario.ai_generated && <span>AI-generated educational scenario</span>}
+                <span>{content.detail.byline}</span>
+                {scenario.ai_generated && <span>{content.detail.aiLabel}</span>}
                 <ScenarioPublicationMeta scenario={scenario} detail />
-                {scenario.minutes ? scenario.minutes + ' min · ' : ''}Professional scenario
+                {scenario.minutes ? scenario.minutes + ' min · ' : ''}{content.detail.genreLabel}
             </div>
             <ChallengeArt scenario={scenario} tone={scenario.id} />
             <ReactionPicker key={scenario.id} endpoint={`/scenarios/${scenario.id}/reactions`}
                 initial={scenario.viewer_reaction ?? null} total={scenario.reactions_count ?? 0}
                 canInteract={canRespond} onJoin={setJoin} label="scenario" />
             <article>
-                <h2>The situation</h2>
+                <h2>{content.detail.situationTitle}</h2>
                 {situation.map((p, i) => (
                     <p key={i}>{p}</p>
                 ))}
@@ -270,14 +273,14 @@ export default function Show({
                     </ul>
                 )}
                 <div className="card subtle">
-                    <h3>Your challenge</h3>
+                    <h3>{content.detail.questionTitle}</h3>
                     <p>
                         {prompt ||
-                            'What would you do first, who would you involve, and how would you explain the trade-off?'}
+                            content.detail.fallbackPrompt}
                     </p>
                     {!!assessmentCriteria.length && (
                         <details>
-                            <summary>View assessment criteria</summary>
+                            <summary>{content.detail.criteriaLabel}</summary>
                             <ul className="gc-facts">
                                 {assessmentCriteria.map((c, i) => (
                                     <li key={i}>
@@ -289,12 +292,12 @@ export default function Show({
                     )}
                 </div>
             </article>
-            <h2>Your response</h2>
+            <h2>{content.response.title}</h2>
             {ownAnswer ? (
                 <>
                     <div className="card">
                         <div className="between">
-                            <span className="tag green">Submitted</span>
+                            <span className="tag green">{content.response.submittedLabel}</span>
                             <small>{ownAnswer.visibility ?? 'public'}</small>
                             <ContentActionMenu
                                 kind="answer"
@@ -318,28 +321,28 @@ export default function Show({
                 <div className="card">
                     <p>
                         {expired
-                            ? 'This challenge is closed.'
+                            ? content.response.closedText
                             : auth.user
-                              ? 'Complete member onboarding to submit a response.'
-                              : 'Join free to respond and receive AI-assisted feedback.'}
+                              ? content.response.onboardingText
+                              : content.response.guestText}
                     </p>
                     {!expired && !auth.user && (
                         <>
                             <div className="spacer" />
                             <div className="row gc-guest-actions">
-                                <Link className="btn" href={applicationUrl('/register')}>Join free</Link>
-                                <Link className="link" href={applicationUrl('/login')}>Log in to respond</Link>
+                                <Link className="btn" href={applicationUrl('/register')}>{content.response.joinLabel}</Link>
+                                <Link className="link" href={applicationUrl('/login')}>{content.response.loginLabel}</Link>
                             </div>
                         </>
                     )}
                 </div>
             )}
             <div className="card mintcard">
-                <h3>Learning takeaway</h3>
+                <h3>{content.detail.takeawayTitle}</h3>
                 <p>{scenario.summary}</p>
             </div>
-            <h2 id="scenario-responses">Perspective wall</h2>
-            {(ownAnswer || wall.length > 0) && <p className="small">{responses.total ?? wall.length} shared perspectives</p>}
+            <h2 id="scenario-responses">{content.discussion.title}</h2>
+            {(ownAnswer || wall.length > 0) && <p className="small">{responses.total ?? wall.length} {content.discussion.countLabel}</p>}
             {ownAnswer || wall.length ? (
                 <>
                     <div className="stack gc-wall">
@@ -355,26 +358,26 @@ export default function Show({
                             />
                         ))}
                     </div>
-                    {!wall.length && <div className="empty">No shared perspectives on this page.</div>}
+                    {!wall.length && <div className="empty">{content.discussion.emptyText}</div>}
                     {(responses.prev_page_url || responses.next_page_url) && <nav aria-label="Perspective pages" className="row">
                         {responses.prev_page_url && (
                             <Link className="btn outline" href={applicationUrl(responses.prev_page_url + '#scenario-responses')}>
-                                Previous
+                                {content.discussion.previousLabel}
                             </Link>
                         )}
                         {responses.next_page_url && (
                             <Link className="btn outline" href={applicationUrl(responses.next_page_url + '#scenario-responses')}>
-                                More perspectives
+                                {content.discussion.moreLabel}
                             </Link>
                         )}
                     </nav>}
                 </>
             ) : (
-                <div className="empty">Submit your response to explore other perspectives.</div>
+                <div className="empty">{content.discussion.lockedText}</div>
             )}
             {related.length > 0 && (
-                <section className="card" aria-label="Related challenges">
-                    <h2>Related challenges</h2>
+                <section className="card" aria-label={content.detail.relatedTitle}>
+                    <h2>{content.detail.relatedTitle}</h2>
                     <ul className="gc-facts">{related.map((entry) => (
                         <li key={entry.id}><Link className="link" href={applicationUrl(
                             (library === '/daily-challenge' ? '/scenarios' : library) + '/' + encodeURIComponent(entry.slug)

@@ -23,6 +23,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use App\Support\Admin\PageVisibility;
+use App\Support\Admin\PublicPageContent;
 
 class PostController extends Controller
 {
@@ -49,6 +50,7 @@ class PostController extends Controller
         abort_if($tab === 'private' && ! $canCompose, 403);
 
         return Inertia::render('community/Feed', [
+            'content' => fn () => PublicPageContent::load('community-public'),
             'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
             'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id, $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
@@ -210,6 +212,7 @@ class PostController extends Controller
             : collect();
 
         return Inertia::render('community/PostShow', [
+            'content' => fn () => PublicPageContent::load('community-public'),
             'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
             'post' => $post,
             'todayScenario' => fn () => $this->todayScenario(),

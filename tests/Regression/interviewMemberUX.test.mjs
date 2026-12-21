@@ -100,7 +100,9 @@ test('practice actions are adjacent and routine instructional copy is removed', 
     const practice = read('resources/js/pages/interview/Practice.tsx');
     const actions = practice.match(/<div className="pm-if-answer-actions">([\s\S]*?)<span className="pm-if-note pm-if-dictation-status"/)?.[1] ?? '';
     assert.equal((actions.match(/<button\b/g) ?? []).length, 2);
+    assert.match(actions, /answerView==='speak' && <button[^\n]+Start dictation/);
     assert.ok(actions.indexOf('Start dictation') < actions.indexOf('Evaluate with AI'));
+    assert.match(practice, /session.mode!=='type'[^\n]+Record answer/);
     assert.match(actions, /onClick=\{\(\) => void save\(\)\}/);
     assert.doesNotMatch(practice, /Evaluate your answer to continue|Return to interview setup/);
     assert.match(practice, /speech.error && <p role="alert"/);

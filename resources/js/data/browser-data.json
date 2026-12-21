@@ -1,0 +1,23 @@
+{
+  "banner": {
+    "title": "Cookies & local data",
+    "description": "Manage what stays in this browser and know what is stored in your account.",
+    "notice": "Clearing data on this device does not delete records saved to your account.",
+    "image": null,
+    "imageAlt": null
+  },
+  "storage": {
+    "title": "What stays in this browser",
+    "description": "PMwaypoint uses a sign-in session cookie. Your selected appearance can also be saved on this device."
+  },
+  "clear": {
+    "title": "Clear browser data",
+    "description": "Use your browser’s site-data settings to clear PMwaypoint cookies and local data. This can sign you out and reset preferences on this device. It does not delete your PMwaypoint account or its records."
+  },
+  "account": {
+    "title": "Your account data",
+    "description": "Use the published Privacy policy or contact support for questions about your account data.",
+    "privacyLabel": "Privacy policy",
+    "supportLabel": "Get help"
+  }
+}

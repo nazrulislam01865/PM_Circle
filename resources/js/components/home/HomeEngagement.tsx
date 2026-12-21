@@ -1,7 +1,7 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Angry, CircleAlert, Frown, Hand, HandHeart, Heart, Laugh, MessageCircle, Share2, Smile, ThumbsUp } from 'lucide-react';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export type ReactionType = 'like' | 'love' | 'care' | 'haha' | 'wow' | 'sad' | 'angry' | (string & {});
@@ -74,12 +74,12 @@ export function JoinCommunityDialog({ action, onClose, hasAccount }: {
     </Dialog>;
 }
 
-export function ReactionPicker({ postCounts, endpoint, initial, total, version, canInteract, onJoin, label = 'post', onChanged, showCount = true, showZeroCount = false, buttonLabel, prototypeIcon = false }: {
+export function ReactionPicker({ postCounts, endpoint, initial, total, version, canInteract, onJoin, label = 'post', onChanged, showCount = true, showZeroCount = false, buttonLabel, prototypeIcon = false, afterLike }: {
     postCounts?: Partial<Record<ReactionType, number>>;
     endpoint: string; initial?: ReactionType | null; total?: number; version?: number | null;
     canInteract: boolean; onJoin: RequestToJoin; label?: string;
     onChanged?: (reaction: ReactionType | null, count: number, breakdown?: Record<string, number>, version?: number | null) => void;
-    showCount?: boolean; showZeroCount?: boolean; buttonLabel?: string; prototypeIcon?: boolean;
+    showCount?: boolean; showZeroCount?: boolean; buttonLabel?: string; prototypeIcon?: boolean; afterLike?: ReactNode;
 }) {
     const [active, setActive] = useState<ReactionType | null>(initial ?? null);
     const [count, setCount] = useState(total ?? 0);
@@ -201,7 +201,7 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
             onClick={() => { if (touch.current) { setOpen(value => !value); touch.current = false; } else void react(postCounts && desired.current === 'clap' ? 'like' : desired.current ?? 'like'); }}>
             <ReactionGlyph type={selectedType} size={19} prototypeLikeIcon={prototypeIcon && !active}/>
             <span className="pm-home-reaction-label">{chosen?.label ?? buttonLabel ?? 'Like'}</span>
-            {postCounts && <span className="pm-home-reaction-count">{postCounts[selectedType] ?? 0}</span>}
+            {postCounts && showCount && <span className="pm-home-reaction-count">{postCounts[selectedType] ?? 0}</span>}
             {!postCounts && showCount && (count > 0 || showZeroCount) && <span className="pm-home-reaction-count">{count}</span>}
         </button>
         <div className="pm-home-reaction-options" data-many={options.length > 7 || archivedSelection ? 'true' : undefined} role="group" aria-label={`Choose reaction to ${label}`}>
@@ -214,6 +214,7 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
         </div>
         {error && <span className="pm-home-reaction-error" role="alert">{error}</span>}
     </div>
+    {afterLike}
     {postCounts && Boolean(clapEnabled) && <button type="button" className="pm-home-action pm-clap" aria-pressed={active === 'clap'} aria-busy={busy} onClick={() => void react('clap')}>
         <Hand size={18} aria-hidden="true"/>Clap {postCounts.clap ?? 0}
     </button>}</>;

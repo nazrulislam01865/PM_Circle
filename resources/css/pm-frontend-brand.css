@@ -1,0 +1,368 @@
+/* PMwaypoint public/member/auth theme; the HTML marker is set by Blade and refreshed
+   on Inertia visits. Admin, admin sign-in, the standalone launch page and dedicated
+   error layouts are outside this theme. The licensed variable fonts and six
+   master colors come from pmw.css. Both existing and new screens consume the
+   same roles; feature-specific classes own positioning and layout. */
+:root[data-pm-brand="growth"] {
+    /* Shared dimensions for public and member controls, distinct from navigation layout.
+       Numbered spacing uses a 4px half-step; even steps form the 8px grid. */
+    --pmw-space-1: .25rem;
+    --pmw-space-2: .5rem;
+    --pmw-space-3: .75rem;
+    --pmw-space-4: 1rem;
+    --pmw-space-5: 1.25rem;
+    --pmw-space-6: 1.5rem;
+    --pmw-space-8: 2rem;
+    --pmw-space-10: 2.5rem;
+    --pmw-space-12: 3rem;
+    --pmw-gutter: 2.25rem;
+    --pmw-section-gap: 4rem;
+    --pmw-card-padding: var(--pmw-space-6);
+    --pmw-radius-card: .75rem;
+    --pmw-radius-button: .5rem;
+    --pmw-radius-input: .5rem;
+    --pmw-radius-pill: 999px;
+    --pmw-control-height: 2.75rem;
+    --pmw-control-compact: 2.25rem;
+    --pmw-control-pad-x: 1.125rem;
+    --pmw-control-pad-y: .6875rem;
+    --pmw-icon-size: 1.25rem;
+    --pmw-border-width: 1px;
+    --pmw-type-hero: 2.875rem;
+    --pmw-type-h1: 2.5rem;
+    --pmw-type-h2: 2rem;
+    --pmw-type-h3: 1.5rem;
+    --pmw-type-h4: 1.25rem;
+    --pmw-type-subhead: 1.25rem;
+    --pmw-type-body: 1rem;
+    --pmw-type-reader: 1.125rem;
+    --pmw-type-control: .875rem;
+    --pmw-type-caption: .75rem;
+    --pmw-type-nav-compact: .6875rem; /* Existing seven-tab labels at 320px. */
+    /* Legacy aliases use the same guide roles. The AI campaign is the approved exception. */
+    --pmw-type-course-h1: var(--pmw-type-h1);
+    --pmw-type-course-h2: var(--pmw-type-h2);
+    --pmw-type-course-h3: var(--pmw-type-h3);
+    --pmw-type-course-nav: var(--pmw-type-control);
+    --pmw-type-ai-campaign: clamp(2.4rem, 6vw, 5.65rem);
+    --pmw-weight-normal: 400;
+    --pmw-weight-medium: 500;
+    --pmw-weight-semibold: 600;
+    --pmw-weight-bold: 700;
+    --pmw-reader-leading: 1.75;
+    --pmw-reader-width: 47.5rem;
+    --pmw-primary-hover: #4024b8;
+    --pmw-primary-soft: #f0edfc;
+    --pmw-border: #eae7f1;
+    --pmw-strong-border: #dcd6f4;
+    --pmw-positive-soft: #d9f8ef;
+    --pmw-control-border: #827990;
+    /* Older isolated Insights stylesheets may also load in unbranded previews.
+       The aliases exist only on branded pages. Its fallback white reader and
+       semantic validation/error colors remain intact. */
+    --pmw-legacy-ink: var(--pmw-ink);
+    --pmw-legacy-muted: var(--pmw-muted);
+    --pmw-legacy-accent: var(--pmw-primary);
+    --pmw-legacy-pale: var(--pmw-primary-soft);
+    --pmw-legacy-line: var(--pmw-border);
+    --pmw-legacy-surface: var(--pmw-surface);
+}
+@media (max-width: 68.75rem) {
+    :root[data-pm-brand="growth"] { --pmw-gutter: var(--pmw-space-6); }
+}
+@media (max-width: 47.999rem) {
+    :root[data-pm-brand="growth"] {
+        --pmw-section-gap: var(--pmw-space-10);
+        --pmw-card-padding: var(--pmw-space-5);
+        --pmw-type-hero: 2rem;
+        --pmw-type-h1: 1.75rem;
+        --pmw-type-h2: 1.5rem;
+        --pmw-type-h3: 1.25rem;
+        --pmw-type-h4: 1.125rem;
+        --pmw-type-subhead: 1.125rem;
+        --pmw-type-reader: 1.0625rem;
+    }
+}
+@media (max-width: 32.5rem) {
+    :root[data-pm-brand="growth"] {
+        --pmw-gutter: var(--pmw-space-4);
+        --pmw-card-padding: var(--pmw-space-4);
+    }
+}
+html[data-pm-brand="growth"] .pmw-prototype {
+    font-family: var(--pmw-font);
+    font-size: var(--pmw-type-body);
+    font-weight: var(--pmw-weight-normal);
+    line-height: 1.6;
+    color: var(--pmw-ink);
+}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-button, html[data-pm-brand="growth"] .pmw-prototype .pmw-input {
+    box-sizing: border-box;
+    min-height: var(--pmw-control-height);
+    padding: var(--pmw-control-pad-y) var(--pmw-control-pad-x);
+    font: var(--pmw-weight-semibold) var(--pmw-type-control)/1.35 var(--pmw-font);
+}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pmw-space-2);
+    border-radius: var(--pmw-radius-button);
+}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-input {border-radius: var(--pmw-radius-input); font-weight: var(--pmw-weight-normal);}
+html[data-pm-brand="growth"] .pmw-prototype :where(input, select, button, textarea) { font-family: var(--pmw-font); }
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-hero {font-size: var(--pmw-type-hero); font-weight: var(--pmw-weight-bold); line-height: 1.12; letter-spacing: -.04em;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-h1 {font-size: var(--pmw-type-h1); font-weight: var(--pmw-weight-bold); line-height: 1.12; letter-spacing: -.04em;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-h2 {font-size: var(--pmw-type-h2); font-weight: var(--pmw-weight-bold); line-height: 1.2; letter-spacing: -.03em;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-h3 {font-size: var(--pmw-type-h3); font-weight: var(--pmw-weight-semibold); line-height: 1.3; letter-spacing: -.02em;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-h4 {font-size: var(--pmw-type-h4); font-weight: var(--pmw-weight-semibold); line-height: 1.35;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-subhead {font-size: var(--pmw-type-subhead); font-weight: var(--pmw-weight-medium); line-height: 1.45;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-body {font-size: var(--pmw-type-body); font-weight: var(--pmw-weight-normal); line-height: 1.6;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-reader {font-size: var(--pmw-type-reader); font-weight: var(--pmw-weight-normal); line-height: var(--pmw-reader-leading);}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-control {font-size: var(--pmw-type-control); font-weight: var(--pmw-weight-semibold); line-height: 1.35;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-nav {font-size: var(--pmw-type-control); font-weight: var(--pmw-weight-medium); line-height: 1.35;}
+html[data-pm-brand="growth"] .pmw-prototype .pmw-type-caption {font-size: var(--pmw-type-caption); font-weight: var(--pmw-weight-normal); line-height: 1.5;}
+
+/* Map the app's existing semantic system to the approved palette and sizes.
+   Do not substitute mint for warnings/errors, chart series, or status colors. */
+:root[data-pm-brand="growth"] {
+    --font-ui: var(--pmw-font);
+    --pm-guide-ink: var(--pmw-ink);
+    --pm-guide-body-color: var(--pmw-ink);
+    --pm-guide-muted: var(--pmw-muted);
+    --pm-guide-blue: var(--pmw-primary);
+    --pm-guide-blue-hover: var(--pmw-primary-hover);
+    --pm-guide-pale: var(--pmw-primary-soft);
+    --pm-guide-soft: var(--pmw-surface);
+    --pm-guide-line: var(--pmw-border);
+    --pm-guide-control-line: var(--pmw-control-border);
+    --pm-guide-control-disabled: var(--pmw-border);
+    --pm-guide-footer: var(--pmw-ink);
+    --pm-guide-purple: var(--pmw-primary);
+    --pm-guide-purple-bg: var(--pmw-primary-soft);
+    --pm-guide-focus: var(--pmw-primary);
+    --pm-guide-area-ink: var(--pmw-primary);
+    --pm-guide-editorial-accent: var(--pmw-primary);
+    --pm-guide-editorial-surface: var(--pmw-surface);
+    --pm-guide-banner-glow: var(--pmw-primary-soft);
+    --pm-guide-banner-surface: var(--pmw-surface);
+    --pm-guide-banner-border: var(--pmw-strong-border);
+    --pm-guide-hover-border: var(--pmw-primary);
+    --pm-ai-chat-blue: var(--pmw-primary);
+    --pm-ai-chat-soft: var(--pmw-surface);
+    --pm-ai-chat-line: var(--pmw-border);
+    --pm-ai-chat-control: var(--pmw-strong-border);
+    --track: var(--pmw-border);
+    --neutral: var(--pmw-muted);
+    --pm-action-blue: var(--pmw-primary);
+    --pm-action-hover: var(--pmw-primary-hover);
+    --secondary: var(--pm-guide-soft);
+    --secondary-foreground: var(--pm-guide-ink);
+    --accent: var(--pm-guide-pale);
+    --accent-foreground: var(--pm-guide-ink);
+    --pm-v2-navy: var(--pmw-ink);
+    --pm-v2-offer: var(--pmw-ink);
+    --pm-v2-tabs-bg: var(--pmw-ink);
+    --pm-v2-panel: var(--pm-guide-soft);
+    --pm-v2-tab-active: var(--pmw-primary);
+    --pm-v2-tab-border: var(--pmw-accent);
+    --pm-v2-compose-avatar: var(--pm-guide-pale);
+    --pm-v2-purple-soft: var(--pm-guide-pale);
+    --pm-v2-purple: var(--pm-guide-blue);
+    --pm-v2-cta: var(--pmw-primary);
+    --pm-v2-footer-lower: var(--pmw-ink);
+    --text-body: var(--pmw-type-body);
+    --text-ui: var(--pmw-type-control);
+    --pm-guide-text-meta: var(--pmw-type-caption);
+    --pm-guide-text-lead: var(--pmw-type-subhead);
+    --pm-guide-text-h1: var(--pmw-type-h1);
+    --pm-guide-text-h2: var(--pmw-type-h2);
+    --pm-guide-text-h3: var(--pmw-type-h3);
+    --pm-guide-text-h4: var(--pmw-type-h4);
+    --pm-guide-rail-h1: var(--pmw-type-h1);
+    --pm-guide-rail-h2: var(--pmw-type-h2);
+    --pm-guide-text-course-title: var(--pmw-type-h1);
+    --pm-guide-text-legal-title: var(--pmw-type-h1);
+    --pm-guide-weight-h1: var(--pmw-weight-bold);
+    --pm-guide-weight-h2: var(--pmw-weight-bold);
+    --pm-guide-weight-control: var(--pmw-weight-semibold);
+    --pm-tailwind-text-base: var(--pmw-type-body);
+    --pm-v2-font-hero: var(--pmw-type-hero);
+    --pm-v2-font-hero-mobile: var(--pmw-type-hero);
+    --pm-v2-button-height: var(--pmw-control-height);
+    --control-touch: var(--pmw-control-height);
+    --control-compact: var(--pmw-control-compact);
+    --radius-control: var(--pmw-radius-button);
+    --pm-guide-button-height: var(--pmw-control-height);
+    --pm-guide-button-pad-inline: var(--pmw-control-pad-x);
+    --pm-guide-field-pad-inline: var(--pmw-control-pad-x);
+    --pm-guide-radius-card: var(--pmw-radius-card);
+    --pm-guide-card-padding: var(--pmw-card-padding);
+}
+/* Light reference + preserved user-selected dark mode. Links remain legible on
+   dark surfaces; white-text solid buttons keep a separate, darker accent. */
+@media screen {
+    :root.dark[data-pm-brand="growth"] {
+        --pm-guide-ink: #f6f3ff;
+        --pm-guide-body-color: #e7e3f2;
+        --pm-guide-muted: #beb8cd;
+        --pm-guide-blue: #c4b8ff;
+        --pm-guide-blue-hover: #dcd5ff;
+        --pm-guide-pale: #33294c;
+        --pm-guide-soft: #191624;
+        --surface: #232031;
+        --pm-guide-line: #433a53;
+        --pm-guide-control-line: #958aa9;
+        --pm-guide-control-disabled: #383144;
+        --pm-guide-purple: var(--pm-guide-blue);
+        --pm-guide-purple-bg: var(--pm-guide-pale);
+        --pm-guide-focus: var(--pmw-accent);
+        --pm-guide-area-ink: var(--pm-guide-blue);
+        --pm-guide-editorial-accent: var(--pm-guide-blue);
+        --pm-guide-editorial-surface: var(--surface);
+        --pm-guide-banner-glow: #362b51;
+        --pm-guide-banner-surface: var(--surface);
+        --pm-guide-banner-border: var(--pm-guide-line);
+        --pm-guide-hover-border: var(--pm-guide-blue);
+        --pm-action-blue: var(--pmw-primary);
+        --pm-action-hover: var(--pmw-primary-hover);
+        --pm-v2-compose-avatar: var(--pm-guide-pale);
+        --pm-v2-purple: var(--pm-guide-blue);
+        --pm-v2-purple-soft: var(--pm-guide-pale);
+        --pm-v2-panel: var(--surface);
+        --track: var(--pm-guide-line);
+        --neutral: var(--pm-guide-muted);
+        --primary: var(--pm-action-blue);
+        --primary-hover: var(--pm-action-hover);
+        --secondary: var(--surface);
+        --secondary-foreground: var(--pm-guide-ink);
+        --accent: var(--pm-guide-pale);
+        --accent-foreground: var(--pm-guide-ink);
+    }
+}
+
+/* Cascade bridge for UI built before tokens existed. Do not override embedded
+   resume/PDF typography, replace layouts, or enlarge icon-only controls. */
+html[data-pm-brand="growth"] :is(.growth-ui,.pm-insights-reader),
+html[data-pm-brand="growth"] .growth-ui :is(button,input,select,textarea),
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-head h1,
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-body,
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-body :is(h2,h3),
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-sources li,
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-related :is(h2,strong),
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-body :is(.pm-insight-reader-block-stats,.pm-insight-reader-block-chart,.pm-insight-reader-block-table,.pm-insight-reader-block-callout),
+html[data-pm-brand="growth"] .pm-insights .pm-insight-article-header h1,
+html[data-pm-brand="growth"] .pm-insights .pm-insight-prose :is(h2,h3,h4),
+html[data-pm-brand="growth"] .nl-newsroom-detail .nl-article :is(h1,.nl-article-body) { font-family: var(--pmw-font); }
+/* A shared role bridge covers legacy app headings; a feature may still use a
+   distinct hero role or a true document/print role instead of a page title. */
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard,.growth-ui) main :is(h1,h2,h3,h4):not(.co-cert-print *) {
+    font-family: var(--pmw-font);
+}
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h1:not(.gr-hero *, .pm-v2-hero *, .aip-hero *, .career-hero *, .growth-auth-intro *, .pmw-type-hero, .co-cert-print *) {
+    font-size: var(--pmw-type-h1);
+    font-weight: var(--pmw-weight-bold);
+}
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h2:not(.co-cert-print *) {
+    font-size: var(--pmw-type-h2);
+    font-weight: var(--pmw-weight-bold);
+}
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h3:not(.co-cert-print *) {
+    font-size: var(--pmw-type-h3);
+    font-weight: var(--pmw-weight-semibold);
+}
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h4:not(.co-cert-print *) {
+    font-size: var(--pmw-type-h4);
+    font-weight: var(--pmw-weight-semibold);
+}
+html[data-pm-brand="growth"] .pm-insights .pm-insight-reader-head h1,
+html[data-pm-brand="growth"] .pm-insights-reader .pm-insights-reader-heading h1 {
+    font-size: var(--pmw-type-h1);
+    font-weight: var(--pmw-weight-bold);
+}
+html[data-pm-brand="growth"] .nl-newsroom-detail .nl-article .nl-article-body :is(p, li),
+html[data-pm-brand="growth"] :is(.pm-insights .pm-insight-reader-body, .pm-insights .pm-insight-prose) :is(p, li):not(.pm-insight-disclaimer, .pm-insight-disclaimer *) {
+    font-size: var(--pmw-type-reader);
+    line-height: var(--pmw-reader-leading);
+}
+/* Preserve the approved compact card role on sections whose semantic heading is h2. */
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard,.growth-ui) main
+    :is(.pm-post-composer-card-heading, .pm-member-overview-card, .pm-profile-reward-heading,
+        .pm-insights-reader-card-body, .pm-insight-panel, .pm-launch-card, .pm-interview-card-head) h2 {
+    font-size: var(--pmw-type-h3);
+    font-weight: var(--pmw-weight-semibold);
+}
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) .pm-career-surface .career-hero h1 {
+    font-size: var(--pmw-type-hero);
+    font-weight: var(--pmw-weight-bold);
+}
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) .pm-career-surface .career-hero p {
+    font-size: var(--pmw-type-subhead);
+    font-weight: var(--pmw-weight-medium);
+}
+html[data-pm-brand="growth"] :is(.growth-ui,.growth) h1 { font-size: var(--pmw-type-h1); font-weight: var(--pmw-weight-bold); }
+html[data-pm-brand="growth"] :is(.growth-ui,.growth) h2 { font-size: var(--pmw-type-h2); font-weight: var(--pmw-weight-bold); }
+html[data-pm-brand="growth"] :is(.growth-ui,.growth) h3 { font-size: var(--pmw-type-h3); font-weight: var(--pmw-weight-semibold); }
+html[data-pm-brand="growth"] :is(.growth-ui,.growth) h4 { font-size: var(--pmw-type-h4); font-weight: var(--pmw-weight-semibold); }
+html[data-pm-brand="growth"] .growth .gr-hero h1,
+html[data-pm-brand="growth"] .pm-ai-overview .aip-hero h1 { font-size: var(--pmw-type-hero); }
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-intro, .pm-auth-intro) h1 { font-size: var(--pmw-type-h1); }
+html[data-pm-brand="growth"] .growth-ui .reader article { font-size: var(--pmw-type-reader); line-height: var(--pmw-reader-leading); }
+html[data-pm-brand="growth"] .growth-ui :is(small,.small) { font-size: var(--pmw-type-caption); }
+html[data-pm-brand="growth"] :is(.pm-app,.pm-dashboard,.growth-ui,.growth) :is(.btn,.pm-btn,.pm-button,.pm-dash-btn,.gr-btn),
+html[data-pm-brand="growth"] .pm-home-v2.growth .pm-v2-button,
+html[data-pm-brand="growth"] .pm-career-surface :is(.career-primary,.career-secondary),
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-button:not(.signup-button--link),.pm-password-reset-submit) {
+    box-sizing: border-box;
+    min-height: var(--pmw-control-height);
+    padding-block: var(--pmw-control-pad-y);
+    padding-inline: var(--pmw-control-pad-x);
+    border-radius: var(--pmw-radius-button);
+    font-family: var(--pmw-font);
+    font-size: var(--pmw-type-control);
+    font-weight: var(--pmw-weight-semibold);
+    line-height: 1.35;
+}
+
+/* Keep the logo, Search, Sign in and Join free in the unchanged auth header on
+   tiny handsets. Text targets retain the common height; only inline spacing
+   and the wordmark use compact values here. */
+@media (max-width: 22.5rem) {
+    html[data-pm-brand="growth"] .growth-ui .nav:has(.growth-auth-actions) > .wrap {
+        column-gap: var(--pmw-space-1);
+        padding-inline: var(--pmw-space-2);
+    }
+    html[data-pm-brand="growth"] .growth-ui .nav:has(.growth-auth-actions) .logo {
+        font-size: var(--pmw-type-h4);
+        letter-spacing: -.04em;
+    }
+    html[data-pm-brand="growth"] .growth-ui .nav:has(.growth-auth-actions) .growth-brand-image {
+        max-inline-size: 6rem;
+    }
+    html[data-pm-brand="growth"] .growth-ui .nav .growth-auth-actions .btn {
+        padding-inline: var(--pmw-space-2);
+    }
+}
+
+/* Auth keeps the existing promo, OTP controls, notices and real account
+   workflows. Match common display and primary action roles, not demo text. */
+html[data-pm-brand="growth"] .growth-ui .growth-auth-intro h1 {
+    font-size: var(--pmw-type-hero);
+}
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-button--primary, .pm-password-reset-submit):not(:disabled) {
+    background-color: var(--pmw-primary);
+    color: var(--pmw-white);
+}
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-button--primary, .pm-password-reset-submit):hover:not(:disabled) {
+    background-color: var(--pmw-primary-hover);
+}
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-intro, .pm-auth-intro) > p {
+    color: var(--pmw-muted);
+    font-size: var(--pmw-type-body);
+}
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-field, .pm-field):has(input:is([type="email"], [type="password"], [autocomplete="new-password"])) {
+    gap: calc((var(--pmw-space-1) + var(--pmw-space-2)) / 2);
+}
+html[data-pm-brand="growth"] .growth-ui .growth-auth-card.pm-login-v8 .signup-intro {
+    margin-block-start: 0;
+}

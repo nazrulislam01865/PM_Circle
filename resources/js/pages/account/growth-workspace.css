@@ -1,35 +1,36 @@
 .growth-ui .gw-workspace {
-  padding-top: 24px;
+  padding-top: var(--pmw-space-6);
 }
 .growth-ui .gw-workspace .intro h1 {
-  margin-top: 8px;
+  margin-top: var(--pmw-space-2);
 }
 .growth-ui .gw-workspace > .tabs a {
-  padding: 12px 14px;
+  padding: var(--pmw-space-3) var(--pmw-private-tab-pad-inline);
+  border-bottom-width: calc(var(--pmw-border-width) * 2);
   white-space: nowrap;
 }
 .growth-ui .gw-top,
 .growth-ui .gw-paging {
-  margin-top: 20px;
+  margin-top: var(--pmw-space-5);
 }
 .growth-ui .gw-habit {
-  margin: 16px 0;
+  margin: var(--pmw-space-4) 0;
 }
 .growth-ui .gw-activity {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--gw-line, #eeeaf3);
+  padding: calc(var(--pmw-space-2) + var(--pmw-border-width) * 2) 0;
+  border-bottom: var(--pmw-border-width) solid var(--pmw-workspace-divider);
 }
 .growth-ui .gw-caption {
   display: block;
 }
 .growth-ui .gw-workspace .sidebar p {
-  margin: 10px 0;
+  margin: calc(var(--pmw-space-2) + var(--pmw-border-width) * 2) 0;
 }
 .growth-ui .gw-skill {
-  margin: 14px 0;
+  margin: calc(var(--pmw-space-3) + var(--pmw-border-width) * 2) 0;
 }
 .growth-ui .gw-eval {
-  margin-top: 12px;
+  margin-top: var(--pmw-space-3);
 }
 .growth-ui .gw-workspace .week .day {
   min-width: 0;
@@ -47,13 +48,13 @@
 }
 @media (max-width: 520px) {
   .growth-ui .gw-workspace .chart {
-    gap: 4px;
+    gap: var(--pmw-space-1);
   }
   .growth-ui .gw-workspace .card .between {
     flex-wrap: wrap;
   }
   .growth-ui .gw-workspace .chart small {
-    font-size: 0.63rem;
+    font-size: var(--pmw-type-chart-label-narrow);
   }
 }
 
@@ -64,4 +65,137 @@
   height: 100%;
   object-fit: cover;
   z-index: 1;
+}
+
+.growth-ui .gw-continue {
+    gap: var(--pmw-space-4);
+    padding: var(--pmw-card-padding);
+    border-radius: var(--pmw-radius-card);
+    margin-block-end: var(--pmw-space-5);
+    background: var(--pmw-primary);
+    color: var(--pmw-white);
+    flex-wrap: wrap;
+}
+.growth-ui .gw-continue h2 { color: inherit; margin-block: var(--pmw-space-2); }
+.growth-ui .gw-continue progress { display: block; accent-color: var(--pmw-accent); }
+.growth-ui .gw-continue .btn {
+    background: var(--pmw-accent);
+    border-color: var(--pmw-accent);
+    color: var(--pmw-ink);
+}
+
+.growth-ui .gw-saved-links { display:flex; flex-wrap:wrap; gap:var(--pmw-space-3); }
+
+/* Workspace-only reference geometry; public cards and navigation are unaffected. */
+.growth-ui .gw-workspace .gw-continue {
+    min-width: 0;
+    padding: clamp(1.125rem, 4vw, 1.75rem);
+    border-radius: calc(var(--pmw-radius-card) + .375rem);
+    margin-block-end: calc(var(--pmw-space-4) + .125rem);
+    background: var(--pmw-ink);
+}
+.growth-ui .gw-workspace .gw-continue > div { flex: 1 1 auto; min-width: 0; }
+.growth-ui .gw-workspace .gw-continue h2 { margin: 0; color: var(--pmw-white); }
+.growth-ui .gw-workspace .gw-continue :is(p,small) { color: var(--pmw-primary-soft); }
+.growth-ui .gw-workspace .gw-continue progress {
+    width: 100%;
+    height: calc(var(--pmw-space-2) + var(--pmw-border-width));
+    margin-block: calc(var(--pmw-space-2) - var(--pmw-border-width));
+}
+.growth-ui .gw-workspace .sidebar p { margin-block: 0; }
+.growth-ui .gw-workspace .sidebar .gw-profile-copy { margin-block: calc(var(--pmw-space-2) + .125rem); }
+.growth-ui .gw-workspace .gw-saved-heading { gap: var(--pmw-space-2); }
+.growth-ui .gw-workspace .gw-saved-card h3 { margin: 0; overflow-wrap: anywhere; }
+.growth-ui .gw-workspace .gw-saved-community { height: fit-content; }
+.growth-ui .gw-workspace .gw-saved-links { gap: var(--pmw-space-1); }
+.growth-ui .gw-workspace .listmode .gw-saved-card { gap: var(--pmw-space-3); }
+.growth-ui .gw-workspace .listmode .gw-saved-card > .art { grid-row: span 4; }
+@media (min-width: 521px) {
+    .growth-ui .gw-workspace .listmode .gw-saved-card:not(.gw-saved-community) > :not(.art) { grid-column: 2; }
+}
+@media (max-width: 560px) {
+    .growth-ui .gw-workspace .gw-continue { flex-direction: column; align-items: start; }
+    .growth-ui .gw-workspace .gw-continue > div { width: 100%; }
+}
+
+/* Reference workspace heading scale; do not widen typographic roles elsewhere. */
+.growth-ui .gw-workspace .intro h1 {
+    font-size: var(--pmw-type-hero);
+    line-height: 1.12;
+}
+@media (max-width: 800px) {
+    .growth-ui .gw-workspace .intro h1 {
+        font-size: var(--pmw-type-feature-heading-mobile);
+    }
+}
+
+
+/* These roles replace literal values from the prototype on this workspace only;
+    other pages that use the Growth shell keep their current presentation. */
+.growth-ui .gw-workspace > .tabs {
+    border-bottom: var(--pmw-border-width) solid var(--pmw-workspace-line);
+    margin-block: var(--pmw-space-5);
+}
+.growth-ui .gw-workspace > .tabs .bold,
+.growth-ui .gw-workspace .tag { font-weight: var(--pmw-weight-bold); }
+.growth-ui .gw-workspace .card {
+    background: var(--pmw-white);
+    border-color: var(--pmw-workspace-line);
+    border-width: var(--pmw-border-width);
+    border-radius: var(--pmw-radius-card);
+}
+.growth-ui .gw-workspace .card:hover { border-color: var(--pmw-workspace-card-hover); }
+.growth-ui .gw-workspace .icon {
+    width: var(--pmw-control-compact);
+    height: var(--pmw-control-compact);
+    border-radius: var(--pmw-radius-button);
+}
+.growth-ui .gw-workspace .icon:hover { background: var(--pmw-primary-soft); color: var(--pmw-primary); }
+.growth-ui .gw-workspace .ico { width: var(--pmw-icon-size); height: var(--pmw-icon-size); }
+.growth-ui .gw-workspace .tag { border-radius: var(--pmw-space-5); background: var(--pmw-workspace-badge); }
+.growth-ui .gw-workspace .tag.green { background: var(--pmw-workspace-badge-positive); color: var(--pmw-workspace-badge-positive-ink); }
+.growth-ui .gw-workspace .tag.ink { background: var(--pmw-workspace-badge-neutral); color: var(--pmw-workspace-badge-neutral-ink); }
+.growth-ui .gw-workspace .stat strong { font-size: calc(var(--pmw-type-body) * 1.75); }
+.growth-ui .gw-workspace .day {
+    border: var(--pmw-border-width) solid var(--pmw-workspace-line);
+    border-radius: var(--pmw-radius-button);
+    padding: var(--pmw-space-2);
+}
+.growth-ui .gw-workspace .day.active { background: var(--pmw-primary); color: var(--pmw-white); }
+.growth-ui .gw-workspace .day.active small { color: var(--pmw-workspace-selected-muted); }
+@media (max-width: 520px) {
+    .growth-ui .gw-workspace .day { padding: var(--pmw-space-1) 0; }
+}
+.growth-ui .gw-workspace .bar { height: var(--pmw-space-2); background: var(--pmw-workspace-track); }
+.growth-ui .gw-workspace .bar,
+.growth-ui .gw-workspace .bar i { border-radius: var(--pmw-radius-card); }
+.growth-ui .gw-workspace .chart i { background: var(--pmw-workspace-chart-fill); }
+.growth-ui .gw-workspace .chart > div:last-child i { background: var(--pmw-primary); }
+.growth-ui .gw-workspace .gw-saved-card .art {
+    background: var(--pmw-art-lilac-surface);
+    color: var(--pmw-art-lilac-ink);
+}
+.growth-ui .gw-workspace .gw-saved-card .art.m1 { background: var(--pmw-art-mint-surface); color: var(--pmw-art-mint-ink); }
+.growth-ui .gw-workspace .gw-saved-card .art.m2 { background: var(--pmw-art-sand-surface); color: var(--pmw-art-sand-ink); }
+.growth-ui .gw-workspace .gw-saved-card .art.m3 { background: var(--pmw-art-blue-surface); color: var(--pmw-art-blue-ink); }
+.growth-ui .gw-workspace .gw-saved-card .art.m4 { background: var(--pmw-art-rose-surface); color: var(--pmw-art-rose-ink); }
+.growth-ui .gw-workspace .gw-saved-card .art .ico {
+    width: calc(var(--pmw-control-compact) + var(--pmw-border-width) * 2);
+    height: calc(var(--pmw-control-compact) + var(--pmw-border-width) * 2);
+}
+.growth-ui .gw-workspace select {
+    color: var(--pmw-ink);
+    background: var(--pmw-white);
+    border: var(--pmw-border-width) solid var(--pmw-workspace-filter-border);
+    border-radius: var(--pmw-radius-input);
+    padding: calc(var(--pmw-space-2) + var(--pmw-border-width) * 2) var(--pmw-space-3);
+    font-family: var(--pmw-font);
+    font-size: var(--pmw-type-body);
+}
+.growth-ui .gw-workspace .notice {
+    border: var(--pmw-border-width) solid var(--pmw-workspace-notice-border);
+    border-radius: var(--pmw-radius-button);
+    background: var(--pmw-workspace-notice-surface);
+    color: var(--pmw-workspace-notice-ink);
+    padding: calc(var(--pmw-space-3) + var(--pmw-border-width)) var(--pmw-space-4);
 }

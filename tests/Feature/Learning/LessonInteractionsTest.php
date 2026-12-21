@@ -75,6 +75,29 @@ final class LessonInteractionsTest extends TestCase
         $this->assertDatabaseCount('learning_course_certificates', 1);
     }
 
+    public function test_reader_outline_and_certificate_review_keep_existing_member_boundaries(): void
+    {
+        $course = $this->course();
+        $course->update(['lessons' => [[...$course->lessons[0], 'read_minutes' => 7]]]);
+        $owner = $this->member($course);
+        $nonOwner = $this->member($course, false);
+        $lesson = app(CourseLessonProgress::class)->lessons($course)[0];
+        $url = '/learning/courses/'.$course->slug.'/lessons/1';
+
+        $this->actingAs($nonOwner)->get($url)
+            ->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('progress.lessons.0.readMinutes', null)->where('lesson.body', ''));
+        $this->actingAs($owner)->get($url)
+            ->assertInertia(fn (Assert $page) => $page->where('canRead', true)->where('progress.lessons.0.readMinutes', 7));
+        $this->postJson($url.'/complete', ['lessonKey' => $lesson['key']])->assertOk();
+        $reference = DB::table('learning_course_certificates')->where('user_id', $owner->id)->value('reference');
+        $certificate = '/dashboard/learning/certificates/'.$reference;
+        $this->get($certificate)->assertInertia(fn (Assert $page) => $page->where('reviewSlug', $course->slug));
+
+        $course->update(['is_published' => false]);
+        $this->get($certificate)->assertInertia(fn (Assert $page) => $page->where('reviewSlug', null));
+        $this->actingAs($nonOwner)->get($certificate)->assertNotFound();
+    }
+
     public function test_knowledge_reset_is_persistent_idempotent_and_scoped_to_the_current_lesson(): void
     {
         $course = $this->course();
@@ -191,6 +214,49 @@ final class LessonInteractionsTest extends TestCase
         $this->postJson($url, [...$key, 'action' => 'annotation', 'kind' => 'discussion', 'comment' => $id])->assertOk()->assertJsonPath('annotations.0.quote', 'Private pending comment');
         $this->postJson($url, [...$key, 'action' => 'annotation', 'kind' => 'discussion', 'comment' => $id])->assertOk()->assertJsonCount(1, 'annotations');
     }
+    public function test_my_learning_cue_cards_are_separate_and_removal_is_private(): void
+    {
+        $course = $this->course();
+        $owner = $this->member($course);
+        $other = $this->member($course);
+        $lesson = app(CourseLessonProgress::class)->lessons($course)[0];
+        $card = app(LessonInteractions::class)->cards($lesson)[0];
+        $url = '/learning/courses/'.$course->slug.'/lessons/1/interact';
+        $load = '/learning/my-learning?view=notes';
+        $payload = ['lessonKey' => $lesson['key'], 'action' => 'cue', 'card' => $card['key']];
+        $this->actingAs($owner)->postJson($url, [...$payload, 'result' => 'tried'])->assertOk();
+        $this->actingAs($other)->postJson($url, [...$payload, 'result' => 'tried'])->assertOk();
+        $this->get($load)->assertInertia(fn (Assert $page) => $page->has('readingLibrary.items', 1)
+            ->where('readingLibrary.items.0.source', 'cue')->where('readingLibrary.items.0.cardKey', $card['key'])
+            ->where('readingLibrary.items.0.quote', 'Why plan?')->where('readingLibrary.items.0.body', 'To coordinate.'));
+        $this->postJson($url, [...$payload, 'result' => 'remove'])->assertOk()->assertJsonPath('dueAt', null);
+        $this->get($load)->assertInertia(fn (Assert $page) => $page->has('readingLibrary.items', 0));
+        $this->actingAs($owner)->get($load)->assertInertia(fn (Assert $page) => $page->has('readingLibrary.items', 1));
+    }
+
+    public function test_reading_library_requires_ownership_enrollment_and_publication(): void
+    {
+        $course = $this->course();
+        $owner = $this->member($course);
+        $other = $this->member($course);
+        $progress = app(CourseLessonProgress::class);
+        $key = $progress->lessons($course)[0]['key'];
+        $progress->saveNotes($owner, $course, $key, 'Owner note');
+        $progress->saveNotes($other, $course, $key, 'Other note');
+        $url = '/learning/my-learning';
+        $this->get($url.'?view=notes')->assertInertia(fn (Assert $p) => $p
+            ->where('isMember', false)->where('readingLibrary', null));
+        $this->actingAs($owner)->get($url)->assertInertia(fn (Assert $p) => $p->where('readingLibrary', null));
+        $this->get($url.'?view=notes')->assertInertia(fn (Assert $p) => $p
+            ->has('readingLibrary.items', 1)->where('readingLibrary.items.0.body', 'Owner note')
+            ->where('readingLibrary.items.0.position', 1)->where('readingLibrary.more', false));
+        $course->update(['is_published' => false]);
+        $this->get($url.'?view=notes')->assertInertia(fn (Assert $p) => $p->has('readingLibrary.items', 0));
+        $course->update(['is_published' => true]);
+        DB::table('learning_demo_course_enrollments')->where('user_id', $owner->id)->delete();
+        $this->get($url.'?view=notes')->assertInertia(fn (Assert $p) => $p->has('readingLibrary.items', 0));
+    }
+
     public function test_all_notes_contains_only_the_members_notes_across_the_current_course(): void
     {
         $course = $this->course();

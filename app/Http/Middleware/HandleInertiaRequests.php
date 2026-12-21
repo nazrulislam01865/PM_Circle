@@ -89,8 +89,10 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ] : null,
             'memberShell' => fn () => ! $request->attributes->get('page_unavailable') && $request->user()
-                && ! ($request->routeIs('dashboard') && config('community.progressive_dashboard_enabled')) && $request->user()->is_admin !== true && $request->user()->onboarding_step >= 3
+                && $request->user()->is_admin !== true && $request->user()->onboarding_step >= 3
                 ? app(\App\Domain\Dashboard\Queries\MemberShell::class)->forMember($request->user()) : null,
+            'exploreMenu' => fn () => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*')
+                ? null : \App\Support\Admin\PublicPageContent::load('explore-menu'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

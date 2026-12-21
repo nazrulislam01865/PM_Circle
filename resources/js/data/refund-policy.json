@@ -1,7 +1,10 @@
 {
   "banner": {
     "title": "Refund Policy",
-    "description": "Monthly plan payments, cancellations and purchase support."
+    "description": "Monthly plan payments, cancellations and purchase support.",
+    "notice": "For a question about a specific payment, contact support with your transaction reference. Do not share card details.",
+    "image": null,
+    "imageAlt": null
   },
   "navigation": {
     "title": "On this page",

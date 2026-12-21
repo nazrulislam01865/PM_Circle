@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Events\EventPageContent;
+use App\Support\Presentation\SectionArtwork;
 use App\Domain\Events\EventWriter;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Events\SaveEventRequest;
@@ -86,16 +87,40 @@ final class CommunityEventController extends Controller
 
     public function saveSettings(Request $request): RedirectResponse
     {
+        $copyRules = [];
+        foreach (EventPageContent::SECTION_COPY as $key => $_label) {
+            $copyRules[$key] = ['sometimes', 'required', 'string', $key === 'empty_description' ? 'max:500' : 'max:120'];
+        }
+        $current = EventPageContent::load();
+        $savedArtwork = collect($current['advertisements'])->flatMap(fn ($ad) => [$ad['image'] ?? null, $ad['logo'] ?? null])->filter()->all();
+        $mediaReference = function ($attribute, $value, $fail) use ($savedArtwork) {
+            if (! in_array($value, $savedArtwork, true) && ! (filter_var($value, FILTER_VALIDATE_URL) && parse_url($value, PHP_URL_SCHEME) === 'https')) {
+                $fail('Upload an image or enter an HTTPS image address.');
+            }
+        };
         $data = $request->validate([
+            ...$copyRules,
             'title' => ['required', 'string', 'max:120'], 'description' => ['required', 'string', 'max:500'],
             'host_title' => ['required', 'string', 'max:120'], 'host_description' => ['required', 'string', 'max:500'], 'host_visible' => ['required', 'boolean'], 'host_action' => ['required', 'string', 'max:60'],
-            'advertisements' => ['present', 'array', 'max:10'], 'advertisements.*' => ['array:company,initials,category,title,description,image,action,href'],
+            'advertisements' => ['present', 'array', 'max:10'], 'advertisements.*' => ['array:company,initials,category,title,description,image,logo,image_file,logo_file,action,href'],
             'advertisements.*.company' => ['required', 'string', 'max:120'], 'advertisements.*.initials' => ['required', 'string', 'max:5'],
             'advertisements.*.category' => ['required', 'string', 'max:80'], 'advertisements.*.title' => ['required', 'string', 'max:120'],
-            'advertisements.*.description' => ['required', 'string', 'max:500'], 'advertisements.*.image' => ['required', 'url:https', 'max:2048'],
+            'advertisements.*.description' => ['required', 'string', 'max:500'], 'advertisements.*.image' => ['required_without:advertisements.*.image_file', 'nullable', 'string', 'max:2048', $mediaReference],
+            'advertisements.*.logo' => ['sometimes', 'nullable', 'string', 'max:2048', $mediaReference],
+            'advertisements.*.image_file' => SectionArtwork::RULES,
+            'advertisements.*.logo_file' => SectionArtwork::RULES,
             'advertisements.*.action' => ['required', 'string', 'max:60'], 'advertisements.*.href' => ['required', 'url:https', 'max:2048'],
         ]);
-        HomePageContent::query()->updateOrCreate(['key' => 'events'], ['content' => $data]);
+        foreach ($data['advertisements'] as $index => &$ad) {
+            foreach (['image', 'logo'] as $key) {
+                if ($file = $request->file("advertisements.{$index}.{$key}_file")) {
+                    $ad[$key] = SectionArtwork::store($file, 'events');
+                }
+                unset($ad[$key.'_file']);
+            }
+        }
+        unset($ad);
+        HomePageContent::query()->updateOrCreate(['key' => 'events'], ['content' => [...$current, ...$data]]);
         return to_route('admin.events.index')->with('event_notice', 'Event page settings saved.');
     }
 }

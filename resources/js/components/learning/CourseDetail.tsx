@@ -3,7 +3,8 @@ import { CourseCoverImage } from './CourseCoverImage';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Link, router } from '@inertiajs/react';
 import { Bookmark, BookOpen, ChartNoAxesColumnIncreasing, CircleHelp, ClipboardCheck, Clock3, Folder, Layers3, LayoutGrid, LockKeyhole, Star, ThumbsUp, type LucideIcon } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import type { CatalogSettings } from './catalogSettings';
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview } from '@/types/learning';
 import { courseDetailLabels, isExamCourse, isPmp } from './courseDetailLabels';
 import { CourseResourceList } from './CourseResourceList';
@@ -18,6 +19,7 @@ import { CourseLearnerReviews } from './CourseLearnerReviews';
 import { courseActionError } from './courseActionError';
 export { courseActionError } from './courseActionError';
 
+export const CourseDetailCopy = createContext<CatalogSettings | undefined>(undefined);
 export type CourseDetailTab = 'overview' | 'curriculum' | 'practice' | 'reviews' | 'questions' | 'resources';
 const tabs: { key: CourseDetailTab; label: string; icon: LucideIcon }[] = [
     { key: 'overview', label: 'Overview', icon: LayoutGrid },
@@ -38,8 +40,9 @@ export function CourseDetailTabs({ active, onChange, showResources = false, show
 }
 
 function DetailSection({ id, title, children, className = '' }: { id: CourseDetailTab; title: string; children: ReactNode; className?: string }) {
+    const copy = useContext(CourseDetailCopy);
     return <section id={`course-${id}`} tabIndex={-1} className={`pm-system-card pm-course-detail-card ${className}`} aria-labelledby={`course-${id}-title`}>
-        <h2 id={`course-${id}-title`}>{title}</h2>{children}
+        <h2 id={`course-${id}-title`}>{copy?.[`detail_${id}`] ?? title}</h2>{children}
     </section>;
 }
 
@@ -93,16 +96,17 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, save
 }
 
 export function CourseDetailOverview({ course }: { course: DemoCourseDetailData }) {
+    const copy = useContext(CourseDetailCopy);
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
     return <DetailSection id="overview" title="About this course" className="pm-course-detail-about">
         <div className="pm-course-detail-full-description"><LessonFormattedText text={course.overview || course.summary}/></div>
-        {goals.length > 0 && <div className="pm-course-detail-learn-inner"><h3>What you’ll learn</h3><ul>{goals.map((goal, index) => <li key={index}>{goal}</li>)}</ul></div>}
+        {goals.length > 0 && <div className="pm-course-detail-learn-inner"><h3>{copy?.outcomes_title ?? 'What you’ll learn'}</h3><ul>{goals.map((goal, index) => <li key={index}>{goal}</li>)}</ul></div>}
         {([
             ['Who it’s for', course.presentation?.audience],
             ['Course language', course.presentation?.language],
             ['Reference', course.presentation?.source_attribution],
             ['Course note', course.presentation?.course_note],
-        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : value}</p></div>)}
+        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label === 'Who it’s for' ? (copy?.audience_title ?? label) : label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : value}</p></div>)}
     </DetailSection>;
 }
 
@@ -234,7 +238,8 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
 }
 
 export function CourseProviderCard({ course }: {course: DemoCourseDetailData}) {
+    const copy = useContext(CourseDetailCopy);
     return <section className="pm-system-card pm-course-detail-card pm-course-detail-provider" aria-labelledby="pm-course-provider-title">
-        <h2 id="pm-course-provider-title">Course provider</h2><strong>{course.presentation?.provider_name ?? 'PMwaypoint by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p>
+        <h2 id="pm-course-provider-title">{copy?.detail_provider ?? 'Course provider'}</h2><strong>{course.presentation?.provider_name ?? 'PMwaypoint by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p>
     </section>;
 }

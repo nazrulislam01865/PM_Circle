@@ -1,3 +1,4 @@
+import type communityPublic from '@/data/community-public.json';
 import { applicationUrl } from '@/lib/application-url';
 import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -30,6 +31,7 @@ const emptyChecks: PostCheckFeedData = {
 };
 
 type Props = {
+    content: Omit<typeof communityPublic, 'banner'> & {banner: Omit<typeof communityPublic.banner, 'image'> & {image: string | null}};
     posts: FeedPage<PostPreview>;
     activeTopic: string;
     virtualFeedEnabled: boolean;
@@ -47,7 +49,7 @@ type Props = {
     } | null;
 };
 
-export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters,growthNews,todayScenario, virtualFeedEnabled, postChecks, flashStatus }: Props) {
+export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters,growthNews,todayScenario, virtualFeedEnabled, postChecks, flashStatus }: Props) {
     const { auth, emailVerificationRequired, memberShell } = usePage<{
         memberShell?: DashboardShellData | null;
         emailVerificationRequired?: boolean;
@@ -90,26 +92,35 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
         <GrowthLayout mainClassName="gc-community">
             <Head title="Community · PMwaypoint" />
             <div className="wrap">
-                <div className="intro"><h1>Grow together</h1><p>Learn from real experiences. Ask questions, share ideas and meet professionals.</p></div>
+                <div className="intro"><h1>{content.banner.title}</h1><p>{content.banner.description}</p></div>
+                {isGuest && (
+                    <figure className="gc-guest-editorial">
+                        <div className="gc-guest-editorial-media">
+                            <img src={content.banner.image || "/images/growth/community/community-team.webp"}
+                                alt={content.banner.imageAlt} width={1440} height={960}
+                                loading="lazy" decoding="async" />
+                        </div>
+                    </figure>
+                )}
                 <div className="split"><div className="stack gc-stream">
                     {!privateTab && <GrowthCompose member={member} locked={Boolean(checks.blocked_until&&new Date(checks.blocked_until).getTime()>Date.now())} topics={growthTopics} formats={growthFormats} onJoin={setJoinAction}/>}
                     {showOwnTools && <CommunityComposer postChecks={checks} flashStatus={flashStatus} privateTab={privateTab}/>}
-                    <nav className="tabs" aria-label="Conversation views">{(isGuest?[['latest','Latest']]:[['for-you','For you'],['latest','Latest'],['following','Following']]).map(([v,label])=><button key={v} className={(feedTab==='following'?v==='following':feedTab==='all'&&v===(growthFilters.view||(!isGuest?'for-you':'latest')))?'active':''} onClick={()=>navigate({tab:v==='following'?'following':'all',view:v==='following'?'latest':v})}>{label}</button>)}</nav>
+                    <nav className="tabs" aria-label={content.filters.viewsLabel}>{(isGuest?[['latest',content.filters.latestTab]]:[['for-you',content.filters.forYouTab],['latest',content.filters.latestTab],['following',content.filters.followingTab]]).map(([v,label])=><button key={v} className={(feedTab==='following'?v==='following':feedTab==='all'&&v===(growthFilters.view||(!isGuest?'for-you':'latest')))?'active':''} onClick={()=>navigate({tab:v==='following'?'following':'all',view:v==='following'?'latest':v})}>{label}</button>)}</nav>
                     {!privateTab && <form role="search" className="filters" onSubmit={e=>{e.preventDefault();clearTimeout(searchTimer.current);navigate({search:searchTerm.trim()});}}>
-                        <input type="search" maxLength={80} aria-label="Search conversations" placeholder="Search conversations" value={searchTerm} onChange={e=>{const next=e.target.value;setSearchTerm(next);clearTimeout(searchTimer.current);searchTimer.current=setTimeout(()=>navigate({search:next.trim()}),350);}}/>
-                        <select aria-label="Post type" value={activeTopic} onChange={e=>navigate({topic:e.target.value})}><option value="All">All post types</option>{Array.from(new Set([...growthFormats,'Poll',...(activeTopic!=='All'?[activeTopic]:[])])).map(x=><option key={x}>{x}</option>)}</select>
-                        <select aria-label="Topic" value={growthFilters.tag} onChange={e=>chooseTopic(e.target.value)}><option value="">All topics</option>{Array.from(new Set([...growthTopics,...(growthFilters.tag?[growthFilters.tag]:[])])).map(t=><option key={t}>{t}</option>)}</select>
-                        <select aria-label="Sort" value={growthFilters.sort} onChange={e=>navigate({sort:e.target.value})}><option value="newest">Newest</option><option value="liked">Most liked</option></select>
+                        <input type="search" maxLength={80} aria-label={content.filters.searchLabel} placeholder={content.filters.searchLabel} value={searchTerm} onChange={e=>{const next=e.target.value;setSearchTerm(next);clearTimeout(searchTimer.current);searchTimer.current=setTimeout(()=>navigate({search:next.trim()}),350);}}/>
+                        <select aria-label={content.filters.postTypeLabel} value={activeTopic} onChange={e=>navigate({topic:e.target.value})}><option value="All">{content.filters.allPostTypes}</option>{Array.from(new Set([...growthFormats,'Poll',...(activeTopic!=='All'?[activeTopic]:[])])).map(x=><option key={x}>{x}</option>)}</select>
+                        <select aria-label={content.filters.topicLabel} value={growthFilters.tag} onChange={e=>chooseTopic(e.target.value)}><option value="">{content.filters.allTopics}</option>{Array.from(new Set([...growthTopics,...(growthFilters.tag?[growthFilters.tag]:[])])).map(t=><option key={t}>{t}</option>)}</select>
+                        <select aria-label={content.filters.sortLabel} value={growthFilters.sort} onChange={e=>navigate({sort:e.target.value})}><option value="newest">{content.filters.newestLabel}</option><option value="liked">{content.filters.likedLabel}</option></select>
                     </form>}
                     {showOwnTools && (privateTab || ['mine','saved','hidden'].includes(feedTab)) && <FeedScopeTabs active={feedTab} counts={{...counts,private:checks.private_count}} showPrivate hrefFor={hrefFor}/>}
                         {!isGuest && !privateTab && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
                             router.reload({ only: ['posts', 'feedScopeCounts', 'postChecks', 'flashStatus'], onSuccess: () => setNewPostsAvailable(false) });
-                        }}>Refresh discussions</button></div>}
+                        }}>{content.feed.refreshLabel}</button></div>}
                         {!isGuest && memberShell && visibleChecking.length > 0 && <div className="pm-dash-posts pm-community-post-checks">
                             {visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
                                 owner={memberShell.member} blockedUntil={checks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
                         </div>}
-                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>No private posts yet. Posts waiting for review or retry will appear here.</p><Link href={applicationUrl(hrefFor('all'))} className="pm-button pm-button-sm">View all discussions</Link></div>}
+                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>{content.feed.privateEmptyText}</p><Link href={applicationUrl(hrefFor('all'))} className="pm-button pm-button-sm">{content.feed.viewAllLabel}</Link></div>}
                         {privateTab && <PrivatePostPagination checks={checks} href={hrefFor('private')}/>}
                         {/* Server-hydrated, measured sliding window. */}
                         {!privateTab && (feed.items.length ? (
@@ -143,7 +154,7 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                         }} />
                                 </>} />
                         ) : visibleChecking.length === 0 ? (
-                            <div className="pm-panel pm-empty"><p>{feedTab === 'saved' ? 'No saved posts yet. Use Save on a discussion to find it here.' : feedTab === 'hidden' ? 'No hidden posts. Posts you hide will appear here until you unhide them.' : 'No discussions found in this topic. Try another search or category.'}</p></div>
+                            <div className="pm-panel pm-empty"><p>{feedTab === 'saved' ? content.feed.savedEmptyText : feedTab === 'hidden' ? content.feed.hiddenEmptyText : content.feed.emptyText}</p></div>
                         ) : null)}
                         {!privateTab && (feed.hasMore || feed.loading || feed.error) && (
                             <div className="pm-load-more-center" aria-live="polite">
@@ -153,14 +164,14 @@ export default function Feed({ posts, activeTopic, feedTab, feedScopeCounts, sea
                                     </button>
                                 ) : feed.loading ? <ContentSkeleton fragment="post-more" label="Loading discussions" />
                                     : <button type="button" className="pm-btn-load-more" onClick={feed.loadMore}>
-                                        Load more discussions <ChevronDown size={16} />
+                                        {content.feed.loadMoreLabel} <ChevronDown size={16} />
                                     </button>}
                             </div>
                         )}
                     </div>
 
-                    <GrowthAside posts={privateTab||feedTab==='hidden'?[]:feed.items} member={member} topics={growthTopics} choose={chooseTopic} scenario={todayScenario} story={growthNews} onJoin={setJoinAction}/>
-                </div>{showOwnTools&&<details className="gc-manage"><summary>Manage my conversations</summary><FeedScopeTabs active={feedTab} counts={{...counts,private:checks.private_count}} showPrivate hrefFor={hrefFor}/></details>}<div className="spacer"/></div>
+                    <GrowthAside content={content} posts={privateTab||feedTab==='hidden'?[]:feed.items} member={member} topics={growthTopics} choose={chooseTopic} scenario={todayScenario} story={growthNews} onJoin={setJoinAction}/>
+                </div>{showOwnTools&&<details className="gc-manage"><summary>{content.feed.manageLabel}</summary><FeedScopeTabs active={feedTab} counts={{...counts,private:checks.private_count}} showPrivate hrefFor={hrefFor}/></details>}<div className="spacer"/></div>
             <JoinCommunityDialog action={joinAction} onClose={() => setJoinAction(null)} hasAccount={Boolean(auth?.user)} />
         </GrowthLayout>
     );

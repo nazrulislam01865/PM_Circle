@@ -9,7 +9,9 @@ const exporter = read('app/Domain/Identity/Services/ResumeExport.php');
 const css = read('resources/css/pm-resume-assistant.css');
 test('full preview and exports use live draft state, not saved-profile links',()=>{
     assert.match(page,/exportResumeDraft\(data,cv,format,template.id\)/);
-    assert.match(page,/<ResumeDraftPreview data=\{data\} document=\{visibleResumeDocument\(cv,template\)\}/);
+    assert.match(page,/committedPreviewCv=useMemo\(\(\)=>visibleResumeDocument\(cv,template\),\[cv,template\]\)/);
+    assert.match(page,/<ResumeDraftPreview data=\{data\} document=\{committedPreviewCv\}/);
+    assert.match(page,/resumePlainText\(data,committedPreviewCv,template\)/);
     assert.doesNotMatch(page,/\/settings\/profile\/resume\/export\?format=/);
     assert.match(client,/JSON.stringify\(\{ name, email, role, location, summary, document: cv, format, template_id: templateId \}\)/);
     assert.match(client,/response.status === 429/);
@@ -31,7 +33,8 @@ test('Word output is a real DOCX and shares the section order with the printable
 });
 test('editor footer owns actions and aligns them to the right',()=>{
     const editor=page.split('<div className="pm-resume-builder-card pm-resume-editor">')[1].split('<aside')[0];
-    const aside=page.split('<aside className="pm-resume-builder-aside"')[1].split('</aside>')[0];
+    const aside=page.match(/<aside\b[^>]*className="pm-resume-builder-aside\b[^"]*"[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? '';
+    assert.ok(aside,'expected the dedicated résumé preview rail');
     assert.match(editor,/pm-resume-editor-footer/);
     assert.match(editor,/>Save Draft</);assert.match(editor,/Submit profile/);
     assert.doesNotMatch(aside,/Save draft|Submit profile/);
@@ -50,8 +53,10 @@ test('sticky rail follows the page and clears measured profile tabs without a ne
 });
 
 test('stacked résumé rail shows the live preview before preview actions at the shared breakpoint',()=>{
-    const aside=page.split('<aside className="pm-resume-builder-aside"')[1].split('</aside>')[0];
-    assert.ok(aside.indexOf('View full résumé') < aside.indexOf('<ResumeDraftPreview'));
+    const aside=page.match(/<aside\b[^>]*className="pm-resume-builder-aside\b[^"]*"[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? '';
+    assert.ok(aside,'expected the dedicated résumé preview rail');
+    assert.match(aside, /className="career-live-heading"[\s\S]*onClick=\{\(\)=>navigateStage\('preview'\)\}>Full preview[\s\S]*<ResumeDraftPreview/);
+    assert.doesNotMatch(aside, /save\('(?:submit|draft)'\)/);
     assert.match(css,/@container pm-resume-builder \(max-width: 52rem\) \{\s*\.pm-resume-builder-aside \{ position: static[^}]*\}\s*\/\*[^*]*\*\/\s*\.pm-resume-builder-aside > \.pm-resume-preview-card \{ order: -1; \}\s*\}/);
     assert.equal([...css.matchAll(/\.pm-resume-builder-aside > \.pm-resume-preview-card\s*\{/g)].length,1);
 });

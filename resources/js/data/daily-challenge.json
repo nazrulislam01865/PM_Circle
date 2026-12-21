@@ -1,0 +1,93 @@
+{
+  "banner": {
+    "eyebrow": "Daily brain gym",
+    "title": "Daily Challenge",
+    "description": "Exercise your thinking, one real professional situation at a time."
+  },
+  "featured": {
+    "label": "Today’s challenge",
+    "emptyTitle": "No challenge published today",
+    "emptyDescription": "Explore an available situation in the challenge library.",
+    "startLabel": "Take today’s challenge",
+    "libraryLabel": "Explore the library",
+    "image": null
+  },
+  "practice": {
+    "badge": "Every day",
+    "emptyLabel": "Practice.",
+    "title": "One real situation.",
+    "description": "Think it through, write your response and get AI-assisted feedback.",
+    "icon": null
+  },
+  "week": {
+    "title": "This week",
+    "todayLabel": "Today"
+  },
+  "progress": {
+    "title": "Your progress",
+    "linkLabel": "View progress",
+    "completedLabel": "Completed",
+    "averageLabel": "Average score",
+    "streakLabel": "Streak"
+  },
+  "library": {
+    "title": "Challenge library",
+    "description": "Find something to think about.",
+    "allTab": "All Challenges",
+    "openTab": "Open discussions",
+    "discussedTab": "Most discussed",
+    "activityTab": "My Activity",
+    "savedTab": "Saved",
+    "emptyText": "No challenges match these filters.",
+    "resetLabel": "Reset filters",
+    "moreLabel": "Load more"
+  },
+  "filters": {
+    "searchLabel": "Search challenges",
+    "topicLabel": "All topics",
+    "levelLabel": "All levels",
+    "statusLabel": "All statuses",
+    "completeLabel": "Completed",
+    "incompleteLabel": "Not completed",
+    "latestLabel": "Newest",
+    "oldestLabel": "Oldest",
+    "discussedLabel": "Most discussed",
+    "moreLabel": "More filters",
+    "allDiscussions": "All discussions",
+    "openLabel": "Open discussions",
+    "closedLabel": "Closed discussions",
+    "allDates": "All dates",
+    "monthLabel": "Last 30 days",
+    "quarterLabel": "Last 3 months",
+    "yearLabel": "This year"
+  },
+  "detail": {
+    "libraryLabel": "Daily Challenge / Library",
+    "genreLabel": "Professional scenario",
+    "byline": "By PMwaypoint Editorial",
+    "aiLabel": "AI-generated educational scenario",
+    "situationTitle": "The situation",
+    "questionTitle": "Your challenge",
+    "fallbackPrompt": "What would you do first, who would you involve, and how would you explain the trade-off?",
+    "criteriaLabel": "View assessment criteria",
+    "takeawayTitle": "Learning takeaway",
+    "relatedTitle": "Related challenges"
+  },
+  "response": {
+    "title": "Your response",
+    "submittedLabel": "Submitted",
+    "closedText": "This challenge is closed.",
+    "onboardingText": "Complete member onboarding to submit a response.",
+    "guestText": "Join free to respond and receive AI-assisted feedback.",
+    "joinLabel": "Join free",
+    "loginLabel": "Log in to respond"
+  },
+  "discussion": {
+    "title": "Perspective wall",
+    "countLabel": "shared perspectives",
+    "emptyText": "No shared perspectives on this page.",
+    "lockedText": "Submit your response to explore other perspectives.",
+    "previousLabel": "Previous",
+    "moreLabel": "More perspectives"
+  }
+}

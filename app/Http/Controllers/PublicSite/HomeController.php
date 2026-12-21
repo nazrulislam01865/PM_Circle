@@ -57,14 +57,7 @@ class HomeController extends Controller
             $postLimit = max(1, min(8, $postLimit));
         }
 
-        // Apply the growth design only to stock copy. Preserve editorial overrides.
-        $defaults = HomepagePresentation::defaults();
-        $hero = $presentation['hero']['slides'][0] ?? [];
-        $original = collect($defaults['hero']['slides'])->firstWhere('photo', $hero['photo'] ?? null) ?? [];
-
         return Inertia::render('public/Home', [
-            'heroOverrides' => (object) array_diff_assoc($hero, $original),
-            'joinOverrides' => (object) array_diff_assoc($presentation['join'], $defaults['join']),
             'activity' => fn () => PublicHomepageCache::preview('posts', [1, 'activity-v1', $visible('scenario'), $visible('trends'), $visible('community'), config('newsletter.enabled')], fn () => [
                 'challenges' => $visible('scenario') ? Scenario::query()->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())->count() : null,
                 'stories' => $visible('trends') && config('newsletter.enabled') ? DB::table('newsletter_issues')->where('status', 'published')->where('published_at', '<=', now())->count() : null,
@@ -125,7 +118,7 @@ class HomeController extends Controller
 
     private function stories(array $rules): array
     {
-        return PublicHomepageCache::preview('configuration', ['stories-v2'], fn () => DB::table('newsletter_issues')->where('status', 'published')->where('published_at', '<=', now())
+        return PublicHomepageCache::preview('configuration', ['stories-v3'], fn () => DB::table('newsletter_issues')->where('status', 'published')->where('published_at', '<=', now())
             ->latest('published_at')->latest('id')->limit(4)
             ->get(['slug', 'title', 'category', 'summary', 'body_markdown', 'published_at', 'cover_status', 'cover_path', 'hero_style', 'hero_alt'])
             ->reject(fn ($issue) => PageVisibility::blocked($rules, '/newsroom/'.$issue->slug))
@@ -134,6 +127,7 @@ class HomeController extends Controller
                 'summary' => $issue->summary,
                 'minutes' => $issue->body_markdown ? (int) ceil(count(preg_split('/\s+/u', trim($issue->body_markdown), -1, PREG_SPLIT_NO_EMPTY)) / 200) : null,
                 'date' => date('M j', strtotime($issue->published_at)), 'alt' => $issue->hero_alt,
+                'genericCover' => $issue->cover_status === 'fallback',
                 'cover' => Studio::coverUrl($issue, '/newsroom/'.$issue->slug.'/cover'),
             ])->values()->all(), static fn () => now()->addMinute()->timestamp);
     }

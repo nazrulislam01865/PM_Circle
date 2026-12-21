@@ -1,3 +1,6 @@
+import { PublicPageCover } from '@/components/pm/PublicPageCover';
+import { EditorialIcon } from '@/components/pm/EditorialIcon';
+import type editorial from '@/data/member-directory.json';
 import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { LinkedPagination } from '@/components/pm/Pagination';
@@ -20,6 +23,7 @@ type Member = {
 };
 type Filters = { role: string; industry: string; location: string; tab: 'all' | 'following'; sort: 'recent' | 'name' | 'followers' };
 type Props = {
+    content: typeof editorial;
     members: { data: Member[]; total: number; links: { url: string | null; label: string; active: boolean }[]; next_page_url: string | null; prev_page_url: string | null };
     search: string;
     filters: Filters;
@@ -27,7 +31,7 @@ type Props = {
 };
 
 /** Directory controls deliberately submit search on Enter, avoiding focus-loss while typing. */
-export default function Directory({ members, search, filters, filterOptions }: Props) {
+export default function Directory({ content, members, search, filters, filterOptions }: Props) {
     const [term, setTerm] = useState(search);
     const [submittingMember, setSubmittingMember] = useState<number | null>(null);
     const [followStates, setFollowStates] = useState<Record<number, { following: boolean; followers: number }>>({});
@@ -79,46 +83,46 @@ export default function Directory({ members, search, filters, filterOptions }: P
     const isFiltered = hasFieldFilters || filters.tab === 'following';
     const displayed = filters.tab === 'following' ? members.data.filter(member => (followStates[member.id]?.following ?? member.is_following)) : members.data;
 
-    return <PublicLayout banner={{title: 'Members', description: 'Find and follow project professionals in PMwaypoint.'}}>
-        <Head title="Members" />
+    return <PublicLayout banner={content.banner}>
+        <Head title={content.banner.title} /><PublicPageCover image={content.banner.image} alt={content.banner.imageAlt}/>
         <div className="pm-container pm-members-page" id="members-directory">
             <LegacyPageHeading><header className="pm-members-intro">
-                <h1>Members</h1>
-                <p>Find and follow project professionals in PMwaypoint.</p>
+                <h1>{content.banner.title}</h1>
+                <p>{content.banner.description}</p>
             </header></LegacyPageHeading>
 
             <div className="pm-members-toolbar">
                 <form role="search" className="pm-members-search" onSubmit={submitSearch}>
                     <Search size={18} aria-hidden="true" />
-                    <input type="search" aria-label="Search members by name or role" value={term}
+                    <input type="search" aria-label={content.filters.searchLabel} value={term}
                         onChange={(event) => setTerm(event.target.value)} maxLength={80}
-                        placeholder="Search by name or role" />
+                        placeholder={content.filters.searchPlaceholder} />
                 </form>
-                <div className="pm-members-filters" role="group" aria-label="Member filters">
-                    <PMDropdown id="members-role" aria-label="Filter by role" placeholder="Role" value={filters.role}
+                <div className="pm-members-filters" role="group" aria-label={content.filters.filtersLabel}>
+                    <PMDropdown id="members-role" aria-label={content.filters.roleLabel} placeholder={content.filters.rolePlaceholder} value={filters.role}
                         onValueChange={(role) => visit({ role })} options={filterOptions.roles.map((role) => ({ value: role, label: role }))} />
-                    <PMDropdown id="members-industry" aria-label="Filter by industry" placeholder="Industry" value={filters.industry}
+                    <PMDropdown id="members-industry" aria-label={content.filters.industryLabel} placeholder={content.filters.industryPlaceholder} value={filters.industry}
                         onValueChange={(industry) => visit({ industry })} options={filterOptions.industries.map((industry) => ({ value: industry, label: industry }))} />
-                    <PMDropdown id="members-location" aria-label="Filter by location" placeholder="Location" value={filters.location}
+                    <PMDropdown id="members-location" aria-label={content.filters.locationLabel} placeholder={content.filters.locationPlaceholder} value={filters.location}
                         onValueChange={(location) => visit({ location })} options={filterOptions.locations} />
                 </div>
             </div>
 
-            <nav className="pm-members-tabs pm-workspace-tabs" aria-label="Member lists">
+            <nav className="pm-members-tabs pm-workspace-tabs" aria-label={content.filters.tabsLabel}>
                 <Link href={applicationUrl("/members")} preserveState preserveScroll className={`pm-workspace-tab${filters.tab === 'all' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'all' ? 'page' : undefined}
-                    onClick={(event) => { event.preventDefault(); visit({ tab: 'all' }); }}><UsersRound aria-hidden="true"/><span>All members</span></Link>
+                    onClick={(event) => { event.preventDefault(); visit({ tab: 'all' }); }}><EditorialIcon src={content.filters.allIcon} size={20}><UsersRound aria-hidden="true"/></EditorialIcon><span>{content.filters.allTab}</span></Link>
                 <Link href={applicationUrl(viewer ? '/members?tab=following' : '/login')} preserveState preserveScroll
                     className={`pm-workspace-tab${filters.tab === 'following' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'following' ? 'page' : undefined}
-                    onClick={viewer ? (event) => { event.preventDefault(); visit({ tab: 'following' }); } : undefined}><UserRoundCheck aria-hidden="true"/><span>Following</span></Link>
+                    onClick={viewer ? (event) => { event.preventDefault(); visit({ tab: 'following' }); } : undefined}><EditorialIcon src={content.filters.followingIcon} size={20}><UserRoundCheck aria-hidden="true"/></EditorialIcon><span>{content.filters.followingTab}</span></Link>
             </nav>
 
             <div className="pm-members-subheading">
-                <div className="pm-members-sort"><span>Sort:</span>
-                    <PMDropdown id="members-sort" aria-label="Sort members" placeholder="Recently joined" required value={filters.sort}
+                <div className="pm-members-sort"><span>{content.filters.sortTitle}</span>
+                    <PMDropdown id="members-sort" aria-label={content.filters.sortLabel} placeholder={content.filters.recentSort} required value={filters.sort}
                         onValueChange={(sort) => visit({ sort: sort as Filters['sort'] })}
-                        options={[{ value: 'recent', label: 'Recently joined' }, { value: 'name', label: 'Name A–Z' }, { value: 'followers', label: 'Most followers' }]}/>
+                        options={[{ value: 'recent', label: content.filters.recentSort }, { value: 'name', label: content.filters.nameSort }, { value: 'followers', label: content.filters.followersSort }]}/>
                 </div>
             </div>
 
@@ -134,8 +138,8 @@ export default function Directory({ members, search, filters, filterOptions }: P
                                     {member.plan === 'pro' ? 'Pro' : 'Plus'}
                                 </span>}
                             </div>
-                            <p className="pm-members-role">{member.profile.role || 'Community member'}</p>
-                            <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || 'PMwaypoint member'}</p>
+                            <p className="pm-members-role">{member.profile.role || content.listing.roleFallback}</p>
+                            <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || content.listing.memberFallback}</p>
                         </div>
                     </div>
                     <div className="pm-members-counts"><span>{(followStates[member.id]?.followers ?? member.followers_count).toLocaleString()} followers</span><span aria-hidden="true">·</span><span>{member.contributions_count.toLocaleString()} contributions</span></div>
@@ -144,22 +148,22 @@ export default function Directory({ members, search, filters, filterOptions }: P
                             className={`pm-members-follow${(followStates[member.id]?.following ?? member.is_following) ? ' is-following' : ''}`}
                             disabled={submittingMember === member.id || (!(followStates[member.id]?.following ?? member.is_following) && member.can_follow === false)}
                             aria-pressed={followStates[member.id]?.following ?? member.is_following}
-                            aria-label={`${(followStates[member.id]?.following ?? member.is_following) ? 'Unfollow' : 'Follow'} ${member.name}`}
+                            aria-label={`${(followStates[member.id]?.following ?? member.is_following) ? content.listing.unfollowLabel : content.listing.followLabel} ${member.name}`}
                             onClick={() => { void toggleFollowing(member); }}>
                             {(followStates[member.id]?.following ?? member.is_following) ? <Check size={16} aria-hidden="true"/> : <Plus size={16} aria-hidden="true"/>}
-                            {(followStates[member.id]?.following ?? member.is_following) ? 'Following' : member.can_follow === false ? 'Not accepting follows' : 'Follow'}
+                            {(followStates[member.id]?.following ?? member.is_following) ? content.listing.followingLabel : member.can_follow === false ? content.listing.unavailableLabel : content.listing.followLabel}
                         </button> : <span className="pm-members-follow-placeholder" aria-hidden="true" />}
-                        <Link className="pm-members-profile-button" href={applicationUrl(`/members/${member.id}`)}>View profile</Link>
+                        <Link className="pm-members-profile-button" href={applicationUrl(`/members/${member.id}`)}>{content.listing.profileLabel}</Link>
                     </div>
                 </article>)}
             </div> : <section className="pm-members-empty" role="status">
-                <strong>{hasFieldFilters ? 'No matching members' : filters.tab === 'following' ? 'No followed members yet' : 'No members found'}</strong>
-                <p>{hasFieldFilters ? 'Try clearing the search or selecting different filters.' : filters.tab === 'following' ? 'Follow members to see them here.' : 'No members are available in this directory yet.'}</p>
-                {isFiltered && <Link href={applicationUrl("/members")} className="pm-members-profile-button" onClick={() => setTerm('')}>View all members</Link>}
+                <strong>{hasFieldFilters ? content.empty.filteredTitle : filters.tab === 'following' ? content.empty.followingTitle : content.empty.directoryTitle}</strong>
+                <p>{hasFieldFilters ? content.empty.filteredText : filters.tab === 'following' ? content.empty.followingText : content.empty.directoryText}</p>
+                {isFiltered && <Link href={applicationUrl("/members")} className="pm-members-profile-button" onClick={() => setTerm('')}>{content.empty.allLabel}</Link>}
             </section>}
 
-            <LinkedPagination links={members.links} label="Member pages"/>
-            <p className="pm-members-privacy"><UsersRound size={16} aria-hidden="true"/>Profile details are shown according to each member’s privacy settings.</p>
+            <LinkedPagination links={members.links} label={content.listing.paginationLabel}/>
+            <p className="pm-members-privacy"><EditorialIcon src={content.listing.privacyIcon} size={16}><UsersRound size={16} aria-hidden="true"/></EditorialIcon>{content.listing.privacyText}</p>
         </div>
     </PublicLayout>;
 }

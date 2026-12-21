@@ -10,7 +10,7 @@ import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 /** Member-only actions for the common site header; retains existing search and account routes. */
-export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false }: { name: string; avatar?: string | null; isDemo: boolean; onMenu?: () => void; compact?: boolean }) {
+export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false, unifiedSearch = false }: { name: string; avatar?: string | null; isDemo: boolean; onMenu?: () => void; compact?: boolean; unifiedSearch?: boolean }) {
     const Link = usePrimaryNavigationLink();
     const [search, setSearch] = useState('');
     const [searchOpen, setSearchOpen] = useState(false);
@@ -23,7 +23,9 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
     const accountName = user?.name ?? name;
     const accountAvatar = user?.avatar_path !== undefined ? user.avatar_path : user?.avatar !== undefined ? user.avatar : avatar;
     const { available } = usePageVisibility();
-    const searchDestination = (page.url.startsWith('/learning') ? ['/learning', '/community'] : ['/community', '/learning']).find(available);
+    const categories = page.url.startsWith('/learning') ? ['/learning', '/community'] : ['/community', '/learning'];
+    const searchDestination = (unifiedSearch ? ['/search', ...categories] : categories).find(available);
+    const globalSearch = searchDestination === '/search';
     const learningSearch = searchDestination === '/learning';
     const [menuOpen, setMenuOpen] = useState(false);
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -31,7 +33,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
         const query = search.trim();
         if (query.length > 0 && searchDestination) {
             setSearchOpen(false);
-            router.get(applicationUrl(searchDestination), { search: query });
+            router.get(applicationUrl(searchDestination), globalSearch ? { q: query } : { search: query });
         }
     };
     const closeSearch = () => { setSearchOpen(false); searchButton.current?.focus(); };
@@ -50,7 +52,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
             <div id="pm-member-search-panel" className="pm-member-search-panel" hidden={!searchOpen}>
                 <div className="pm-member-search-mobile-title"><strong>Search PMwaypoint</strong><button type="button" aria-label="Close search" onClick={closeSearch}><X size={20} aria-hidden="true"/></button></div>
                 <input id="pm-member-search-input" ref={searchInput} aria-label="Search lessons, questions, people, or topics"
-                    placeholder={learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}
+                    placeholder={globalSearch ? 'Search challenges, articles, posts and people…' : learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}
                     value={search} maxLength={80} onChange={event => setSearch(event.target.value)}
                     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeSearch(); } }}
                     tabIndex={searchOpen ? 0 : -1} type="search" enterKeyHint="search"/>
@@ -60,7 +62,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false 
         <div className="pm-dash-header-right">
             <NotificationBell/>
             <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar}/><ChevronDown size={17}/></button>
-            {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href={applicationUrl("/settings/profile")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><UserRound size={17}/> My profile</Link>{available('/activity-log') && <Link href={applicationUrl("/activity-log")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><History size={17}/> Activity Log</Link>}<Link href={applicationUrl("/settings/account")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><InertiaLink href={applicationUrl("/logout")} method="post" as="button" role="menuitem" onClick={() => { router.flushAll(); setMenuOpen(false); }}><LogOut size={17}/> Log out</InertiaLink></div>}
+            {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href={applicationUrl("/settings/profile?view=owner")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><UserRound size={17}/> My profile</Link>{available('/activity-log') && <Link href={applicationUrl("/activity-log")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><History size={17}/> Activity Log</Link>}<Link href={applicationUrl("/settings/account")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><InertiaLink href={applicationUrl("/logout")} method="post" as="button" role="menuitem" onClick={() => { router.flushAll(); setMenuOpen(false); }}><LogOut size={17}/> Log out</InertiaLink></div>}
         </div>
     </div>;
 }

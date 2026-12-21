@@ -1,5 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
+import '../../../css/pm-career-prototype.css';
 import { Check, ChevronDown, Lightbulb } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { InterviewCard, InterviewPage, InterviewProgress } from './InterviewShared';
@@ -12,11 +13,12 @@ export function Difficulty({ question }: { question: InterviewQuestion }) {
     return <span className={`pm-if-tag is-${difficulty.toLowerCase()}`}>{difficulty}</span>;
 }
 export function FlowPage({ shell, children, rail, hero = false, heroCopy }: { shell: InterviewShell; children: ReactNode; rail?: ReactNode; hero?: boolean; heroCopy?: { title: string; description: string } }) {
-    return <InterviewPage shell={shell} className="pm-interview-flow"><header className="pm-if-heading"><div><h1>Interview Preparation</h1><p>Practice for your next project management interview.</p></div><Link className="pm-button pm-button-outline" href={applicationUrl(`${interviewBase}/results`)}>Interview results</Link></header>
-        <div className={`pm-if-layout ${rail ? '' : 'is-single'}`}><div className="pm-if-stack">{hero && <section className="pm-if-hero"><h2 className="pm-if-hero-title">{heroCopy?.title ?? "Role-focused\nInterview practice"}</h2><p>{heroCopy?.description ?? "Build a question set for your role, practice your answers, and review what to improve."}</p></section>}{children}</div>{rail && <aside className="pm-if-stack">{rail}</aside>}</div></InterviewPage>;
+    return <InterviewPage shell={shell} className="pm-interview-flow pmw-prototype pm-career-surface"><header className="career-hero"><div><span className="career-tag">Career tools</span><h1>AI Interview Prep</h1><p>Know what to practice, rehearse your answers, and try again with specific feedback.</p></div><Link href={applicationUrl('/membership?view=usage')}>View AI usage</Link></header>
+        <div className="career-usage"><div><strong>{hero && heroCopy?.title || 'Interview practice'}</strong><p>{hero && heroCopy?.description || 'Your saved sessions and feedback are private to your account.'}</p></div><Link href={applicationUrl(`${interviewBase}/results`)}>Interview results</Link></div>
+        <div className={`pm-if-layout ${rail ? '' : 'is-single'}`}><div className="pm-if-stack">{children}</div>{rail && <aside className="pm-if-stack">{rail}</aside>}</div></InterviewPage>;
 }
 export function Wizard({ step, children, left, right }: { step?: number; children: ReactNode; left?: ReactNode; right?: ReactNode }) {
-    return <section className="pm-interview-card pm-if-wizard">{step !== undefined && <ol className="pm-if-steps" aria-label="Interview preparation steps">{['Target role', 'Question set', 'Practice', 'Results'].map((label, index) => <li key={label} className={index === step ? 'is-current' : index < step ? 'is-done' : ''} aria-current={index === step ? 'step' : undefined}><span>{index < step ? <Check size={14}/> : index + 1}</span>{label}</li>)}</ol>}<div className="pm-if-pad">{children}</div><div className="pm-if-toolbar"><div>{left}</div><div>{right}</div></div></section>;
+    return <section className="pm-interview-card pm-if-wizard">{step !== undefined && <ol className="pm-if-steps" aria-label="Interview preparation steps">{['Add the job', 'Prep plan', 'Interview', 'Feedback'].map((label, index) => <li key={label} className={index === step ? 'is-current' : index < step ? 'is-done' : ''} aria-current={index === step ? 'step' : undefined}><span>{index < step ? <Check size={14}/> : index + 1}</span>{label}</li>)}</ol>}<div className="pm-if-pad">{children}</div><div className="pm-if-toolbar"><div>{left}</div><div>{right}</div></div></section>;
 }
 export function Intro({ title, description }: { title: string; description: string }) { return <div className="pm-if-intro"><h2>{title}</h2><p>{description}</p></div>; }
 export function Brief({ rows, previous, coaching, resume }: { rows: [string, ReactNode][]; previous?: InterviewHistory; coaching?: boolean; resume?: ReactNode }) {

@@ -8,7 +8,11 @@ import { GrowthNewsCard, shortDate, storyPath, type NewsStory } from '@/componen
 import '../../../css/pm-growth-news.css';
 
 type Filters = { q: string; type: string; topic: string; geo: string };
-type Props = {
+import type newsroomCopy from '@/data/newsroom.json';
+import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
+import { PublicPageCover } from '@/components/pm/PublicPageCover';
+
+type Props = { pageCopy: typeof newsroomCopy;
     issues: { data: NewsStory[]; page: number; pages: number; total: number };
     saved: boolean;
     filters: Filters;
@@ -21,7 +25,7 @@ const currentUrl = (f: Filters, saved: boolean, page = 1) => {
     return applicationUrl('/newsroom' + (params.size ? '?' + params : ''));
 };
 
-function NewsList({ issues, saved, filters, facets }: Props) {
+function NewsList({ issues, saved, filters, facets, pageCopy: c }: Props) {
     const member = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>().props.auth?.user;
     const { available } = usePageVisibility();
     const [q, setQ] = useState(filters.q);
@@ -61,13 +65,13 @@ function NewsList({ issues, saved, filters, facets }: Props) {
     return (
         <div className="growth-news">
             <header className="intro">
-                <h1>News &amp; Insights</h1>
-                <p>Stay curious. Stay ahead.</p>
+                <h1>{c.banner.title}</h1>
+                <p>{c.banner.description}</p>
+                <PublicPageCover image={c.banner.image} alt={c.banner.imageAlt}/>
             </header>
             <div className="notice">
-                <Sparkles className="ico" aria-hidden="true" />{' '}
-                <strong>AI-assisted editorial content.</strong> Read the sources and editorial notes alongside
-                each story.
+                <SectionIcon icon={c.editorial.icon} fallback={<Sparkles className="ico" aria-hidden="true" />} />{' '}
+                <strong>{c.editorial.title}</strong>{' '}{c.editorial.description}
             </div>
             <form
                 className="filters"
@@ -78,9 +82,9 @@ function NewsList({ issues, saved, filters, facets }: Props) {
                 }}
             >
                 <input
-                    aria-label="Search news and insights"
+                    aria-label={c.filters.searchLabel}
                     type="search"
-                    placeholder="Search news and insights"
+                    placeholder={c.filters.searchLabel}
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                     onBlur={(e) => {
@@ -90,9 +94,9 @@ function NewsList({ issues, saved, filters, facets }: Props) {
                 />
                 {(
                     [
-                        ['type', 'All types', facets.types],
-                        ['topic', 'All topics', facets.topics],
-                        ['geo', 'All geographies', facets.geographies],
+                        ['type', c.filters.allTypes, facets.types],
+                        ['topic', c.filters.allTopics, facets.topics],
+                        ['geo', c.filters.allAreas, facets.geographies],
                     ] as const
                 ).map(([key, label, choices]) => (
                     <select
@@ -115,7 +119,7 @@ function NewsList({ issues, saved, filters, facets }: Props) {
                     className={!saved ? 'active' : ''}
                     aria-current={!saved ? 'page' : undefined}
                 >
-                    Latest stories
+                    {c.filters.latest}
                 </Link>
                 {(member || saved) && (
                     <Link
@@ -124,13 +128,13 @@ function NewsList({ issues, saved, filters, facets }: Props) {
                         className={saved ? 'active' : ''}
                         aria-current={saved ? 'page' : undefined}
                     >
-                        Saved
+                        {c.filters.saved}
                     </Link>
                 )}
             </nav>
             {!filtered && all.length > 0 && (
                 <>
-                    <section className="tiles growth-news-tiles" aria-label="Featured stories">
+                    <section className="tiles growth-news-tiles" aria-label={c.features.featured}>
                         <div className="lead">
                             <GrowthNewsCard key={all[0].slug} story={all[0]} />
                         </div>
@@ -143,10 +147,9 @@ function NewsList({ issues, saved, filters, facets }: Props) {
                     {all.length > 4 && (
                         <section className="card soft">
                             <div className="between">
-                                <h3>Daily Brief</h3>
+                                <h3>{c.features.title}</h3>
                                 <small>
-                                    {shortDate(all[4].published_at)} · {Math.min(3, all.length - 4)} things to
-                                    know
+                                    {shortDate(all[4].published_at)} · {Math.min(3, all.length - 4)} {c.features.description}
                                 </small>
                             </div>
                             <div className="grid g3 growth-news-spaced">
@@ -166,11 +169,11 @@ function NewsList({ issues, saved, filters, facets }: Props) {
             <section className="section">
                 <header className="sectionhead">
                     <div>
-                        <h2>{filtered ? 'Search results' : 'More news & insights'}</h2>
+                        <h2>{filtered ? c.listing.results : c.listing.title}</h2>
                         <p>
                             {filtered
                                 ? `${Math.max(0, issues.total - hidden.length)} stories`
-                                : 'Explore perspectives across industries.'}
+                                : c.listing.description}
                         </p>
                     </div>
                 </header>
@@ -186,42 +189,42 @@ function NewsList({ issues, saved, filters, facets }: Props) {
                 </div>
                 {!all.length && (
                     <div className="empty">
-                        <BookOpen className="ico" />
+                        <SectionIcon icon={c.listing.emptyIcon} fallback={<BookOpen className="ico" />} />
                         <p>
                             {saved && !member
-                                ? 'Sign in to see your saved articles.'
+                                ? c.listing.guestEmpty
                                 : saved
-                                  ? 'No saved articles match these filters.'
+                                  ? c.listing.emptySaved
                                   : filtered
-                                    ? 'No matching articles.'
-                                    : 'No published articles yet.'}
+                                    ? c.listing.emptyFiltered
+                                    : c.listing.empty}
                         </p>
                         {saved && !member && (
                             <Link className="link" href={applicationUrl('/login')}>
-                                Sign in
+                                {c.listing.signIn}
                             </Link>
                         )}
                     </div>
                 )}
                 {issues.page > 1 && !prior.length && (
                     <Link className="link" href={currentUrl(filters, saved)}>
-                        Back to first page
+                        {c.listing.back}
                     </Link>
                 )}
                 {issues.page < issues.pages && (
                     <button className="btn outline" type="button" disabled={loading} onClick={more}>
-                        {loading ? 'Loading…' : 'Load more'}
+                        {loading ? c.listing.loading : c.listing.load}
                     </button>
                 )}
             </section>
             {available('/daily-challenge') && (
                 <div className="card mintcard between">
                     <div>
-                        <h3>Put what you read into practice.</h3>
-                        <p>Try today’s Daily Challenge.</p>
+                        <h3>{c.practice.title}</h3>
+                        <p>{c.practice.description}</p>
                     </div>
                     <Link href={applicationUrl('/daily-challenge')} className="btn outline">
-                        Explore challenges
+                        {c.practice.action}
                     </Link>
                 </div>
             )}
@@ -232,7 +235,7 @@ function NewsList({ issues, saved, filters, facets }: Props) {
 export default function NewsletterIndex(props: Props) {
     return (
         <GrowthLayout mainClassName="wrap">
-            <Head title="News & Insights" />
+            <Head title={props.pageCopy.banner.title}><meta name="description" content={props.pageCopy.banner.description}/></Head>
             <NewsList key={currentUrl(props.filters, props.saved)} {...props} />
         </GrowthLayout>
     );

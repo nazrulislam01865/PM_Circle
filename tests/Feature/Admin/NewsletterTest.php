@@ -10,6 +10,7 @@ use App\Domain\Newsletter\Jobs\GenerateNewsletterCover;
 use App\Domain\Newsletter\Jobs\RunNewsletterPipeline;
 use App\Domain\Newsletter\Services\NewsletterDedupe;
 use App\Domain\Newsletter\Services\NewsletterEstimate;
+use App\Domain\Newsletter\Services\NewsletterFlowDiagram;
 use App\Domain\Newsletter\Services\NewsletterHttp;
 use App\Domain\Newsletter\Services\NewsletterPipeline;
 use App\Domain\Newsletter\Services\NewsletterPresentation;
@@ -22,6 +23,8 @@ use App\Models\AdminRole;
 use App\Models\User;
 use App\Support\WorkerHeartbeat;
 use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -454,6 +457,117 @@ final class NewsletterTest extends TestCase
         $this->artisan('newsletter:prepare')->assertSuccessful();
         Queue::assertPushed(RunNewsletterPipeline::class, 1);
         $this->assertDatabaseHas('newsletter_runs', ['slot_key' => 'auto:2026-12-22T02:30', 'status' => 'queued']);
+    }
+
+    /** Advance the clock to a Dhaka time and run whatever the real schedule says is due, as "schedule:work" would. */
+    private function tick(string $time): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 '.$time, 'Asia/Dhaka'));
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'newsletter:prepare'));
+        $this->assertNotNull($event, 'newsletter:prepare must be on the schedule.');
+        if ($event->isDue($this->app) && $event->filtersPass($this->app)) {
+            $this->artisan('newsletter:prepare')->assertSuccessful();
+        }
+    }
+
+    public function test_the_schedule_and_local_dev_processes_run_the_newsletter_scheduler(): void
+    {
+        $event = collect(app(Schedule::class)->events())->first(fn ($event) => str_contains((string) $event->command, 'newsletter:prepare'));
+        $this->assertNotNull($event);
+        $this->assertSame('* * * * *', $event->expression);
+        $dev = array_column(DevCommands::commands(), 'command', 'name');
+        $this->assertArrayHasKey('scheduler', $dev, '"composer dev" must start the scheduler, or no slot ever runs locally.');
+        $this->assertStringContainsString('schedule:work', $dev['scheduler']);
+    }
+
+    public function test_scheduled_ticks_generate_and_publish_every_configured_slot_without_manual_action(): void
+    {
+        // The worker runs the queued pipeline; the AI provider and feeds stay fakes.
+        Queue::fakeExcept([RunNewsletterPipeline::class]);
+        $this->settings(['hero' => false, 'times' => ['08:30', '17:00']], true);
+        $this->provider->queue = [$this->article(), $this->article(['title' => 'How PMOs keep evening releases calm and predictable', 'seo_slug' => 'calm-evening-releases', 'entity' => 'Evening releases'])];
+        $this->tick('08:15');
+        $first = DB::table('newsletter_issues')->sole();
+        $this->assertSame(['approved', 'auto', '2026-12-22 02:30:00'], [$first->status, $first->mode, CarbonImmutable::parse($first->publication_at)->format('Y-m-d H:i:s')]);
+        $this->tick('08:29');
+        $this->assertSame('approved', DB::table('newsletter_issues')->where('id', $first->id)->value('status'));
+        $this->tick('08:30');
+        $this->assertSame('published', DB::table('newsletter_issues')->where('id', $first->id)->value('status'));
+        // Nothing is started for the evening slot until its lead time.
+        $this->tick('16:39');
+        $this->assertSame(1, DB::table('newsletter_runs')->where('kind', 'auto')->count());
+        $this->tick('16:40');
+        $this->tick('16:59');
+        $this->assertSame(['published', 'approved'], DB::table('newsletter_issues')->orderBy('id')->pluck('status')->all());
+        $this->tick('17:00');
+        $this->assertSame(['published', 'published'], DB::table('newsletter_issues')->orderBy('id')->pluck('status')->all());
+        $this->assertSame(['auto:2026-12-22T02:30' => 'published', 'auto:2026-12-22T11:00' => 'published'], DB::table('newsletter_runs')->orderBy('id')->pluck('outcome', 'slot_key')->all());
+        $this->assertCount(2, $this->provider->calls);
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_scheduled_ticks_respect_review_gates_manual_mode_and_a_paused_switch(): void
+    {
+        Queue::fakeExcept([RunNewsletterPipeline::class]);
+        // Paused automation and Manual Mode start nothing, however many ticks pass.
+        $this->settings(['hero' => false]);
+        $this->tick('08:15');
+        $this->settings(['hero' => false, 'mode' => 'manual'], true);
+        $this->tick('08:16');
+        $this->assertSame(0, DB::table('newsletter_runs')->count());
+        // A draft below the confidence gate is generated on schedule but waits in the review queue.
+        $this->settings(['hero' => false, 'confidence' => 95], true);
+        $this->provider->queue = [$this->article()];
+        $this->tick('08:17');
+        $this->tick('08:31');
+        $issue = DB::table('newsletter_issues')->sole();
+        $this->assertSame(['pending_review', null, null], [$issue->status, $issue->publication_at, $issue->published_at]);
+        $this->assertSame('review', DB::table('newsletter_runs')->where('kind', 'auto')->sole()->outcome);
+    }
+
+    /** The four-step pilot flow as the writer drew it: fixed boxes, default-size text and connectors between boxes. */
+    private function pilotFlow(string $last = 'Make a decision'): string
+    {
+        $svg = '<svg viewBox="0 0 680 100" role="img" aria-label="Pilot sequence from workflow to decision"><g>';
+        foreach (['Select workflow', 'Set boundaries', 'Test and review', $last] as $index => $label) {
+            $x = 10 + $index * 170;
+            $svg .= '<rect x="'.$x.'" y="30" width="145" height="40" rx="6" fill="#dbeafe" /><text x="'.($x + 72).'" y="55" text-anchor="middle" fill="#1e3a8a">'.$label.'</text>';
+            if ($index < 3) {
+                $svg .= '<line x1="'.($x + 145).'" y1="50" x2="'.($x + 170).'" y2="50" stroke="#475569" /><polyline points="'.($x + 164).',44 '.($x + 170).',50 '.($x + 164).',56" fill="none" stroke="#475569" />';
+            }
+        }
+
+        return $svg.'</g></svg>';
+    }
+
+    public function test_step_flow_diagrams_render_as_a_wrapping_list_and_charts_stay_svg(): void
+    {
+        $html = NewsletterReview::html("## Test\n\nA practical sequence keeps the work visible:\n\n".$this->pilotFlow()."\n\nAfter the flow.");
+        $this->assertStringNotContainsString('<svg', $html);
+        $this->assertStringContainsString('<figure class="article-flow is-steps-4"><ol aria-label="Pilot sequence from workflow to decision"><li><span>Select workflow</span></li><li><span>Set boundaries</span></li><li><span>Test and review</span></li><li><span>Make a decision</span></li></ol></figure>', $html);
+        $this->assertStringNotContainsString('<p><figure', $html);
+        $this->assertTrue(NewsletterReview::chartRenders($this->pilotFlow()));
+        // Steps drawn top to bottom keep that direction, in reading order whatever order they were written in.
+        $column = '<svg viewBox="0 0 200 260"><rect x="20" y="140" width="160" height="40" /><text x="100" y="165">Second</text><rect x="20" y="20" width="160" height="40" /><text x="100" y="45">First</text><line x1="100" y1="60" x2="100" y2="140" /></svg>';
+        $this->assertStringContainsString('<figure class="article-flow is-steps-2 is-column"><ol><li><span>First</span></li><li><span>Second</span></li></ol></figure>', NewsletterReview::html($column));
+        // A bar chart (numbers, labels under the bars) and unconnected boxes are left as drawn.
+        $chart = '<svg viewBox="0 0 200 120" role="img" aria-label="Delays"><rect x="20" y="40" width="40" height="60" /><text x="40" y="35">42%</text><rect x="100" y="70" width="40" height="30" /><text x="120" y="65">18%</text><text x="40" y="115">ERP</text><line x1="10" y1="100" x2="190" y2="100" /></svg>';
+        $this->assertStringContainsString('<svg viewBox="0 0 200 120"', NewsletterReview::html($chart));
+        $boxes = '<svg viewBox="0 0 300 60"><rect x="0" y="0" width="140" height="60" /><text x="70" y="30">People</text><rect x="160" y="0" width="140" height="60" /><text x="230" y="30">Process</text></svg>';
+        $this->assertStringContainsString('<svg', NewsletterReview::html($boxes));
+        // Labels are text, never markup.
+        $this->assertStringContainsString('<span>Make &lt;b&gt;it&lt;/b&gt;</span>', NewsletterReview::html($this->pilotFlow('Make &lt;b&gt;it&lt;/b&gt;')));
+    }
+
+    public function test_the_writer_is_asked_to_shorten_sentence_long_diagram_labels_without_holding_the_article(): void
+    {
+        $this->settings(['hero' => false, 'max_retries' => 1], true);
+        $long = $this->pilotFlow('Make a decision about the broader rollout with sponsors');
+        $body = "## Context\n\n".trim(str_repeat('planning ', 700))."\n\n| Step | Owner |\n|---|---|\n| Plan | Lead |\n\n";
+        $this->provider->queue = [$this->article(['body_markdown' => $body.$long]), $this->article(['body_markdown' => $body.$this->pilotFlow()])];
+        $this->assertSame('scheduled', $this->runSlot()->outcome);
+        $this->assertStringContainsString('Shorten every diagram box label', implode(' ', $this->provider->calls[1][1]['fix_these_problems']));
+        $this->assertFalse(NewsletterFlowDiagram::hasLongLabel(DB::table('newsletter_issues')->value('body_markdown')));
     }
 
     public function test_automatic_run_publishes_on_time_on_site_without_email(): void

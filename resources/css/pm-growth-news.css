@@ -69,8 +69,18 @@
 .growth-ui .growth-news-body svg {
     display: block;
     width: 100%;
-    max-width: 100%;
+    /* Drawn labels scale with the drawing, so a chart is not stretched beyond the size it was authored for. */
+    max-width: min(100%, 40rem);
     height: auto;
+    margin-inline: auto;
+}
+/* Step flows (pm-article-flow.css) are boxes joined by connectors, not a numbered prose list. */
+.growth-ui .growth-news-prose .article-flow > ol {
+    padding: 0;
+    list-style: none;
+}
+.growth-ui .growth-news-prose .article-flow > ol > li {
+    display: flex;
 }
 .growth-ui .growth-news-body table {
     border-collapse: collapse;

@@ -1,0 +1,154 @@
+/*
+ * Step flows in newsletter / News & Insights article bodies. NewsletterFlowDiagram turns a drawn
+ * box-and-arrow SVG into <figure class="article-flow"><ol><li><span>label</span></li>...</ol></figure>.
+ * Labels wrap inside their boxes and connectors sit in the gaps between boxes, never over the text.
+ * Steps stack vertically by default and form one row only where the column is wide enough for them.
+ */
+.article-flow {
+    --flow-gap: var(--pmw-space-8, 2rem);
+    --flow-head: 0.5rem;
+    --flow-bg: var(--pmw-primary-soft, #f0edfc);
+    --flow-border: var(--pmw-strong-border, #dcd6f4);
+    --flow-ink: var(--pmw-ink, #211d35);
+    --flow-line: var(--pmw-control-border, #827990);
+    container-type: inline-size;
+    max-width: 100%;
+    margin: var(--pmw-space-6, 1.5rem) 0;
+}
+.article-flow > ol {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--flow-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.article-flow > ol > li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    margin: 0;
+    padding: var(--pmw-space-3, 0.75rem) var(--pmw-space-4, 1rem);
+    border: var(--pmw-border-width, 1px) solid var(--flow-border);
+    border-radius: var(--pmw-radius-card, 0.75rem);
+    background: var(--flow-bg);
+    color: var(--flow-ink);
+}
+/* The span carries the type, so article list typography on <li> does not resize the labels. */
+.article-flow > ol > li > span {
+    display: block;
+    min-width: 0;
+    font-size: var(--pmw-type-control, 0.875rem);
+    font-weight: var(--pmw-weight-semibold, 600);
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+/* Connector shaft and arrowhead, drawn in the gap below each step. */
+.article-flow > ol > li:not(:last-child)::before,
+.article-flow > ol > li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    pointer-events: none;
+}
+.article-flow > ol > li:not(:last-child)::before {
+    top: 100%;
+    width: 2px;
+    height: calc(var(--flow-gap) - 2px);
+    margin-top: 1px;
+    margin-left: -1px;
+    background: var(--flow-line);
+}
+.article-flow > ol > li:not(:last-child)::after {
+    top: calc(100% + var(--flow-gap) - var(--flow-head) - 3px);
+    width: var(--flow-head);
+    height: var(--flow-head);
+    border-right: 2px solid var(--flow-line);
+    border-bottom: 2px solid var(--flow-line);
+    transform: translateX(-50%) rotate(45deg);
+}
+
+/* One row, with connectors pointing right, once every step has room for a short label. */
+@container (min-width: 30rem) {
+    .article-flow:is(.is-steps-2, .is-steps-3):not(.is-column) > ol {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+    }
+    .article-flow:is(.is-steps-2, .is-steps-3):not(.is-column)
+        > ol
+        > li:not(:last-child)::before {
+        top: 50%;
+        left: 100%;
+        width: calc(var(--flow-gap) - 2px);
+        height: 2px;
+        margin: -1px 0 0 1px;
+    }
+    .article-flow:is(.is-steps-2, .is-steps-3):not(.is-column)
+        > ol
+        > li:not(:last-child)::after {
+        top: 50%;
+        left: calc(100% + var(--flow-gap) - var(--flow-head) - 3px);
+        transform: translateY(-50%) rotate(-45deg);
+    }
+}
+@container (min-width: 38rem) {
+    .article-flow.is-steps-4:not(.is-column) > ol {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+    }
+    .article-flow.is-steps-4:not(.is-column)
+        > ol
+        > li:not(:last-child)::before {
+        top: 50%;
+        left: 100%;
+        width: calc(var(--flow-gap) - 2px);
+        height: 2px;
+        margin: -1px 0 0 1px;
+    }
+    .article-flow.is-steps-4:not(.is-column) > ol > li:not(:last-child)::after {
+        top: 50%;
+        left: calc(100% + var(--flow-gap) - var(--flow-head) - 3px);
+        transform: translateY(-50%) rotate(-45deg);
+    }
+}
+@container (min-width: 46rem) {
+    .article-flow:is(.is-steps-5, .is-steps-6):not(.is-column) > ol {
+        grid-template-columns: none;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+    }
+    .article-flow:is(.is-steps-5, .is-steps-6):not(.is-column)
+        > ol
+        > li:not(:last-child)::before {
+        top: 50%;
+        left: 100%;
+        width: calc(var(--flow-gap) - 2px);
+        height: 2px;
+        margin: -1px 0 0 1px;
+    }
+    .article-flow:is(.is-steps-5, .is-steps-6):not(.is-column)
+        > ol
+        > li:not(:last-child)::after {
+        top: 50%;
+        left: calc(100% + var(--flow-gap) - var(--flow-head) - 3px);
+        transform: translateY(-50%) rotate(-45deg);
+    }
+}
+
+@media (forced-colors: active) {
+    .article-flow > ol > li {
+        border-color: CanvasText;
+    }
+    .article-flow > ol > li:not(:last-child)::before {
+        background: CanvasText;
+    }
+    .article-flow > ol > li:not(:last-child)::after {
+        border-color: CanvasText;
+    }
+}

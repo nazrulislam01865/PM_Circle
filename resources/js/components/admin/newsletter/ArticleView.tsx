@@ -7,6 +7,7 @@ import type {
     Source,
 } from './types';
 import { applicationUrl } from '@/lib/application-url';
+import '../../../../css/pm-article-flow.css';
 
 export type Article = {
     title: string;

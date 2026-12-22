@@ -366,6 +366,8 @@ final class NewsletterPipeline
         $hasChart = stripos($body, '<svg') !== false;
         if ($hasChart && ! NewsletterReview::chartRenders($body)) {
             $problems[] = 'The chart could not be read. Use only well-formed <svg>, <rect>, <line>, <polyline>, <circle> and <text> tags with quoted attributes, every tag closed, no style or script.';
+        } elseif ($hasChart && NewsletterFlowDiagram::hasLongLabel($body)) {
+            $problems[] = 'Shorten every diagram box label to one to four words (at most '.NewsletterFlowDiagram::LABEL_LIMIT.' characters); the prose explains each step.';
         }
         if ($settings['visuals'] === 'always') {
             if (! preg_match('/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m', $body)) {
@@ -376,7 +378,7 @@ final class NewsletterPipeline
             if (! $hasChart) {
                 $problems[] = $plan['kind'] === 'news' && $plan['sources']
                     ? 'Add one small inline SVG chart of the real figures in the sources.'
-                    : 'Add one small inline SVG diagram of the steps or structure the article describes: labelled boxes joined by lines, with no numbers.';
+                    : 'Add one small inline SVG diagram of the steps or structure the article describes: one <rect> per step in a single row or column, each with one <text> label of one to four words placed inside its box, joined by lines, with no numbers.';
             }
         }
 

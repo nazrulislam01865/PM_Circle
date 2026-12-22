@@ -63,12 +63,12 @@ final class NewsletterReview
         }, $markdown) ?? $markdown;
     }
 
-    /** True when every inline chart in the body survives sanitizing, so the reader sees it rather than nothing. */
+    /** True when every inline chart in the body survives sanitizing, so the reader sees it rather than nothing. A step flow shown as a list counts. */
     public static function chartRenders(string $markdown): bool
     {
         $html = NewsletterArticleSanitizer::clean(Str::markdown(self::prepare($markdown), ['html_input' => 'allow', 'allow_unsafe_links' => false]));
 
-        return $html !== null && substr_count(strtolower($html), '<svg') === substr_count(strtolower($markdown), '<svg');
+        return $html !== null && substr_count(strtolower($html), '<svg') + substr_count($html, '<figure class="'.NewsletterFlowDiagram::CLASS_NAME.' ') === substr_count(strtolower($markdown), '<svg');
     }
 
     /** Tags and references as stored: JSON lists, kept the same shape everywhere so unchanged edits compare equal. */

@@ -91,6 +91,8 @@ final class NewsletterArticleSanitizer
             return null;
         }
         self::sanitizeChildren($root);
+        // Only sanitized markup is read, and the list is built from text nodes, so this adds nothing unsafe.
+        NewsletterFlowDiagram::replaceAll($root);
 
         $out = '';
         foreach (iterator_to_array($root->childNodes) as $child) {

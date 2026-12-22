@@ -52,6 +52,9 @@ class AppServiceProvider extends ServiceProvider
             // "composer dev" otherwise listens to the default queue only, so AI drafts would wait forever.
             if (class_exists(DevCommands::class)) {
                 DevCommands::artisan('queue:listen --queue='.config('pm-ai.queue').','.config('pm-ai.editorial_queue').' --tries=1 --timeout=175', 'ai-queue');
+                // Nothing else runs the scheduler locally, so scheduled newsletter slots, Daily Challenge
+                // releases and AI recovery would never start. Production runs "schedule:run" from cron instead.
+                DevCommands::artisan('schedule:work', 'scheduler');
             }
         }
 

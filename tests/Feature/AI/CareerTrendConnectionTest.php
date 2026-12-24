@@ -15,7 +15,8 @@ final class CareerTrendConnectionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = '/admin/ai/career-trends';
+    // Career Trends settings moved to /insights; /career-trends is now a GET-only legacy redirect.
+    private const URL = '/admin/ai/insights';
     private const MODEL = 'gemini-test-model';
 
     private function editor(): User
@@ -74,12 +75,16 @@ final class CareerTrendConnectionTest extends TestCase
         $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
         $this->assertSame('gemini', $row->provider);
         $this->assertSame(self::MODEL, $row->model);
-        $this->postJson(self::URL.'/connection-test', ['provider' => 'gemini'])->assertJsonPath('request_id', $receipt['request_id']);
-        app(AiExecutionService::class)->execute($row->id);
+        // The diagnostic now executes inline after commit, so it is already metered and complete.
         $this->getJson(self::URL.'/connection-test/'.$receipt['request_id'])->assertOk()->assertJsonPath('connected', true)->assertJsonPath('pending', false);
         $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'completed', 'input_tokens' => 65, 'output_tokens' => 21]);
         $this->assertDatabaseCount('ai_editorial_drafts', 0);
         $this->assertDatabaseHas('ai_request_budget_allocations', ['request_id' => $row->id, 'finalized' => true]);
+        Http::assertSentCount(3);
+        // In-flight reuse: an identical queued test (same fingerprint) is returned instead of starting another paid call.
+        $inFlight = (string) \Illuminate\Support\Str::uuid();
+        DB::table('ai_requests')->insert(array_replace((array) DB::table('ai_requests')->find($row->id), ['id' => null, 'request_uuid' => $inFlight, 'status' => 'queued', 'completed_at' => null]));
+        $this->postJson(self::URL.'/connection-test', ['provider' => 'gemini'])->assertOk()->assertJsonPath('pending', true)->assertJsonPath('request_id', $inFlight);
         Http::assertSentCount(3);
         $this->actingAs($this->editor())->getJson(self::URL.'/connection-test/'.$receipt['request_id'])->assertNotFound();
     }

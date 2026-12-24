@@ -1,0 +1,29 @@
+PROBE flags payments.enabled=false payments.provider_set=false pm-ai.purchases_enabled=false pm-ai.payment_free_refills=true pmwaypoint.payments_enabled=false temporary_paid_access_enabled=true self_service_compl=true membershipDefaults={"signup":true,"switching":true,"admin_grants":true,"notifications":true}
+PROBE gateway ready() false with flags off AND with flags forced on; aiRefillProviders empty
+PROBE DEFAULT membership-checkout=503 PAYMENT_GATEWAY_NOT_CONFIGURED ai-checkout=503 PURCHASES_DISABLED ai-refill=503 REFILL_MODE_DISABLED ai-packages enabled=false providers=[]
+PROBE FORCED-ON membership-checkout=503 PAYMENT_GATEWAY_NOT_CONFIGURED ai-checkout=503 PAYMENT_GATEWAY_NOT_CONFIGURED ai-refill=503 REFILL_MODE_DISABLED ai-packages enabled=false providers=[]
+PROBE payment_orders=0 subscriptions=0 ai_credit_grants=0 after all attempts
+PROBE guest membership-checkout=401
+PROBE DEFAULT webhook bkash unsigned=503 PAYMENT_GATEWAY_NOT_CONFIGURED
+PROBE DEFAULT webhook nagad unsigned=503 PAYMENT_GATEWAY_NOT_CONFIGURED
+PROBE DEFAULT webhook sslcommerz unsigned=503 PAYMENT_GATEWAY_NOT_CONFIGURED
+PROBE FORCED-ON webhook bkash unsigned=503 PAYMENT_GATEWAY_NOT_CONFIGURED
+PROBE FORCED-ON webhook nagad unsigned=503 PAYMENT_GATEWAY_NOT_CONFIGURED
+PROBE FORCED-ON webhook sslcommerz unsigned=503 PAYMENT_GATEWAY_NOT_CONFIGURED
+PROBE webhook uri=webhooks/payments/{provider} middleware=["web","throttle:30,1"] unknown=404 GET=405 payment_events=0
+PROBE activated member plan={"code":"free","source":"none","status":"free","months":null,"starts_at":null,"ends_at":null} subscriptions=0 temporary_memberships=0 free_plan_rows=1
+PROBE expired active-status subscription -> free
+PROBE FREE GET /exams/pmp=403 | GET /exams/pmp/enter=302 | GET /exams/pmp/start-options=403 | POST /exams/pmp/start=403 | GET /exams/pmp/ai-usage=403 | GET /exams/pmp/history?before=1=403 | PUT /exams/pmp/target-date=403 | GET /exams/pmp/attempts/1=403 | GET /exams/pmp/attempts/1/question-batch?start=0=403 | PUT /exams/pmp/attempts/1/answer=403 | POST /exams/pmp/attempts/1/submit=403 | GET /exams/pmp/attempts/1/result=403 | GET /exams/pmp/attempts/1/review=403 | GET /exams/pmp/attempts/1/questions/1/ai-chat=403 | POST /exams/pmp/attempts/1/questions/1/ai-help=403 | GET /exams/scrum=403
+PROBE FREE browser GET /exams/pmp=403
+PROBE FREE public /simulators=302->/exams/pmp/enter | /exam-simulator/pmp=302->/exams/pmp/enter | /exam-simulator/pmp/details=302->/exams/pmp/enter | /exams/pmp/sample=200
+PROBE D-03 switch errors=null loc=/dashboard
+PROBE D-03 self-switch status=302 plan_after=plus start-options=200
+PROBE switching OFF self-switch status=403 plan=free
+PROBE GUEST /simulators=200 | /exam-simulator=302->/exam-simulator/pmp | /exam-simulator/pmp=200 | /exam-simulator/pmp/details=200 | /simulators/project=200 | /simulators/scrum=200 | /simulators/capm=200 | /simulators/business-analysis=200 | /simulators/pmi-acp=200 | /pricing=200 | /pricing?view=membership=200 | /pricing?view=checkout&plan=plus=200 | /how-to-purchase=200 | /exams/pmp=302->/login | /exams/pmp/start-options=302->/login
+PROBE GUEST POST /exams/pmp/start=401
+PROBE GUEST /pricing advertises [["free",[[1,0,"BDT"]]],["plus",[[1,39900,"BDT"],[3,105000,"BDT"],[6,180000,"BDT"],[12,300000,"BDT"]]],["pro",[[1,69900,"BDT"]]]]
+PROBE GUEST checkout preview checkoutConfigured=false
+PROBE FREE AI resume_rewrite=403 NOT_ENTITLED | resume_analyze=403 NOT_ENTITLED | interview_answer_review=422 ["subject.answer_revision"] | ask_ai=403 NOT_ENTITLED | pmp_explain=403 NOT_ENTITLED | scenario_review=403 NOT_ENTITLED | course_starting_point=403 NOT_ENTITLED[] | unknown_feature_x=422 ["feature"] | interview.start=403
+PROBE ai_requests=0, Http nothing sent
+PROBE FREE refill flags-on: packages enabled=true payment_free=true providers=["bkash","sslcommerz"] refill=200 status=granted payment_status=simulated_paid credits=100 ai_credit_grants=1 payment_orders=0
+{"tool":"phpunit","result":"passed","tests":9,"passed":9,"assertions":38,"duration_ms":4110}

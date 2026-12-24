@@ -270,6 +270,8 @@ final class AiWorkspaceTest extends TestCase
         $this->assertSame('original-environment-secret', Crypt::decryptString($copy->secret_encrypted));
         $this->postJson(self::BASE.'/environment/api_key/rotate', ['name' => 'Replacement', 'secret' => 'new-synthetic-secret'])->assertUnprocessable();
         $this->assertDatabaseMissing('ai_workspace_credentials', ['name' => 'Replacement']);
+        // Outlast the 60s provider auth cooldown recorded for this secret by the rejected attempt.
+        $this->travel(61)->seconds();
         $this->postJson(self::BASE.'/environment/api_key/rotate', ['name' => 'Replacement', 'secret' => 'new-synthetic-secret'])->assertOk();
         $replacement = DB::table('ai_workspace_credentials')->where('name', 'Replacement')->first();
         $this->assertSame('OPERATION_VERIFIED', $replacement->health_code);
@@ -337,6 +339,8 @@ final class AiWorkspaceTest extends TestCase
             ->assertOk()->assertJsonPath('code', 'PROVIDER_PERMISSION_DENIED');
         config()->set('pm-ai.global_daily_budget_usd', 0);
         app(AiRuntimeSettings::class)->forget();
+        // Outlast the missing_scope cooldown so the budget check (not the cooldown) is what denies.
+        $this->travel(61)->seconds();
         $this->postJson(self::BASE.'/environment/daily_challenge_api_key/test')->assertOk()->assertJsonPath('code', 'BUDGET_NOT_CONFIGURED');
         Http::assertSentCount(1);
     }
@@ -445,6 +449,8 @@ final class AiWorkspaceTest extends TestCase
         config()->set('pm-ai.daily_challenge_api_key', 'working-daily-key');
         Http::fake(['https://api.openai.com/v1/responses' => Http::response([], 503)]);
         $this->actingAs($this->administrator())->postJson(self::BASE.'/environment/daily_challenge_api_key/test')->assertOk()->assertJsonPath('code', 'PROVIDER_STATUS_UNKNOWN');
+        // Outlast the 5xx cooldown so the unresolved-request guard is what blocks the duplicate.
+        $this->travel(61)->seconds();
         $this->postJson(self::BASE.'/environment/daily_challenge_api_key/test')->assertOk()->assertJsonPath('code', 'PROVIDER_STATUS_UNKNOWN');
         Http::assertSentCount(1);
         $this->assertDatabaseHas('ai_requests', ['subject_type' => 'workspace_credential_test', 'status' => 'provider_status_unknown']);

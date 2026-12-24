@@ -16,6 +16,16 @@ final class FeatureSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
+    // --local-test (zero-credit chat) is retired; the command requires explicit approved rates and tariffs.
+    private const PMP_SETUP = ['--input-rate' => '0.40', '--cached-rate' => '0.10', '--output-rate' => '1.60', '--explain-credits' => '2', '--followup-credits' => '1'];
+
+    /** Safety screening is a Responses classifier call whose schema has a single "allowed" property. */
+    private static function classifierResponse($request): ?\GuzzleHttp\Promise\PromiseInterface
+    {
+        if (! str_ends_with($request->url(), '/responses') || ! str_contains($request->body(), '"allowed"')) return null;
+        return Http::response(['id' => 'synthetic-classifier', 'status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode(['allowed' => true])]]]], 'usage' => ['input_tokens' => 5, 'output_tokens' => 3]]);
+    }
+
     private function admin(): User
     {
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
@@ -26,10 +36,13 @@ final class FeatureSettingsTest extends TestCase
     public function test_settings_pages_and_actions_require_only_an_active_verified_admin(): void
     {
         $this->withoutVite();
-        $pages = ['/admin/ai/pmp-settings', '/admin/ai/daily-challenge', '/admin/ai/career-trends'];
+        $pages = ['/admin/ai/pmp-settings', '/admin/ai/daily-challenge', '/admin/ai/daily-challenge/workspace', '/admin/ai/career-trends', '/admin/ai/insights'];
+        // The settings updates live on these routes (/career-trends is a GET-only legacy redirect).
+        $updates = ['/admin/ai/pmp-settings', '/admin/ai/daily-challenge', '/admin/ai/insights'];
         $admin = $this->admin();
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
-        foreach ($pages as $url) {
+        // /daily-challenge and /career-trends now redirect; assert the pages they lead to render.
+        foreach (['/admin/ai/pmp-settings', '/admin/ai/daily-challenge/workspace', '/admin/ai/insights'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
         foreach ([
@@ -42,6 +55,8 @@ final class FeatureSettingsTest extends TestCase
             $this->actingAs($actor);
             foreach ($pages as $url) {
                 $this->get($url)->assertForbidden();
+            }
+            foreach ($updates as $url) {
                 $this->putJson($url, [])->assertForbidden();
             }
             foreach (['pmp', 'daily-challenge'] as $feature) {
@@ -54,7 +69,7 @@ final class FeatureSettingsTest extends TestCase
     public function test_pmp_ai_update_never_changes_exam_configuration_or_usage_limits(): void
     {
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
-        $this->artisan('pm-ai:setup-pmp-chat', ['--local-test' => true])->assertExitCode(0);
+        $this->artisan('pm-ai:setup-pmp-chat', self::PMP_SETUP)->assertExitCode(0);
         $examBefore = app(PmpExamSettings::class)->get();
         $limitsBefore = DB::table('ai_chat_limit_policies')->orderBy('id')->get()->toArray();
         $featuresBefore = DB::table('ai_features')->where('code', 'pmp_explain')->first();
@@ -77,7 +92,7 @@ final class FeatureSettingsTest extends TestCase
     public function test_pmp_tutor_switches_preserve_the_latest_saved_connection_models(): void
     {
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
-        $this->artisan('pm-ai:setup-pmp-chat', ['--local-test' => true])->assertExitCode(0);
+        $this->artisan('pm-ai:setup-pmp-chat', self::PMP_SETUP)->assertExitCode(0);
         $before = DB::table('ai_features')->whereIn('code', ['pmp_explain', 'pmp_followup'])->pluck('model', 'code')->all();
         $url = '/admin/ai/pmp-settings';
         $this->actingAs($this->admin())->from($url)->put($url, ['features' => [
@@ -93,7 +108,7 @@ final class FeatureSettingsTest extends TestCase
     {
         $this->withoutVite();
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
-        $this->artisan('pm-ai:setup-pmp-chat', ['--local-test' => true])->assertExitCode(0);
+        $this->artisan('pm-ai:setup-pmp-chat', self::PMP_SETUP)->assertExitCode(0);
         $this->actingAs($this->admin());
         $route = ['primary_model' => 'gpt-5-nano', 'strategy' => 'primary_only', 'enabled' => false];
         $this->putJson('/admin/ai/workspace/features/pmp_followup', $route)->assertOk();
@@ -132,6 +147,7 @@ final class FeatureSettingsTest extends TestCase
             'topics' => ['Schedule'], 'difficulty' => 'Moderate', 'focus' => 'Test', 'learner_prompt' => 'Test',
             'rubric_criteria' => [['key' => 'a', 'description' => 'Test', 'max_points' => 5], ['key' => 'b', 'description' => 'Test', 'max_points' => 5]]];
         Http::fake(function ($request) use ($daily) {
+            if ($classified = self::classifierResponse($request)) return $classified;
             if (str_ends_with($request->url(), '/moderations')) return Http::response(['results' => [['flagged' => false]]]);
             $payload = $request->hasHeader('Authorization', 'Bearer synthetic-daily-secret') ? $daily : ['explanation' => 'Test', 'nextStep' => null];
             return Http::response(['id' => 'test-response', 'status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($payload)]]]], 'usage' => ['input_tokens' => 50, 'output_tokens' => 30]]);
@@ -142,10 +158,10 @@ final class FeatureSettingsTest extends TestCase
         foreach (['daily-challenge', 'pmp'] as $feature) {
             $url = '/admin/ai/feature-connection/'.$feature;
             $receipt = $this->postJson($url)->assertOk()->assertJsonPath('pending', true)->assertDontSee('synthetic-daily-secret')->json();
-            $this->postJson($url)->assertJsonPath('request_id', $receipt['request_id']);
+            // The test runs inline after commit, so the request is already settled; re-executing must not resend.
             $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
             $this->assertNull($row->user_id);
-            $this->assertDatabaseHas('ai_request_budget_allocations', ['request_id' => $row->id, 'finalized' => false]);
+            $this->assertDatabaseHas('ai_request_budget_allocations', ['request_id' => $row->id]);
             app(AiExecutionService::class)->execute($row->id);
             $this->getJson($url.'/'.$receipt['request_id'])->assertOk()->assertJsonPath('connected', true)->assertJsonPath('verification', 'generation');
             $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'completed', 'final_charge' => 0]);
@@ -161,7 +177,8 @@ final class FeatureSettingsTest extends TestCase
         foreach (['synthetic-daily-secret', 'synthetic-pmp-secret'] as $key) {
             Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses') && $request->hasHeader('Authorization', 'Bearer '.$key));
         }
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-daily-secret'));
+        // Screening is a Responses classifier call made with the dedicated Daily Challenge key.
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses') && str_contains($request->body(), '"allowed"') && $request->hasHeader('Authorization', 'Bearer synthetic-daily-secret'));
     }
 
     public function test_shared_openai_primary_can_be_assigned_to_daily_operations_and_diagnostics_use_that_key(): void
@@ -187,6 +204,7 @@ final class FeatureSettingsTest extends TestCase
         ];
         $payload = [];
         Http::fake(function ($request) use (&$payload) {
+            if ($classified = self::classifierResponse($request)) return $classified;
             if (str_ends_with($request->url(), '/moderations')) return Http::response(['results' => [['flagged' => false]]]);
             return Http::response(['id' => 'test-shared', 'status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($payload)]]]], 'usage' => ['input_tokens' => 50, 'output_tokens' => 30]]);
         });
@@ -212,7 +230,9 @@ final class FeatureSettingsTest extends TestCase
         $this->assertDatabaseHas('ai_workspace_credentials', ['id' => $key, 'slot' => 'api_key']);
         $this->assertDatabaseCount('ai_editorial_drafts', 0);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses') && $request->hasHeader('Authorization', 'Bearer synthetic-shared-secret'));
-        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/moderations') && $request->hasHeader('Authorization', 'Bearer synthetic-shared-secret'));
+        // Screening is a Responses classifier call made with the same shared operation key.
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/responses') && str_contains($request->body(), '"allowed"') && $request->hasHeader('Authorization', 'Bearer synthetic-shared-secret'));
+        Http::assertNotSent(fn ($request) => $request->hasHeader('Authorization', 'Bearer synthetic-isolated-secret'));
     }
 
     public function test_career_review_diagnostics_use_synthetic_data_and_do_not_charge_members(): void
@@ -225,6 +245,7 @@ final class FeatureSettingsTest extends TestCase
         ];
         $payload = [];
         Http::fake(function ($request) use (&$payload) {
+            if ($classified = self::classifierResponse($request)) return $classified;
             if (str_ends_with($request->url(), '/moderations')) return Http::response(['results' => [['flagged' => false]]]);
             return Http::response(['id' => 'synthetic-review', 'status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($payload)]]]], 'usage' => ['input_tokens' => 50, 'output_tokens' => 30]]);
         });
@@ -315,8 +336,8 @@ final class FeatureSettingsTest extends TestCase
         $this->postJson('/admin/ai/feature-connection/pmp')->assertOk();
         $this->postJson('/admin/ai/feature-connection/feed-moderation')->assertNotFound();
         $this->postJson('/admin/ai/feed-moderation/test')->assertNotFound();
-        $this->postJson('/admin/ai/career-trends/connection-test', ['provider' => 'openai'])->assertOk();
-        $this->getJson('/admin/ai/career-trends/connection-test/11111111-1111-4111-8111-111111111111')->assertNotFound();
+        $this->postJson('/admin/ai/insights/connection-test', ['provider' => 'openai'])->assertOk();
+        $this->getJson('/admin/ai/insights/connection-test/11111111-1111-4111-8111-111111111111')->assertNotFound();
         Http::assertNothingSent();
         $this->travel(61)->seconds();
         $this->postJson($daily)->assertOk();

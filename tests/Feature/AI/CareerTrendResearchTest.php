@@ -29,7 +29,8 @@ final class CareerTrendResearchTest extends TestCase
         $tags = array_values(array_unique(array_filter(['Planning','Communication','Delivery',$topic])));
         $paragraph = trim(str_repeat('Project delivery teams can use evidence to improve planning and communication across responsibilities. ', 7));
         $sections = [
-            ['kind'=>'article_body','heading'=>null,'paragraphs'=>[$paragraph,$paragraph,$paragraph,$paragraph,$paragraph],'source_ids'=>$ids],
+            // Schema v5 requires every rich-block key; unused ones are null.
+            array_fill_keys(['title','attribution','items','headers','rows','unit','note','chart_type','ordered','photo','alt','caption','level'],null)+['kind'=>'article_body','heading'=>null,'paragraphs'=>[$paragraph,$paragraph,$paragraph,$paragraph,$paragraph],'source_ids'=>$ids],
         ];
         return ['status'=>'ready','reason'=>null,'article'=>[
             'title'=>$report['title'],'summary'=>$report['summary'],'category'=>'Career Trends','article_type'=>'Trend Analysis',
@@ -148,7 +149,7 @@ final class CareerTrendResearchTest extends TestCase
         Queue::fake(); Http::fake();
         $member = User::factory()->create(['is_admin'=>false]);
         $admin = User::factory()->create(['is_admin'=>true]);
-        $url = '/admin/ai/career-trends/drafts';
+        $url = '/admin/ai/insights/drafts';
         $body = ['slot_key'=>'trend:research-test', 'brief'=>'Legacy override must not be used', 'automatic'=>false, 'source_ids'=>[999999]];
         $this->actingAs($member)->postJson($url,$body)->assertForbidden();
         $receipt = $this->actingAs($admin)->postJson($url,$body)->assertStatus(202)->assertJsonPath('status','research_queued')->json();
@@ -156,7 +157,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertDatabaseCount('trend_sources',0);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$receipt['draft_id'],'request_id'=>null]);
         $context = json_decode(\Illuminate\Support\Facades\Crypt::decryptString(DB::table('ai_editorial_drafts')->where('id',$receipt['draft_id'])->value('trend_research_context')),true);
-        $this->assertNull($context['brief']);
+        $this->assertSame($body['brief'], $context['brief']); // Admin brief is now an intended focus input (6dcfcfd6).
         $this->assertTrue($context['settings']['automatic_research']);
         Http::assertNothingSent();
     }
@@ -385,7 +386,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertSame($existingArticles, DB::table('trend_articles')->orderBy('id')->pluck('id')->all());
         $admin = User::factory()->create(['is_admin'=>true]);
         $this->actingAs($admin)->postJson('/admin/ai/editorial/'.$id.'/approve',['reason'=>'Reviewed report evidence'])->assertSuccessful();
-        $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
+        $this->postJson('/admin/ai/insights/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
         $this->assertDatabaseCount('trend_articles', count($existingArticles) + 1);
         $this->assertDatabaseHas('trend_articles', ['title' => $report['title'], 'status' => 'published']);
@@ -394,6 +395,7 @@ final class CareerTrendResearchTest extends TestCase
 
     public function test_uncertain_one_source_report_recovers_to_review_using_new_corroboration(): void
     {
+        $existingArticles = DB::table('trend_articles')->count(); // migrations seed sample articles
         $this->configure(['minimum_sources'=>'1','max_sources'=>'3','quality_enabled'=>false,'research_retry'=>true,'research_attempts'=>'3','cover_enabled'=>false]);
         Queue::fake();
         $old = 'https://pmi.org/first';
@@ -432,7 +434,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertEqualsCanonicalizing([$old,$new],DB::table('trend_sources')->whereIn('id',json_decode($second->source_refs_json,true))->pluck('canonical_url')->all());
         app(\App\Domain\AI\Services\AiExecutionService::class)->execute($second->request_id);
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
-        $this->assertDatabaseCount('trend_articles',0);
+        $this->assertDatabaseCount('trend_articles',$existingArticles);
         $this->assertSame(2,$searches);
         $this->assertSame(2,$writes);
     }
@@ -531,7 +533,7 @@ final class CareerTrendResearchTest extends TestCase
         $newGuidance = 'Lead with a verified planning or communication finding.';
         $settings = array_replace(app(CareerTrendSettings::class)->get(), ['template_title' => $newGuidance]);
         DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode($settings)]);
-        $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/retry')->assertStatus(202);
+        $this->postJson('/admin/ai/insights/drafts/'.$id.'/retry')->assertStatus(202);
         $retry = DB::table('ai_editorial_drafts')->find($id);
         $this->assertNotEquals($draft->request_id, $retry->request_id);
         $request = DB::table('ai_requests')->find($retry->request_id);
@@ -548,7 +550,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->patchJson($url,['content'=>$report,'reason'=>'Revised repeated headline'])->assertSuccessful();
         $this->getJson($url)->assertOk()->assertJsonPath('duplicate_fields', [])->assertJsonPath('error_code', null);
         $this->postJson($url.'/approve',['reason'=>'Reviewed revised report'])->assertSuccessful();
-        $this->postJson('/admin/ai/career-trends/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
+        $this->postJson('/admin/ai/insights/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
     }
 

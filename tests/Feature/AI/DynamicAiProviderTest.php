@@ -6,6 +6,7 @@ use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\AiExecutionService;
 use App\Domain\AI\Services\AiProviderRegistry;
 use App\Models\User;
+use Database\Seeders\DailyChallengeAiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -19,6 +20,8 @@ final class DynamicAiProviderTest extends TestCase
     public function test_future_configured_provider_can_be_connected_without_a_new_adapter_class(): void
     {
         config()->set('pm-ai-providers.compatible.future_test', ['label'=>'Future Test', 'endpoint'=>'https://api.example.com/v1/chat/completions']);
+        // Daily Challenge ai_features rows come only from this seeder, not migrations.
+        $this->seed(DailyChallengeAiSeeder::class);
         Queue::fake();
         config()->set(['pm-ai.enabled'=>true, 'pm-ai.editorial_enabled'=>true, 'pm-ai.daily_challenge_skip_generation_moderation'=>false, 'pm-ai.global_daily_budget_usd'=>10, 'pm-ai.editorial_budget_usd'=>5]);
         $admin = User::factory()->create(['is_admin'=>true, 'status'=>'active', 'email_verified_at'=>now()]);
@@ -58,8 +61,13 @@ final class DynamicAiProviderTest extends TestCase
         config()->set('pm-ai-providers.compatible.future_test.models', [$model=>['output_format'=>'json_object','diagnostic_output_tokens'=>2048,'safety_output_tokens'=>1536]]);
         DB::table('ai_features')->where('code', 'scenario_generate')->update(['enabled'=>true]);
         $diagnostic = '/admin/ai/feature-connection/daily-challenge';
+        // The app now executes diagnostics inline after commit (no queue); hold that call to inspect the open reservation first.
+        $held = new class { public array $ids = []; public function execute(int $id): void { $this->ids[] = $id; } public function fail(int $id, string $code): void {} };
+        $this->instance(AiExecutionService::class, $held);
         $receipt = $this->postJson($diagnostic)->assertOk()->assertJsonPath('pending', true)->json();
+        $this->app->forgetInstance(AiExecutionService::class);
         $request = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
+        $this->assertSame([$request->id], $held->ids);
         $snapshot = json_decode($request->routing_snapshot, true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame(1536, $snapshot[0]['safety_output_tokens']);
         $this->assertSame(AiProviderRegistry::chatFingerprint('future_test', $model), $snapshot[0]['capability_fingerprint']);

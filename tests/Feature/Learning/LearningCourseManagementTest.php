@@ -77,7 +77,7 @@ final class LearningCourseManagementTest extends TestCase
         $this->actingAs($this->admin())->get('/admin/learning/courses')->assertOk();
         $this->post('/admin/learning/courses', $this->payload())->assertRedirect();
         $this->assertDatabaseHas('learning_courses', [
-            'slug' => 'pm-circle-learning-fundamentals', 'is_published' => true,
+            'slug' => 'pmwaypoint-learning-fundamentals', 'is_published' => true,
         ]);
     }
 
@@ -85,7 +85,7 @@ final class LearningCourseManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $this->post('/admin/learning/courses', $this->payload(['is_published' => false]))->assertRedirect();
-        $course = LearningCourse::query()->where('slug', 'pm-circle-learning-fundamentals')->firstOrFail();
+        $course = LearningCourse::query()->where('slug', 'pmwaypoint-learning-fundamentals')->firstOrFail();
         $this->get('/learning/courses/'.$course->slug)->assertNotFound();
         $this->patch('/admin/learning/courses/'.$course->id.'/publish')->assertRedirect();
         $this->get('/learning/courses/'.$course->slug)->assertOk();
@@ -119,7 +119,7 @@ final class LearningCourseManagementTest extends TestCase
         ]))->assertRedirect();
 
         auth()->logout();
-        $this->get('/learning/courses/pm-circle-learning-fundamentals')
+        $this->get('/learning/courses/pmwaypoint-learning-fundamentals')
             ->assertOk()
             ->assertDontSee('PrivateLearnerNotesShouldNotLeak');
     }

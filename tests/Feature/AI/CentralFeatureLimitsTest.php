@@ -43,6 +43,8 @@ final class CentralFeatureLimitsTest extends TestCase
         $this->putJson(self::URL.'resume_rewrite', ['daily_usd' => 1])->assertUnprocessable();
         $this->putJson('/admin/ai/workspace/features/lesson_ai_assistant', ['primary_model' => 'gpt-5-nano', 'strategy' => 'primary_only', 'daily_usd' => 1])->assertUnprocessable();
         DB::table('ai_features')->where('code', 'resume_rewrite')->update(['daily_limit' => 3, 'credit_tariff' => 2]);
+        // daily_challenge_review is registered by the seeder, not by migrations.
+        $this->seed(\Database\Seeders\DailyChallengeAiSeeder::class);
         DB::table('ai_features')->where('code', 'daily_challenge_review')->update(['daily_limit' => 4]);
         foreach (['resume_rewrite', 'resume_extract', 'scenario_generate'] as $code) {
             DB::table('ai_workspace_feature_routes')->updateOrInsert(['feature_code' => $code], ['daily_usd' => 2, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);

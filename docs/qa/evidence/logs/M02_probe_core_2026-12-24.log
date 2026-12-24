@@ -1,0 +1,340 @@
+
+PROBE guest {"/":"200","/daily-challenge":"200","/newsroom":"200","/community":"200","/learning":"200","/explore-ai":"200","/simulators":"200","/ai-resume-assistant":"200","/interview-preparation":"302>/login","/events":"200","/terms":"200","/privacy":"200","/refund-policy":"200","/exam-simulator/pmp":"200","/help-center":"200","/contact":"200","/about":"200","/members":"200","/discover-pm":"200","/pricing":"200","/how-to-purchase":"200"}
+PROBE free-member {"/":"302>/dashboard","/daily-challenge":"200","/newsroom":"200","/community":"200","/learning":"200","/explore-ai":"200","/simulators":"302>/exams/pmp/enter","/ai-resume-assistant":"200","/interview-preparation":"403","/events":"200","/terms":"200","/privacy":"200","/refund-policy":"200","/exam-simulator/pmp":"302>/exams/pmp/enter","/help-center":"302>/help-center/guides","/contact":"200","/about":"200","/members":"200","/discover-pm":"200","/pricing":"200","/how-to-purchase":"200","/dashboard":"200","/membership":"200","/settings/profile":"200"}
+PROBE admin {"/":"200","/about":"200","/terms":"200","/privacy":"200","/contact":"200","/admin":"200","/dashboard":"403"}
+PROBE components {"home":"public/Home","about":"public/About","terms":"public/Terms","terms_props":["errors","name","branding","profileResumeImportsVisible","growthNewsroomEnabled","emailVerificationRequired","pageVisibility","siteNavigation","siteFooter","reactionIcons","reactionDefinitions","rewardPromotion","adminAccess","auth","notificationRealtime","memberShell","exploreMenu","sidebarOpen","legalPage","policyFrame"],"terms_version":null,"terms_has_body":0,"privacy":"public/Privacy","privacy_props":["errors","name","branding","profileResumeImportsVisible","growthNewsroomEnabled","emailVerificationRequired","pageVisibility","siteNavigation","siteFooter","reactionIcons","reactionDefinitions","rewardPromotion","adminAccess","auth","notificationRealtime","memberShell","exploreMenu","sidebarOpen","legalPage","policyFrame"],"privacy_version":null,"privacy_has_body":0,"contact":"public/Support","refund":"public/PolicyNotice"}
+PROBE 404 json={
+    "message": "The route qa-unknown-route-json could not be found.",
+    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+    "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+    "line": 44,
+    "trace": [
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Routing/RouteCollection.php",
+            "line": 207,
+            "function": "handleMatchedRoute",
+            "class": "Illuminate\\Routing\\AbstractRouteCollection",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Routing/Router.php",
+            "line": 790,
+            "function": "match",
+            "class": "Illuminate\\Routing\\RouteCollection",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Routing/Router.php",
+            "line": 777,
+            "function": "findRoute",
+            "class": "Illuminate\\Routing\\Router",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Routing/Router.php",
+            "line": 766,
+            "function": "dispatchToRoute",
+            "class": "Illuminate\\Routing\\Router",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php",
+            "line": 200,
+            "function": "dispatch",
+            "class": "Illuminate\\Routing\\Router",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 180,
+            "function": "{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}",
+            "class": "Illuminate\\Foundation\\Http\\Kernel",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/inertiajs/inertia-laravel/src/Middleware/EnsureGetOnRedirect.php",
+            "line": 19,
+            "function": "{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Inertia\\Middleware\\EnsureGetOnRedirect",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/app/Http/Middleware/PrelaunchRobots.php",
+            "line": 14,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "App\\Http\\Middleware\\PrelaunchRobots",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php",
+            "line": 38,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php",
+            "line": 31,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Middleware\\TransformsRequest",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php",
+            "line": 38,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php",
+            "line": 51,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Middleware\\TransformsRequest",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php",
+            "line": 27,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Http\\Middleware\\ValidatePostSize",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php",
+            "line": 110,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php",
+            "line": 61,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Http\\Middleware\\HandleCors",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php",
+            "line": 58,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Http\\Middleware\\TrustProxies",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php",
+            "line": 22,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php",
+            "line": 28,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/inertiajs/inertia-laravel/src/Middleware/EnsureDeferredCallbacksRun.php",
+            "line": 21,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 219,
+            "function": "handle",
+            "class": "Inertia\\Middleware\\EnsureDeferredCallbacksRun",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+            "line": 137,
+            "function": "{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php",
+            "line": 175,
+            "function": "then",
+            "class": "Illuminate\\Pipeline\\Pipeline",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php",
+            "line": 144,
+            "function": "sendRequestThroughRouter",
+            "class": "Illuminate\\Foundation\\Http\\Kernel",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php",
+            "line": 638,
+            "function": "handle",
+            "class": "Illuminate\\Foundation\\Http\\Kernel",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php",
+            "line": 604,
+            "function": "call",
+            "class": "Illuminate\\Foundation\\Testing\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php",
+            "line": 381,
+            "function": "json",
+            "class": "Illuminate\\Foundation\\Testing\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/private/tmp/claude-501/s/960872751658/scratchpad/m02probe/M02CoreProbeTest.php",
+            "line": 82,
+            "function": "getJson",
+            "class": "Illuminate\\Foundation\\Testing\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/Framework/TestCase.php",
+            "line": 1320,
+            "function": "test_core_404_branding_and_share_metadata",
+            "class": "Tests\\Scratch\\M02CoreProbeTest",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/Framework/TestCase.php",
+            "line": 1357,
+            "function": "invokeTestMethod",
+            "class": "PHPUnit\\Framework\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/Framework/TestCase.php",
+            "line": 521,
+            "function": "runTest",
+            "class": "PHPUnit\\Framework\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php",
+            "line": 98,
+            "function": "runBare",
+            "class": "PHPUnit\\Framework\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/Framework/TestCase.php",
+            "line": 361,
+            "function": "run",
+            "class": "PHPUnit\\Framework\\TestRunner",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/Framework/TestSuite.php",
+            "line": 382,
+            "function": "run",
+            "class": "PHPUnit\\Framework\\TestCase",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/TextUI/TestRunner.php",
+            "line": 64,
+            "function": "run",
+            "class": "PHPUnit\\Framework\\TestSuite",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/src/TextUI/Application.php",
+            "line": 228,
+            "function": "run",
+            "class": "PHPUnit\\TextUI\\TestRunner",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/phpunit/phpunit/phpunit",
+            "line": 104,
+            "function": "run",
+            "class": "PHPUnit\\TextUI\\Application",
+            "type": "->"
+        },
+        {
+            "file": "/Applications/XAMPP/xamppfiles/htdocs/laravel/PM_Circle/vendor/bin/phpunit",
+            "line": 122,
+            "function": "include"
+        }
+    ]
+} home-meta={"og:title":false,"og:image":false,"og:description":false,"twitter:card":false,"name=\"description\"":false,"rel=\"icon\"":true,"apple-touch-icon":true} branding={"favicon_url":"/favicon.svg?v=pmwaypoint-1 exists=true","apple_icon_url":"/apple-touch-icon.png?v=pmwaypoint-1 exists=true","logo_url":"/images/branding/pmwaypoint.png exists=true"}{"tool":"phpunit","result":"passed","tests":3,"passed":3,"assertions":71,"duration_ms":1464}

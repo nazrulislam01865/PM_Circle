@@ -204,7 +204,7 @@ final class DailyChallengeRecoveryTest extends TestCase
         $this->artisan('daily-challenge:recover-draft', [
             'date' => $date, '--execute' => true, '--actor' => $this->admin->id,
             '--reason' => 'Verify recovery is atomic when budget is exhausted',
-        ])->expectsOutput('Recovery admission failed: DAILY_AI_BUDGET_REACHED. Inspect the draft before trying again.')
+        ])->expectsOutput('Recovery admission failed: EDITORIAL_DAILY_BUDGET_REACHED. Inspect the draft before trying again.')
             ->assertExitCode(1);
         Http::assertSentCount(1);
 

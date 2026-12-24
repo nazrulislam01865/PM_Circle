@@ -15,6 +15,19 @@ final class PmpLocalTestBootstrapTest extends TestCase
         parent::setUp();
         config()->set('pm-ai.shared_assistant_allowance', false);
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
+        // Migrations register other AI features; assert changes relative to this baseline.
+        $this->baselineFeatures = DB::table('ai_features')->count();
+        $this->baselinePrompts = DB::table('ai_prompt_versions')->count();
+    }
+
+    private int $baselineFeatures;
+
+    private int $baselinePrompts;
+
+    private function assertNoPmpFeaturesCreated(): void
+    {
+        $this->assertSame(0, DB::table('ai_features')->whereIn('code', ['pmp_explain', 'pmp_followup'])->count());
+        $this->assertDatabaseCount('ai_features', $this->baselineFeatures);
     }
 
     private const OPTIONS = ['--input-rate' => '0.40', '--cached-rate' => '0.10', '--output-rate' => '1.60', '--explain-credits' => '2', '--followup-credits' => '1'];
@@ -33,7 +46,7 @@ final class PmpLocalTestBootstrapTest extends TestCase
             $this->assertSame(1, DB::table('ai_prompt_versions')
                 ->where('feature_code', $code)->whereNotNull('published_at')->count());
         }
-        $this->assertSame(2, DB::table('ai_features')->count());
+        $this->assertSame($this->baselineFeatures + 2, DB::table('ai_features')->count());
         $this->assertDatabaseHas('ai_chat_limit_policies', [
             'plan_code' => 'plus', 'feature_scope' => 'all-member-ai',
             'max_daily' => 0, 'max_cycle' => 0,
@@ -51,8 +64,8 @@ final class PmpLocalTestBootstrapTest extends TestCase
             ->value('max_output_tokens'));
 
         $this->artisan('pm-ai:setup-pmp-chat', self::OPTIONS)->assertExitCode(0);
-        $this->assertSame(2, DB::table('ai_features')->count());
-        $this->assertSame(2, DB::table('ai_prompt_versions')->count());
+        $this->assertSame($this->baselineFeatures + 2, DB::table('ai_features')->count());
+        $this->assertSame($this->baselinePrompts + 2, DB::table('ai_prompt_versions')->count());
         $this->assertSame(2, DB::table('ai_chat_limit_policies')->count());
         $this->assertSame(1, DB::table('ai_model_prices')->count());
     }
@@ -61,7 +74,7 @@ final class PmpLocalTestBootstrapTest extends TestCase
     {
         $this->artisan('pm-ai:setup-pmp-chat', ['--local-test' => true])->assertExitCode(1);
         $this->artisan('pm-ai:setup-pmp-chat', [...self::OPTIONS, '--explain-credits' => '0'])->assertExitCode(1);
-        $this->assertDatabaseCount('ai_features', 0);
+        $this->assertNoPmpFeaturesCreated();
         $this->assertDatabaseCount('ai_model_prices', 0);
     }
 
@@ -70,7 +83,7 @@ final class PmpLocalTestBootstrapTest extends TestCase
         config()->set('pm-ai.allowed_models', ['gpt-4.1-mini']);
 
         $this->artisan('pm-ai:setup-pmp-chat', self::OPTIONS)->assertExitCode(1);
-        $this->assertDatabaseCount('ai_features', 0);
+        $this->assertNoPmpFeaturesCreated();
         $this->assertDatabaseCount('ai_model_prices', 0);
     }
 
@@ -79,6 +92,6 @@ final class PmpLocalTestBootstrapTest extends TestCase
         $this->app->instance('env', 'production');
 
         $this->artisan('pm-ai:setup-pmp-chat', self::OPTIONS)->assertExitCode(1);
-        $this->assertDatabaseCount('ai_features', 0);
+        $this->assertNoPmpFeaturesCreated();
     }
 }

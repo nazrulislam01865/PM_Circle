@@ -39,9 +39,11 @@ final class CareerTrendCoverDeliveryTest extends TestCase
         $this->assertNotSame($firstUrl, $secondUrl);
         $this->assertSame($firstBytes, $this->get($firstUrl)->assertOk()->assertHeader('Content-Type', 'image/webp')->streamedContent());
         $this->assertSame($secondBytes, $this->get($secondUrl)->assertOk()->streamedContent());
-        $this->get('/pm-trends/'.$a->slug.'/cover/'.basename($second))->assertNotFound();
+        // Legacy /pm-trends links now 301 to /insights, so cover isolation is checked on the live path.
+        $this->get('/pm-trends/'.$a->slug.'/cover/'.basename($second))->assertStatus(301)->assertRedirectContains('/insights/'.$a->slug.'/cover/'.basename($second));
+        $this->get('/insights/'.$a->slug.'/cover/'.basename($second))->assertNotFound();
         $draft = $this->article($second, 'draft');
-        $this->get('/pm-trends/'.$draft->slug.'/cover/'.basename($second))->assertNotFound();
+        $this->get('/insights/'.$draft->slug.'/cover/'.basename($second))->assertNotFound();
         $this->assertNull(TrendReports::serialize($this->article(null), collect())['thumbnail']);
     }
 }

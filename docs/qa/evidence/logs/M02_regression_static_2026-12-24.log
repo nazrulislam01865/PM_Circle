@@ -1,0 +1,58 @@
+### applicationNavigationLogout.test.mjs
+exit=0
+# tests 2
+# pass 2
+# fail 0
+### guestHomeHeaderEverywhere.test.mjs
+exit=1
+not ok 2 - guest authentication and discover journeys use the identical HomeHeader
+  error: |-
+not ok 4 - homepage dropdown menu and links are the original shared source
+  error: 'Trends missing'
+not ok 6 - guest course detail aligns to the approved public rail without changing course logic
+  error: |-
+# tests 6
+# pass 3
+### canonicalFooterOnly.test.mjs
+exit=1
+not ok 1 - home page, other public pages, member pages, auth pages and admin preview share one footer renderer
+  error: 'resources/js/layouts/pm/AuthPageFrame.tsx'
+# tests 3
+# pass 2
+# fail 1
+### communityAndDailyNavigation.test.mjs
+exit=1
+not ok 1 - community hides non-functional sort for guests and members, with accessible search and feed tabs
+  error: |-
+not ok 2 - member homepage profile link opens the private My profile page
+  error: |-
+not ok 3 - daily scenarios are scheduled, preserving previous drafts and scheduled publishing
+  error: |-
+    function DailyDraftReview({row,rules,settings,now,busy,error,perform,retryDraft,onBack,onRefresh}:{row:Draft;rules:Rules;settings:Settings;now:number;busy:boolean;error:string;perform:ReviewAction;retryDraft:(row:Draft,close?:boolean)=>void;onBack:()=>void;onRefresh:()=>void}) {
+# tests 3
+### brandingAdminHeader.test.mjs
+exit=1
+not ok 2 - admin and member share the compact header but retain role-specific controls
+  error: |-
+not ok 3 - admin sign-in shares the public header in logo-only mode and preserves the admin endpoint
+  error: |-
+# tests 5
+# pass 3
+# fail 2
+### ErrorPagesCheck.php
+exit=0
+PASS: nine shared error pages, artwork, recovery actions, and unsafe navigation rejection.
+### PublicFooterLinksCheck.php
+exit=1
+PASS: Default contains /contact
+FAIL: Public route exists: /contact
+### SharedFooterCoverageCheck.php
+exit=1
+FAIL: Guest, member and authentication shells have one shared footer
+### ContactPageAndFooterStaticCheck.php
+exit=1
+FAIL: Contact submission has a throttled endpoint
+### ExploreAiFooterLinkCheck.php
+exit=0
+PASS: Deliberately empty footer is not overwritten
+PASS: Previously removed coming-soon links remain removed

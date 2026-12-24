@@ -25,8 +25,9 @@ final class MemberEmailLoginTest extends TestCase
     {
         $this->app->instance('env', 'production');
         $member = User::factory()->create(['onboarding_step' => 3]);
-        $this->withSession(['member_login_challenge' => ['mode' => 'otp']])
-            ->post('/login', ['email' => strtoupper($member->email), 'password' => 'password', 'remember' => true])
+        // Outside the testing env Laravel enforces CSRF, so send a matching session token.
+        $this->withSession(['_token' => 'qa-csrf-token', 'member_login_challenge' => ['mode' => 'otp']])
+            ->post('/login', ['_token' => 'qa-csrf-token', 'email' => strtoupper($member->email), 'password' => 'password', 'remember' => true])
             ->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($member);
         $this->assertNull(session('member_login_challenge'));

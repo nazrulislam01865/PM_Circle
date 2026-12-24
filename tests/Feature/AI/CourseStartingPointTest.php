@@ -111,6 +111,8 @@ final class CourseStartingPointTest extends TestCase
     {
         $this->actingAs($this->member);
         foreach (array_keys($this->preferences) as $field) {
+            // 10 POSTs exceed the 6/min member-ai-submit limiter; reset it so validation is what is tested.
+            \Illuminate\Support\Facades\RateLimiter::clear(md5('member-ai-submit'.$this->member->getAuthIdentifier()));
             $input = $this->input();
             unset($input['subject']['starting_point'][$field]);
             $this->postJson('/ai/requests', $input)->assertUnprocessable()

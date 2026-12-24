@@ -54,7 +54,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
         $url = '/admin/learning/courses/'.$course->id;
         $this->actingAs($member)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
-        $this->actingAs($admin)->deleteJson($url, ['confirmation' => 'delete'])->assertUnprocessable();
+        $this->actingAs($admin)->deleteJson($url, ['confirmation' => 'DELETE NOW'])->assertUnprocessable();
         $this->deleteJson($url, ['confirmation' => ' dElEtE '])->assertOk()->assertJsonPath('deleted', true);
         $this->assertSoftDeleted('learning_courses', ['id' => $course->id]);
         $this->assertDatabaseHas('learning_courses', ['id' => $course->id, 'is_published' => false]);

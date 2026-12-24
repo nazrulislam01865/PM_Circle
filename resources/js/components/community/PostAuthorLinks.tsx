@@ -1,3 +1,4 @@
+import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
@@ -21,6 +22,10 @@ export function postAuthorUnavailable(post: Pick<PostPreview, 'author' | 'is_ano
 }
 
 export function PostAuthorLink({ href, name, avatar = false, unavailable, children }: { href?: string | null; name: string; avatar?: boolean; unavailable?: ProfileUnavailable; children: ReactNode }) {
+    const { available } = usePageVisibility();
+    // Keep the server-approved byline visible when profile navigation is disabled.
+    if (href && !unavailable && !available(href)) return <>{children}</>;
+
     const className = avatar ? 'pm-post-author-link pm-post-avatar-link' : 'pm-post-author-link';
     if (href && !unavailable) return <Link href={applicationUrl(href)} className={className} aria-label={`View ${name}'s profile`}>{children}</Link>;
     if (!unavailable) return <>{children}</>;

@@ -5,7 +5,7 @@ import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Award, History, Newspaper, ToggleRight } from 'lucide-react';
-import { aiManagementGroupFor, aiManagementGroups, aiSettingsLinks, aiWorkspaceLinks } from '@/components/admin/ai/workspace-navigation';
+import { aiManagementGroupFor, aiManagementGroups, aiSettingsLinks, aiWorkspaceLinks, canSeeRequestAllowances, requestAllowanceDestination } from '@/components/admin/ai/workspace-navigation';
 import { Brand } from '@/components/pm/Brand';
 import { CompactWorkspaceHeader } from '@/components/pm/CompactWorkspaceHeader';
 import { Avatar } from '@/components/pm/Avatar';
@@ -381,6 +381,9 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     {workspaceOpen ? <ChevronDown size={17} aria-hidden="true"/> : <ChevronRight size={17} aria-hidden="true"/>}
                 </button>
                 {workspaceOpen && <div id="pm-admin-ai-workspace-submenu" className="pm-admin-submenu pm-ai-workspace-nav" aria-label="AI Management">
+                    {canSeeRequestAllowances(can) && <Link className="pm-admin-submenu-link" href={applicationUrl(requestAllowanceDestination.href)} onClick={() => setMobileOpen(false)}>
+                        <CalendarDays size={18} aria-hidden="true"/><span>{requestAllowanceDestination.title}</span>
+                    </Link>}
                     {aiManagementGroups.map(item => <Link key={item.href} href={applicationUrl(item.href)} aria-current={active === item.href ? 'page' : undefined}
                         className={`pm-admin-submenu-link ${aiGroup?.key === item.key ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>
                         <item.icon size={18} aria-hidden="true"/><span>{item.title}</span>

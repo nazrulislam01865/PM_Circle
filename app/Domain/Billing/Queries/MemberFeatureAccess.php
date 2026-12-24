@@ -21,7 +21,7 @@ final class MemberFeatureAccess
 
     public static function interviewCounts(string $plan): array
     {
-        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return [];
+        if (! \App\Domain\Billing\Policies\FreeRelease::permits($plan, 'release_interview_ai')) return [];
         $options = ModuleAccess::value($plan, 'interview', match ($plan) { 'plus' => [0,1], 'pro' => [0,1,2], default => [] });
         return array_map(fn ($i) => [5,10,20][$i], $options);
     }
@@ -39,20 +39,26 @@ final class MemberFeatureAccess
 
     public static function allowsExamSimulator(string $plan): bool
     {
-        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return false;
+        return \App\Domain\Billing\Policies\FreeRelease::permits($plan, 'release_pmp')
+            && self::allowsExamWorkspace($plan);
+    }
+
+    public static function allowsExamWorkspace(string $plan): bool
+    {
+        if (! \App\Domain\Billing\Policies\FreeRelease::permits($plan, 'release_pmp') && $plan === 'free') return false;
         return ModuleAccess::enabled($plan, 'exam_browse') && array_intersect([1,2], [...self::examOptions($plan,'exam_practice'), ...self::examOptions($plan,'exam_mock')]) !== [];
     }
 
     public static function allowsExamSample(string $plan): bool
     {
-        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return false;
+        if (! \App\Domain\Billing\Policies\FreeRelease::permits($plan, 'release_pmp')) return false;
         return ModuleAccess::enabled($plan, 'exam_browse') && ModuleAccess::enabled($plan, 'exam_review')
             && (in_array(0, self::examOptions($plan, 'exam_practice'), true) || in_array(0, self::examOptions($plan, 'exam_mock'), true));
     }
 
     public static function resumeAi(string $plan, bool $advanced = false): bool
     {
-        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return false;
+        if (! \App\Domain\Billing\Policies\FreeRelease::permits($plan, 'release_resume_ai')) return false;
         $options = ModuleAccess::value($plan, 'resume_ai', match ($plan) { 'plus' => [0], 'pro' => [0,1], default => [] });
         return ModuleAccess::enabled($plan, 'resume') && ($advanced ? in_array(1,$options,true) : $options !== []);
     }
@@ -68,7 +74,8 @@ final class MemberFeatureAccess
         return match ($feature) {
             'pmp_explain', 'pmp_followup' => ModuleAccess::enabled($plan, 'exam_browse') && ModuleAccess::enabled($plan,'exam_review') && ModuleAccess::enabled($plan,'exam_ai', $legacy) && self::allowsExamSimulator($plan),
             AiFeatureCatalog::LESSON_ASSISTANT => ModuleAccess::enabled($plan,'lesson_ai', $legacy),
-            AiFeatureCatalog::STARTING_POINT => ModuleAccess::enabled($plan,'course_browse') && $legacy,
+            AiFeatureCatalog::STARTING_POINT => ModuleAccess::enabled($plan,'course_browse') && ($legacy || ($plan === 'free'
+                && ModuleAccess::enabled($plan, 'release_course_starting_point', false))),
             'interview_answer_review' => ModuleAccess::enabled($plan,'interview_feedback', $legacy) && self::interviewCounts($plan) !== [],
             'resume_analyze' => self::resumeAi($plan,true),
             'resume_rewrite' => self::resumeAi($plan),

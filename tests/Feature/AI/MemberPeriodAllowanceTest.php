@@ -79,6 +79,26 @@ final class MemberPeriodAllowanceTest extends TestCase
         $this->assertSame('2026-12-20 18:00:00',Limits::window('day')[0]->toDateTimeString());
     }
 
+    public function test_pending_requests_reserve_all_provider_output_and_settled_rows_use_actuals(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 04:00:00', 'UTC'));
+        $this->actingAs($this->admin()); $member = User::factory()->create();
+        $feature = 'lesson_ai_assistant';
+        $this->setRule(['feature'=>$feature, 'responses'=>20, 'output_tokens'=>2500]);
+        $this->usage($member->id, $feature, 'provider_status_unknown', '2026-12-21 03:00:00', 0, 900);
+        DB::table('ai_requests')->where('user_id', $member->id)->update(['member_period_output_hold'=>1924]);
+        // Main answer ceiling alone would leave 1,600 tokens. The real hold leaves only 576.
+        $this->assertFalse(Limits::admit($member->id, 'plus', $feature, 100, $room)); // no Free rule on Plus.
+        $this->assertNull($room);
+        $this->assertTrue(Limits::admit($member->id, 'free', $feature, 576, $room));
+        $this->assertSame(576, $room['remaining']);
+        $this->rejected(fn()=>Limits::assertOutputFits($room, 577));
+        $this->rejected(fn()=>Limits::admit($member->id, 'free', $feature, 577));
+        DB::table('ai_requests')->where('user_id', $member->id)->update(['status'=>'completed', 'output_tokens'=>400]);
+        $this->assertTrue(Limits::admit($member->id, 'free', $feature, 2100, $room));
+        $this->assertSame(2100, $room['remaining']);
+    }
+
     public function test_a_limit_or_credit_never_grants_free_member_a_paid_feature(): void
     {
         Http::preventStrayRequests();$this->actingAs($this->admin());$m=User::factory()->create();

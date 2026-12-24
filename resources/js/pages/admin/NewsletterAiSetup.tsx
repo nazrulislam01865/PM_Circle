@@ -1,3 +1,4 @@
+import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowanceShortcut';
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
@@ -61,6 +62,7 @@ export default function NewsletterAiSetup({ aiFeatures, readiness, ...studio }: 
             </div>}
         </div></Panel>
         {can('ai.manage_features') && <EditorialImageConnectionPicker sharedWith="the existing editorial image workflow" title="Newsletter hero image connection" onSaved={refresh} />}
+        <RequestAllowanceShortcut note="For member requests only. Staff newsletter generation uses the editorial connection and budget, not a member’s allowance."/>
         <ReadinessCard readiness={readiness} />
     </NewsletterStudio>;
 }

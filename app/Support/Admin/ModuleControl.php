@@ -178,13 +178,26 @@ final class ModuleControl
     /** Shared AI endpoints serve several modules, so their URL alone cannot decide. */
     public static function allowsAi(string $feature): bool
     {
-        $settings = self::settings();
+        // Private résumé import uses a separately metered direct-call feature,
+        // not a gateway catalog entry, but follows the same module switch.
+        if ($feature === 'resume_extract') $feature = 'resume_rewrite';
+        $snapshot = PageVisibility::load();
         foreach (self::MODULES as $key => $module) {
             if (in_array($feature, $module['ai'], true)) {
-                return self::state($settings, $key)['members'];
+                if (! self::state($snapshot['modules'], $key)['members']) return false;
+                break;
             }
         }
-
-        return true;
+        // Shared AI request URLs are not themselves hidden with a page. Respect
+        // the owner's broad workspace visibility when handling direct endpoints.
+        $workspace = match ($feature) {
+            'pmp_explain', 'pmp_followup' => '/exams/pmp',
+            'resume_analyze', 'resume_rewrite' => '/dashboard/resume-assistant',
+            'interview_answer_review' => '/interview-preparation',
+            'course_starting_point', 'lesson_ai_assistant', 'ask_ai' => '/dashboard/learning',
+            'daily_challenge_review', 'scenario_review', 'scenario_comment_review' => '/dashboard/daily-challenge',
+            default => null,
+        };
+        return $workspace === null || PageVisibility::blocked(PageVisibility::disabled($snapshot['settings']), $workspace) === null;
     }
 }

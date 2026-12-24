@@ -26,8 +26,14 @@ final class ModuleAccessController extends Controller
         // Central allowance rows, not historical matrix copies, are authoritative.
         $amounts = array_values(AiAllowancePolicy::amounts($allowances));
         $baseline['tokens'] = $amounts;
-        if ($published !== null) $published['tokens'] = $amounts;
-        if ($draft !== null) $draft['tokens'] = $amounts;
+        if ($published !== null) {
+            $published = ModuleAccessHistory::withReleaseDefaults($published);
+            $published['tokens'] = $amounts;
+        }
+        if ($draft !== null) {
+            $draft = ModuleAccessHistory::withReleaseDefaults($draft);
+            $draft['tokens'] = $amounts;
+        }
         return Inertia::render('admin/ModuleAccess', [
             'definitions' => ModuleAccess::definitions(), 'baseline' => $baseline,
             'published' => $published, 'draft' => $draft,

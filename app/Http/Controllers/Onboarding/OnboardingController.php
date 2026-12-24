@@ -136,6 +136,7 @@ class OnboardingController extends Controller
 
         return Inertia::render('auth/RegisterStep3', [
             'plans' => $this->catalog(signup: true),
+            'previewPlans' => $this->previewCatalog(),
             'temporaryAccessEnabled' => SetTemporaryMembership::enabled(),
             'mobileRequired' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
@@ -167,6 +168,18 @@ class OnboardingController extends Controller
             'emailVerified' => $request->user()->email_verified_at !== null,
             'mobileVerified' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
+    }
+
+    /** Display-only published tiers; never carry prices or signup authorization. */
+    public function previewCatalog(): array
+    {
+        if (! \App\Domain\Billing\Policies\FreeRelease::active()) return [];
+
+        return Plan::query()->where('active', true)->where('signup_visible', true)
+            ->whereIn('code', ['plus', 'pro'])->orderBy('code')
+            ->get(['code', 'name', 'benefits'])->map(fn (Plan $plan) => [
+                'code' => $plan->code, 'name' => $plan->name, 'benefits' => $plan->benefits ?? [],
+            ])->all();
     }
 
     /** @return array<int, array<string, mixed>> */

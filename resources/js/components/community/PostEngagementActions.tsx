@@ -11,11 +11,6 @@ import type { PostSecondaryActions } from './usePostSecondaryActions';
 
 const EMPTY_REACTION_COUNTS: ReactionCounts = {};
 
-// Discussion is open by default. Remember an explicit close when the feed
-// virtualizes a card, without retaining another viewer's preferences.
-const closedCommentPosts = new Set<number>();
-let commentViewer = 0;
-
 /** A single interaction contract for homepage, dashboard and public community posts. */
 export function PostEngagementActions({ postId, initial, total, version, breakdown = EMPTY_REACTION_COUNTS, comments, canInteract, onJoin, showSave = false, secondary, inlineComments = true, onReactionChange, onCommentAdded }: {
     postId: number;
@@ -33,7 +28,6 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
     onCommentAdded?: (count?: number) => void;
 }) {
     const viewer = usePage<{ auth?: { user?: { id: number } | null } }>().props.auth?.user?.id ?? 0;
-    if (viewer !== commentViewer) { closedCommentPosts.clear(); commentViewer = viewer; }
     const [summaryTotal, setSummaryTotal] = useState(total);
     const [summaryCounts, setSummaryCounts] = useState<ReactionCounts>(breakdown);
     const currentVersion = useRef<number | null>(version ?? null);
@@ -59,18 +53,14 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         setSummaryCounts(next);
         onReactionChange?.(reaction, count, next, responseVersion);
     };
-    const [expanded, setExpanded] = useState(() => canInteract && !closedCommentPosts.has(postId));
-    useEffect(() => setExpanded(canInteract && !closedCommentPosts.has(postId)), [postId, viewer, canInteract]);
-    const closeComments = () => {
-        closedCommentPosts.add(postId);
-        if (closedCommentPosts.size > 120) closedCommentPosts.delete(closedCommentPosts.values().next().value!);
-        setExpanded(false);
-    };
-    const toggleExpanded = () => {
-        if (expanded) closeComments();
-        else { closedCommentPosts.delete(postId); setExpanded(true); }
-    };
-    const discussionOpen = canInteract && inlineComments && expanded;
+    // Every card initially hides its comments. Keep the explicit open state
+    // local to this viewer and card so remounting or another feed cannot leak it.
+    const [openKey, setOpenKey] = useState<string | null>(null);
+    const cardKey = `${viewer}:${postId}`;
+    const discussionOpen = canInteract && inlineComments && openKey === cardKey;
+    useEffect(() => setOpenKey(null), [postId, viewer, canInteract, inlineComments]);
+    const closeComments = () => setOpenKey(null);
+    const toggleExpanded = () => setOpenKey(previous => previous === cardKey ? null : cardKey);
     const [commentCount, setCommentCount] = useState(comments);
     useEffect(() => setCommentCount(comments), [comments, postId]);
     const url = `/posts/${postId}`;

@@ -12,7 +12,7 @@ test('term preview preserves month end and extends from the active expiry', () =
 });
 test('all option criteria carry stable unique identifiers and publication is append-only', () => {
     const definitions = JSON.parse(read('config/module-access.json'));
-    assert.equal(definitions.length,38);
+    assert.equal(definitions.length,42);
     for (const feature of definitions.filter(f=>f.kind==='options')) {
         assert.equal(feature.option_ids.length,feature.options.length);
         assert.equal(new Set(feature.option_ids).size,feature.options.length);

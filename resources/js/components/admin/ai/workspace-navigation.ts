@@ -15,7 +15,16 @@ export const aiWorkspaceLinks = [
     { key: 'audit', title: 'Audit Logs', icon: History },
 ].map(item => ({ ...item, href: `${base}/${item.key}` }));
 
+export const requestAllowanceDestination = {
+    group: 'limits', title: 'Request allowances', href: '/admin/ai/usage-management?tab=requests', icon: CalendarDays,
+    description: 'Set daily, weekly or monthly AI limits for Free members and adjust an individual member’s allowance.',
+};
+export function canSeeRequestAllowances(can: (permission: string) => boolean) {
+    return can('ai_usage.view') && (can('ai_usage.manage') || can('ai_usage.assign') || (can('ai_credits.view') && can('ai_credits.assign')));
+}
+
 export const aiSettingsLinks = [
+    requestAllowanceDestination,
     { group: 'assistants', title: 'Course AI Assistant', href: '/admin/ai/course-assistant-settings', icon: BookOpen, description: 'Lesson tutoring, connection and member access.' },
     { group: 'assistants', title: 'Newsletter', href: '/admin/newsletter/ai-setup', icon: Newspaper, description: 'News scan, article writing, hero image and connection status.' },
     { group: 'assistants', title: 'Daily Challenge AI', href: '/admin/ai/daily-challenge/workspace?section=setup&tab=ai', icon: CalendarDays, description: 'Generate scenarios, review answers and manage scheduling and fallback.' },

@@ -1,0 +1,186 @@
+[
+  {
+    "width": 390,
+    "label": "Requests deep-link selects dedicated tab"
+  },
+  {
+    "width": 390,
+    "label": "submission needs audit reason"
+  },
+  {
+    "width": 390,
+    "label": "Free policy saved with correct weekly request and token values"
+  },
+  {
+    "width": 390,
+    "label": "second member directory page"
+  },
+  {
+    "width": 390,
+    "label": "new member filter and ID search"
+  },
+  {
+    "width": 390,
+    "label": "selected member receives independent monthly zero limit without clobbering Free policy"
+  },
+  {
+    "width": 390,
+    "label": "removal targets selected user only"
+  },
+  {
+    "width": 390,
+    "label": "pending grant locks member selection on ambiguous failure"
+  },
+  {
+    "width": 390,
+    "label": "ambiguous grant retries same reference and member"
+  },
+  {
+    "width": 390,
+    "label": "separate idempotent wallet allocation for selected user"
+  },
+  {
+    "width": 390,
+    "label": "all writes same-origin under application mount, with test CSRF header"
+  },
+  {
+    "width": 390,
+    "label": "none-permission surface"
+  },
+  {
+    "width": 390,
+    "label": "none-permission data fetches"
+  },
+  {
+    "width": 390,
+    "label": "plan-permission surface"
+  },
+  {
+    "width": 390,
+    "label": "plan-permission data fetches"
+  },
+  {
+    "width": 390,
+    "label": "credits-permission surface"
+  },
+  {
+    "width": 390,
+    "label": "credit-only operator sees no concurrency mutation"
+  },
+  {
+    "width": 390,
+    "label": "credits-permission data fetches"
+  },
+  {
+    "width": 390,
+    "label": "personal-permission surface"
+  },
+  {
+    "width": 390,
+    "label": "personal-quota operator sees no recent credit grants"
+  },
+  {
+    "width": 390,
+    "label": "nullable wallet renders legacy Members without restricted costs or credits"
+  },
+  {
+    "width": 390,
+    "label": "personal-permission data fetches"
+  },
+  {
+    "width": 390,
+    "label": "no unexpected network or uncaught browser errors"
+  },
+  {
+    "width": 1440,
+    "label": "Requests deep-link selects dedicated tab"
+  },
+  {
+    "width": 1440,
+    "label": "submission needs audit reason"
+  },
+  {
+    "width": 1440,
+    "label": "Free policy saved with correct weekly request and token values"
+  },
+  {
+    "width": 1440,
+    "label": "second member directory page"
+  },
+  {
+    "width": 1440,
+    "label": "new member filter and ID search"
+  },
+  {
+    "width": 1440,
+    "label": "selected member receives independent monthly zero limit without clobbering Free policy"
+  },
+  {
+    "width": 1440,
+    "label": "removal targets selected user only"
+  },
+  {
+    "width": 1440,
+    "label": "pending grant locks member selection on ambiguous failure"
+  },
+  {
+    "width": 1440,
+    "label": "ambiguous grant retries same reference and member"
+  },
+  {
+    "width": 1440,
+    "label": "separate idempotent wallet allocation for selected user"
+  },
+  {
+    "width": 1440,
+    "label": "all writes same-origin under application mount, with test CSRF header"
+  },
+  {
+    "width": 1440,
+    "label": "none-permission surface"
+  },
+  {
+    "width": 1440,
+    "label": "none-permission data fetches"
+  },
+  {
+    "width": 1440,
+    "label": "plan-permission surface"
+  },
+  {
+    "width": 1440,
+    "label": "plan-permission data fetches"
+  },
+  {
+    "width": 1440,
+    "label": "credits-permission surface"
+  },
+  {
+    "width": 1440,
+    "label": "credit-only operator sees no concurrency mutation"
+  },
+  {
+    "width": 1440,
+    "label": "credits-permission data fetches"
+  },
+  {
+    "width": 1440,
+    "label": "personal-permission surface"
+  },
+  {
+    "width": 1440,
+    "label": "personal-quota operator sees no recent credit grants"
+  },
+  {
+    "width": 1440,
+    "label": "nullable wallet renders legacy Members without restricted costs or credits"
+  },
+  {
+    "width": 1440,
+    "label": "personal-permission data fetches"
+  },
+  {
+    "width": 1440,
+    "label": "no unexpected network or uncaught browser errors"
+  }
+]

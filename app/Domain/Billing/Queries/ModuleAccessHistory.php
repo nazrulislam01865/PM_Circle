@@ -7,6 +7,21 @@ use Illuminate\Support\Facades\DB;
 /** Store stable option IDs in history, while keeping the live positional API compatible. */
 final class ModuleAccessHistory
 {
+    // Existing published matrices and saved drafts predate release access controls.
+    // Only add these known opt-ins, never reset existing rows or infer authorization
+    // for any future, missing feature. False preserves the pre-upgrade deny state.
+    private const RELEASE_OPT_INS = [
+        'release_pmp', 'release_resume_ai', 'release_interview_ai', 'release_course_starting_point',
+    ];
+
+    public static function withReleaseDefaults(array $matrix): array
+    {
+        foreach (self::RELEASE_OPT_INS as $key) {
+            if (! array_key_exists($key, $matrix)) $matrix[$key] = [false, false, false];
+        }
+        return $matrix;
+    }
+
     public static function encode(array $matrix): array
     {
         foreach (ModuleAccess::definitions() as $feature) {
@@ -22,6 +37,7 @@ final class ModuleAccessHistory
 
     public static function restore(array $snapshot): ?array
     {
+        $snapshot = self::withReleaseDefaults($snapshot);
         $matrix = [];
         foreach (ModuleAccess::definitions() as $feature) {
             $key = $feature['key'];

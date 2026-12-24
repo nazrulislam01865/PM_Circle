@@ -55,7 +55,7 @@ final class AiExecutionService
                 $plan = $membership['code'];
                 $featureCode = $request->feature_code === 'ask_ai' && LessonAiContext::isLesson($request->subject_type)
                     ? AiFeatureCatalog::LESSON_ASSISTANT : $request->feature_code;
-                if (! config('pm-ai.enabled') || ! $settings->enabled) throw new AiFailure('FEATURE_DISABLED', 503);
+                if (! config('pm-ai.enabled') || ! $settings->enabled || ! \App\Support\Admin\ModuleControl::allowsAi($featureCode)) throw new AiFailure('FEATURE_DISABLED', 503);
                 if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($plan, $featureCode, $settings->min_plan)
                     || ($membership['source'] === 'complimentary' && $featureCode !== 'daily_challenge_review' && ! AiAllowancePolicy::allowsComplimentary($plan))) {
                     throw new AiFailure('NOT_ENTITLED', 403);
@@ -206,6 +206,14 @@ final class AiExecutionService
                 && (bool) config('pm-ai.daily_challenge_skip_generation_moderation', false);
             $useExternalModeration = (! $isPmpTutor || (bool) config('pm-ai.pmp_external_moderation'))
                 && ! $skipDailyGenerationModeration;
+            // A worker must not add paid classifier calls to a member request quoted
+            // with PMP external moderation off. Reject this pending request, rather
+            // than skipping newly required moderation or exceeding its pinned hold.
+            if ($isPmpTutor && $useExternalModeration && $request->user_id !== null
+                && $request->member_period_output_hold !== null
+                && (int) $request->member_period_output_hold <= (int) $request->max_output_tokens) {
+                throw new AiFailure('CONFIGURATION_CHANGED', 409);
+            }
             if (LessonAiContext::isLesson($request->subject_type)) unset($context['lesson_limits'], $context['context']['estimated_input_chars']);
             $context['_ai_feature_code'] = $request->feature_code;
             $providerStarted = true;

@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Domain\Billing\Queries\MemberFeatureAccess;
 use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Billing\Queries\ModuleAccessHistory;
 use App\Domain\AI\Services\AiAllowancePolicy;
 use App\Domain\AI\Services\AiMemberAllowance;
 use App\Domain\AI\Services\AiCreditService;
@@ -17,6 +18,41 @@ final class ModuleAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_legacy_policy_and_history_receive_default_deny_release_optins_without_losing_saved_values(): void
+    {
+        $this->withoutVite();
+        $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now(),'onboarding_step'=>3]);
+        $legacy = ModuleAccess::baseline();
+        $release = ['release_pmp', 'release_resume_ai', 'release_interview_ai', 'release_course_starting_point'];
+        foreach ($release as $key) unset($legacy[$key]);
+        $legacy['community'][0] = false;
+        DB::table('membership_module_access')->where('id',1)->update([
+            'published' => json_encode($legacy, JSON_THROW_ON_ERROR),
+            'draft' => json_encode($legacy, JSON_THROW_ON_ERROR),
+            'revision' => 1,
+        ]);
+        $history = ModuleAccessHistory::encode($legacy);
+        $restored = ModuleAccessHistory::restore($history);
+        foreach ($release as $key) {
+            $this->assertSame([false, false, false], $restored[$key]);
+        }
+        $this->assertFalse($restored['community'][0]);
+        $restored['release_pmp'][0] = true;
+        $this->assertTrue(ModuleAccessHistory::restore(ModuleAccessHistory::encode($restored))['release_pmp'][0]);
+        $history['release_pmp'] = [true];
+        $this->assertNull(ModuleAccessHistory::restore($history));
+        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(function (Assert $page) use ($release) {
+            foreach ($release as $key) {
+                foreach (['published', 'draft'] as $state) {
+                    $page->where($state.'.'.$key, [false, false, false]);
+                }
+            }
+            return $page->where('published.community.0', false)->where('draft.community.0', false);
+        });
+        // Opening old data is read-only.
+        $this->assertArrayNotHasKey('release_pmp', json_decode(DB::table('membership_module_access')->where('id',1)->value('published'), true, 512, JSON_THROW_ON_ERROR));
+    }
+
     public function test_admin_only_and_draft_does_not_publish(): void
     {
         $this->withoutVite();
@@ -25,7 +61,7 @@ final class ModuleAccessTest extends TestCase
         $matrix = ModuleAccess::baseline();
         $allowanceCount = DB::table('ai_plan_allowances')->count();
         $this->actingAs($member)->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertForbidden();
-        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page->component('admin/ModuleAccess')->has('definitions',38)->where('revision',0));
+        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page->component('admin/ModuleAccess')->has('definitions',42)->where('revision',0));
         $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'draft','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNull(DB::table('membership_module_access')->where('id',1)->value('published'));
         $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertSessionHasErrors('matrix');

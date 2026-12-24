@@ -1,0 +1,6 @@
+parsed app/Domain/AI/Services/AiBudgetService.php
+parsed app/Domain/AI/Services/AiMemberPeriodLimits.php
+parsed app/Domain/AI/Services/AiGateway.php
+parsed app/Domain/AI/Services/AiExecutionService.php
+parsed tests/Feature/AI/MemberPeriodAllowanceTest.php
+parsed database/migrations/2026_12_25_000215_pin_member_period_output_hold.php

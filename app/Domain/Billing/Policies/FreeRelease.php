@@ -19,33 +19,54 @@ final class FreeRelease
         return $plan === 'free' && self::active();
     }
 
-    public static function deniesAi(string $plan, string $feature): bool
+    /** Release opt-ins never change billing or create a grant of a module or credits.
+     * Older snapshots and unpublished drafts fail closed. Paid member career access
+     * retains the commercial permissions it already had during the Free release.
+     */
+    public static function permits(string $plan, string $key): bool
     {
-        return self::restricts($plan) && in_array($feature, [
-            'resume_analyze', 'resume_rewrite', 'interview_answer_review',
-            'course_starting_point', 'pmp_explain', 'pmp_followup',
-        ], true);
+        if (! in_array($plan, ['free','plus','pro'], true)
+            || ! in_array($key, ['release_pmp','release_resume_ai','release_interview_ai','release_course_starting_point'], true)) {
+            return false;
+        }
+        if (! self::active()) return true;
+        if ($key !== 'release_pmp' && $plan !== 'free') return true;
+        return \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, $key, false);
     }
 
-    /** Guest/Free discovery must not advertise unavailable generation workspaces.
-     * Existing paid terms, staff tools and manual resume editing are unaffected.
-     * The protected old interview result/attempt routes retain their own access checks.
-     */
-    public static function unfinishedVisibilityRules(): array
+    public static function deniesAi(string $plan, string $feature): bool
     {
-        return self::active() ? [
+        $gate = match ($feature) {
+            'resume_analyze', 'resume_rewrite', 'resume_extract' => 'release_resume_ai',
+            'interview_answer_review' => 'release_interview_ai',
+            'course_starting_point' => 'release_course_starting_point',
+            'pmp_explain', 'pmp_followup' => 'release_pmp',
+            default => null,
+        };
+        return $gate !== null && ! self::permits($plan, $gate);
+    }
+
+    /** Do not expose an unlocked member workspace to guests. */
+    public static function unfinishedVisibilityRules(?string $plan = null): array
+    {
+        if (! self::active()) return [];
+        $paths = [];
+        if ($plan === null || ! self::permits($plan, 'release_resume_ai')) $paths[] = '/ai-resume-assistant';
+        if ($plan === null || ! self::permits($plan, 'release_interview_ai')) {
+            $paths = [...$paths, '/interview-preparation', '/dashboard/features/interview'];
+        }
+        return $paths ? [
             ['key' => 'free-release:ai-preview', 'title' => 'AI career tools',
-                'paths' => ['/ai-resume-assistant', '/interview-preparation', '/dashboard/features/interview'],
-                'reason' => 'AI career generation is not available during the Free release.'],
+                'paths' => $paths, 'reason' => 'AI career generation is not available during the Free release.'],
         ] : [];
     }
 
     /** The simulator catalog currently redirects members into PMP and lists its public details. */
-    public static function visibilityRules(): array
+    public static function visibilityRules(?string $plan = null): array
     {
         if (! self::active()) return [];
 
-        return [
+        $rules = [
             ['key' => 'free-release:pmp', 'title' => 'PMP Exam Simulator',
                 'paths' => ['/simulators', '/exam-simulator', '/exam-simulator/pmp/*', '/exams/pmp/*', '/dashboard/features/pmp'],
                 'reason' => 'The PMP simulator is not available during the Free release.'],
@@ -58,5 +79,6 @@ final class FreeRelease
                 'paths' => ['/how-to-purchase', '/pricing?view=checkout', '/membership?view=checkout'],
                 'reason' => 'Paid checkout is not available during the Free release.'],
         ];
+        return $plan !== null && self::permits($plan, 'release_pmp') ? array_slice($rules, 1) : $rules;
     }
 }

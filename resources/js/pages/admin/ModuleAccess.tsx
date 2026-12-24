@@ -1,6 +1,6 @@
 import { useAdminAccess } from '@/lib/admin-access';
 import { useState } from 'react';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
@@ -9,6 +9,7 @@ import { PlanSummaryCards } from '@/components/admin/membership/PlanSummaryCards
 import { MembershipTabs } from '@/components/admin/membership/MembershipTabs';
 import { planCodes, planName, type Duration, type SignupPlan } from '@/components/admin/membership/catalog';
 import { AccessMatrix, describe, type Feature, type Matrix, type Value } from '@/components/admin/module-access/AccessMatrix';
+import { canSeeRequestAllowances, requestAllowanceDestination } from '@/components/admin/ai/workspace-navigation';
 
 type Props = { definitions: Feature[]; baseline: Matrix; published: Matrix | null; draft: Matrix | null; revision: number; allowanceRevision: string; prices: Duration[]; signupPlans: SignupPlan[]; history: {revision:number; actor_id:number | null; source:string; created_at:string; matrix:Matrix | null}[] };
 const path = '/admin/module-access';
@@ -30,7 +31,7 @@ export default function ModuleAccess({ definitions, baseline, published, draft, 
     const changed = definitions.some(f => f.key !== 'tokens' && JSON.stringify(matrix[f.key]) !== JSON.stringify(reference[f.key]));
     const differences = definitions.flatMap(f=>f.key === 'tokens' ? [] : planCodes.flatMap((code,i)=>JSON.stringify(matrix[f.key][i]) === JSON.stringify(reference[f.key][i]) ? [] : [{key:`${f.key}-${code}`,feature:f.name,plan:planName(code,signupPlans),before:describe(f,reference[f.key][i],i),after:describe(f,matrix[f.key][i],i)}]));
     const stale = editRevision !== revision || editAllowanceRevision !== allowanceRevision;
-    const groupIcons: Record<string, string> = {'All modules': 'all', 'Community & profile': 'community', 'Courses & learning': 'learning', 'Exam practice & challenges': 'exams', 'Career & events': 'career', 'AI tokens & support': 'ai-support'};
+    const groupIcons: Record<string, string> = {'All modules': 'all', 'Community & profile': 'community', 'Courses & learning': 'learning', 'Exam practice & challenges': 'exams', 'Career & events': 'career', 'AI tokens & support': 'ai-support', 'Release access': 'exams'};
     const groups = ['All modules', ...new Set(definitions.map(f => f.group))];
     const term = search.trim().toLowerCase();
     const filtered = definitions.filter(f => (group === 'All modules' || group === f.group) && `${f.name} ${f.detail}`.toLowerCase().includes(term));
@@ -80,6 +81,12 @@ export default function ModuleAccess({ definitions, baseline, published, draft, 
                     <div className="pm-admin-field pm-module-search">
                         <Input type="search" placeholder="Search features" aria-label="Search features" value={search} onChange={e => setSearch(e.target.value)}/>
                     </div>
+                </div>
+                <div className="pm-admin-hint">
+                    <strong>Grant access by membership plan.</strong> Choose the permitted features for Free, Plus and Pro.
+                    Features restricted during this release require their explicit release opt-in as well as the feature's existing permissions and enabled module.
+                    Publishing updates access only; it does not enable checkout, change a member's subscription or grant AI credits.
+                    {canSeeRequestAllowances(can) && <> Set daily, weekly or monthly AI requests and individual limits separately in <Link href={applicationUrl(requestAllowanceDestination.href)}>Request allowances</Link>.</>}
                 </div>
                 <MembershipTabs options={groups.map(g => ({ value: g, label: g, icon: groupIcons[g] }))} value={group} onChange={setGroup} label="Filter modules" disabled={busy}/>
                 <AccessMatrix planNames={planCodes.map(code => planName(code, signupPlans))} features={filtered} matrix={matrix} change={change} disabled={!canManage || busy || stale}/>

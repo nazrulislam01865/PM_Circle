@@ -31,8 +31,8 @@ final class PlanAccessCriteriaTest extends TestCase
     {
         $definitions = ModuleAccess::definitions();
         $baseline = ModuleAccess::baseline();
-        $this->assertCount(38, $definitions);
-        $this->assertCount(38, $baseline);
+        $this->assertCount(42, $definitions);
+        $this->assertCount(42, $baseline);
         DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($baseline, JSON_THROW_ON_ERROR)]);
         app(ModuleAccess::class)->forget();
         DB::enableQueryLog();

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Mail\SignupVerificationCode;
+use App\Mail\ExistingAccountSignupReminder;
+use App\Models\User;
 use App\Services\Email\EmailService;
 use App\Support\SignupVerificationMode;
 use Illuminate\Http\JsonResponse;
@@ -29,8 +31,8 @@ class EmailVerificationCodeController extends Controller
         ])->validate();
         $email = mb_strtolower(trim($data['email']));
 
-        // Verify control of the address before disclosing account existence. Sending the
-        // same challenge in both cases also keeps delivery and throttling behavior equal.
+        // Do not disclose account existence to the requester. Known addresses receive
+        // private sign-in guidance rather than a registration credential.
         // Bound requests for the same address across sessions/IPs (Redis in production).
         $emailLimit = 'signup-email:'.hash('sha256', $email);
         if (RateLimiter::tooManyAttempts($emailLimit, 3)) {
@@ -49,25 +51,32 @@ class EmailVerificationCodeController extends Controller
         }
 
         $code = $mode === 'fixed' ? SignupVerificationMode::FIXED_CODE : (string) random_int(100000, 999999);
+        RateLimiter::hit($emailLimit, 600);
+        $canVerify = $mode === 'fixed';
         if ($mode === 'email') {
+            $exists = User::query()->whereRaw('LOWER(email) = ?', [$email])->exists();
             try {
-                $emailService->send(
-                    $email,
-                    new SignupVerificationCode($code),
-                    view('mail.signup-verification-code-text', ['code' => $code])->render(),
-                );
+                if ($exists) {
+                    $emailService->send($email, new ExistingAccountSignupReminder(),
+                        view('mail.existing-account-signup-reminder-text')->render());
+                } else {
+                    $emailService->send($email, new SignupVerificationCode($code),
+                        view('mail.signup-verification-code-text', ['code' => $code])->render());
+                    $canVerify = true;
+                }
             } catch (Throwable $exception) {
-                Log::warning('Signup verification email delivery failed.', ['exception_type' => $exception::class]);
-                return response()->json(['message' => 'We could not send the email. Please try again.'], 503);
+                // A provider decision or failure must not make known and unknown
+                // accounts distinguishable, or leave a usable undelivered credential.
+                Log::warning('Signup email delivery failed.', ['exception_type' => $exception::class]);
             }
         }
-
-        RateLimiter::hit($emailLimit, 600);
 
         $request->session()->forget(['signup_verified_email', 'signup_verified_mobile', 'signup_mobile_challenge', \App\Support\GoogleMemberAuth::SIGNUP]);
         $request->session()->put('signup_email_challenge', [
             'email' => $email,
             'code_hash' => hash_hmac('sha256', $email.':'.$code, config('app.key')),
+            // Decoys share the genuine challenge's cooldown, expiry and attempt budget.
+            'can_verify' => $canVerify,
             'expires_at' => time() + self::CODE_LIFETIME,
             'sent_at' => time(),
             'attempts' => 0,
@@ -75,7 +84,7 @@ class EmailVerificationCodeController extends Controller
 
         return response()->json($mode === 'fixed'
             ? ['message' => 'Use the local testing code below.', 'development_code' => $code, 'expires_in' => self::CODE_LIFETIME, 'resend_in' => 60]
-            : ['message' => 'Verification code sent. Check your email.', 'expires_in' => self::CODE_LIFETIME, 'resend_in' => 60]);
+            : ['message' => 'Check your inbox for instructions to continue.', 'expires_in' => self::CODE_LIFETIME, 'resend_in' => 60]);
     }
 
     public function verifyCode(Request $request): JsonResponse
@@ -98,7 +107,7 @@ class EmailVerificationCodeController extends Controller
         }
 
         $submittedHash = hash_hmac('sha256', $email.':'.$data['code'], config('app.key'));
-        if (! hash_equals($challenge['code_hash'], $submittedHash)) {
+        if (! hash_equals($challenge['code_hash'], $submittedHash) || ! ($challenge['can_verify'] ?? false)) {
             $challenge['attempts']++;
             $request->session()->put('signup_email_challenge', $challenge);
             return response()->json(['message' => 'Incorrect code. Please try again.'], 422);

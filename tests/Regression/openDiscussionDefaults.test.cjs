@@ -56,14 +56,13 @@ const {readPreview} = load('components/community/InlinePostComments.tsx');
 const secondary = {saved:false,saveBusy:false,share:noOp,toggleSave:noOp};
 const post = {id:71,title:'Synthetic post',body:'Contents',author:{name:'Author'},comments_count:0};
 const content = require('../../resources/js/data/community-public.json');
-test('new inline preview immediately renders open composer at zero and positive counts, guests and closed posts do not', ()=>{
+test('new post cards start collapsed at zero and positive counts; guests and closed posts do not open', ()=>{
     user=member;
     for (const comments of [0,7]) {
         const html=renderToStaticMarkup(h(action,{postId:10,total:0,comments,canInteract:true,onJoin:noOp,secondary}));
-        assert.match(html,/aria-expanded="true"/);
-        assert.match(html,/id="inline-comments-10"/);
-        assert.match(html,/data-open-composer="true"/);
-        assert.match(html,comments===0?/No comments yet/:/Loading comments/);
+        assert.match(html,/aria-expanded="false"/);
+        assert.doesNotMatch(html,/id="inline-comments-10"/);
+        assert.doesNotMatch(html,/data-open-composer="true"|No comments yet|Loading comments/);
     }
     const closed=renderToStaticMarkup(h(action,{postId:11,total:0,comments:2,canInteract:true,onJoin:noOp,secondary,inlineComments:false}));
     assert.doesNotMatch(closed,/data-open-composer/);

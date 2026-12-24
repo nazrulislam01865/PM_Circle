@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Http\Responses\PrivateResetLinkResponse;
 use App\Http\Responses\InvalidRecoveryLinkResponse;
 use App\Mail\PasswordResetLink;
+use App\Mail\ExistingAccountSignupReminder;
 use App\Mail\SignupVerificationCode;
 use App\Models\User;
 use App\Support\ApplicationPath;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 final class ReleaseAuthenticationAcceptanceTest extends TestCase
@@ -84,17 +86,108 @@ final class ReleaseAuthenticationAcceptanceTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => $email]);
     }
 
-    public function test_duplicate_is_rejected_only_after_proof_without_a_second_account(): void
+    public function test_existing_signup_receives_private_reminder_and_public_flow_is_indistinguishable(): void
     {
-        $user = User::factory()->create(['email' => 'existing-member@example.test']);
-        foreach ([$user->email, 'not-yet-registered@example.test'] as $address) {
+        $existing = User::factory()->create(['email' => 'existing-member@example.test']);
+        $unknown = 'not-yet-registered@example.test';
+        $send = ApplicationPath::url('/api/auth/send-verification-code');
+        $verify = ApplicationPath::url('/api/auth/verify-code');
+        foreach ([$existing->email, $unknown] as $address) {
             $this->postJson(route('join.email'), ['email' => $address])->assertUnprocessable()
                 ->assertJsonPath('errors.email.0', 'Verify this email address to continue.');
         }
-        $code = $this->signupStepOne($user->email);
-        $this->postJson(ApplicationPath::url('/api/auth/verify-code'), ['email' => $user->email, 'code' => $code])->assertOk();
-        $this->postJson(route('join.email'), ['email' => $user->email])->assertUnprocessable()->assertJsonValidationErrors('email');
-        $this->assertSame(1, User::whereEmail($user->email)->count());
+
+        $response = $this->postJson($send, ['email' => strtoupper($existing->email)])->assertOk()->json();
+        Mail::assertSent(ExistingAccountSignupReminder::class, fn ($mail) => $mail->hasTo($existing->email));
+        Mail::assertNotSent(SignupVerificationCode::class);
+        $this->assertFalse(session('signup_email_challenge.can_verify'));
+        $this->postJson($send, ['email' => $existing->email])->assertStatus(429);
+        // Even deliberately matching the server's decoy hash cannot verify it.
+        $challenge = session('signup_email_challenge');
+        $challenge['code_hash'] = hash_hmac('sha256', $existing->email.':123456', config('app.key'));
+        $this->withSession(['signup_email_challenge' => $challenge])->postJson($verify, ['email' => $existing->email, 'code' => '123456'])
+            ->assertUnprocessable()->assertJsonPath('message', 'Incorrect code. Please try again.')->assertSessionMissing('signup_verified_email');
+        $this->postJson(route('join.email'), ['email' => $existing->email])->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'Verify this email address to continue.');
+        $this->assertSame(1, User::whereEmail($existing->email)->count());
+
+        $challenge['sent_at'] = time() - 61;
+        $this->withSession(['signup_email_challenge' => $challenge])->postJson($send, ['email' => $unknown])
+            ->assertOk()->assertExactJson($response);
+        $this->assertSame(['message' => 'Check your inbox for instructions to continue.', 'expires_in' => 900, 'resend_in' => 60], $response);
+        $this->assertTrue(session('signup_email_challenge.can_verify'));
+        $this->postJson($send, ['email' => $unknown])->assertStatus(429);
+        Mail::assertSent(SignupVerificationCode::class, fn ($m) => $m->hasTo($unknown));
+        $this->assertGuest();
+    }
+
+    public function test_signup_requests_share_the_same_per_address_rate_limit(): void
+    {
+        $known = User::factory()->create()->email;
+        $unknown = 'signup-rate-limit@example.test';
+        $send = ApplicationPath::url('/api/auth/send-verification-code');
+        foreach ([$known, $unknown] as $email) {
+            for ($i = 0; $i < 3; $i++) {
+                $this->withSession(['signup_email_challenge' => null])->postJson($send, ['email' => $email])->assertOk();
+            }
+            $this->withSession(['signup_email_challenge' => null])->postJson($send, ['email' => $email])
+                ->assertStatus(429)->assertExactJson(['message' => 'Too many codes requested. Please try again later.']);
+        }
+        Mail::assertSent(ExistingAccountSignupReminder::class, 3);
+        Mail::assertSent(SignupVerificationCode::class, 3);
+    }
+
+    public function test_address_registered_while_signup_is_in_progress_cannot_create_a_duplicate(): void
+    {
+        $email = 'concurrent-registration@example.test';
+        $code = $this->signupStepOne($email);
+        User::factory()->create(['email' => $email]);
+        $this->postJson(ApplicationPath::url('/api/auth/verify-code'), ['email' => $email, 'code' => $code])->assertOk();
+        $this->postJson(route('join.email'), ['email' => $email])->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->assertSame(1, User::whereEmail($email)->count());
+        $this->assertGuest();
+    }
+
+    public function test_fixed_local_mode_keeps_its_development_code_and_duplicate_guard(): void
+    {
+        config(['pmwaypoint.signup_verification_mode' => 'fixed']);
+        $email = User::factory()->create()->email;
+        $this->postJson(ApplicationPath::url('/api/auth/send-verification-code'), ['email' => $email])
+            ->assertOk()->assertJsonPath('development_code', '123456');
+        Mail::assertNothingSent();
+        $this->postJson(ApplicationPath::url('/api/auth/verify-code'), ['email' => $email, 'code' => '123456'])->assertOk();
+        $this->postJson(route('join.email'), ['email' => $email])->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_e2a_sends_the_correct_private_message_and_failed_delivery_never_verifies(): void
+    {
+        config(['transactional-mail.provider' => 'e2a', 'transactional-mail.e2a.api_key' => 'fixture-key',
+            'transactional-mail.e2a.sender' => 'sender@example.invalid']);
+        Http::preventStrayRequests();
+        Http::fake(['https://api.e2a.dev/v1/agents/*/messages' => Http::sequence()
+            ->push(['status' => 'sent'], 200)->push(['status' => 'sent'], 200)->push(['status' => 'review'], 202)]);
+        $email = User::factory()->create()->email;
+        $send = ApplicationPath::url('/api/auth/send-verification-code');
+        $verify = ApplicationPath::url('/api/auth/verify-code');
+        $response = $this->postJson($send, ['email' => $email])->assertOk()->json();
+        $first = Http::recorded()->first()[0];
+        $this->assertSame([$email], $first['to']);
+        $this->assertStringContainsString('already belongs', $first['text']);
+        $this->assertStringNotContainsString('Your verification code is', $first['text']);
+        $challenge = session('signup_email_challenge');
+        $challenge['sent_at'] = time() - 61;
+        $new = 'e2a-new@example.test';
+        $this->withSession(['signup_email_challenge' => $challenge])->postJson($send, ['email' => $new])->assertOk()->assertExactJson($response);
+        preg_match('/Your verification code is ([0-9]{6})/', Http::recorded()->last()[0]['text'], $matches);
+        $this->assertNotEmpty($matches[1]);
+        $this->postJson($verify, ['email' => $new, 'code' => $matches[1]])->assertOk();
+        $failed = 'e2a-failed@example.test';
+        $this->postJson($send, ['email' => $failed])->assertOk()->assertExactJson($response);
+        preg_match('/Your verification code is ([0-9]{6})/', Http::recorded()->last()[0]['text'], $failedMatches);
+        $this->assertNotEmpty($failedMatches[1]);
+        $this->assertFalse(session('signup_email_challenge.can_verify'));
+        $this->postJson($verify, ['email' => $failed, 'code' => $failedMatches[1]])->assertUnprocessable()->assertSessionMissing('signup_verified_email');
         $this->assertGuest();
     }
 

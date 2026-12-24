@@ -1,3 +1,4 @@
+import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowanceShortcut';
 import { useAdminAccess } from '@/lib/admin-access';
 import { ReportRowAction, ReportRowActions } from '@/components/admin/career-trends/ReportRowActions';
 import { applicationUrl } from '@/lib/application-url';
@@ -201,6 +202,7 @@ function AiSetup({rules,settings,connection,reviewConnection,timeout,fail,coverM
             <ConnectionPanel inline feature="daily-challenge" dailyOperation="scenario_generate" connection={connection??{model:null,configured:false,connected:false,checked_at:null,message:"No saved connection",code:"PROVIDER_NOT_CONFIGURED"}}/>
             <ConnectionPanel inline feature="daily-challenge" dailyOperation="daily_challenge_review" connection={reviewConnection??{model:null,configured:false,connected:false,checked_at:null,message:"No saved review connection",code:"PROVIDER_NOT_CONFIGURED"}}>
                 <form className="pm-dc-form" onSubmit={e=>{e.preventDefault();reviewForm.put(applicationUrl(`${base}/settings`),{preserveScroll:true,...fail});}}>
+                    <RequestAllowanceShortcut note="Member request allowances apply alongside the Daily Challenge answer-review settings."/>
                     <p className="pm-dc-muted">Evaluate top-level member answers using the published challenge rubric. Discussion replies are not scored. This connection is independent of generation and images.</p>
                     <CheckField checked={reviewForm.data.auto_review} onChange={v=>reviewForm.setData('auto_review',v)}>Automatically review answers</CheckField>
                     <div className="pm-admin-field-grid"><TextField name="review_limit" title="Daily answer reviews per member" type="number" min={1} max={50} value={reviewForm.data.max_reviews_per_user_daily} onChange={v=>reviewForm.setData('max_reviews_per_user_daily',Number(v))} error={reviewForm.errors.max_reviews_per_user_daily}/></div>

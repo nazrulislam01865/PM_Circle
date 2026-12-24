@@ -36,7 +36,7 @@ final class EnforceModuleAccess
         if ($published === null && ! in_array($feature, ['exam_workspace', 'exam_sample', 'interview', 'activity', 'insights'], true)) return $next($request);
         $plan = app(CurrentMemberPlan::class)->code($user);
         $allowed = match ($feature) {
-            'exam_workspace' => MemberFeatureAccess::allowsExamSimulator($plan),
+            'exam_workspace' => $request->routeIs('exams.scrum.index') ? MemberFeatureAccess::allowsExamWorkspace($plan) : MemberFeatureAccess::allowsExamSimulator($plan),
             'exam_sample' => MemberFeatureAccess::allowsExamSample($plan),
             'interview' => MemberFeatureAccess::interviewCounts($plan) !== [],
             'activity', 'insights' => ModuleAccess::enabled($plan, $feature, MemberFeatureAccess::allows($plan, 'plus')),

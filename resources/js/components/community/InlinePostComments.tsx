@@ -15,7 +15,7 @@ import type { RequestToJoin } from '@/components/home/HomeEngagement';
 
 type PreviewResponse = { data: SavedComment[]; has_more: boolean };
 
-// Previews are open, but their bounded read remains deferred until the visible
+// Once a preview is opened, its bounded read remains deferred until the visible
 // feed approaches them. Limit concurrent reads across the entire virtual feed.
 const MAX_PREVIEW_READS = 3;
 const previewReads: (() => void)[] = [];

@@ -1,3 +1,4 @@
+import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowanceShortcut';
 import { AiSpendingLimits } from '@/components/admin/ai/AiSpendingLimits';
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
@@ -336,6 +337,7 @@ export default function AiWorkspace({section, interviewContext = false, guidedCo
         finally {lock.current=false;setBusy(false);}
     }
     const changeCredentialProvider = (value:string) => {const profile=providerProfiles.find(p=>String(p.id)===value);const slot=profile?.adapter==='openai'&&initialSlot===imageSlot?imageSlot:(profile?.text_slot ?? 'api_key');setFields(previous=>({...previous,provider_id:value,slot,pool_label:credentials.find(k=>k.source==='environment'&&k.slot===slot)?.pool??previous.pool_label}));};
+    if (settingsPage) content = <><RequestAllowanceShortcut note="Member allowances are separate from model and provider settings." />{content}</>;
     if (interviewContext) return <AdminLayout title="Interview preparation" subtitle="Manage questions, member options, practice and AI settings." active="/admin/interview-preparation">
         <Head title="Interview preparation - AI settings | PMwaypoint Admin"/>
         <InterviewAdminTabs active="ai"/>

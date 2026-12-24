@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 final class AiBudgetService
 {
     public function reserve(int $requestId, string $feature, array $context, array $prices,
-        int $maxOutput, ?string $provider = null): void
+        int $maxOutput, ?string $provider = null, ?\Closure $verifyMemberOutput = null): void
     {
         $prices = app(AiFeatureRouting::class)->snapshot($requestId, $feature, $prices, $context['trend_generation_attempt'] ?? null, $provider, ! empty($context['trend_manual_retry']));
         // Conservative admission estimate; actual usage reconciles after the provider responds.
@@ -22,6 +22,9 @@ final class AiBudgetService
             $maxOutput += 2 * max((int) ($prices['compatible_safety_output_tokens'] ?? 0), $feature === 'trend_draft'
                 ? \App\Domain\Careers\Services\CareerTrendGeneration::safetyAllowance(pinned: $context['trend_safety_output_tokens'] ?? null) : \App\Domain\AI\Providers\ProviderSafety::MAX_OUTPUT_TOKENS);
         }
+        // The member token hold must match the total that settlement can record,
+        // including paid input/output classifiers and any compatible fallback route.
+        if ($verifyMemberOutput !== null) $verifyMemberOutput($maxOutput);
         if ($feature === 'scenario_generate' && ($context['editorial_brief']['enforce_approved_tags'] ?? false)) {
             // The independent output audit also receives the saved brief. Reserve its input cost.
             $inputEstimate += (int) ceil(mb_strlen(json_encode($context['editorial_brief'], JSON_THROW_ON_ERROR)) / 2.5) + 800;

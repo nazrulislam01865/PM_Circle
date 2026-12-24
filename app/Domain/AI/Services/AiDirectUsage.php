@@ -32,6 +32,7 @@ final class AiDirectUsage
                     AiFeatureCatalog::assertAssistantTariff($feature, (int) $creditRate);
                     if ($hold < 1) throw new AiFailure('AI_CREDIT_RATE_NOT_CONFIGURED', 503);
                 }
+                if (! \App\Support\Admin\ModuleControl::allowsAi($feature)) throw new AiFailure('FEATURE_DISABLED', 503);
                 AiMemberPeriodLimits::admit($memberId, $plan, $feature, $outputCeiling ?? 0);
                 AiMemberConcurrency::assertAvailable($memberId, $plan);
                 $price['member_credit_rate'] = $creditRate;

@@ -19,7 +19,8 @@ final class MemberPeriodLimitController extends Controller
         $access->authorize($request->user(), 'ai.manage_quotas');
         $data = $request->validate(['user_id' => ['nullable', 'integer', 'min:1']]);
         $id = $data['user_id'] ?? null;
-        if ($id !== null) abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), User::findOrFail($id)), 403);
+        abort_unless(StaffAccess::allows($request->user(), $id === null ? 'ai_usage.manage' : 'ai_usage.assign'), 403);
+        if ($id !== null) User::query()->where('is_admin', false)->findOrFail($id);
         return response()->json(['features' => AiMemberPeriodLimits::features(), 'policies' => DB::table('ai_member_period_limits')
             ->where('audience', $id ? 'member:'.$id : 'free')->orderBy('feature')->get(['feature','period','responses','output_tokens'])]);
     }
@@ -38,8 +39,7 @@ final class MemberPeriodLimitController extends Controller
         DB::transaction(function () use ($request,$access,$data): void {
             $id = $data['user_id'] ?? null;
             if ($id !== null) {
-                $member = User::query()->whereKey($id)->lockForUpdate()->firstOrFail();
-                abort_unless(StaffAccess::mayAccessMemberAccount($request->user(), $member),403);
+                User::query()->whereKey($id)->where('is_admin', false)->lockForUpdate()->firstOrFail();
             } else {
                 User::query()->orderBy('id')->lockForUpdate()->first(['id']);
             }
@@ -66,12 +66,36 @@ final class MemberPeriodLimitController extends Controller
 
     public function directory(Request $request, AiAdminAccess $access): JsonResponse
     {
-        $access->authorize($request->user(), $access->allows($request->user(),'ai.manage_credits') ? 'ai.manage_credits' : 'ai.manage_quotas');
-        $data = $request->validate(['tab'=>['required',Rule::in(['all','new'])], 'page'=>['nullable','integer','between:1,1000000']]);
-        $rows = DB::table('users')->where('is_admin', false)
-            ->when($data['tab']==='new', fn ($q) => $q->where('created_at','>=',now()->subDays(7)))
-            ->orderByDesc('created_at')->orderByDesc('id')
-            ->simplePaginate(15,['id','name','email','status','created_at'],'page',$data['page'] ?? 1);
-        return response()->json(['members'=>$rows->items(),'has_more'=>$rows->hasMorePages()]);
+        $actor = $request->user();
+        $creditOperator = StaffAccess::allows($actor, 'ai_credits.view') && StaffAccess::allows($actor, 'ai_credits.assign');
+        abort_unless($creditOperator || StaffAccess::allows($actor, 'ai_usage.assign'), 403);
+        $access->authorize($actor, $creditOperator ? 'ai.manage_credits' : 'ai.manage_quotas');
+        $data = $request->validate([
+            'tab' => ['required', Rule::in(['all', 'new'])],
+            'page' => ['nullable', 'integer', 'between:1,1000000'],
+            'q' => ['nullable', 'string', 'max:80'],
+        ]);
+        $query = DB::table('users')->where('is_admin', false);
+        if ($data['tab'] === 'new') {
+            $query->where('created_at', '>=', now()->subDays(7));
+        }
+        $needle = mb_strtolower(trim($data['q'] ?? ''));
+        if ($needle !== '') {
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $needle).'%';
+            $query->where(function ($query) use ($needle, $pattern): void {
+                if (ctype_digit($needle)) {
+                    // Treat a number as an exact ID rather than matching unrelated emails.
+                    // Zero and out-of-range input cannot match a member ID.
+                    $id = filter_var($needle, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                    $query->where('id', $id === false ? 0 : $id);
+                    return;
+                }
+                $query->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$pattern])
+                    ->orWhereRaw("LOWER(email) LIKE ? ESCAPE '!'", [$pattern]);
+            });
+        }
+        $rows = $query->orderByDesc('created_at')->orderByDesc('id')
+            ->simplePaginate(15, ['id','name','email','status','created_at'], 'page', $data['page'] ?? 1);
+        return response()->json(['members' => $rows->items(), 'has_more' => $rows->hasMorePages()]);
     }
 }

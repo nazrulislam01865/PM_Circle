@@ -1,0 +1,294 @@
+[
+  {
+    "w": 390,
+    "theme": "light",
+    "t": {
+      "color": "rgb(113, 109, 128)",
+      "background": "rgb(255, 255, 255)",
+      "border": "rgb(130, 121, 144)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 312,
+      "height": 44,
+      "x": 39,
+      "y": 742.75,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "input": {
+      "color": "rgb(33, 29, 53)",
+      "background": "rgb(255, 255, 255)",
+      "border": "rgb(130, 121, 144)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 312,
+      "height": 44,
+      "x": 39,
+      "y": 561.96875,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "l": {
+      "color": "rgb(33, 29, 53)",
+      "background": "rgb(255, 255, 255)",
+      "border": "rgb(234, 231, 241)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 312,
+      "height": 98,
+      "x": 39,
+      "y": 791,
+      "z": "1000",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "opts": [
+      {
+        "text": "Male",
+        "color": "rgb(33, 29, 53)",
+        "background": "rgb(240, 237, 252)",
+        "r": [
+          44,
+          796,
+          302,
+          44
+        ],
+        "clickable": true
+      },
+      {
+        "text": "Female",
+        "color": "rgb(33, 29, 53)",
+        "background": "rgba(0, 0, 0, 0)",
+        "r": [
+          44,
+          840,
+          302,
+          44
+        ],
+        "clickable": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "w": 390,
+    "theme": "dark",
+    "t": {
+      "color": "rgb(190, 184, 205)",
+      "background": "rgb(35, 32, 49)",
+      "border": "rgb(149, 138, 169)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 312,
+      "height": 44,
+      "x": 39,
+      "y": 742.75,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "input": {
+      "color": "rgb(231, 227, 242)",
+      "background": "rgb(35, 32, 49)",
+      "border": "rgb(149, 138, 169)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 312,
+      "height": 44,
+      "x": 39,
+      "y": 561.96875,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "l": {
+      "color": "rgb(246, 243, 255)",
+      "background": "rgb(35, 32, 49)",
+      "border": "rgb(67, 58, 83)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 312,
+      "height": 98,
+      "x": 39,
+      "y": 791,
+      "z": "1000",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "opts": [
+      {
+        "text": "Male",
+        "color": "rgb(246, 243, 255)",
+        "background": "rgb(51, 41, 76)",
+        "r": [
+          44,
+          796,
+          302,
+          44
+        ],
+        "clickable": true
+      },
+      {
+        "text": "Female",
+        "color": "rgb(246, 243, 255)",
+        "background": "rgba(0, 0, 0, 0)",
+        "r": [
+          44,
+          840,
+          302,
+          44
+        ],
+        "clickable": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "w": 1440,
+    "theme": "light",
+    "t": {
+      "color": "rgb(113, 109, 128)",
+      "background": "rgb(255, 255, 255)",
+      "border": "rgb(130, 121, 144)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 390,
+      "height": 44,
+      "x": 841.5,
+      "y": 623.515625,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "input": {
+      "color": "rgb(33, 29, 53)",
+      "background": "rgb(255, 255, 255)",
+      "border": "rgb(130, 121, 144)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 390,
+      "height": 44,
+      "x": 841.5,
+      "y": 442.734375,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "l": {
+      "color": "rgb(33, 29, 53)",
+      "background": "rgb(255, 255, 255)",
+      "border": "rgb(234, 231, 241)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 390,
+      "height": 98,
+      "x": 842,
+      "y": 672,
+      "z": "1000",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "opts": [
+      {
+        "text": "Male",
+        "color": "rgb(33, 29, 53)",
+        "background": "rgb(240, 237, 252)",
+        "r": [
+          847,
+          677,
+          380,
+          44
+        ],
+        "clickable": true
+      },
+      {
+        "text": "Female",
+        "color": "rgb(33, 29, 53)",
+        "background": "rgba(0, 0, 0, 0)",
+        "r": [
+          847,
+          721,
+          380,
+          44
+        ],
+        "clickable": true
+      }
+    ],
+    "errors": []
+  },
+  {
+    "w": 1440,
+    "theme": "dark",
+    "t": {
+      "color": "rgb(190, 184, 205)",
+      "background": "rgb(35, 32, 49)",
+      "border": "rgb(149, 138, 169)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 390,
+      "height": 44,
+      "x": 841.5,
+      "y": 623.515625,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "input": {
+      "color": "rgb(231, 227, 242)",
+      "background": "rgb(35, 32, 49)",
+      "border": "rgb(149, 138, 169)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 390,
+      "height": 44,
+      "x": 841.5,
+      "y": 442.734375,
+      "z": "auto",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "l": {
+      "color": "rgb(246, 243, 255)",
+      "background": "rgb(35, 32, 49)",
+      "border": "rgb(67, 58, 83)",
+      "borderWidth": "1px",
+      "borderStyle": "solid",
+      "width": 390,
+      "height": 98,
+      "x": 842,
+      "y": 672,
+      "z": "1000",
+      "font": "14px",
+      "opacity": "1"
+    },
+    "opts": [
+      {
+        "text": "Male",
+        "color": "rgb(246, 243, 255)",
+        "background": "rgb(51, 41, 76)",
+        "r": [
+          847,
+          677,
+          380,
+          44
+        ],
+        "clickable": true
+      },
+      {
+        "text": "Female",
+        "color": "rgb(246, 243, 255)",
+        "background": "rgba(0, 0, 0, 0)",
+        "r": [
+          847,
+          721,
+          380,
+          44
+        ],
+        "clickable": true
+      }
+    ],
+    "errors": []
+  }
+]

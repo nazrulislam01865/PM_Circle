@@ -1,0 +1,16 @@
+✔ member and direct admissions retain their separate entitlement gates and request locks before allocation (2.109926ms)
+✔ catalog and windows separate member and staff work, reserve ongoing requests, and charge actual final usage (0.409383ms)
+✔ route and write boundaries retain scope validation, scope-specific permissions, transactional audit and minimized directory data (0.79316ms)
+✔ period bucket charges settled measured output, and outstanding multi-stage holds, isolating member and window (2.884241ms)
+✔ routed safety quote is checked before spending and covers an intervening PMP moderation change (1.302871ms)
+✔ paid operations do not expose or submit optional caps (2.235801ms)
+✔ legacy paid caps cannot block wallet admission and global budget accounting stays intact (0.938561ms)
+✔ data migration clears only old cap settings and never edits wallets (0.599088ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 291.18557

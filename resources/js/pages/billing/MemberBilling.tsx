@@ -28,7 +28,7 @@ const resultHref=(uuid:string)=>'/membership?view=checkout-result&order='+encode
 function Review({selectedPlan:plan,selectedMonths,checkoutConfigured,guest=false}:Extract<Props,{view:'checkout'}>){
     const [chosen,setChosen]=useState(selectedMonths);
     const term=plan?.prices.find(p=>p.months===chosen)??plan?.prices[0];
-    const compare=guest?'/pricing?view=membership':'/membership';
+    const compare=guest?'/pricing':'/membership';
     if(!plan||!term)return <LaunchPage title="No checkout found" subtitle="That membership option is not available in the current catalog."><AppLink href={compare} variant="btn">Compare plans</AppLink></LaunchPage>;
     return <LaunchPage back={<AppLink href={compare}>Back to plan comparison</AppLink>} title={plan.name+' checkout preview'} subtitle="See the steps before payment. No payment details are requested.">
         <p className="notice pm-launch-notice">Review only. No payment details are requested and no order is created on this page.</p>

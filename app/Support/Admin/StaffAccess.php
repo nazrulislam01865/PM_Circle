@@ -136,6 +136,10 @@ final class StaffAccess
             }
         }
         if (config('insights.enabled') && self::allows($user, 'insights.view')) foreach (['/admin/ai/insights' => 'Insights setup', '/admin/insight-reports/subscribers' => 'Insights subscribers', '/admin/insight-reports/comment-reports' => 'Reported insight comments'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Editorial'];
+        if (self::allows($user, 'ai_usage.view') && (self::allows($user, 'ai_usage.manage') || self::allows($user, 'ai_usage.assign')
+            || (self::allows($user, 'ai_credits.view') && self::allows($user, 'ai_credits.assign')))) {
+            $links[] = ['title' => 'AI request allowances', 'href' => '/admin/ai/usage-management?tab=requests', 'group' => 'AI'];
+        }
         if (self::allows($user, 'ai_workspace.view')) foreach (['providers','keys','models','features','budget','usage','health','audit','resume-assistant','interview-assistant'] as $section) $links[] = ['title' => 'AI '.ucfirst(str_replace('-', ' ', $section)), 'href' => '/admin/ai/workspace/'.$section, 'group' => 'AI'];
         return $links;
     }

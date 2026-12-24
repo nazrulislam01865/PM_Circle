@@ -215,3 +215,15 @@
 }
 .pm-guest-public-shell .pm-public-compare .pm-compare-table tfoot th { text-align: center; }
 .pm-guest-public-shell .pm-public-compare .pm-compare-table tbody td { overflow-wrap: anywhere; }
+
+/* A single published tier still has a real and phone-friendly comparison. */
+.pm-compare-availability { margin: 0 0 var(--pm-guide-s4); }
+.pm-compare-scroll { box-shadow: none; }
+.pm-public-compare .pm-compare-scroll { box-shadow: none; }
+.pm-compare-table[data-plan-count="1"] { min-width: 0; }
+.pm-compare-table[data-plan-count="1"] thead tr { height: auto; }
+.pm-compare-page .pm-compare-table[data-plan-count="1"] col.pm-compare-feature-col,
+.pm-guest-public-shell .pm-public-compare .pm-compare-table[data-plan-count="1"] col.pm-compare-feature-col { width: 60%; }
+.pm-compare-page .pm-compare-table[data-plan-count="1"] col:not(.pm-compare-feature-col),
+.pm-guest-public-shell .pm-public-compare .pm-compare-table[data-plan-count="1"] col:not(.pm-compare-feature-col) { width: 40%; }
+.pm-compare-page .pm-compare-table[data-plan-count="1"] .pm-compare-group-label { width: auto; text-align: start; }

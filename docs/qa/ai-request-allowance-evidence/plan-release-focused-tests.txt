@@ -1,0 +1,21 @@
+✔ member and direct admissions retain their separate entitlement gates and request locks before allocation (2.15459ms)
+✔ catalog and windows separate member and staff work, reserve ongoing requests, and charge actual final usage (0.424291ms)
+✔ route and write boundaries retain scope validation, scope-specific permissions, transactional audit and minimized directory data (0.998834ms)
+✔ dedicated AI request page separates Free policy, individual allowances and wallet writes (0.684969ms)
+✔ period bucket charges settled measured output, and outstanding multi-stage holds, isolating member and window (3.936945ms)
+✔ routed safety quote is checked before spending and covers an intervening PMP moderation change (7.012092ms)
+✔ Free-release ceilings precede module controls, which precede individual page rules (3.191053ms)
+✔ shared AI endpoints check the module before any credits are reserved (0.569613ms)
+✔ admin page uses switches for both audiences and is linked from the sidebar and quick search (1.415821ms)
+✔ visitors blocked from a members-only module are offered log in and registration (0.463585ms)
+✔ paid operations do not expose or submit optional caps (2.979849ms)
+✔ legacy paid caps cannot block wallet admission and global budget accounting stays intact (1.089913ms)
+✔ data migration clears only old cap settings and never edits wallets (0.552852ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 579.999544

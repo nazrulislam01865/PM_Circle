@@ -23,7 +23,7 @@ export default function RegisterStep1({ signupVerificationMode = 'email', mobile
         try {
             const result = await verificationRequest('/api/auth/send-verification-code', { email: form.data.email.trim() });
             setCodeSent(true); setCode(''); clock.start(result);
-            setFeedback(result.development_code ? `${result.message} Local test code: ${result.development_code}` : '');
+            setFeedback(result.development_code ? `${result.message} Local test code: ${result.development_code}` : (result.message || 'Check your inbox for instructions to continue.'));
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to send verification code.'); }
         finally { setBusy(false); }
     }
@@ -44,10 +44,10 @@ export default function RegisterStep1({ signupVerificationMode = 'email', mobile
         <Head title="Verify your email"/>
         {googleAuthError && <p className="signup-error-alert" role="alert">{googleAuthError}</p>}
         <form className="signup-form" onSubmit={submit}>
-            {codeRequired && codeSent && !verified ? <VerificationFields destination={form.data.email} value={code} onChange={value => { setCode(value); setError(''); }} onEdit={() => { setCodeSent(false); setCode(''); setError(''); setFeedback(''); }} onResend={() => void sendCode()} busy={busy || form.processing} minutes={clock.minutes} seconds={clock.seconds} error={error} message={feedback}/> : <SignupField id="signup-email" label="Email address" required error={form.errors.email || error} hint={codeRequired ? 'A six-digit verification code will be sent to your email.' : undefined}>
+            {codeRequired && codeSent && !verified ? <VerificationFields destination={form.data.email} destinationLabel={signupVerificationMode === 'email' ? 'Check your inbox at' : undefined} value={code} onChange={value => { setCode(value); setError(''); }} onEdit={() => { setCodeSent(false); setCode(''); setError(''); setFeedback(''); }} onResend={() => void sendCode()} busy={busy || form.processing} minutes={clock.minutes} seconds={clock.seconds} error={error} message={feedback}/> : <SignupField id="signup-email" label="Email address" required error={form.errors.email || error} hint={codeRequired ? 'New accounts require email verification. Already registered? Log in instead.' : undefined}>
                 <SignupInput id="signup-email" type="email" autoComplete="email" required placeholder="you@example.com" value={form.data.email} disabled={busy || form.processing} invalid={!!form.errors.email || !!error} aria-describedby={form.errors.email || error ? "signup-email-error" : undefined} onChange={event => { form.setData('email', event.target.value); setVerified(false); setError(''); form.clearErrors(); }}/>
             </SignupField>}
-            {codeSent && form.errors.email && <p role="alert" className="signup-error">{form.errors.email}</p>}
+            {codeSent && !verified && form.errors.email && <p role="alert" className="signup-error">{form.errors.email}</p>}
             <SignupButton type="submit" forward disabled={busy || form.processing || (codeSent && !verified && (code.length !== 6 || !clock.minutes))} className="signup-button--full">{busy || form.processing ? 'Continuing...' : !codeRequired || verified ? 'Continue' : codeSent ? 'Verify and continue' : 'Send verification code'}</SignupButton>
             {!codeSent && !verified && <GoogleAuthOption enabled={googleAuthEnabled} intent="register" disabled={busy || form.processing}/>}
             <p className="signup-footline">Already have an account? <Link className="signup-link" href={applicationUrl("/login")}>Log in</Link></p>

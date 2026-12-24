@@ -1,3 +1,4 @@
+import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowanceShortcut';
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -51,6 +52,7 @@ export default function CourseAssistantSettings({ feature, connection, gatewayEn
                 </Panel>
             </form>
             {(can('ai_usage.view') || can('ai_workspace.view')) && <Panel title="Central AI controls">
+                <RequestAllowanceShortcut note="Set period limits for member requests." />
                 <p className="pm-admin-hint">Manage advanced settings in AI Management.</p>
                 <div className="pm-course-ai-central-grid">
                     {can('ai_usage.view') && <Link href={applicationUrl("/admin/ai/usage-management?feature=lesson_ai_assistant#feature-limits")}><Gauge aria-hidden="true"/><span><strong>Response limits &amp; credits</strong><small>Token limits and member allowances</small></span><ChevronRight aria-hidden="true"/></Link>}

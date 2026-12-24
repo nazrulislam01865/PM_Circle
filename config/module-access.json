@@ -659,5 +659,65 @@
       true,
       true
     ]
+  },
+  {
+    "group": "Release access",
+    "name": "PMP simulator availability",
+    "detail": "Explicitly unlock PMP in Free-release mode for this plan. Required in addition to exam browse, practice/mock, sample and AI settings. No payment or public guest access is enabled.",
+    "key": "release_pmp",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "group": "Release access",
+    "name": "Free-release: résumé generation",
+    "detail": "Free-plan only. Permit configured résumé AI features for Free members; Plus and Pro continue to follow their normal résumé rules. This does not grant credits.",
+    "key": "release_resume_ai",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "group": "Release access",
+    "name": "Free-release: interview practice & AI",
+    "detail": "Free-plan only. Permit configured interview practice and AI feedback for Free members; Plus and Pro retain their normal interview rules. This does not grant credits.",
+    "key": "release_interview_ai",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      false,
+      false
+    ]
+  },
+  {
+    "group": "Release access",
+    "name": "Free-release: AI course recommendation",
+    "detail": "Free-plan only. Permit the AI starting-point recommendation when course browsing is enabled. Plus and Pro keep their existing entitlements. Credits and quota checks still apply.",
+    "key": "release_course_starting_point",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      false,
+      false
+    ]
   }
 ]

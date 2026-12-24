@@ -9,29 +9,30 @@ export function formatAmount(amountMinor: number, currency: string): string {
     return currency === 'BDT' ? `৳${amount}` : `${amount} ${currency}`;
 }
 
-export function SignupPlanCard({ plan, selected, onSelect, children }: {
-    plan: Plan; selected: boolean; onSelect: () => void; children?: ReactNode;
+export type PlanPreview = Pick<Plan, 'code' | 'name' | 'benefits'>;
+export function SignupPlanCard({ plan, selected, onSelect, children, preview = false }: {
+    plan: Plan; selected: boolean; onSelect: () => void; children?: ReactNode; preview?: boolean;
 }) {
     const firstPrice = plan.prices.find((price) => price.months === 1) ?? plan.prices[0];
     const monthlyAmount = firstPrice ? firstPrice.amount_minor / firstPrice.months : 0;
     return (
-        <article className={`signup-plan-card ${selected ? 'is-selected' : ''}`}>
+        <article className={`signup-plan-card ${selected ? 'is-selected' : ''} ${preview ? 'is-preview' : ''}`}>
             <label className="signup-plan-main">
-                <input type="radio" className="signup-visually-hidden" name="signup-plan-choice" value={plan.code} checked={selected} onChange={onSelect} />
+                <input type="radio" className="signup-visually-hidden" name="signup-plan-choice" value={plan.code} checked={selected && !preview} disabled={preview} onChange={onSelect} />
                 <span className="signup-plan-radio" aria-hidden="true" />
                 <span className="signup-plan-description">
-                    <span className="signup-plan-title">{plan.name}{plan.signup_badge && <span className="signup-plan-badge">{plan.signup_badge}</span>}</span>
+                    <span className="signup-plan-title">{plan.name}{!preview && plan.signup_badge && <span className="signup-plan-badge">{plan.signup_badge}</span>}</span>
                     <span className="signup-plan-benefits">
                         {plan.benefits.map((benefit, index) => <span className="signup-plan-benefit" key={`${index}-${benefit}`}><Check size={14} strokeWidth={2} aria-hidden="true" />{benefit}</span>)}
                     </span>
                 </span>
                 <span className="signup-plan-price">
-                    <strong>{firstPrice ? formatAmount(monthlyAmount, firstPrice.currency) : '—'}</strong>
-                    {plan.code !== 'free' && <span> / month</span>}
-                    {plan.code === 'free' && <p>Always free</p>}
+                    <strong>{preview ? 'Coming soon' : firstPrice ? formatAmount(monthlyAmount, firstPrice.currency) : '—'}</strong>
+                    {!preview && plan.code !== 'free' && <span> / month</span>}
+                    {plan.code === 'free' && <p>Always free</p>}{preview && <p>Not available to select</p>}
                 </span>
             </label>
-            {children && <div className="signup-plan-expander" aria-hidden={!selected} inert={!selected}>
+            {!preview && children && <div className="signup-plan-expander" aria-hidden={!selected} inert={!selected}>
                 <div className="signup-plan-expander-inner">{children}</div>
             </div>}
         </article>

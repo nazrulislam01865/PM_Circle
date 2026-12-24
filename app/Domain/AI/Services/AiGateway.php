@@ -53,6 +53,7 @@ final class AiGateway
         if ($existing) {
             return $this->receipt($existing);
         }
+        if (! \App\Support\Admin\ModuleControl::allowsAi($featureCode)) throw new AiFailure('FEATURE_DISABLED', 503);
         $membership = $this->plans->details($user);
         $plan = $membership['code'];
         if (isset(AiFeatureCatalog::FEATURES[$featureCode])
@@ -181,7 +182,8 @@ final class AiGateway
                 if ($hold > $max || $hold > ResumeCreditPricing::MAX_ACCEPTED) throw new AiFailure('PRICE_CHANGED', 409);
             }
             // Membership and duplicate receipts were checked under the same member lock.
-            $explicitPeriod = AiMemberPeriodLimits::admit((int) $user->id, $plan, $featureCode, (int) $feature->max_output_tokens);
+            if (! \App\Support\Admin\ModuleControl::allowsAi($featureCode)) throw new AiFailure('FEATURE_DISABLED', 503);
+            $explicitPeriod = AiMemberPeriodLimits::admit((int) $user->id, $plan, $featureCode, (int) $feature->max_output_tokens, $periodTokenRoom);
             if (! $explicitPeriod && ($featureCode === 'daily_challenge_review' || (! AiFeatureCatalog::usesSharedCredits($featureCode) && $feature->daily_limit !== null))) {
                 $usedToday = DB::table('ai_requests')->where('user_id', $user->id)
                     ->where('feature_code', $featureCode)
@@ -217,7 +219,11 @@ final class AiGateway
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->budget->reserve($requestId, $featureCode, $context, $priceSnapshot,
-                (int) $feature->max_output_tokens, $provider);
+                (int) $feature->max_output_tokens, $provider,
+                function (int $allOutputTokens) use ($requestId, $periodTokenRoom): void {
+                    AiMemberPeriodLimits::assertOutputFits($periodTokenRoom, $allOutputTokens);
+                    DB::table('ai_requests')->where('id', $requestId)->update(['member_period_output_hold' => $allOutputTokens]);
+                });
             $this->credits->reserve($user->id, $requestId, $hold);
             if ($featureCode === 'interview_answer_review') {
                 DB::table('interview_answers')->where('id', $context['subject_id'])->update(['ai_review_request_id' => $requestId, 'status' => 'pending', 'score' => null, 'evaluation' => null, 'ai_model' => null, 'evaluated_at' => null, 'input_tokens' => 0, 'output_tokens' => 0, 'updated_at' => now()]);

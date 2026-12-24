@@ -8,12 +8,16 @@ export const plans = ['Free', 'Plus', 'Pro'] as const;
 export type Value = boolean | number | number[] | '';
 export type Matrix = Record<string, Value[]>;
 export type Feature = { key: string; group: string; name: string; detail: string; kind: 'boolean' | 'options' | 'number'; options: string[] };
-export const describe = (feature: Feature, value: Value, index: number) => feature.kind === 'number'
+const freeOnlyReleaseFlags = new Set(['release_resume_ai', 'release_interview_ai', 'release_course_starting_point']);
+export const describe = (feature: Feature, value: Value, index: number) => freeOnlyReleaseFlags.has(feature.key) && index > 0 ? 'Existing plan permissions apply' : feature.kind === 'number'
     ? `${Number(value).toLocaleString('en-US')} ${index === 0 ? 'once' : '/ month'}`
     : Array.isArray(value) ? value.map(i => feature.options[i]).join(' + ') || 'Not Included' : value ? feature.options[0] : 'Not Included';
 
 function AccessCell({ feature, value, index, planName, change, disabled }: { planName: string; feature: Feature; value: Value; index: number; change: (v: Value) => void; disabled: boolean }) {
     const label = `${feature.name}: ${planName}`;
+    if (freeOnlyReleaseFlags.has(feature.key) && index > 0) {
+        return <small>Existing plan permissions apply</small>;
+    }
     if (feature.kind === 'number') {
         return <div className="pm-module-token-field">
             <strong>{Number(value).toLocaleString('en-US')}</strong>

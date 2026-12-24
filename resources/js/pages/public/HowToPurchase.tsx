@@ -83,7 +83,7 @@ export default function HowToPurchase({ content }: { content: PurchaseContent })
         <PolicyDocumentBody>
             <LaunchCard title={content.purchase.title}>
                 <p>{content.purchase.description}</p>
-                <div className="pm-launch-actions"><GuideAction href="/pricing?view=membership">{content.purchase.compareLabel}</GuideAction><GuideAction href={refillHref} outline arrow={false}>{content.purchase.refillLabel}</GuideAction></div>
+                <div className="pm-launch-actions"><GuideAction href="/pricing">{content.purchase.compareLabel}</GuideAction><GuideAction href={refillHref} outline arrow={false}>{content.purchase.refillLabel}</GuideAction></div>
             </LaunchCard>
             <LaunchCard title={content.activation.title}>
                 <p>{content.activation.description}</p>

@@ -1,0 +1,15 @@
+✔ comment cap is enforced under a row lock, not by the UI alone (3.493998ms)
+✔ review textbox remains visible after rating and the edit and delete actions are icon-only (1.785271ms)
+✖ course ratings and text publish immediately, with optional manual hide (4.82393ms)
+✖ only the requested lesson actions and scenario details image are aligned (6.021704ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 443.901548
+✖ failing tests:
+✖ course ratings and text publish immediately, with optional manual hide (4.82393ms)
+✖ only the requested lesson actions and scenario details image are aligned (6.021704ms)

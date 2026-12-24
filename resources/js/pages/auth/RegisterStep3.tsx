@@ -2,12 +2,12 @@ import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { LockKeyhole } from 'lucide-react';
 import { SignupButton } from '@/components/onboarding/SignupControls';
-import { formatAmount, SignupDurationTable, SignupPlanCard, type Plan } from '@/components/onboarding/SignupPlanCard';
+import { formatAmount, SignupDurationTable, SignupPlanCard, type Plan, type PlanPreview } from '@/components/onboarding/SignupPlanCard';
 import { OnboardingLayout } from '@/layouts/pm/OnboardingLayout';
 
-type Props = { plans: Plan[]; temporaryAccessEnabled: boolean; mobileRequired?: boolean };
+type Props = { plans: Plan[]; previewPlans?: PlanPreview[]; temporaryAccessEnabled: boolean; mobileRequired?: boolean };
 
-export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileRequired = false }: Props) {
+export default function RegisterStep3({ plans, previewPlans = [], temporaryAccessEnabled, mobileRequired = false }: Props) {
     const available = plans.filter((plan) => plan.prices.length > 0);
     const initialPlan = available.find((plan) => plan.code === 'plus') ?? available[0];
     const initialMonths = initialPlan?.prices.find((price) => price.months === 1)?.months ?? initialPlan?.prices[0]?.months ?? 1;
@@ -26,7 +26,7 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileReq
     };
 
     return (
-        <OnboardingLayout step={4} mobileRequired={mobileRequired} verified="Account created · Free access available" title="Choose your plan." subtitle="Start free. Upgrade anytime.">
+        <OnboardingLayout step={4} mobileRequired={mobileRequired} verified="Account created · Free access available" title="Choose your plan." subtitle={previewPlans.length ? "Start with Free. Other published plans are shown for preview." : "Start free. Upgrade anytime."}>
             <Head title="Choose your plan" />
             <form className="signup-form" onSubmit={submit}>
                 {available.length ? available.map((plan) => (
@@ -40,6 +40,9 @@ export default function RegisterStep3({ plans, temporaryAccessEnabled, mobileReq
                         )}
                     </SignupPlanCard>
                 )) : <p role="alert" className="signup-error">Membership plans are currently unavailable. Please try again later.</p>}
+                {previewPlans.filter(plan => !available.some(availablePlan => availablePlan.code === plan.code)).map(plan => (
+                    <SignupPlanCard key={plan.code} plan={{...plan, prices:[]}} preview selected={false} onSelect={() => {}} />
+                ))}
                 <div style={{ textAlign: 'center' }}><Link href={applicationUrl("/pricing")} className="signup-link" target="_blank" rel="noreferrer">Compare all features</Link></div>
                 {currentPlan && currentPrice && (
                     <div className="signup-plan-summary">

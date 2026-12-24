@@ -110,7 +110,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     const profileHref = user ? '/settings/profile?view=owner' : '/login';
     const initials = user?.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
     const body = headerOnly ? children : <main id="growth-main" className={mainClassName} tabIndex={-1}>{children}</main>;
-    const plansHref = member ? memberNavigation.plans : '/pricing?view=membership';
+    const plansHref = member ? memberNavigation.plans : '/pricing';
     const {banner:menuCopy,entries:exploreLinks} = useExploreMenu(member);
     // Both functions are already available in the app; do not repeat the prototype’s “Coming soon” status.
     const moreTools = growthTools.filter(x => ['/simulators', '/events'].includes(x.href) && isVisible(x.href));

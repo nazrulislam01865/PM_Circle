@@ -1,0 +1,11 @@
+parsed app/Domain/Billing/Policies/FreeRelease.php
+parsed app/Domain/Billing/Queries/MemberFeatureAccess.php
+parsed app/Support/Admin/PageVisibility.php
+parsed app/Support/Admin/ModuleControl.php
+parsed app/Http/Middleware/EnforceModuleAccess.php
+parsed app/Http/Controllers/Exam/ScrumSimulatorController.php
+parsed app/Console/Commands/AuditAccessCleanup.php
+parsed app/Domain/AI/Services/AiGateway.php
+parsed app/Domain/AI/Services/AiExecutionService.php
+parsed app/Domain/AI/Services/AiDirectUsage.php
+parsed tests/Feature/Billing/PlanReleaseOptInTest.php

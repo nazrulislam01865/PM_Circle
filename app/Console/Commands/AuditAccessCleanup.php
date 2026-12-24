@@ -104,7 +104,8 @@ final class AuditAccessCleanup extends Command
         $pages = json_decode($records[PageVisibility::KEY] ?? '{}',true,512,JSON_THROW_ON_ERROR);
         $visibilityMatches = [];
         foreach (['guest'=>ModuleControl::PUBLIC, 'free'=>ModuleControl::MEMBERS] as $audience=>$scope) {
-            $rules = [...FreeRelease::visibilityRules(), ...FreeRelease::unfinishedVisibilityRules(), ...ModuleControl::disabled($modules,$scope), ...PageVisibility::disabled($pages)];
+            $plan = $audience === 'free' ? 'free' : null;
+            $rules = [...FreeRelease::visibilityRules($plan), ...FreeRelease::unfinishedVisibilityRules($plan), ...ModuleControl::disabled($modules,$scope), ...PageVisibility::disabled($pages)];
             $expected=$m[$audience.'_visibility']; $match=0;
             foreach ($expected as $path=>$allowed) {
                 $actual=PageVisibility::blocked($rules,$path)===null && ($path !== '/newsroom' || config('newsletter.enabled'));

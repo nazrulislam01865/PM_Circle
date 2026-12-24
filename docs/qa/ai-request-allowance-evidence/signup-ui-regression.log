@@ -1,0 +1,28 @@
+✔ password login uses Fortify and OTP uses the verification screen (2.186519ms)
+✔ three verification screens share six-digit OTP and real clock (0.298006ms)
+✔ member OTP remains hashed, time-limited, single use and account-bound (0.555476ms)
+✔ mobile verifies with provider and server-side account creation cannot bypass it (0.79325ms)
+✔ four-stage design is conditional on real mobile configuration, not fake completion (0.370691ms)
+✔ account fields, security and legal versions remain implemented (0.397411ms)
+✔ no mock UI, scoped central design and responsive controls (0.512045ms)
+✔ signup only collects requested personal fields and preserves existing professional data (1.251074ms)
+✔ removes redundant notices without removing expiration enforcement (1.214355ms)
+✔ signup personal fields stack vertically and resume upload is not accepted (2.265787ms)
+✔ login and every registration stage keep the shared offer bar and dialog (0.31127ms)
+✔ password login is available in every environment without email OTP (0.472172ms)
+✔ delivery failures cannot authenticate and passwordless resends retain their privacy and binding (0.464477ms)
+✔ login method switches retain the password input without exposing it in OTP mode (0.339213ms)
+✔ selecting the active login method is a no-op and switching clears sensitive state (0.258583ms)
+✔ password autofill shadow is not animated and autocomplete remains available (0.320788ms)
+✔ Google entry links resolve to the configured application prefix and use native navigation (107.332502ms)
+✔ email/password, OTP and email-registration flows retain their existing controls (1.065969ms)
+✔ owner connect is a genuine native CSRF-protected POST, never a frontend association or email merge (0.390218ms)
+✔ signup gender keeps shared field appearance with the Growth generic button reset (18.513306ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 373.374353

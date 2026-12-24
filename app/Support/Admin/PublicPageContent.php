@@ -2,6 +2,9 @@
 
 namespace App\Support\Admin;
 
+use App\Domain\Billing\Policies\FreeRelease;
+use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Billing\Queries\MemberFeatureAccess;
 use App\Models\HomePageContent;
 use Illuminate\Support\Facades\Cache;
 
@@ -118,20 +121,58 @@ final class PublicPageContent
     public static function membershipComparison(): array
     {
         $content = self::load('compare-plans');
-        $published = app(\App\Domain\Billing\Queries\ModuleAccess::class)->published();
-        if ($published === null) return $content;
-        $features = array_column(\App\Domain\Billing\Queries\ModuleAccess::definitions(), null, 'name');
+        $published = app(ModuleAccess::class)->published();
+        $freeLaunch = FreeRelease::active();
+        $features = array_column(ModuleAccess::definitions(), null, 'name');
+        // The editable page predates two policy label changes. Resolve the legacy
+        // defaults, but leave truly custom rows and labels under the editor's control.
+        $aliases = ['Included AI tokens' => 'Included AI credits', 'Career Trends' => 'Newsroom'];
         foreach (['community','learning','exams','career','ai-support'] as $section) {
             foreach ($content[$section]['rows'] as &$row) {
-                $feature = $features[$row['label']] ?? null;
+                $label = $row['label'];
+                $feature = $features[$aliases[$label] ?? $label] ?? null;
                 if (! $feature) continue;
+                $key = $feature['key'];
+                if ($label === 'Career Trends') $row['label'] = 'Newsroom';
                 foreach (['free','plus','pro'] as $index => $plan) {
-                    $value = $published[$feature['key']][$index];
+                    if (! isset($published[$key][$index])) continue;
+                    $value = $published[$key][$index];
                     $row[$plan] = match ($feature['kind']) {
                         'number' => number_format($value).' '.($index === 0 ? 'once' : '/ month'),
                         'options' => $value === [] ? 'Not Included' : implode(' + ', array_map(fn ($i) => $feature['options'][$i], $value)),
                         default => $value ? $feature['options'][0] : 'Not Included',
                     };
+                }
+                if (! $freeLaunch) continue;
+                // The public comparison is not a grant. No prospective credit totals
+                // or individual member allowances are published to guests.
+                if ($key === 'tokens') {
+                    $row['label'] = 'AI allowance';
+                    $row['description'] = 'Your available amount and renewal period are shown in Plan & usage.';
+                    $row['free'] = $row['plus'] = $row['pro'] = 'Set by the administrator';
+                } elseif ($key === 'lesson_ai' && strcasecmp($row['free'], 'Not Included') !== 0) {
+                    $row['free'] = 'Subject to individual access and AI allowance';
+                } elseif ($key === 'refill') {
+                    $row['description'] = 'Refills are not available during this release.';
+                    $row['free'] = 'Not Included';
+                } elseif ($key === 'resume_ai') {
+                    $row['free'] = MemberFeatureAccess::resumeAi('free')
+                        ? 'Subject to configured access and AI allowance' : 'Not Included';
+                } elseif ($key === 'interview' || $key === 'interview_feedback') {
+                    $available = MemberFeatureAccess::interviewCounts('free') !== []
+                        && ($key === 'interview' || ModuleAccess::enabled('free', 'interview_feedback', false));
+                    $row['free'] = $available ? 'Subject to configured access and AI allowance' : 'Not Included';
+                } elseif ($key === 'course_browse' && ! FreeRelease::permits('free', 'release_course_starting_point')) {
+                    $row['description'] = 'Search and filter courses.';
+                } elseif (in_array($key, ['exam_browse', 'exam_practice', 'exam_mock', 'exam_review', 'exam_analytics', 'exam_ai'], true)) {
+                    $examAvailable = FreeRelease::permits('free', 'release_pmp') && ModuleAccess::enabled('free', 'exam_browse')
+                        && ($key === 'exam_browse' || MemberFeatureAccess::allowsExamSample('free') || MemberFeatureAccess::allowsExamSimulator('free'));
+                    if ($key === 'exam_ai') {
+                        $examAvailable = $examAvailable && MemberFeatureAccess::allowsExamSimulator('free')
+                            && ModuleAccess::enabled('free', 'exam_review') && ModuleAccess::enabled('free', 'exam_ai', false);
+                        if ($examAvailable) $row['free'] = 'Subject to configured access and AI allowance';
+                    }
+                    if (! $examAvailable) $row['free'] = 'Not Included';
                 }
             }
             unset($row);

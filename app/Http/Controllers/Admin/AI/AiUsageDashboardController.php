@@ -30,6 +30,10 @@ final class AiUsageDashboardController extends Controller
         $access->authorize($request->user(), 'ai.view_reports');
         $canQuotas = $access->allows($request->user(), 'ai.manage_quotas');
         $canCredits = $access->allows($request->user(), 'ai.manage_credits');
+        $planPeriods = $canQuotas && StaffAccess::allows($request->user(), 'ai_usage.manage');
+        $memberPeriods = $canQuotas && StaffAccess::allows($request->user(), 'ai_usage.assign');
+        $memberCredits = $canCredits && StaffAccess::allows($request->user(), 'ai_credits.view')
+            && StaffAccess::allows($request->user(), 'ai_credits.assign');
 
         $since = now()->subDays(30);
         $totals = DB::table('ai_requests')->where('created_at', '>=', $since)
@@ -47,9 +51,10 @@ final class AiUsageDashboardController extends Controller
             ->selectRaw('COALESCE(SUM(cost_usd), 0) as cost_usd')
             ->groupBy('feature_code', 'status')->orderBy('feature_code')->get();
 
-        $overrides = $canQuotas ? DB::table('ai_chat_user_overrides as o')
+        $overrides = $memberPeriods ? DB::table('ai_chat_user_overrides as o')
             ->join('users as u', 'u.id', '=', 'o.user_id')
             ->select('o.*', 'u.name as member_name', 'u.email as member_email')
+            ->when(! StaffAccess::unrestricted($request->user()), fn ($q) => $q->where('u.is_admin', false))
             ->whereIn('o.feature_scope', [AiMemberConcurrency::SCOPE, ...AiMemberConcurrency::LEGACY_SCOPES])
             ->whereNotNull('o.max_concurrent')->where('o.status', 'active')
             ->where(fn ($query) => $query->whereNull('o.ends_at_utc')->orWhere('o.ends_at_utc', '>', now()))
@@ -79,8 +84,8 @@ final class AiUsageDashboardController extends Controller
 
         return Inertia::render('admin/AiUsageManagement', [
             'capabilities' => ['quotas' => $canQuotas, 'credits' => $canCredits,
-                'plan_periods' => $canQuotas && StaffAccess::allows($request->user(),'ai_usage.manage'),
-                'member_periods' => $canQuotas && StaffAccess::allows($request->user(),'ai_usage.assign')],
+                'plan_periods' => $planPeriods, 'member_periods' => $memberPeriods,
+                'member_credits' => $memberCredits],
             'configuration' => [
                 'enabled' => (bool) config('pm-ai.enabled'),
                 'subscription_grants_enabled' => (bool) config('pm-ai.subscription_grants_enabled'),
@@ -106,7 +111,7 @@ final class AiUsageDashboardController extends Controller
             'allowances' => $allowances,
             'allowanceSettings' => $allowanceSettings,
             'audit' => $audit,
-            'initialTab' => in_array($request->query('tab'), ['overview', 'plans', 'members', 'reports', 'pricing'], true) ? $request->query('tab') : null,
+            'initialTab' => in_array($request->query('tab'), ['overview', 'plans', 'members', 'reports', 'pricing', 'requests'], true) ? $request->query('tab') : null,
             'initialReport' => $report,
             'featureLimits' => $canQuotas ? $this->featureLimits() : [],
             'initialFeature' => $canQuotas && in_array($request->query('feature'), [...array_keys(AiFeatureCatalog::FEATURES), 'resume_extract'], true) ? $request->query('feature') : null,
@@ -163,8 +168,10 @@ final class AiUsageDashboardController extends Controller
     private function authorizeMemberLookup(Request $request, AiAdminAccess $access): bool
     {
         // A credit operator can inspect a wallet without receiving quota mutation permission.
-        $permission = $access->allows($request->user(), 'ai.manage_credits')
-            ? 'ai.manage_credits' : 'ai.manage_quotas';
+        $actor = $request->user();
+        $creditOperator = StaffAccess::allows($actor, 'ai_credits.view') && StaffAccess::allows($actor, 'ai_credits.assign');
+        abort_unless($creditOperator || StaffAccess::allows($actor, 'ai_usage.assign'), 403);
+        $permission = $creditOperator ? 'ai.manage_credits' : 'ai.manage_quotas';
         $access->authorize($request->user(), $permission);
         return $permission === 'ai.manage_credits';
     }
@@ -216,24 +223,24 @@ final class AiUsageDashboardController extends Controller
         $planLimit = AiMemberConcurrency::planLimit(AiMemberConcurrency::current([$plan]), AiMemberConcurrency::hardLimit());
         $concurrent = ['used' => 0, 'pending' => AiMemberConcurrency::pending((int) $member->id),
             'limit' => AiMemberConcurrency::limit((int) $member->id, $plan, $planLimit)];
-        $wallet = app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $member->id);
+        $wallet = $canCredits ? app(\App\Domain\AI\Services\AiCreditService::class)->balance((int) $member->id) : null;
         $requests = DB::table('ai_requests')->where('user_id', $member->id)
             ->orderByDesc('id')->limit(15)
             ->get(['request_uuid', 'feature_code', 'status', 'input_tokens', 'output_tokens',
-                'final_charge', 'cost_usd', 'error_code', 'created_at',
-                ...($canCredits ? ['provider_request_id'] : [])]);
+                'error_code', 'created_at',
+                ...($canCredits ? ['final_charge', 'cost_usd', 'provider_request_id'] : [])]);
 
         return response()->json([
             'member' => $member->only(['id', 'name', 'email', 'is_admin', 'status']),
-            'can_sync_allowance' => ! $member->is_admin && $member->status === 'active' && $member->email_verified_at !== null && (bool) config('pm-ai.enabled'),
+            'can_sync_allowance' => StaffAccess::allows($request->user(), 'ai_usage.assign') && ! $member->is_admin && $member->status === 'active' && $member->email_verified_at !== null && (bool) config('pm-ai.enabled'),
             'plan' => $plan, 'membership' => $membership, 'plan_concurrency' => $planLimit,
-            'overrides' => $access->allows($request->user(), 'ai.manage_quotas') ? DB::table('ai_chat_user_overrides')
+            'overrides' => StaffAccess::allows($request->user(), 'ai_usage.assign') && $access->allows($request->user(), 'ai.manage_quotas') ? DB::table('ai_chat_user_overrides')
                 ->where('user_id', $member->id)->whereIn('feature_scope', [AiMemberConcurrency::SCOPE, ...AiMemberConcurrency::LEGACY_SCOPES])
                 ->where('status', 'active')->whereNotNull('max_concurrent')
                 ->where(fn ($query) => $query->whereNull('ends_at_utc')->orWhere('ends_at_utc', '>', now()))
                 ->orderByDesc('id')->limit(40)->get(['id', 'user_id', 'feature_scope', 'status', 'starts_at_utc', 'ends_at_utc', 'max_concurrent', 'reason']) : [],
             'concurrent' => $concurrent,
-            'wallet' => $wallet ?? ['available' => 0, 'reserved' => 0, 'spent_lifetime' => 0],
+            'wallet' => $canCredits ? ($wallet ?? ['available' => 0, 'reserved' => 0, 'spent_lifetime' => 0]) : null,
             'requests' => $requests,
             'grants' => $canCredits ? DB::table('ai_credit_grants')->where('user_id', $member->id)
                 ->orderByDesc('id')->limit(10)

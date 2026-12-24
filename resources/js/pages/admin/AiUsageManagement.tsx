@@ -1,5 +1,6 @@
 import { AiMemberDirectory, AiPeriodAllowances } from '@/components/admin/ai/AiPeriodAllowances';
 import { applicationUrl } from '@/lib/application-url';
+import { useAdminAccess } from '@/lib/admin-access';
 import { aiFailureMessage, aiStatusMessage } from '@/lib/ai-failure-message';
 import { RegistryTable, WorkspacePagination, WorkspaceTabs, type Page } from '@/components/admin/ai/WorkspaceNavigation';
 import { Table, Status } from '@/components/admin/ai/WorkspaceShared';
@@ -15,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { type AiAllowance } from '@/components/admin/ai/AiAllocationEditors';
 
-type Permission = { quotas: boolean; credits: boolean; plan_periods?: boolean; member_periods?: boolean };
+type Permission = { quotas: boolean; credits: boolean; plan_periods?: boolean; member_periods?: boolean; member_credits?: boolean };
 
 type Override = {
     id: number; user_id: number; member_name: string; member_email: string; feature_scope: string;
@@ -31,10 +32,10 @@ type MemberOverride = Pick<Override, 'id' | 'user_id' | 'feature_scope' | 'statu
 type MemberDetail = {
     member: Member; plan: string; concurrent: UsageWindow; plan_concurrency: number;
     membership: { source: string; status: string; starts_at: string | null; ends_at: string | null }; can_sync_allowance: boolean; overrides: MemberOverride[];
-    wallet: { available: number; reserved: number; spent_lifetime: number };
+    wallet: { available: number; reserved: number; spent_lifetime: number } | null;
     grants: { id: number; source: string; source_ref: string; total: number; available: number; reserved: number; consumed: number; expires_at: string | null }[];
-    requests: { request_uuid: string; feature_code: string; status: string; error_code: string | null; provider_request_id: string | null; input_tokens: number;
-        output_tokens: number; final_charge: number; cost_usd: string | number | null; created_at: string }[];
+    requests: { request_uuid: string; feature_code: string; status: string; error_code: string | null; provider_request_id?: string | null; input_tokens: number;
+        output_tokens: number; final_charge?: number; cost_usd?: string | number | null; created_at: string }[];
 };
 type Props = {
     capabilities: Permission;
@@ -46,7 +47,7 @@ type Props = {
     allowanceSettings: PlanAllowanceSettings | null;
     byFeature: FeatureUsage[]; concurrencySettings: ConcurrencySettings | null; overrides: Override[]; allowances: Allowance[]; audit: Page<Audit> | null; initialTab?: Tab | null; initialReport?: string;
 };
-type Tab = 'overview' | 'plans' | 'members' | 'reports' | 'pricing';
+type Tab = 'overview' | 'plans' | 'requests' | 'members' | 'reports' | 'pricing';
 type ApiError = { message?: string; errors?: Record<string, string[]>; code?: string };
 type Reconciliation = { wallet_mismatches: { user_id: number }[]; ledger_mismatches: { user_id: number }[]; chat_bucket_mismatches: { id: number; user_id: number }[]; auto_repaired: boolean };
 const newGrantReference = () => 'admin-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
@@ -91,6 +92,7 @@ function UsageMeter({ title, used, pending, limit }: { title: string; used: numb
 }
 
 export default function AiUsageManagement({ capabilities, configuration, totals, providerUsage, byFeature, concurrencySettings, overrides, allowances, allowanceSettings, audit, featureLimits = [], initialFeature, initialTab, initialReport = 'usage' }: Props) {
+    const { can } = useAdminAccess();
     const [tab, setTab] = useState<Tab>(initialFeature || (typeof window !== 'undefined' && window.location.hash === '#feature-limits') ? 'pricing' : initialTab ?? (capabilities.credits || capabilities.quotas ? 'plans' : 'overview'));
     const reportView = initialReport;
     const actionLock = useRef(false);
@@ -131,6 +133,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
         }
     }
     async function loadMember(id: number): Promise<void> {
+        if (selected?.member.id !== id) setSelected(null);
         const result = await api<MemberDetail>(`/admin/ai/usage-management/members/${id}`);
         if (selected?.member.id !== id) {
             setGrant({ credits: '', external_reference: '', expires_at: '', reason: '' });
@@ -155,6 +158,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
         finally { actionLock.current = false; setBusy(null); }
     }
     const allDisabled = !configuration.enabled;
+    const canUseDirectory = Boolean(capabilities.member_periods || capabilities.member_credits);
 
     return <AdminLayout active="/admin/ai/usage-management" title="AI usage management" subtitle="Manage plan credits, member balances and AI usage in one place.">
         <Head title="AI usage management | PMwaypoint" />
@@ -166,8 +170,16 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             {notice.kind === 'success' ? <CheckCircle2 size={17}/> : <AlertTriangle size={17}/>} {notice.text}
         </div>}
         <WorkspaceTabs label="AI usage management sections" active={tab} onChange={key=>setTab(key as Tab)} tabs={[
-            {key:'overview',label:'Overview'}, {key:'plans',label:'Plan credits & limits'}, {key:'members',label:'Member usage & overrides'}, {key:'reports',label:'Reports & audit'}, ...(tab === 'pricing' ? [{key:'pricing',label:'Credit pricing',icon:'wallet'}] : [])
+            {key:'overview',label:'Overview'}, {key:'requests',label:'Request allowances',icon:'sliders'}, {key:'plans',label:'Plan credits & limits'}, {key:'members',label:'Member usage & overrides'}, {key:'reports',label:'Reports & audit'}, ...(tab === 'pricing' ? [{key:'pricing',label:'Credit pricing',icon:'wallet'}] : [])
         ]}/>
+        {tab === 'requests' && <>
+            <section className="pm-admin-panel pm-ai-admin-section">
+                <div className="pm-ai-admin-section-heading"><h2>AI request allowances</h2><p>Set a default for Free members, or select a member below to change only their AI limits or grant wallet credits.</p></div>
+                <p className="pm-admin-hint">Responses count successful requests; output tokens cap the amount generated. Wallet credits are a separate balance. An allowance or credit grant does not enable a disabled feature or paid checkout. Module access policy must be published separately.</p>
+                {can('member_access.view') && <Link className="pm-admin-button" href={applicationUrl('/admin/module-access')}>Manage module access policy</Link>}
+            </section>
+            {capabilities.plan_periods ? <AiPeriodAllowances api={api}/> : <p className="pm-admin-hint">You do not have permission to manage Free-plan request allowances.</p>}
+        </>}
         {tab === 'overview' && <>
             <div className="pm-admin-stats">
                 {[
@@ -202,15 +214,15 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             allowance={capabilities.credits ? allowanceSettings : null} concurrency={capabilities.quotas ? concurrencySettings : null}
             scheduled={allowances} busy={busy !== null}
             onSave={async data => { await act('plan-configuration', () => api('/admin/ai/plan-configuration', { method: 'PUT', data }), 'Membership AI configuration saved.'); }}
-            controls={<>{capabilities.credits && <Link className="pm-admin-button" href={applicationUrl('/admin/module-access')}>Membership access</Link>}
+            controls={<>{can('member_access.view') && <Link className="pm-admin-button" href={applicationUrl('/admin/module-access')}>Membership access</Link>}
                 <Link className="pm-admin-button" href={applicationUrl('/admin/ai/refill-packages')}>Refill packages</Link></>}/>}
-        {tab === 'plans' && capabilities.plan_periods && <AiPeriodAllowances api={api}/>}
+        {tab === 'plans' && capabilities.plan_periods && <p className="pm-admin-hint">Daily, weekly and monthly Free-member limits are managed under <button type="button" className="pm-admin-button" onClick={()=>setTab('requests')}>Request allowances</button>.</p>}
         {tab === 'pricing' && (capabilities.quotas ? <AiFeatureLimitEditor key={initialFeature ?? 'all'} initialFeature={initialFeature} rows={featureLimits} busy={busy !== null}
             onSave={(code, data) => act(`feature-limits-${code}`, () => api(`/admin/ai/usage-management/feature-limits/${code}`, { method: 'PUT', data }), 'Credit pricing and safety settings saved.')}/> : <p role="alert" className="pm-admin-notice pm-admin-notice-error">Credit pricing requires AI quota management permission.</p>)}
-        {tab === 'members' && <>
-            {!capabilities.quotas && !capabilities.credits ? <p className="pm-admin-notice pm-admin-notice-error">Member lookup requires AI quota or credit management permission.</p> : <>
-                <AiMemberDirectory api={api} locked={busy !== null || !!grant.external_reference} onSelect={id=>void act('member',()=>loadMember(id),'Member details loaded.')}/>
-                <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Find a member</h2><p>Search by name or email to manage AI credits and access.</p></div>
+        {(tab === 'members' || tab === 'requests') && <>
+            {!canUseDirectory ? <p className="pm-admin-notice pm-admin-notice-error">Member controls require permission to assign AI allowances or credits.</p> : <>
+                {tab === 'requests' && canUseDirectory && <AiMemberDirectory api={api} selectedId={selected?.member.id} locked={busy !== null || !!grant.external_reference} onSelect={id=>void act('member',()=>loadMember(id),'Member details loaded.')}/>}
+                {tab === 'members' && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Find a member</h2><p>Search by name or email to manage AI credits and access.</p></div>
                     <form className="pm-ai-admin-search" onSubmit={findMember}><Input type="search" aria-label="Member name or email" placeholder="Search name or email" minLength={2} maxLength={80} disabled={busy !== null || !!grant.external_reference} value={search} onChange={e => {setSearch(e.target.value); setSearched(false); setSearchError(''); setCandidates([]); setSelected(null); setGrant({credits:'', external_reference:'', expires_at:'', reason:''});}}/>
                         <Button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy !== null || !!grant.external_reference || search.trim().length < 2}><Search size={17}/>{busy === 'search' ? 'Searching…' : 'Find member'}</Button></form>
                     {searchError && <p className="pm-admin-error" role="alert">{searchError}</p>}
@@ -218,11 +230,12 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                     {candidates.length > 0 && <div className="pm-ai-admin-results">{candidates.map(member => <button key={member.id} className={selected?.member.id === member.id ? 'is-active' : ''} type="button" disabled={busy !== null || !!grant.external_reference} onClick={() => void act('member', () => loadMember(member.id), 'Member details loaded.')}>
                         <UsersRound size={17}/><span><strong>{member.name}{member.is_admin ? ' · Administrator' : ''}</strong><small>{member.email} · {member.status}</small></span></button>)}</div>}
                     {grant.external_reference && <p className="pm-admin-hint">Complete or discard the pending grant reference before selecting another account.</p>}
-                </section>
-                {selected && <>
+                </section>}
+                {tab === 'requests' && grant.external_reference && <p className="pm-admin-hint">Complete or discard the pending credit grant reference before selecting a different member.</p>}
+                {selected && (tab !== 'requests' || !selected.member.is_admin) && <>
                     <section className="pm-admin-panel pm-ai-admin-section">
                         <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="pm-ai-admin-section-heading"><h2>{selected.member.name}</h2><p>{selected.member.email} · {selected.member.is_admin ? 'Administrator' : selected.member.status}</p></div>
+                            <div className="pm-ai-admin-section-heading"><h2>Selected member: {selected.member.name}</h2><p>Member #{selected.member.id} · {selected.member.email} · {selected.member.is_admin ? 'Administrator' : selected.member.status}</p></div>
                             <Button type="button" variant="outline" className="pm-admin-button" disabled={busy !== null} onClick={() => void act('member', () => loadMember(selected.member.id), 'Member usage refreshed.')}><RefreshCw size={16}/> Refresh</Button>
                         </div>
                         <div className="pm-ai-admin-ceilings">
@@ -230,17 +243,17 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                             <div><span>Activated</span><strong>{selected.membership.starts_at ? dateLabel(selected.membership.starts_at) : '—'}</strong></div>
                             <div><span>Valid until</span><strong>{selected.membership.ends_at ? dateLabel(selected.membership.ends_at) : '—'}</strong><small className="pm-admin-hint">{selected.membership.status === 'cancel_at_term_end' ? 'Ends after current term' : selected.plan === 'free' ? 'No paid term active' : 'Automatically expires'}</small></div>
                         </div>
-                        <div className="pm-ai-admin-ceilings"><div><span>Available credits</span><strong>{fmt(selected.wallet.available)}</strong></div><div><span>Reserved credits</span><strong>{fmt(selected.wallet.reserved)}</strong></div><div><span>Lifetime spent</span><strong>{fmt(selected.wallet.spent_lifetime)}</strong></div></div>
+                        {capabilities.member_credits && selected.wallet && <div className="pm-ai-admin-ceilings"><div><span>Available credits</span><strong>{fmt(selected.wallet.available)}</strong></div><div><span>Reserved credits</span><strong>{fmt(selected.wallet.reserved)}</strong></div><div><span>Lifetime spent</span><strong>{fmt(selected.wallet.spent_lifetime)}</strong></div></div>}
                         <div className="flex flex-wrap items-center gap-2">
-                        {capabilities.credits && selected.can_sync_allowance && <Button variant="outline" className="pm-admin-button" type="button" disabled={busy !== null} onClick={()=>void act('sync-allowance',()=>api(`/admin/ai/usage-management/members/${selected.member.id}/sync-allowance`,{method:'POST',data:{}}),'Current approved allowance checked.',()=>loadMember(selected.member.id))}><Coins size={16}/> Sync plan credits</Button>}
-                        {selected.membership.source === 'complimentary' && !selected.member.is_admin && <Link className="pm-admin-button" href={applicationUrl(`/admin/membership-validity?member_id=${selected.member.id}`)}>Manage validity</Link>}
+                        {tab === 'members' && capabilities.member_credits && selected.can_sync_allowance && <Button variant="outline" className="pm-admin-button" type="button" disabled={busy !== null} onClick={()=>void act('sync-allowance',()=>api(`/admin/ai/usage-management/members/${selected.member.id}/sync-allowance`,{method:'POST',data:{}}),'Current approved allowance checked.',()=>loadMember(selected.member.id))}><Coins size={16}/> Sync plan credits</Button>}
+                        {tab === 'members' && selected.membership.source === 'complimentary' && !selected.member.is_admin && <Link className="pm-admin-button" href={applicationUrl(`/admin/membership-validity?member_id=${selected.member.id}`)}>Manage validity</Link>}
                         </div>
                         {selected.member.is_admin && <p className="pm-admin-hint">Administrator accounts do not receive automatic plan credits. Manual grants remain available.</p>}
-                        <UsageMeter title="Shared simultaneous requests" used={selected.concurrent.used} pending={selected.concurrent.pending} limit={selected.concurrent.limit}/>
+                        {tab === 'members' && <UsageMeter title="Shared simultaneous requests" used={selected.concurrent.used} pending={selected.concurrent.pending} limit={selected.concurrent.limit}/>}
 
                     </section>
-                    {capabilities.member_periods && !selected.member.is_admin && <AiPeriodAllowances key={selected.member.id} api={api} memberId={selected.member.id}/>}
-                    {capabilities.quotas && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section" key={`restriction-${selected.member.id}`}><summary>Manage concurrency restriction</summary><p className="pm-admin-hint">Plan limit: {fmt(selected.plan_concurrency)} · Effective limit: {fmt(selected.concurrent.limit)}. Set a lower cap or zero to pause new requests.</p>
+                    {capabilities.member_periods && !selected.member.is_admin && <AiPeriodAllowances key={selected.member.id} api={api} memberId={selected.member.id} memberName={selected.member.name}/>}
+                    {tab === 'members' && capabilities.member_periods && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section" key={`restriction-${selected.member.id}`}><summary>Manage concurrency restriction</summary><p className="pm-admin-hint">Plan limit: {fmt(selected.plan_concurrency)} · Effective limit: {fmt(selected.concurrent.limit)}. Set a lower cap or zero to pause new requests.</p>
                         <form className="pm-ai-admin-form" onSubmit={event => {event.preventDefault(); void act('member-cap', () => api(`/admin/ai/usage-management/members/${selected.member.id}/concurrency`, {method:'PUT', data:{max_concurrent:Number(restriction.max_concurrent), ends_at:restriction.ends_at ? fromLocal(restriction.ends_at) : null, reason:restriction.reason.trim()}}), 'Member restriction saved.', () => loadMember(selected.member.id));}}>
                             <div className="pm-admin-field-grid">
                                 <Field label="Concurrent requests"><Input type="number" required min={0} max={selected.plan_concurrency} step={1} disabled={busy !== null} value={restriction.max_concurrent} onChange={e => setRestriction(old=>({...old,max_concurrent:e.target.value}))}/></Field>
@@ -251,7 +264,9 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                         </form>
                         {selected.overrides.length > 0 && <p className="pm-admin-hint">Existing restrictions are shown below. Older restrictions remain effective until revoked.</p>}
                     </details>}
-                    {capabilities.credits && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section" key={`grant-${selected.member.id}`}><summary>Grant extra AI credits</summary><p className="pm-admin-hint">Extra credits do not change membership access or validity.</p>
+                    {tab === 'requests' && !capabilities.member_credits && <p className="pm-admin-hint">Granting wallet credits requires credit assignment permission.</p>}
+                    {tab === 'requests' && !capabilities.member_periods && <p className="pm-admin-hint">Setting personal response and token limits requires allowance assignment permission.</p>}
+                    {capabilities.member_credits && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section" key={`grant-${selected.member.id}`}><summary>Grant extra AI credits</summary><p className="pm-admin-hint">Extra credits do not change membership access or validity.</p>
                         <form className="pm-ai-admin-form" onSubmit={event => { event.preventDefault(); const reference = grant.external_reference || newGrantReference(); setGrant(old => ({ ...old, external_reference: reference })); void act('grant', () => api('/admin/ai/credits/grants', { method: 'POST', data: {
                             user_id: selected.member.id, credits: Number(grant.credits), external_reference: reference,
                             expires_at: grant.expires_at ? fromLocal(grant.expires_at) : null, reason: grant.reason.trim(),
@@ -264,26 +279,26 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                             <div className="flex flex-wrap justify-end gap-2"><Button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy !== null || !grant.reason.trim() || !Number.isInteger(Number(grant.credits)) || Number(grant.credits) < 1 || Number(grant.credits) > 100000}><Coins size={17}/> {busy === 'grant' ? 'Granting…' : 'Grant credits'}</Button></div>
                         </form>
                     </details>}
-                    {capabilities.credits && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section"><summary>Recent credit grants</summary>
+                    {capabilities.member_credits && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section"><summary>Recent credit grants</summary>
                         <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Source</th><th>Granted</th><th>Available</th><th>Reserved</th><th>Used</th><th>Expiry</th></tr></thead><tbody>
                             {selected.grants.map(g => <tr key={g.id}><td>{g.source.replaceAll('_', ' ')}{g.source === 'admin_adjustment' && <small className="pm-ai-admin-muted">{g.source_ref}</small>}</td><td>{fmt(g.total)}</td><td>{fmt(g.available)}</td><td>{fmt(g.reserved)}</td><td>{fmt(g.consumed)}</td><td>{dateLabel(g.expires_at)}</td></tr>)}
                             {selected.grants.length === 0 && <tr><td colSpan={6}>No grants recorded.</td></tr>}
                         </tbody></table></div></details>}
-                    <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Recent AI requests</h2><p>Only request metadata, never private chat messages or prompts.</p></div>
+                    {tab === 'members' && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Recent AI requests</h2><p>Only request metadata, never private chat messages or prompts.</p></div>
                         <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Time</th><th>Feature</th><th>Status</th><th>Provider tokens</th><th>Member credits</th><th>Provider cost</th><th>Action</th></tr></thead><tbody>
-                            {selected.requests.map(r => <tr key={r.request_uuid}><td>{dateLabel(r.created_at)}</td><td>{r.feature_code}</td><td>{aiStatusMessage(r.status)}{r.error_code && <small className="pm-ai-admin-muted">{aiFailureMessage(r.error_code)}</small>}</td><td>{fmt(Number(r.input_tokens) + Number(r.output_tokens))}</td><td>{fmt(r.final_charge)}</td><td>${Number(r.cost_usd ?? 0).toFixed(5)}</td><td>{capabilities.credits && r.status === 'provider_status_unknown' && <button type="button" className="pm-admin-button" disabled={busy !== null} onClick={() => setResolution({ uuid: r.request_uuid, reason: '', confirmed: false })}>Review hold</button>}</td></tr>)}
+                            {selected.requests.map(r => <tr key={r.request_uuid}><td>{dateLabel(r.created_at)}</td><td>{r.feature_code}</td><td>{aiStatusMessage(r.status)}{r.error_code && <small className="pm-ai-admin-muted">{aiFailureMessage(r.error_code)}</small>}</td><td>{fmt(Number(r.input_tokens) + Number(r.output_tokens))}</td><td>{r.final_charge == null ? '—' : fmt(r.final_charge)}</td><td>{r.cost_usd == null ? '—' : `$${Number(r.cost_usd).toFixed(5)}`}</td><td>{capabilities.member_credits && r.status === 'provider_status_unknown' && <button type="button" className="pm-admin-button" disabled={busy !== null} onClick={() => setResolution({ uuid: r.request_uuid, reason: '', confirmed: false })}>Review hold</button>}</td></tr>)}
                             {selected.requests.length === 0 && <tr><td colSpan={7}>No recent requests.</td></tr>}
                         </tbody></table></div>
-                        {resolution.uuid && capabilities.credits && <form className="pm-ai-admin-form" onSubmit={event => { event.preventDefault(); if (!resolution.confirmed) return; void act('resolve', () => api(`/admin/ai/requests/${resolution.uuid}/refund-unknown`, { method: 'POST', data: { reason: resolution.reason.trim(), upstream_reconciled: true } }), 'Request reconciliation recorded.', () => loadMember(selected.member.id)); }}>
+                        {resolution.uuid && capabilities.member_credits && <form className="pm-ai-admin-form" onSubmit={event => { event.preventDefault(); if (!resolution.confirmed) return; void act('resolve', () => api(`/admin/ai/requests/${resolution.uuid}/refund-unknown`, { method: 'POST', data: { reason: resolution.reason.trim(), upstream_reconciled: true } }), 'Request reconciliation recorded.', () => loadMember(selected.member.id)); }}>
                             <h3>Review unresolved provider request</h3>
                             <p className="pm-admin-hint">Request: {resolution.uuid}. Provider reference: {selected.requests.find(r => r.request_uuid === resolution.uuid)?.provider_request_id ?? 'Not available'}. Only release this hold after checking the upstream request and confirming no deliverable is owed. Running or queued requests cannot be refunded here.</p>
                             <Field label="Reconciliation reason"><textarea required minLength={15} maxLength={500} value={resolution.reason} onChange={e => setResolution(old => ({ ...old, reason: e.target.value }))}/></Field>
                             <label className="pm-ai-admin-confirm"><input type="checkbox" required checked={resolution.confirmed} onChange={e => setResolution(old => ({ ...old, confirmed: e.target.checked }))}/> I verified the provider outcome and authorize release of this hold.</label>
                             <div className="pm-ai-admin-related"><button type="button" className="pm-admin-button" onClick={() => setResolution({ uuid: '', reason: '', confirmed: false })}>Cancel</button><button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy !== null || !resolution.confirmed || resolution.reason.trim().length < 15}>Release reconciled hold</button></div>
                         </form>}
-                    </section>
+                    </section>}
                 </>}
-                {capabilities.quotas && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>{selected ? 'Active restrictions for this member' : 'Active member restrictions'}</h2><p>Revoke a restriction to restore the applicable plan limit.</p></div>
+                {tab === 'members' && capabilities.member_periods && <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>{selected ? 'Active restrictions for this member' : 'Active member restrictions'}</h2><p>Revoke a restriction to restore the applicable plan limit.</p></div>
                     <div className="pm-ai-admin-table-wrap"><table><thead><tr><th>Member</th><th>Concurrent cap</th><th>Status</th><th>Starts</th><th>Expires</th><th>Action</th></tr></thead><tbody>
                         {(selected ? selected.overrides.map(item => ({...item,member_name:selected.member.name,member_email:selected.member.email})) : overrides).map(item => <tr key={item.id}><td>{item.member_name}<small className="pm-ai-admin-muted">{item.member_email}</small></td><td>{item.max_concurrent}<small className="pm-ai-admin-muted">{item.feature_scope === 'all-member-ai' ? 'Shared AI' : 'Legacy restriction'}</small></td><td>{item.status}</td><td>{dateLabel(item.starts_at_utc)}</td><td>{dateLabel(item.ends_at_utc)}</td>
                             <td>{item.status === 'active' && <div className="pm-ai-admin-revoke"><input aria-label={`Reason to revoke override ${item.id}`} placeholder="Reason for revocation" maxLength={500} value={revokeReasons[item.id] ?? ''} onChange={e => setRevokeReasons(old => ({ ...old, [item.id]: e.target.value }))}/>

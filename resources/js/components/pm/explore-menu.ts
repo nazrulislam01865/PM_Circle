@@ -15,7 +15,7 @@ const destinations: Record<Key, {href:string; glyph:IconName; memberHref?:string
     'resume': {href:'/ai-resume-assistant?view=builder', glyph:'news', memberHref:'/dashboard/resume-assistant'},
     'interview': {href:'/interview-preparation', glyph:'spark'},
     'usage': {href:'/membership?view=usage', glyph:'growth'},
-    'plans': {href:'/pricing?view=membership', glyph:'grid', memberHref:'/membership'},
+    'plans': {href:'/pricing', glyph:'grid', memberHref:'/membership'},
     'help': {href:'/contact?view=support', glyph:'comment', memberHref:'/help-center/contact'},
     'ai': {href:'/explore-ai', glyph:'spark'},
 };

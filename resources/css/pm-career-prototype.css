@@ -275,3 +275,10 @@
 .pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > .pm-resume-workspace-header {
     padding: var(--pmw-space-3) var(--pmw-space-4);
 }
+/* Interview step bar: inset from the card edges, and number-over-label when the card itself is narrow. */
+.pm-career-surface .pm-if-wizard {container-type:inline-size}
+.pm-career-surface .pm-if-wizard .pm-if-steps {margin:0;padding:var(--pmw-space-3)}
+@container (max-width:560px){
+  .pm-career-surface .pm-if-wizard .pm-if-steps {grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--pmw-space-1);padding:var(--pmw-space-2)}
+  .pm-career-surface .pm-if-wizard .pm-if-steps li {flex-direction:column;justify-content:flex-start;text-align:center;padding:var(--pmw-space-2) 2px;line-height:1.3;overflow-wrap:anywhere}
+}

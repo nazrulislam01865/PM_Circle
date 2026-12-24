@@ -247,7 +247,7 @@
 .pm-resume-paper-viewport { min-height:0; min-width:0; overflow:auto; padding:var(--s3); background:var(--track); }
 .pm-resume-paper-viewport .pm-resume-paper-frame { margin-inline:auto; padding:0; background:transparent; }
 .pm-resume-paper-viewport .pm-cv-measure { margin:0; }
-.pm-resume-paper-viewport .pm-resume-paper { background:white; }
+.pm-resume-paper-viewport .pm-resume-paper { background:var(--gx-bg-ffffff); }
 /* Editing decoration is outside document geometry, never part of exported content. */
 .pm-resume-inline-suggestion h4 { display:flex; align-items:center; gap:var(--s2); }
 .pm-resume-inline-suggestion h4 svg { width:var(--icon); height:var(--icon); color:var(--blue); }
@@ -653,7 +653,7 @@
 .pm-resume-admin-tile-actions > button:last-child[aria-label^="Delete"] { color:var(--danger, #b42318); }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper { padding:0 0 3cqi; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-page-content { display:grid; grid-template-columns:minmax(0, 33%) minmax(0, 67%); align-items:stretch; }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar { background:var(--resume-sidebar, #fcb11c); color:#161616; padding:4cqi 2.4cqi; min-width:0; }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar { background:var(--resume-sidebar, var(--gx-bg-fcb11c)); color:var(--gx-text-161616); padding:4cqi 2.4cqi; min-width:0; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-main { padding:4cqi 3cqi; min-width:0; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper-header { text-align:left; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper h2 { font-size:3cqi; font-weight:var(--bold); }

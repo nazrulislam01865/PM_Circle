@@ -159,7 +159,7 @@
 }
 .growth-ui .pm-launch-policy-surface .pm-launch-form :is(input:not([type=file]), .pm-dropdown-trigger, .btn),
 .growth-ui .pm-launch-policy-surface .pm-launch-intake select { min-height: var(--pmw-control-height); }
-.growth-ui .pm-launch-policy-surface .pm-launch-form .btn:hover { background: var(--pmw-primary-hover); }
+.growth-ui .pm-launch-policy-surface .pm-launch-form .btn:hover { background: var(--pmw-primary-fill-hover); }
 .growth-ui .pm-launch-policy-surface .pm-launch-actions .link > svg {
     width: var(--pmw-policy-small-icon-size);
     height: var(--pmw-policy-small-icon-size);

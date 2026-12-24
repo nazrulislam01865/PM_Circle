@@ -289,7 +289,7 @@ export const ResumeImportsTab = forwardRef<ResumeImportsHandle, Props>(function 
                 <button type="button" className="pm-btn pm-btn-secondary pm-resume-full-btn" onClick={() => exportInputRef.current?.click()} disabled={working || !canImportLinkedIn}>
                     <Upload size={18} /> Upload your LinkedIn profile PDF or data export
                 </button>
-                <p className="pm-resume-info"><Info size={15} /> {canImportLinkedIn ? 'File import, not automatic LinkedIn sync.' : 'Upgrade to Plus or Pro to import a LinkedIn export.'}</p>
+                <p className="pm-resume-info"><Info size={15} /> {canImportLinkedIn ? 'PDF or DOCX, up to 5 MB. File import, not automatic LinkedIn sync.' : 'Upgrade to Plus or Pro to import a LinkedIn export.'}</p>
             </section>
         </div>
 

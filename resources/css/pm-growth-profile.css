@@ -1,6 +1,6 @@
-.growth-ui .growth-profile{padding-top:24px;padding-bottom:64px}.growth-ui .growth-profile .profileinfo h1{font-size:var(--pmw-type-h1);margin-top:8px}.growth-ui .growth-profile .avatar.big{overflow:hidden}.growth-profile .cover>img,.growth-profile .avatar.big>img{width:100%;height:100%;object-fit:cover}.growth-ui .growth-profile-preview{margin-bottom:12px}.growth-ui .growth-profile-actions,.growth-ui .growth-profile-network{margin-top:12px}.growth-ui .growth-profile .tabs a{padding:9px 14px;border-radius:8px;font-size:14px;white-space:nowrap;font-weight:700}.growth-ui .growth-profile .tabs a.active{color:var(--growth-primary,#5535d4);background:var(--growth-wash,#eee9fc)}.growth-profile-record{border-top:1px solid var(--border);margin-top:10px;padding-top:10px}.growth-person{padding:9px 0}.growth-person small{display:block}.growth-ui .growth-dialog{position:fixed;margin:auto;max-width:min(460px,94vw);max-height:85vh;overflow:auto}.growth-ui .growth-dialog::backdrop{background:rgb(20 17 35/.45)}.growth-dialog .stack{margin-top:16px}.growth-profile .card p{overflow-wrap:anywhere}
-.growth-ui .growth-profile-editor{padding-top:24px;padding-bottom:64px}.growth-profile-editor .growth-complete{margin-bottom:20px}.growth-profile-editor .bar{margin:10px 0}.growth-profile-editor .settings{align-items:start}.growth-profile-editor .settings>section>h2{font-size:var(--pmw-type-h2);margin-bottom:20px}.growth-ui .growth-profile-editor .side-nav a{display:block;width:100%;text-align:left;padding:11px 14px;border-radius:8px}.growth-ui .growth-profile-editor .side-nav a.active{color:var(--growth-primary,#5535d4);background:var(--growth-wash,#eee9fc);font-weight:700}.growth-profile-editor .avatar>img{width:100%;height:100%;border-radius:50%;object-fit:cover}.growth-profile-editor fieldset .between{margin:12px 0}.growth-profile-editor .side-nav a{white-space:nowrap}.growth-ui .growth-profile-editor .between>select{max-width:55%}.growth-ui .growth-profile-editor .pm-crop-backdrop{z-index:60}
-.growth-auth .growth-auth-intro>p{margin:14px 0 24px}.growth-ui .growth-auth-card{min-width:0}.growth-ui .growth-auth-card .pm-auth-card{width:auto;max-width:none;box-shadow:none;border:0;border-radius:0;padding:0;margin:0;background:transparent}.growth-ui .growth-auth-card .signup-intro,.growth-ui .growth-auth-card .pm-auth-intro{text-align:left}.growth-ui .growth-auth-card .signup-step-icon{display:none}.growth-ui .growth-auth-card .signup-intro h1,.growth-ui .growth-auth-card .pm-auth-intro h1{font-size:1.6rem;line-height:1.2}.growth-ui .growth-auth-card .signup-intro p,.growth-ui .growth-auth-card .pm-auth-intro p{margin:8px 0 20px}.growth-ui .growth-auth-card .signup-form{display:grid;gap:15px}.growth-ui .growth-auth-card .signup-button--primary,.growth-ui .growth-auth-card .pm-password-reset-submit{background:var(--violet,#6043ce);color:white;border-radius:9px;min-height:42px}.growth-ui .growth-auth-single{margin-block:32px}.growth-ui .growth-account-settings .pm-account-page{width:auto;padding:0;max-width:none}.growth-ui .growth-account-settings .settings{align-items:start}.growth-ui .growth-account-settings .side-nav button svg{display:none}.growth-ui .growth-account-settings .pm-settings-card{border:0;box-shadow:none}.growth-ui .growth-account-settings .pm-settings-save-bar{position:static}.growth-ui .growth-account-settings .intro{margin-bottom:24px}.growth-ui .growth-account-settings .pm-settings-intro h2{font-size:var(--pmw-type-h2)}
+.growth-ui .growth-profile{padding-top:24px;padding-bottom:64px}.growth-ui .growth-profile .profileinfo h1{font-size:var(--pmw-type-h1);margin-top:8px}.growth-ui .growth-profile .avatar.big{overflow:hidden}.growth-profile .cover>img,.growth-profile .avatar.big>img{width:100%;height:100%;object-fit:cover}.growth-ui .growth-profile-preview{margin-bottom:12px}.growth-ui .growth-profile-actions,.growth-ui .growth-profile-network{margin-top:12px}.growth-ui .growth-profile .tabs a{padding:9px 14px;border-radius:8px;font-size:14px;white-space:nowrap;font-weight:700}.growth-ui .growth-profile .tabs a.active{color:var(--growth-primary, var(--gx-text-5535d4));background:var(--growth-wash, var(--gx-bg-eee9fc))}.growth-profile-record{border-top:1px solid var(--border);margin-top:10px;padding-top:10px}.growth-person{padding:9px 0}.growth-person small{display:block}.growth-ui .growth-dialog{position:fixed;margin:auto;max-width:min(460px,94vw);max-height:85vh;overflow:auto}.growth-ui .growth-dialog::backdrop{background:rgb(20 17 35/.45)}.growth-dialog .stack{margin-top:16px}.growth-profile .card p{overflow-wrap:anywhere}
+.growth-ui .growth-profile-editor{padding-top:24px;padding-bottom:64px}.growth-profile-editor .growth-complete{margin-bottom:20px}.growth-profile-editor .bar{margin:10px 0}.growth-profile-editor .settings{align-items:start}.growth-profile-editor .settings>section>h2{font-size:var(--pmw-type-h2);margin-bottom:20px}.growth-ui .growth-profile-editor .side-nav a{display:block;width:100%;text-align:left;padding:11px 14px;border-radius:8px}.growth-ui .growth-profile-editor .side-nav a.active{color:var(--growth-primary, var(--gx-text-5535d4));background:var(--growth-wash, var(--gx-bg-eee9fc));font-weight:700}.growth-profile-editor .avatar>img{width:100%;height:100%;border-radius:50%;object-fit:cover}.growth-profile-editor fieldset .between{margin:12px 0}.growth-profile-editor .side-nav a{white-space:nowrap}.growth-ui .growth-profile-editor .between>select{max-width:55%}.growth-ui .growth-profile-editor .pm-crop-backdrop{z-index:60}
+.growth-auth .growth-auth-intro>p{margin:14px 0 24px}.growth-ui .growth-auth-card{min-width:0}.growth-ui .growth-auth-card .pm-auth-card{width:auto;max-width:none;box-shadow:none;border:0;border-radius:0;padding:0;margin:0;background:transparent}.growth-ui .growth-auth-card .signup-intro,.growth-ui .growth-auth-card .pm-auth-intro{text-align:left}.growth-ui .growth-auth-card .signup-step-icon{display:none}.growth-ui .growth-auth-card .signup-intro h1,.growth-ui .growth-auth-card .pm-auth-intro h1{font-size:1.6rem;line-height:1.2}.growth-ui .growth-auth-card .signup-intro p,.growth-ui .growth-auth-card .pm-auth-intro p{margin:8px 0 20px}.growth-ui .growth-auth-card .signup-form{display:grid;gap:15px}.growth-ui .growth-auth-card .signup-button--primary,.growth-ui .growth-auth-card .pm-password-reset-submit{background:var(--violet, #6043ce);color:white;border-radius:9px;min-height:42px}.growth-ui .growth-auth-single{margin-block:32px}.growth-ui .growth-account-settings .pm-account-page{width:auto;padding:0;max-width:none}.growth-ui .growth-account-settings .settings{align-items:start}.growth-ui .growth-account-settings .side-nav button svg{display:none}.growth-ui .growth-account-settings .pm-settings-card{border:0;box-shadow:none}.growth-ui .growth-account-settings .pm-settings-save-bar{position:static}.growth-ui .growth-account-settings .intro{margin-bottom:24px}.growth-ui .growth-account-settings .pm-settings-intro h2{font-size:var(--pmw-type-h2)}
 .growth-ui .growth-account-settings .growth-settings-advanced{margin-top:20px}.growth-ui .growth-account-settings .growth-settings-advanced>summary{cursor:pointer;color:var(--muted,#625f74);font-size:.85rem}.growth-ui .growth-account-settings .growth-settings-advanced[open]>summary{margin-bottom:12px}.growth-ui .growth-account-settings .check input{width:auto}
 
 .growth-ui .growth-profile-shortcuts{flex-wrap:wrap;gap:8px 18px}.growth-ui .growth-member-directory-link{display:inline-flex;align-items:center;min-height:36px;margin-bottom:8px}.growth-ui .growth-full-professional>summary{cursor:pointer;font-weight:700}.growth-ui .growth-full-professional>.stack{margin-top:14px}
@@ -83,3 +83,92 @@ html[data-pm-brand="growth"] .growth-ui .growth-profile--owner .tabs a.active {
         line-height: var(--pmw-control-leading-relaxed, 1.6);
     }
 }
+
+/* Profile and setup forms: one field treatment, photo panel, contact number and save button. */
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) label { gap: .5rem; }
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) {
+    width: 100%;
+    min-height: 2.875rem;
+    padding: .6875rem .875rem;
+    border: 1px solid var(--gx-line-ddd9e8);
+    border-radius: .625rem;
+    background-color: var(--gx-bg-ffffff);
+    color: var(--pmw-ink);
+    font-weight: 400;
+    transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+}
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) select {
+    appearance: none;
+    padding-inline-end: 2.5rem;
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--pmw-muted) 50%), linear-gradient(135deg, var(--pmw-muted) 50%, transparent 50%);
+    background-position: calc(100% - 1.25rem) 55%, calc(100% - .9375rem) 55%;
+    background-size: .3125rem .3125rem;
+    background-repeat: no-repeat;
+}
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) :is(input, select, textarea):hover:not(:disabled, :read-only, :focus-visible) { border-color: var(--pmw-control-border); }
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible {
+    outline: none;
+    border-color: var(--pmw-primary);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--pmw-primary) 22%, transparent);
+}
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--pm-guide-error); }
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) input:is(:read-only, :disabled):not([type="checkbox"], [type="file"], [type="radio"]) { background-color: var(--pmw-surface); color: var(--pmw-muted); }
+.growth-ui .growth-profile-editor h2:focus { outline: none; }
+.growth-ui .growth-profile-editor .stack { gap: 1.5rem; }
+.growth-ui .growth-profile-editor .grid.g2 { gap: 1.25rem; align-items: start; }
+.growth-ui .growth-profile-editor .side-nav a { transition: background-color .16s ease, color .16s ease; }
+.growth-ui .growth-profile-editor .side-nav a:hover:not(.active) { background: var(--pmw-surface); }
+.growth-ui .pm-required, .growth-ui .pm-field-error { color: var(--pm-guide-error); }
+.growth-ui small.pm-field-error { font-weight: 600; }
+.growth-ui ul.pm-field-error { margin: 0 0 1rem; padding: 0; list-style: none; }
+.growth-ui .pm-contact-notice { margin-bottom: 1.25rem; }
+
+.growth-ui .pm-photo-panel { position: relative; overflow: hidden; border: 1px solid var(--gx-line-e9e6ef); border-radius: .875rem; }
+.growth-ui .pm-photo-cover { height: 7.5rem; display: grid; place-items: center; background: linear-gradient(120deg, var(--gx-bg-e9e3fb), var(--gx-bg-d9f7ee)); }
+.growth-ui .pm-photo-cover img { width: 100%; height: 100%; object-fit: cover; }
+.growth-ui .pm-photo-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.5rem; padding: 1rem 1.25rem 1.25rem; }
+.growth-ui .pm-photo-body .avatar.big { grid-row: span 2; margin-top: -3.5rem; border-color: var(--gx-bg-ffffff); overflow: hidden; }
+.growth-ui .pm-photo-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; }
+.growth-ui .pm-photo-control > b { font-size: var(--pmw-type-control); }
+.growth-ui .pm-photo-control > .row { grid-area: 1 / 2 / span 2; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.growth-ui .pm-photo-control .btn { min-height: 2.25rem; padding: .4375rem .5625rem; }
+.growth-ui .pm-photo-remove.btn.outline { color: var(--pm-guide-error); }
+.growth-ui .pm-photo-panel > .pm-field-error { display: block; padding: 0 1.25rem 1rem; }
+
+.growth-ui .pm-contact-field { min-width: 0; margin: 0; padding: 1.25rem; border: 1px solid var(--gx-line-e9e6ef); border-radius: .875rem; background: var(--pmw-surface); display: grid; gap: .75rem; }
+.growth-ui .pm-contact-field > legend { float: left; width: 100%; padding: 0; font-weight: 700; }
+.growth-ui .pm-contact-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap: 1rem; }
+.growth-ui .pm-contact-row > :last-child { grid-column: 1 / -1; }
+.growth-ui .pm-phone-box { position: relative; display: flex; align-items: stretch; }
+.growth-ui .pm-phone-dial { display: grid; place-items: center; flex: none; padding-inline: .75rem; border: 1px solid var(--gx-line-ddd9e8); border-inline-end: 0; border-radius: .625rem 0 0 .625rem; background: var(--pmw-primary-soft); color: var(--pmw-primary); font-weight: 700; }
+.growth-ui :is(.growth-profile-editor, .pm-setup) .pm-phone-dial + input { flex: 1; border-start-start-radius: 0; border-end-start-radius: 0; }
+
+/* Ready, saving and saved faces share one grid cell, so the button never changes size. */
+.pm-save-button { position: relative; display: inline-grid !important; place-items: center; overflow: hidden; min-width: 9.5rem; transition: transform .16s cubic-bezier(.2, .8, .2, 1), background-color .22s ease, box-shadow .22s ease; }
+.pm-save-button:hover:not([aria-disabled="true"]) { box-shadow: 0 6px 18px color-mix(in srgb, var(--pmw-primary-fill) 32%, transparent); }
+.pm-save-button:active:not([aria-disabled="true"]) { transform: scale(.97); box-shadow: none; }
+.pm-save-face { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: .5rem; opacity: 0; transform: translateY(.75rem); transition: opacity .2s ease, transform .26s cubic-bezier(.2, .8, .2, 1); }
+.pm-save-button[data-state="ready"] > [data-face="ready"], .pm-save-button[data-state="saving"] > [data-face="saving"], .pm-save-button[data-state="saved"] > [data-face="saved"] { opacity: 1; transform: none; }
+.pm-save-button[data-state="saving"] { cursor: progress; }
+.pm-save-button[data-state="saving"] svg { animation: pm-save-spin .8s linear infinite; }
+.growth-ui .btn.pm-save-button[data-state="saved"], .pm-save-button.pm-btn[data-state="saved"] { background: #14796a; }
+.growth-ui .pm-save-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+@keyframes pm-save-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+    .pm-save-button, .pm-save-face { transition: none; transform: none; }
+    .pm-save-button[data-state="saving"] svg { animation-duration: 2.4s; }
+}
+@media (max-width: 520px) {
+    .growth-ui .pm-photo-body { grid-template-columns: minmax(0, 1fr); }
+    .growth-ui .pm-photo-body .avatar.big { grid-row: auto; }
+    .growth-ui .pm-photo-control { grid-template-columns: minmax(0, 1fr); row-gap: .375rem; }
+    .growth-ui .pm-photo-control > .row { grid-area: auto; justify-content: flex-start; }
+    .growth-ui .pm-contact-field { padding: 1rem; }
+    .growth-ui .pm-save-row .pm-save-button { width: 100%; }
+}
+
+/* The shared member button reset removes the frame of dropdown triggers; settings and profile fields keep theirs. */
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) .pm-dropdown-trigger { min-height: 2.875rem; border: 1px solid var(--gx-line-ddd9e8); border-radius: .625rem; background-color: var(--gx-bg-ffffff); transition: border-color .16s ease, box-shadow .16s ease; }
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) .pm-dropdown-trigger:hover { border-color: var(--pmw-control-border); }
+.growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) .pm-dropdown-trigger:is(:focus-visible, [data-state="open"]) { outline: none; border-color: var(--pmw-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pmw-primary) 22%, transparent); }

@@ -32,7 +32,7 @@
 .pm-career-surface .career-nav button {min-height:var(--pmw-control-height);padding:var(--pmw-control-pad-y) var(--pmw-control-pad-x);background:transparent;color:var(--pmw-muted);border:0;border-radius:var(--pmw-radius-button);font:var(--pmw-weight-semibold) var(--pmw-type-control)/var(--line-ui) var(--pmw-font);cursor:pointer}
 .pm-career-surface .career-nav button[aria-current="page"] {background:var(--pmw-primary-soft);color:var(--career-violet)}
 .pm-career-surface .career-primary,.pm-career-surface .career-secondary {display:inline-flex;align-items:center;justify-content:center;min-height:var(--pmw-control-height);max-width:100%;padding:var(--pmw-control-pad-y) var(--pmw-control-pad-x);font:var(--pmw-weight-semibold) var(--pmw-type-control)/var(--line-ui) var(--pmw-font);border:var(--pmw-border-width) solid var(--career-violet);border-radius:var(--pmw-radius-button);text-decoration:none;cursor:pointer}
-.pm-career-surface .career-primary {background:var(--career-violet);color:var(--pmw-white)}
+.pm-career-surface .career-primary {background:var(--pmw-primary-fill);color:var(--pmw-on-fill)}
 .pm-career-surface .career-secondary {background:var(--career-paper);color:var(--career-violet)}
 .pm-career-surface button:disabled {opacity:var(--pm-career-control-disabled-opacity);cursor:not-allowed}
 .pm-career-surface :is(.career-nav button,.career-primary,.career-secondary,.career-hero a):focus-visible {outline:var(--pm-career-focus-width) solid var(--career-violet);outline-offset:var(--pm-career-focus-width)}
@@ -100,7 +100,7 @@
     padding:var(--pmw-control-pad-y) var(--pmw-control-pad-x); font-family:var(--pmw-font); font-size:var(--pmw-type-body);
 }
 .pm-career-surface :is(.career-primary,.career-secondary):not(:disabled):hover {border-color:var(--pmw-primary-hover)}
-.pm-career-surface .career-primary:not(:disabled):hover {background:var(--pmw-primary-hover)}
+.pm-career-surface .career-primary:not(:disabled):hover {background:var(--pmw-primary-fill-hover)}
 
 /* The prototype keeps workspace controls separate from the printable document. */
 .pm-career-surface .career-work-tools {width:fit-content;max-width:100%;padding:var(--pmw-space-1);border:var(--pmw-border-width) solid var(--pmw-border);border-radius:var(--pmw-radius-button);background:var(--pmw-surface)}
@@ -129,8 +129,8 @@
 
 /* Match the reference's mobile workspace tabs and practice/feedback emphasis. */
 .pm-career-surface .career-work-tools button[aria-current="page"] {
-    background:var(--pmw-primary);
-    color:var(--pmw-white);
+    background:var(--pmw-primary-fill);
+    color:var(--pmw-on-fill);
 }
 .pm-career-surface .pm-if-pad > .pm-if-question {
     font:var(--pmw-weight-bold) var(--pmw-type-h3)/1.3 var(--pmw-font);
@@ -141,7 +141,7 @@
     border-radius:var(--pmw-radius-pill);
     background:var(--pmw-primary-soft);
 }
-.pm-career-surface .pm-interview-progress > span {background:var(--pmw-primary)}
+.pm-career-surface .pm-interview-progress > span {background:var(--pmw-primary-fill)}
 .pm-career-surface .pm-if-strip .pm-button {
     min-height:var(--pmw-control-height);
     padding:var(--pmw-control-pad-y) var(--pmw-control-pad-x);

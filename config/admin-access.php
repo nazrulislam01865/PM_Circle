@@ -73,6 +73,7 @@ return [
         'admin.support.screenshot' => 'support.view',
         'admin.audit-log.index' => 'audit.view',
         'admin.post-reports.index' => 'moderation.view',
+        'admin.member-access.update' => 'moderation.manage',
         'admin.reaction-icons.index' => 'reactions.view',
         'admin.reaction-icons.create' => 'reactions.create',
         'admin.reaction-icons.update' => 'reactions.edit_all',

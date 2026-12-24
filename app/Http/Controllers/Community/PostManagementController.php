@@ -163,6 +163,8 @@ final class PostManagementController extends Controller
                 abort_unless(DB::table('post_reports')->where('post_id', $locked->id)
                     ->whereNull('comment_id')->where('reporter_id', $request->user()->id)
                     ->where('status', 'pending')->exists(), 409, 'You have already reported this post and a decision was recorded.');
+            } else {
+                app(\App\Domain\Notifications\ActivityNotifier::class)->forNewReport($locked->id, null, $request->user()->id);
             }
         }, 3);
         return $request->expectsJson()

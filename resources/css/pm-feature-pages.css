@@ -19,7 +19,7 @@
 .pm-member-directory-item p { color: var(--pm-tone-475569); font-size: var(--pm-font-size-13px); font-weight: var(--pm-font-weight-550); margin: 3px 0 2px; line-height: var(--type-line-h4); }
 .pm-member-directory-item small { color: var(--disabled-text); font-size: var(--type-caption); display: block; line-height: var(--type-line-h4); }
 .pm-member-directory-item > span { color: var(--pm-primary); font-size: var(--type-h3); font-weight: var(--type-weight-semibold); margin-left: auto; }
-.pm-member-directory-item:hover, .pm-feature-post:hover { border-color: var(--primary); background: var(--canvas); box-shadow: 0 2px 8px var(--pm-color-fx-378); }
+.pm-member-directory-item:hover, .pm-feature-post:hover { border-color: var(--pm-guide-blue); background: var(--canvas); box-shadow: 0 2px 8px var(--pm-color-fx-378); }
 
 .pm-feature-privacy { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: var(--type-caption); margin-top: 15px; }
 .pm-feature-profile { display: flex; align-items: center; gap: 19px; padding: 24px; }

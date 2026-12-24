@@ -142,7 +142,7 @@
 /* Illustrated daily feature only; published covers take priority over decorative prototype art. */
 .growth-ui .gc-page .gc-feature-art {
     position: relative; aspect-ratio: 2.5; min-width: 0; overflow: hidden;
-    margin: 15px 0 0; border-radius: 11px; background: #f4f1f8;
+    margin: 15px 0 0; border-radius: 11px; background: var(--gx-bg-f4f1f8);
 }
 .growth-ui .gc-page .gc-feature-art img {
     display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 54%;

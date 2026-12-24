@@ -69,6 +69,24 @@ const publicPageControls = [
     { title: 'Coming Soon sections', href: '/admin/public-pages/launch-content' },
 ] as const;
 
+/** Gives every table cell its column heading, so phones can show each row as a labelled card. */
+function useStackableTables(root: HTMLElement | null) {
+    if (!root) return;
+    const label = () => root.querySelectorAll<HTMLTableElement>('table:not(.pm-moderation-table)').forEach(table => {
+        const headings = Array.from(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [], cell => cell.textContent?.trim() ?? '');
+        if (!headings.length) return;
+        table.classList.add('pm-stack-table');
+        table.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr').forEach(row => Array.from(row.cells).forEach((cell, index) => {
+            const text = cell.colSpan > 1 ? '' : headings[index] ?? '';
+            if (cell.dataset.label !== text) cell.dataset.label = text;
+        }));
+    });
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+}
+
 export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction, insightsMode = false }: Props) {
     const { auth } = usePage<{ auth?: { user?: { name?: string } | null } }>().props;
     const { access, can } = useAdminAccess();
@@ -483,7 +501,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                         </div>
                     </div>
                 </div>}/>
-            <main className="pm-admin-content" id="admin-main">
+            <main className="pm-admin-content" id="admin-main" ref={useStackableTables}>
                 <div className="pm-admin-breadcrumb-row">
                 <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMwaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
                     {(sectionLabel || catalogLabel || pmpLabel) && <><span aria-hidden="true">/</span><span>{sectionLabel || catalogLabel || pmpLabel}</span></>}

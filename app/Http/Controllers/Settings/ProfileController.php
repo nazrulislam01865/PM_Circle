@@ -118,6 +118,7 @@ class ProfileController extends Controller
             'activeTab' => $activeTab,
             'advancedEditor' => $activeTab==='edit' && $request->query('mode')==='professional',
             'growthSection' => is_string($request->query('section')) ? $request->query('section') : 'basic',
+            'contactForm' => $activeTab === 'edit' ? \App\Domain\Identity\Services\ContactPhone::form($user) : null,
             'growthAwards' => $activeTab === 'edit' ? \App\Domain\Identity\Services\GrowthProfileCommunity::awards($user, 'owner') : [],
             'canUseAssistant' => $user->hasVerifiedEmail() && $user->onboarding_step >= 3,
             'privacyFieldGroups' => in_array($activeTab, ['edit','privacy'], true) ? ProfileFieldPrivacy::groups() : [],
@@ -195,6 +196,7 @@ class ProfileController extends Controller
             $user->email_verified_at = null;
         }
 
+        \App\Domain\Identity\Services\ContactPhone::setTimezone($user, $validated['timezone'] ?? null);
         if ($user->isDirty()) {
             $user->save();
         }
@@ -352,6 +354,35 @@ class ProfileController extends Controller
     }
 
     /**
+     * Remove only the authenticated member's cover image.
+     */
+    public function removeCover(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $profile = $user->profile;
+
+        if ($profile) {
+            $storedPath = $profile->getRawOriginal('cover_photo_path');
+            $details = $profile->editor_details ?? [];
+            if (array_key_exists('cover_photo_url', $details)) {
+                unset($details['cover_photo_url']);
+                $profile->editor_details = $details;
+            }
+            $profile->cover_photo_path = null;
+            $profile->save();
+            $user->setRelation('profile', $profile);
+
+            if (is_string($storedPath) && str_starts_with($storedPath, '/storage/profile-covers/')) {
+                Storage::disk('public')->delete(substr($storedPath, strlen('/storage/')));
+            }
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Cover image removed.')]);
+
+        return redirect()->route('profile.edit', ['tab' => $request->input('tab') === 'overview' ? 'overview' : 'edit']);
+    }
+
+    /**
      * Upload profile avatar photo.
      */
     public function uploadAvatar(Request $request): RedirectResponse
@@ -415,7 +446,7 @@ class ProfileController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo removed.')]);
 
-        return redirect()->route('profile.edit', ['tab' => 'edit']);
+        return redirect()->route('profile.edit', ['tab' => $request->input('tab') === 'overview' ? 'overview' : 'edit']);
     }
 
     /** Store a private document and dispatch a single background extraction. */

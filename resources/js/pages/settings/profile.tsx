@@ -11,6 +11,7 @@ import { ProfileEditorPrototype, type ProfileEditorDetails } from '@/components/
 import { ProfileOverviewSections } from '@/components/profile/ProfileOverviewSections';
 import { ResumeImportsTab, type ResumeImportState, type ResumeRecord } from '@/components/profile/ResumeImportsTab';
 import { ProfileImageCropDialog } from '@/components/profile/ProfileImageCropDialog';
+import type { ContactForm } from '@/components/profile/ContactPhoneField';
 import { ProfileHeroPhoto } from '@/components/profile/ProfileHeroPhoto';
 import { ProfilePrivacyTab, type ProfilePrivacyAudience, type ProfilePrivacyFieldGroup } from '@/components/profile/ProfilePrivacyTab';
 import {
@@ -58,6 +59,7 @@ type ProfilePageProps = {
     activeTab: 'overview' | 'edit' | 'imports' | 'privacy';
     profileReward: ProfileRewardData | null;
     privacyFieldGroups: ProfilePrivacyFieldGroup[];
+    contactForm?: ContactForm | null;
     status?: string;
     profileData: {
         id: number;
@@ -107,7 +109,7 @@ type ProfilePageProps = {
     };
 };
 
-export default function Profile({ advancedEditor=false, growthSection='basic', growthAwards=[], activeTab: initialTab = 'overview', profileData, profileReward, privacyFieldGroups = [], canUseAssistant }: ProfilePageProps) {
+export default function Profile({ contactForm, advancedEditor=false, growthSection='basic', growthAwards=[], activeTab: initialTab = 'overview', profileData, profileReward, privacyFieldGroups = [], canUseAssistant }: ProfilePageProps) {
     const { memberShell, profileResumeImportsVisible } = usePage<{ memberShell?: DashboardShellData; profileResumeImportsVisible?: boolean }>().props;
 
     const staleReward = hasFinalizedProfileReward(profileData.id, profileReward?.status ?? null);
@@ -201,7 +203,17 @@ export default function Profile({ advancedEditor=false, growthSection='basic', g
         }
     };
 
-    if (!advancedEditor && (initialTab === 'edit' || initialTab === 'privacy')) return <GrowthProfileEditor key={initialTab + growthSection} profile={profileData} section={initialTab === 'privacy' ? 'privacy' : growthSection} groups={privacyFieldGroups} awards={growthAwards} canUseAssistant={canUseAssistant} resumeImportsVisible={profileResumeImportsVisible === true}/>;
+    if (!advancedEditor && (initialTab === 'edit' || initialTab === 'privacy')) return <GrowthProfileEditor key={initialTab + growthSection} profile={profileData} contact={contactForm!} section={initialTab === 'privacy' ? 'privacy' : growthSection} groups={privacyFieldGroups} awards={growthAwards} canUseAssistant={canUseAssistant} resumeImportsVisible={profileResumeImportsVisible === true}/>;
+
+    const removeImage = (kind: 'avatar' | 'cover') => {
+        if (photoSaving || !window.confirm(kind === 'avatar' ? 'Remove your profile photo?' : 'Remove your cover image?')) return;
+        setPhotoSaving(true); setPhotoError('');
+        router.delete(applicationUrl(`/settings/profile/${kind}`), {
+            data: { tab: currentTab }, preserveScroll: true,
+            onError: () => setPhotoError('The image could not be removed. Try again.'),
+            onFinish: () => setPhotoSaving(false),
+        });
+    };
 
     return (
         <MemberDashboardLayout dashboard={dashboardShell}>
@@ -257,6 +269,11 @@ export default function Profile({ advancedEditor=false, growthSection='basic', g
                                         >
                                             <span className="pm-hero-avatar-camera-icon"><Camera size={14} aria-hidden="true" /></span>
                                         </button>
+                                    </div>
+                                    <div className="pm-hero-photo-tools">
+                                        <small>Photos: JPG, PNG or WebP · Up to 5 MB</small>
+                                        {profileData.avatar_path && <button type="button" disabled={photoSaving} onClick={() => removeImage('avatar')}>Remove photo</button>}
+                                        {profileData.cover_photo_path && <button type="button" disabled={photoSaving} onClick={() => removeImage('cover')}>Remove cover</button>}
                                     </div>
 
                                     <div className="pm-hero-name-row">
@@ -394,10 +411,10 @@ export default function Profile({ advancedEditor=false, growthSection='basic', g
                                     </p>
 
                                     {dashboardShell.plan === 'free' && <div className="p-3 bg-(color:--pm-tone-eff6ff) border border-(color:--pm-tone-bfdbfe) rounded-lg">
-                                        <div className="text-(length:--text-ui) font-semibold text-(color:--pm-tone-1e40af) mb-1 flex items-center gap-1.5">
+                                        <div className="text-(length:--text-ui) font-semibold text-(color:--pm-guide-blue) mb-1 flex items-center gap-1.5">
                                             <Sparkles size={14} /> Pro member insight
                                         </div>
-                                        <p className="text-(length:--text-body) text-(color:--pm-tone-1e3a8a) m-0">
+                                        <p className="text-(length:--text-body) text-(color:--pm-guide-body-color) m-0">
                                             Upgrade to Pro to see the companies, hiring leads, and roles looking at your profile.
                                         </p>
                                     </div>}
@@ -412,6 +429,7 @@ export default function Profile({ advancedEditor=false, growthSection='basic', g
                    ============================================================== */}
                 {currentTab === 'edit' && (
                     <ProfileEditorPrototype
+                        contact={contactForm!}
                         profile={{
                             ...profileData,
                             experiences: profileData.experiences.map(item => ({ ...item })),

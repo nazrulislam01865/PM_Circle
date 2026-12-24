@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { ActivityRow, type ActivityPage } from '@/components/activity/ActivityLogParts';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 
-type AuditEvent = { id: number; event: 'history_cleared' | 'post_deleted' | 'comment_deleted' | 'challenge_answer_deleted' | 'course_deleted'; actor_id: number; member_id: number; subject_id: number | null; actor_name: string | null; member_name: string | null; occurred_at: string };
+type AuditEvent = { id: number; event: 'history_cleared' | 'post_deleted' | 'comment_deleted' | 'challenge_answer_deleted' | 'course_deleted' | 'member_suspended' | 'member_restored' | 'member_restricted' | 'restriction_lifted'; actor_id: number; member_id: number; subject_id: number | null; actor_name: string | null; member_name: string | null; occurred_at: string };
 type Props = { events: { data: AuditEvent[]; prev_page_url: string | null; next_page_url: string | null }; memberId: number | null; memberName: string | null; activity: ActivityPage | null };
-const labels = { history_cleared: 'Activity history cleared', post_deleted: 'Post deleted', comment_deleted: 'Comment deleted', challenge_answer_deleted: 'Challenge answer deleted', course_deleted: 'Course deleted' };
+const labels = { history_cleared: 'Activity history cleared', post_deleted: 'Post deleted', comment_deleted: 'Comment deleted', challenge_answer_deleted: 'Challenge answer deleted', course_deleted: 'Course deleted', member_suspended: 'Member suspended', member_restored: 'Member restored', member_restricted: 'Posting restricted', restriction_lifted: 'Restriction lifted' };
 const path = '/admin/audit-log';
 
 export default function ActivityAuditLog({ events, memberId, memberName, activity }: Props) {

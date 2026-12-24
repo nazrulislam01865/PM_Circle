@@ -37,6 +37,11 @@ class ResumeImportAnalyzer
                 $section = null;
                 continue;
             }
+            // Any other CV heading ends the current section, so its content cannot leak into it.
+            if (($heading = ResumeTemplateParser::resolveHeading($line)) !== null) {
+                $section = isset($sections[$heading]) ? $heading : null;
+                continue;
+            }
             if ($section !== null && count($sections[$section]) < 22) {
                 $sections[$section][] = mb_substr($line, 0, 400);
             }

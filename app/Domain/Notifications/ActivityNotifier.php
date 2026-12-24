@@ -147,6 +147,22 @@ final class ActivityNotifier
         });
     }
 
+    /** Tell every moderator about a new report. These are admin alerts, so member preferences do not apply. */
+    public function forNewReport(int $postId, ?int $commentId, int $reporterId): void
+    {
+        $kind = $commentId ? 'comment' : 'post';
+        foreach (User::query()->where('is_admin', true)->where('status', 'active')->get() as $admin) {
+            if (! \App\Support\Admin\StaffAccess::allows($admin, 'moderation.view')) continue;
+            DB::table('notifications')->insertOrIgnore([
+                'id' => (string) Str::uuid(), 'type' => 'report_received',
+                'notifiable_type' => User::class, 'notifiable_id' => $admin->id,
+                'event_key' => 'report-new:'.$postId.':'.($commentId ?? 0).':'.$reporterId,
+                'data' => json_encode(['title' => 'New reported '.$kind, 'message' => 'A member reported a '.$kind.'. It is waiting for review.', 'url' => '/admin/post-reports?tab=pending'], JSON_THROW_ON_ERROR),
+                'in_app' => true, 'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+    }
+
     public function forMembership(int $userId, string $key, string $message): void
     {
         $this->send($userId, null, 'membership:'.$key, 'membership', $message, route('membership.index', [], false));

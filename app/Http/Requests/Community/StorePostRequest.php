@@ -18,7 +18,10 @@ class StorePostRequest extends FormRequest
         return [
             'title' => ['nullable', 'string', 'max:120'],
             'growth_topic' => ['nullable', 'string', 'max:80', fn ($attribute, $value, $fail) => in_array($value, \App\Domain\Community\Queries\GrowthConversations::topics(), true) ?: $fail('Choose an available topic.')],
-            'body' => ['nullable', 'required_without:image', 'string', 'max:5000'],
+            'body' => ['nullable', 'required_without_all:image,draft_id', 'string', 'max:3000'],
+            'save_as_draft' => ['sometimes', 'boolean'],
+            'draft_id' => ['sometimes', 'integer', Rule::exists('posts', 'id')->where('author_id', $this->user()?->id)->where('status', 'draft')->whereNull('deleted_at')],
+            'remove_image' => ['sometimes', 'boolean'],
             'topic' => ['required', Rule::in([...\App\Domain\Community\Queries\GrowthConversations::FORMATS, ...\App\Domain\Community\Queries\GrowthConversations::LEGACY])],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'is_anonymous' => [

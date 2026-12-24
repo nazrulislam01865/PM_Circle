@@ -47,7 +47,7 @@ final class EnforceModuleAccess
         // downloads and mutation requests must continue returning a proper HTTP error.
         if ($request->isMethod('GET') && ! $request->expectsJson() && ! $user->is_admin && $user->status === 'active'
             && $user->onboarding_step >= 3 && $user->hasVerifiedEmail()
-            && $request->routeIs('exams.pmp.index', 'exams.pmp.entry', 'exams.pmp.sample', 'exams.scrum.index', 'simulators.browse', 'exams.pmp.catalog', 'exams.pmp.public', 'interview.index', 'activity-log.index', 'learning.index', 'dashboard.learning.index', 'learning.my-learning', 'dashboard.learning.my-learning', 'learning.certificates', 'dashboard.learning.certificates', 'saved-courses.index', 'community.index', 'saved-posts.index', 'dashboard.scenarios.index', 'scenarios.index', 'pm-trends.index', 'newsroom.index', 'newsroom.show', 'newsletter.show', 'profile.edit', 'member.resume-assistant', 'account-settings.edit', 'help-center', 'dashboard.features')) {
+            && $request->routeIs('exams.pmp.index', 'exams.pmp.entry', 'exams.pmp.sample', 'exams.scrum.index', 'simulators.browse', 'exams.pmp.catalog', 'exams.pmp.public', 'interview.index', 'interview.results', 'interview.results.show', 'activity-log.index', 'learning.index', 'dashboard.learning.index', 'learning.my-learning', 'dashboard.learning.my-learning', 'learning.certificates', 'dashboard.learning.certificates', 'saved-courses.index', 'community.index', 'saved-posts.index', 'dashboard.scenarios.index', 'scenarios.index', 'pm-trends.index', 'newsroom.index', 'newsroom.show', 'newsletter.show', 'profile.edit', 'member.resume-assistant', 'account-settings.edit', 'help-center', 'dashboard.features')) {
             $title = match ($feature) {
                 'exam_workspace', 'exam_browse' => 'Exam Simulator', 'exam_sample' => 'Sample practice',
                 'interview' => 'Interview preparation', 'activity' => $request->route('feature') === 'achievements' ? 'Achievements' : 'Activity log', 'insights' => 'Profile insights',
@@ -55,7 +55,7 @@ final class EnforceModuleAccess
             };
             return Inertia::render('account/FeatureLocked', ['title' => $title,
                 'sampleAvailable' => $feature === 'exam_workspace' && MemberFeatureAccess::allowsExamSample($plan) && ! $request->routeIs('exams.scrum.index'),
-                'interviewResultsAvailable' => $feature === 'interview' && ModuleAccess::enabled($plan, 'interview_results'),
+                'interviewResultsAvailable' => false,
             ])->toResponse($request)->setStatusCode(403);
         }
         abort(403, 'This feature is not included in your membership.');

@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { FileText, Trash2 } from 'lucide-react';
 import { Send, UserRound } from 'lucide-react';
 import { useState, useEffect, type FormEvent } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
@@ -6,26 +7,38 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import type { RequestToJoin } from '@/components/home/HomeEngagement';
 import type { DashboardShellData } from '@/types/dashboard';
 import { applicationUrl } from '@/lib/application-url';
+import { LimitedTextarea } from '../LimitedTextarea';
 
-export function GrowthCompose({member, formats, topics, locked, onJoin}: {member?:DashboardShellData|null; formats:string[]; topics:string[]; locked:boolean;onJoin:RequestToJoin}) {
+export type PostDraft = {id:number;title:string|null;body:string;topic:string;tags:string[]|null;is_anonymous:boolean;image_path:string|null;updated_at:string};
+
+export function GrowthCompose({member, formats, topics, locked, onJoin, drafts=[]}: {drafts?:PostDraft[];member?:DashboardShellData|null; formats:string[]; topics:string[]; locked:boolean;onJoin:RequestToJoin}) {
     const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[errors,setErrors]=useState<Record<string,string>>({});
     const {memberShell}=usePage<{memberShell?:{featureAccess?:{anonymous?:boolean}}}>().props;
     const anonymousAllowed=memberShell?.featureAccess?.anonymous??['premium','pro'].includes(member?.plan??'');
-    function start(){if(!member){onJoin('start a conversation');return;} if(!locked){setErrors({});setOpen(true);}}
-    function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(busy||locked||!member)return;const form=new FormData(e.currentTarget);form.set('return_to','community');form.set('visibility','public'); const image=form.get('image');if(image instanceof File && !image.name)form.delete('image');
-        setBusy(true);setErrors({}); router.post(applicationUrl('/posts'),form,{forceFormData:true,preserveScroll:true,onError:setErrors,onSuccess:()=>setOpen(false),onFinish:()=>setBusy(false)});}
+    const [draft,setDraft]=useState<PostDraft|null>(null),[notice,setNotice]=useState('');
+    function start(next:PostDraft|null=null){if(!member){onJoin('start a conversation');return;} if(!locked){setErrors({});setNotice('');setDraft(next);setOpen(true);}}
+    async function discard(item:PostDraft){if(!window.confirm('Delete this draft?'))return;
+        const r=await fetch(applicationUrl('/posts/'+item.id),{method:'DELETE',credentials:'same-origin',headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??''},body:JSON.stringify({confirmation:'DELETE'})});
+        if(r.ok){setNotice('Draft deleted.');router.reload({only:['drafts']});}else setNotice('Could not delete the draft.');}
+    function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(busy||locked||!member)return;const form=new FormData(e.currentTarget);const asDraft=(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='draft';if(asDraft)form.set('save_as_draft','1');if(draft)form.set('draft_id',String(draft.id));form.set('return_to','community');form.set('visibility','public'); const image=form.get('image');if(image instanceof File && !image.name)form.delete('image');
+        setBusy(true);setErrors({}); router.post(applicationUrl('/posts'),form,{forceFormData:true,preserveScroll:true,onError:setErrors,onSuccess:()=>{setOpen(false);setNotice('');},onFinish:()=>setBusy(false)});}
     return <><div className="card composer">{member?<Avatar name={member.member.name} src={member.member.avatar_path} disableDemoFallback/>:<span className="avatar"><UserRound/></span>}
-        <button type="button" aria-haspopup="dialog" disabled={locked} onClick={start}>{locked?'Posting is temporarily paused':'Start a conversation…'}</button>
-        <button type="button" className="gc-compose-action" aria-label="Create a post" title="Create a post" aria-haspopup="dialog" disabled={locked} onClick={start}><Send aria-hidden="true"/></button></div>
-        <Dialog open={open} onOpenChange={v=>{if(!busy)setOpen(v);}}><DialogContent className="growth-ui gc-dialog"><DialogTitle>Create a post</DialogTitle><DialogDescription className="sr-only">Share a conversation with the PMwaypoint community.</DialogDescription>
-        <form onSubmit={submit} className="stack"><div className="grid g2"><label>Post type<select name="topic" required>{formats.map(x=><option key={x}>{x}</option>)}</select></label>
-            <label>Topic<select name="growth_topic" required={topics.length>0}><option value="">Choose a topic</option>{topics.map(x=><option key={x}>{x}</option>)}</select></label></div>
-            <label>Title (optional)<input name="title" maxLength={120} placeholder="Give your post a title"/></label>
-            <label>Your post<textarea name="body" required rows={6} maxLength={3000} placeholder="Share a question, experience or idea…"/></label>
-            <label>Attach image<input name="image" type="file" accept="image/jpeg,image/png,image/webp"/></label>
-            {anonymousAllowed && <label className="check"><input name="is_anonymous" type="checkbox" value="1"/> Post anonymously</label>}
+        <button type="button" aria-haspopup="dialog" disabled={locked} onClick={()=>start()}>{locked?'Posting is temporarily paused':'Start a conversation…'}</button>
+        <button type="button" className="gc-compose-action" aria-label="Create a post" title="Create a post" aria-haspopup="dialog" disabled={locked} onClick={()=>start()}><Send aria-hidden="true"/></button></div>
+        {notice&&<p className="gc-draft-notice" role="status">{notice}</p>}
+        {member&&drafts.length>0&&<details className="card gc-drafts"><summary><FileText aria-hidden="true"/> Drafts ({drafts.length})</summary><ul>{drafts.map(item=><li key={item.id}>
+            <button type="button" className="gc-draft-open" disabled={locked} onClick={()=>start(item)}><strong>{item.title||item.body.slice(0,70)||'Image draft'}</strong><small>Saved {new Date(item.updated_at).toLocaleDateString(undefined,{month:'short',day:'numeric'})} · Continue editing</small></button>
+            <button type="button" className="gc-draft-delete" aria-label="Delete draft" title="Delete draft" onClick={()=>void discard(item)}><Trash2 aria-hidden="true"/></button></li>)}</ul></details>}
+        <Dialog open={open} onOpenChange={v=>{if(!busy)setOpen(v);}}><DialogContent className="growth-ui gc-dialog"><DialogTitle>{draft?'Edit draft':'Create a post'}</DialogTitle><DialogDescription className="sr-only">Share a conversation with the PMwaypoint community.</DialogDescription>
+        <form key={draft?.id??0} onSubmit={submit} className="stack"><div className="grid g2"><label>Post type<select name="topic" required defaultValue={draft?.topic}>{formats.map(x=><option key={x}>{x}</option>)}</select></label>
+            <label>Topic<select name="growth_topic" required={topics.length>0} defaultValue={draft?.tags?.[0]??''}><option value="">Choose a topic</option>{topics.map(x=><option key={x}>{x}</option>)}</select></label></div>
+            <label>Title (optional)<input name="title" defaultValue={draft?.title??''} maxLength={120} placeholder="Give your post a title"/></label>
+            <label>Your post<LimitedTextarea name="body" defaultValue={draft?.body??''} required={!draft?.image_path} rows={6} maxLength={3000} placeholder="Share a question, experience or idea…"/></label>
+            <label>Attach image<input name="image" type="file" accept="image/jpeg,image/png,image/webp"/><small>JPG, PNG or WebP · Up to 5 MB</small></label>
+            {draft?.image_path && <label className="check"><input name="remove_image" value="1" type="checkbox"/> Remove the saved image</label>}
+            {anonymousAllowed && <label className="check"><input name="is_anonymous" type="checkbox" value="1" defaultChecked={draft?.is_anonymous}/> Post anonymously</label>}
             <small>{anonymousAllowed?'Anonymous posts hide your name publicly and are reviewed before publication.':'Your post is subject to community moderation.'}</small>
-            {Object.entries(errors).map(([k,msg])=><p role="alert" key={k}>{msg}</p>)}<button type="submit" className="btn" disabled={busy}>{busy?'Publishing…':'Publish post'}</button>
+            {Object.entries(errors).map(([k,msg])=><p role="alert" key={k}>{msg}</p>)}<div className="gc-compose-buttons"><button type="submit" value="draft" className="btn outline" disabled={busy}>Save draft</button><button type="submit" value="publish" className="btn" disabled={busy}>{busy?'Saving…':'Publish post'}</button></div>
         </form></DialogContent></Dialog></>;
 }
 
@@ -40,8 +53,8 @@ export function GrowthEdit({post,close,updated}: {post:import('../PostCard').Pos
     return <Dialog open onOpenChange={v=>{if(!v&&!busy)close();}}><DialogContent className="growth-ui gc-dialog"><DialogTitle>Edit post</DialogTitle><DialogDescription className="sr-only">Update your conversation.</DialogDescription>
       {catalog?<form className="stack" onSubmit={submit}><div className="grid g2"><label>Post type<select name="topic" defaultValue={post.topic} disabled={post.topic==='Poll'}>{Array.from(new Set([post.topic,...catalog.formats])).map(x=><option key={x}>{x}</option>)}</select></label>
         <label>Topic<select name="growth_topic" defaultValue={post.tags?.[0]??''}><option value="">Choose a topic</option>{Array.from(new Set([...(post.tags??[]),...catalog.topics])).map(x=><option key={x}>{x}</option>)}</select></label></div>
-        <label>Title (optional)<input name="title" defaultValue={post.title??''} maxLength={120}/></label><label>Your post<textarea name="body" defaultValue={post.body} rows={6} maxLength={Math.max(post.body.length,3000)}/></label>
-        <label>Attach image<input type="file" name="image" accept="image/jpeg,image/png,image/webp"/></label>{post.image_path&&<label className="check"><input name="remove_image" value="1" type="checkbox"/> Remove current image</label>}
+        <label>Title (optional)<input name="title" defaultValue={post.title??''} maxLength={120}/></label><label>Your post<LimitedTextarea name="body" defaultValue={post.body} rows={6} maxLength={Math.max(post.body.length,3000)}/></label>
+        <label>Attach image<input type="file" name="image" accept="image/jpeg,image/png,image/webp"/><small>JPG, PNG or WebP · Up to 5 MB</small></label>{post.image_path&&<label className="check"><input name="remove_image" value="1" type="checkbox"/> Remove current image</label>}
         <button className="btn" disabled={busy}>{busy?'Saving…':'Save changes'}</button></form>:!error&&<p>Loading post options…</p>}{error&&<p role="alert">{error}</p>}
       </DialogContent></Dialog>;
 }

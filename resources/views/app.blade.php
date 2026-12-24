@@ -31,7 +31,7 @@
         </script>
         <style>
             html { background-color: #f4f8fc; color-scheme: light; }
-            @media screen { html.dark { background-color: #111e30; color-scheme: dark; } }
+            @media screen { html.dark { background-color: #111e30; color-scheme: dark; } html.dark[data-pm-brand="growth"] { background-color: #191624; } }
         </style>
 
         @php

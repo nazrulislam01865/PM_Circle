@@ -1141,3 +1141,36 @@
     #pmp-question-editor .pm-pmp-editor-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s2); }
     #pmp-question-editor .pm-pmp-editor-actions > * { min-width: 0; white-space: normal; }
 }
+
+@media (max-width: 600px) {
+    .pm-interview-admin-option { display: flex; flex-wrap: wrap; }
+    .pm-interview-admin-option > div:first-child { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+}
+
+/* Member access (suspend and restrict) */
+.pm-member-access { display: grid; gap: 1rem; }
+.pm-member-access-search { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pm-member-access-search input { flex: 1 1 14rem; min-width: 0; padding: .625rem .875rem; border: 1px solid var(--control-border, #cfcbe0); border-radius: .625rem; background: transparent; color: inherit; }
+.pm-member-access-list { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.pm-member-access-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .875rem 1rem; border: 1px solid var(--control-border, #cfcbe0); border-radius: .75rem; }
+.pm-member-access-list li > div:first-child { flex: 1 1 14rem; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.pm-member-access-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Phones: tab rows wrap and tables become labelled cards, so no admin page scrolls sideways. */
+@media (max-width: 700px) {
+    .pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs) { display: flex; flex-wrap: wrap; overflow: visible; height: auto; gap: .375rem; min-width: 0; max-width: 100%; }
+    .pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs) > :is(a, button) { flex: 1 1 auto; min-width: 0; max-width: 100%; justify-content: center; white-space: normal; text-align: center; }
+    .pm-admin .pm-admin-content :is(div):has(> table.pm-stack-table) { overflow: visible; border: 0; max-width: 100%; }
+    .pm-admin .pm-admin-content table.pm-stack-table { display: block; width: 100% !important; min-width: 0 !important; table-layout: auto; border: 0; }
+    .pm-admin .pm-admin-content table.pm-stack-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) { display: grid; gap: .75rem; width: 100%; }
+    .pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) > tr { display: grid; gap: .5rem; width: 100%; min-width: 0; height: auto; padding: .875rem; border: 1px solid var(--border, #dcd9ea); border-radius: .75rem; }
+    .pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) > tr > :is(td, th) { display: block; width: auto !important; min-width: 0 !important; max-width: 100%; height: auto; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: break-word; position: static; }
+    .pm-admin .pm-admin-content table.pm-stack-table > tbody > tr > td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; margin-bottom: .125rem; font-size: .75rem; font-weight: 600; opacity: .65; }
+    .pm-admin .pm-admin-content :is(button, .pm-admin-button, .text-sm.leading-none) { word-break: normal; overflow-wrap: normal; hyphens: manual; }
+}
+@media (max-width: 700px) {
+    .pm-admin .pm-admin-content nav:is(.pm-workspace-tabs, .pm-dc-tabs).pm-workspace-tabs.pm-workspace-tabs,
+    .pm-admin .pm-admin-content .nl-navigation nav.pm-workspace-tabs { flex-wrap: wrap !important; overflow: visible !important; width: 100%; }
+    .pm-admin .pm-admin-content nav.pm-workspace-tabs.pm-workspace-tabs > .pm-workspace-tab { flex: 1 1 auto !important; min-width: 0; white-space: normal; }
+}

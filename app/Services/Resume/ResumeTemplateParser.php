@@ -12,7 +12,7 @@ final class ResumeTemplateParser
         'personal profile' => 'summary', 'professional summary' => 'summary', 'summary' => 'summary', 'about me' => 'summary',
         'education' => 'education', 'work experience' => 'experience', 'professional experience' => 'experience', 'experience' => 'experience',
         'research work' => 'research', 'research' => 'research', 'university projects' => 'projects', 'projects' => 'projects',
-        'skills' => 'skills', 'skills & abilities' => 'skills', 'skills and abilities' => 'skills', 'technical skills' => 'skills', 'achievements' => 'achievements', 'awards' => 'achievements',
+        'awards & achievements' => 'achievements', 'awards and achievements' => 'achievements', 'skills' => 'skills', 'skills & abilities' => 'skills', 'skills and abilities' => 'skills', 'technical skills' => 'skills', 'achievements' => 'achievements', 'awards' => 'achievements',
         'interests' => 'interests', 'languages' => 'languages', 'certifications' => 'certifications',
         'certifications & courses' => 'certifications', 'certifications and courses' => 'certifications', 'certificates' => 'certifications', 'courses & certifications' => 'certifications',
         'publications and research' => 'publications', 'publications & research' => 'publications', 'publications' => 'publications', 'research publications' => 'publications',
@@ -20,7 +20,27 @@ final class ResumeTemplateParser
         'leadership & activities' => 'leadership', 'leadership and activities' => 'leadership', 'extracurricular activities' => 'leadership', 'activities' => 'leadership',
         'references' => 'references', 'referees' => 'references', 'professional references' => 'references', 'academic projects' => 'projects', 'personal projects' => 'projects',
         'employment history' => 'experience', 'education & qualifications' => 'education', 'professional certifications' => 'certifications', 'certification' => 'certifications', 'training & certifications' => 'certifications', 'selected publications' => 'publications', 'honors & awards' => 'achievements', 'honours & awards' => 'achievements', 'additional information' => 'additional',
+        'career history' => 'experience', 'work history' => 'experience', 'employment' => 'experience', 'employment record' => 'experience', 'professional background' => 'experience', 'career experience' => 'experience', 'relevant experience' => 'experience', 'work experiences' => 'experience', 'internships' => 'experience', 'internship experience' => 'experience',
+        'academic background' => 'education', 'academic qualifications' => 'education', 'educational qualifications' => 'education', 'educational background' => 'education', 'education and training' => 'education', 'academics' => 'education', 'qualifications' => 'education',
+        'core skills' => 'skills', 'key skills' => 'skills', 'core competencies' => 'skills', 'key competencies' => 'skills', 'competencies' => 'skills', 'expertise' => 'skills', 'areas of expertise' => 'skills', 'technical expertise' => 'skills', 'technical proficiencies' => 'skills', 'skill set' => 'skills',
+        'training and certifications' => 'certifications', 'training and certification' => 'certifications', 'licenses and certifications' => 'certifications', 'licences and certifications' => 'certifications', 'certificates and training' => 'certifications', 'professional development' => 'certifications',
+        'profile' => 'summary', 'career profile' => 'summary', 'career summary' => 'summary', 'executive summary' => 'summary', 'professional profile' => 'summary', 'objective' => 'summary', 'career objective' => 'summary',
+        'key projects' => 'projects', 'selected projects' => 'projects',
+        'accomplishments' => 'achievements', 'key achievements and awards' => 'achievements',
     ];
+
+    /** A standalone line made only of these words is a CV heading, even when the website has no such section. */
+    private const HEADING_WORDS = [
+        'academic', 'additional', 'and', 'awards', 'career', 'certificates', 'certifications', 'competitions', 'conference', 'conferences',
+        'declaration', 'education', 'educational', 'employment', 'exam', 'experience', 'experiences', 'extracurricular', 'fellowships', 'grants',
+        'history', 'hobbies', 'honors', 'honours', 'industry', 'interests', 'internship', 'internships', 'invited', 'journal', 'key', 'languages',
+        'leadership', 'licenses', 'memberships', 'affiliations', 'objective', 'of', 'other', 'patents', 'personal', 'presentations', 'professional',
+        'projects', 'publications', 'qualifications', 'references', 'relevant', 'research', 'scholarships', 'scores', 'selected', 'seminars',
+        'service', 'services', 'skills', 'soft', 'statement', 'talks', 'teaching', 'technical', 'test', 'training', 'trainings', 'volunteer',
+        'volunteering', 'work', 'workshops',
+    ];
+
+    private const HEADING_NOUNS = '/\b(?:awards|certificates|certifications|competitions|declaration|education|experiences?|fellowships|grants|hobbies|honou?rs|interests|internships?|languages|licenses|memberships|affiliations|objective|patents|presentations|projects|publications|qualifications|references|scholarships|scores|seminars|services?|skills|talks|trainings?|volunteering|workshops|history)$/';
 
     /** Shared heading aliases for resume content and catalog template imports. */
     public static function sectionForHeading(string $heading): ?string
@@ -31,40 +51,82 @@ final class ResumeTemplateParser
         return self::HEADINGS[$heading] ?? null;
     }
 
+    /**
+     * Resolve a CV heading to a website section. Returns 'ignored' for a heading the website does not list,
+     * so its content is left out instead of leaking into the previous section, and null for ordinary text.
+     */
+    public static function resolveHeading(string $line): ?string
+    {
+        $line = self::clean($line);
+        if (($known = self::sectionForHeading($line)) !== null) {
+            return $known;
+        }
+        $heading = strtolower(trim($line, " \t:"));
+        $words = preg_split('/[\s&\/,]+/u', $heading, -1, PREG_SPLIT_NO_EMPTY);
+        if (! $words || count($words) > 6 || ! preg_match('/^[A-Z]/', $line) || array_diff($words, self::HEADING_WORDS) || ! preg_match(self::HEADING_NOUNS, $heading)) {
+            return null;
+        }
+        // The first matching rule wins, so "Volunteer Experience" is not mistaken for paid work.
+        foreach ([
+            'volunteer|service|training|workshop|seminar|membership|affiliation|patent|presentation|talks|scholarship|fellowship|grant|scores|declaration' => 'ignored',
+            'publications' => 'publications', 'interests|hobbies' => 'interests', 'competitions' => 'competitions',
+            'certificates|certifications|licenses' => 'certifications', 'skills' => 'skills', 'objective' => 'summary',
+            'research' => 'research', 'projects' => 'projects', 'leadership' => 'leadership', 'languages' => 'languages',
+            'education|qualifications' => 'education', 'awards|honou?rs' => 'achievements', 'references' => 'references',
+            'experience|employment|internship|work' => 'experience',
+        ] as $pattern => $section) {
+            if (preg_match('/'.$pattern.'/', $heading)) {
+                return $section;
+            }
+        }
+
+        return 'ignored';
+    }
+
     public function parse(string $text): array
     {
         $groups = ['header' => []];
         $section = 'header';
-        $extra = [];
-        $extraIndex = null;
-        foreach (preg_split('/\R/u', $text) as $line) {
-            $line = trim(preg_replace('/[\p{Co}\x{FFFD}\x{FEFF}]/u', '', str_replace("\xC2\xA0", ' ', $line)));
+        $layout = [];
+        $ignored = [];
+        $source = array_map(
+            fn ($line) => rtrim(preg_replace('/[\p{Co}\x{FFFD}\x{FEFF}]/u', '', str_replace("\xC2\xA0", ' ', $line))),
+            preg_split('/\R/u', $text),
+        );
+        foreach ($source as $position => $raw) {
+            $line = trim($raw);
             if ($line === '' || preg_match('/^(?:[A-Z]{3,9},?\s+\d{4}\s+)?\d{1,3}$/u', $line)) {
                 continue;
             }
-            $heading = strtolower(trim(self::clean($line), ' :'));
-            $heading = preg_replace('/\s+/u', ' ', $heading);
             // Layout extraction may place a legend beside the heading.
-            $heading = preg_replace('/\s+c\s*=\s*conference.*$/i', '', $heading);
-            if (isset(self::HEADINGS[$heading])) {
-                $section = self::HEADINGS[$heading];
-                $extraIndex = null;
+            $heading = self::resolveHeading(preg_replace('/\s+c\s*=\s*conference.*$/i', '', $line));
+            // "Soft Skills" inside Skills is a category label, not a new section.
+            if ($heading === 'skills' && $section === 'skills') {
+                $heading = null;
+            }
+            if ($heading === null && $section !== 'header' && $this->isUnlistedCapsHeading($line, $source, $position)) {
+                $heading = 'ignored';
+            }
+            if ($heading !== null) {
+                $section = $heading;
+                if ($heading === 'ignored') {
+                    $ignored[] = rtrim(self::clean($line), ':');
+                }
 
                 continue;
             }
-            if ($section !== 'header' && (preg_match('/^[A-Z][A-Za-z &\/]{2,55}:$/D', self::clean($line)) || preg_match('/^[A-Z]{3,}(?:[ &\/]+[A-Z]{2,}){1,5}$/D', self::clean($line))) && ! preg_match('/^(?:Courses|Technical Skills|Soft Skills|Team Members?|Email|Phone|Relationship|GPA|CGPA|Role|Location|Website|LinkedIn|GitHub):$/i', self::clean($line))) {
-                $section = 'additional';
-                $extra[] = ['title' => rtrim(self::clean($line), ':'), 'description' => ''];
-                $extraIndex = array_key_last($extra);
-
-                continue;
+            // A two-column block can share its first row with the heading, for example "References    2. Dr. Name".
+            $parts = $this->columns($line);
+            if (count($parts) === 2 && ($beside = self::sectionForHeading(self::clean($parts[0]))) !== null && ($section !== 'skills' || in_array($beside, ['experience', 'education', 'projects', 'publications', 'certifications'], true))) {
+                $section = $beside;
+                $offset = mb_strpos($raw, $parts[1], mb_strpos($raw, $parts[0]) + mb_strlen($parts[0]));
+                $raw = str_repeat(' ', $offset).$parts[1];
+                $line = $parts[1];
             }
-            if ($section === 'additional' && $extraIndex !== null) {
-                $extra[$extraIndex]['description'] = trim($extra[$extraIndex]['description']."\n".self::clean($line));
-            } else {
-                $groups[$section][] = $line;
-            }
+            $groups[$section][] = $line;
+            $layout[$section][] = $raw;
         }
+        unset($groups['ignored']);
         $fields = [];
         $document = [];
         $warnings = [];
@@ -76,9 +138,16 @@ final class ResumeTemplateParser
         foreach (array_slice($header, 1) as $line) {
             if ($this->isLocation($line) && ! isset($fields['location'])) {
                 $fields['location'] = mb_substr($line, 0, 241);
-            } elseif (! isset($document['headline']) && preg_match('/\b(engineer|developer|manager|coordinator|student|researcher|analyst|consultant|designer|intern|specialist|architect|lead|graduate)\b/i', $line) && ! preg_match('/@|https?:|\d{5}|github|linkedin|portfolio/i', $line)) {
+            } elseif (! isset($document['headline']) && ! $this->datePart($line) && preg_match('/\b(engineer|developer|manager|coordinator|student|researcher|analyst|consultant|designer|intern|specialist|architect|lead|graduate)\b/i', $line) && ! preg_match('/@|https?:|\d{5}|github|linkedin|portfolio/i', $line)) {
                 $document['headline'] = mb_substr($line, 0, 180);
                 $fields['role'] = mb_substr(trim(explode('|', $line)[0]), 0, 80);
+            }
+        }
+        foreach ($header as $line) {
+            foreach (preg_split('/\s*\|\s*/u', $line) as $part) {
+                if (! isset($fields['location']) && $part !== ($fields['name'] ?? '') && $this->isLocation($part)) {
+                    $fields['location'] = mb_substr($part, 0, 241);
+                }
             }
         }
         $contact = implode("\n", $header);
@@ -105,11 +174,17 @@ final class ResumeTemplateParser
                 }
             }
         }
-        if ($extra) {
-            $document['additional'] = array_map(fn ($row) => ['title' => mb_substr($row['title'], 0, 255), 'description' => mb_substr($row['description'], 0, 4000)], array_slice($extra, 0, 20));
+        if ($ignored) {
+            $warnings[] = 'These headings have no matching résumé section here, so they were not imported: '.mb_substr(implode(', ', array_unique($ignored)), 0, 300).'.';
         }
         if (isset($groups['summary'])) {
-            $fields['summary'] = mb_substr(implode("\n", $groups['summary']), 0, 2000);
+            // "Research Interests: ..." belongs in the website's Interests section, not the summary.
+            $summary = implode("\n", $groups['summary']);
+            if (preg_match('/^(?:research )?interests\s*:\s*(.+)$/imsu', $summary, $match, PREG_OFFSET_CAPTURE)) {
+                $document['interests'] = [['title' => 'Research Interests', 'description' => mb_substr(preg_replace('/\s+/u', ' ', trim($match[1][0])), 0, 4000)]];
+                $summary = trim(substr($summary, 0, $match[0][1]));
+            }
+            $fields['summary'] = mb_substr(preg_replace('/^(?:career )?objective\s*:\s*/iu', '', $summary), 0, 2000);
         }
         foreach (ResumeDocument::SECTIONS as $key => $allowed) {
             if (! isset($groups[$key])) {
@@ -120,8 +195,11 @@ final class ResumeTemplateParser
                 'achievements' => $this->awards($groups[$key]),
                 'certifications' => $this->certificates($groups[$key]),
                 'additional' => [['title' => 'Additional Information', 'description' => implode("\n", $groups[$key])]],
-                'competitions', 'publications', 'leadership', 'references' => $this->otherEntries($groups[$key], $key),
-                default => $this->entries($groups[$key], $key),
+                'publications' => $this->publications($groups[$key]),
+                'references' => $this->otherEntries($this->readingOrder($layout[$key]), $key),
+                'competitions', 'leadership' => $this->otherEntries($groups[$key], $key),
+                'projects' => $this->sideLabelEntries($layout[$key]) ?? $this->entries($this->joinWrappedBullets($layout[$key]), $key),
+                default => $this->entries($this->arrangeEntryLines($this->joinWrappedBullets($layout[$key]), $key), $key),
             };
             if (count($rows) > 20) {
                 $warnings[] = 'Only the first 20 '.$key.' entries can be imported. Review the source text for the remainder.';
@@ -136,12 +214,20 @@ final class ResumeTemplateParser
             }, array_slice($rows, 0, 20));
             $document[$key] = array_slice(array_merge($document[$key] ?? [], $mapped), 0, 20);
         }
+        foreach ($document['experience'] ?? [] as $row) {
+            if (! isset($fields['role']) && ! empty($row['subtitle']) && preg_match('/\b(?:present|current|ongoing)\b/i', $row['period'] ?? '')) {
+                $fields['role'] = mb_substr($row['subtitle'], 0, 80);
+            }
+        }
         foreach (['education', 'experience'] as $key) {
             foreach ($document[$key] ?? [] as $index => $row) {
                 if (empty($row['title']) || empty($row['subtitle'])) {
                     $warnings[] = ucfirst($key).' entry '.($index + 1).' has an ambiguous institution/employer or qualification/role. Review the original before submitting.';
                 }
             }
+        }
+        if (count($groups) > 1 && ! array_intersect_key($document, array_flip(['experience', 'education', 'skills', 'research', 'projects']))) {
+            $warnings[] = 'This layout could not be read reliably. Compare every section with your CV, or use AI import if it is available.';
         }
         if (count($groups) === 1) {
             $warnings[] = 'No recognized CV section headings were found. Use the source text to complete the template manually.';
@@ -150,6 +236,215 @@ final class ResumeTemplateParser
         $document = ResumeExport::normalizeImportedContacts($fields, $document);
 
         return ['fields' => $fields, 'document' => $document, 'warnings' => $warnings, 'source_text' => $text];
+    }
+
+    /** Capitalised headings outside the known vocabulary, but not employers, schools or job titles. */
+    private function isUnlistedCapsHeading(string $line, array $source, int $position): bool
+    {
+        $line = self::clean($line);
+        if (! preg_match('/^[A-Z]{3,}(?:[ &\/]+[A-Z]{2,}){1,5}:?$/D', $line) || $this->isInstitution($line) || $this->isRole($line) || $this->isDegree($line)
+            || preg_match('/\b(?:LLC|LTD|LIMITED|INC|PLC|GMBH|COMPANY|GROUP|BANK|LAB|LABS)\b/', $line)) {
+            return false;
+        }
+        for ($next = $position + 1; isset($source[$next]) && trim($source[$next]) === ''; $next++);
+        $following = self::clean($source[$next] ?? '');
+
+        // An employer in capitals is followed by its role, dates or location.
+        return ! $this->isRole($following) && ! $this->datePart($following) && ! $this->isLocation($following);
+    }
+
+    private function joinWrapped(string $before, string $after): string
+    {
+        // Undo end-of-line hyphenation ("Adver-" + "sarial"), but keep real compounds such as "graph-based".
+        if (preg_match('/\p{Ll}-$/u', $before) && preg_match('/^\p{Ll}/u', $after)) {
+            return (preg_match('/^(?:based|level|time|driven|aware|end|of|to|in|the|and|scale|quality)\b/u', $after) ? $before : mb_substr($before, 0, -1)).$after;
+        }
+
+        if (preg_match('/\p{Ll}-$/u', $before) && preg_match('/^\p{Lu}/u', $after)) {
+            return $before.$after;
+        }
+
+        return trim($before.' '.$after);
+    }
+
+    /** Rejoin bullet text that the PDF wrapped onto indented lines, so each bullet stays one detail. */
+    private function joinWrappedBullets(array $lines): array
+    {
+        $joined = [];
+        $textColumn = null;
+        $wide = 0.6 * max(array_map(mb_strlen(...), $lines ?: ['']));
+        $full = false;
+        foreach ($lines as $raw) {
+            $line = trim($raw);
+            $indent = mb_strlen($raw) - mb_strlen(ltrim($raw));
+            if (preg_match('/^(?:[•◦▪●○‣·*]|[-–—]\s)\s*/u', $line, $marker)) {
+                $textColumn = $indent + mb_strlen($marker[0]);
+                $joined[] = $line;
+            } elseif ($full && $textColumn !== null && $indent > 0 && $indent >= $textColumn - 1 && count($this->columns($line)) === 1) {
+                $joined[array_key_last($joined)] = $this->joinWrapped($joined[array_key_last($joined)], $line);
+            } else {
+                $textColumn = null;
+                $joined[] = $line;
+            }
+            // Text only wraps from a line that filled the page width and has no date or location column.
+            $full = mb_strlen($raw) >= $wide && count($this->columns($line)) === 1;
+        }
+
+        return $joined;
+    }
+
+    /** Rewrite other common entry layouts into "organisation   dates" followed by "role or degree   place". */
+    private function arrangeEntryLines(array $lines, string $section): array
+    {
+        if (! in_array($section, ['experience', 'education'], true)) {
+            return $lines;
+        }
+        $month = '(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+|\d{1,2}[\/.])?';
+        $range = $month.'(?:19|20)\d{2}\s*(?:[–—-]|to)\s*(?:'.$month.'(?:19|20)\d{2}|present|current|ongoing)';
+        $out = [];
+        foreach ($lines as $line) {
+            if (preg_match('/^('.$range.')[\s|:]{2,}(\S.*)$/iu', $line, $m)) {
+                $line = $m[2].'    '.$m[1];
+            }
+            if (preg_match('/^(?:[•◦▪●○‣·*]|[-–—]\s)/u', $line) || mb_strlen($line) > 140) {
+                $out[] = $line;
+
+                continue;
+            }
+            $date = $this->datePart($line);
+            $name = rtrim($date ? $date[1] : $line, ' ,|(');
+            $suffix = $date ? '    '.$date[0] : '';
+            $parts = preg_split('/\s*(?:,|\||\s[–—]\s|\s+at\s+|\s+@\s+)\s*/u', $name);
+            if (count($parts) >= 2 && count($parts) <= 3 && ! $this->isSentence($name) && ! preg_match('/\s{2,}/', $name)) {
+                [$first, $second] = $parts;
+                $place = $parts[2] ?? '';
+                if ($section === 'education' && ($this->isDegree($first) || preg_match('/^(?:BA|BS|BSS|LLB|MA|MS|MSS)\b/', $first)) && ($this->isInstitution($second) || preg_match('/^[A-Z]{3,8}$/', $second))) {
+                    array_push($out, $second.$suffix, $first.($place !== '' ? '    '.$place : ''));
+
+                    continue;
+                }
+                if ($section === 'experience' && $this->isRole($first) && ! $this->isRole($second) && ! preg_match('/^(?:remote|hybrid|on-?site|full-?time|part-?time|contract)\b/i', $second)) {
+                    array_push($out, $second.$suffix, $first.($place !== '' ? '    '.$place : ''));
+
+                    continue;
+                }
+            }
+            $out[] = $line;
+        }
+        // "Role / Company / dates" becomes "Company / Role / dates".
+        for ($i = 0; $section === 'experience' && isset($out[$i + 2]); $i++) {
+            [$role, $company, $when] = [$out[$i], $out[$i + 1], $this->datePart($out[$i + 2])];
+            if ($when && $when[1] === '' && $this->isRole($role) && ! $this->datePart($role) && ! $this->isRole($company) && ! $this->datePart($company)
+                && ! $this->isSentence($company) && ! $this->isLocation($company) && ! preg_match('/^[•◦▪●○‣·*-]/u', $company)) {
+                [$out[$i], $out[$i + 1]] = [$company, $role];
+                $i += 2;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Projects laid out as a table: title in a left column, wrapped description in the right one. */
+    private function sideLabelEntries(array $lines): ?array
+    {
+        $first = $this->columns(self::clean($lines[0] ?? ''));
+        if (count($first) !== 2 || mb_strlen($first[1]) < 30 || $this->datePart($first[1])) {
+            return null;
+        }
+        $rows = [];
+        $sinceTitle = 0;
+        foreach ($lines as $line) {
+            $parts = $this->columns(self::clean($line));
+            $last = array_key_last($rows);
+            $sinceTitle++;
+            if (count($parts) === 2 && mb_strlen($parts[0]) <= 60 && ($last === null || $sinceTitle > 1)) {
+                $rows[] = ['title' => $parts[0], 'description' => $parts[1]];
+                $sinceTitle = 0;
+
+                continue;
+            }
+            if (count($parts) === 2 && mb_strlen($parts[0]) <= 60) {
+                $rows[$last]['title'] .= ' '.$parts[0];
+                $parts = [$parts[1]];
+            }
+            $rows[$last]['description'] = $this->joinWrapped($rows[$last]['description'], implode(' ', $parts));
+        }
+
+        return $rows;
+    }
+
+    /** Read side-by-side references down each column instead of across the page. */
+    private function readingOrder(array $lines): array
+    {
+        $person = '(?:\d+[.)]\s*|(?:Dr|Prof|Mr|Ms|Mrs)\.\s)';
+        $gutter = null;
+        foreach ($lines as $raw) {
+            if (preg_match('/^(.*\s{2,})'.$person.'/u', $raw, $match) && mb_strlen($match[1]) >= 20) {
+                $gutter = min($gutter ?? PHP_INT_MAX, mb_strlen($match[1]));
+            }
+        }
+        if ($gutter === null) {
+            return array_map(trim(...), $lines);
+        }
+        $left = $right = [];
+        foreach ($lines as $raw) {
+            $split = mb_strlen($raw);
+            if (preg_match_all('/(?:^|\s{2,})\K\S/u', $raw, $starts, PREG_OFFSET_CAPTURE)) {
+                foreach ($starts[0] as [, $byte]) {
+                    $column = mb_strlen(substr($raw, 0, $byte));
+                    if ($column >= $gutter - 3) {
+                        $split = $column;
+                        break;
+                    }
+                }
+            }
+            $left[] = trim(mb_substr($raw, 0, $split));
+            $right[] = trim(mb_substr($raw, $split));
+        }
+
+        return array_values(array_filter([...$left, ...$right], fn ($line) => $line !== ''));
+    }
+
+    private function publications(array $lines): array
+    {
+        $marker = '/^(?:\[[A-Za-z]*\.?\d+\]|\d+[.)](?=\s|$))\s*/u';
+        $lines = array_values(array_filter(array_map(self::clean(...), $lines), fn ($line) => $line !== ''));
+        // A label with no text means the label column was printed out of step with wrapped titles.
+        $misaligned = (bool) array_filter($lines, fn ($line) => preg_match($marker, $line) && preg_replace($marker, '', $line) === '');
+        $papers = [];
+        foreach ($lines as $line) {
+            $marked = (bool) preg_match($marker, $line);
+            $body = $marked ? preg_replace($marker, '', $line) : $line;
+            if ($body === '') {
+                continue;
+            }
+            $last = array_key_last($papers);
+            $previous = $last === null ? '' : $papers[$last]['text'];
+            $unfinished = $previous !== '' && (preg_match('/(?:\p{L}-|,|\b(?:a|an|and|at|by|for|from|in|of|on|the|to|using|via|with))$/iu', $previous) || preg_match('/^\p{Ll}/u', $body));
+            $complete = (bool) preg_match('/[.!?]["”’)]?$/u', $previous);
+            $new = $previous === '' || (! $unfinished && ($misaligned ? $complete : $marked));
+            if ($new) {
+                $papers[] = ['text' => $body];
+            } else {
+                $papers[$last]['text'] = $this->joinWrapped($previous, $body);
+            }
+        }
+
+        return array_map(function (array $paper): array {
+            $paper['text'] = preg_replace('/\s+/u', ' ', $paper['text']);
+            // Authors (year). Title. Venue
+            if (preg_match('/^(?:\(([^()\d]{3,30})\)\s*)?([^()]{3,250}?)\s*\(((?:19|20)\d{2})\)[.,:]?\s*(.{5,240}?[^.\s])\.(?:\s+(.+))?$/u', $paper['text'], $match)) {
+                return ['title' => $match[4], 'subtitle' => $match[2], 'period' => $match[3],
+                    'description' => implode("\n", array_filter([$match[5] ?? '', $match[1]]))];
+            }
+            $text = $paper['text'];
+            if (mb_strlen($text) <= 255) {
+                return ['title' => $text];
+            }
+            $cut = mb_strrpos(mb_substr($text, 0, 255), '. ') ?: mb_strrpos(mb_substr($text, 0, 255), ' ') ?: 254;
+
+            return ['title' => trim(mb_substr($text, 0, $cut + 1)), 'description' => trim(mb_substr($text, $cut + 1))];
+        }, $papers);
     }
 
     private function columns(string $line): array
@@ -214,18 +509,24 @@ final class ResumeTemplateParser
 
     private function isDegree(string $line): bool
     {
-        return (bool) preg_match('/\b(bachelor|master|doctorate|phd|diploma|certificate|qualification|secondary|B\.?Sc|M\.?Sc|BBA|MBA|SSC|HSC|BEng|MEng)\b/i', $line) && ! preg_match('/\b(?:school|college|university)\s*$/i', $line);
+        return (preg_match('/\b(bachelor|master|doctorate|phd|diploma|certificate|qualification|secondary|B\.?Sc|M\.?Sc|BBA|MBA|SSC|HSC|BEng|MEng)\b/i', $line) || preg_match('/^(?:BA|BS|BSS|LLB|MA|MS|MSS)\b/', $line)) && ! preg_match('/\b(?:school|college|university)\s*$/i', $line);
     }
 
     private function isRole(string $line): bool
     {
-        return mb_strlen($line) < 120 && (bool) preg_match('/\b(engineer|developer|intern|manager|coordinator|analyst|consultant|assistant|officer|researcher|director|designer|lead|attachment|specialist|administrator|teacher)\b/i', $line) && ! preg_match('/^(?:currently|worked|developed|built|led|managed|supported|conducted|completed|learned|responsible|implemented|collaborated)\b/i', $line);
+        return mb_strlen($line) < 120 && (bool) preg_match('/\b(engineer|developer|intern|manager|coordinator|analyst|consultant|assistant|officer|researcher|director|designer|lead|attachment|specialist|administrator|teacher|writer|editor|executive|accountant|supervisor|associate|technician|representative|nurse|lecturer)\b/i', $line) && ! preg_match('/^(?:currently|worked|developed|built|led|managed|supported|conducted|completed|learned|responsible|implemented|collaborated)\b/i', $line);
+    }
+
+    private function isSentence(string $line): bool
+    {
+        return (bool) preg_match('/[.;:]$|^[^:]{2,30}:\s|^\p{Ll}/u', $line)
+            || (bool) preg_match('/^(?:currently|working|conducting|developed|developing|worked|built|implemented|conducted|completed|learned|supported|led|managed|collaborated|designed|created|achieved)\b/i', $line);
     }
 
     private function datePart(string $line): ?array
     {
         $month = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
-        $date = '(?:'.$month.'\s+)?(?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?';
+        $date = '(?:'.$month.'\.?\s+|\d{1,2}[\/.])?(?:19|20)\d{2}(?:-\d{2}(?:-\d{2})?)?';
         if (! preg_match('/(?:^|\s|\()('.$date.'(?:\s*(?:[–—-]|to)\s*(?:'.$date.'|present|current|ongoing))?)\s*\)?\s*$/iu', $line, $m, PREG_OFFSET_CAPTURE)) {
             return null;
         }
@@ -242,12 +543,17 @@ final class ResumeTemplateParser
                 continue;
             }
             if ($rows && preg_match('/(?:\b(?:and|or|with|for|of|in)|-)$/i', $rows[array_key_last($rows)]['title']) && ! preg_match('/^[^:]{2,40}:/u', $line)) {
-                $rows[array_key_last($rows)]['title'] .= ' '.$line;
+                $rows[array_key_last($rows)]['title'] = $this->joinWrapped($rows[array_key_last($rows)]['title'], $line);
 
                 continue;
             }
             if ($rows && preg_match('/^\(([^)]+)\)$/u', $line, $m)) {
-                $rows[array_key_last($rows)]['subtitle'] = $m[1];
+                $last = array_key_last($rows);
+                // A trailing "(Issuer)" shows that an earlier "X:" was part of the course name.
+                if (isset($rows[$last]['prefixed'])) {
+                    $rows[$last]['title'] = $rows[$last]['prefixed'];
+                }
+                $rows[$last]['subtitle'] = $m[1];
 
                 continue;
             }
@@ -257,7 +563,7 @@ final class ResumeTemplateParser
                     continue;
                 }
                 if (preg_match('/^([^:]{2,70}):\s*(.+)$/u', $part, $m)) {
-                    $rows[] = ['title' => $m[2], 'subtitle' => $m[1]];
+                    $rows[] = ['title' => $m[2], 'subtitle' => $m[1], 'prefixed' => $part];
                 } else {
                     $rows[] = ['title' => $part];
                 }
@@ -277,13 +583,13 @@ final class ResumeTemplateParser
             }
             if ($section === 'references' && $rows && ! preg_match('/^(?:\d+[.)]\s*|(?:Dr|Prof|Mr|Ms|Mrs)\.\s)/i', $line)) {
                 $rows[array_key_last($rows)]['description'] = trim(($rows[array_key_last($rows)]['description'] ?? '')."\n".$line);
-            } elseif ($section === 'publications' && $rows && ! preg_match('/^(?:\[[A-Za-z]*\.?\d+\]|\d+[.)]\s)/u', $line)) {
-                $rows[array_key_last($rows)]['description'] = trim(($rows[array_key_last($rows)]['description'] ?? '').' '.$line);
             } elseif ($section === 'competitions' && $rows && ! preg_match('/^\d+\s*(?:st|nd|rd|th)?\s*\//i', $line)) {
                 $last = array_key_last($rows);
                 $rows[$last]['description'] = trim(($rows[$last]['description'] ?? '').' '.$line);
+            } elseif ($section === 'leadership' && ($date = $this->datePart($line)) && $date[1] !== '') {
+                $rows[] = ['title' => rtrim($date[1], ' ,('), 'period' => $date[0]];
             } else {
-                $rows[] = ['title' => $line];
+                $rows[] = ['title' => $section === 'references' ? preg_replace('/^\d+[.)]\s*/', '', $line) : $line];
             }
         }
 
@@ -295,7 +601,8 @@ final class ResumeTemplateParser
         $rows = [];
         $row = [];
         $flush = function () use (&$rows, &$row): void {
-            if ($row) {
+            // A stray date or location beside a section heading is not an entry.
+            if (array_diff_key($row, ['period' => 1, 'location' => 1])) {
                 $rows[] = $row;
             } $row = [];
         };
@@ -355,8 +662,26 @@ continue;
 
 continue;
             }
+            // Research and project entries read "Organisation or title   dates", then "Role   location".
+            if (in_array($section, ['research', 'projects'], true) && mb_strlen($name) <= 180 && ! $this->isSentence($name) && ! isset($row['description'])) {
+                if (isset($row['title'], $row['period']) && ! isset($row['subtitle']) && ! $date && ! $bullet && ($right === '' || $this->isLocation($right))) {
+                    $row['subtitle'] = $name;
+                    if ($right !== '') {
+                        $row['location'] = $right;
+                    }
+
+                    continue;
+                }
+            }
+            if (in_array($section, ['research', 'projects'], true) && $date && $name !== '' && mb_strlen($name) <= 180 && ! $this->isSentence($name)
+                && (! $row || isset($row['period']) || isset($row['description']))) {
+                $flush();
+                $row = ['title' => $name, 'period' => $date[0]];
+
+                continue;
+            }
             $new = $name !== '' && mb_strlen($name) <= 180 && ($section === 'education' ? $this->isInstitution($name) : ($section === 'experience' ? (! $this->isRole($name) && ($this->isRole($next) || ($date && $name !== '') || ($this->datePart($next) && ! $this->isLocation($name)))) : (! $bullet && ($this->isLocation($next) || $this->isLocation($right) || ($this->datePart($next) && ! isset($row['title']))) && $name !== '')));
-            if ($new && ! preg_match('/^(?:currently|developed|worked|built|implemented|conducted|completed|learned|supported|led|managed|collaborated)\b/i', $name)) {
+            if ($new && ! ($bullet && $this->isSentence($name)) && ! preg_match('/^(?:currently|developed|worked|built|implemented|conducted|completed|learned|supported|led|managed|collaborated)\b/i', $name)) {
                 $flush();
                 $row = ['title' => $name];
                 if ($date) {

@@ -35,7 +35,7 @@
 .pm-app .pm-site-header .pm-main-nav a:hover,
 .pm-app .pm-site-header .pm-main-nav a.active,
 .pm-app .pm-site-header .pm-main-nav a:focus-visible {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     border-color: transparent;
     text-decoration: none;
 }
@@ -105,7 +105,7 @@
     border: 0;
     border-radius: var(--radius);
 }
-.pm-dashboard-shared-header .pm-site-member-search > button:hover { color: var(--primary); background: var(--primary-soft); }
+.pm-dashboard-shared-header .pm-site-member-search > button:hover { color: var(--pm-guide-blue); background: var(--primary-soft); }
 .pm-dashboard-shared-header .pm-site-member-search input {
     display: none;
     position: absolute;
@@ -221,7 +221,7 @@
     border: 0;
     border-radius: var(--radius);
     background: transparent;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-family: var(--font);
     font-size: var(--type-small);
     font-weight: var(--type-weight-bold);

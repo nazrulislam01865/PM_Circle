@@ -425,7 +425,7 @@
 .pm-ai-criterion-content { flex: 1; }
 .pm-ai-criterion-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
 .pm-ai-criterion-heading > strong:first-child { flex: 1 1 12rem; min-width: 0; }
-.pm-ai-criterion-score { white-space: nowrap; color: var(--primary); font-variant-numeric: tabular-nums; }
+.pm-ai-criterion-score { white-space: nowrap; color: var(--pm-guide-blue); font-variant-numeric: tabular-nums; }
 .pm-ai-criterion .pm-ai-rubric-evidence { margin-top: var(--s2); }
 .pm-ai-criterion-example { display: block; margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--divider); border-radius: var(--radius-card); background: var(--pm-guide-white); }
 .pm-assessment-link { border: 0; background: none; padding: 0; text-align: start; cursor: pointer; }

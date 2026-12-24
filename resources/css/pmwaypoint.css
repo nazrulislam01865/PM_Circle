@@ -36,19 +36,19 @@
 }
 
 .btn.secondary {
-    border-color: var(--primary);
+    border-color: var(--pm-guide-blue);
     background: var(--surface);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .btn.secondary:hover {
     background: var(--primary-soft);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .btn.ghost {
     background: transparent;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .btn.ghost:hover {
@@ -2081,7 +2081,7 @@
     align-items: center;
     gap: var(--s2);
     background: var(--primary-soft);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     border-radius: var(--pm-guide-radius-pill);
     padding: var(--s1) var(--s2);
     font-size: var(--pm-guide-text-meta);
@@ -2133,7 +2133,7 @@
 }
 
 .pm-feed-search-input:focus {
-    border-color: var(--primary);
+    border-color: var(--pm-guide-blue);
     box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
@@ -2176,13 +2176,13 @@
 }
 
 .pm-filter-pill:hover {
-    border-color: var(--primary);
-    color: var(--primary);
+    border-color: var(--pm-guide-blue);
+    color: var(--pm-guide-blue);
 }
 
 .pm-filter-pill.active {
     background: var(--pm-action-blue);
-    border-color: var(--primary);
+    border-color: var(--pm-guide-blue);
     color: var(--pm-on-solid);
 }
 
@@ -2210,7 +2210,7 @@
     height: var(--control-touch);
     border-radius: var(--radius-control);
     background: var(--pm-tone-d4e7f9);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -2284,7 +2284,7 @@
 
 .pm-category-badge {
     background: var(--primary-soft);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     border-radius: var(--pm-radius-16px);
     padding: 4px 12px;
     font-size: var(--type-caption);
@@ -2358,11 +2358,11 @@
 }
 
 .pm-action-item:hover {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-action-item.active {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-read-discussion-link {
@@ -2371,7 +2371,7 @@
     gap: 4px;
     font-size: var(--type-small);
     font-weight: var(--type-weight-bold);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     text-decoration: none;
 }
 
@@ -2427,7 +2427,7 @@
 }
 
 .pm-inline-guest-login a {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-weight: var(--type-weight-bold);
 }
 
@@ -2446,7 +2446,7 @@
     font-weight: var(--pm-guide-weight-control);
     line-height: var(--line-ui);
     text-transform: uppercase;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     margin-bottom: var(--s2);
 }
 
@@ -2469,7 +2469,7 @@
     float: right;
     width: 44px;
     height: 44px;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     margin-left: 12px;
     margin-bottom: 8px;
 }
@@ -2505,7 +2505,7 @@
 }
 
 .pm-topic-nav-item:hover {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-topic-nav-left {
@@ -2515,7 +2515,7 @@
 }
 
 .pm-topic-nav-left svg {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 /* Sidebar CTA */
@@ -2528,7 +2528,7 @@
 }
 
 .pm-cta-guest-icon {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     margin-bottom: 12px;
 }
 
@@ -2542,7 +2542,7 @@
 }
 
 .pm-cta-guest-login a {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-weight: var(--type-weight-bold);
 }
 
@@ -2571,8 +2571,8 @@
 }
 
 .pm-btn-load-more:hover {
-    border-color: var(--primary);
-    color: var(--primary);
+    border-color: var(--pm-guide-blue);
+    color: var(--pm-guide-blue);
     background: var(--blue-soft);
 }
 
@@ -2662,7 +2662,7 @@
     content: '•';
     position: absolute;
     left: 4px;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-size: var(--pm-font-size-20px);
     line-height: var(--pm-line-height-1);
 }
@@ -2731,7 +2731,7 @@
 }
 
 .pm-response-textarea:focus {
-    border-color: var(--primary);
+    border-color: var(--pm-guide-blue);
     box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
@@ -2785,7 +2785,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-size: var(--pm-font-size-13px);
     font-weight: var(--type-weight-bold);
 }
@@ -2823,7 +2823,7 @@
     background: none;
     border: none;
     padding: 0;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-size: var(--pm-font-size-13px);
     font-weight: var(--type-weight-semibold);
     cursor: pointer;
@@ -2981,7 +2981,7 @@
     background: none;
     border: none;
     padding: var(--pm-control-padding-6px) 0;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-size: var(--pm-font-size-13px);
     font-weight: var(--type-weight-bold);
     display: inline-flex;
@@ -3008,7 +3008,7 @@
     gap: var(--space-2);
     min-height: var(--field-height);
     padding: var(--pm-control-padding-11px) var(--pm-control-padding-20px);
-    border: 1px solid var(--primary);
+    border: 1px solid var(--pm-guide-blue);
     border-radius: var(--radius);
     background: var(--pm-action-blue);
     color: var(--pm-on-solid);
@@ -3034,15 +3034,15 @@
 }
 
 .pm-system-button-secondary {
-    color: var(--primary);
-    border-color: var(--primary);
+    color: var(--pm-guide-blue);
+    border-color: var(--pm-guide-blue);
     background: var(--surface);
 }
 
 .pm-system-button-secondary:hover {
     background: var(--primary-soft);
-    color: var(--primary);
-    border-color: var(--primary);
+    color: var(--pm-guide-blue);
+    border-color: var(--pm-guide-blue);
 }
 
 .pm-system-button:disabled {
@@ -3116,13 +3116,13 @@
 
 .pm-password-reset-card .signup-icon-toggle:hover:not(:disabled) {
     background: var(--primary-soft);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-password-reset-card .signup-icon-toggle:focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-password-reset-card .signup-icon-toggle:disabled {

@@ -46,7 +46,7 @@
 .pm-profile-page--editor .pm-prototype-checkbox { align-self: end; display: flex; gap: var(--space-2); align-items: center; min-height: var(--control-height); color: var(--text); font-size: var(--text-sm); font-weight: var(--bold); line-height: var(--line-sm); cursor: pointer; }
 .pm-profile-page--editor .pm-prototype-checkbox input { flex: none; accent-color: var(--primary); width: var(--pm-control-dimension-16px); height: var(--pm-control-dimension-16px); }
 .pm-profile-page--editor .pm-prototype-add {
-    align-self: flex-start; background: var(--surface); color: var(--primary);
+    align-self: flex-start; background: var(--surface); color: var(--pm-guide-blue);
     font-weight: var(--bold); font-size: var(--text-sm); line-height: var(--line-sm);
     padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); cursor: pointer;
 }
@@ -86,7 +86,7 @@
     white-space: normal;
     line-height: var(--line-ui);
 }
-.pm-profile-page--editor .pm-compact-navigation .pm-btn:hover { color: var(--primary); background: var(--primary-soft); }
+.pm-profile-page--editor .pm-compact-navigation .pm-btn:hover { color: var(--pm-guide-blue); background: var(--primary-soft); }
 .pm-compact-progress {
     display: flex;
     align-items: center;
@@ -106,13 +106,13 @@
     border-radius: var(--radius-pill);
     overflow: hidden;
     background: var(--divider);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     accent-color: var(--primary);
 }
 .pm-compact-progress progress::-webkit-progress-bar { background: var(--divider); border-radius: var(--radius-pill); }
 .pm-compact-progress progress::-webkit-progress-value { background: var(--pm-action-blue); border-radius: var(--radius-pill); }
 .pm-compact-progress progress::-moz-progress-bar { background: var(--pm-action-blue); border-radius: var(--radius-pill); }
-.pm-compact-progress strong { color: var(--primary); font-variant-numeric: tabular-nums; }
+.pm-compact-progress strong { color: var(--pm-guide-blue); font-variant-numeric: tabular-nums; }
 .pm-profile-page--editor .pm-compact-section {
     padding: var(--space-4) var(--s5) var(--s5);
     border-bottom: 1px solid var(--divider);
@@ -130,7 +130,7 @@
     line-height: var(--line-h3);
     color: var(--ink);
 }
-.pm-compact-section h2 svg { flex: none; color: var(--primary); }
+.pm-compact-section h2 svg { flex: none; color: var(--pm-guide-blue); }
 .pm-profile-page--editor .pm-compact-section .pm-prototype-fields { margin-top: var(--space-3); gap: var(--space-4) var(--space-3); }
 .pm-profile-page--editor .pm-compact-section .pm-prototype-field .pm-label { font-weight: var(--pm-guide-weight-control); }
 .pm-profile-page--editor .pm-compact-section .pm-textarea { min-height: calc(var(--control-height) * 2); }
@@ -170,7 +170,7 @@
     text-align: start; white-space: normal; overflow-wrap: anywhere; cursor: pointer;
 }
 .pm-profile-section-jump-button:hover, .pm-profile-section-jump-button[aria-current='location'] {
-    color: var(--primary); background: var(--primary-soft);
+    color: var(--pm-guide-blue); background: var(--primary-soft);
 }
 .pm-profile-section-jump-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pm-profile-section-jump > .pm-compact-progress { border-top: 1px solid var(--divider); border-bottom: 0; }

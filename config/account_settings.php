@@ -1,7 +1,7 @@
 <?php
 
 // Account settings catalog. The same definitions drive rendering and the preference allowlist.
-return json_decode(<<<'JSON'
+$pages = json_decode(<<<'JSON'
 [
     [
         "Account",
@@ -784,3 +784,18 @@ return json_decode(<<<'JSON'
 ]
 JSON
 , true, 512, JSON_THROW_ON_ERROR);
+
+// The time zone list follows the phone countries, so the profile and this page always offer the same zones.
+$zones = [...array_values(array_unique(array_merge(...array_column(require __DIR__.'/phone_countries.php', 3)))), 'UTC'];
+foreach ($pages as &$page) {
+    foreach ($page[3] as &$group) {
+        foreach ($group[1] as &$field) {
+            if ($field['id'] === 'timezone') $field['choices'] = $zones;
+        }
+        unset($field);
+    }
+    unset($group);
+}
+unset($page);
+
+return $pages;

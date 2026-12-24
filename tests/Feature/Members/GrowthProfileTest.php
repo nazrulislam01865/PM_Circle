@@ -108,7 +108,7 @@ final class GrowthProfileTest extends TestCase
         ])->assertSessionHasErrors('email');
         $this->assertSame($existingEmail, $owner->fresh()->email);
         $this->patch('/settings/profile/growth/basic', [
-            'name' => 'New display name', 'headline' => 'New headline',
+            'name' => 'New display name', 'headline' => 'New headline', 'phone' => '+880 1712345678',
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame('New display name', $owner->fresh()->name);
         $this->assertSame('New headline', $owner->fresh()->profile->headline);
@@ -140,5 +140,55 @@ final class GrowthProfileTest extends TestCase
         $this->assertSame([$topic,'Previous'],array_column($owner->fresh()->profile->editor_details['records']['interests'],'title'));
         $this->patch('/settings/profile/setup',['step'=>3,'value'=>'Not a configured topic'])->assertSessionHasErrors('value');
         $this->assertSame(3,$owner->fresh()->onboarding_step);
+    }
+
+    public function test_basic_information_requires_a_valid_contact_number(): void
+    {
+        $owner = $this->member(['headline' => 'Before']);
+        $save = fn (array $data) => $this->actingAs($owner)->patch('/settings/profile/growth/basic', ['name' => 'Changed', 'headline' => 'After', ...$data]);
+        foreach ([[], ['phone' => ''], ['phone' => '+880 abcdefg'], ['phone' => '+880 1712'], ['phone' => '1712345678'], ['phone' => '+1 555']] as $data) {
+            $save($data)->assertSessionHasErrors('phone');
+        }
+        $this->assertSame('Before', $owner->fresh()->profile->headline);
+        $this->assertNull($owner->fresh()->profile->phone);
+        $save(['phone' => '+880 1712345678', 'timezone' => 'Mars/Base'])->assertSessionHasErrors('timezone');
+    }
+
+    public function test_contact_number_and_time_zone_are_saved_together_and_shown_again(): void
+    {
+        $owner = $this->member();
+        $owner->forceFill(['account_preferences' => ['clock' => '24-hour']])->save();
+        $this->actingAs($owner)->patch('/settings/profile/growth/basic', ['name' => 'Name', 'phone' => '+44 7911 123456', 'timezone' => 'Europe/London'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['clock' => '24-hour', 'timezone' => 'Europe/London'], $owner->fresh()->account_preferences);
+        $this->actingAs($owner->fresh())->get('/settings/profile?tab=edit')->assertInertia(fn ($p) => $p->where('contactForm.phone', '+44 7911 123456')->where('contactForm.timezone', 'Europe/London')->has('contactForm.countries.0.zones'));
+        $this->get('/settings/account')->assertInertia(fn ($p) => $p->where('savedValues.timezone', 'Europe/London')->where('savedValues.phone', '+44 7911 123456'));
+        $this->patch('/settings/account', ['timezone' => 'America/New_York'])->assertSessionHasNoErrors();
+    }
+
+    public function test_number_given_during_setup_appears_in_edit_profile(): void
+    {
+        $owner = $this->member();
+        $this->actingAs($owner)->patch('/settings/profile/setup', ['step' => 1, 'value' => 'Name'])->assertSessionHasErrors('phone');
+        $this->patch('/settings/profile/setup', ['step' => 1, 'value' => 'Name', 'phone' => '+880 1712345678', 'timezone' => 'Asia/Dhaka'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('profile.growth.setup', ['step' => 2]));
+        $this->actingAs($owner->fresh())->get('/settings/profile?tab=edit')->assertInertia(fn ($p) => $p->where('contactForm.phone', '+880 1712345678'));
+    }
+
+    public function test_member_can_remove_only_their_own_photos(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        foreach (['profile-avatars/a.jpg', 'profile-covers/c.jpg', 'profile-covers/other.jpg'] as $path) $disk->put($path, 'x');
+        $owner = $this->member(['avatar_path' => '/storage/profile-avatars/a.jpg', 'cover_photo_path' => '/storage/profile-covers/c.jpg']);
+        $other = $this->member(['cover_photo_path' => '/storage/profile-covers/other.jpg']);
+        $this->actingAs($owner)->delete('/settings/profile/avatar')->assertRedirect();
+        $this->delete('/settings/profile/cover')->assertRedirect();
+        $this->assertNull($owner->fresh()->profile->getRawOriginal('avatar_path'));
+        $this->assertNull($owner->fresh()->profile->getRawOriginal('cover_photo_path'));
+        $disk->assertMissing('profile-avatars/a.jpg');
+        $disk->assertMissing('profile-covers/c.jpg');
+        $disk->assertExists('profile-covers/other.jpg');
+        $this->assertNotNull($other->fresh()->profile->getRawOriginal('cover_photo_path'));
     }
 }

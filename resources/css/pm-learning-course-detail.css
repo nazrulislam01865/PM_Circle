@@ -32,7 +32,7 @@
 .pm-course-detail-hero-rating { display: inline-flex; align-items: center; gap: var(--s1); padding-inline-start: var(--s3); border-inline-start: 1px solid var(--pm-guide-line); color: var(--pm-guide-ink); font-size: var(--pm-guide-text-meta); font-variant-numeric: tabular-nums; }
 .pm-course-detail-hero-rating svg { width: var(--icon); height: var(--icon); flex: none; color: var(--pm-guide-star); }
 .pm-course-detail-actions .pm-home-action { display: inline-flex; align-items: center; justify-content: center; min-width: var(--control-height); min-height: var(--control-height); padding: var(--s2); border-radius: var(--radius-control); color: var(--pm-guide-blue); }
-.pm-course-detail-actions .pm-home-action[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); }
+.pm-course-detail-actions .pm-home-action[aria-pressed="true"] { color: var(--pm-guide-blue); background: var(--primary-soft); }
 .pm-course-detail-actions .pm-course-recommendation { display: inline-flex; align-items: center; gap: var(--s1); color: var(--pm-guide-green); font-size: var(--pm-guide-text-meta); text-decoration: none; font-variant-numeric: tabular-nums; }
 .pm-course-detail-actions .pm-course-recommendation strong { color: var(--pm-guide-ink); font-weight: var(--pm-guide-weight-control); }
 .pm-course-detail-actions .pm-course-recommendation[aria-pressed="true"] { background: var(--pm-guide-green-bg); color: var(--pm-guide-green); }

@@ -201,7 +201,7 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
             onClick={() => { if (touch.current) { setOpen(value => !value); touch.current = false; } else void react(postCounts && desired.current === 'clap' ? 'like' : desired.current ?? 'like'); }}>
             <ReactionGlyph type={selectedType} size={19} prototypeLikeIcon={prototypeIcon && !active}/>
             <span className="pm-home-reaction-label">{chosen?.label ?? buttonLabel ?? 'Like'}</span>
-            {postCounts && showCount && <span className="pm-home-reaction-count">{postCounts[selectedType] ?? 0}</span>}
+            {postCounts && showCount && <span className="pm-home-reaction-count">{Object.entries(postCounts).reduce((sum, [type, total]) => type === 'clap' ? sum : sum + (total ?? 0), 0)}</span>}
             {!postCounts && showCount && (count > 0 || showZeroCount) && <span className="pm-home-reaction-count">{count}</span>}
         </button>
         <div className="pm-home-reaction-options" data-many={options.length > 7 || archivedSelection ? 'true' : undefined} role="group" aria-label={`Choose reaction to ${label}`}>

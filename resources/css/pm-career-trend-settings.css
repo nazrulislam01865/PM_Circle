@@ -260,7 +260,7 @@
 .pm-insight-source-toggle { display:flex; align-items:center; gap:var(--s2); flex-wrap:wrap; }
 .pm-insight-review-page .pm-admin-button { white-space:normal; }
 .pm-insight-review-body .pm-insight-review-heading > strong { font-size:var(--text-h3); line-height:var(--line-h3); }
-.pm-insight-review-body .pm-insight-article-text a { color:var(--pm-action-blue); }
+.pm-insight-review-body .pm-insight-article-text a { color:var(--pm-guide-blue); }
 
 /* Compact report actions use the shared admin control dimensions. */
 .pm-insight-report-list .pm-insight-queue-toolbar { padding-block:var(--s2); }

@@ -525,3 +525,12 @@
 
 
 .pm-member-growth-content { min-width: 0; }
+
+/* Keep page content off the screen and panel edges. The vertical-spacing "section" rules
+   reset the side padding of ".wrap", so restore it here. */
+.growth-ui.pm-member-growth-content .wrap,
+.growth-ui .wrap.section { padding-inline: clamp(16px, 3vw, 32px) !important; }
+
+@media (max-width: 600px) {
+    .pm-member-shell .pm-dash-feed-sticky-controls { padding-inline: 8px; }
+}

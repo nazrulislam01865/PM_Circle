@@ -196,7 +196,7 @@ export function PostComposerDialog({ open, onClose, plan = 'free', editPost, onU
                     <button type="button" onMouseDown={e => e.preventDefault()} onClick={() => format('insertOrderedList')} aria-label="Numbered list"><ListOrdered size={18}/></button>
                     <span className="pm-compose-tool-divider"/>
                     <button type="button" onClick={() => setEmojiOpen(v => !v)} aria-expanded={emojiOpen} aria-label="Insert emoji"><Smile size={18}/></button>
-                    <button type="button" onClick={() => fileInput.current?.click()} aria-label="Attach image" title={imageUploadGuidance.flexible}><ImagePlus size={18}/></button><small className="pm-media-ratio-hint">{imageUploadGuidance.flexibleShort}</small>
+                    <button type="button" onClick={() => fileInput.current?.click()} aria-label="Attach image" title={`JPG, PNG or WebP, up to 5 MB. ${imageUploadGuidance.flexible}`}><ImagePlus size={18}/></button><small className="pm-media-ratio-hint">{imageUploadGuidance.flexibleShort} · Up to 5 MB</small>
                 </div>
                 {emojiOpen && <div className="pm-compose-emojis">{emojiList.map(emoji => <button key={emoji} type="button" onClick={() => insertText(emoji)}>{emoji}</button>)}</div>}
                 </div>

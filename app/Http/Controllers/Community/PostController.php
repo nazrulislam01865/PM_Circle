@@ -52,6 +52,8 @@ class PostController extends Controller
         return Inertia::render('community/Feed', [
             'content' => fn () => PublicPageContent::load('community-public'),
             'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
+            'drafts' => fn () => $canCompose ? Post::query()->where('author_id', $viewer->id)->where('status', 'draft')->latest('updated_at')->limit(30)
+                ->get(['id', 'title', 'body', 'topic', 'tags', 'is_anonymous', 'image_path', 'updated_at']) : [],
             'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id, $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
             'posts' => $tab === 'private'
@@ -247,7 +249,7 @@ class PostController extends Controller
     public function checkMedia(Request $request, Post $post, string $filename): BinaryFileResponse
     {
         abort_unless($request->user() && $request->user()->id === $post->author_id
-            && in_array($post->status, ['pending_check', 'restricted', 'check_error', 'pending_review', 'rejected'], true)
+            && in_array($post->status, ['draft', 'pending_check', 'restricted', 'check_error', 'pending_review', 'rejected'], true)
             && preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $filename)
             && $post->getRawOriginal('image_path') === '/posts/'.$post->id.'/check-media/'.$filename, 404);
         $disk = Storage::disk('local');
@@ -296,6 +298,7 @@ class PostController extends Controller
         $post = $action->execute($request->user(), $request->validated());
         $post->refresh();
         $message = match ($post->status) {
+            'draft' => 'Draft saved. Only you can see it.',
             'restricted' => 'Your post is restricted. Review it from Private posts.',
             'pending_review' => 'Your post is awaiting administrator review.',
             default => 'Your post has been published.',

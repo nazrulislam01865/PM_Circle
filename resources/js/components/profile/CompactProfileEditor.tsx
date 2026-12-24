@@ -3,6 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { Award, BriefcaseBusiness, FileText, Sparkles, UserRound } from 'lucide-react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
+import type { ContactForm } from './ContactPhoneField';
 import { ProfileInput, ProfileEditorPrototype, initialRecords, type ProfileData, type CompactDetailKey, type Field } from './ProfileEditorPrototype';
 
 const sections = [
@@ -17,7 +18,7 @@ const sections = [
     { id: 'speaking', label: 'Public speaking', icon: FileText },
 ] as const;
 type Section = typeof sections[number]['id'];
-type Props = { profile: ProfileData & { completeness: number; location_label: string }; onImport?: () => void; onCancel: () => void };
+type Props = { contact: ContactForm; profile: ProfileData & { completeness: number; location_label: string }; onImport?: () => void; onCancel: () => void };
 
 function SectionPanel({ id, children }: { id: Section; children: ReactNode }) {
     const section = sections.find(item => item.id === id)!;
@@ -58,7 +59,7 @@ function draftFromProfile(profile: Props['profile']) {
 type Draft = ReturnType<typeof draftFromProfile>;
 const detailKeys: CompactDetailKey[] = ['display_location', 'employment_period', 'responsibilities', 'selected_projects', 'degree', 'institution', 'certification', 'professional_development', 'public_speaking'];
 
-export function CompactProfileEditor({ profile, onImport, onCancel }: Props) {
+export function CompactProfileEditor({ contact, profile, onImport, onCancel }: Props) {
     const [detailed, setDetailed] = useState(false);
     const [baseline, setBaseline] = useState(() => draftFromProfile(profile));
     const [draft, setDraft] = useState(baseline);
@@ -109,7 +110,7 @@ export function CompactProfileEditor({ profile, onImport, onCancel }: Props) {
     };
     if (detailed) return <>
         <div className="pm-compact-mode"><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" onClick={() => { if (!window.confirm('Return to the compact editor? Unsaved detailed edits will be discarded.')) return; const fresh = draftFromProfile(profile); setBaseline(fresh); setDraft(fresh); setDetailed(false); }}>Return to compact editor</button></div>
-        <ProfileEditorPrototype profile={profile} onImport={onImport} onCancel={onCancel} />
+        <ProfileEditorPrototype contact={contact} profile={profile} onImport={onImport} onCancel={onCancel} />
     </>;
     return <form className="pm-card pm-compact-editor" onSubmit={submit}>
         <nav className="pm-compact-navigation" aria-label="Edit profile sections">

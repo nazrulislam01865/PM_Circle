@@ -7,6 +7,7 @@ import type { DashboardShellData } from '@/types/dashboard';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { SettingsCard, SettingsRow, type SettingField, type SettingsSection, type SettingsValues } from '@/components/settings/SettingsCard';
 import { ProfilePrivacyEditor, type ProfilePrivacyAudience, type ProfilePrivacyFieldGroup } from '@/components/profile/ProfilePrivacyTab';
+import { SaveButton } from '@/components/pm/SaveButton';
 import { ProgressBar } from '@/components/pm/ProgressBar';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import PasswordInput from '@/components/password-input';
@@ -69,6 +70,13 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
         requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'auto' }); });
     };
     const editValue = (key: string, value: string | boolean) => {
+        // Appearance belongs to this browser, so it applies at once instead of waiting for Save changes.
+        if (key === 'theme') {
+            const stored = updateAppearance(String(value).toLowerCase() as Appearance);
+            setBaseline(previous => ({ ...previous, theme: value })); setDraft(previous => ({ ...previous, theme: value }));
+            setStatus(stored ? 'Appearance updated.' : 'Appearance updated for this page only, because browser storage is blocked.');
+            return;
+        }
         setDraft(previous => ({ ...previous, [key]: value }));
         setErrors(previous => { const next = { ...previous }; delete next[key]; if (key.startsWith('privacy_')) { delete next[`field_visibility.${key.slice(8)}`]; delete next[`field_visibility_patch.${key.slice(8)}`]; delete next.field_visibility; delete next.field_visibility_patch; } return next; });
         setStatus('');
@@ -138,7 +146,7 @@ export default function AccountSettings({ sections, privacyFieldGroups, savedVal
                 </ProfilePrivacyEditor>}
                 </details>
                 <p className={`pm-settings-status${Object.keys(errors).length ? ' pm-settings-error' : ''}`} role="status">{status}</p>
-                {(advanced||changed.length>0)&&<div className="pm-settings-save-bar"><span>{changed.length ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}</span><div><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" disabled={saving || !changed.length} onClick={discard}>Discard</button><button type="button" className="pm-btn pm-btn-primary pm-btn-sm" disabled={saving || !changed.length} onClick={save}>{saving ? 'Saving…' : 'Save changes'}</button></div></div>}
+                {(advanced||changed.length>0)&&<div className="pm-settings-save-bar"><span>{changed.length ? `${changed.length} unsaved ${changed.length === 1 ? 'change' : 'changes'}` : 'No unsaved changes'}</span><div><button type="button" className="pm-btn pm-btn-secondary pm-btn-sm" disabled={saving || !changed.length} onClick={discard}>Discard</button><SaveButton className="pm-btn pm-btn-primary pm-btn-sm" busy={saving} saved={!changed.length && status === 'Settings saved.'} disabled={!saving && !changed.length} onSave={save}/></div></div>}
             </section></div>
         </div>
         <Dialog open={modal !== null} onOpenChange={open => { if (!open && !deleteForm.processing && !revokeForm.processing) { setModal(null); deleteForm.resetAndClearErrors(); revokeForm.resetAndClearErrors(); } }}><DialogContent className={`pm-settings-dialog${modal === 'invoice' ? ' pm-settings-payment-dialog' : ''}`}><DialogTitle>{modal === 'delete' ? 'Delete account' : modal === 'otherDevice' ? 'Sign out other devices' : modal === 'invoice' ? 'Payment history' : 'Current session'}</DialogTitle><DialogDescription>{modal === 'delete' ? 'This permanently removes your account. Confirm with your current password to continue.' : modal === 'otherDevice' ? 'Confirm your current password. Other browser sessions and remembered sign-ins will be revoked.' : modal === 'invoice' ? 'Your central payment orders. These are payment records, not tax invoices.' : 'This is the browser used for your current authenticated session.'}</DialogDescription>

@@ -34,6 +34,7 @@ Route::middleware(['auth', 'pm.member'])->group(function () {
     Route::post('settings/profile/cover', [ProfileController::class, 'uploadCover'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile')->name('profile.cover.upload');
     Route::post('settings/profile/avatar', [ProfileController::class, 'uploadAvatar'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile')->name('profile.avatar.upload');
     Route::delete('settings/profile/avatar', [ProfileController::class, 'removeAvatar'])->name('profile.avatar.delete');
+    Route::delete('settings/profile/cover', [ProfileController::class, 'removeCover'])->name('profile.cover.delete');
     Route::post('settings/profile/resume', [ProfileController::class, 'uploadResume'])
         ->middleware('throttle:5,10')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':profile_import')->name('profile.resume.upload');
     Route::get('settings/profile/resume/export', [ProfileController::class, 'exportResume'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':resume')->name('profile.resume.export');

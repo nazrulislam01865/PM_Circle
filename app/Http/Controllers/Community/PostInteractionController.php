@@ -120,7 +120,7 @@ class PostInteractionController extends Controller
         $this->ensurePublic($post, $request);
         $this->ensureWritesOpen();
         $data = $request->validate([
-            'body' => ['nullable', 'required_without:media', 'string', 'min:2', 'max:3000'],
+            'body' => ['nullable', 'required_without:media', 'string', 'min:2', 'max:2000'],
             'media' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'parent_id' => ['nullable', 'integer', 'min:1'],
             'submission_key' => ['nullable', 'uuid'],
@@ -234,6 +234,8 @@ class PostInteractionController extends Controller
                 abort_unless(DB::table('post_reports')->where('comment_id', $locked->id)
                     ->where('reporter_id', $request->user()->id)->where('status', 'pending')->exists(),
                     409, 'You have already reported this comment and a decision was recorded.');
+            } else {
+                app(\App\Domain\Notifications\ActivityNotifier::class)->forNewReport($post->id, $locked->id, $request->user()->id);
             }
             $count = EngagementStats::readsEnabled() ? DB::table('post_engagement_stats')->where('post_id', $post->id)->value('comments_count') : null;
             $rootId = $locked->parent_id ?? $locked->id;

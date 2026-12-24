@@ -211,7 +211,7 @@
     width: 36px;
     height: 36px;
     margin-bottom: 11px;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-home .pm-pathway-step h3 {
@@ -259,7 +259,7 @@
 
 .pm-home .pm-pathway-compare,
 .pm-home .pm-pathway-plan-link {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     font-weight: var(--type-weight-bold);
     text-decoration: none;
     white-space: nowrap;
@@ -292,7 +292,7 @@
     border: 1px solid var(--pm-home-border-carousel);
     border-radius: 50%;
     background: var(--surface);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -326,7 +326,7 @@
     padding: 20px 22px 17px;
     scroll-snap-align: start;
     border: 1px solid var(--pm-home-border-exam);
-    border-top: 4px solid var(--primary);
+    border-top: 4px solid var(--pm-guide-blue);
     border-radius: var(--card-radius);
     background: linear-gradient(132deg, var(--pm-home-surface-blue-c) 0%, var(--pm-home-surface-blue-h) 44%, var(--pm-home-surface-blue-c) 100%);
     display: flex;
@@ -340,7 +340,7 @@
 }
 
 .pm-home .pm-pathway-exam-intro>svg {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     flex: none;
     margin-top: 0;
 }
@@ -485,8 +485,8 @@
     font-size: var(--type-small);
     min-height: var(--pm-control-dimension-40px);
     white-space: nowrap;
-    color: var(--primary);
-    border-color: var(--primary);
+    color: var(--pm-guide-blue);
+    border-color: var(--pm-guide-blue);
     background: transparent;
 }
 
@@ -909,7 +909,7 @@
 
 .pm-home .pm-home-community-card .pm-filter-pill:not(.active):hover {
     background: var(--primary-soft);
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-home .pm-home-post {
@@ -1007,7 +1007,7 @@
 
 .pm-home .pm-home-join-strip>svg {
     flex: none;
-    color: var(--primary);
+    color: var(--pm-guide-blue);
 }
 
 .pm-home .pm-home-join-strip strong {
@@ -1140,7 +1140,7 @@
 }
 
 .pm-home .pm-home-scenario-cta .pm-home-action {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     text-decoration: underline;
     text-underline-offset: 3px;
     font-weight: var(--pm-font-weight-500);

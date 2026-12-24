@@ -350,11 +350,11 @@ html[data-pm-brand="growth"] .growth-ui .growth-auth-intro h1 {
     font-size: var(--pmw-type-hero);
 }
 html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-button--primary, .pm-password-reset-submit):not(:disabled) {
-    background-color: var(--pmw-primary);
-    color: var(--pmw-white);
+    background-color: var(--pmw-primary-fill);
+    color: var(--pmw-on-fill);
 }
 html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-button--primary, .pm-password-reset-submit):hover:not(:disabled) {
-    background-color: var(--pmw-primary-hover);
+    background-color: var(--pmw-primary-fill-hover);
 }
 html[data-pm-brand="growth"] .growth-ui .growth-auth-card :is(.signup-intro, .pm-auth-intro) > p {
     color: var(--pmw-muted);

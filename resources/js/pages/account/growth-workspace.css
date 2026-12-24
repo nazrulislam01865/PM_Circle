@@ -72,8 +72,8 @@
     padding: var(--pmw-card-padding);
     border-radius: var(--pmw-radius-card);
     margin-block-end: var(--pmw-space-5);
-    background: var(--pmw-primary);
-    color: var(--pmw-white);
+    background: var(--pmw-primary-fill);
+    color: var(--pmw-on-fill);
     flex-wrap: wrap;
 }
 .growth-ui .gw-continue h2 { color: inherit; margin-block: var(--pmw-space-2); }
@@ -92,10 +92,10 @@
     padding: clamp(1.125rem, 4vw, 1.75rem);
     border-radius: calc(var(--pmw-radius-card) + .375rem);
     margin-block-end: calc(var(--pmw-space-4) + .125rem);
-    background: var(--pmw-ink);
+    background: var(--pmw-ink-fill);
 }
 .growth-ui .gw-workspace .gw-continue > div { flex: 1 1 auto; min-width: 0; }
-.growth-ui .gw-workspace .gw-continue h2 { margin: 0; color: var(--pmw-white); }
+.growth-ui .gw-workspace .gw-continue h2 { margin: 0; color: var(--pmw-on-fill); }
 .growth-ui .gw-workspace .gw-continue :is(p,small) { color: var(--pmw-primary-soft); }
 .growth-ui .gw-workspace .gw-continue progress {
     width: 100%;
@@ -161,7 +161,7 @@
     border-radius: var(--pmw-radius-button);
     padding: var(--pmw-space-2);
 }
-.growth-ui .gw-workspace .day.active { background: var(--pmw-primary); color: var(--pmw-white); }
+.growth-ui .gw-workspace .day.active { background: var(--pmw-primary-fill); color: var(--pmw-on-fill); }
 .growth-ui .gw-workspace .day.active small { color: var(--pmw-workspace-selected-muted); }
 @media (max-width: 520px) {
     .growth-ui .gw-workspace .day { padding: var(--pmw-space-1) 0; }
@@ -170,7 +170,7 @@
 .growth-ui .gw-workspace .bar,
 .growth-ui .gw-workspace .bar i { border-radius: var(--pmw-radius-card); }
 .growth-ui .gw-workspace .chart i { background: var(--pmw-workspace-chart-fill); }
-.growth-ui .gw-workspace .chart > div:last-child i { background: var(--pmw-primary); }
+.growth-ui .gw-workspace .chart > div:last-child i { background: var(--pmw-primary-fill); }
 .growth-ui .gw-workspace .gw-saved-card .art {
     background: var(--pmw-art-lilac-surface);
     color: var(--pmw-art-lilac-ink);

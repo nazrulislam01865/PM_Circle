@@ -38,7 +38,7 @@ const MAX_DRAFTS = 24;
 let draftViewer = 0;
 
 /** Shared post/discussion comment editor. Scenario replies provide a text-submit callback; post comments use their existing media endpoint. */
-export function GrowthCommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, allowAnonymous = false, maxLength = 3000, minLength = 2, allowMentions = true, placeholder, submitLabel }: {
+export function GrowthCommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, allowAnonymous = false, maxLength = 2000, minLength = 2, allowMentions = true, placeholder, submitLabel }: {
     postId?: number;
     parentId?: number | null;
     avatarName: string;
@@ -231,6 +231,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
             });
             if (!response.ok) {
                 if (response.status === 409 || response.status === 410) { submission.current = null; throw new Error(response.status === 410 ? 'This comment was deleted. Submit again to create a new comment.' : 'This submission no longer matches the original. Please submit again.'); }
+                if (response.status === 429) throw new Error(`You are commenting too quickly. Try again in ${response.headers.get('Retry-After') ?? '60'} seconds.`);
                 if (response.status === 419) throw new Error('Session expired. Refresh and try again.');
                 if (response.status === 422) {
                     const details = await response.json().catch(() => ({})) as { errors?: Record<string, string[]>; message?: string };
@@ -280,10 +281,11 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
                 <div className="pm-comment-tools">
                     <button type="button" title="Insert emoji" aria-label="Insert emoji" aria-expanded={emojiOpen} disabled={!canInteract || busy} onClick={() => setEmojiOpen(open => !open)}><Smile size={22}/></button>
                     {allowMedia && <>
-                        <button type="button" title="Attach a GIF" aria-label="Attach a GIF" disabled={!canInteract || busy} onClick={() => animationInput.current?.click()}><span className="pm-comment-gif-icon" aria-hidden="true">GIF</span></button>
-                        <button type="button" title={`Attach an image. ${imageUploadGuidance.flexible}`} aria-label="Attach an image" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImageIcon size={22}/></button>
+                        <button type="button" title="Attach a GIF, up to 5 MB" aria-label="Attach a GIF" disabled={!canInteract || busy} onClick={() => animationInput.current?.click()}><span className="pm-comment-gif-icon" aria-hidden="true">GIF</span></button>
+                        <button type="button" title={`Attach an image, up to 5 MB. ${imageUploadGuidance.flexible}`} aria-label="Attach an image" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImageIcon size={22}/></button>
                         <input type="file" ref={animationInput} hidden accept="image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
                         <input type="file" ref={photoInput} hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
+                        <small className="pm-media-ratio-hint">Up to 5 MB</small>
                     </>}
                     {isReply && onCancel && <button type="button" title="Cancel reply" aria-label="Cancel reply" disabled={busy} onClick={onCancel}><X size={19}/></button>}
                     <button className="pm-comment-submit" type="submit" aria-label={busy ? 'Sending comment' : (submitLabel ?? (isReply ? 'Send reply' : 'Send comment'))} title={submitLabel ?? (isReply ? 'Send reply' : 'Send comment')} disabled={!canInteract || !valid || busy}>
@@ -295,7 +297,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
             {allowAnonymous && <label className="check"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/> Comment anonymously</label>}
             {mentionOpen && <CommentMentionSuggestions id={mentionId} members={members} active={activeMention}
                 loading={!currentSuggestions} error={currentSuggestions?.error ?? ''} onChoose={chooseMention} onActive={setActiveMention}/>}
-            {body.length >= maxLength * .9 && <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>}
+            {body.length > 0 && <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>}
             {allowMedia && preview && <div className="pm-comment-media-preview"><img src={applicationUrl(preview)} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" disabled={busy} onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
             {emojiOpen && <div className="pm-comment-emoji-list" role="group" aria-label="Choose an emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} disabled={busy} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
             {(reviewNotice || error) && <div className="pm-comment-feedback-stack">

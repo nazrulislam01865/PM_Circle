@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Domain\Identity\Services\ContactPhone;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -47,6 +48,7 @@ class ProfileUpdateRequest extends FormRequest
                     }
                 },
             ],
+            'timezone' => ContactPhone::timezoneRules(),
             'headline' => ['nullable', 'string', 'max:180'],
             'role' => [Rule::requiredIf(fn (): bool => $this->has('compact_details')), 'nullable', 'string', 'max:80'],
             'industry' => ['nullable', 'string', 'max:120'],

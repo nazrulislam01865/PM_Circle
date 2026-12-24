@@ -1,7 +1,7 @@
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { useRef, useState, type ReactNode } from 'react';
-import { Archive, ArrowLeft, Check, ChevronRight, ClipboardCheck, FileText, Flag, History, MessageCircle, ShieldCheck, X } from 'lucide-react';
+import { Archive, ArrowLeft, Check, ChevronRight, ClipboardCheck, FileText, Flag, History, MessageCircle, ShieldCheck, Users, X } from 'lucide-react';
 import { Head, Link, router } from '@inertiajs/react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { ActionButton } from '@/components/pm/ActionButton';
@@ -13,11 +13,13 @@ type Report = { id: number; comment_id: number | null; title: string | null; aut
 type Pending = { id: number; body: string; topic: string | null; visibility: string; created_at: string; has_image: boolean; author?: { name: string } | null };
 type PendingComment = { id: number; post_id: number; author_name: string; body: string; reason: string | null; has_image: boolean; created_at: string };
 type Page<T> = { data: T[]; total: number; from: number | null; to: number | null; current_page: number; last_page: number; first_page_url: string; links: { label: string; url: string | null; active: boolean }[] };
-type Queue = 'pending' | 'resolved' | 'posts' | 'comments' | 'archived';
+type Queue = 'pending' | 'resolved' | 'posts' | 'comments' | 'archived' | 'members';
 type Kind = 'all' | 'post' | 'comment';
-type Props = { reportTab: Queue; kind: Kind; perPage: number; pendingComments: Page<PendingComment> | null; reports: Page<Report> | null; pendingPosts: Page<Pending> | null };
+type Props = { search: string; members: Page<Member> | null; reportTab: Queue; kind: Kind; perPage: number; pendingComments: Page<PendingComment> | null; reports: Page<Report> | null; pendingPosts: Page<Pending> | null };
 type Decision = 'approve' | 'reject';
 type ReviewItem = { id: number; kind: 'post' | 'comment'; title: string; body: string | null; author: string; date: string; image: string | null; context: string; report?: Report; safetyReason?: string | null };
+
+import { MemberAccess, type Member } from '@/components/admin/MemberAccess';
 
 const route = '/admin/post-reports';
 const queues = [
@@ -26,6 +28,7 @@ const queues = [
     { key: 'posts', label: 'Posts awaiting publication', icon: FileText, empty: 'No posts awaiting publication.' },
     { key: 'comments', label: 'Comments awaiting review', icon: MessageCircle, empty: 'No comments awaiting review.' },
     { key: 'archived', label: 'Archived content', icon: Archive, empty: 'No content archived by an administrator.' },
+    { key: 'members', label: 'Member access', icon: Users, empty: 'No members found.' },
 ] as const;
 
 function reasonLabel(reason: string) {
@@ -48,7 +51,7 @@ function commentItem(comment: PendingComment): ReviewItem {
     return { id: comment.id, kind: 'comment', title: comment.body?.trim() || 'Comment attachment', body: comment.body, author: comment.author_name, date: comment.created_at, image: comment.has_image ? `/admin/comment-reviews/${comment.id}/media` : null, context: `Post #${comment.post_id}`, safetyReason: comment.reason };
 }
 
-export default function PostModeration({ reports, reportTab: queue, kind, perPage, pendingPosts, pendingComments }: Props) {
+export default function PostModeration({ reports, reportTab: queue, kind, perPage, pendingPosts, pendingComments, members, search }: Props) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [navigating, setNavigating] = useState(false);
@@ -63,13 +66,13 @@ export default function PostModeration({ reports, reportTab: queue, kind, perPag
         <div className="pm-moderation-workspace">
             <nav className="pm-moderation-tabs" aria-label="Moderation queues">
                 {queues.map(({ key, label, icon: Icon }) => {
-                    const content = <><Icon size={18} aria-hidden="true"/><span>{label}</span>{queue === key && pagination && <span className="pm-moderation-count">{pagination.total}</span>}</>;
+                    const content = <><Icon size={18} aria-hidden="true"/><span>{label}</span>{queue === key && (members ?? pagination) && <span className="pm-moderation-count">{(members ?? pagination)?.total}</span>}</>;
                     const className = `pm-moderation-tab${queue === key ? ' is-active' : ''}`;
                     return busy || navigating || queue === key ? <button key={key} type="button" disabled={busy || navigating} className={className} aria-current={queue === key ? 'page' : undefined}>{content}</button> : <Link key={key} href={applicationUrl(href(key, 'all'))} className={className}>{content}</Link>;
                 })}
             </nav>
             {notice && <div className="pm-moderation-notice" role="status"><Check size={18} aria-hidden="true"/>{notice}</div>}
-            <ReviewQueue key={`${queue}-${kind}-${perPage}-${pagination?.current_page}-${items.map(item => item.id).join(',')}`} queue={queue} label={info.label} empty={info.empty} items={items} busy={busy || navigating} setBusy={setBusy} onDecision={setNotice} pagination={pagination} controls={<div className="pm-moderation-filters">{isReport && <AdminChoice id="moderation-content-type" label="Content type" value={kind} disabled={busy || navigating} options={[{value:"all",label:"All content"},{value:"post",label:"Posts"},{value:"comment",label:"Comments"}]} onChange={value => changeFilters(value as Kind, perPage)}/>}<AdminChoice id="moderation-page-size" label="Rows per page" value={String(perPage)} disabled={busy || navigating} options={[10,20,50].map(size => ({value:String(size),label:String(size)}))} onChange={value => changeFilters(kind, Number(value))}/></div>}/>
+            {queue === 'members' && members ? <MemberAccess members={members} search={search} onDone={setNotice}/> : <ReviewQueue key={`${queue}-${kind}-${perPage}-${pagination?.current_page}-${items.map(item => item.id).join(',')}`} queue={queue} label={info.label} empty={info.empty} items={items} busy={busy || navigating} setBusy={setBusy} onDecision={setNotice} pagination={pagination} controls={<div className="pm-moderation-filters">{isReport && <AdminChoice id="moderation-content-type" label="Content type" value={kind} disabled={busy || navigating} options={[{value:"all",label:"All content"},{value:"post",label:"Posts"},{value:"comment",label:"Comments"}]} onChange={value => changeFilters(value as Kind, perPage)}/>}<AdminChoice id="moderation-page-size" label="Rows per page" value={String(perPage)} disabled={busy || navigating} options={[10,20,50].map(size => ({value:String(size),label:String(size)}))} onChange={value => changeFilters(kind, Number(value))}/></div>}/>}
         </div>
     </AdminLayout>;
 }

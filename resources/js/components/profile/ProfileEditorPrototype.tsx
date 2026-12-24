@@ -5,6 +5,8 @@ import { resumeBasicFields } from './resumeFieldSchema';
 import { alignedBasic, alignedCollections, alignedDefinitions, alignedPayload, alignedRecords, area, monthValue, navigation, type CollectionKey, type Field, type ProfileData, type RowData, type Value } from './profileResumeFields';
 // Compatibility exports for the existing compact editor and profile pages.
 export { definitions, initialRecords, alignedBasic, alignedCollections, alignedDefinitions, alignedRecords, type CollectionKey, type Field, type ProfileData, type RowData, type ProfileEditorDetails, type CompactDetailKey } from './profileResumeFields';
+import { ContactPhoneField, phoneProblem, type ContactForm } from './ContactPhoneField';
+import { SaveButton } from '@/components/pm/SaveButton';
 import { ProfileSectionJump } from './ProfileSectionJump';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 
@@ -84,7 +86,7 @@ function EditorCollection({ type, rows, errors, onChange, onAdd, onRemove }: {
     </section>;
 }
 
-export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profile: ProfileData & { completeness?: number }; onImport?: () => void; onCancel: () => void }) {
+export function ProfileEditorPrototype({ profile, contact, onImport, onCancel }: { contact: ContactForm; profile: ProfileData & { completeness?: number }; onImport?: () => void; onCancel: () => void }) {
     const [basic, setBasic] = useState(() => alignedBasic(profile));
     const completion = profile.completeness ?? 0;
     const [records, setRecords] = useState<Record<CollectionKey, RowData[]>>(() => alignedRecords(profile));
@@ -112,13 +114,16 @@ export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profil
     const rootField = (key: keyof ReturnType<typeof alignedBasic>, label: string, required = false, type: Field['type'] = 'text') =>
         <ProfileInput key={key} id={`editor-basic-${key}`} field={{ key, label, required, type, maxLength: key === 'role' ? 80 : key === 'headline' ? 180 : key === 'location' ? 241 : key === 'phone' ? 32 : 255 }} value={basic[key]}
             error={errors[key] || errors[`editor_details.${key}`] || (key === 'linkedin' ? errors.linkedin_url : key === 'location' ? errors.city || errors.country || errors['editor_details.display_location'] : undefined)} onChange={value => setBasicField(key, value)} />;
+    const [contactValue, setContactValue] = useState({ phone: profile.phone, timezone: '' });
+    const [saved, setSaved] = useState(false);
+    useEffect(() => { setSaved(false); }, [basic, records, contactValue]);
     const send = () => {
         if (saving) return;
-        const digits = basic.phone.replace(/\D/g, '');
         const firstError: Record<string, string> = {};
         if (!basic.name.trim()) firstError.name = 'Full name is required.';
         if (!basic.email.trim()) firstError.email = 'Contact email is required.';
-        if (digits.length < 7 || digits.length > 15) firstError.phone = 'Enter a phone number with 7 to 15 digits, including the country code.';
+        const phone = phoneProblem(contactValue.phone);
+        if (phone) firstError.phone = phone;
         if (Object.keys(firstError).length) {
             setErrors(firstError);
             const first = Object.keys(firstError)[0];
@@ -137,7 +142,7 @@ export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profil
         setErrors({});
         router.patch(applicationUrl(url), {
             tab: 'edit', name: basic.name, email: basic.email, headline: basic.headline, role: basic.role,
-            ...(changedLocation ? {city,country} : {}), phone: basic.phone, about: basic.about,
+            ...(changedLocation ? {city,country} : {}), phone: contactValue.phone, ...(contactValue.timezone ? { timezone: contactValue.timezone } : {}), about: basic.about,
             linkedin_url: linkedinUrl,
             editor_details: {resume_aligned:true, portfolio:basic.portfolio,github:basic.github,
                 ...(changedLocation ? {display_location:location} : {}), records:alignedPayload(records)},
@@ -160,6 +165,8 @@ export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profil
                 const updated = page.props.profileData as ProfileData | undefined;
                 if (updated) { setRecords(alignedRecords(updated)); setBasic(alignedBasic(updated)); }
                 setRemoved({});
+                // After the saved values have replaced the draft.
+                setTimeout(() => setSaved(true), 0);
             },
             onFinish: () => setSaving(false),
         });
@@ -173,8 +180,9 @@ export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profil
                     <div className="pm-card-body">
                         <h3 className="pm-card-title">Basic details</h3>
                         <div className="pm-prototype-fields">
-                            {resumeBasicFields.map(([key,label]) => rootField(key, label, ['name','email','phone'].includes(key), key === 'email' ? 'email' : key === 'phone' ? 'tel' : 'text'))}
+                            {resumeBasicFields.filter(([key]) => key !== 'phone').map(([key,label]) => rootField(key, label, ['name','email','phone'].includes(key), key === 'email' ? 'email' : 'text'))}
                         </div>
+                        <ContactPhoneField contact={contact} numberId="editor-basic-phone" error={errors.phone} timezoneError={errors.timezone} onValue={(phone, timezone) => setContactValue({ phone, timezone })} />
                     </div>
                 </section>
                 <section className="pm-card pm-prototype-section pm-prototype-simple" id="editor-summary">
@@ -196,7 +204,7 @@ export function ProfileEditorPrototype({ profile, onImport, onCancel }: { profil
                 <span className="pm-profile-save-description">* Required fields</span>
                 <div className="pm-profile-sticky-buttons">
                     <button type="button" className="pm-btn pm-btn-secondary" disabled={saving} onClick={onCancel}>Cancel</button>
-                    <button type="button" className="pm-btn pm-btn-primary" disabled={saving} onClick={send}>{saving ? 'Saving...' : 'Save changes'}</button>
+                    <SaveButton className="pm-btn pm-btn-primary" busy={saving} saved={saved} onSave={send}/>
                 </div>
             </div>
         </div>

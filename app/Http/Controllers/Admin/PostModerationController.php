@@ -23,7 +23,7 @@ final class PostModerationController extends Controller
     public function index(Request $request): Response
     {
         $tab = $request->query('tab', 'pending');
-        if (! in_array($tab, ['pending', 'resolved', 'posts', 'comments', 'archived'], true)) $tab = 'pending';
+        if (! in_array($tab, ['pending', 'resolved', 'posts', 'comments', 'archived', 'members'], true)) $tab = 'pending';
         $kind = $request->query('kind', 'all');
         if (! in_array($kind, ['all', 'post', 'comment'], true)) $kind = 'all';
         $perPage = (int) $request->query('per_page', 20);
@@ -74,6 +74,14 @@ final class PostModerationController extends Controller
             'reportTab' => $tab,
             'kind' => $kind,
             'perPage' => $perPage,
+            'search' => $search = trim((string) $request->query('search', '')),
+            'members' => $tab === 'members' ? \App\Models\User::query()->where('is_admin', false)
+                ->when($search !== '', fn ($q) => $q->where(fn ($match) => $match->where('name', 'like', '%'.addcslashes($search, '%_').'%')->orWhere('email', 'like', '%'.addcslashes($search, '%_').'%')))
+                ->leftJoin('post_check_restrictions as r', 'r.user_id', '=', 'users.id')
+                ->orderBy('name')->select(['users.id', 'users.name', 'users.email', 'users.status', 'r.blocked_until'])
+                ->paginate($perPage)->withQueryString()
+                ->through(fn ($member) => ['id' => $member->id, 'name' => $member->name, 'email' => $member->email, 'status' => $member->status,
+                    'restricted_until' => $member->blocked_until && \Illuminate\Support\Carbon::parse($member->blocked_until)->isFuture() ? \Illuminate\Support\Carbon::parse($member->blocked_until)->toIso8601String() : null]) : null,
             'pendingComments' => $tab === 'comments' ? Comment::query()->where('check_status', 'pending_review')
                 ->with('author:id,name')->select(['id', 'post_id', 'author_id', 'body',
                     'media_path', 'check_reason', 'created_at'])->latest('id')->paginate($perPage)->withQueryString()

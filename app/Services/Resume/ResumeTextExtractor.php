@@ -103,7 +103,21 @@ class ResumeTextExtractor
 
     private function readPdf(string $path): string
     {
-        $process = new Process(['pdftotext', '-f', '1', '-l', '10', '-layout', '-nopgbrk', '-enc', 'UTF-8', $path, '-']);
+        // Xpdf's -layout can print one column a line early; -simple keeps the order. Poppler rejects it, so fall back.
+        $text = $this->runPdfText($path, '-simple');
+        if ($text !== null) {
+            $table = $this->runPdfText($path, '-table');
+
+            return $table === null ? $text : self::restoreColumnGaps($text, $table);
+        }
+
+        return $this->runPdfText($path, '-layout')
+            ?? throw new RuntimeException('This PDF could not be read. Please upload a valid text-based PDF.');
+    }
+
+    private function runPdfText(string $path, string $mode): ?string
+    {
+        $process = new Process([config('pmwaypoint.pdftotext_path', 'pdftotext'), '-f', '1', '-l', '10', $mode, '-nopgbrk', '-enc', 'UTF-8', $path, '-']);
         $process->setTimeout(25);
         try {
             $process->run();
@@ -111,11 +125,27 @@ class ResumeTextExtractor
             throw new RuntimeException('PDF extraction is unavailable. Install Poppler (pdftotext) on the application server.');
         }
 
-        if (! $process->isSuccessful()) {
-            throw new RuntimeException('This PDF could not be read. Please upload a valid text-based PDF.');
+        return $process->isSuccessful() ? $process->getOutput() : null;
+    }
+
+    /** -simple can leave one space between side-by-side columns. Widen only the gaps that -table confirms. */
+    public static function restoreColumnGaps(string $text, string $table): string
+    {
+        $cells = [];
+        foreach (preg_split('/\R/u', $table) ?: [] as $line) {
+            if (preg_match('/^\s*([^\s•◦▪●○‣·*\[(].{1,39}?)\s{3,}(\S.{14,})$/u', rtrim($line), $match)) {
+                $cells[preg_replace('/\s+/u', '', $match[1].$match[2])] = $match[1];
+            }
         }
 
-        return $process->getOutput();
+        return implode("\n", array_map(function (string $line) use ($cells): string {
+            $left = $cells[preg_replace('/\s+/u', '', $line)] ?? null;
+            if ($left !== null && ! preg_match('/\S\s{2,}\S/u', $line) && preg_match('/^(\s*'.preg_quote($left, '/').') +(?=\S)/u', $line, $match)) {
+                return $match[1].'    '.substr($line, strlen($match[0]));
+            }
+
+            return $line;
+        }, preg_split('/\R/u', $text) ?: []));
     }
 
     private function readDocx(string $path, bool $templateOnly = false): string

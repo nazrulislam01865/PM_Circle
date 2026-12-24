@@ -10,7 +10,7 @@
     text-decoration: none;
 }
 .growth-ui .growth-news .tabs a.active {
-    color: var(--pm-growth-primary, #5535d4);
+    color: var(--pm-growth-primary, var(--gx-text-5535d4));
     border-color: currentColor;
 }
 .growth-ui .growth-news .art:has(img)::before,
@@ -54,7 +54,7 @@
     list-style: decimal;
 }
 .growth-ui .growth-news-prose a {
-    color: var(--pm-growth-primary, #5535d4);
+    color: var(--pm-growth-primary, var(--gx-text-5535d4));
     text-decoration: underline;
     overflow-wrap: anywhere;
 }

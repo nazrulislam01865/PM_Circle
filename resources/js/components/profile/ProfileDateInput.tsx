@@ -14,7 +14,7 @@ export function ProfileDateInput({ value, onChange, ...rest }: Omit<InputHTMLAtt
     value: string;
     onChange: (date: string) => void;
 }) {
-    return <input {...rest} type="date" value={dateValue(value)}
+    return <input min="1900-01-01" max="9999-12-31" {...rest} type="date" value={dateValue(value)}
         onClick={(event) => {
             // Supported Chromium browsers open the calendar when the entire control is clicked.
             try { event.currentTarget.showPicker?.(); } catch { /* Native picker still remains usable. */ }

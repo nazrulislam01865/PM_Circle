@@ -88,6 +88,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
 
     Route::get('/audit-log', \App\Http\Controllers\Admin\ActivityAuditController::class)->name('audit-log.index');
     Route::get('/post-reports', [PostModerationController::class, 'index'])->name('post-reports.index');
+    Route::patch('/member-access/{member}', \App\Http\Controllers\Admin\MemberAccessController::class)->middleware('throttle:30,1')->whereNumber('member')->name('member-access.update');
     Route::get('/reaction-icons', [ReactionIconController::class, 'index'])->name('reaction-icons.index');
     Route::post('/reaction-icons', [ReactionIconController::class, 'create'])->middleware('throttle:10,1')->name('reaction-icons.create');
     Route::patch('/reaction-icons/{type}', [ReactionIconController::class, 'update'])->middleware('throttle:20,1')->name('reaction-icons.update');
@@ -416,8 +417,8 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::get('/interview-preparation/sessions/{session}/answers/{position}', [InterviewController::class, 'answerStatus'])->middleware('throttle:60,1')->whereNumber('session')->whereNumber('position')->name('interview.answer.status');
     Route::delete('/interview-preparation/sessions/{session}/answers/{position}', [InterviewController::class, 'retry'])->middleware('throttle:15,1')->whereNumber('session')->whereNumber('position')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_feedback')->name('interview.answer.retry');
     Route::post('/interview-preparation/sessions/{session}/finish', [InterviewController::class, 'finish'])->middleware('throttle:10,1')->whereNumber('session')->name('interview.finish');
-    Route::get('/interview-preparation/results', [InterviewController::class, 'results'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_results')->name('interview.results');
-    Route::get('/interview-preparation/results/{session}', [InterviewController::class, 'results'])->whereNumber('session')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_results')->name('interview.results.show');
+    Route::get('/interview-preparation/results', [InterviewController::class, 'results'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_results')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview')->name('interview.results');
+    Route::get('/interview-preparation/results/{session}', [InterviewController::class, 'results'])->whereNumber('session')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview_results')->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':interview')->name('interview.results.show');
 
     Route::get('/exams/scrum', \App\Http\Controllers\Exam\ScrumSimulatorController::class)->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_workspace')->name('exams.scrum.index');
     Route::get('/exams/pmp/enter', [PmpExamController::class, 'entry'])->middleware(\App\Http\Middleware\EnforceModuleAccess::class.':exam_browse')->name('exams.pmp.entry');

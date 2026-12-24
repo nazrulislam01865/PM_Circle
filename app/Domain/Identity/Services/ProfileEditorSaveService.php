@@ -25,6 +25,7 @@ final class ProfileEditorSaveService
                 }
                 $user->{$key} = $data[$key];
             }
+            ContactPhone::setTimezone($user, $data['timezone'] ?? null);
             if ($user->isDirty()) {
                 $user->save();
             }

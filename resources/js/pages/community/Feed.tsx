@@ -13,7 +13,7 @@ import { type PostPreview } from '@/components/community/PostCard';
 import { VirtualizedFeed } from '@/components/community/VirtualizedFeed';
 import { useSlidingFeed, type FeedPage } from '@/hooks/community/useSlidingFeed';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
-import { GrowthCompose } from '@/components/community/growth/GrowthCompose';
+import { GrowthCompose, type PostDraft } from '@/components/community/growth/GrowthCompose';
 import { GrowthAside } from '@/components/community/growth/GrowthAside';
 import { GrowthPost } from '@/components/community/growth/GrowthPost';
 import '../../../css/pm-growth-community.css';
@@ -40,6 +40,7 @@ type Props = {
     search?: string | null;
     postChecks?: PostCheckFeedData | null;
     flashStatus?: string | null;
+    drafts?: PostDraft[];
     growthTopics: string[]; growthFormats: string[]; growthFilters: {tag:string;sort:string;view:string}; growthNews?: {slug:string;title:string}|null;
     todayScenario?: {
         id: number;
@@ -49,7 +50,7 @@ type Props = {
     } | null;
 };
 
-export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters,growthNews,todayScenario, virtualFeedEnabled, postChecks, flashStatus }: Props) {
+export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters,growthNews,todayScenario, virtualFeedEnabled, postChecks, flashStatus, drafts = [] }: Props) {
     const { auth, emailVerificationRequired, memberShell } = usePage<{
         memberShell?: DashboardShellData | null;
         emailVerificationRequired?: boolean;
@@ -103,7 +104,7 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                     </figure>
                 )}
                 <div className="split"><div className="stack gc-stream">
-                    {!privateTab && <GrowthCompose member={member} locked={Boolean(checks.blocked_until&&new Date(checks.blocked_until).getTime()>Date.now())} topics={growthTopics} formats={growthFormats} onJoin={setJoinAction}/>}
+                    {!privateTab && <GrowthCompose drafts={drafts} member={member} locked={Boolean(checks.blocked_until&&new Date(checks.blocked_until).getTime()>Date.now())} topics={growthTopics} formats={growthFormats} onJoin={setJoinAction}/>}
                     {showOwnTools && <CommunityComposer postChecks={checks} flashStatus={flashStatus} privateTab={privateTab}/>}
                     <nav className="tabs" aria-label={content.filters.viewsLabel}>{(isGuest?[['latest',content.filters.latestTab]]:[['for-you',content.filters.forYouTab],['latest',content.filters.latestTab],['following',content.filters.followingTab]]).map(([v,label])=><button key={v} className={(feedTab==='following'?v==='following':feedTab==='all'&&v===(growthFilters.view||(!isGuest?'for-you':'latest')))?'active':''} onClick={()=>navigate({tab:v==='following'?'following':'all',view:v==='following'?'latest':v})}>{label}</button>)}</nav>
                     {!privateTab && <form role="search" className="filters" onSubmit={e=>{e.preventDefault();clearTimeout(searchTimer.current);navigate({search:searchTerm.trim()});}}>

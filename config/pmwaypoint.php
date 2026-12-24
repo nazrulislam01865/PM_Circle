@@ -1,6 +1,10 @@
 <?php
 
 return [
+
+    // Full path to Poppler's pdftotext when it is not on the web server's PATH.
+    'pdftotext_path' => env('PDFTOTEXT_PATH', 'pdftotext'),
+
     'signup_mobile_verification' => (bool) env('PMC_SIGNUP_MOBILE_VERIFICATION', false),
     'twilio_verify' => [
         'account_sid' => env('TWILIO_ACCOUNT_SID'),

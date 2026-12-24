@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Domain\Identity\Services\ContactPhone;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -21,7 +22,7 @@ final class GrowthProfileSectionController extends Controller
     {
         $user = $request->user();
         $rules = match ($section) {
-            'basic' => ['name'=>$this->nameRules(),'email'=>['sometimes','string',Rule::in([$user->email])],'headline'=>['nullable','string','max:180'],'location'=>['nullable','string','max:241']],
+            'basic' => ['name'=>$this->nameRules(),'email'=>['sometimes','string',Rule::in([$user->email])],'headline'=>['nullable','string','max:180'],'location'=>['nullable','string','max:241'],'phone'=>ContactPhone::rules(),'timezone'=>ContactPhone::timezoneRules()],
             'about' => ['about'=>['present','nullable','string','max:2000']],
             'skills' => ['skills'=>['present','array','list','max:100'],'skills.*'=>['required','string','distinct','max:50'],'interests'=>['present','array','list','max:40'],'interests.*'=>['required','distinct','string','max:80']],
             'links' => ['links'=>['present','list','array','max:40'],'links.*'=>['required','url:http,https','distinct','max:500']],
@@ -31,13 +32,14 @@ final class GrowthProfileSectionController extends Controller
             default => abort(404),
         };
         if ($section === 'basic' && is_string($request->input('email'))) $request->merge(['email'=>mb_strtolower(trim($request->input('email')))]);
-        $v = $request->validate($rules, ['email.in' => 'Change your sign-in email in Account settings.']);
+        $v = $request->validate($rules, ['email.in' => 'Change your sign-in email in Account settings.', ...ContactPhone::messages()]);
         DB::transaction(function () use ($user,$section,$v): void {
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             $profile = $locked->profile()->firstOrNew();
             $details = $profile->editor_details ?? [];
             if ($section === 'basic') {
                 $locked->name = $v['name'];
+                ContactPhone::setTimezone($locked, $v['timezone'] ?? null); $profile->phone = $v['phone'];
                 $locked->save(); $profile->headline = $v['headline'] ?? '';
                 $location = trim($v['location'] ?? '');
                 $old = $details['compact']['display_location'] ?? implode(', ', array_filter([$profile->city,$profile->country]));

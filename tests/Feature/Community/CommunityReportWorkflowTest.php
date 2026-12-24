@@ -53,7 +53,8 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $admin->id, 'member_id' => $author->id, 'event' => 'post_deleted', 'subject_id' => $post->id]);
         $this->assertDatabaseHas('post_reports', ['id' => $commentReport, 'status' => 'kept', 'decision_reason' => 'No policy violation.']);
         $this->assertDatabaseHas('post_reports', ['id' => $postReport, 'status' => 'deleted']);
-        $this->assertDatabaseCount('notifications', 2);
+        // Reporter decisions only; moderators also receive a new-report alert.
+        $this->assertSame(2, \Illuminate\Support\Facades\DB::table('notifications')->where('type', '!=', 'report_received')->count());
         $this->actingAs($other)->getJson('/notifications/feed')->assertOk()->assertJsonCount(0, 'items');
         $this->actingAs($reporter)->getJson('/notifications/feed')->assertOk()->assertJsonCount(2, 'items');
     }

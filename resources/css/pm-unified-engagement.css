@@ -31,7 +31,7 @@
 .pm-home .pm-home-scenario-social .pm-engagement-actions .pm-home-action:hover,
 .pm-home .pm-home-response-actions .pm-engagement-actions .pm-home-action:hover,
 .pm-home .pm-home-post .pm-post-actions .pm-engagement-actions .pm-home-action:hover {
-    color: var(--primary);
+    color: var(--pm-guide-blue);
     background: var(--primary-soft);
 }
 .pm-scenario-engagement .pm-engagement-actions .pm-home-action svg,

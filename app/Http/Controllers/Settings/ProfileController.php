@@ -308,7 +308,7 @@ class ProfileController extends Controller
     public function uploadCover(Request $request): RedirectResponse
     {
         $request->validate([
-            'cover_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
+            'cover_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', new \App\Rules\SafeMemberUploadName, 'max:5120', 'dimensions:max_width=6000,max_height=6000'],
         ]);
 
         $user = $request->user();
@@ -388,7 +388,7 @@ class ProfileController extends Controller
     public function uploadAvatar(Request $request): RedirectResponse
     {
         $request->validate([
-            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', new \App\Rules\SafeMemberUploadName, 'max:5120'],
         ]);
 
         $user = $request->user();
@@ -453,7 +453,7 @@ class ProfileController extends Controller
     public function uploadResume(Request $request): RedirectResponse
     {
         $request->validate([
-            'resume' => ['required', 'file', 'mimes:pdf,docx', 'max:5120'],
+            'resume' => ['required', 'file', 'mimes:pdf,docx', 'extensions:pdf,docx', new \App\Rules\SafeMemberUploadName, 'max:5120'],
             'source' => ['nullable', 'in:resume,linkedin_export'],
             'ai_consent' => ['sometimes', 'boolean'],
         ]);

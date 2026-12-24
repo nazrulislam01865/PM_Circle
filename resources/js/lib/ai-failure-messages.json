@@ -1,5 +1,6 @@
 {
   "messages": {
+    "MEMBER_PERIOD_LIMIT_REACHED": "Your AI response or output-token allowance for this period has been reached. Try again after the period resets.",
     "AI_CONCURRENT_LIMIT": "Another AI request is pending. Wait for it to finish or check its status.",
     "AI_CREDIT_RATE_NOT_CONFIGURED": "The assistant credit charge has not been configured. Please contact an administrator. Your balance has not been charged.",
     "INVALID_TAGS": "The generated challenge used tags that are not on your approved list. Review the tags or generate a corrected draft.",
@@ -82,6 +83,8 @@
     "INVALID_IMAGE_DIMENSIONS": "The saved image dimensions are not supported by the configured model. Test and save valid dimensions in Image generation connection.",
     "IMAGE_DIMENSION_MISMATCH": "The image provider returned different dimensions from the saved configuration. No incorrectly sized cover was attached. Check Run history for the requested and returned sizes.",
     "INVALID_COVER_IMAGE": "The image provider returned an invalid or unsupported cover image.",
+    "DUPLICATE_COVER_IMAGE": "The image provider returned the exact same image as an earlier generated cover. No duplicate cover was attached. Review the draft and request a new image manually if needed.",
+    "IMAGE_FINGERPRINT_UNAVAILABLE": "Duplicate-cover verification was unavailable. No unverified generated cover was attached. Check the application migration and database status.",
     "DRAFT_CHANGED_DURING_IMAGE_GENERATION": "The draft changed while the cover image was being generated. Review the updated draft.",
     "COVER_IMAGE_NOT_READY": "The cover image is not ready. Publication remains on hold.",
     "COVER_GENERATION_IN_PROGRESS": "A cover image is already being generated.",

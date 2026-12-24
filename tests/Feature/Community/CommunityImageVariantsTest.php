@@ -45,7 +45,8 @@ final class CommunityImageVariantsTest extends TestCase
         Storage::disk('public')->put('post-images/a.jpg', 'original-exact-bytes');
         $response = app(CommunityImageVariants::class)->response('public', 'post-images/a.jpg', 640, true);
         $this->assertSame('image/jpeg', $response->headers->get('Content-Type'));
-        $this->assertSame('public, max-age=60', $response->headers->get('Cache-Control'));
+        $this->assertTrue($response->headers->hasCacheControlDirective('public'));
+        $this->assertEquals(60, $response->headers->getCacheControlDirective('max-age'));
         $this->assertSame(Storage::disk('public')->path('post-images/a.jpg'), $response->getFile()->getPathname());
     }
 
@@ -55,7 +56,9 @@ final class CommunityImageVariantsTest extends TestCase
         Storage::disk('local')->put('comment-media/a.png.w320.webp', 'variant');
         $response = app(CommunityImageVariants::class)->response('local', 'comment-media/a.png', 320, false);
         $this->assertSame('image/webp', $response->headers->get('Content-Type'));
-        $this->assertSame('private, no-store', $response->headers->get('Cache-Control'));
+        $this->assertTrue($response->headers->hasCacheControlDirective('private'));
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        $this->assertFalse($response->headers->hasCacheControlDirective('public'));
         $this->assertSame(Storage::disk('local')->path('comment-media/a.png.w320.webp'), $response->getFile()->getPathname());
     }
 

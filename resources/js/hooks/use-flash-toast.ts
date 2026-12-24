@@ -16,4 +16,12 @@ export function useFlashToast(): void {
             toast[data.type](data.message);
         });
     }, []);
+
+    // Without this, a click that cannot reach the server appears to do nothing.
+    useEffect(() => {
+        return router.on('networkError', (event) => {
+            event.preventDefault();
+            toast.error('We could not reach the server. Check your connection and try again.', { id: 'network-error' });
+        });
+    }, []);
 }

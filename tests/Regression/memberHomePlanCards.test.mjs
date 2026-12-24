@@ -14,7 +14,7 @@ test('both compact cards are between earned badges and profile insights', () => 
     assert.match(cards, /className="pm-dash-card pm-member-overview-card pm-member-overview-summary"/);
 });
 test('plan and simulator links use existing protected destinations and real entitlement', () => {
-    assert.match(cards, /href="\/membership" action="View usage"/);
+    assert.match(cards, /href="\/membership\?view=usage" action="View usage"/);
     assert.match(cards, /href="\/exams\/pmp\/enter" action="View exam simulator"/);
     assert.match(cards, /href="\/dashboard\/learning\/my-learning"[^>]*>Continue learning/);
     assert.match(cards, /planUsage.examAccess \? 'Included' : 'Premium access'/);

@@ -1,7 +1,7 @@
 import {useApplicationPage} from '@/hooks/use-application-page';
 import {canonicalPath} from '@/lib/application-url';
 import type { CSSProperties } from 'react';
-import { FooterAnchor, FooterBrand, FooterSocial, safeFooterHref } from '@/components/pm/FooterIdentity';
+import { FooterAnchor, FooterBrand, FooterSocial, publishedSocialHref } from '@/components/pm/FooterIdentity';
 import type { SiteFooterContent, FooterLink } from '@/types/pmp-public';
 
 function FooterLinks({ title, items }: { title: string; items: FooterLink[] }) {
@@ -21,7 +21,7 @@ export function HomeFooter({ content, eventsVisible: _eventsVisible = true, aiVi
         {title:'Your growth', links:managed.flatMap(column=>column.links).filter(link=>['/members','/ai-resume-assistant','/pricing','/simulators','/interview-preparation'].includes(link.href))},
         {title:'Support', links:managed.flatMap(column=>column.links).filter(link=>!['/daily-challenge','/newsroom','/community','/learning','/explore-ai','/members','/ai-resume-assistant','/pricing','/simulators','/interview-preparation'].includes(link.href))},
     ].filter(column=>column.links.length) : managed;
-    const showBrand = content.show_brand || (content.show_about && Boolean(content.description)) || (content.show_social && content.socials.some(item => item.href?.startsWith('https://') && safeFooterHref(item.href)));
+    const showBrand = content.show_brand || (content.show_about && Boolean(content.description)) || (content.show_social && content.socials.some(item => publishedSocialHref(item.href)));
     const hasNotice = content.show_notice && Boolean(content.notice_label || content.legal_notice);
     const hasBottom = (content.show_copyright && Boolean(content.copyright_label)) || content.bottom_links.length > 0;
     const hasGrid = showBrand || columns.length > 0;

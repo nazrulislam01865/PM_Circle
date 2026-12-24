@@ -123,9 +123,10 @@ export function PmpPublicVideoStories({ content }: { content: PmpPublicContent['
 
 export function PmpPublicTestimonials({ content }: { content: PmpPublicContent['testimonials'] }) {
     const [index, setIndex] = useState(0);
-    const items = content.items;
+    const items = content.items.filter(item =>
+        item.name.trim() && item.quote.trim() && item.name.trim() !== 'Learner name');
     const selected = items[index % items.length] ?? items[0];
-    if (!selected) return null;
+    if (!selected) return <SectionCard id="learner-testimonials"><h2>{content.heading}</h2><p>No published testimonials yet.</p></SectionCard>;
     return <SectionCard className="pm-pmp-public-testimonials" id="learner-testimonials">
         <h2>{content.heading}</h2>
         <div className="pm-pmp-public-testimonial-box" aria-label="Learner testimonials">

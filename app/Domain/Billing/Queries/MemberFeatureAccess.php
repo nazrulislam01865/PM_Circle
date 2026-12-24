@@ -21,6 +21,7 @@ final class MemberFeatureAccess
 
     public static function interviewCounts(string $plan): array
     {
+        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return [];
         $options = ModuleAccess::value($plan, 'interview', match ($plan) { 'plus' => [0,1], 'pro' => [0,1,2], default => [] });
         return array_map(fn ($i) => [5,10,20][$i], $options);
     }
@@ -38,23 +39,27 @@ final class MemberFeatureAccess
 
     public static function allowsExamSimulator(string $plan): bool
     {
+        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return false;
         return ModuleAccess::enabled($plan, 'exam_browse') && array_intersect([1,2], [...self::examOptions($plan,'exam_practice'), ...self::examOptions($plan,'exam_mock')]) !== [];
     }
 
     public static function allowsExamSample(string $plan): bool
     {
+        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return false;
         return ModuleAccess::enabled($plan, 'exam_browse') && ModuleAccess::enabled($plan, 'exam_review')
             && (in_array(0, self::examOptions($plan, 'exam_practice'), true) || in_array(0, self::examOptions($plan, 'exam_mock'), true));
     }
 
     public static function resumeAi(string $plan, bool $advanced = false): bool
     {
+        if (\App\Domain\Billing\Policies\FreeRelease::restricts($plan)) return false;
         $options = ModuleAccess::value($plan, 'resume_ai', match ($plan) { 'plus' => [0], 'pro' => [0,1], default => [] });
         return ModuleAccess::enabled($plan, 'resume') && ($advanced ? in_array(1,$options,true) : $options !== []);
     }
 
     public static function allowsAi(string $plan, string $feature, string $configuredMinimum): bool
     {
+        if (! isset(AiFeatureCatalog::FEATURES[$feature]) || \App\Domain\Billing\Policies\FreeRelease::deniesAi($plan, $feature)) return false;
         // The published matrix owns commercial access for explicitly mapped operations.
         // Unmapped operations retain their existing minimum-plan rules until an approved
         // criterion exists; do not infer new permissions from broad module visibility.

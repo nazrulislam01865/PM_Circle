@@ -258,6 +258,10 @@ return [
         'admin.ai.model-prices.publish' => 'ai_workspace.publish',
         'admin.ai.usage-management' => 'ai_usage.view',
         'admin.ai.usage-management.feature-limits' => 'ai_usage.manage',
+        'admin.ai.usage-management.member-directory' => 'ai_usage.view',
+        'admin.ai.usage-management.request-allowances' => 'ai_usage.view',
+        // The controller additionally requires assign for a member or manage for a plan.
+        'admin.ai.usage-management.request-allowances.save' => 'ai_usage.view',
         'admin.ai.usage-management.members' => 'ai_usage.view',
         'admin.ai.usage-management.sync-allowance' => 'ai_usage.assign',
         'admin.ai.usage-management.member' => 'ai_usage.view',

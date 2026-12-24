@@ -12,9 +12,9 @@ final class AiDirectUsage
 {
     public function __construct(private readonly AiBudgetService $budget) {}
 
-    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null, ?int $memberId = null, int $hold = 0, ?int $creditRate = null): int
+    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null, ?int $memberId = null, int $hold = 0, ?int $creditRate = null, ?int $outputCeiling = null): int
     {
-        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId, $memberId, $hold, $creditRate): int {
+        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId, $memberId, $hold, $creditRate, $outputCeiling): int {
             if ($memberId !== null) {
                 $member = \App\Models\User::query()->whereKey($memberId)->lockForUpdate()->first(['id', 'status', 'is_admin', 'email_verified_at']);
                 if (! $member || $member->is_admin || $member->status !== 'active' || ! $member->hasVerifiedEmail()) {
@@ -32,6 +32,7 @@ final class AiDirectUsage
                     AiFeatureCatalog::assertAssistantTariff($feature, (int) $creditRate);
                     if ($hold < 1) throw new AiFailure('AI_CREDIT_RATE_NOT_CONFIGURED', 503);
                 }
+                AiMemberPeriodLimits::admit($memberId, $plan, $feature, $outputCeiling ?? 0);
                 AiMemberConcurrency::assertAvailable($memberId, $plan);
                 $price['member_credit_rate'] = $creditRate;
             }
@@ -39,6 +40,7 @@ final class AiDirectUsage
             $id = DB::table('ai_requests')->insertGetId([
                 'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature, 'subject_type' => $subjectType, 'subject_id' => $subjectId,
                 'user_id' => $memberId, 'estimated_hold' => $hold,
+                ...($outputCeiling !== null ? ['max_output_tokens' => $outputCeiling] : []),
                 'status' => 'running', 'provider' => $provider, 'model' => $model, 'payload_encrypted' => Crypt::encryptString('{}'),
                 'model_price_snapshot' => json_encode($price, JSON_THROW_ON_ERROR), 'lease_until' => now()->addMinutes(3),
                 'created_at' => now(), 'updated_at' => now(),

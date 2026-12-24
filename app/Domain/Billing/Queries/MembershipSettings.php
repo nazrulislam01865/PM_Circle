@@ -28,7 +28,12 @@ final class MembershipSettings
         $row = $lock ? $read()->sharedLock()->first(['operational_settings', 'settings_revision'])
             : RequestMemo::remember('membership.operational_settings', fn () => $read()->first(['operational_settings', 'settings_revision']));
         $stored = $row?->operational_settings ? json_decode($row->operational_settings, true, 512, JSON_THROW_ON_ERROR) : [];
-        return ['revision' => (int) ($row?->settings_revision ?? 0), 'values' => array_replace(self::defaults(), array_intersect_key($stored, array_flip(self::KEYS)))];
+        $values = array_replace(self::defaults(), array_intersect_key($stored, array_flip(self::KEYS)));
+        if (\App\Domain\Billing\Policies\FreeRelease::active()) {
+            $values['signup'] = $values['switching'] = false;
+        }
+
+        return ['revision' => (int) ($row?->settings_revision ?? 0), 'values' => $values];
     }
 
     public static function enabled(string $key, bool $lock = false): bool

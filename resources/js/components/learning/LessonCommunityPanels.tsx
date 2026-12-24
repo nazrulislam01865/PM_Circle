@@ -3,6 +3,7 @@ import { Highlighter, MessageCircle, NotebookPen } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation, ContributionStatus, Discussion, LessonComment } from './LessonWorkspaceTypes';
+import { CompactTextCommentEntry } from '@/components/community/CompactTextCommentEntry';
 
 export function ContributionMessage({status}: {status:ContributionStatus}) {
     if(status==='approved')return null;
@@ -23,8 +24,7 @@ function CommentThread({item,childrenByParent,busy,reply,onReply,save,saved}: {i
             <button type="button" className="pm-guide-button is-outline" disabled={busy||saved.has(item.id)} onClick={()=>save(item.id)}>{saved.has(item.id)?'Saved to my notes':'Save to my notes'}</button>
         </div>}
         {replying&&<form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(!busy&&body.trim())onReply(item.id,body.trim());}}>
-            <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor={`reply-${item.id}`}>Write a reply</label><textarea id={`reply-${item.id}`} className="pm-guide-control" value={body} onChange={event=>setBody(event.target.value)} maxLength={2000} rows={3} required disabled={busy}/></div>
-            <div className="pm-course-workspace-actions"><button type="button" className="pm-guide-button is-outline" disabled={busy} onClick={()=>onReply(null)}>Cancel</button><button className="pm-guide-button" type="submit" disabled={busy||!body.trim()}>Post reply</button></div>
+            <CompactTextCommentEntry id={`reply-${item.id}`} label="Write a reply" placeholder="Write a reply..." body={body} onChange={setBody} maxLength={2000} required busy={busy} submitDisabled={!body.trim()} submitLabel="Post reply" reply onCancel={()=>onReply(null)}/>
         </form>}
         {children.length>0&&<div className="pm-lesson-replies"><p className="pm-learn-v3-meta pm-lesson-reply-count">{children.length} {children.length===1?'reply':'replies'}</p>{children.map(child=><CommentThread key={child.id} {...{item:child,childrenByParent,busy,reply,onReply,save,saved}}/>)}</div>}
     </article>;
@@ -47,8 +47,7 @@ export function LessonDiscussion({data,annotations,busy,error,post,recommend,sav
         <div className="pm-lesson-between pm-lesson-discussion-intro"><p>Ask a question or share how you applied the lesson.</p><button type="button" className={`pm-guide-button is-outline${data.recommended?' is-active':''}`} aria-pressed={data.recommended} disabled={busy} onClick={recommend}>{data.recommended?'Recommended':'Recommend lesson'} · {data.recommendCount}</button></div>
         {names.length>0&&<p className="pm-lesson-community-description">{recommenders} {data.recommendCount===1?'recommends':'recommend'} this lesson.</p>}
         <form className="pm-lesson-form" onSubmit={event=>{event.preventDefault();if(!busy&&body.trim())post(body.trim(),null,()=>setBody(''));}}>
-            <div className="pm-lesson-community-field"><label className="pm-guide-field-label" htmlFor="lesson-comment">Add a comment</label><textarea id="lesson-comment" className="pm-guide-control" placeholder="What would you like to share?" rows={3} maxLength={2000} required disabled={busy} value={body} onChange={event=>setBody(event.target.value)}/></div>
-            <div className="pm-course-workspace-actions"><button type="submit" className="pm-guide-button" disabled={busy||!body.trim()}>Post comment</button></div>
+            <CompactTextCommentEntry id="lesson-comment" label="Add a comment" placeholder="Add a comment..." body={body} onChange={setBody} maxLength={2000} required busy={busy} submitDisabled={!body.trim()} submitLabel="Post comment"/>
         </form>
         {error&&<p className="pm-course-lesson-error" role="alert">{error}</p>}
         <div className="pm-lesson-thread-list">{roots.length?roots.map(item=><CommentThread key={item.id} {...{item,childrenByParent,busy,reply,save,saved}} onReply={(id,text)=>{if(id!==null&&text)post(text,id,()=>setReply(null));else setReply(id);}}/>):<p className="pm-lesson-community-description">No discussion yet.</p>}</div>

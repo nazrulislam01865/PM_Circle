@@ -18,12 +18,11 @@ use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
 #[Fillable(['name', 'email', 'password', 'onboarding_step', 'accepted_terms_version', 'accepted_privacy_version', 'legal_accepted_at'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'accepted_terms_version', 'accepted_privacy_version', 'account_preferences', 'admin_role_id'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'accepted_terms_version', 'accepted_privacy_version', 'account_preferences', 'admin_role_id', 'google_subject'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -70,7 +69,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         try {
             // Logging an email is not delivering it; do not claim success.
             if (! app()->environment('testing') && config('transactional-mail.provider') === 'laravel'
-                && in_array(config('mail.default'), ['log', 'array'], true)) {
+                && in_array(config('mail.default'), ['log', 'array', 'failover'], true)) {
                 throw new RuntimeException('Password reset email delivery is not configured.');
             }
 
@@ -83,9 +82,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             // Never include reset URLs, tokens, or email addresses in logs.
             Log::warning('Password reset email delivery failed.', ['exception_type' => $exception::class]);
 
-            throw ValidationException::withMessages([
-                'email' => 'We could not send the reset link right now. Please try again later.',
-            ]);
+            // Delivery failure must not identify a registered address to the requester.
+            // The broker still bounds retries and the operator gets a redacted warning.
+            return;
         }
     }
 

@@ -90,6 +90,8 @@ final class AiBudgetService
                 'reserved_usd' => number_format((float) $bucket->reserved_usd + $usd, 9, '.', ''), 'version' => $bucket->version + 1,
             ]);
             DB::table('ai_request_budget_allocations')->insert(['request_id' => $requestId, 'bucket_id' => $bucket->id, 'reserved_usd' => number_format($usd, 9, '.', '')]);
+            $before = (float) $bucket->spent_usd + (float) $bucket->reserved_usd;
+            AiBudgetThreshold::onReservation($scope, $date, $limit, $before, $before + $usd);
         }
     }
 

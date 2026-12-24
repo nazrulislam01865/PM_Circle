@@ -7,10 +7,10 @@ import { PostAuthorLink } from '../PostAuthorLinks';
 import type { CommentThreadEntry } from '../CommentThreadEntry';
 import { CommentMentionText } from '../CommentMentionText';
 import { useReactionOptions } from '@/components/home/HomeEngagement';
-export function GrowthCommentFrame({id,authorName,avatarSrc,authorHref,createdAt,body,mentions,nested,tombstone,menu,children,branch}:ComponentProps<typeof CommentThreadEntry>){
+export function GrowthCommentFrame({id,authorName,authorRole,avatarSrc,authorHref,createdAt,body,mentions,nested,tombstone,menu,children,branch}:ComponentProps<typeof CommentThreadEntry>){
   return <div id={id} className={'comment'+(nested?' reply':'')}>{tombstone?<p>Comment deleted</p>:<>
     <div className="between"><div className="author row"><PostAuthorLink href={authorHref} name={authorName} avatar><Avatar src={avatarSrc} name={authorName} disableDemoFallback/></PostAuthorLink>
-      <div><strong><PostAuthorLink href={authorHref} name={authorName}>{authorName}</PostAuthorLink></strong><div className="small"><time dateTime={createdAt}>{createdAt?new Date(createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''}</time></div></div></div>{menu}</div>
+      <div><strong><PostAuthorLink href={authorHref} name={authorName}>{authorName}</PostAuthorLink></strong><div className="small">{authorRole && <>{authorRole} · </>}<time dateTime={createdAt}>{createdAt?new Date(createdAt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''}</time></div></div></div>{menu}</div>
     <p className="body"><CommentMentionText body={body} mentions={mentions}/></p>{children}</>}{branch}</div>;
 }
 export function GrowthCommentActions({post,comment,initial,counts,member,reply}: {post:number;comment:number;initial?:string|null;counts?:Record<string,number>;member:boolean;reply?:()=>void}){

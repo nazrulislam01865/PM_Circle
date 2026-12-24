@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Community;
 
+use App\Domain\DailyChallenge\Jobs\QueueDailyChallengeReview;
 use App\Models\Scenario;
 use App\Models\ScenarioResponse;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 final class ScenarioDiscussionReplyTest extends TestCase
@@ -110,6 +113,37 @@ final class ScenarioDiscussionReplyTest extends TestCase
         $this->actingAs($author)->postJson("/scenarios/{$scenario->id}/responses", [
             'parent_id' => $parent->id, 'body' => 'Too late',
         ])->assertNotFound();
+    }
+
+    public function test_member_answer_is_queued_for_assessment_but_nested_discussion_is_not(): void
+    {
+        Queue::fake();
+        DB::table('daily_challenge_settings')->where('id', 1)->update(['auto_review' => true]);
+        $author = $this->member();
+        $scenario = $this->scenario();
+        $scenario->update(['daily_slot' => now('Asia/Dhaka')->toDateString()]);
+        $url = "/scenarios/{$scenario->id}/responses";
+
+        $this->actingAs($author)->post($url, ['body' => 'I would discuss the scope options with the sponsor.', 'visibility' => 'public'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $answer = $scenario->responses()->where('user_id', $author->id)->whereNull('parent_id')->sole();
+        $this->assertSame('queued', $answer->ai_review_status);
+        $this->assertNull($answer->ai_score);
+        Queue::assertPushed(QueueDailyChallengeReview::class, fn ($job) => $job->responseId === $answer->id);
+
+        $this->actingAs($this->member())->postJson($url, ['parent_id' => $answer->id, 'body' => 'A participant must first submit their own answer.'])->assertUnprocessable();
+        $this->actingAs($author)->postJson($url, ['parent_id' => $answer->id, 'body' => 'Thanks for the additional context.'])->assertCreated();
+        $reply = $scenario->responses()->where('parent_id', $answer->id)->sole();
+        $this->assertNull($reply->ai_review_status);
+        $this->assertNull($reply->ai_score);
+        Queue::assertPushed(QueueDailyChallengeReview::class, 1);
+
+        DB::table('daily_challenge_settings')->where('id', 1)->update(['auto_review' => false]);
+        $member = $this->member();
+        $this->actingAs($member)->post($url, ['body' => 'My assessment is independent of whether AI is available.', 'visibility' => 'private'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('scenario_responses', ['user_id' => $member->id, 'parent_id' => null, 'ai_review_status' => null]);
+        Queue::assertPushed(QueueDailyChallengeReview::class, 1);
     }
 
     public function test_assessment_data_is_visible_only_to_the_top_level_answer_author(): void

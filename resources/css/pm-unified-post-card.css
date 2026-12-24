@@ -127,8 +127,8 @@
 }
 .pm-unified-post-card .pm-engagement-actions .pm-home-action:hover,
 .pm-unified-post-card .pm-engagement-actions .pm-home-action:focus-visible {
-    background: var(--blue-soft);
-    color: var(--blue);
+    background: transparent;
+    color: var(--reaction-selected-ink, var(--blue));
 }
 .pm-unified-post-card .pm-engagement-actions .pm-home-action svg { color: currentColor; width: var(--icon); height: var(--icon); }
 .pm-unified-post-card .pm-engagement-actions .pm-post-save-action { margin-left: auto; }
@@ -184,8 +184,8 @@
 }
 :is(.pm-unified-post-card, .pm-scenario-engagement, .pm-home .pm-home-scenario-social, .pm-home .pm-home-response-actions)
     .pm-engagement-actions .pm-home-action:hover {
-    color: var(--blue);
-    background: var(--blue-soft);
+    color: var(--reaction-selected-ink, var(--blue));
+    background: transparent;
 }
 :is(.pm-unified-post-card, .pm-scenario-engagement, .pm-home .pm-home-scenario-social, .pm-home .pm-home-response-actions)
     .pm-engagement-actions .pm-home-action svg {

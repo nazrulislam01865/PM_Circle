@@ -234,3 +234,44 @@
     .growth-ui > .wrap.pm-resume-route-body {padding-top:calc(var(--pmw-space-4) + var(--pmw-space-1) / 2)}
     .pm-resume-route-body .pm-resume-workspace {--pm-profile-editor-header-top:var(--growth-nav-height,65px)}
 }
+
+/* Résumé Builder: keep the shared member rail and its heading bare, but make
+   the interactive tabs, privacy notice, usage and draft panels distinct.
+   The scope is the owner's route, not career marketing, Interview or print. */
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface {
+    --career-paper: var(--pm-member-card-surface);
+    --career-lavender: var(--pm-member-canvas);
+    --career-edge: var(--pm-member-card-line);
+    --career-ink: var(--ink);
+    --career-quiet: var(--muted);
+    --career-violet: var(--blue);
+}
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > :is(.career-nav, .career-usage, .pm-resume-workspace-header) {
+    background: var(--pm-member-card-surface);
+    border: var(--pmw-border-width) solid var(--pm-member-card-line);
+    border-radius: var(--pm-member-card-corner);
+    box-shadow: none;
+    min-width: 0;
+    max-width: 100%;
+}
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > .career-nav {
+    padding: var(--pmw-space-1);
+}
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > .career-nav button:not([aria-current="page"]) {
+    color: var(--muted);
+}
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > nav.career-nav button[aria-current="page"] {
+    background: var(--blue-soft);
+    color: var(--blue);
+}
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > .career-notice {
+    background: var(--blue-soft);
+    border: var(--pmw-border-width) solid var(--pm-member-card-line);
+    border-inline-start: var(--pm-career-focus-width) solid var(--blue);
+    border-radius: var(--pm-member-card-corner);
+    color: var(--ink);
+    box-shadow: none;
+}
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface > .pm-resume-builder > .pm-resume-workspace-header {
+    padding: var(--pmw-space-3) var(--pmw-space-4);
+}

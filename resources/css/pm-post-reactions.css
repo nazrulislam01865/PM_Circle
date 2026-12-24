@@ -30,7 +30,7 @@
     white-space: nowrap;
     font: var(--medium) var(--text-ui)/var(--line-ui) var(--font-ui);
 }
-.pm-post-reaction-summary:hover { background: var(--blue-soft); color: var(--blue); }
+.pm-post-reaction-summary:hover { background: transparent; color: var(--blue); }
 .pm-post-reaction-summary:focus-visible, .pm-post-reactions-tabs button:focus-visible,
 .pm-post-reactions-more:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pm-post-reaction-stack { display: inline-flex; align-items: center; padding-inline-start: var(--s2); }

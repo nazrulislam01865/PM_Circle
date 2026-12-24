@@ -14,6 +14,7 @@ final class EnforceModuleAccess
 {
     public function handle(Request $request, Closure $next, string $feature): Response
     {
+        abort_unless(array_key_exists($feature, ModuleAccess::baseline()) || in_array($feature, ['account_feature', 'learning_catalog', 'exam_workspace', 'exam_sample'], true), 403);
         $user = $request->user();
         if (! $user || ($user->is_admin && $request->routeIs('admin.*', 'simulators.browse', 'exams.pmp.catalog', 'exams.pmp.public'))) return $next($request);
         if ($feature === 'account_feature') {

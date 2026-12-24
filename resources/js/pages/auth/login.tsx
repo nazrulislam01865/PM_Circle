@@ -4,10 +4,11 @@ import { AlertCircle, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { AuthPageFrame } from '@/layouts/pm/AuthPageFrame';
 import { AuthIntro } from '@/layouts/pm/OnboardingLayout';
+import { GoogleAuthOption } from '@/components/onboarding/GoogleAuthOption';
 import { SignupButton, SignupField, SignupInput, SignupPassword } from '@/components/onboarding/SignupControls';
 import { VerificationFields, VerificationError, verificationRequest, useVerificationClock } from '@/components/onboarding/VerificationFields';
 
-export default function Login({ status, canResetPassword }: { status?: string; canResetPassword: boolean }) {
+export default function Login({ status, canResetPassword, googleAuthEnabled = false, googleAuthError }: { status?: string; canResetPassword: boolean; googleAuthEnabled?: boolean; googleAuthError?: string | null }) {
     const [mode, setMode] = useState<'password' | 'otp'>('password');
     const [visible, setVisible] = useState(false);
     const [challenge, setChallenge] = useState(false);
@@ -62,6 +63,7 @@ export default function Login({ status, canResetPassword }: { status?: string; c
         <section className="pm-auth-card signup-card">
             <AuthIntro title={challenge ? 'Verify your login' : 'Welcome back'} subtitle={challenge ? 'Enter the six-digit code to sign in securely.' : 'Log in to your PMwaypoint account.'} icon={challenge ? ShieldCheck : LockKeyhole}/>
             {status && <p className="signup-verified-inline" role="status">{status}</p>}
+            {googleAuthError && <div className="signup-error-alert" role="alert"><AlertCircle aria-hidden="true"/><span>{googleAuthError}</span></div>}
             {challenge ? <form className="signup-form" onSubmit={event => { event.preventDefault(); if (!blocked && verification.data.code.length === 6) verification.post(applicationUrl('/login/verify-code'), { onError: () => verification.reset('code') }); }}>
                 <VerificationFields destination={form.data.email} destinationLabel="Email address" value={verification.data.code} onChange={code => { verification.setData('code', code); verification.clearErrors(); setError(''); }} onEdit={() => void edit()} onResend={() => void resend()} seconds={clock.seconds} minutes={clock.minutes} busy={blocked} error={error || verification.errors.code} message={message}/>
                 <div className="signup-step-actions"><SignupButton type="button" variant="outline" disabled={blocked} onClick={() => void edit()}>Back</SignupButton><SignupButton type="submit" forward disabled={blocked || verification.data.code.length !== 6 || !clock.minutes}>{verification.processing ? 'Verifying...' : 'Verify & log in'}</SignupButton></div>
@@ -75,6 +77,7 @@ export default function Login({ status, canResetPassword }: { status?: string; c
                     <div className="signup-login-utilities"><label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={form.data.remember} onChange={event => form.setData('remember', event.target.checked)}/> Remember me</label>{canResetPassword && <Link href={applicationUrl("/forgot-password")} className="signup-link">Forgot password?</Link>}</div>
                     {error && <div className="signup-error-alert" role="alert"><AlertCircle aria-hidden="true"/><span>{error}</span></div>}
                     <SignupButton type="submit" forward disabled={blocked} className="signup-button--full">{blocked ? 'Continuing...' : mode === 'password' ? 'Log in' : 'Send login code'}</SignupButton>
+                    <GoogleAuthOption enabled={googleAuthEnabled} intent="login" disabled={blocked}/>
                     <p className="signup-footline">New to PMwaypoint? <Link href={applicationUrl("/register")} className="signup-link">Create an account</Link></p>
                 </form>
             </>}

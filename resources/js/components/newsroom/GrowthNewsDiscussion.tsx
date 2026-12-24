@@ -1,8 +1,14 @@
-import { Link, usePage } from '@inertiajs/react';
-import { MessageCircle, ThumbsUp, UserRound, X } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
+import { Ellipsis, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { insightLogin, insightRequest } from '@/components/trends/InsightActions';
 import { applicationUrl } from '@/lib/application-url';
+import { GrowthCommentFrame } from '@/components/community/growth/GrowthComment';
+import { CommunityDiscussionSection } from '@/components/community/growth/CommunityDiscussionSection';
+import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
+import { GrowthCommentComposer } from '@/components/community/GrowthCommentComposer';
+import type { CommentMention } from '@/components/community/commentMentions';
+import type { ReactionType } from '@/components/home/HomeEngagement';
 import { requestKey } from '@/lib/request-key';
 
 type Comment = {
@@ -11,6 +17,8 @@ type Comment = {
     created_at: string;
     likes_count: number;
     viewer_liked: boolean;
+    viewer_reaction?: ReactionType | null;
+    mentions?: CommentMention[];
     anonymous: boolean;
     mine: boolean;
     can_view_profile: boolean;
@@ -19,7 +27,8 @@ type Comment = {
 };
 export type NewsComments = { data: Comment[]; more: boolean; count: number };
 type Sort = 'relevant' | 'oldest' | 'newest';
-type Task = { mode: 'reply' | 'options' | 'edit' | 'delete' | 'report'; comment: Comment; root: number };
+type Task = { mode: 'options' | 'edit' | 'delete' | 'report'; comment: Comment; root: number };
+type MentionInput = { id: number; start: number }[];
 const textError = (e: unknown) => (e instanceof Error ? e.message : 'Unable to complete this action.');
 function Modal({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
     const el = useRef<HTMLDialogElement>(null);
@@ -137,14 +146,14 @@ export function GrowthNewsDiscussion({
     initial: NewsComments;
     onCount: (n: number) => void;
 }) {
-    const user = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>().props.auth?.user;
+    const user = usePage<{ auth?: { user?: { is_admin?: boolean; name: string; avatar_path?: string | null } | null } }>().props.auth?.user;
     const endpoint = href + '/comments';
     const [view, setView] = useState(initial),
         [page, setPage] = useState(1),
         [sort, setSort] = useState<Sort>('relevant'),
         [busy, setBusy] = useState(false),
         [status, setStatus] = useState(''),
-        [composing, setComposing] = useState(false),
+        [replyTo, setReplyTo] = useState<number | null>(null),
         [task, setTask] = useState<Task | null>(null);
     const guard = (fn: () => void) => {
         if (!user) return insightLogin();
@@ -181,14 +190,17 @@ export function GrowthNewsDiscussion({
             setBusy(false);
         }
     }
-    async function write(body: string, anonymous: boolean, key: string, root?: number) {
+    const intent = useRef<{ signature: string; key: string } | null>(null);
+    async function write(body: string, anonymous: boolean, key: string, root?: number, mentions?: MentionInput, replyTo?: number) {
         const res = await insightRequest<NewsComments>(endpoint, 'POST', {
             body,
             anonymous,
             request_key: key,
             parent_id: root,
+            mentions,
+            reply_to_id: replyTo,
         });
-        if (root === undefined) replace(res, 'newest');
+        if (root === undefined) { replace(res, 'newest'); }
         else {
             setView((old) => ({
                 ...old,
@@ -197,29 +209,15 @@ export function GrowthNewsDiscussion({
             }));
             onCount(res.count);
         }
-        setComposing(false);
+        setReplyTo(null);
         setTask(null);
         setStatus('');
     }
-    const updateOne = (c: Comment, id: number, data: { count: number; liked: boolean }): Comment =>
-        c.id === id
-            ? { ...c, likes_count: data.count, viewer_liked: data.liked }
-            : { ...c, replies: c.replies?.map((r) => updateOne(r, id, data)) };
-    async function helpful(c: Comment) {
-        if (busy) return;
-        setBusy(true);
-        setStatus('');
-        try {
-            const data = await insightRequest<{ count: number; liked: boolean }>(
-                endpoint + '/' + c.id + '/like',
-                c.viewer_liked ? 'DELETE' : 'POST',
-            );
-            setView((v) => ({ ...v, data: v.data.map((x) => updateOne(x, c.id, data)) }));
-        } catch (e) {
-            setStatus(textError(e));
-        } finally {
-            setBusy(false);
-        }
+    async function submitText(body: string, mentions: MentionInput, anonymous = false, root?: number, replyId?: number) {
+        const signature = JSON.stringify([body, mentions, anonymous, root, replyId]);
+        if (intent.current?.signature !== signature) intent.current = { signature, key: requestKey() };
+        await write(body, anonymous, intent.current.key, root, mentions, replyId);
+        intent.current = null;
     }
     async function remove(c: Comment) {
         if (busy) return;
@@ -235,79 +233,67 @@ export function GrowthNewsDiscussion({
         }
     }
     function row(c: Comment, root: number, reply = false): ReactNode {
-        const photo =
-            c.author.avatar_path && !c.anonymous ? (
-                <img src={applicationUrl(c.author.avatar_path)} alt="" loading="lazy" />
-            ) : c.anonymous ? (
-                <UserRound className="ico" />
-            ) : (
-                c.author.name
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((n) => n[0])
-                    .join('')
-            );
+        const name = c.anonymous ? 'Anonymous member' : c.author.name;
         const profile = c.can_view_profile && !c.anonymous ? applicationUrl('/members/' + c.author.id) : null;
-        const name = profile ? <Link href={profile}>{c.author.name}</Link> : c.author.name;
+        const menu = (
+            <button
+                type="button"
+                className="pm-post-menu-trigger"
+                aria-label="Comment options"
+                onClick={() => guard(() => setTask({ comment: c, root, mode: 'options' }))}
+            >
+                <Ellipsis size={20} aria-hidden="true" />
+            </button>
+        );
         return (
-            <div key={c.id} className={'comment' + (reply ? ' reply' : '')}>
-                <div className="between">
-                    <div className="author row">
-                        <span className="avatar">{photo}</span>
-                        <div>
-                            <strong>{name}</strong>
-                            <div className="small">
-                                {c.anonymous ? 'Identity hidden' : c.author.role}
-                                {(c.anonymous || c.author.role) && ' · '}
-                                <time dateTime={c.created_at}>
-                                    {new Date(c.created_at).toLocaleDateString(undefined, {
-                                        month: 'short',
-                                        day: 'numeric',
-                                        year: 'numeric',
-                                    })}
-                                </time>
-                            </div>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        className="icon"
-                        aria-label="Comment options"
-                        onClick={() => guard(() => setTask({ comment: c, root, mode: 'options' }))}
-                    >
-                        ···
-                    </button>
+            <GrowthCommentFrame
+                key={c.id}
+                id={'comment-' + c.id}
+                authorName={name}
+                authorRole={c.anonymous ? null : c.author.role}
+                avatarSrc={c.anonymous ? null : c.author.avatar_path}
+                authorHref={profile}
+                createdAt={c.created_at}
+                body={c.body}
+                mentions={c.mentions}
+                nested={reply}
+                menu={menu}
+            >
+                <div className="pm-thread-actions">
+                    <CommentEngagementActions
+                        endpoint={endpoint + '/' + c.id + '/reactions'}
+                        initial={c.viewer_reaction ?? (c.viewer_liked ? 'like' : null)}
+                        total={c.likes_count}
+                        canInteract={Boolean(user) && !user?.is_admin}
+                        onJoin={() => guard(() => {})}
+                        showReply={!reply}
+                        replying={replyTo === c.id}
+                        onReply={() => guard(() => setReplyTo(replyTo === c.id ? null : c.id))}
+                    />
                 </div>
-                <p className="body">{c.body}</p>
-                <div className="postactions growth-news-comment-actions">
-                    <button
-                        type="button"
-                        disabled={busy}
-                        aria-pressed={c.viewer_liked}
-                        className={c.viewer_liked ? 'on' : ''}
-                        onClick={() => guard(() => void helpful(c))}
-                    >
-                        <ThumbsUp className="ico" /> Helpful {c.likes_count}
-                    </button>
-                    {!reply && (
-                        <button
-                            type="button"
-                            onClick={() => guard(() => setTask({ comment: c, root, mode: 'reply' }))}
-                        >
-                            Reply
-                        </button>
-                    )}
-                </div>
-            </div>
+                {replyTo === c.id && user && (
+                    <GrowthCommentComposer
+                        compact
+                        parentId={root}
+                        avatarName={user.name}
+                        avatarSrc={user.avatar_path}
+                        canInteract
+                        onJoin={insightLogin}
+                        replyToName={c.anonymous ? undefined : c.author.name}
+                        replyToUserId={c.anonymous ? undefined : c.author.id}
+                        replyToCommentId={c.id}
+                        onCancel={() => setReplyTo(null)}
+                        allowMedia={false}
+                        allowAnonymous
+                        minLength={1}
+                        onSubmitText={(body, mentions, anonymous) => submitText(body, mentions, anonymous, root, c.id)}
+                    />
+                )}
+            </GrowthCommentFrame>
         );
     }
     return (
-        <section id="report-comments" aria-label={title}>
-            <div className="between">
-                <h2>
-                    {title} <small>({view.count})</small>
-                </h2>
-                <select
+        <CommunityDiscussionSection id="report-comments" title={title} count={view.count} controls={<select
                     aria-label="Sort comments"
                     value={sort}
                     disabled={busy}
@@ -316,29 +302,32 @@ export function GrowthNewsDiscussion({
                     <option value="relevant">Relevant</option>
                     <option value="newest">Newest</option>
                     <option value="oldest">Oldest</option>
-                </select>
-            </div>
-            <div className="growth-news-composer">
-                {composing ? (
-                    <Composer save={write} />
+                </select>} composer={user && !user.is_admin ? (
+                    <GrowthCommentComposer
+                        avatarName={user.name}
+                        avatarSrc={user.avatar_path}
+                        canInteract
+                        onJoin={insightLogin}
+                        allowMedia={false}
+                        allowAnonymous
+                        minLength={1}
+                        placeholder="Add a comment…"
+                        onSubmitText={(body, mentions, anonymous) => submitText(body, mentions, anonymous)}
+                    />
                 ) : (
                     <button
                         className="btn outline"
                         type="button"
                         disabled={user?.is_admin}
                         title={user?.is_admin ? 'Use a member account to participate.' : undefined}
-                        onClick={() => guard(() => setComposing(true))}
+                        onClick={() => guard(() => {})}
                     >
-                        {user ? 'Write a comment' : 'Sign in to comment'}
+                        {user ? 'Use a member account to comment' : 'Sign in to comment'}
                     </button>
-                )}
-            </div>
+                )}>
             {view.data.flatMap((c) => [row(c, c.id), ...(c.replies ?? []).map((r) => row(r, c.id, true))])}
             {!view.data.length && (
-                <div className="empty">
-                    <MessageCircle className="ico" />
-                    <p>{empty}</p>
-                </div>
+                <div className="empty">{empty}</div>
             )}
             {view.more && (
                 <button
@@ -356,7 +345,6 @@ export function GrowthNewsDiscussion({
                     title={
                         {
                             options: 'Comment options',
-                            reply: 'Reply',
                             edit: 'Edit comment',
                             delete: 'Delete comment',
                             report: 'Report comment',
@@ -407,8 +395,6 @@ export function GrowthNewsDiscussion({
                                 Delete comment
                             </button>
                         </div>
-                    ) : task.mode === 'reply' ? (
-                        <Composer mode="reply" save={(b, a, k) => write(b, a, k, task.root)} />
                     ) : task.mode === 'edit' ? (
                         <Composer
                             mode="edit"
@@ -440,6 +426,6 @@ export function GrowthNewsDiscussion({
                     )}
                 </Modal>
             )}
-        </section>
+        </CommunityDiscussionSection>
     );
 }

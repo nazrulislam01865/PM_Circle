@@ -180,10 +180,12 @@ final class AiGateway
                 $hold = ResumeCreditPricing::interviewHold($context, $prompt->template, (int) $feature->max_output_tokens, $generationRate);
                 if ($hold > $max || $hold > ResumeCreditPricing::MAX_ACCEPTED) throw new AiFailure('PRICE_CHANGED', 409);
             }
-            if ($featureCode === 'daily_challenge_review' || (! AiFeatureCatalog::usesSharedCredits($featureCode) && $feature->daily_limit !== null)) {
+            // Membership and duplicate receipts were checked under the same member lock.
+            $explicitPeriod = AiMemberPeriodLimits::admit((int) $user->id, $plan, $featureCode, (int) $feature->max_output_tokens);
+            if (! $explicitPeriod && ($featureCode === 'daily_challenge_review' || (! AiFeatureCatalog::usesSharedCredits($featureCode) && $feature->daily_limit !== null))) {
                 $usedToday = DB::table('ai_requests')->where('user_id', $user->id)
                     ->where('feature_code', $featureCode)
-                    ->where('created_at', '>=', now('UTC')->startOfDay())
+                    ->where('created_at', '>=', $featureCode === 'daily_challenge_review' ? AiMemberPeriodLimits::window('day')[0] : now('UTC')->startOfDay())
                     ->whereNotIn('status', ['failed', 'cancelled'])->count();
                 if ($usedToday >= ($featureCode === 'daily_challenge_review'
                     ? (int) app(\App\Domain\DailyChallenge\Services\DailyChallengeSettings::class)

@@ -7,21 +7,22 @@
     border-radius: var(--radius); color: var(--muted); font: inherit;
     font-size: var(--type-small); line-height: var(--pm-line-height-20px); cursor: pointer; text-decoration: none;
 }
-.pm-home-action:hover, .pm-home-action:focus-visible { background: var(--primary-soft); color: var(--pm-guide-blue); }
+.pm-home-action:hover, .pm-home-action:focus-visible { background: transparent; color: var(--reaction-selected-ink, var(--pm-guide-blue)); }
 .pm-home-action svg { width: 20px; height: 20px; stroke-width: 1.75; flex: none; }
-.pm-home-reaction-main.is-like { color: var(--reaction-like); }
-.pm-home-reaction-main.is-love { color: var(--reaction-love); }
-.pm-home-reaction-main.is-care { color: var(--reaction-care); }
-.pm-home-reaction-main.is-haha { color: var(--reaction-haha); }
-.pm-home-reaction-main.is-wow { color: var(--reaction-wow); }
-.pm-home-reaction-main.is-sad { color: var(--reaction-sad); }
-.pm-home-reaction-main.is-angry { color: var(--reaction-angry); }
+.pm-home-reaction-main.is-like { --reaction-selected-ink: var(--reaction-like); color: var(--reaction-selected-ink); }
+.pm-home-reaction-main.is-love { --reaction-selected-ink: var(--reaction-love); color: var(--reaction-selected-ink); }
+.pm-home-reaction-main.is-care { --reaction-selected-ink: var(--reaction-care); color: var(--reaction-selected-ink); }
+.pm-home-reaction-main.is-haha { --reaction-selected-ink: var(--reaction-haha); color: var(--reaction-selected-ink); }
+.pm-home-reaction-main.is-wow { --reaction-selected-ink: var(--reaction-wow); color: var(--reaction-selected-ink); }
+.pm-home-reaction-main.is-sad { --reaction-selected-ink: var(--reaction-sad); color: var(--reaction-selected-ink); }
+.pm-home-reaction-main.is-angry { --reaction-selected-ink: var(--reaction-angry); color: var(--reaction-selected-ink); }
 .pm-home-reaction-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Only the glyph badges use the reaction tints; no raised action or picker surface. */
 .pm-home-reaction-options {
     position: absolute; z-index: 30; bottom: calc(100% + 6px); left: 0;
     display: flex; align-items: center; gap: 6px; padding: 7px;
     border: 1px solid var(--divider); border-radius: var(--pm-radius-999px);
-    background: var(--surface); box-shadow: 0 6px 24px var(--pm-home-shadow-picker);
+    background: var(--surface); box-shadow: none;
     visibility: hidden; opacity: 0; pointer-events: none;
     transition: opacity .14s ease; max-width: min(410px, calc(100vw - 42px));
 }
@@ -46,7 +47,7 @@
 
 .pm-engagement-actions { display:flex; align-items:center; gap:var(--space-3); flex-wrap:wrap; overflow:visible; }
 .pm-engagement-actions .pm-home-action { color:var(--muted); background:transparent; border:0; font:inherit; font-size:var(--type-small); min-height:44px; padding:7px var(--space-2); }
-.pm-engagement-actions .pm-home-action:hover { color:var(--pm-guide-blue); background:var(--primary-soft); }
+.pm-engagement-actions .pm-home-action:hover { color: var(--reaction-selected-ink, var(--pm-guide-blue)); background:transparent; }
 .pm-engagement-actions .pm-home-reaction-main[aria-pressed="true"].is-like {color:var(--reaction-like);}
 .pm-engagement-actions .pm-home-reaction-main[aria-pressed="true"].is-love {color:var(--reaction-love);}
 .pm-engagement-actions .pm-home-reaction-main[aria-pressed="true"].is-care {color:var(--reaction-care);}
@@ -70,7 +71,7 @@
 .pm-dash-feed-actions .pm-engagement-actions .pm-home-action,
 .pm-member-post-actions .pm-engagement-actions .pm-home-action { min-height:44px; padding:7px var(--space-2); background:transparent; color:var(--muted); font-size:var(--type-small); border-radius:var(--radius); }
 .pm-dash-feed-actions .pm-engagement-actions .pm-home-action:hover,
-.pm-member-post-actions .pm-engagement-actions .pm-home-action:hover { color:var(--pm-guide-blue); background:var(--primary-soft); }
+.pm-member-post-actions .pm-engagement-actions .pm-home-action:hover { color: var(--reaction-selected-ink, var(--pm-guide-blue)); background:transparent; }
 .pm-dash-feed-actions .pm-engagement-actions button.pm-home-reaction-choice,
 .pm-member-post-actions .pm-engagement-actions button.pm-home-reaction-choice { display:inline-flex; align-items:center; justify-content:center; border-radius:50%; width:41px; height:var(--pm-control-dimension-41px); flex:0 0 41px; min-height:var(--pm-control-dimension-41px); padding:0; background:var(--primary-soft); }
 .pm-dash-feed-actions .pm-engagement-actions button.pm-home-reaction-choice.is-love,
@@ -315,7 +316,13 @@
     display: inline-flex; align-items: center; justify-content: center; flex: none;
     gap: 5px; padding: 5px 8px; font: 400 13px/1.5 var(--pmw-font); color: var(--pmw-muted);
 }
-:is(.pm-post-controls,.postactions) .pm-home-action[aria-pressed=true] {color:var(--pmw-primary);background:var(--gx-bg-eee9fc)}
+/* The previous broad pressed rule painted every selected action violet and
+   could hide the individual reaction color. A choice is shown by its glyph
+   and label alone. Save/Clap retain their accent, with no filled rectangle. */
+:is(.pm-post-controls,.postactions) .pm-home-action[aria-pressed=true]:not(.pm-home-reaction-main) {
+    color: var(--pmw-primary);
+    background: transparent;
+}
 @media(max-width:520px){
     .pm-engagement-actions.pm-post-controls .pm-home-action,
     .growth-ui .postactions:has(.pm-home-reaction-root) :is(.pm-home-action,button:not(.pm-home-reaction-choice),a) {
@@ -337,4 +344,23 @@
     .growth-ui .gc-page .pm-home-reaction-root .pm-home-reaction-options .pm-home-reaction-choice {
         flex-basis:28px; min-width:28px; width:28px; height:28px; min-height:28px;
     }
+}
+
+/* Flat reaction triggers across posts, comments, cards and standalone pickers.
+   Palette belongs to the selected reaction; keyboard outline is independent. */
+.pm-home-reaction-root > .pm-home-reaction-main:is(:hover,:active,:focus-visible,[aria-pressed="true"]) {
+    background: transparent;
+    box-shadow: none;
+}
+.pm-comment-engagement .pm-home-reaction-root > .pm-home-reaction-main:is(:hover,:active,:focus-visible,[aria-pressed="true"]) {
+    background: transparent;
+}
+.pm-home-reaction-root > .pm-home-action.pm-home-reaction-main[aria-pressed="true"] {
+    color: var(--reaction-selected-ink, var(--blue));
+}
+.pm-engagement-actions .pm-home-action:focus-visible,
+.pm-home-reaction-root > .pm-home-reaction-main:focus-visible,
+.pm-home-reaction-root .pm-home-reaction-choice:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
 }

@@ -6,6 +6,7 @@ import SecurityController from '@/actions/App/Http/Controllers/Settings/Security
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
+import { GoogleMark } from '@/components/onboarding/GoogleAuthOption';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
 import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
@@ -16,6 +17,12 @@ import ManageTwoFactor from '@/components/manage-two-factor';
 // oxfmt-ignore
 type Props = {
     passwordRules: string;
+    googleAuthEnabled?: boolean;
+    googleAccountLinked?: boolean;
+    googleAuthError?: string | null;
+    googleAuthStatus?: string | null;
+    googleLinkCsrfToken?: string;
+
 } & ManagePasskeysProps &
     ManageTwoFactorProps;
 
@@ -121,6 +128,24 @@ export default function Security(props: Props) {
                     )}
                 </Form>
             </section>
+
+            {(props.googleAuthEnabled || props.googleAccountLinked || props.googleAuthError || props.googleAuthStatus) && (
+                <section className="pm-member-settings-card">
+                    <MemberSettingsHeading
+                        title="Google sign-in"
+                        description="Manage your optional Google sign-in method. Linking does not change your PMwaypoint email address or membership."
+                    />
+                    {props.googleAuthError && <p role="alert" className="pm-validation-error">{props.googleAuthError}</p>}
+                    {props.googleAuthStatus && <p role="status">{props.googleAuthStatus}</p>}
+                    {props.googleAccountLinked ? <p role="status">Google account connected.{!props.googleAuthEnabled && ' Google sign-in is currently unavailable.'}</p> : props.googleAuthEnabled && props.googleLinkCsrfToken ? (
+                        <form method="post" action={applicationUrl('/auth/google/link')} className="pm-member-settings-actions">
+                            <input type="hidden" name="_token" value={props.googleLinkCsrfToken}/>
+                            <Button type="submit" variant="outline"><GoogleMark/> Connect Google account</Button>
+                        </form>
+                    ) : null}
+                    {!props.googleAccountLinked && props.googleAuthEnabled && <p className="text-sm text-muted-foreground">For your security, you may need to confirm your password before connecting Google.</p>}
+                </section>
+            )}
 
             <ManageTwoFactor
                 canManageTwoFactor={props.canManageTwoFactor}

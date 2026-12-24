@@ -21,7 +21,7 @@ test('worker uses saved model and size, reports actual pixels, rejects before st
     assert.match(job, /'requested_size' => \$size/);
     assert.match(job, /'returned_size' => \$actualSize/);
     assert.match(job, /Required canvas:/);
-    assert.ok(job.indexOf('if (! $valid) throw') < job.indexOf("Storage::disk('local')->put($path, $bytes)"));
+    assert.ok(job.indexOf('if ($imageError !== null) throw') < job.indexOf("Storage::disk('local')->put($path, $bytes)"));
     assert.match(read('resources/js/components/admin/career-trends/TrendDraftWorkspace.tsx'), /Requested:.*Returned:/);
 });
 test('generated listing image is not cropped and detail retains 400px no-crop display', () => {

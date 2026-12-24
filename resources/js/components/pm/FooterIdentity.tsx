@@ -1,4 +1,5 @@
-import { applicationUrl } from '@/lib/application-url';
+import { applicationUrl, canonicalPath } from '@/lib/application-url';
+import { useApplicationPage } from '@/hooks/use-application-page';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { Facebook, Github, Globe, Instagram, Link as LinkIcon, Linkedin, Mail, MessageCircle, Twitter, Youtube } from 'lucide-react';
@@ -24,7 +25,11 @@ export function safeFooterHref(value: string | null): boolean {
 export function FooterAnchor({ href, children, className, label }: { href: string; children: ReactNode; className?: string; label?: string }) {
     const Link = usePrimaryNavigationLink();
     const { available } = usePageVisibility();
-    if (!available(href)) return className?.includes('pm-brand') ? <span className={className}>{children}</span> : null;
+    const { growthNewsroomEnabled } = useApplicationPage<{ growthNewsroomEnabled?: boolean }>().props;
+    // Keep discovery links synchronized with the route's newsletter.enabled gate.
+    const unavailableNewsroom = growthNewsroomEnabled === false && href.startsWith('/') && !href.startsWith('//')
+        && /^\/(newsroom|newsletter)(?:\/|$)/.test(canonicalPath(href.split(/[?#]/)[0]));
+    if (unavailableNewsroom || !available(href)) return className?.includes('pm-brand') ? <span className={className}>{children}</span> : null;
     if (!safeFooterHref(href)) return <span className={className}>{children}</span>;
     if (href.startsWith('https://')) return <a href={applicationUrl(href)} className={className} aria-label={label} target="_blank" rel="noopener noreferrer">{children}</a>;
     if (href.includes('#')) return <a href={applicationUrl(href)} className={className} aria-label={label}>{children}</a>;
@@ -48,8 +53,20 @@ export function FooterBrand({ content, compact = false }: { content: SiteFooterC
     </FooterAnchor>;
 }
 
+/** Generic provider roots shipped as placeholders are not PMwaypoint accounts.
+ * Keep persisted admin data intact, but only show meaningful, safe configured destinations.
+ */
+export function publishedSocialHref(value: string | null): boolean {
+    if (!value?.startsWith('https://') || !safeFooterHref(value)) return false;
+    const url = new URL(value);
+    const provider = url.hostname.replace(/^www\./, '').toLowerCase();
+    if (['linkedin.com', 'facebook.com', 'instagram.com', 'youtube.com'].includes(provider)
+        && url.pathname === '/' && !url.search && !url.hash) return false;
+    return true;
+}
+
 export function FooterSocial({ content, compact = false }: { content: SiteFooterContent; compact?: boolean }) {
-    const active = content.socials.filter(item => item.href?.startsWith('https://') && safeFooterHref(item.href));
+    const active = content.socials.filter(item => publishedSocialHref(item.href));
     if (!active.length) return null;
     return <nav className="pm-unified-footer-social" aria-label="Social media">
         {active.map((item, index) => {

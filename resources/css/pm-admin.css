@@ -1156,21 +1156,26 @@
 .pm-member-access-list li > div:first-child { flex: 1 1 14rem; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .pm-member-access-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
-/* Phones: tab rows wrap and tables become labelled cards, so no admin page scrolls sideways. */
+/* Narrow space: tab rows wrap and tables become labelled cards, so no admin page scrolls sideways. */
+.pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs, .pm-public-page-tabs) { display: flex; flex-wrap: wrap !important; overflow: visible !important; height: auto; min-width: 0; max-width: 100%; }
+.pm-admin .pm-admin-content .nl-navigation nav.pm-workspace-tabs { flex-wrap: wrap !important; overflow: visible !important; }
 @media (max-width: 700px) {
-    .pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs) { display: flex; flex-wrap: wrap; overflow: visible; height: auto; gap: .375rem; min-width: 0; max-width: 100%; }
-    .pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs) > :is(a, button) { flex: 1 1 auto; min-width: 0; max-width: 100%; justify-content: center; white-space: normal; text-align: center; }
-    .pm-admin .pm-admin-content :is(div):has(> table.pm-stack-table) { overflow: visible; border: 0; max-width: 100%; }
-    .pm-admin .pm-admin-content table.pm-stack-table { display: block; width: 100% !important; min-width: 0 !important; table-layout: auto; border: 0; }
-    .pm-admin .pm-admin-content table.pm-stack-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) { display: grid; gap: .75rem; width: 100%; }
-    .pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) > tr { display: grid; gap: .5rem; width: 100%; min-width: 0; height: auto; padding: .875rem; border: 1px solid var(--border, #dcd9ea); border-radius: .75rem; }
-    .pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) > tr > :is(td, th) { display: block; width: auto !important; min-width: 0 !important; max-width: 100%; height: auto; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: break-word; position: static; }
-    .pm-admin .pm-admin-content table.pm-stack-table > tbody > tr > td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; margin-bottom: .125rem; font-size: .75rem; font-weight: 600; opacity: .65; }
-    .pm-admin .pm-admin-content :is(button, .pm-admin-button, .text-sm.leading-none) { word-break: normal; overflow-wrap: normal; hyphens: manual; }
+    .pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs, .pm-public-page-tabs) { gap: .375rem; }
+    .pm-admin .pm-admin-content :is(.pm-workspace-tabs, .pm-dc-tabs, .pm-ai-admin-tabs, .pm-badge-tabs, .pm-interview-admin-tabs, .pm-public-page-tabs) > :is(a, button) { flex: 1 1 auto !important; min-width: 0; max-width: 100%; justify-content: center; white-space: normal; text-align: center; }
 }
-@media (max-width: 700px) {
-    .pm-admin .pm-admin-content nav:is(.pm-workspace-tabs, .pm-dc-tabs).pm-workspace-tabs.pm-workspace-tabs,
-    .pm-admin .pm-admin-content .nl-navigation nav.pm-workspace-tabs { flex-wrap: wrap !important; overflow: visible !important; width: 100%; }
-    .pm-admin .pm-admin-content nav.pm-workspace-tabs.pm-workspace-tabs > .pm-workspace-tab { flex: 1 1 auto !important; min-width: 0; white-space: normal; }
+.pm-admin .pm-admin-content div:has(> table.pm-stack-table) { overflow: visible; border: 0; max-width: 100%; }
+.pm-admin .pm-admin-content table.pm-stack-table { display: block; width: 100% !important; min-width: 0 !important; table-layout: auto; border: 0; }
+.pm-admin .pm-admin-content table.pm-stack-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) { display: grid; gap: .75rem; width: 100%; padding: .5rem 0; }
+.pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) > tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: .75rem; width: 100%; min-width: 0; height: auto; padding: .875rem; border: 1px solid var(--border, #dcd9ea); border-radius: .75rem; }
+.pm-admin .pm-admin-content table.pm-stack-table > :is(tbody, tfoot) > tr > :is(td, th) { display: block; width: auto !important; min-width: 0 !important; max-width: 100%; height: auto; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: break-word; position: static; }
+.pm-admin .pm-admin-content table.pm-stack-table > tbody > tr > :is(td, th):is(:first-child, :last-child) { grid-column: 1 / -1; }
+.pm-admin .pm-admin-content table.pm-stack-table > tbody > tr > td[data-label]:not([data-label=""])::before { content: attr(data-label); display: block; margin-bottom: .125rem; font-size: .75rem; font-weight: 600; opacity: .65; }
+.pm-admin .pm-admin-content :is(button, .pm-admin-button, .text-sm.leading-none, .pm-moderation-tag) { word-break: normal; overflow-wrap: normal; hyphens: manual; }
+/* Phones: rows with several parts wrap, so the text keeps a readable width. */
+@media (max-width: 480px) {
+    .pm-admin .pm-admin-content .pm-admin-overview-event { flex-wrap: wrap; }
+    .pm-admin .pm-admin-content .pm-admin-overview-event > .pm-admin-overview-event-detail { flex: 1 1 calc(100% - 4rem); }
+    .pm-admin .pm-admin-content .pm-interview-admin-record { flex-wrap: wrap; }
+    .pm-admin .pm-admin-content .pm-interview-admin-record > .pm-interview-admin-record-text { flex: 1 1 100%; min-width: 0; }
 }

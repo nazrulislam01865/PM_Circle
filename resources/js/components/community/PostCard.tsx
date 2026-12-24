@@ -26,6 +26,7 @@ export type PostPreview = {
     engagement_version?: number | null;
     viewer_reaction?: ReactionType | null;
     comments_count: number;
+    comments_closed?: boolean;
     published_at: string | null;
     ai_generated?: boolean; is_anonymous?: boolean; visibility?: string;
     viewer_is_author?: boolean; viewer_muted?: boolean; viewer_saved?: boolean; viewer_hidden?: boolean; viewer_vote?: number | null;
@@ -117,7 +118,7 @@ export function PostCard({
             <footer className="pm-card-action-bar">
                 {post.viewer_hidden ? <span className="pm-post-hidden-hint">Hidden post · Use the post menu to unhide before interacting.</span> : <PostEngagementActions postId={post.id} initial={post.viewer_reaction}
                     total={post.reactions_count ?? post.likes_count ?? 0} breakdown={post.reaction_breakdown} version={post.engagement_version} comments={post.comments_count}
-                    canInteract={!isGuest} onJoin={onJoin} onReactionChange={onReactionChange} onCommentAdded={onCommentAdded} showSave secondary={secondary} inlineComments={mode === 'feed'} />}
+                    canInteract={!isGuest} onJoin={onJoin} onReactionChange={onReactionChange} onCommentAdded={onCommentAdded} showSave secondary={secondary} inlineComments={mode === 'feed' && !post.comments_closed} />}
                 {isGuest && mode === 'feed' && <Link href={applicationUrl(`/posts/${post.id}`)} className="pm-read-discussion-link">Read discussion →</Link>}
             </footer>
         </article>

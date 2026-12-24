@@ -74,19 +74,9 @@
     .pm-member-post-page .pm-comment-compose[data-interactive='false'],
     .pm-inline-comments .pm-comment-compose[data-interactive='false'] { display: none; }
     .pm-inline-comments .pm-comment-guest-action { display: flex; width: 100%; justify-content: center; min-height: var(--control-touch); margin-bottom: var(--s3); }
-    .pm-comment-compose { display: block; min-width: 0; max-width: 100%; margin-bottom: var(--s3); }
-    .pm-comment-compose > .pm-avatar { display: none; }
-    .pm-comment-compose-field { width: 100%; min-width: 0; }
-    .pm-comment-compose-field textarea { min-height: var(--control-touch); padding: var(--s3); resize: vertical; }
-    .pm-comment-compose-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: var(--s1); padding: var(--s1) var(--s2); align-items: center; }
-    .pm-comment-tools { gap: 0; min-width: 0; }
-    .pm-comment-tools button { min-width: var(--control-touch); min-height: var(--control-touch); }
-    .pm-comment-character-count { margin: 0; white-space: nowrap; }
-    .pm-comment-compose .pm-comment-submit { justify-content: center; gap: var(--s1); min-width: 0; padding-inline: var(--s2); min-height: var(--control-touch); white-space: nowrap; }
-    .pm-comment-compose .pm-comment-ratio-hint { display: none; }
-    .pm-comment-compose--reply .pm-comment-compose-toolbar { grid-template-columns: minmax(0,1fr) auto; }
-    .pm-comment-compose--reply .pm-comment-submit { grid-column: 1/-1; width: 100%; }
-    .pm-inline-comments .pm-comment-compose { container: pm-comment-composer / inline-size; }
+    /* The shared composer wraps by its available width, not its viewport.
+       Keep the avatar, upload limit and compact icon actions visible. */
+    .pm-comment-compose { min-width: 0; max-width: 100%; margin-bottom: var(--s3); }
     :is(.pm-inline-comment-item, .pm-thread-comment, .pm-thread-reply) { gap: var(--s2); max-width: 100%; }
     :is(.pm-inline-comment-content, .pm-thread-body, .pm-thread-author, .pm-inline-comment-author) { min-width: 0; overflow-wrap: anywhere; }
     :is(.pm-thread-author, .pm-thread-actions, .pm-inline-comment-actions) { flex-wrap: wrap; gap: var(--s2); }
@@ -116,17 +106,6 @@
     .pm-pmp-public-card.pm-pmp-public-study-card { padding: var(--s3); min-width: 0; }
     .pm-pmp-public-exam-preview.pm-exam-taking .pm-exam-take-body { width: 100%; padding: var(--s2); }
     .pm-pmp-public-exam-preview.pm-exam-taking .pm-exam-examhead { padding: var(--s3); gap: var(--s2); }
-}
-/* At narrow widths leave attachment/counter on a separate row instead of
-   clipping the send button. Nested replies use the same two-row layout. */
-@media (max-width: 23.5rem) {
-    .pm-comment-compose .pm-comment-compose-toolbar { grid-template-columns: minmax(0,1fr) auto; }
-    .pm-comment-compose .pm-comment-submit { grid-column: 1/-1; width: 100%; }
-}
-
-@container pm-comment-composer (max-width: 19rem) {
-    .pm-inline-comments .pm-comment-compose-toolbar { grid-template-columns: minmax(0,1fr) auto; }
-    .pm-inline-comments .pm-comment-submit { grid-column: 1/-1; width: 100%; }
 }
 
 

@@ -4,10 +4,15 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Responses\InvalidRecoveryLinkResponse;
+use App\Http\Responses\PrivateResetLinkResponse;
 use App\Http\Responses\RoleAwareLoginResponse;
 use App\Http\Responses\RoleAwareLogoutResponse;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use App\Support\SignupVerificationMode;
@@ -28,6 +33,9 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(FailedPasswordResetResponse::class, InvalidRecoveryLinkResponse::class);
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, PrivateResetLinkResponse::class);
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PrivateResetLinkResponse::class);
         $this->app->singleton(LoginResponse::class, RoleAwareLoginResponse::class);
         $this->app->singleton(LogoutResponse::class, RoleAwareLogoutResponse::class);
     }
@@ -84,6 +92,8 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            'googleAuthEnabled' => \App\Support\GoogleMemberAuth::enabled(),
+            'googleAuthError' => $request->session()->get('google_auth_error'),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
@@ -101,10 +111,12 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/RegisterStep1', [
+        Fortify::registerView(fn (Request $request) => Inertia::render('auth/RegisterStep1', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'signupVerificationMode' => SignupVerificationMode::current(),
             'mobileRequired' => \App\Support\Onboarding\MobileVerification::required(),
+            'googleAuthEnabled' => \App\Support\GoogleMemberAuth::enabled(),
+            'googleAuthError' => $request->session()->get('google_auth_error'),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));

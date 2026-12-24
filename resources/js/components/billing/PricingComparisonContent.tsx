@@ -42,6 +42,18 @@ export function PricingComparisonContent({ plans, renderAction, notice, error, b
     const selectedPro = proOptions.find(option => option.months === proDuration) ?? proOptions[0];
     const plusMonthly = selectedPlus ? money(selectedPlus.amount_minor / selectedPlus.months) : null;
 
+    // No paid tier in the server-published catalog: don't manufacture paid cards,
+    // prices, purchase controls or preview links from illustrative design copy.
+    if (!planByCode('plus') && !planByCode('pro')) {
+        const free = planByCode('free');
+        return <section className="pm-panel pm-account-section">
+            {notice}
+            {error && <p role="alert">{error}</p>}
+            {free ? <><h2>{free.name}</h2><p>{comparison.freeNote}</p>{renderAction('free')}</>
+                : <p>Membership plans are not currently available.</p>}
+        </section>;
+    }
+
     return <div className={`pm-compare-page${content ? ' pm-public-compare' : ''}`}>
         <LegacyPageHeading><div className="pm-compare-intro">
             <h1>{banner.title}</h1>

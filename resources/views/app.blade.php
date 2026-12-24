@@ -66,8 +66,21 @@
         @else
             @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @endif
+        @php($share = \App\Support\PublicShareMetadata::forPage(request(), $page ?? []))
+        @if($share)
+            <link rel="canonical" href="{{ $share['url'] }}">
+            <meta property="og:title" content="{{ $share['title'] }}">
+            <meta property="og:description" content="{{ $share['description'] }}">
+            <meta property="og:url" content="{{ $share['url'] }}">
+            <meta property="og:image" content="{{ $share['image'] }}">
+            <meta property="og:type" content="{{ $share['type'] }}">
+            <meta name="twitter:card" content="summary">
+            <meta name="twitter:title" content="{{ $share['title'] }}">
+            <meta name="twitter:description" content="{{ $share['description'] }}">
+            <meta name="twitter:image" content="{{ $share['image'] }}">
+        @endif
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ $share['title'] ?? config('app.name', 'Laravel') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

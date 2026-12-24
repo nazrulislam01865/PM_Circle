@@ -37,7 +37,7 @@ final class MemberWorkspaceTest extends TestCase
         $this->actingAs($member);
         foreach (['free', 'plus'] as $plan) {
             $this->grantPlan($member, $plan);
-            $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->component('billing/PlanUsage')
+            $this->get('/membership?view=usage')->assertOk()->assertInertia(fn ($page) => $page->component('billing/PlanUsage')
                 ->where('access.pmp', $plan === 'plus')->where('access.resume', true));
             $this->get('/dashboard/resume-assistant')->assertOk();
             $this->postJson('/ai/requests', ['feature' => 'resume_analyze', 'client_request_key' => (string) Str::uuid(), 'accepted_max_credits' => 0])->assertForbidden()->assertJsonPath('code', 'NOT_ENTITLED');
@@ -47,7 +47,7 @@ final class MemberWorkspaceTest extends TestCase
         $this->get('/exams/pmp')->assertForbidden()->assertInertia(fn ($page) => $page
             ->component('account/FeatureLocked')->where('sampleAvailable', true));
         $this->grantPlan($member, 'pro');
-        $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->where('access.pmp', true)->where('access.resume', true));
+        $this->get('/membership?view=usage')->assertOk()->assertInertia(fn ($page) => $page->where('access.pmp', true)->where('access.resume', true));
         $this->get('/dashboard/resume-assistant')->assertOk()->assertInertia(fn ($page) => $page->component('account/ResumeAssistant')->where('resumes', []));
         $this->get('/membership?view=plans')->assertOk()->assertInertia(fn ($page) => $page->component('billing/Membership'));
         $this->assertFalse(MemberFeatureAccess::allowsAi('pro', 'trend_draft', 'free'));
@@ -62,7 +62,7 @@ final class MemberWorkspaceTest extends TestCase
             $this->grantPlan($member, $plan);
             $allowed = $plan !== 'free';
             $this->assertSame($allowed, MemberFeatureAccess::allowsExamSimulator($plan));
-            $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->where('access.examSimulator', $allowed));
+            $this->get('/membership?view=usage')->assertOk()->assertInertia(fn ($page) => $page->where('access.examSimulator', $allowed));
             $this->get('/simulators/scrum')->assertRedirect('/exams/scrum');
             $this->get('/dashboard/features/scrum')->assertRedirect('/exams/scrum');
             $scrum = $this->get('/exams/scrum');
@@ -90,7 +90,7 @@ final class MemberWorkspaceTest extends TestCase
         DB::table('ai_chat_usage_buckets')->insert(['user_id' => $member->id, 'scope_key' => 'feature:pmp', 'window_kind' => 'cycle', 'window_start_utc' => $start, 'window_end_utc' => now('Asia/Dhaka')->startOfMonth()->addMonth()->utc(), 'used_tokens' => 123, 'reserved_tokens' => 7]);
         app(AiCreditService::class)->grant($member->id, 'test', 'workspace', 30);
         foreach ([$member, $other] as $owner) DB::table('ai_requests')->insert(['request_uuid' => (string) Str::uuid(), 'user_id' => $owner->id, 'feature_code' => 'pmp_explain', 'model' => 'gpt-5-nano', 'status' => 'completed', 'payload_encrypted' => 'test', 'input_tokens' => 100, 'output_tokens' => 23, 'completed_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
-        $this->actingAs($member)->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->component('billing/PlanUsage')
+        $this->actingAs($member)->get('/membership?view=usage')->assertOk()->assertInertia(fn ($page) => $page->component('billing/PlanUsage')
             ->where('creditUsage.allocated', 30)->where('creditUsage.used', 0)->where('creditUsage.remaining', 30)->where('credits.available', 30)->where('usage.0.tokens', 123)->where('usage.0.requests', 1));
     }
 
@@ -124,7 +124,7 @@ final class MemberWorkspaceTest extends TestCase
         app(AiCreditService::class)->grant($member->id, 'test', 'home-shared', 30);
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page
             ->where('dashboard.planUsage.creditsRemaining', 30));
-        $this->get('/membership')->assertOk()->assertInertia(fn ($page) => $page->where('creditUsage.remaining', 30));
+        $this->get('/membership?view=usage')->assertOk()->assertInertia(fn ($page) => $page->where('creditUsage.remaining', 30));
         $this->get('/exams/pmp/enter')->assertRedirect('/exams/pmp');
         DB::table('ai_chat_usage_buckets')->where('user_id', $member->id)->update(['used_tokens' => 80000, 'reserved_tokens' => 0]);
         $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.planUsage.creditsRemaining', 30));
@@ -146,7 +146,17 @@ final class MemberWorkspaceTest extends TestCase
         $this->post('/help-center/requests', $data)->assertRedirect('/help-center/requests/'.$ticket->id);
         $this->assertDatabaseCount('support_requests', 1);
         $this->get('/help-center/requests/'.$ticket->id.'/screenshot')->assertOk();
-        $this->actingAs($other)->get('/help-center/requests/'.$ticket->id)->assertNotFound();
+        $this->actingAs($admin)->get(route('admin.support.index'))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('admin/SupportRequests')
+            ->where('tickets.data.0.id', $ticket->id)
+            ->where('tickets.data.0.subject', 'Profile update')
+            ->where('tickets.data.0.name', $member->name));
+        $this->get(route('admin.support.show', $ticket->id))->assertOk()->assertInertia(fn ($page) => $page
+            ->component('admin/SupportRequestDetails')->where('ticket.details', 'Unable to save my profile.')
+            ->where('ticket.hasScreenshot', true)->missing('ticket.screenshot_path'));
+        $this->get(route('admin.support.screenshot', $ticket->id))->assertOk();
+        $this->actingAs($other)->get(route('admin.support.index'))->assertForbidden();
+        $this->get('/help-center/requests/'.$ticket->id)->assertNotFound();
         $this->get('/help-center/requests/'.$ticket->id.'/screenshot')->assertNotFound();
         $this->post('/admin/support-requests/'.$ticket->id, ['status' => 'resolved'])->assertForbidden();
         $reply = ['status' => 'resolved', 'body' => 'Please try again.', 'submission_key' => (string) Str::uuid()];

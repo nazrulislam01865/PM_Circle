@@ -1,0 +1,10 @@
+/* Shared post, story and challenge discussion presentation. */
+.growth-ui .gc-comments{min-width:0;display:grid;gap:16px}
+.growth-ui .gc-comment-box{margin:16px 0}
+.growth-ui .gc-comment-actions{justify-content:flex-start;border:0;margin:0;padding:0}.growth-ui .gc-comments .comment .pm-thread-branch{margin:0}.growth-ui .gc-comments .author{gap:10px}
+.growth-ui .gc-comments .body { overflow-wrap: anywhere; }
+/* Both Growth and legacy comment editors use the single outline/inline
+   control contract in pm-comment-thread.css. Discussion pages do not
+   supply alternate editor, toolbar or send-button presentation. */
+.growth-ui .gc-comments select { min-width: 9rem; }
+

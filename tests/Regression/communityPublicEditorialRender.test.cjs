@@ -25,6 +25,8 @@ function load(rel) {
     const mod = new Module(file, module);
     mod.require = id => stubs[id] ?? (id === '@/components/community/growth/GrowthAside'
         ? load('components/community/growth/GrowthAside.tsx')
+        : id === '@/components/community/growth/CommunityDiscussionSection'
+            ? load('components/community/growth/CommunityDiscussionSection.tsx')
         : id.startsWith('@/components/') || id.startsWith('./Growth') || id === 'lucide-react'
             ? new Proxy({}, { get: () => empty }) : id.endsWith('.css') ? {} : require(id));
     mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{

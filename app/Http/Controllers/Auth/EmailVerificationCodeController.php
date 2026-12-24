@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Mail\SignupVerificationCode;
-use App\Models\User;
 use App\Services\Email\EmailService;
 use App\Support\SignupVerificationMode;
 use Illuminate\Http\JsonResponse;
@@ -30,10 +29,8 @@ class EmailVerificationCodeController extends Controller
         ])->validate();
         $email = mb_strtolower(trim($data['email']));
 
-        if (User::query()->where('email', $email)->exists()) {
-            return response()->json(['message' => 'This email is already registered. Please log in.'], 422);
-        }
-
+        // Verify control of the address before disclosing account existence. Sending the
+        // same challenge in both cases also keeps delivery and throttling behavior equal.
         // Bound requests for the same address across sessions/IPs (Redis in production).
         $emailLimit = 'signup-email:'.hash('sha256', $email);
         if (RateLimiter::tooManyAttempts($emailLimit, 3)) {
@@ -42,7 +39,7 @@ class EmailVerificationCodeController extends Controller
 
         // A log/array mailer is not delivery. Do not claim to have sent an OTP.
         if ($mode === 'email' && config('transactional-mail.provider') === 'laravel'
-            && ! app()->environment('testing') && in_array(config('mail.default'), ['log', 'array'], true)) {
+            && ! app()->environment('testing') && in_array(config('mail.default'), ['log', 'array', 'failover'], true)) {
             return response()->json(['message' => 'Email delivery is not configured yet. Please contact support.'], 503);
         }
 
@@ -67,7 +64,7 @@ class EmailVerificationCodeController extends Controller
 
         RateLimiter::hit($emailLimit, 600);
 
-        $request->session()->forget(['signup_verified_email', 'signup_verified_mobile', 'signup_mobile_challenge']);
+        $request->session()->forget(['signup_verified_email', 'signup_verified_mobile', 'signup_mobile_challenge', \App\Support\GoogleMemberAuth::SIGNUP]);
         $request->session()->put('signup_email_challenge', [
             'email' => $email,
             'code_hash' => hash_hmac('sha256', $email.':'.$code, config('app.key')),
@@ -107,7 +104,7 @@ class EmailVerificationCodeController extends Controller
             return response()->json(['message' => 'Incorrect code. Please try again.'], 422);
         }
 
-        $request->session()->forget('signup_email_challenge');
+        $request->session()->forget(['signup_email_challenge', \App\Support\GoogleMemberAuth::SIGNUP]);
         $request->session()->put('signup_verified_email', [
             'email' => $email,
             'expires_at' => time() + self::VERIFIED_LIFETIME,

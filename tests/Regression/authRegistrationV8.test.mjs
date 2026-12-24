@@ -14,11 +14,11 @@ const backend = read('app/Http/Controllers/Auth/MemberLoginCodeController.php');
 const sms = read('app/Http/Controllers/Auth/MobileVerificationController.php');
 const controller = read('app/Http/Controllers/Onboarding/OnboardingController.php');
 const registration = read('app/Actions/Fortify/CreateNewUser.php');
-const routes = read('routes/web.php');
+const routes = read('routes/application.php');
 const css = read('resources/css/pm-signup.css');
 test('password login uses Fortify and OTP uses the verification screen',()=>{
     for(const label of ['Password','Login with OTP','Verify your login','Welcome back']) assert.ok(login.includes(label));
-    assert.match(login,/verificationRequest\('\/api\/auth\/login-code'/); assert.match(login,/verification\.post\('\/login\/verify-code'/);
+    assert.match(login,/verificationRequest\('\/api\/auth\/login-code'/); assert.match(login,/verification\.post\(applicationUrl\('\/login\/verify-code'\)/);
     assert.match(login,/form\.reset\('password'\)/); assert.match(login,/Forgot password\?/); assert.match(login,/Remember me/);
 });
 test('three verification screens share six-digit OTP and real clock',()=>{
@@ -28,7 +28,7 @@ test('three verification screens share six-digit OTP and real clock',()=>{
 });
 test('member OTP remains hashed, time-limited, single use and account-bound',()=>{
     for(const pattern of [/random_int\(100000, 999999\)/,/hash_hmac\('sha256'/,/hash_equals/,/Cache::add\('member-login-used:/,/\$this->limit\(\$key, 5,/,/where\('is_admin', false\)/,/whereNotNull\('email_verified_at'\)/,/session\(\)->regenerate\(\)/,/TwoFactorAuthenticationChallenged/]) assert.match(backend,pattern);
-    assert.match(read('app/Providers/FortifyServiceProvider.php'),/if \(! \$isAdminEntry && ! \$request->is\('login'\)\) \{\s*return null;/);
+    assert.match(read('app/Providers/FortifyServiceProvider.php'),/if \(! \$isAdminEntry && ! \\App\\Support\\ApplicationPath::matches\(\$request, 'login'\)\) \{\s*return null;/);
     assert.doesNotMatch(backend,/development_code|FIXED_CODE/);
 });
 test('mobile verifies with provider and server-side account creation cannot bypass it',()=>{
@@ -90,7 +90,7 @@ test('login and every registration stage keep the shared offer bar and dialog',(
 });
 test('password login is available in every environment without email OTP',()=>{
     const provider = read('app/Providers/FortifyServiceProvider.php');
-    assert.match(login,/if \(mode === 'password'\) \{\s*form\.post\('\/login'/);
+    assert.match(login,/if \(mode === 'password'\) \{\s*form\.post\(applicationUrl\('\/login'\)/);
     assert.doesNotMatch(login,/localPasswordLogin|Password \+ OTP|Continue to verification/);
     assert.doesNotMatch(provider,/localPasswordLogin|pmwaypoint.local_password_login/);
     assert.match(provider,/Hash::check/);

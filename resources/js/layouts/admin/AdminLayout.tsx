@@ -69,22 +69,30 @@ const publicPageControls = [
     { title: 'Coming Soon sections', href: '/admin/public-pages/launch-content' },
 ] as const;
 
-/** Gives every table cell its column heading, so phones can show each row as a labelled card. */
+/**
+ * Shows a table's rows as labelled cards whenever its columns do not fit the space it has,
+ * which depends on the sidebar and window size rather than on the device.
+ */
 function useStackableTables(root: HTMLElement | null) {
     if (!root) return;
-    const label = () => root.querySelectorAll<HTMLTableElement>('table:not(.pm-moderation-table)').forEach(table => {
+    const fit = () => root.querySelectorAll<HTMLTableElement>('table:not(.pm-moderation-table)').forEach(table => {
         const headings = Array.from(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [], cell => cell.textContent?.trim() ?? '');
-        if (!headings.length) return;
-        table.classList.add('pm-stack-table');
+        const space = table.parentElement?.clientWidth ?? 0;
+        if (!headings.length || !space) return;
         table.querySelectorAll<HTMLTableRowElement>(':scope > tbody > tr').forEach(row => Array.from(row.cells).forEach((cell, index) => {
             const text = cell.colSpan > 1 ? '' : headings[index] ?? '';
             if (cell.dataset.label !== text) cell.dataset.label = text;
         }));
+        table.classList.remove('pm-stack-table');
+        // About 7.5rem per column keeps words and status labels whole.
+        table.classList.toggle('pm-stack-table', space < Math.max(400, headings.length * 120) || table.scrollWidth > space + 1);
     });
-    label();
-    const observer = new MutationObserver(label);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    fit();
+    const changes = new MutationObserver(fit);
+    changes.observe(root, { childList: true, subtree: true });
+    const sizes = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    sizes?.observe(root);
+    return () => { changes.disconnect(); sizes?.disconnect(); };
 }
 
 export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction, insightsMode = false }: Props) {

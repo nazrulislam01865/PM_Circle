@@ -121,7 +121,7 @@ class PostInteractionController extends Controller
         $this->ensureWritesOpen();
         $data = $request->validate([
             'body' => ['nullable', 'required_without:media', 'string', 'min:2', 'max:2000'],
-            'media' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
+            'media' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'extensions:jpg,jpeg,png,webp,gif', new \App\Rules\SafeMemberUploadName, 'max:5120'],
             'parent_id' => ['nullable', 'integer', 'min:1'],
             'submission_key' => ['nullable', 'uuid'],
             'is_anonymous' => ['sometimes', 'boolean', Rule::prohibitedIf(function () use ($request) {

@@ -54,6 +54,14 @@ final class PmpPublicPageController extends Controller
         })->filter()->values()->all();
         $sample = $samples[0] ?? null;
         $content = PmpPublicContent::load();
+        // Keep these exact legacy marketing defaults factual without changing editor data.
+        $content['hero']['description'] = str_replace('3,000+ scenario-based questions', 'scenario-based questions', $content['hero']['description']);
+        foreach ($content['plans']['rows'] as &$row) {
+            if (($row['label'] ?? null) === 'Scenario questions') {
+                $row['values'] = array_map(static fn ($value) => $value === '3,000+' ? 'Question bank' : $value, $row['values']);
+            }
+        }
+        unset($row);
         if (! $sampleAllowed) $content['sections']['sample'] = false;
         return Inertia::render($memberSample ? 'exam/MemberSample' : 'exam/Public', [
             'content' => $content,

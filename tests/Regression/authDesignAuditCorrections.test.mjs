@@ -19,7 +19,7 @@ test('email verification success uses the central green token', () => {
     assert.match(source, /status === 'verification-link-sent'[\s\S]*?text-\[color:var\(--green\)\]/);
     assert.doesNotMatch(source, /text-green-600/);
     assert.match(css('pm-design-tokens'), /--green: var\(--pm-guide-green\)/);
-    assert.match(source, /<Form \{\.\.\.send\.form\(\)\}/);
+    assert.match(source, /<Form \{\.\.\.applicationUrl\(send\.form\(\)\)\}/);
 });
 
 test('password confirmation, passkey confirmation, and both MFA modes reuse default semantic validation', () => {
@@ -37,9 +37,9 @@ test('password confirmation, passkey confirmation, and both MFA modes reuse defa
     assert.match(page('two-factor-challenge'), /<InputError message=\{errors\.code\}/);
 });
 
-test('legacy registration remains inactive and inherits shared validation without route changes', () => {
+test('legacy registration remains inactive and inherits shared validation with Google option on canonical entry', () => {
     const provider = read('app/Providers/FortifyServiceProvider.php');
-    assert.match(provider, /Fortify::registerView\(fn \(\) => Inertia::render\('auth\/RegisterStep1'/);
+    assert.match(provider, /Fortify::registerView\(fn \([^)]*\) => Inertia::render\('auth\/RegisterStep1'/);
     assert.doesNotMatch(provider, /Inertia::render\('auth\/register'/);
     assert.equal((page('register').match(/<InputError\b/g) || []).length, 4);
 });
@@ -58,7 +58,7 @@ test('admin login reuses the member auth card, form fields and controls', () => 
     assert.match(source, /className="pm-auth-main"/);
     assert.equal((source.match(/<FormField\b/g) || []).length, 2);
     assert.match(source, /<ActionButton type="submit"/);
-    assert.match(source, /form\.post\('\/admin\/login'/);
+    assert.match(source, /form\.post\(applicationUrl\('\/admin\/login'\)/);
     assert.match(source, /aria-describedby=\{form\.errors\.password/);
     assert.doesNotMatch(css('pm-admin'), /\.pm-admin-login-card\b/);
 });

@@ -3,6 +3,7 @@
 namespace App\Support\Admin;
 
 use App\Models\MasterDataOption;
+use App\Support\ApplicationPath;
 use App\Support\Onboarding\SignupMasterData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -211,13 +212,17 @@ final class HomepageMasterData
             return preg_match('/^[\p{L}\p{N} .,&()\/-]{1,100}$/uD', $value) === 1;
         }
         // URL dropdowns must resolve to existing same-site GET routes. Never allow external URLs or admin endpoints.
-        if (preg_match('~^/[a-z0-9/-]{0,158}$~D', $value) !== 1 || str_starts_with($value, '/admin') || str_contains($value, '//')) {
+        if (preg_match('~^/[a-z0-9/-]{0,158}$~D', $value) !== 1 || str_contains($value, '//')) {
             return false;
         }
+        // Stored navigation destinations are logical application paths; routes may be mounted under /home.
+        $logical = ApplicationPath::canonical($value);
+        if (str_starts_with($logical, '/admin')) return false;
+        if ($category === 'footer_menu' && ($logical === '/careers' || str_starts_with($logical, '/careers/'))) return false;
         try {
-            $route = Route::getRoutes()->match(Request::create($value, 'GET'));
+            $route = Route::getRoutes()->match(Request::create(ApplicationPath::url($logical), 'GET'));
             return ! in_array('pm.admin', $route->gatherMiddleware(), true)
-                && ! str_starts_with($route->uri(), 'admin');
+                && ! str_starts_with(ltrim(ApplicationPath::canonical('/'.ltrim($route->uri(), '/')), '/'), 'admin');
         } catch (NotFoundHttpException | MethodNotAllowedHttpException $exception) {
             return false;
         }

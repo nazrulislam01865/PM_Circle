@@ -20,7 +20,7 @@ export function PublicLayout({ children, active, joinLabel = 'Join the community
     if (auth?.user && !auth.user.is_admin && memberShell && auth.user.onboarding_step >= 3) {
         const MemberDashboardLayout = memberPublicLayout();
         return <Suspense fallback={<div role="status" className="pm-page-shell">Loading workspace...</div>}><MemberDashboardLayout dashboard={memberShell} breadcrumbFallback={banner} variant={memberVariant} fullWidth={siteLayout || homePrototype || guideLayout || eventPrototype}>
-            <div className={`pm-member-public-content${guideLayout ? ' pm-guide-public-shell' : ''}`}><PublicPageBannerContext.Provider value={memberBanner && Boolean(banner)}>{memberBanner && banner && <PublicPageBanner {...banner} homeHref="/dashboard"/>}{children}</PublicPageBannerContext.Provider></div>
+            <div className={`pm-member-public-content pm-member-page-surface${guideLayout ? ' pm-guide-public-shell' : ''}`}><PublicPageBannerContext.Provider value={memberBanner && Boolean(banner)}>{memberBanner && banner && <PublicPageBanner {...banner} homeHref="/dashboard"/>}{children}</PublicPageBannerContext.Provider></div>
         </MemberDashboardLayout></Suspense>;
     }
     const isGuest = !auth?.user;

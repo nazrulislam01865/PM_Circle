@@ -9,6 +9,9 @@ require __DIR__.'/launch.php';
 Route::prefix(trim(ApplicationPath::prefix(), '/'))
     ->group(base_path('routes/application.php'));
 
+// Canonical, public-only search-index endpoint stays at the domain root.
+Route::get('/sitemap.xml', \App\Http\Controllers\PublicSite\SitemapController::class);
+
 // Stable machine endpoints are deliberately not moved: provider callbacks and passkey discovery
 // are not browser navigation pages. Keep existing verification/middleware unchanged.
 // One shared endpoint for membership and AI events. A verified provider adapter is mandatory; default rejects.

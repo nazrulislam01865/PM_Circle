@@ -7,6 +7,7 @@ import { useGrowthPostSecondaryActions } from '../useGrowthPostSecondaryActions'
 import { GrowthPostActionMenu } from '../GrowthPostActionMenu';
 import { GrowthEdit } from './GrowthCompose';
 import { PostContent } from '../PostContent';
+import { PostEngagementActions } from '../PostEngagementActions';
 import { PostPoll } from '../PostPoll';
 import { PostAuthorLink, postAuthorHref, postAuthorUnavailable } from '../PostAuthorLinks';
 import { type PostCard, type PostPreview } from '../PostCard';
@@ -50,7 +51,12 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
         <div className="gc-body">{mode==='detail'||post.viewer_hidden?<PostContent body={post.body} image={post.image_path}/>:<Link href={url(postUrl)}><PostContent body={post.body} image={post.image_path}/></Link>}</div>
         {post.ai_generated && <p className="small">AI-generated community content</p>}
         {!post.viewer_hidden && post.topic==='Poll' && post.poll_options && <PostPoll postId={post.id} options={post.poll_options} selected={post.viewer_vote} canInteract={!isGuest} onJoin={onJoin} onVoteChanged={props.onVoteChanged}/>}
-        {!post.viewer_hidden && <div className="postactions">
+        {!post.viewer_hidden && !isGuest && mode === 'feed' && <PostEngagementActions
+            postId={post.id} initial={post.viewer_reaction} total={post.reactions_count ?? post.likes_count ?? 0}
+            version={post.engagement_version} breakdown={post.reaction_breakdown} comments={post.comments_count}
+            canInteract onJoin={onJoin} showSave secondary={secondary} inlineComments={!closed}
+            onReactionChange={props.onReactionChange} onCommentAdded={props.onCommentAdded}/>}
+        {!post.viewer_hidden && (isGuest || mode !== 'feed') && <div className="postactions">
           <ReactionPicker key={post.id} endpoint={postUrl+'/reactions'} initial={state.reaction}
               total={post.reactions_count ?? post.likes_count} version={post.engagement_version}
               postCounts={state.counts} canInteract={!isGuest} onJoin={onJoin}

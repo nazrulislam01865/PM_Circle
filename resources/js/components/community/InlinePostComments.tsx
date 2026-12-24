@@ -15,6 +15,36 @@ import type { RequestToJoin } from '@/components/home/HomeEngagement';
 
 type PreviewResponse = { data: SavedComment[]; has_more: boolean };
 
+// Previews are open, but their bounded read remains deferred until the visible
+// feed approaches them. Limit concurrent reads across the entire virtual feed.
+const MAX_PREVIEW_READS = 3;
+const previewReads: (() => void)[] = [];
+let activePreviewReads = 0;
+function readPreview(signal: AbortSignal, read: () => Promise<PreviewResponse>): Promise<PreviewResponse | undefined> {
+    return new Promise((resolve, reject) => {
+        const run = async () => {
+            signal.removeEventListener('abort', cancel);
+            if (signal.aborted) { resolve(undefined); return; }
+            activePreviewReads++;
+            try { resolve(await read()); }
+            catch (error) { reject(error); }
+            finally {
+                activePreviewReads--;
+                previewReads.shift()?.();
+            }
+        };
+        const cancel = () => {
+            const index = previewReads.indexOf(run);
+            if (index >= 0) previewReads.splice(index, 1);
+            resolve(undefined);
+        };
+        if (signal.aborted) { resolve(undefined); return; }
+        if (activePreviewReads < MAX_PREVIEW_READS) void run();
+        else { previewReads.push(run); signal.addEventListener('abort', cancel, { once: true }); }
+    });
+}
+
+
 const elapsedLabel = (createdAt: string) => {
     const minutes = Math.max(1, Math.floor((Date.now() - Date.parse(createdAt)) / 60000));
     return minutes < 60 ? `${minutes}m` : minutes < 1440 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
@@ -100,30 +130,64 @@ function CommentEntry({ comment, postId, rootId, nested = false, canInteract, on
     </div>;
 }
 
-/** Preview only when expanded; no per-comment database or page navigation calls. */
-export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onClose }: {
-    postId: number; canInteract: boolean; onJoin: RequestToJoin; onPosted: (count?: number) => void; onClose: () => void;
+/** Always show the open composer, hydrate a bounded comment page when near the viewport. */
+export function InlinePostComments({ postId, commentCount, canInteract, onJoin, onPosted, onClose }: {
+    postId: number; commentCount: number; canInteract: boolean; onJoin: RequestToJoin; onPosted: (count?: number) => void; onClose: () => void;
 }) {
     const { auth } = usePage<{ auth?: { user?: { name: string; avatar_path?: string | null } | null } }>().props;
     const viewer = { name: auth?.user?.name ?? 'Community member', avatar_path: auth?.user?.avatar_path };
     const [comments, setComments] = useState<SavedComment[]>([]);
     const [hasMore, setHasMore] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const hasComments = commentCount !== 0;
+    const [loading, setLoading] = useState(hasComments);
     const [error, setError] = useState('');
     const [activeReply, setActiveReply] = useState<number | null>(null);
     const [sort, setSort] = useState<'relevant' | 'newest'>('relevant');
+    const [nearViewport, setNearViewport] = useState(false);
+    const sectionRef = useRef<HTMLElement>(null);
+    const loadedSort = useRef<string | null>(null);
+    const postedDuringRead = useRef<SavedComment[]>([]);
+    const reading = useRef(false);
 
     useEffect(() => {
+        const section = sectionRef.current;
+        if (!section) return;
+        if (typeof IntersectionObserver === 'undefined') { setNearViewport(true); return; }
+        const observer = new IntersectionObserver(entries => {
+            setNearViewport(entries.some(entry => entry.isIntersecting));
+        }, { rootMargin: '160px 0px' });
+        observer.observe(section);
+        return () => observer.disconnect();
+    }, []);
+
+    useEffect(() => {
+        const key = `${postId}:${sort}`;
+        // A server-supplied zero count needs no initial preview request.
+        if (!hasComments && loadedSort.current == null) { setLoading(false); return; }
+        if (!nearViewport) return;
+        if (loadedSort.current === key) { setLoading(false); setError(''); return; }
         const controller = new AbortController();
         setLoading(true); setError(''); setActiveReply(null);
-        fetch(applicationUrl(`/posts/${postId}/comments/preview?sort=${sort}`), {
-            headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal,
-        }).then(async response => { if (!response.ok) throw new Error('Unable to load comments.'); return response.json() as Promise<PreviewResponse>; })
-            .then(result => { setComments(result.data); setHasMore(result.has_more); })
-            .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Unable to load comments.'); })
-            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-        return () => controller.abort();
-    }, [postId, sort]);
+        reading.current = true;
+        postedDuringRead.current = [];
+        readPreview(controller.signal, async () => {
+            const response = await fetch(applicationUrl(`/posts/${postId}/comments/preview?sort=${sort}`), {
+                headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('Unable to load comments.');
+            return response.json() as Promise<PreviewResponse>;
+        }).then(result => {
+            if (!result || controller.signal.aborted) return;
+            loadedSort.current = key;
+            const added = postedDuringRead.current;
+            postedDuringRead.current = [];
+            setComments([...added, ...result.data.filter(item => !added.some(local => local.id === item.id))]);
+            setHasMore(result.has_more);
+        }).catch(reason => {
+            if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Unable to load comments.');
+        }).finally(() => { if (!controller.signal.aborted) { reading.current = false; setLoading(false); } });
+        return () => { reading.current = false; controller.abort(); };
+    }, [postId, sort, nearViewport, hasComments]);
 
     const addReply = (rootId: number, reply: SavedComment) => {
         setComments(previous => previous.map(comment => comment.id === rootId
@@ -131,18 +195,18 @@ export function InlinePostComments({ postId, canInteract, onJoin, onPosted, onCl
         onPosted(reply.post_comments_count ?? undefined);
     };
 
-    return <section className="pm-inline-comments" aria-label="Comments on this post" id={`inline-comments-${postId}`}>
+    return <section ref={sectionRef} className="pm-inline-comments" aria-label="Comments on this post" id={`inline-comments-${postId}`}>
         <div className="pm-inline-comments-head"><strong>Comments</strong><button type="button" className="pm-inline-close" onClick={onClose} aria-label="Close comments" title="Close comments"><X size={20} aria-hidden="true"/></button></div>
         {!canInteract && <button type="button" className="pm-button pm-comment-guest-action" onClick={() => onJoin('comment on a post')}>Join the conversation</button>}
         <CommentComposer postId={postId} avatarName={viewer.name} avatarSrc={viewer.avatar_path}
-            canInteract={canInteract} onJoin={onJoin} onCreated={saved => { setComments(previous => [saved, ...previous.filter(item => item.id !== saved.id)]); onPosted(saved.post_comments_count ?? undefined); }}/>
+            canInteract={canInteract} onJoin={onJoin} onCreated={saved => { if (reading.current) postedDuringRead.current = [saved, ...postedDuringRead.current.filter(item => item.id !== saved.id)]; setComments(previous => [saved, ...previous.filter(item => item.id !== saved.id)]); onPosted(saved.post_comments_count ?? undefined); }}/>
         <CommentSortMenu value={sort} onChange={setSort}/>
         {error && <CommentFeedback tone="error" message={error}/>}
         {loading ? <p className="pm-inline-comments-status" role="status">Loading comments...</p> : comments.length === 0 ? <p className="pm-inline-comments-status">No comments yet. Start the conversation.</p> : <div className="pm-inline-comments-list">
             {comments.map(comment => <CommentEntry key={`${sort}-${comment.id}`} comment={comment} postId={postId} rootId={comment.id}
                 viewer={viewer} canInteract={canInteract} onJoin={onJoin} activeReply={activeReply}
                 onToggleReply={id => setActiveReply(previous => previous === id ? null : id)}
-                onCreatedReply={addReply} onDeleted={(id, count, retained, rootId, remaining) => { setComments(previous => previous.filter(item => item.id !== id || retained).map(item => item.id === rootId ? { ...item, ...(retained ? { deleted_at: new Date().toISOString(), body: 'Comment deleted', viewer_is_author: false, media_url: null } : {}), replies: item.replies.filter(reply => reply.id !== id), replies_count: remaining ?? item.replies_count } : item).filter(item => !item.deleted_at || (item.replies_count ?? item.replies.length) > 0)); onPosted(count); }}/>)}
+                onCreatedReply={addReply} onDeleted={(id, count, retained, rootId, remaining) => { postedDuringRead.current = postedDuringRead.current.filter(item => item.id !== id); setComments(previous => previous.filter(item => item.id !== id || retained).map(item => item.id === rootId ? { ...item, ...(retained ? { deleted_at: new Date().toISOString(), body: 'Comment deleted', viewer_is_author: false, media_url: null } : {}), replies: item.replies.filter(reply => reply.id !== id), replies_count: remaining ?? item.replies_count } : item).filter(item => !item.deleted_at || (item.replies_count ?? item.replies.length) > 0)); onPosted(count); }}/>)}
         </div>}
         {hasMore && <Link className="pm-inline-comments-more" href={applicationUrl(`/posts/${postId}#post-comments`)}>View all comments</Link>}
     </section>;

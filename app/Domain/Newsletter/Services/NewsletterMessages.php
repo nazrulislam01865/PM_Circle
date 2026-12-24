@@ -38,6 +38,8 @@ final class NewsletterMessages
         'REPEATED_FAILURES' => 'Paused because several scheduled runs failed in a row.',
         'IMAGE_PROVIDER_NOT_CONFIGURED' => 'The shared editorial image connection is not ready.',
         'IMAGE_PROVIDER_STATUS_UNKNOWN' => 'The image provider did not confirm the result.',
+        'IMAGE_FINGERPRINT_UNAVAILABLE' => 'The image uniqueness check was unavailable. No new cover was attached; the normal fallback policy applied.',
+        'DUPLICATE_COVER_IMAGE' => 'The image provider returned an identical previous generated cover. No new cover was attached; the normal fallback policy applied.',
         'IMAGE_RATIO_NOT_SUPPORTED' => 'Set the shared editorial image size to a 16:9 size, such as 1536x864.',
     ];
 

@@ -205,3 +205,38 @@
 .pm-signup .signup-error-alert { display:flex; align-items:flex-start; gap:var(--s2); padding:var(--s3); border:1px solid var(--danger); border-radius:var(--radius-control); background:var(--red-soft); color:var(--danger); font:var(--regular) var(--pm-guide-text-meta)/var(--line-body) var(--font-ui); }
 .pm-signup .signup-error-alert svg { width:var(--icon); height:var(--icon); flex:none; }
 .pm-signup .signup-phone-prefix { display:flex; align-items:center; padding:var(--s2) var(--s3); min-height:var(--control-height); border:1px solid var(--control-border); border-radius:var(--radius-control); color:var(--ink); background:var(--canvas); font:var(--regular) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--font-ui); white-space:nowrap; }
+
+/* Configured Google OAuth is an alternative method, not another email form. */
+.pm-signup .signup-google-option {
+    display: grid;
+    gap: var(--s3);
+    min-width: 0;
+}
+.pm-signup .signup-auth-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    color: var(--muted);
+    font-size: var(--pm-guide-text-meta);
+}
+.pm-signup .signup-auth-divider::before,
+.pm-signup .signup-auth-divider::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--divider);
+}
+.pm-signup .signup-google-button {
+    color: var(--ink);
+    background: var(--surface);
+    border-color: var(--divider);
+    white-space: normal;
+}
+.pm-signup .signup-google-button:not(:disabled):hover {
+    background: var(--canvas);
+    border-color: var(--control-border);
+}
+.signup-google-mark {
+    width: var(--icon);
+    height: var(--icon);
+    flex: none;
+}

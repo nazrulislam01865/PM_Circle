@@ -23,7 +23,7 @@ class StorePostRequest extends FormRequest
             'draft_id' => ['sometimes', 'integer', Rule::exists('posts', 'id')->where('author_id', $this->user()?->id)->where('status', 'draft')->whereNull('deleted_at')],
             'remove_image' => ['sometimes', 'boolean'],
             'topic' => ['required', Rule::in([...\App\Domain\Community\Queries\GrowthConversations::FORMATS, ...\App\Domain\Community\Queries\GrowthConversations::LEGACY])],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', new \App\Rules\SafeMemberUploadName, 'max:5120'],
             'is_anonymous' => [
                 'sometimes', 'boolean',
                 Rule::prohibitedIf(function () {

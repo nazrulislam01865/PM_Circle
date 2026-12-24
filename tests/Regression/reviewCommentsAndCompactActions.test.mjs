@@ -10,7 +10,7 @@ test('comment cap is enforced under a row lock, not by the UI alone',()=>{
  const migration=read('database/migrations/2026_12_01_000003_add_review_comments.php');assert.match(migration,/json\('comments'\)->nullable/);
 });
 test('review textbox remains visible after rating and the edit and delete actions are icon-only',()=>{
- const editor=read('resources/js/components/learning/ReviewEditor.tsx');assert.match(editor,/const limit = 5/);assert.match(editor,/own\?'Post comment':'Save review'/);assert.match(editor,/\{!own && <fieldset/);assert.match(editor,/aria-label="Edit comment"/);assert.match(editor,/aria-label="Delete comment"/);assert.doesNotMatch(read('resources/js/pages/learning/Lesson.tsx'),/>Rate the course</);
+ const editor=read('resources/js/components/learning/ReviewEditor.tsx');assert.match(editor,/const limit = 5/);assert.match(editor,/own\?<CompactTextCommentEntry[^>]*submitLabel="Post comment"/);assert.match(editor,/'Save review'\}/);assert.match(editor,/\{!own && <fieldset/);assert.match(editor,/aria-label="Edit comment"/);assert.match(editor,/aria-label="Delete comment"/);assert.doesNotMatch(read('resources/js/pages/learning/Lesson.tsx'),/>Rate the course</);
 });
 test('course ratings and text publish immediately, with optional manual hide',()=>{
  const catalog=read('app/Domain/Learning/Queries/DemoCourseCatalog.php');assert.match(catalog,/withAvg\('reviews as public_rating', 'rating'\)/);

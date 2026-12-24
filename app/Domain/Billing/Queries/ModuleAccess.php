@@ -18,7 +18,8 @@ final class ModuleAccess
 
     public static function baseline(): array
     {
-        return array_column(self::definitions(), 'defaults', 'key');
+        static $baseline;
+        return $baseline ??= array_column(self::definitions(), 'defaults', 'key');
     }
 
     public function forget(): void
@@ -40,7 +41,7 @@ final class ModuleAccess
     public static function value(string $plan, string $feature, mixed $legacy): mixed
     {
         $index = array_search($plan, ['free', 'plus', 'pro'], true);
-        if ($index === false) return is_array($legacy) ? [] : (is_int($legacy) ? 0 : false);
+        if ($index === false || ! array_key_exists($feature, self::baseline())) return is_array($legacy) ? [] : (is_int($legacy) ? 0 : false);
         $published = app(self::class)->published();
         return $published === null ? $legacy : ($published[$feature][$index] ?? (is_array($legacy) ? [] : (is_int($legacy) ? 0 : false)));
     }
@@ -63,6 +64,7 @@ final class ModuleAccess
 
     public static function refill(array $plan): bool
     {
+        if (\App\Domain\Billing\Policies\FreeRelease::active()) return false;
         // Before the first publication, use the approved refill matrix, not the old paid-only rule.
         $defaults = self::baseline()['refill'];
         $index = array_search($plan['code'], ['free', 'plus', 'pro'], true);

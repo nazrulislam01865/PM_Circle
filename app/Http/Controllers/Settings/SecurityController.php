@@ -38,6 +38,11 @@ class SecurityController extends Controller
                     ->all()
                 : [],
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'googleAuthEnabled' => \App\Support\GoogleMemberAuth::enabled() && \App\Support\GoogleMemberAuth::eligible($request->user()) && $request->user()->onboarding_step >= 3,
+            'googleAccountLinked' => $request->user()->google_subject !== null,
+            'googleAuthError' => $request->session()->get('google_auth_error'),
+            'googleAuthStatus' => $request->session()->get('google_auth_status'),
+            'googleLinkCsrfToken' => \App\Support\GoogleMemberAuth::enabled() && \App\Support\GoogleMemberAuth::eligible($request->user()) && $request->user()->onboarding_step >= 3 ? $request->session()->token() : null,
         ];
 
         if (Features::canManageTwoFactorAuthentication()) {

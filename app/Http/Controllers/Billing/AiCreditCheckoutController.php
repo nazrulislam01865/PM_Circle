@@ -27,7 +27,7 @@ final class AiCreditCheckoutController extends Controller
         return response()->json(['enabled' => $eligible && ($paymentFree ? $remaining > 0 : $providers !== []),
             'eligible' => $eligible, 'payment_free' => $paymentFree, 'remaining_refills' => $remaining,
             'provider' => $providers[0] ?? null, 'providers' => $providers,
-            'packages' => AiPaymentFreeRefill::packages()->orderBy('price_minor')->orderBy('id')
+            'packages' => \App\Domain\Billing\Policies\FreeRelease::active() ? [] : AiPaymentFreeRefill::packages()->orderBy('price_minor')->orderBy('id')
                 ->get(['id', 'code', 'title', 'credits', 'price_minor', 'currency', 'expires_after_days'])]);
     }
 

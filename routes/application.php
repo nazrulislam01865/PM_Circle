@@ -323,6 +323,14 @@ Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::post('/login/verify-code', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'verify'])->block(15, 15);
     Route::post('/api/auth/login-code/cancel', [\App\Http\Controllers\Auth\MemberLoginCodeController::class, 'cancel'])->block(15, 15);
 });
+// Google is a separate member-only OAuth flow; the callback also handles a
+// pre-confirmed signed-in member linking their own existing account.
+Route::get('/auth/google', [\App\Http\Controllers\Auth\GoogleMemberAuthController::class, 'start'])
+    ->middleware(['guest', 'throttle:10,1'])->block(30, 30)->name('google.start');
+Route::get('/auth/google/callback', [\App\Http\Controllers\Auth\GoogleMemberAuthController::class, 'callback'])
+    ->middleware('throttle:10,1')->block(30, 30)->name('google.callback');
+Route::post('/auth/google/link', [\App\Http\Controllers\Auth\GoogleMemberAuthController::class, 'link'])
+    ->middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:5,1'])->block(30, 30)->name('google.link');
 Route::redirect('/join/step/1', \App\Support\ApplicationPath::url('/register'))->name('join.account');
 Route::middleware(['guest', 'throttle:15,1'])->group(function () {
     Route::get('/join/mobile', [OnboardingController::class, 'mobile'])->name('join.mobile');
@@ -609,6 +617,10 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::post('/prompts', [$management, 'publishPrompt'])->name('prompts.publish');
         Route::post('/model-prices', [$management, 'publishPrice'])->name('model-prices.publish');
         $dashboard = \App\Http\Controllers\Admin\AI\AiUsageDashboardController::class;
+        $periodLimits = \App\Http\Controllers\Admin\AI\MemberPeriodLimitController::class;
+        Route::get('/usage-management/member-directory', [$periodLimits,'directory'])->middleware('throttle:40,1')->name('usage-management.member-directory');
+        Route::get('/usage-management/request-allowances', [$periodLimits,'show'])->name('usage-management.request-allowances');
+        Route::put('/usage-management/request-allowances', [$periodLimits,'save'])->name('usage-management.request-allowances.save');
         Route::get('/usage-management', [$dashboard, 'index'])->name('usage-management');
         Route::put('/usage-management/feature-limits/{feature}', [$dashboard, 'saveFeatureLimits'])->name('usage-management.feature-limits');
         Route::get('/usage-management/members', [$dashboard, 'members'])

@@ -1,0 +1,358 @@
+[
+  {
+    "path": ".editorconfig",
+    "status": "added"
+  },
+  {
+    "path": ".gitignore",
+    "status": "added"
+  },
+  {
+    "path": "app/Actions/Fortify/CreateNewUser.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Domain/AI/Services/EditorialCoverFingerprint.php",
+    "status": "added"
+  },
+  {
+    "path": "app/Domain/DailyChallenge/Jobs/GenerateDailyChallengeCover.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Domain/DailyChallenge/Services/DailyChallengeCoverPrompt.php",
+    "status": "added"
+  },
+  {
+    "path": "app/Domain/Newsletter/Jobs/GenerateNewsletterCover.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Domain/Newsletter/Services/NewsletterCoverPrompt.php",
+    "status": "added"
+  },
+  {
+    "path": "app/Domain/Newsletter/Services/NewsletterMessages.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Http/Controllers/Auth/EmailVerificationCodeController.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Http/Controllers/Auth/GoogleMemberAuthController.php",
+    "status": "added"
+  },
+  {
+    "path": "app/Http/Controllers/Billing/TemporaryMembershipController.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Http/Controllers/Onboarding/OnboardingController.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Http/Controllers/Settings/SecurityController.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Http/Requests/Onboarding/SaveProfileRequest.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Models/User.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Providers/FortifyServiceProvider.php",
+    "status": "modified"
+  },
+  {
+    "path": "app/Support/GoogleMemberAuth.php",
+    "status": "added"
+  },
+  {
+    "path": "config/google-auth.php",
+    "status": "added"
+  },
+  {
+    "path": "database/migrations/2026_12_24_000213_add_google_subject_to_users.php",
+    "status": "added"
+  },
+  {
+    "path": "database/migrations/2026_12_24_000214_create_editorial_cover_fingerprints.php",
+    "status": "added"
+  },
+  {
+    "path": "deploy/nginx/pmwaypoint-errors.conf",
+    "status": "added"
+  },
+  {
+    "path": "docker/resume-native/Dockerfile",
+    "status": "added"
+  },
+  {
+    "path": "docs/qa/COMMENT_RESUME_GOOGLE_COVER_MERGE.md",
+    "status": "added"
+  },
+  {
+    "path": "docs/qa/GOOGLE_AUTH_SETUP.md",
+    "status": "added"
+  },
+  {
+    "path": "resources/css/pm-admin.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-career-prototype.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-comment-thread.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-engagement.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-growth-discussion.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-mobile-card-actions.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-post-reactions.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-signup.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-unified-engagement.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/css/pm-unified-post-card.css",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/actions/App/Http/Controllers/Auth/GoogleMemberAuthController.ts",
+    "status": "added"
+  },
+  {
+    "path": "resources/js/actions/App/Http/Controllers/Auth/index.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/actions/App/Http/Controllers/Onboarding/OnboardingController.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/actions/App/Http/Controllers/Settings/SecurityController.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/community/CompactTextCommentEntry.tsx",
+    "status": "added"
+  },
+  {
+    "path": "resources/js/components/community/InlinePostComments.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/community/PostCard.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/community/PostCardV2.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/community/PostEngagementActions.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/dashboard/MemberHomeOverview.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/learning/LessonCommunityPanels.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/learning/ReviewEditor.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/newsroom/GrowthNewsDiscussion.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/components/onboarding/GoogleAuthOption.tsx",
+    "status": "added"
+  },
+  {
+    "path": "resources/js/components/pm/explore-menu.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/hooks/use-flash-toast.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/layouts/admin/AdminLayout.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/layouts/pm/GrowthLayout.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/lib/ai-failure-messages.json",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/lib/application-url.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/auth/RegisterStep1.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/auth/RegisterStep2.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/auth/login.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/billing/MemberBilling.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/community/PostShow.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/events/Show.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/members/Show.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/scenarios/Show.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/pages/settings/security.tsx",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/routes/admin/ai/career-trends/index.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/routes/google/index.ts",
+    "status": "added"
+  },
+  {
+    "path": "resources/js/routes/join/index.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/routes/join/plan/index.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/routes/join/profile/index.ts",
+    "status": "modified"
+  },
+  {
+    "path": "resources/js/routes/user-password/index.ts",
+    "status": "modified"
+  },
+  {
+    "path": "routes/application.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Feature/AI/DailyChallengeReleaseScheduleTest.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Feature/Account/MemberWorkspaceTest.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Feature/Admin/NewsletterTest.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Feature/Auth/GoogleMemberAuthTest.php",
+    "status": "added"
+  },
+  {
+    "path": "tests/Feature/Billing/MemberBillingViewsTest.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Feature/Navigation/GrowthPublicFrontendTest.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Feature/Navigation/PublicChromeRoutingTest.php",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/authDesignAuditCorrections.test.mjs",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/careerTrendCoverComposition.test.mjs",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/editorialImageStrictDimensions.test.mjs",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/flatReactionPresentation.test.mjs",
+    "status": "added"
+  },
+  {
+    "path": "tests/Regression/googleAuthUi.test.mjs",
+    "status": "added"
+  },
+  {
+    "path": "tests/Regression/insightScenarioComposerParity.test.mjs",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/memberHomePlanCards.test.mjs",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/mobileCardActions.test.mjs",
+    "status": "modified"
+  },
+  {
+    "path": "tests/Regression/openDiscussionDefaults.test.cjs",
+    "status": "added"
+  },
+  {
+    "path": "tests/Regression/resumeMemberSurfaceContrast.test.mjs",
+    "status": "added"
+  },
+  {
+    "path": "tests/Regression/reviewCommentsAndCompactActions.test.mjs",
+    "status": "modified"
+  }
+]

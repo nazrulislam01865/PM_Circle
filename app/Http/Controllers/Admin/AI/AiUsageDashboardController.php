@@ -78,7 +78,9 @@ final class AiUsageDashboardController extends Controller
             ->orderByDesc('e.id')->paginate(15, ['*'], 'audit_page')->appends(['tab' => 'reports', 'report' => 'audit']) : null;
 
         return Inertia::render('admin/AiUsageManagement', [
-            'capabilities' => ['quotas' => $canQuotas, 'credits' => $canCredits],
+            'capabilities' => ['quotas' => $canQuotas, 'credits' => $canCredits,
+                'plan_periods' => $canQuotas && StaffAccess::allows($request->user(),'ai_usage.manage'),
+                'member_periods' => $canQuotas && StaffAccess::allows($request->user(),'ai_usage.assign')],
             'configuration' => [
                 'enabled' => (bool) config('pm-ai.enabled'),
                 'subscription_grants_enabled' => (bool) config('pm-ai.subscription_grants_enabled'),

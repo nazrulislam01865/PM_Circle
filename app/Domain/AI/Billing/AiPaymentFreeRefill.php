@@ -21,7 +21,7 @@ final class AiPaymentFreeRefill
 
     public static function enabled(): bool
     {
-        return (bool) config('pm-ai.enabled') && (bool) config('pm-ai.payment_free_refills');
+        return ! \App\Domain\Billing\Policies\FreeRelease::active() && (bool) config('pm-ai.enabled') && (bool) config('pm-ai.payment_free_refills');
     }
 
     public static function packages(): Builder

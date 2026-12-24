@@ -22,7 +22,7 @@ final class UpdatePostRequest extends FormRequest
                 function ($attr,$value,$fail) { if (($this->route('post')->topic === 'Poll') !== ($value === 'Poll')) $fail('A poll cannot be converted to or from another format.'); }],
             'growth_topic' => ['sometimes','nullable','string','max:80',function ($attr,$value,$fail) { if (! in_array($value,[...\App\Domain\Community\Queries\GrowthConversations::topics(), ...($this->route('post')->tags ?? [])],true)) $fail('Choose an available topic.'); }],            // Posts written before the 3,000 limit stay editable at their current length.
             'body' => ['nullable', 'string', 'max:'.max(3000, mb_strlen((string) $this->route('post')->body))],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', new \App\Rules\SafeMemberUploadName, 'max:5120'],
             'remove_image' => ['sometimes', 'boolean'],
         ];
     }

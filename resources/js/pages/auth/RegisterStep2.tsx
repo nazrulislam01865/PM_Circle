@@ -13,10 +13,11 @@ type Props = {
     email?: string;
     emailVerified?: boolean;
     mobileRequired?: boolean;
+    googleSignup?: boolean;
     personal?: {first_name?: string; last_name?: string; gender?: string; date_of_birth?: string};
     legalVersions?: {terms: string; privacy: string; terms_published: boolean; privacy_published: boolean; ready: boolean};
 };
-export default function RegisterStep2({ name = '', isGuest = false, emailVerified = false, mobileRequired = false, personal, legalVersions }: Props) {
+export default function RegisterStep2({ name = '', isGuest = false, emailVerified = false, mobileRequired = false, googleSignup = false, personal, legalVersions }: Props) {
     const [passwordVisible, setPasswordVisible] = useState(false);
     const [confirmationVisible, setConfirmationVisible] = useState(false);
     const form = useForm({
@@ -48,14 +49,14 @@ export default function RegisterStep2({ name = '', isGuest = false, emailVerifie
         if (!['Male', 'Female'].includes(form.data.gender)) errors.gender = 'Select your gender.';
         if (!form.data.date_of_birth) errors.date_of_birth = 'Enter your date of birth.';
         else if (new Date(`${form.data.date_of_birth}T00:00:00`) > new Date()) errors.date_of_birth = 'Date of birth cannot be in the future.';
-        if (isGuest && !meetsPasswordRequirements(form.data.password, form.data.password_confirmation)) errors.password = 'Meet the password requirements and confirm your password.';
+        if (isGuest && !googleSignup && !meetsPasswordRequirements(form.data.password, form.data.password_confirmation)) errors.password = 'Meet the password requirements and confirm your password.';
         if (isGuest && !form.data.legal_acceptance) errors.legal_acceptance = 'Accept the Terms and Privacy Policy to continue.';
         if (Object.keys(errors).length) { form.setError(errors); return; }
         form.transform((data) => ({ ...data, name: `${data.first_name.trim()} ${data.last_name.trim()}` }));
         form.post(applicationUrl('/join/step/2'));
     };
     return (
-        <OnboardingLayout title="Create your account" subtitle="Complete your profile and set a secure password. You can add optional details later." step={3} mobileRequired={mobileRequired} verified={emailVerified ? (mobileRequired ? "Email and mobile number verified" : "Email verified") : undefined}>
+        <OnboardingLayout title="Create your account" subtitle={isGuest && googleSignup ? "Complete your profile and accept the Terms and Privacy Policy. You'll use Google to sign in." : "Complete your profile and set a secure password. You can add optional details later."} step={3} mobileRequired={mobileRequired} verified={emailVerified ? (mobileRequired ? "Email and mobile number verified" : "Email verified") : undefined}>
             <Head title="Create your account" />
             <form className="signup-form" onSubmit={submit} noValidate>
                 <section aria-label="Personal information">
@@ -67,7 +68,8 @@ export default function RegisterStep2({ name = '', isGuest = false, emailVerifie
                         <SignupField id="signup-dob" label="Date of birth" required error={form.errors.date_of_birth}><SignupInput id="signup-dob" invalid={!!form.errors.date_of_birth} aria-describedby={form.errors.date_of_birth ? "signup-dob-error" : undefined} type="date" required min="1900-01-01" max={new Date().toISOString().slice(0, 10)} autoComplete="bday" value={form.data.date_of_birth} onChange={e => { form.setData('date_of_birth', e.target.value); form.clearErrors('date_of_birth'); }}/></SignupField>
                     </div>
                 </section>
-                {isGuest && <section className="signup-password-section" aria-label="Password fields">
+                {isGuest && googleSignup && <p className="signup-contact-confirm" role="status">Your Google email is verified. No new password is needed to continue.</p>}
+                {isGuest && !googleSignup && <section className="signup-password-section" aria-label="Password fields">
                     <h2 className="signup-section-title">Account security</h2>
                     <div className="signup-fields-stack">
                         <SignupField id="signup-password" label="Password" required error={form.errors.password}>

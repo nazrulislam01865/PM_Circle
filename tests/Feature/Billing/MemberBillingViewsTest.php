@@ -76,6 +76,9 @@ final class MemberBillingViewsTest extends TestCase
         $this->actingAs($member)->get(route('membership.index'))->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('billing/GrowthMembership')
                 ->where('currentPlanCode', 'free')->has('plans', 3)->etc());
+        $this->actingAs($member)->get(route('membership.index', ['view' => 'membership']))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->component('billing/GrowthMembership')
+                ->where('currentPlanCode', 'free')->has('plans', 3)->etc());
         $this->get(route('membership.index', ['view' => 'plans']))->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('billing/Membership')->has('plans', 3)->etc());
         $this->assertDatabaseCount('payment_orders', 0);

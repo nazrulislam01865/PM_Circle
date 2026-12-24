@@ -1,3 +1,4 @@
+import { AiMemberDirectory, AiPeriodAllowances } from '@/components/admin/ai/AiPeriodAllowances';
 import { applicationUrl } from '@/lib/application-url';
 import { aiFailureMessage, aiStatusMessage } from '@/lib/ai-failure-message';
 import { RegistryTable, WorkspacePagination, WorkspaceTabs, type Page } from '@/components/admin/ai/WorkspaceNavigation';
@@ -14,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { type AiAllowance } from '@/components/admin/ai/AiAllocationEditors';
 
-type Permission = { quotas: boolean; credits: boolean };
+type Permission = { quotas: boolean; credits: boolean; plan_periods?: boolean; member_periods?: boolean };
 
 type Override = {
     id: number; user_id: number; member_name: string; member_email: string; feature_scope: string;
@@ -203,10 +204,12 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
             onSave={async data => { await act('plan-configuration', () => api('/admin/ai/plan-configuration', { method: 'PUT', data }), 'Membership AI configuration saved.'); }}
             controls={<>{capabilities.credits && <Link className="pm-admin-button" href={applicationUrl('/admin/module-access')}>Membership access</Link>}
                 <Link className="pm-admin-button" href={applicationUrl('/admin/ai/refill-packages')}>Refill packages</Link></>}/>}
+        {tab === 'plans' && capabilities.plan_periods && <AiPeriodAllowances api={api}/>}
         {tab === 'pricing' && (capabilities.quotas ? <AiFeatureLimitEditor key={initialFeature ?? 'all'} initialFeature={initialFeature} rows={featureLimits} busy={busy !== null}
             onSave={(code, data) => act(`feature-limits-${code}`, () => api(`/admin/ai/usage-management/feature-limits/${code}`, { method: 'PUT', data }), 'Credit pricing and safety settings saved.')}/> : <p role="alert" className="pm-admin-notice pm-admin-notice-error">Credit pricing requires AI quota management permission.</p>)}
         {tab === 'members' && <>
             {!capabilities.quotas && !capabilities.credits ? <p className="pm-admin-notice pm-admin-notice-error">Member lookup requires AI quota or credit management permission.</p> : <>
+                <AiMemberDirectory api={api} locked={busy !== null || !!grant.external_reference} onSelect={id=>void act('member',()=>loadMember(id),'Member details loaded.')}/>
                 <section className="pm-admin-panel pm-ai-admin-section"><div className="pm-ai-admin-section-heading"><h2>Find a member</h2><p>Search by name or email to manage AI credits and access.</p></div>
                     <form className="pm-ai-admin-search" onSubmit={findMember}><Input type="search" aria-label="Member name or email" placeholder="Search name or email" minLength={2} maxLength={80} disabled={busy !== null || !!grant.external_reference} value={search} onChange={e => {setSearch(e.target.value); setSearched(false); setSearchError(''); setCandidates([]); setSelected(null); setGrant({credits:'', external_reference:'', expires_at:'', reason:''});}}/>
                         <Button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy !== null || !!grant.external_reference || search.trim().length < 2}><Search size={17}/>{busy === 'search' ? 'Searching…' : 'Find member'}</Button></form>
@@ -236,6 +239,7 @@ export default function AiUsageManagement({ capabilities, configuration, totals,
                         <UsageMeter title="Shared simultaneous requests" used={selected.concurrent.used} pending={selected.concurrent.pending} limit={selected.concurrent.limit}/>
 
                     </section>
+                    {capabilities.member_periods && !selected.member.is_admin && <AiPeriodAllowances key={selected.member.id} api={api} memberId={selected.member.id}/>}
                     {capabilities.quotas && <details className="pm-admin-panel pm-ai-admin-section pm-ai-admin-free-section" key={`restriction-${selected.member.id}`}><summary>Manage concurrency restriction</summary><p className="pm-admin-hint">Plan limit: {fmt(selected.plan_concurrency)} · Effective limit: {fmt(selected.concurrent.limit)}. Set a lower cap or zero to pause new requests.</p>
                         <form className="pm-ai-admin-form" onSubmit={event => {event.preventDefault(); void act('member-cap', () => api(`/admin/ai/usage-management/members/${selected.member.id}/concurrency`, {method:'PUT', data:{max_concurrent:Number(restriction.max_concurrent), ends_at:restriction.ends_at ? fromLocal(restriction.ends_at) : null, reason:restriction.reason.trim()}}), 'Member restriction saved.', () => loadMember(selected.member.id));}}>
                             <div className="pm-admin-field-grid">

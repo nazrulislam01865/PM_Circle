@@ -4,6 +4,7 @@ export type DashboardPlan = 'free' | 'premium' | 'pro';
 export type MemberFeatureAccess = { examSimulator: boolean; pmp: boolean; resume: boolean; resumeAi?: boolean; interview?: boolean; events?: boolean; achievements?: boolean; activity?: boolean; insights?: boolean; resumeMinimum: string; examSample?: boolean; examBrowse?: boolean; courseBrowse?: boolean; courseTiers?: ('free' | 'plus' | 'pro')[]; learningProgress?: boolean; certificate?: boolean; daily?: boolean; profile?: boolean; community?: boolean; trends?: boolean; account?: boolean; help?: boolean; interviewResults?: boolean };
 export type DashboardTab = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'private';
 export type DashboardPost = {
+    tags?: string[] | null; aiGenerated?: boolean; viewerFollows?: boolean; commentsClosed?: boolean;
     id: number; title: string | null; body: string; image_path?: string | null; topic: string;
     is_anonymous?: boolean; visibility?: string; author: string; authorId?: number | null; authorHasPublicProfile?: boolean; authorProfileUrl?: string | null; authorRole: string | null; authorAvatar?: string | null; publishedAt: string | null;
     comments: number; reactions: number; reactionBreakdown?: import('@/components/community/PostReactions').ReactionCounts;

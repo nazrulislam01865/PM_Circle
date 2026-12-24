@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('module rules are part of the shared availability rules and win over page rules', () => {
+test('Free-release ceilings precede module controls, which precede individual page rules', () => {
     const service = read('app/Support/Admin/PageVisibility.php');
-    assert.match(service, /\[\.\.\.ModuleControl::rules\(\), \.\.\.self::disabled\(self::load\(\)\['settings'\]\)\]/);
+    const active = service.slice(service.indexOf('private static function active('), service.indexOf('public static function available('));
+    assert.ok(active.includes('FreeRelease::visibilityRules()'), 'Free-launch ceiling is present');
+    assert.ok(active.includes('ModuleControl::rules()'), 'admin module policy is retained');
+    assert.ok(active.includes("self::disabled(self::load()['settings'])"), 'admin page policy is retained');
+    assert.ok(active.indexOf('FreeRelease::visibilityRules()') < active.indexOf('ModuleControl::rules()'), 'release ceiling first');
+    assert.ok(active.indexOf('ModuleControl::rules()') < active.indexOf('self::disabled('), 'module policy before per-page policy');
     // One query and one cache entry serve both settings, which keeps the homepage query budget.
     assert.match(service, /whereIn\('key', \[self::KEY, ModuleControl::KEY\]\)/);
     assert.match(read('app/Http/Controllers/Admin/ModuleControlController.php'), /PageVisibility::clearCache\(\)/);

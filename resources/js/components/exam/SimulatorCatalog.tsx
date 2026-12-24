@@ -97,7 +97,7 @@ function SimulatorFilters({ filters, onChange }: { filters: Filters; onChange: (
 
 function PmpSpotlight() {
     const copy = useContext(CatalogContext).spotlight;
-    const benefits = [1, 2, 3, 4, 5].map(n => [copy[`benefitTitle${n}` as keyof typeof copy], copy[`benefitDescription${n}` as keyof typeof copy]]);
+    const benefits = [1, 2, 3, 4, 5].map(n => [(copy[`benefitTitle${n}` as keyof typeof copy] === '3,000+ practice questions' ? 'Practice questions' : copy[`benefitTitle${n}` as keyof typeof copy]), copy[`benefitDescription${n}` as keyof typeof copy]]);
     return <section className="pm-sim-spotlight" aria-labelledby="pm-sim-spotlight-title">
         <img className="pm-sim-spotlight-photo" src={copy.image || "/images/home/prototype/exam.webp"} alt={copy.imageAlt} width={450} height={600} loading="lazy" decoding="async" />
         <div className="pm-sim-spotlight-copy">
@@ -111,15 +111,14 @@ function PmpSpotlight() {
 function LearnerReviews() {
     const content = useContext(CatalogContext);
     const { reviews: copy } = content;
-    const sampleReviews = [1, 2, 3, 4, 5].map(id => ({ ...content[`review-${id}` as ReviewKey], id }));
+    const sampleReviews = [1, 2, 3, 4, 5].map(id => ({ ...content[`review-${id}` as ReviewKey], id }))
+        .filter(review => review.name.trim() && review.quote.trim() && !/^Sample learner [1-5]$/i.test(review.name.trim()));
     const [start, setStart] = useState(0);
-    const [reviewNotice, setReviewNotice] = useState(false);
-    const lastStart = sampleReviews.length - 3;
+    const lastStart = Math.max(0, sampleReviews.length - 3);
+    if (!sampleReviews.length) return null;
     return <section className="pm-sim-reviews" aria-labelledby="pm-sim-reviews-heading">
-        <div className="pm-sim-section-row"><div><h2 id="pm-sim-reviews-heading">{copy.title}</h2><p>{copy.description}</p></div>
-            <button type="button" className="pm-sim-action is-primary" onClick={() => setReviewNotice(value => !value)} aria-expanded={reviewNotice}>{copy.buttonLabel}</button>
+        <div className="pm-sim-section-row"><div><h2 id="pm-sim-reviews-heading">{copy.title}</h2><p> {copy.description === catalogDefaults.reviews.description ? '' : copy.description}</p></div>
         </div>
-        {reviewNotice && <p className="pm-sim-review-notice" role="status">{copy.notice}</p>}
         <div className="pm-sim-review-grid">{sampleReviews.slice(start, start + 3).map(review => <article className="pm-sim-review-card" key={review.id}>
             <span className="pm-sim-quote" aria-hidden="true">“</span>
             <p>{review.quote}</p>
@@ -127,7 +126,7 @@ function LearnerReviews() {
         </article>)}</div>
         <div className="pm-sim-pagination" aria-label={copy.paginationLabel}>
             <button type="button" aria-label={copy.previousLabel} onClick={() => setStart(current => Math.max(0, current - 1))} disabled={start === 0}><ChevronLeft aria-hidden="true" size={18}/></button>
-            <span aria-live="polite">{start + 1}–{start + 3} of {sampleReviews.length}</span>
+            <span aria-live="polite">{start + 1}–{Math.min(start + 3, sampleReviews.length)} of {sampleReviews.length}</span>
             <button type="button" aria-label={copy.nextLabel} onClick={() => setStart(current => Math.min(lastStart, current + 1))} disabled={start === lastStart}><ChevronRight aria-hidden="true" size={18}/></button>
         </div>
     </section>;

@@ -1,6 +1,6 @@
 /** The Laravel route mount is presentation/transport only. Keep stored logical URLs stable. */
 const roots = new Set([
-    'about', 'activity-log', 'admin', 'ai', 'ai-resume-assistant', 'api', 'billing',
+    'about', 'activity-log', 'admin', 'ai', 'ai-resume-assistant', 'api', 'auth', 'billing',
     'community', 'contact', 'daily-challenge', 'dashboard', 'discover-pm', 'email',
     'events', 'exam-simulator', 'exams', 'explore-ai', 'forgot-password', 'help-center',
     'how-to-purchase', 'interview-preparation', 'join', 'learning', 'login', 'logout',

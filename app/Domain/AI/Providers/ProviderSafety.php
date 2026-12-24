@@ -161,6 +161,8 @@ final class ProviderSafety
             'scenario_generate' => isset($fields['template_issues']) ? 3 : 1,
             'daily_challenge_review', 'scenario_review', 'scenario_comment_review' => isset($context['rubric']) ? 1 : null,
             'trend_draft' => isset($fields['article']) ? (isset($fields['quality']) ? 5 : 4) : null,
+            'newsletter_scan' => isset($fields['ranked']) ? 1 : null,
+            'newsletter_write' => isset($fields['body_markdown']) ? (isset($fields['tags']) ? 4 : (isset($fields['reference_keys']) ? 3 : (isset($fields['presentation']) ? 2 : 1))) : null,
             default => null,
         };
         if ($version === null) return;

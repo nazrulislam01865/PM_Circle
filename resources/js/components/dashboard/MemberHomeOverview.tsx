@@ -64,7 +64,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
 
         {planUsage ? <><OverviewSummaryCard title="Plan & usage" icon={<Wallet aria-hidden="true" />}
             status={<span className="pm-member-overview-summary-pill">{planLabel}</span>}
-            href="/membership" action="View usage">
+            href="/membership?view=usage" action="View usage">
             <p className="pm-member-overview-summary-copy">{`${planUsage.creditsRemaining.toLocaleString('en-US')} AI credits remaining`}</p>
         </OverviewSummaryCard>
 

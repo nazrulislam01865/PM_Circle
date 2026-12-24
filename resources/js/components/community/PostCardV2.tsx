@@ -33,7 +33,7 @@ export function PostCardV2({ post, canInteract = false, onJoin, sample = false }
             {sample ? <PreviewEngagementActions href={href} reactions={post.reactions_count ?? post.likes_count ?? 0} onJoin={onJoin} showSave/>
                 : <PostEngagementActions postId={post.id} initial={post.viewer_reaction}
                     total={post.reactions_count ?? post.likes_count ?? 0} breakdown={post.reaction_breakdown}
-                    comments={post.comments_count} canInteract={canInteract} onJoin={onJoin} inlineComments={false} showSave secondary={secondary} />}
+                    comments={post.comments_count} canInteract={canInteract} onJoin={onJoin} inlineComments={canInteract && !post.comments_closed} showSave secondary={secondary} />}
         </footer>
     </article>;
 }

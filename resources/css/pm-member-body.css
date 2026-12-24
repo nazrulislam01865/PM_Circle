@@ -287,3 +287,175 @@
     .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-catalog-search,
     .pm-app.pm-member-sidebar-layout .pm-dash-body .pm-catalog-toolbar-end { flex: 1 1 100%; width: 100%; }
 }
+
+/* Both the dashboard and public-style member routes sit on one workspace canvas.
+   Only the member shell owns the outer rail and the breadcrumb-to-heading gap;
+   preserve tinted features, long-form reading measures, and public hero spacing. */
+.pm-app.pm-member-sidebar-layout {
+    --pm-member-canvas: var(--canvas);
+    --pm-member-card-surface: var(--surface);
+    --pm-member-card-line: var(--border);
+    --pm-member-card-corner: var(--radius-card);
+    --pm-member-title-gap: var(--s4);
+}
+.pm-app.pm-member-sidebar-layout :is(.pm-dash-workspace,.pm-member-growth-content) { background-color: var(--pm-member-canvas); }
+.pm-app.pm-member-sidebar-layout .pm-dash-body > .pm-member-breadcrumb { margin-block-end: var(--pm-member-title-gap); }
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content > :is(.wrap,.reader,.section),
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content > div > .wrap:first-child {
+    margin-block-start: 0; padding-block-start: 0;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content > .wrap,
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content > div > .wrap:first-child {
+    width: 100%; max-width: 100%; padding-inline: 0 !important;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content .intro:first-child,
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content .growth-news .intro:first-child {
+    padding-block-start: 0; padding-block-end: var(--pm-member-title-gap); margin-block-start: 0;
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body :is(.intro,.pm-member-workspace-heading) h1 {
+    margin-top: 0; font: var(--bold) var(--text-h1)/var(--line-h1) var(--font-ui);
+    color: var(--ink); letter-spacing: var(--pm-guide-tracking-h1);
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body :is(.pm-dash-card,.pm-panel,.pm-member-overview-card,.pm-post-composer-card,.growth-ui .card:not(.mintcard,.soft,.subtle,.dark,.pm-prototype-member-explore *)) {
+    background-color: var(--pm-member-card-surface);
+    border: var(--pmw-border-width, 1px) solid var(--pm-member-card-line);
+    border-radius: var(--pm-member-card-corner); box-shadow: none;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-feed-card-scope { background: transparent; min-width: 0; }
+.pm-app.pm-member-sidebar-layout .growth-ui .pm-community-feed-card {
+    margin: 0; padding: var(--pmw-card-padding); color: var(--ink);
+    font: var(--regular) var(--text-body)/var(--line-body) var(--font-ui);
+}
+.pm-app.pm-member-sidebar-layout .pm-member-footer .pm-unified-footer-social a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: var(--control-touch); min-height: var(--control-touch);
+}
+.pm-member-footer .pm-unified-footer-social img { width: 1.375rem; height: 1.375rem; object-fit: contain; }
+
+
+/* Match the Certificates workspace: one existing violet canvas, a bare page
+   rail and independent content cards. Explicit member layout containers and
+   audited route shells only; never reset arbitrary cards, forms or dialogs. */
+.pm-app.pm-member-sidebar-layout .pm-dash-workspace {
+    background-color: var(--pm-member-canvas);
+}
+.pm-app.pm-member-sidebar-layout :is(.pm-dash-body,.pm-member-growth-content,.pm-member-page-surface) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+.pm-app.pm-member-sidebar-layout :is(.pm-dash-body,.pm-member-page-surface) > :is(
+    .pm-course-reference,.pm-learn-v3,.pm-learn-content,.pm-course-catalog,
+    .pm-exam-page,.pm-profile-page,.pm-interview,.pm-member-settings,
+    .pm-account-page,.pm-feature-page,.pm-compare-page,.pm-member-discussions,
+    .pm-challenge-page,.pm-ach-workspace,.pm-activity-page,.pm-launch,
+    .pm-ai-usage.au-page,.gw-workspace,.pm-public-trends-page,.pm-events-page,
+    .pm-public-resume-page,.pm-simulators-page,.pm-terms-page,.pm-about-page,
+    .pm-contact-page,.pm-pmp-public-page
+),
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > .pm-resume-workspace,
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > .co.wrap.section,
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > .pm-course-reference > .co.wrap.section {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > .co.wrap.section,
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > .pm-course-reference > .co.wrap.section {
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-block-start: 0;
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body .pm-member-page-surface .co-learning-library > .intro {
+    padding-block-start: 0;
+    margin-block-start: 0;
+}
+
+/* The signed-in practice page inherits the shared breadcrumb gap, not the guest landing-page inset. */
+.pm-app.pm-member-sidebar-layout .pm-dash-body > .pm-pmp-public-page {
+    padding-block-start: 0;
+}
+
+/* Match the plain Certificates heading rail on the four remaining audited
+   member outliers. These are structural headings only; working cards and
+   public/admin route variants retain their existing presentation. */
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > .pm-contact-page > .pm-contact-container {
+    padding-block-start: 0;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface.pm-saved-posts-route > .intro {
+    padding-block-start: 0;
+    margin-block-start: 0;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface.pm-saved-posts-route .pm-saved-posts-parent-link {
+    display: inline-block;
+    margin-block-start: var(--s2);
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body :is(
+    .pm-resume-workspace.pm-career-surface > .pm-resume-builder,
+    .pm-resume-entry.pm-career-surface,
+    .pm-interview-flow.pm-career-surface
+) > .career-hero {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+    flex-wrap: wrap;
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body .pm-resume-entry.pm-career-surface > .career-hero {
+    display: grid;
+    align-items: start;
+    gap: var(--s2);
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body :is(
+    .pm-resume-workspace.pm-career-surface > .pm-resume-builder,
+    .pm-resume-entry.pm-career-surface,
+    .pm-interview-flow.pm-career-surface
+) > .career-hero h1 {
+    font: var(--pm-guide-static-h1-weight) var(--text-h1)/var(--line-h1) var(--font-ui);
+    color: var(--ink);
+    letter-spacing: var(--pm-guide-tracking-h1);
+    overflow-wrap: anywhere;
+    margin: var(--s2) 0 var(--s1);
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body :is(
+    .pm-resume-workspace.pm-career-surface > .pm-resume-builder,
+    .pm-resume-entry.pm-career-surface,
+    .pm-interview-flow.pm-career-surface
+) > .career-hero p {
+    font: var(--regular) var(--pm-guide-text-lead)/var(--line-body) var(--font-ui);
+    color: var(--muted);
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body:has(.pm-member-page-surface > #explore-ai-top) {
+    background: transparent;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > #explore-ai-top.pm-ai-overview.aip-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-block-start: 0;
+    background: transparent;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > #explore-ai-top.pm-ai-overview.aip-page > .aip-hero {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+    align-items: start;
+}
+.pm-app.pm-member-sidebar-layout .pm-member-page-surface > #explore-ai-top.pm-ai-overview.aip-page > .aip-hero h1 {
+    margin: var(--s2) 0 var(--s1);
+    font: var(--pm-guide-static-h1-weight) var(--text-h1)/var(--line-h1) var(--font-ui);
+    color: var(--ink);
+    letter-spacing: var(--pm-guide-tracking-h1);
+    overflow-wrap: anywhere;
+}

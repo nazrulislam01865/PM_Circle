@@ -17,7 +17,11 @@ test('image job uses report context and records visual direction using existing 
     assert.match(job, /EditorialImageConnection::request\(\$model, \$prompt, \$size\)/);
     assert.match(prompt, /->limit\(5\)->get/);
     assert.match(prompt, /array_diff\(array_keys\(self::DIRECTIONS\), \$used\)/);
-    assert.match(job, /Create one editorial photograph-style illustration for a fictional project-management learning scenario/);
+    assert.match(job, /DailyChallengeCoverPrompt::build/);
+    const daily = read('app/Domain/DailyChallenge/Services/DailyChallengeCoverPrompt.php');
+    assert.match(daily, /fictional project-management learning scenario/);
+    assert.match(daily, /'decision_question' => self::referenceExcerpt\(\$scenario\['learner_prompt'\]/);
+    assert.match(daily, /array_diff\(array_keys\(self::DIRECTIONS\)/);
 });
 test('advanced panel removed while saved connection and image settings remain', () => {
     const page = read('resources/js/pages/admin/CareerTrendSettings.tsx');

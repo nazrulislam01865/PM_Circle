@@ -225,7 +225,14 @@ final class PageVisibility
     /** Switched-off modules come first, so their message wins over an individually hidden page. */
     private static function active(): array
     {
-        return [...ModuleControl::rules(), ...self::disabled(self::load()['settings'])];
+        $unfinished = [];
+        if (\App\Domain\Billing\Policies\FreeRelease::active()) {
+            $user = app()->bound('request') ? request()->user() : null;
+            if (!$user || (!StaffAccess::active($user) && app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user) === 'free')) {
+                $unfinished = \App\Domain\Billing\Policies\FreeRelease::unfinishedVisibilityRules();
+            }
+        }
+        return [...\App\Domain\Billing\Policies\FreeRelease::visibilityRules(), ...$unfinished, ...ModuleControl::rules(), ...self::disabled(self::load()['settings'])];
     }
 
     public static function available(string $path): bool

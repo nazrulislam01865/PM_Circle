@@ -71,7 +71,7 @@ final class CommunityImageVariants
         $selected = $optimized ? $variant : $path;
         $ext = strtolower(pathinfo($selected, PATHINFO_EXTENSION));
 
-        return response()->file($disk->path($selected), [
+        $response = response()->file($disk->path($selected), [
             'Content-Type' => match ($ext) {
                 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif', default => 'image/jpeg',
             },
@@ -81,6 +81,12 @@ final class CommunityImageVariants
                 : 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+        // BinaryFileResponse defaults to public during construction; explicitly apply visibility afterwards.
+        if (! $public) {
+            $response->setPrivate();
+        }
+
+        return $response;
     }
 
     public function deleteVariants(string $diskName, string $path): void

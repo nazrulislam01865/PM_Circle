@@ -40,7 +40,7 @@ final class TemporaryMembershipController extends Controller
         if ($screen = app(MemberBillingViews::class)->render($request, $onboarding, $current)) {
             return $screen;
         }
-        if (! $request->filled('view') && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
+        if ((! $request->filled('view') || $request->query('view') === 'membership') && ! $request->session()->get('errors')?->has('plan') && ! $request->session()->get('errors')?->has('months')) {
             $plans = $onboarding->catalog();
             $code = $current->code($request->user());
             $name = collect($plans)->firstWhere('code', $code)['name'] ?? \App\Models\Plan::query()->where('code', $code)->value('name') ?? ucfirst($code);

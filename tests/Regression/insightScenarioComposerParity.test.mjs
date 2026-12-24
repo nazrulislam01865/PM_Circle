@@ -68,5 +68,5 @@ test('Insights heading and generated label share the blue badge palette', () => 
 });
 test('text-only comment composer uses shared avatar alignment without changing media composers', () => {
     assert.match(composer, /!allowMedia \? ' pm-comment-compose--text-only'/);
-    assert.match(read('resources/css/pm-comment-thread.css'), /\.pm-comment-compose--text-only > \.pm-avatar/);
+    assert.match(read('resources/css/pm-comment-thread.css'), /\.pm-comment-compose > \.pm-avatar\s*\{[^}]*margin-block-start/);
 });

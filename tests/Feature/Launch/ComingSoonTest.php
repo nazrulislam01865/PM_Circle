@@ -25,6 +25,10 @@ final class ComingSoonTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertSee('class="brand" href="'.url('/').'" aria-label="PMwaypoint home"', false)
+            ->assertDontSee('class="brand" href="#"', false)
+            ->assertSee('property="og:title" content="PMwaypoint — Your Next Waypoint"', false)
+            ->assertSee('property="og:image" content="'.rtrim(config('app.url'), '/').'/images/branding/pmwaypoint.png"', false)
             ->assertSee('<title>PMwaypoint — Your Next Waypoint</title>', false)
             ->assertSee('<meta name="theme-color" content="#211D35">', false)
             ->assertSee('Your next waypoint<span>is almost here.</span>', false)

@@ -4,7 +4,9 @@ import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
 import { router } from '@inertiajs/react';
 import { AlertCircle, Heart } from 'lucide-react';
 import { PostCheckCard, PrivatePostPagination } from '@/components/community/PostCheckCard';
-import { PostCard, type PostPreview } from '@/components/community/PostCard';
+import { GrowthPost, type GrowthPostPreview } from '@/components/community/growth/GrowthPost';
+import '../../../css/pm-growth-prototype.css';
+import '../../../css/pm-growth-community.css';
 import { FeedScopeTabs } from '@/components/community/FeedScopeTabs';
 import type { DashboardFeedProps, DashboardPost, DashboardTab } from '@/types/dashboard';
 import { VirtualizedFeed } from '@/components/community/VirtualizedFeed';
@@ -19,8 +21,9 @@ const samplePortraits: Record<string, string> = { 'Sara Ahmed': 'sara', 'Priya N
 function FeedItem({ post, demo, onReactionChange, onCommentAdded, onSavedChange, onHiddenChange, onRemoved, onUpdated, onMuteChange, onVoteChanged }: { post: DashboardPost; demo: boolean; onHiddenChange: (hidden: boolean) => void; onRemoved: () => void; onUpdated: (updated: { body: string; image_path: string | null; status?: string }) => void; onMuteChange: (muted: boolean) => void; onReactionChange: (reaction: DashboardPost['reaction'], count: number, counts: NonNullable<DashboardPost['reactionBreakdown']>, version?: number | null) => void; onCommentAdded: (count?: number) => void; onSavedChange: (saved: boolean) => void; onVoteChanged: (choice: number, options: NonNullable<DashboardPost['pollOptions']>) => void }) {
     const avatar = post.authorAvatar || (demo && samplePortraits[post.author]
         ? `/images/dashboard/${samplePortraits[post.author]}.webp` : null);
-    const preview: PostPreview = {
+    const preview: GrowthPostPreview = {
         id: post.id, title: post.title, body: post.body, image_path: post.image_path,
+        tags: post.tags, ai_generated: post.aiGenerated, viewer_follows: post.viewerFollows, comments_closed: post.commentsClosed,
         topic: post.topic, published_at: post.publishedAt,
         comments_count: post.comments, reactions_count: post.reactions, reaction_breakdown: post.reactionBreakdown, engagement_version: post.engagementVersion,
         viewer_reaction: post.reaction, viewer_saved: post.saved, viewer_hidden: post.hidden,
@@ -29,9 +32,9 @@ function FeedItem({ post, demo, onReactionChange, onCommentAdded, onSavedChange,
         poll_options: post.pollOptions, viewer_vote: post.viewerVote,
         author: { name: post.author, id: post.authorId ?? undefined, profile_url: post.authorProfileUrl ?? null, profile: post.authorHasPublicProfile || (demo && !post.authorId) ? { avatar_path: avatar, role: post.authorRole } : null },
     };
-    return <PostCard post={preview} isGuest={false} communityAppearance onReactionChange={onReactionChange}
+    return <div className="growth-ui pm-member-feed-card-scope"><GrowthPost post={preview} isGuest={false} onReactionChange={onReactionChange}
         onCommentAdded={onCommentAdded} onSavedChange={onSavedChange} onHiddenChange={onHiddenChange}
-        onRemoved={onRemoved} onUpdated={onUpdated} onMuteChange={onMuteChange} onVoteChanged={onVoteChanged}/>;
+        onRemoved={onRemoved} onUpdated={onUpdated} onMuteChange={onMuteChange} onVoteChanged={onVoteChanged}/></div>;
 }
 
 export function DashboardFeed({ dashboard, progressive = false }: { dashboard: DashboardFeedProps; progressive?: boolean }) {

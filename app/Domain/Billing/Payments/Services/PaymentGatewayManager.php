@@ -16,7 +16,7 @@ final class PaymentGatewayManager
         $selected = config('payments.provider');
         $provider ??= $selected;
         if (! in_array($provider, ['bkash', 'nagad', 'sslcommerz'], true)
-            || ($forCheckout && (! config('payments.enabled') || $provider !== $selected))) {
+            || ($forCheckout && (\App\Domain\Billing\Policies\FreeRelease::active() || ! config('payments.enabled') || $provider !== $selected))) {
             throw new PaymentFailure('PAYMENT_GATEWAY_NOT_CONFIGURED', 503);
         }
 
@@ -31,7 +31,7 @@ final class PaymentGatewayManager
     /** AI refills accept only the two approved Bangladesh providers; membership keeps its existing default. */
     public function aiRefillProviders(): array
     {
-        if (! config('payments.enabled') || ! config('pm-ai.purchases_enabled')
+        if (\App\Domain\Billing\Policies\FreeRelease::active() || ! config('payments.enabled') || ! config('pm-ai.purchases_enabled')
             || ! config('payments.redirect_hosts', [])) {
             return [];
         }

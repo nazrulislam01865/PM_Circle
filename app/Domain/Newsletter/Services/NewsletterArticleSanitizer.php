@@ -163,6 +163,11 @@ final class NewsletterArticleSanitizer
                 $node->removeAttribute($name);
             }
         }
+        if ($node->tagName === 'input') {
+            // Article task lists are display-only, never an interactive credential form.
+            $node->setAttribute('type', 'checkbox');
+            $node->setAttribute('disabled', 'disabled');
+        }
         if ($node->tagName === 'a' && $node->hasAttribute('href')) {
             $node->setAttribute('rel', 'noopener noreferrer nofollow');
             $node->setAttribute('target', '_blank');
@@ -177,11 +182,14 @@ final class NewsletterArticleSanitizer
             return true;
         }
 
-        return (bool) preg_match('/^url\(\s*[\'"]?#/i', $value);
+        return (bool) preg_match('/^url\(\s*([\'"]?)#[A-Za-z_][A-Za-z0-9_.:-]*\\1\s*\)$/iD', $value);
     }
 
     private static function safeUrl(string $value): bool
     {
+        if (preg_match('/[\x00-\x20\x7f\\\\]/', $value) || str_starts_with($value, '//')) {
+            return false;
+        }
         $value = trim($value);
         if ($value === '' || $value[0] === '#' || $value[0] === '/') {
             return true;

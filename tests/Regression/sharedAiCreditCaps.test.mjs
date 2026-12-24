@@ -16,7 +16,16 @@ test('paid operations do not expose or submit optional caps', () => {
 
 test('legacy paid caps cannot block wallet admission and global budget accounting stays intact', () => {
     const gateway = read('app/Domain/AI/Services/AiGateway.php');
-    assert.match(gateway, /if \(\$featureCode === 'daily_challenge_review' \|\| \(! AiFeatureCatalog::usesSharedCredits\(\$featureCode\) && \$feature->daily_limit !== null\)\)/);
+    // Explicit period limits apply under the member lock, after the rechecked entitlement and
+    // duplicate receipt, before the legacy fallback or request / credit reservation.
+    const periodAdmission = gateway.indexOf('$explicitPeriod = AiMemberPeriodLimits::admit(');
+    assert.ok(periodAdmission > gateway.indexOf('if ($duplicate) {'));
+    assert.ok(periodAdmission > gateway.indexOf('$current = $this->plans->fresh($user)'));
+    assert.ok(periodAdmission < gateway.indexOf("$requestId = DB::table('ai_requests')->insertGetId("));
+    assert.ok(periodAdmission < gateway.indexOf('$this->budget->reserve('));
+    assert.match(gateway, /if \(! \$explicitPeriod && \(\$featureCode === 'daily_challenge_review' \|\| \(! AiFeatureCatalog::usesSharedCredits\(\$featureCode\) && \$feature->daily_limit !== null\)\)\)/);
+    const periods = read('app/Domain/AI/Services/AiMemberPeriodLimits.php');
+    assert.match(periods, /\$plan === 'free' \? \[\$audience, 'free'\] : \[\$audience\]/);
     const budget = read('app/Domain/AI/Services/AiBudgetService.php');
     assert.match(budget, /\$featureLimit = AiFeatureCatalog::usesSharedCredits\(\$feature\) \? null :/);
     assert.match(budget, /\['global-month', \$month, \$runtime->monthlyBudget\(\)\]/);

@@ -1,3 +1,4 @@
+import '../../../css/pm-growth-discussion.css';
 import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { usePage } from '@inertiajs/react';
@@ -46,7 +47,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
     canInteract: boolean;
     onJoin: RequestToJoin;
     onCreated?: (comment: SavedComment) => void;
-    onSubmitText?: (body: string, mentions: ReturnType<typeof mentionPayload>) => Promise<void>;
+    onSubmitText?: (body: string, mentions: ReturnType<typeof mentionPayload>, anonymous?: boolean) => Promise<void>;
     allowMedia?: boolean; allowAnonymous?:boolean;
     maxLength?: number;
     minLength?: number;
@@ -203,7 +204,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
         setBusy(true); setMention(null); setError(''); setReviewNotice('');
         try {
             if (onSubmitText) {
-                await onSubmitText(body.trim(), mentionPayload(body, selectedMentions));
+                await onSubmitText(body.trim(), mentionPayload(body, selectedMentions), allowAnonymous && anonymous);
                 setSelectedMentions([]); setBody(''); setEmojiOpen(false);
                 return;
             }
@@ -294,7 +295,6 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
                 </div>
             </div>
             </div>
-            {allowAnonymous && <label className="check"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/> Comment anonymously</label>}
             {mentionOpen && <CommentMentionSuggestions id={mentionId} members={members} active={activeMention}
                 loading={!currentSuggestions} error={currentSuggestions?.error ?? ''} onChoose={chooseMention} onActive={setActiveMention}/>}
             {body.length > 0 && <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>}
@@ -305,5 +305,6 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
                 {error && <CommentFeedback tone="error" message={error}/>}
             </div>}
         </div>
+        {allowAnonymous && <label className="check pm-comment-anonymous"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/> Comment anonymously</label>}
     </form>;
 }

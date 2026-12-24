@@ -31,8 +31,8 @@
 .pm-home .pm-home-scenario-social .pm-engagement-actions .pm-home-action:hover,
 .pm-home .pm-home-response-actions .pm-engagement-actions .pm-home-action:hover,
 .pm-home .pm-home-post .pm-post-actions .pm-engagement-actions .pm-home-action:hover {
-    color: var(--pm-guide-blue);
-    background: var(--primary-soft);
+    color: var(--reaction-selected-ink, var(--pm-guide-blue));
+    background: transparent;
 }
 .pm-scenario-engagement .pm-engagement-actions .pm-home-action svg,
 .pm-home .pm-home-scenario-social .pm-engagement-actions .pm-home-action svg,
@@ -107,7 +107,7 @@
     min-height: var(--control-touch); padding: var(--s2); border: 0; border-radius: var(--radius-control);
     background: transparent; color: var(--muted); font: var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);
 }
-:is(.pm-v2-post-actions, .pm-v2-scenario-actions, .pm-scenario-engagement) .pm-engagement-actions.pm-post-engagement-row .pm-home-action:is(:hover,:focus-visible) { background: var(--blue-soft); color: var(--blue); }
+:is(.pm-v2-post-actions, .pm-v2-scenario-actions, .pm-scenario-engagement) .pm-engagement-actions.pm-post-engagement-row .pm-home-action:is(:hover,:focus-visible) { background: transparent; color: var(--reaction-selected-ink, var(--blue)); }
 :is(.pm-v2-post-actions, .pm-v2-scenario-actions, .pm-scenario-engagement) .pm-engagement-actions.pm-post-engagement-row .pm-home-action svg { color: currentColor; width: var(--icon); height: var(--icon); }
 .pm-v2-post-actions .pm-post-reaction-summary { margin-inline-start: 0; }
 .pm-scenario-story-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }

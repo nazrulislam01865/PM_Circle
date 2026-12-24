@@ -7,7 +7,9 @@ import { useApplicationPage } from '@/hooks/use-application-page';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { JoinCommunityDialog, ReactionPicker, type ReactionType } from '@/components/home/HomeEngagement';
-import { CommentComposer } from '@/components/community/CommentComposer';
+import { GrowthCommentComposer as CommentComposer } from '@/components/community/GrowthCommentComposer';
+import { CommunityDiscussionSection } from '@/components/community/growth/CommunityDiscussionSection';
+import { GrowthCommentFrame } from '@/components/community/growth/GrowthComment';
 import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
 import { SaveContentAction } from '@/components/community/SaveContentAction';
 import { ScenarioPublicationMeta } from '@/components/scenarios/ScenarioPublicationMeta';
@@ -21,7 +23,6 @@ import {
     type ResponseDraft,
 } from '@/components/scenarios/GrowthChallengeResponse';
 import { ContentActionMenu } from '@/components/community/ContentActionMenu';
-import { CommentMentionText } from '@/components/community/CommentMentionText';
 import type { CommentMention } from '@/components/community/commentMentions';
 import '../../../css/pm-growth-challenge.css';
 
@@ -55,7 +56,7 @@ type WallItem = {
     created_at: string;
     reactions_count?: number;
     reactions?: { type: ReactionType }[];
-    user?: { id: number; name: string; profile?: { role?: string } | null };
+    user?: { id: number; name: string; profile?: { role?: string; avatar_path?: string | null } | null };
     replies?: WallItem[];
 };
 type Props = {
@@ -73,13 +74,6 @@ type Props = {
     related: { id: number; slug: string; title: string; difficulty?: string }[];
     assessmentCriteria?: { description: string; max_points: number }[];
 };
-const formatted = (s: string) =>
-    new Date(s).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'Asia/Dhaka',
-    });
 function WallCard({
     item,
     scenario,
@@ -92,7 +86,7 @@ function WallCard({
     scenario: Scenario;
     canReact: boolean;
     refresh: () => void;
-    member?: { id: number; name: string } | null;
+    member?: { id: number; name: string; avatar_path?: string | null } | null;
     onJoin: (action: string) => void;
 }) {
     const [replyTo, setReplyTo] = useState<WallItem | null>(null);
@@ -104,23 +98,11 @@ function WallCard({
         setReplyTo((old) => old?.id === target.id ? null : target);
     }
     return (
-        <article className="card">
-            <div className="between">
-                <div className="row">
-                    <span className="avatar" aria-hidden="true">{anon ? '?' : author.slice(0, 1)}</span>
-                    <div>
-                        <strong>{author}</strong>
-                        <p className="small">
-                            {!anon && item.user?.profile?.role ? item.user.profile.role + ' · ' : ''}
-                            {formatted(item.created_at)}
-                        </p>
-                    </div>
-                </div>
-                {mine && (
-                    <ContentActionMenu kind="answer" endpoint={'/scenarios/' + scenario.id + '/responses/' + item.id} isOwner onDeleted={refresh} />
-                )}
-            </div>
-            <p className="gc-body"><CommentMentionText body={item.body} mentions={item.mentions} /></p>
+        <GrowthCommentFrame id={'response-' + item.id}
+            authorName={author} avatarSrc={anon ? null : item.user?.profile?.avatar_path}
+            authorRole={anon ? null : item.user?.profile?.role}
+            createdAt={item.created_at} body={item.body} mentions={item.mentions}
+            menu={mine && <ContentActionMenu kind="answer" endpoint={'/scenarios/' + scenario.id + '/responses/' + item.id} isOwner onDeleted={refresh} />}>
             <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${item.id}/reactions`}
                 initial={item.reactions?.[0]?.type ?? null} total={item.reactions_count ?? 0} canInteract={canReact}
                 onJoin={onJoin} onReply={() => replyToItem(item)} replying={replyTo?.id === item.id} showReply={canReact} />
@@ -128,17 +110,18 @@ function WallCard({
                 <details className="gc-thread" open={replyTo ? true : undefined}>
                     <summary>Replies{item.replies?.length ? ' (' + item.replies.length + ')' : ''}</summary>
                     {item.replies?.map((r) => (
-                        <div className="comment" key={r.id}>
-                            <strong>{r.user?.name ?? 'Member'}</strong>
-                            <p><CommentMentionText body={r.body} mentions={r.mentions} /></p>
+                        <GrowthCommentFrame key={r.id} id={'response-' + r.id} nested
+                            authorName={r.visibility === 'anonymous' ? 'Anonymous professional' : r.user?.name ?? 'Member'}
+                            avatarSrc={r.visibility === 'anonymous' ? null : r.user?.profile?.avatar_path}
+                            createdAt={r.created_at} body={r.body} mentions={r.mentions}>
                             <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${r.id}/reactions`}
                                 initial={r.reactions?.[0]?.type ?? null} total={r.reactions_count ?? 0} canInteract={canReact}
                                 onJoin={onJoin} onReply={() => replyToItem(r)} replying={replyTo?.id === r.id} showReply={canReact} />
-                        </div>
+                        </GrowthCommentFrame>
                     ))}
                     {canReact && replyTo && (
                         <CommentComposer key={replyTo.id} compact parentId={item.id} allowMedia={false} maxLength={10000}
-                            avatarName={member?.name ?? 'Member'} canInteract onJoin={onJoin} onCancel={() => setReplyTo(null)}
+                            avatarName={member?.name ?? 'Member'} avatarSrc={member?.avatar_path} canInteract onJoin={onJoin} onCancel={() => setReplyTo(null)}
                             replyToName={replyTo.visibility === 'anonymous' ? undefined : replyTo.user?.name}
                             replyToUserId={replyTo.visibility === 'anonymous' ? undefined : replyTo.user?.id}
                             replyToCommentId={replyTo.id} placeholder="Reply publicly" submitLabel="Reply"
@@ -157,7 +140,7 @@ function WallCard({
                     )}
                 </details>
             )}
-        </article>
+        </GrowthCommentFrame>
     );
 }
 export default function Show({
@@ -175,6 +158,7 @@ export default function Show({
             user: {
                 id: number;
                 name: string;
+                avatar_path?: string | null;
                 is_admin?: boolean;
                 onboarding_step: number;
                 email_verified_at?: string | null;
@@ -341,8 +325,8 @@ export default function Show({
                 <h3>{content.detail.takeawayTitle}</h3>
                 <p>{scenario.summary}</p>
             </div>
-            <h2 id="scenario-responses">{content.discussion.title}</h2>
-            {(ownAnswer || wall.length > 0) && <p className="small">{responses.total ?? wall.length} {content.discussion.countLabel}</p>}
+            <CommunityDiscussionSection id="scenario-responses" title={content.discussion.title}
+                count={ownAnswer || wall.length ? <>{responses.total ?? wall.length} {content.discussion.countLabel}</> : undefined}>
             {ownAnswer || wall.length ? (
                 <>
                     <div className="stack gc-wall">
@@ -375,6 +359,7 @@ export default function Show({
             ) : (
                 <div className="empty">{content.discussion.lockedText}</div>
             )}
+            </CommunityDiscussionSection>
             {related.length > 0 && (
                 <section className="card" aria-label={content.detail.relatedTitle}>
                     <h2>{content.detail.relatedTitle}</h2>

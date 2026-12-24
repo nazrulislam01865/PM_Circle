@@ -484,7 +484,9 @@ final class AiGatewayIntegrityTest extends TestCase
             ->assertJsonPath('credits_available', 5);
 
         $other = User::factory()->create(['onboarding_step' => 3]);
-        $priceId = DB::table('plan_prices')->value('id');
+        // Match the fixture owner's entitlement so the ownership check, not an
+        // unrelated Free-plan rejection, is the condition under test.
+        $priceId = DB::table('subscriptions')->where('user_id', $this->member->id)->sole()->plan_price_id;
         DB::table('subscriptions')->insert([
             'user_id' => $other->id, 'plan_price_id' => $priceId,
             'status' => 'active', 'starts_at' => now()->subDay(),

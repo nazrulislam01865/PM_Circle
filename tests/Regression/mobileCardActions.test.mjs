@@ -18,7 +18,10 @@ test('shared comment composer keeps member submissions and guest join action', (
     assert.match(composer, /submission_key/);
     assert.match(inline, /!canInteract && <button[^>]*className="pm-button pm-comment-guest-action"/);
     assert.match(css, /\.pm-inline-comments \.pm-comment-compose\[data-interactive='false'\] \{ display: none; \}/);
-    assert.match(css, /\.pm-comment-compose-toolbar \{ display: grid;/);
+    const thread = read('resources/css/pm-comment-thread.css');
+    assert.match(thread, /\.pm-comment-compose-input-row \{\s*display: flex; flex-wrap: wrap;/);
+    assert.doesNotMatch(css, /\.pm-comment-submit\s*\{[^}]*width:\s*100%/);
+    assert.doesNotMatch(css, /\.pm-comment-compose > \.pm-avatar\s*\{\s*display:\s*none/);
 });
 test('sample and paid exam share the labelled responsive header without changing callbacks', () => {
     const exam = read('resources/js/components/exam/PmpExamTakingView.tsx');

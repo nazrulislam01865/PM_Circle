@@ -38,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->web(append: [
+            \App\Http\Middleware\PrivateRecoveryPage::class,
             \App\Http\Middleware\AuthenticateMemberSession::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -47,7 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['secret', 'code', 'recovery_code']);
+        $exceptions->dontFlash(['secret', 'code', 'recovery_code', 'token']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => \App\Support\ApplicationPath::matches($request, 'api/*') || $request->expectsJson(),
         );

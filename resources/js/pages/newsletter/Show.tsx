@@ -1,6 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Share2, Sparkles } from 'lucide-react';
+import { Printer, Share2, Sparkles } from 'lucide-react';
 import type { Article } from '@/components/admin/newsletter/ArticleView';
 import { InsightActions, useInsightBookmark, type EngagedArticle } from '@/components/trends/InsightActions';
 import { GrowthNewsDiscussion, type NewsComments } from '@/components/newsroom/GrowthNewsDiscussion';
@@ -31,26 +31,27 @@ import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
 import type newsroomCopy from '@/data/newsroom.json';
 
 type Props = { pageCopy: typeof newsroomCopy; issue: Issue; comments: NewsComments; related: NewsStory[] };
-function Reader({ issue, comments, related, pageCopy: c }: Props) {
-    const href = storyPath(issue.slug);
-    const bookmark = useInsightBookmark(issue, undefined, href);
-    const [count, setCount] = useState(issue.commentCount ?? 0);
+/** Keep the public reader indicator; the member toolbar must not acquire a scroll stripe. */
+function PublicReadingProgress() {
     const bar = useRef<HTMLDivElement>(null);
-    const { available } = usePageVisibility();
     useEffect(() => {
         const track = () => {
-            const end = document.documentElement.scrollHeight - innerHeight;
-            if (bar.current)
-                bar.current.style.width = `${end > 0 ? Math.min(100, Math.max(0, (100 * scrollY) / end)) : 100}%`;
+            const end = document.documentElement.scrollHeight - window.innerHeight;
+            if (bar.current) bar.current.style.width = `${end > 0 ? Math.min(100, Math.max(0, 100 * window.scrollY / end)) : 100}%`;
         };
         track();
         window.addEventListener('scroll', track, { passive: true });
         window.addEventListener('resize', track);
-        return () => {
-            window.removeEventListener('scroll', track);
-            window.removeEventListener('resize', track);
-        };
-    }, [issue.slug]);
+        return () => { window.removeEventListener('scroll', track); window.removeEventListener('resize', track); };
+    }, []);
+    return <div className="progressline" ref={bar} aria-hidden="true" />;
+}
+function Reader({ issue, comments, related, pageCopy: c }: Props) {
+    const href = storyPath(issue.slug);
+    const bookmark = useInsightBookmark(issue, undefined, href);
+    const [count, setCount] = useState(issue.commentCount ?? 0);
+    const signedIn = Boolean(usePage<{auth?: {user?: {id: number} | null}}>().props.auth?.user);
+    const { available } = usePageVisibility();
     const blocks = issue.presentation.blocks;
     const summary = <p className="growth-news-summary">{issue.summary}</p>;
     const contents = issue.contents.length > 0 && (
@@ -91,7 +92,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
             <Head title={issue.title}>
                 <meta name="description" content={issue.meta_description} />
             </Head>
-            <div className="progressline" ref={bar} aria-hidden="true" />
+            {!signedIn && <PublicReadingProgress/>}
             <Link className="link" href={applicationUrl('/newsroom')}>
                 {c.banner.title} / {issue.kind}
             </Link>
@@ -187,24 +188,21 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                     </div>
                 )}
             </article>
-            <div className="card growth-news-discussion">
-                <GrowthNewsDiscussion title={c.reader.discussion} empty={c.reader.discussionEmpty} href={href} initial={comments} onCount={setCount} />
-                <details className="growth-news-more-actions">
-                    <summary>{c.reader.actions}</summary>
-                    <InsightActions
-                        article={issue}
-                        settings={{ saveEnabled: true, shareEnabled: true, commentsEnabled: true }}
-                        bookmark={bookmark}
-                        href={href}
-                        subject="article"
-                        count={count}
-                        detail
-                    />
-                    <button type="button" onClick={() => window.print()}>
-                        {c.reader.print}
-                    </button>
-                </details>
+            <div className="growth-news-engagement">
+                <InsightActions
+                    article={issue}
+                    settings={{ saveEnabled: true, shareEnabled: true, commentsEnabled: true }}
+                    bookmark={bookmark}
+                    href={href}
+                    subject="article"
+                    count={count}
+                    detail
+                />
+                <button type="button" className="pm-home-action" onClick={() => window.print()}>
+                    <Printer size={16} aria-hidden="true" /> {c.reader.print}
+                </button>
             </div>
+            <GrowthNewsDiscussion title={c.reader.discussion} empty={c.reader.discussionEmpty} href={href} initial={comments} onCount={setCount} />
             {related.length > 0 && (
                 <>
                     <h2>{c.reader.related}</h2>

@@ -95,8 +95,15 @@
 .growth-ui .growth-news-more-actions {
     margin-block: 16px;
 }
-.growth-ui .growth-news-more-actions summary {
-    cursor: pointer;
+.growth-ui .growth-news-engagement {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-block: 24px 16px;
+}
+.growth-ui .growth-news .icon.on {
+    color: var(--pmw-primary, #5535d4);
 }
 .growth-ui .growth-news-discussion .pm-insight-discussion {
     margin: 0;

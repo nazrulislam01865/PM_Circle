@@ -56,7 +56,10 @@ test('community and scenario fields use shared control and error contracts in bo
 test('scenario response body avoids the profile card padding and keeps the original text', () => {
     assert.match(growthCss, /\.growth-ui \.gc-reader \.gc-body \{[^}]*white-space: pre-wrap/);
     assert.match(growthCss, /\.growth-ui \.gc-reader \.gc-body \{[^}]*padding: 0/);
-    assert.match(detail, /<CommentMentionText body=\{item.body\} mentions=\{item.mentions\}/);
+    const sharedRow = read('resources/js/components/community/growth/GrowthComment.tsx');
+    // The scenario now uses the same renderer as post/news comments, not a local copy.
+    assert.match(detail, /<GrowthCommentFrame[\s\S]*?body=\{item.body\}[\s\S]*?mentions=\{item.mentions\}/);
+    assert.match(sharedRow, /<p className="body"><CommentMentionText body=\{body\} mentions=\{mentions\}/);
     assert.match(detail, /className="gc-body">\{ownAnswer.body\}/);
     assert.match(feed, /<GrowthPost post=\{post\}/);
 });

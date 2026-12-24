@@ -164,3 +164,23 @@
     width: var(--pmw-policy-small-icon-size);
     height: var(--pmw-policy-small-icon-size);
 }
+
+/* Keep field boundaries visible inside the shared Growth form reset. The dropdown
+   remains the keyboard-accessible platform control; previews are local until submit. */
+.growth-ui .pm-launch .pm-member-support-form .pm-field > :is(input:not([type=file]),textarea,.pm-dropdown-trigger) {
+    display: flex; width: 100%; min-width: 0; padding: var(--pmw-space-2) var(--pmw-space-3);
+    border: var(--pmw-border-width, 1px) solid var(--pmw-muted);
+    border-radius: var(--pmw-radius-input); background-color: var(--pmw-white); color: var(--pmw-ink);
+    font: var(--pmw-weight-normal) var(--pmw-type-body)/1.5 var(--pmw-font);
+}
+.growth-ui .pm-launch .pm-member-support-form textarea { resize: vertical; }
+.growth-ui .pm-launch .pm-member-support-form :is(input,textarea,.pm-dropdown-trigger):focus-visible {
+    border-color: var(--pmw-primary); outline: 2px solid var(--pmw-primary); outline-offset: 2px;
+}
+.growth-ui .pm-launch .pm-member-support-form .pm-field > [aria-invalid=true] { border-color: var(--danger); }
+.growth-ui .pm-launch .pm-member-support-form .pm-image-upload-zone { min-width: 0; }
+.growth-ui .pm-launch .pm-member-support-form .pm-image-upload-info { min-width: 0; overflow-wrap: anywhere; }
+.growth-ui .pm-launch .pm-member-support-form .pm-image-upload-actions { flex-wrap: wrap; }
+.growth-ui .pm-launch .pm-member-support-form .pm-image-upload-actions .btn:hover { background: var(--pmw-primary-soft); color: var(--pmw-ink); }
+/* The upload component supplies its own accessible chooser. Do not expose a second native button. */
+.pm-launch .pm-member-support-form input[type=file][hidden]{display:none}

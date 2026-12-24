@@ -1,19 +1,19 @@
 import { usePage } from '@inertiajs/react';
 import { Bookmark, MessageCircle, Share2 } from 'lucide-react';
-import { lazy, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
+import { InlinePostComments } from './InlinePostComments';
 import { EngagementActionBar } from './EngagementActionBar';
 import { PostReactionSummary, type ReactionCounts } from './PostReactions';
 import { HomeCommentAction, ReactionPicker, type ReactionType, type RequestToJoin } from '@/components/home/HomeEngagement';
 
 import type { PostSecondaryActions } from './usePostSecondaryActions';
 
-const InlinePostComments = lazy(() => import('./InlinePostComments').then(module => ({ default: module.InlinePostComments })));
-
 const EMPTY_REACTION_COUNTS: ReactionCounts = {};
 
-// Preserve open discussion state when a post leaves the virtual window.
-const openCommentPosts = new Set<number>();
+// Discussion is open by default. Remember an explicit close when the feed
+// virtualizes a card, without retaining another viewer's preferences.
+const closedCommentPosts = new Set<number>();
 let commentViewer = 0;
 
 /** A single interaction contract for homepage, dashboard and public community posts. */
@@ -33,7 +33,7 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
     onCommentAdded?: (count?: number) => void;
 }) {
     const viewer = usePage<{ auth?: { user?: { id: number } | null } }>().props.auth?.user?.id ?? 0;
-    if (viewer !== commentViewer) { openCommentPosts.clear(); commentViewer = viewer; }
+    if (viewer !== commentViewer) { closedCommentPosts.clear(); commentViewer = viewer; }
     const [summaryTotal, setSummaryTotal] = useState(total);
     const [summaryCounts, setSummaryCounts] = useState<ReactionCounts>(breakdown);
     const currentVersion = useRef<number | null>(version ?? null);
@@ -59,15 +59,18 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         setSummaryCounts(next);
         onReactionChange?.(reaction, count, next, responseVersion);
     };
-    const [expanded, setExpanded] = useState(() => openCommentPosts.has(postId));
-    const toggleExpanded = () => setExpanded(previous => {
-        if (previous) openCommentPosts.delete(postId);
-        else {
-            openCommentPosts.add(postId);
-            if (openCommentPosts.size > 120) openCommentPosts.delete(openCommentPosts.values().next().value!);
-        }
-        return !previous;
-    });
+    const [expanded, setExpanded] = useState(() => canInteract && !closedCommentPosts.has(postId));
+    useEffect(() => setExpanded(canInteract && !closedCommentPosts.has(postId)), [postId, viewer, canInteract]);
+    const closeComments = () => {
+        closedCommentPosts.add(postId);
+        if (closedCommentPosts.size > 120) closedCommentPosts.delete(closedCommentPosts.values().next().value!);
+        setExpanded(false);
+    };
+    const toggleExpanded = () => {
+        if (expanded) closeComments();
+        else { closedCommentPosts.delete(postId); setExpanded(true); }
+    };
+    const discussionOpen = canInteract && inlineComments && expanded;
     const [commentCount, setCommentCount] = useState(comments);
     useEffect(() => setCommentCount(comments), [comments, postId]);
     const url = `/posts/${postId}`;
@@ -75,7 +78,7 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         onRefresh={(count, counts, responseVersion) => { if (responseVersion != null && currentVersion.current != null && responseVersion < currentVersion.current) return; currentVersion.current = responseVersion ?? currentVersion.current; setSummaryTotal(count); setSummaryCounts(counts); }} />;
     return <div data-feed-pin={secondary.saveBusy || undefined} className="pm-engagement-shell"><EngagementActionBar className="pm-post-engagement-row pm-post-controls">
         <ReactionPicker endpoint={`${url}/reactions`} initial={initial} total={total} version={version} canInteract={canInteract} onJoin={onJoin} onChanged={handleReactionChange} postCounts={summaryCounts} showCount={false} afterLike={summaryTotal > 0 ? reactionSummary : null} />
-        {inlineComments ? <button type="button" className="pm-home-action" aria-label={commentCount+' comments'} aria-expanded={expanded} aria-controls={`inline-comments-${postId}`}
+        {inlineComments ? <button type="button" className="pm-home-action" aria-label={commentCount+' comments'} aria-expanded={discussionOpen} aria-controls={`inline-comments-${postId}`}
             onClick={() => { if (!canInteract) onJoin('comment on a discussion'); else toggleExpanded(); }}>
             <MessageCircle size={19} aria-hidden="true"/> {commentCount}
         </button> : <HomeCommentAction label="" count={commentCount} href={`${url}#post-comments`} canInteract={canInteract} onJoin={onJoin} />}
@@ -86,7 +89,7 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         {(secondary.saveError || secondary.error) && <span className="pm-post-secondary-error" role="alert">{secondary.saveError || secondary.error}</span>}
         {secondary.copied && <span className="pm-post-copy-status" role="status">Link copied.</span>}
     </EngagementActionBar>
-        {inlineComments && expanded && <DeferredInteraction label="comments" onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }}><InlinePostComments postId={postId} canInteract={canInteract} onJoin={onJoin}
-            onPosted={count => { setCommentCount(previous => count ?? previous + 1); onCommentAdded?.(count); }} onClose={() => { openCommentPosts.delete(postId); setExpanded(false); }} /></DeferredInteraction>}
+        {discussionOpen && <DeferredInteraction key={`${viewer}:${postId}`} label="comments" onClose={closeComments}><InlinePostComments postId={postId} commentCount={commentCount} canInteract={canInteract} onJoin={onJoin}
+            onPosted={count => { setCommentCount(previous => count ?? previous + 1); onCommentAdded?.(count); }} onClose={closeComments} /></DeferredInteraction>}
     </div>;
 }

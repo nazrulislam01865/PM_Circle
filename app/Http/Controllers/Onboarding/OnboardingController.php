@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Actions\Fortify\CreateNewUser;
 use App\Models\User;
+use App\Support\GoogleMemberAuth;
 use App\Support\SignupVerificationMode;
 use App\Support\Legal\LegalPages;
 use App\Support\Onboarding\MobileVerification;
@@ -29,13 +30,18 @@ class OnboardingController extends Controller
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
         $data = $request->validate(['email' => ['required', 'email', 'max:255']]);
         $email = mb_strtolower(trim($data['email']));
-        if (User::query()->where('email', $email)->exists()) {
-            throw ValidationException::withMessages(['email' => 'This email is already registered. Please log in.']);
-        }
         $verified = $request->session()->get('signup_verified_email');
+        if (is_array($verified) && ($verified['source'] ?? null) === 'google'
+            && ! GoogleMemberAuth::pendingSignup($request, $email)) {
+            throw ValidationException::withMessages(['email' => 'Start your Google registration again or verify your email.']);
+        }
         if (SignupVerificationMode::current() !== 'off' && (! is_array($verified)
             || ($verified['email'] ?? null) !== $email || ($verified['expires_at'] ?? 0) < time())) {
             throw ValidationException::withMessages(['email' => 'Verify this email address to continue.']);
+        }
+        // Only the mailbox owner needs to be told to sign in instead.
+        if (User::query()->where('email', $email)->exists()) {
+            throw ValidationException::withMessages(['email' => 'This email is already registered. Please log in.']);
         }
         $request->session()->put('signup_pending_email', [
             'email' => $email,
@@ -50,6 +56,8 @@ class OnboardingController extends Controller
         $pending = $request->session()->get('signup_pending_email');
         $verified = $request->session()->get('signup_verified_email');
         if (! is_array($pending) || ($pending['expires_at'] ?? 0) < time()) return null;
+        if (is_array($verified) && ($verified['source'] ?? null) === 'google'
+            && ! GoogleMemberAuth::pendingSignup($request, $pending['email'] ?? null)) return null;
         if (SignupVerificationMode::current() !== 'off' && (! is_array($verified)
             || ($verified['expires_at'] ?? 0) < time()
             || ($verified['email'] ?? null) !== ($pending['email'] ?? null))) return null;
@@ -71,7 +79,8 @@ class OnboardingController extends Controller
             if (! $email) return to_route('join.account');
             if (MobileVerification::required() && ! MobileVerification::verifiedPhone($request, $email)) return to_route('join.mobile');
             return Inertia::render('auth/RegisterStep2', [
-                'isGuest' => true, 'email' => $email, 'emailVerified' => SignupVerificationMode::current() !== 'off', 'mobileRequired' => MobileVerification::required(), 'name' => '',
+                'isGuest' => true, 'email' => $email, 'emailVerified' => SignupVerificationMode::current() !== 'off' || GoogleMemberAuth::pendingSignup($request, $email) !== null, 'mobileRequired' => MobileVerification::required(), 'name' => '',
+                'googleSignup' => GoogleMemberAuth::pendingSignup($request, $email) !== null,
                 'legalVersions' => LegalPages::acceptance(),
             ]);
         }
@@ -92,14 +101,18 @@ class OnboardingController extends Controller
         $data = $request->validated();
         $pendingEmail = $request->user() ? null : $this->pendingEmail($request);
         if (! $request->user() && ! $pendingEmail) return to_route('join.account');
-        $user = DB::transaction(function () use ($request, $action, $register, $data, $pendingEmail): User {
+        $googleSignup = ! $request->user() && GoogleMemberAuth::pendingSignup($request, $pendingEmail) !== null;
+        // Google members can later set a password via the ordinary verified
+        // recovery flow. Until then this server-generated credential is never exposed.
+        $password = $googleSignup ? \Illuminate\Support\Str::random(56).'aA0!' : ($data['password'] ?? null);
+        $user = DB::transaction(function () use ($request, $action, $register, $data, $pendingEmail, $googleSignup, $password): User {
             $user = $request->user() ?? $register->create([
                 'email' => $pendingEmail,
                 'name' => $data['name'],
                 'gender' => $data['gender'],
                 'date_of_birth' => $data['date_of_birth'],
-                'password' => $data['password'],
-                'password_confirmation' => $data['password_confirmation'],
+                'password' => $password,
+                'password_confirmation' => $googleSignup ? $password : ($data['password_confirmation'] ?? null),
                 'legal_acceptance' => $data['legal_acceptance'],
                 'terms_version' => $data['terms_version'] ?? null,
                 'privacy_version' => $data['privacy_version'] ?? null,
@@ -111,7 +124,7 @@ class OnboardingController extends Controller
         if (! $request->user()) {
             Auth::login($user);
             $request->session()->regenerate();
-            $request->session()->forget(['signup_pending_email', 'signup_verified_email', 'signup_email_challenge', 'signup_mobile_challenge', 'signup_verified_mobile']);
+            $request->session()->forget(['signup_pending_email', 'signup_verified_email', 'signup_email_challenge', 'signup_mobile_challenge', 'signup_verified_mobile', GoogleMemberAuth::SIGNUP]);
         }
 
         return to_route('join.plan');
@@ -160,7 +173,7 @@ class OnboardingController extends Controller
     public function catalog(bool $signup = false): array
     {
         return Plan::query()->where('active', true)
-            ->whereIn('code', ['free', 'plus', 'pro'])
+            ->whereIn('code', \App\Domain\Billing\Policies\FreeRelease::active() ? ['free'] : ['free', 'plus', 'pro'])
             ->when($signup, fn ($query) => $query->where('signup_visible', true))
             ->when($signup && ! SetTemporaryMembership::enabled(), fn ($query) => $query->where('code', 'free'))
             ->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 WHEN 'pro' THEN 2 ELSE 3 END")

@@ -1,12 +1,13 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
+import { GoogleAuthOption } from '@/components/onboarding/GoogleAuthOption';
 import { SignupButton, SignupField, SignupInput } from '@/components/onboarding/SignupControls';
 import { VerificationFields, verificationRequest, useVerificationClock } from '@/components/onboarding/VerificationFields';
 import { OnboardingLayout } from '@/layouts/pm/OnboardingLayout';
 
 type SignupMode = 'email' | 'fixed' | 'off';
-export default function RegisterStep1({ signupVerificationMode = 'email', mobileRequired = false }: { signupVerificationMode?: SignupMode; mobileRequired?: boolean }) {
+export default function RegisterStep1({ signupVerificationMode = 'email', mobileRequired = false, googleAuthEnabled = false, googleAuthError }: { signupVerificationMode?: SignupMode; mobileRequired?: boolean; googleAuthEnabled?: boolean; googleAuthError?: string | null }) {
     const codeRequired = signupVerificationMode !== 'off';
     const form = useForm({ email: '' });
     const [codeSent, setCodeSent] = useState(false);
@@ -41,12 +42,14 @@ export default function RegisterStep1({ signupVerificationMode = 'email', mobile
     }
     return <OnboardingLayout step={1} mobileRequired={mobileRequired} title={codeRequired ? 'Verify your email' : 'Enter your email'} subtitle="Enter your email address to get started.">
         <Head title="Verify your email"/>
+        {googleAuthError && <p className="signup-error-alert" role="alert">{googleAuthError}</p>}
         <form className="signup-form" onSubmit={submit}>
             {codeRequired && codeSent && !verified ? <VerificationFields destination={form.data.email} value={code} onChange={value => { setCode(value); setError(''); }} onEdit={() => { setCodeSent(false); setCode(''); setError(''); setFeedback(''); }} onResend={() => void sendCode()} busy={busy || form.processing} minutes={clock.minutes} seconds={clock.seconds} error={error} message={feedback}/> : <SignupField id="signup-email" label="Email address" required error={form.errors.email || error} hint={codeRequired ? 'A six-digit verification code will be sent to your email.' : undefined}>
                 <SignupInput id="signup-email" type="email" autoComplete="email" required placeholder="you@example.com" value={form.data.email} disabled={busy || form.processing} invalid={!!form.errors.email || !!error} aria-describedby={form.errors.email || error ? "signup-email-error" : undefined} onChange={event => { form.setData('email', event.target.value); setVerified(false); setError(''); form.clearErrors(); }}/>
             </SignupField>}
             {codeSent && form.errors.email && <p role="alert" className="signup-error">{form.errors.email}</p>}
             <SignupButton type="submit" forward disabled={busy || form.processing || (codeSent && !verified && (code.length !== 6 || !clock.minutes))} className="signup-button--full">{busy || form.processing ? 'Continuing...' : !codeRequired || verified ? 'Continue' : codeSent ? 'Verify and continue' : 'Send verification code'}</SignupButton>
+            {!codeSent && !verified && <GoogleAuthOption enabled={googleAuthEnabled} intent="register" disabled={busy || form.processing}/>}
             <p className="signup-footline">Already have an account? <Link className="signup-link" href={applicationUrl("/login")}>Log in</Link></p>
         </form>
     </OnboardingLayout>;

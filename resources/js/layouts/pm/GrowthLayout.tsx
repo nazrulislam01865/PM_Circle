@@ -1,6 +1,8 @@
 import { useExploreMenu } from '@/components/pm/explore-menu';
 import '../../../css/pm-growth-prototype.css';
 import { HomeHeader } from '@/components/home/v2/HomeHeader';
+import { FooterSocial } from '@/components/pm/FooterIdentity';
+import type { SiteFooterContent } from '@/types/pmp-public';
 import { SiteFooter } from '@/components/pm/SiteFooter';
 import { PageAvailabilityBoundary } from '@/components/availability/PageAvailabilityBoundary';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
@@ -43,7 +45,7 @@ export const growthTools = [
 ];
 type User = { id: number; name: string; is_admin?: boolean; onboarding_step?: number; email_verified_at?: string | null };
 type DialogKind = 'explore' | 'search' | 'account' | null;
-type Shared = { branding?: { name?: string; logo_url?: string; custom_logo?: boolean; footer_logo_url?: string; custom_footer_logo?: boolean }; auth?: { user?: User | null }; emailVerificationRequired?: boolean; growthNewsroomEnabled?: boolean; memberShell?: DashboardShellData | null };
+type Shared = { siteFooter?: SiteFooterContent; branding?: { name?: string; logo_url?: string; custom_logo?: boolean; footer_logo_url?: string; custom_footer_logo?: boolean }; auth?: { user?: User | null }; emailVerificationRequired?: boolean; growthNewsroomEnabled?: boolean; memberShell?: DashboardShellData | null };
 
 export function growthSearchUrl(query?: URLSearchParams): string {
     return applicationPrefix() + '/search' + (query?.size ? '?' + query.toString() : '');
@@ -151,7 +153,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
         return <Suspense fallback={<div role="status" className="pm-page-shell">Loading workspace...</div>}>
             <MemberDashboardLayout dashboard={page.props.memberShell} fullWidth unifiedSearch>
                 <ExploreContext.Provider value={openExplore}>
-                    <div className="growth-ui pm-member-growth-content"><div className={mainClassName}>{children}</div>{dialogs}</div>
+                    <div className="growth-ui pm-member-growth-content"><div className={`pm-member-page-surface ${mainClassName ?? ""}`}>{children}</div>{dialogs}</div>
                 </ExploreContext.Provider>
             </MemberDashboardLayout>
         </Suspense>;
@@ -197,7 +199,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
         {body}
         <footer className="footer">
             <div className="wrap">
-                <div><Logo href={homeHref} footer /><p>Get better. Every day.</p><p className="small">A professional growth platform, built for lifelong learning.</p></div>
+                <div><Logo href={homeHref} footer /><p>Get better. Every day.</p><p className="small">A professional growth platform, built for lifelong learning.</p>{page.props.siteFooter?.show_social && <FooterSocial content={page.props.siteFooter} compact/>}</div>
                 <div><h4>Explore</h4>{primary.slice(1).map(({ href, label }) => footerLink(href, label))}</div>
                 <div><h4>Your growth</h4>
                     {footerLink(member ? memberNavigation.growth : '/login', 'My Growth')}

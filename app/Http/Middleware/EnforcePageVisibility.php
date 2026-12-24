@@ -25,7 +25,7 @@ final class EnforcePageVisibility
         $path = \App\Support\ApplicationPath::canonical('/'.ltrim($request->decodedPath(), '/'));
         // Avoid an availability cache lookup on unrelated authentication, AI and payment requests.
         $candidate = false;
-        foreach ([...array_column(PageVisibility::PAGES, 2), ...array_column(ModuleControl::MODULES, 'paths')] as $paths) {
+        foreach ([...array_column(\App\Domain\Billing\Policies\FreeRelease::visibilityRules(), 'paths'), ...array_column(\App\Domain\Billing\Policies\FreeRelease::unfinishedVisibilityRules(), 'paths'), ...array_column(PageVisibility::PAGES, 2), ...array_column(ModuleControl::MODULES, 'paths')] as $paths) {
             foreach ($paths as $pattern) {
                 if (PageVisibility::matches($pattern, $path, $request->query())) {
                     $candidate = true;

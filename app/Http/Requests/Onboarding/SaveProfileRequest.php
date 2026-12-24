@@ -5,6 +5,7 @@ namespace App\Http\Requests\Onboarding;
 use Illuminate\Foundation\Http\FormRequest;
 use App\Support\SignupPasswordRules;
 use App\Support\SignupVerificationMode;
+use App\Support\GoogleMemberAuth;
 use Illuminate\Validation\Rule;
 
 class SaveProfileRequest extends FormRequest
@@ -17,6 +18,8 @@ class SaveProfileRequest extends FormRequest
 
         $pending = $this->session()->get('signup_pending_email');
         $verified = $this->session()->get('signup_verified_email');
+        if (is_array($verified) && ($verified['source'] ?? null) === 'google'
+            && ! GoogleMemberAuth::pendingSignup($this)) return false;
 
         return is_array($pending) && ($pending['expires_at'] ?? 0) >= time()
             && (! \App\Support\Onboarding\MobileVerification::required() || \App\Support\Onboarding\MobileVerification::verifiedPhone($this, $pending['email']) !== null)
@@ -59,8 +62,8 @@ class SaveProfileRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'resume' => ['prohibited'],
             ...(! $this->user() ? [
-                'password' => ['required', 'string', SignupPasswordRules::rule(), 'confirmed'],
-                'password_confirmation' => ['required', 'string'],
+                'password' => GoogleMemberAuth::pendingSignup($this) ? ['prohibited'] : ['required', 'string', SignupPasswordRules::rule(), 'confirmed'],
+                'password_confirmation' => GoogleMemberAuth::pendingSignup($this) ? ['prohibited'] : ['required', 'string'],
                 'legal_acceptance' => ['accepted'],
                 'terms_version' => ['nullable', 'string', 'max:32'],
                 'privacy_version' => ['nullable', 'string', 'max:32'],

@@ -7,6 +7,7 @@ import { eventCalendar } from '@/components/events/eventCalendar';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
 import type { RewardPromotionData } from '@/types/reward';
+import { CompactTextCommentEntry } from '@/components/community/CompactTextCommentEntry';
 
 function useDetailCopy() {
     return usePage<{ detailCopy?: Partial<EventSectionCopy> & { title?: string } }>().props.detailCopy;
@@ -67,8 +68,8 @@ function EventDiscussion({ event, comments, viewer, canComment }: { event: Event
         <LinkedPagination links={comments.links} label="Comment pages"/>
         {event.discussionOpen && canComment && <form className="pm-event-comment-form" onSubmit={e => { e.preventDefault(); form.post(applicationUrl(`${eventHref(event.slug)}/comments`), { preserveScroll: true, onSuccess: () => form.reset('message') }); }}>
             {!viewer && <><label className="pm-guide-field-label" htmlFor="event-comment-author">Display name</label><input className="pm-guide-control" id="event-comment-author" required maxLength={80} value={form.data.name} onChange={e => form.setData('name', e.target.value)}/></>}
-            <label className="pm-guide-field-label" htmlFor="event-comment-message">Comment</label><textarea className="pm-guide-control" id="event-comment-message" rows={4} required maxLength={1500} value={form.data.message} onChange={e => form.setData('message', e.target.value)}/>
-            <EventFormErrors errors={form.errors}/><button type="submit" className="pm-guide-button is-outline" disabled={form.processing}>{form.processing ? 'Submitting…' : 'Post comment'}</button>
+            <CompactTextCommentEntry id="event-comment-message" label="Comment" placeholder="Add a comment..." body={form.data.message} onChange={value => form.setData('message', value)} maxLength={1500} required busy={form.processing} submitDisabled={!form.data.message.trim()} submitLabel="Post comment"/>
+            <EventFormErrors errors={form.errors}/>
         </form>}
     </section>;
 }

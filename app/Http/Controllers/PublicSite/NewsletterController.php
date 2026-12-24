@@ -94,6 +94,8 @@ final class NewsletterController extends Controller
             'tags' => json_decode($issue->tags ?? '[]', true) ?: [], 'html' => $html,
             'contents' => NewsletterPresentation::contents($html), 'presentation' => NewsletterPresentation::view($issue->presentation, $issue->body_markdown),
             'cover' => Studio::coverUrl($issue, '/newsroom/'.$issue->slug.'/cover', growth: true), 'hero_alt' => $issue->hero_alt,
+            'share_cover' => ($issue->cover_status === 'fallback' || ($issue->cover_path && Storage::disk('local')->exists($issue->cover_path)))
+                ? Studio::coverUrl($issue, '/newsroom/'.$issue->slug.'/cover', growth: true) : null,
             'slug' => $issue->slug, 'readMinutes' => TrendReports::readingMinutes($issue->body_markdown), 'reviewed' => $issue->reviewed_by !== null,
             'reactionCount' => $issue->reaction_count, 'commentCount' => $issue->comment_count, 'viewerReaction' => $issue->viewer_reaction, 'saved' => $issue->saved,
         ], 'related' => $this->cardQuery($viewer)->where('i.id', '<>', $issue->id)

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 
 export type FeatureLimit = { code: string; credits: number | null; daily_limit: number | null; daily_usd: string | number | null; editable_member_limits: boolean; shared_credit_wallet: boolean; requires_positive_credits?: boolean; output_token_limit?: number; lesson_context_bytes?: number; lesson_history_messages?: number };
-const labels: Record<string, string> = {
+export const aiFeatureLabels: Record<string, string> = {
     course_starting_point: 'Find Your Starting Point', lesson_ai_assistant: 'Course AI Assistant', ask_ai: 'Ask AI', pmp_explain: 'PMP question explanations', pmp_followup: 'PMP follow-up tutoring',
     resume_analyze: 'Résumé analysis', resume_rewrite: 'Résumé writing suggestions', resume_extract: 'Résumé extraction',
     interview_answer_review: 'Interview answer review', daily_challenge_review: 'Daily Challenge answer review', scenario_generate: 'Daily Challenge generation',
@@ -59,6 +59,6 @@ export function AiFeatureLimitEditor({ rows, busy, onSave, initialFeature }: {ro
     const row = rows.find(item=>item.code===selected);
     return <section className="pm-admin-panel pm-ai-admin-section" id="feature-limits">
         <div className="pm-ai-admin-section-heading"><h2>Credit pricing &amp; safety</h2><p>Configure how credits are consumed. These settings do not allocate additional credits to a member.</p></div>
-        {rows.length ? <><AdminChoice id="central-ai-feature-limit" label="AI operation" value={selected} options={rows.map(item=>({value:item.code,label:labels[item.code]??item.code}))} onChange={setSelected} disabled={busy}/>{row && <FeatureForm key={row.code} row={row} busy={busy} onSave={onSave}/>}</> : <p>No AI operations are configured.</p>}
+        {rows.length ? <><AdminChoice id="central-ai-feature-limit" label="AI operation" value={selected} options={rows.map(item=>({value:item.code,label:aiFeatureLabels[item.code]??item.code}))} onChange={setSelected} disabled={busy}/>{row && <FeatureForm key={row.code} row={row} busy={busy} onSave={onSave}/>}</> : <p>No AI operations are configured.</p>}
     </section>;
 }

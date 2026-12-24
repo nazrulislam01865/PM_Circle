@@ -12,10 +12,18 @@ const h = React.createElement;
 let member = false;
 const passthrough = ({ children }) => children;
 const empty = () => null;
+// The reader delegates its configurable discussion heading to the real shared shell.
+const shellPath = path.resolve(__dirname, '../../resources/js/components/community/growth/CommunityDiscussionSection.tsx');
+const shellModule = new Module(shellPath, module);
+shellModule.require = id => id.endsWith('.css') ? {} : require(id);
+shellModule._compile(ts.transpileModule(fs.readFileSync(shellPath, 'utf8'), {compilerOptions: {
+    jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS,
+}}).outputText, shellPath);
 function loadPage(name) {
     const filename = path.resolve(__dirname, '../../resources/js/pages/scenarios', name + '.tsx');
     const mod = new Module(filename, module);
     const stubs = {
+        '@/components/community/growth/CommunityDiscussionSection': shellModule.exports,
         '@inertiajs/react': { Head: empty, Link: ({ href, children, ...props }) => h('a', { href, ...props }, children) },
         '@/lib/application-url': { applicationUrl: url => url },
         '@/hooks/use-application-page': { useApplicationPage: () => ({ props: {auth: {user: member ? {id: 2, onboarding_step: 3} : null}, memberShell: member} }) },

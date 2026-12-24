@@ -70,6 +70,7 @@ return [
     // Permit AI access and monthly plan allowances for eligible complimentary members.
     'allow_demo_credit_grants' => (bool) env('PM_AI_ALLOW_DEMO_CREDIT_GRANTS', false),
     'anthropic_api_key' => env('ANTHROPIC_API_KEY'),
+    'budget_alert_percent' => (int) env('PM_AI_BUDGET_ALERT_PERCENT', 80),
     'global_monthly_budget_usd' => env('PM_AI_GLOBAL_MONTHLY_BUDGET_USD'),
     'global_daily_budget_usd' => (float) env('PM_AI_GLOBAL_DAILY_BUDGET_USD', 0),
     'editorial_budget_usd' => (float) env('PM_AI_EDITORIAL_DAILY_BUDGET_USD', 0),

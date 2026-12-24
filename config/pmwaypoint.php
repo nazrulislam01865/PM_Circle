@@ -2,6 +2,10 @@
 
 return [
 
+    // Only an explicitly approved commercial release lifts the Free-launch ceiling.
+    // All other values, including absent/invalid configuration, keep checkout closed.
+    'release_stage' => env('PMWAYPOINT_RELEASE_STAGE', 'free'),
+
     // Full path to Poppler's pdftotext when it is not on the web server's PATH.
     'pdftotext_path' => env('PDFTOTEXT_PATH', 'pdftotext'),
 

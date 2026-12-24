@@ -92,6 +92,8 @@ final class GrowthPublicFrontendTest extends TestCase
         $member = User::factory()->create(['onboarding_step' => 3, 'status' => 'active']);
         $this->actingAs($member)->get('/membership')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('billing/GrowthMembership')->where('plan.code', 'free'));
+        $this->get('/membership?view=membership')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('billing/GrowthMembership')->where('plan.code', 'free'));
         $this->get('/membership?view=usage')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('billing/PlanUsage')->where('plan.code', 'free'));
     }

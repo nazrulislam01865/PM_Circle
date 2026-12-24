@@ -24,7 +24,20 @@ test('member simulator routes use the same server plan rule and public Scrum lin
 });
 
 test('authenticated guide-layout pages retain the same shared button and field scope', () => {
-    assert.match(read('resources/js/layouts/pm/PublicLayout.tsx'), /pm-member-public-content\$\{guideLayout \? ' pm-guide-public-shell'/);
+    const layout = read('resources/js/layouts/pm/PublicLayout.tsx');
+    // The authenticated wrapper keeps both its common styles and the outer-canvas marker.
+    // Guide fields/buttons stay scoped to guide pages; the public/admin fallback does not opt in.
+    const [memberBranch, publicBranch] = layout.split('const isGuest = !auth?.user;');
+    assert.match(memberBranch, /if \(auth\?\.user && !auth\.user\.is_admin && memberShell/);
+    const classTemplate = memberBranch.match(/<div className=\{`([^`]+)`\}><PublicPageBannerContext\.Provider/)?.[1];
+    assert.ok(classTemplate, 'member page class template exists in the authenticated render branch');
+    const [always, guideOnly] = classTemplate.split('${');
+    for (const name of ['pm-member-public-content', 'pm-member-page-surface']) {
+        assert.ok(always.trim().split(/\s+/).includes(name), name + ' must be unconditional');
+    }
+    assert.doesNotMatch(always, /pm-guide-public-shell/);
+    assert.equal(guideOnly, "guideLayout ? ' pm-guide-public-shell' : ''}");
+    assert.doesNotMatch(publicBranch, /pm-member-page-surface/);
     const css = read('resources/css/pm-learning-public.css');
     assert.match(css, /\.pm-learn-v3-sidebar \{ display: grid; grid-template-columns: minmax\(0,1\.6fr\)/);
     assert.match(css, /container: learning-catalog \/ inline-size/);

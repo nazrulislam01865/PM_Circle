@@ -236,7 +236,7 @@ final class CvExtractionService
             $credential = $candidate['account'];
             $timeout = (int) floor($deadline - microtime(true));
             if ($timeout < 2) throw $last;
-            $requestId = $ledger->begin('resume_extract', $model, $price, $estimate, $credential, memberId: $memberId, hold: $hold, creditRate: $rate);
+            $requestId = $ledger->begin('resume_extract', $model, $price, $estimate, $credential, memberId: $memberId, hold: $hold, creditRate: $rate, outputCeiling: (int) $body['max_output_tokens']);
             try {
                 if (! $attemptTaken) {
                     $this->takeDailyLimit($memberId);

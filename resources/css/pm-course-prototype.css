@@ -203,3 +203,4 @@ html[data-pm-brand="growth"] .pm-course-reference .co .btn{--line-ui:1.6;font-we
         padding: var(--pmw-course-tab-pad-y-compact) var(--pmw-course-tab-pad-x-compact);
     }
 }
+.co-filters .pm-dropdown-trigger{width:100%}

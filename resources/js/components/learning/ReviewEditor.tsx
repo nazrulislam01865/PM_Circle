@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Pencil, Star, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { RatingStars } from './RatingStars';
+import { CompactTextCommentEntry } from '@/components/community/CompactTextCommentEntry';
 
 export type ReviewComment = { id: string; body: string };
 export type ReviewMutation = { rating?: number; body?: string; operation: 'add' | 'edit' | 'remove'; comment_id?: string };
@@ -31,9 +32,11 @@ export function ReviewEditor({ title, own, busy, error, save, remove, status, co
             if(await save({operation:'add',...(!own?{rating}:{}),body:body.trim()})){setBody('');setRating(0);setMessage(own?'Comment added.':'Review saved.');}
         }}>
             {!own && <fieldset className="pm-lesson-rating"><legend>{title}</legend><div className="pm-lesson-stars">{[1,2,3,4,5].map(value => <label key={value} className={value<=rating?'is-selected':''}><input type="radio" name={`${id}-rating`} checked={rating===value} value={value} disabled={busy} onChange={()=>setRating(value)} aria-label={`${value} ${value===1?'star':'stars'}`}/><Star size={compact?20:26} fill={value<=rating?'currentColor':'none'} aria-hidden="true"/></label>)}</div></fieldset>}
-            <div className="pm-lesson-between"><label className="pm-guide-field-label" htmlFor={id}>{own?'Write a comment':'Short comment (optional)'}</label><span className="pm-learn-v3-meta">{comments.length}/{limit}</span></div>
-            <textarea id={id} className="pm-guide-control" maxLength={2000} rows={3} value={body} disabled={busy||atLimit} placeholder={atLimit?'Comment limit reached. Delete a comment to add another.':undefined} onChange={event=>setBody(event.target.value)}/>
-            <div className="pm-course-workspace-actions pm-review-submit"><button type="submit" className="pm-guide-button" disabled={busy||(!own&&!rating)||(!!own&&(!body.trim()||atLimit))}>{busy?'Saving…':own?'Post comment':'Save review'}</button></div>
+            <div className="pm-lesson-between">{!own&&<label className="pm-guide-field-label" htmlFor={id}>Short comment (optional)</label>}<span className="pm-learn-v3-meta">{comments.length}/{limit}</span></div>
+            {own?<CompactTextCommentEntry id={id} label="Write a comment" placeholder={atLimit?'Comment limit reached. Delete a comment to add another.':'Add a comment...'} body={body} onChange={setBody} maxLength={2000} busy={busy} disabled={atLimit} submitDisabled={!body.trim()||atLimit} submitLabel="Post comment"/>:<>
+                <textarea id={id} className="pm-guide-control" maxLength={2000} rows={3} value={body} disabled={busy||atLimit} onChange={event=>setBody(event.target.value)}/>
+                <div className="pm-course-workspace-actions pm-review-submit"><button type="submit" className="pm-guide-button" disabled={busy||!rating}>{busy?'Saving…':'Save review'}</button></div>
+            </>}
         </form>
         {comments.map(comment=><article key={comment.id} className="pm-lesson-comment pm-review-comment-row">
             {editing===comment.id ? <form className="pm-lesson-form" onSubmit={async event=>{event.preventDefault();if(busy||!editBody.trim())return;setMessage('');if(await save({operation:'edit',comment_id:comment.id,body:editBody.trim()})){setEditing(null);setEditBody('');setMessage('Comment updated.');}}}>

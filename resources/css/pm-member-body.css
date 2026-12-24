@@ -459,3 +459,12 @@
     letter-spacing: var(--pm-guide-tracking-h1);
     overflow-wrap: anywhere;
 }
+
+/* Member workspace and page rails: white only in light mode. Keep inner cards, active controls and dark theme. */
+:root:not(.dark) .pm-app.pm-member-sidebar-layout,
+:root:not(.dark) .pm-app.pm-member-sidebar-layout :is(.pm-dash-workspace, .pm-dash-body, .pm-member-growth-content, .pm-member-page-surface),
+:root:not(.dark) .pm-app.pm-member-sidebar-layout .pm-member-page-surface > :is(.growth-profile, .growth-profile-editor),
+:root:not(.dark) .pm-app.pm-member-sidebar-layout .growth-profile > .tabs,
+:root:not(.dark) .pm-app.pm-member-sidebar-layout .pm-dash-body :is(.pm-dash-feed-sticky-controls, .pm-community-sticky-tabs, .pm-catalog-tabs, .pm-profile-nav-tabs, .pm-member-settings-tabs, .pm-members-tabs, .pm-learn-tabs, .pm-challenge-tabs, .pm-pmp-tabs) {
+    background-color: var(--surface);
+}

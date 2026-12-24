@@ -9,6 +9,7 @@ import { ContactPhoneField, phoneProblem, type ContactForm } from './ContactPhon
 import { GrowthDialog } from './GrowthDialog';
 import { alignedRecords, type ProfileData, type RowData } from './profileResumeFields';
 import { ProfileImageCropDialog } from './ProfileImageCropDialog';
+import { ProfileMediaPreview } from './ProfileMediaPreview';
 import type { ProfilePrivacyFieldGroup } from './ProfilePrivacyTab';
 import '@/../css/pm-growth-profile.css';
 
@@ -29,6 +30,7 @@ export function GrowthProfileEditor({profile,contact,section:requested,groups,aw
     const label=nav.find(([id])=>section===id)![1];
     const data=alignedRecords(profile);
     const [busy,setBusy]=useState(false),[errors,setErrors]=useState<Record<string,string>>({}),[message,setMessage]=useState('');
+    const [photoMessage,setPhotoMessage]=useState('');
     const [photo,setPhoto]=useState<{file:File;kind:'avatar'|'cover'}|null>(null),[entry,setEntry]=useState<RowData|null>(null),[remove,setRemove]=useState<RowData|null>(null);
     const [saved,setSaved]=useState(false),[removePhoto,setRemovePhoto]=useState<'avatar'|'cover'|null>(null);
     const heading=useRef<HTMLHeadingElement>(null),panel=useRef<HTMLElement>(null);
@@ -59,27 +61,27 @@ export function GrowthProfileEditor({profile,contact,section:requested,groups,aw
         if(section==='privacy')patch({visibility:f('visibility'),field_visibility:Object.fromEntries(groups.flatMap(g=>g.fields.map(({key})=>[key,f(key)])))});
     };
     const pickPhoto=(e:React.ChangeEvent<HTMLInputElement>,kind:'avatar'|'cover')=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;
-        if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setErrors({photo:'Choose a JPG, PNG or WebP image of 5 MB or less.'});return;}setPhoto({file,kind});};
+        if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setErrors({photo:'Choose a JPG, PNG or WebP image of 5 MB or less.'});return;}setErrors({});setPhotoMessage('');setPhoto({file,kind});};
     const upload=(file:File,kind:'avatar'|'cover')=>{setPhoto(null);setBusy(true);setErrors({});const fd=new FormData();fd.append(kind==='avatar'?'avatar':'cover_photo',file);fd.append('tab','edit');
-        router.post(h(kind==='avatar'?'/settings/profile/avatar':'/settings/profile/cover'),fd,{preserveScroll:true,onError:e=>setErrors(e),onSuccess:()=>setMessage('Photo saved.'),onFinish:()=>setBusy(false)});};
-    const deletePhoto=(kind:'avatar'|'cover')=>{setBusy(true);setErrors({});setMessage('');router.delete(h('/settings/profile/'+kind),{preserveScroll:true,preserveState:true,
-        onSuccess:()=>{setRemovePhoto(null);setMessage(kind==='avatar'?'Profile photo removed.':'Cover image removed.');},onError:()=>setErrors({photo:'The image could not be removed. Try again.'}),onFinish:()=>setBusy(false)});};
+        router.post(h(kind==='avatar'?'/settings/profile/avatar':'/settings/profile/cover'),fd,{preserveScroll:true,onError:e=>setErrors(e),onSuccess:()=>setPhotoMessage(kind==='avatar'?'Profile photo saved.':'Cover photo saved.'),onFinish:()=>setBusy(false)});};
+    const deletePhoto=(kind:'avatar'|'cover')=>{setBusy(true);setErrors({});setPhotoMessage('');router.delete(h('/settings/profile/'+kind),{preserveScroll:true,preserveState:true,
+        onSuccess:()=>{setRemovePhoto(null);setPhotoMessage(kind==='avatar'?'Profile photo removed.':'Cover photo removed.');},onError:()=>setErrors({photo:'The image could not be removed. Try again.'}),onFinish:()=>setBusy(false)});};
     const photoControls=(kind:'avatar'|'cover',title:string,exists:boolean)=>{const input=kind==='avatar'?avatarInput:coverInput;return <div className="pm-photo-control" role="group" aria-label={title}>
-        <b>{title}</b><small id={'pm-'+kind+'-hint'}>JPG, PNG or WebP · Up to 5 MB</small>
+        <b>{title}</b><small id={'pm-'+kind+'-hint'}>JPG, PNG or WebP · Up to 5 MB · {kind==='avatar'?'Square crop':'Wide banner crop'}</small>
         <input ref={input} type="file" hidden accept="image/png,image/webp,image/jpeg" onChange={e=>pickPhoto(e,kind)} disabled={busy}/>
-        <div className="row"><button type="button" className="btn outline" disabled={busy} aria-describedby={'pm-'+kind+'-hint'} onClick={()=>input.current?.click()}><Upload size={16} aria-hidden="true"/>{exists?'Replace':'Upload'}</button>
-            {exists&&<button type="button" className="btn outline pm-photo-remove" disabled={busy} onClick={()=>setRemovePhoto(kind)}><Trash2 size={16} aria-hidden="true"/>Remove</button>}</div>
+        <div className="row"><button type="button" className="btn pm-photo-upload" disabled={busy} aria-describedby={'pm-'+kind+'-hint'} onClick={()=>input.current?.click()}><Upload size={16} aria-hidden="true"/>{exists?'Change '+title.toLowerCase():'Upload '+title.toLowerCase()}</button>
+            {exists&&<button type="button" className="btn outline pm-photo-remove" disabled={busy} onClick={()=>setRemovePhoto(kind)}><Trash2 size={16} aria-hidden="true"/>Remove {title.toLowerCase()}</button>}</div>
     </div>;};
     const field=(k:string,title:string,val:string,req=false,type='text')=><label><span>{title}{req&&<span className="pm-required" aria-hidden="true"> *</span>}</span><input name={k} aria-describedby={errors[k]?'pm-error-'+k:undefined} type={type} defaultValue={val} required={req} aria-invalid={!!errors[k]}/>{errors[k]&&<small id={'pm-error-'+k} className="pm-field-error" role="alert">{errors[k]}</small>}</label>;
     const submitButton=<div className="pm-save-row"><SaveButton busy={busy} saved={saved}/><span className="small" role="status">{message}</span></div>;
-    const inlineErrors=section==='basic'?['name','headline','location','phone','timezone','photo']:entry?Object.keys(errors):[];
+    const inlineErrors=section==='basic'?['name','headline','location','phone','timezone','photo','avatar','cover_photo']:entry?Object.keys(errors):[];
     const otherErrors=Object.entries(errors).filter(([key])=>!inlineErrors.includes(key));
     const mapping=match[section];
     const recordValues=mapping?data[mapping[0]]:[];
     const allLinks=Array.from(new Set([profile.linkedin_url,profile.editor_details?.portfolio,profile.editor_details?.github,...(profile.editor_details?.records?.links??[]).map(r=>r.url)].filter((x):x is string=>typeof x==='string'&&!!x)));
     return <GrowthLayout><Head title="Edit profile"/><div className="wrap section growth-profile-editor">
         <nav className="row growth-profile-shortcuts" aria-label="Professional profile tools">
-            <Link href={h('/members/'+profile.id)}>My profile</Link>
+            <Link href={h('/settings/profile?view=owner')}>My profile</Link>
             <Link href={h('/settings/profile?tab=edit&mode=professional')}>Full professional editor</Link>
             {canUseAssistant && available('/settings/profile?tab=assistant') && <Link href={h('/settings/profile?tab=assistant')}>AI résumé assistant</Link>}
             {resumeImportsVisible && available('/settings/profile?tab=imports') && <Link href={h('/settings/profile?tab=imports')}>Résumé &amp; imports</Link>}
@@ -92,13 +94,13 @@ export function GrowthProfileEditor({profile,contact,section:requested,groups,aw
         {otherErrors.length>0&&<ul className="pm-field-error" role="alert">{otherErrors.map(([key,v])=><li key={key}>{v}</li>)}</ul>}
         {section==='basic'?<form className="stack" noValidate onSubmit={submit} onKeyDown={moveBetweenFields} onChange={edited}>
             <div className="pm-photo-panel">
-                <div className="pm-photo-cover">{profile.cover_photo_path?<img src={h(profile.cover_photo_path)} alt="Current cover"/>:<span className="small">No cover image yet</span>}</div>
+                <div className="pm-photo-cover"><ProfileMediaPreview src={profile.cover_photo_path} fallback={<span className="small">No cover photo available</span>}/></div>
                 <div className="pm-photo-body">
-                    <span className="avatar big">{profile.avatar_path?<img src={h(profile.avatar_path)} alt="Current profile"/>:profile.name.charAt(0)}</span>
+                    <span className="avatar big"><ProfileMediaPreview src={profile.avatar_path} fallback={profile.name.trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase()||'?'}/></span>
                     {photoControls('avatar','Profile photo',!!profile.avatar_path)}
-                    {photoControls('cover','Cover image',!!profile.cover_photo_path)}
+                    {photoControls('cover','Cover photo',!!profile.cover_photo_path)}
                 </div>
-                {errors.photo&&<small className="pm-field-error" role="alert">{errors.photo}</small>}
+                {(errors.photo||errors.avatar||errors.cover_photo)&&<small className="pm-field-error" role="alert">{errors.photo||errors.avatar||errors.cover_photo}</small>}{photoMessage&&<p className="pm-photo-status small" role="status">{photoMessage}</p>}
             </div>
             <div className="grid g2">{field('name','Full name',profile.name,true)}{field('headline','Professional headline',profile.headline)}{field('location','Location',profile.editor_details?.compact?.display_location??[profile.city,profile.country].filter(Boolean).join(', '))}<label>Email (private)<input type="email" value={profile.email} readOnly/>{available('/settings/account')&&<Link className="link" href={h('/settings/account')}>Change email in Account settings</Link>}</label></div>
             <ContactPhoneField contact={contact} error={errors.phone} timezoneError={errors.timezone} onEdit={edited}/>
@@ -107,7 +109,7 @@ export function GrowthProfileEditor({profile,contact,section:requested,groups,aw
         :section==='skills'?<form className="stack" onSubmit={submit} onChange={edited}><label>Skills (comma separated)<textarea name="skills" defaultValue={profile.skills.join(', ')}/></label><label>Interests (comma separated)<textarea name="interests" defaultValue={(profile.editor_details?.records?.interests??[]).map(r=>r.title).join(', ')}/></label>{submitButton}</form>
         :section==='links'?<form className="stack" onSubmit={submit} onChange={edited}><label>Links (one per line)<textarea name="links" rows={5} defaultValue={allLinks.join('\n')}/></label>{submitButton}</form>
         :section==='achievements'?<div className="stack"><p>Choose which achievements appear on your public profile. Private scores and AI feedback never appear publicly.</p>{awards.length?awards.map(a=><label className="between" key={a.id}>{a.name}<select value={a.visibility} disabled={busy} onChange={e=>patch({badge:a.id,audience:e.target.value})}>{opts}</select></label>):<p>No earned milestones yet.</p>}<Link className="link" href={edit('privacy')}>Manage overall milestone visibility</Link></div>
-        :section==='privacy'?<form className="stack" onSubmit={submit} onChange={edited}><div className="notice">The most restrictive permission wins. Your email, saved content, scores and AI feedback are private.</div><label className="between">Overall profile visibility<select name="visibility" defaultValue={profile.visibility}><option value="public">Public</option><option value="members_only">Members only</option><option value="private">Only me</option></select></label>{groups.map(g=><fieldset key={g.title}><legend>{g.title}</legend>{g.fields.map(f=><label className="between" key={f.key}>{f.label}<select name={f.key} defaultValue={profile.field_visibility[f.key]??'private'}>{opts}</select></label>)}</fieldset>)}{submitButton}<Link className="btn outline" href={h('/members/'+profile.id)}>Preview profile</Link></form>
+        :section==='privacy'?<form className="stack" onSubmit={submit} onChange={edited}><div className="notice">The most restrictive permission wins. Your email, saved content, scores and AI feedback are private.</div><label className="between">Overall profile visibility<select name="visibility" defaultValue={profile.visibility}><option value="public">Public</option><option value="members_only">Members only</option><option value="private">Only me</option></select></label>{groups.map(g=><fieldset key={g.title}><legend>{g.title}</legend>{g.fields.map(f=><label className="between" key={f.key}>{f.label}<select name={f.key} defaultValue={profile.field_visibility[f.key]??'private'}>{opts}</select></label>)}</fieldset>)}{submitButton}<Link className="btn outline" href={h('/settings/profile?view=owner')}>View my profile</Link></form>
         :mapping&&<div className="stack">{recordValues.map((r,i)=><div className="card between" key={r.id??i}><div><h4>{String(r[mapping[1]]??'')}</h4><p>{[r[mapping[2]],r.period].filter(Boolean).join(' · ')}</p></div><div className="row"><button type="button" className="icon" disabled={busy} aria-label={'Edit '+label} onClick={()=>setEntry(r)}><Pencil size={16}/></button><button type="button" className="link" disabled={busy||!r.id} onClick={()=>setRemove(r)}>Remove</button></div></div>)}<button type="button" className="btn outline" onClick={()=>setEntry({})}>Add {label.toLowerCase()}</button></div>}
         </section></div>
         {entry&&mapping&&<GrowthDialog heading={'Edit '+label.toLowerCase()} close={()=>!busy&&setEntry(null)}><form className="stack" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);patch({action:'save',...(entry.id?{id:entry.id}:{}),title:String(f.get('title')),organization:String(f.get('organization')),period:String(f.get('period'))});}}>{field('title','Title',String(entry[mapping[1]]??''),true)}{field('organization','Organization',String(entry[mapping[2]]??''),true)}{field('period','Date / period',String(entry.period??''))}{Object.values(errors).map((v,i)=><small role="alert" key={i}>{v}</small>)}<button type="submit" className="btn" disabled={busy}>Save record</button></form></GrowthDialog>}

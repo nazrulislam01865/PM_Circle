@@ -47,7 +47,7 @@ final class ProfileInlineEditTest extends TestCase
         $this->assertSame('Engineer', $experience->fresh()->job_title);
         $this->assertSame('private', $profile->field_visibility['professional_summary']);
         $this->assertSame('community', $profile->field_visibility['research_work']);
-        $this->get(route('profile.edit', ['tab' => 'overview']))->assertInertia(fn ($page) => $page
+        $this->get(route('profile.edit', ['tab' => 'edit']))->assertInertia(fn ($page) => $page
             ->where('profileData.field_visibility.research_work', 'community')
             ->where('profileData.editor_details.records.research.0.publication_url', 'https://example.org/research'));
         $projection = app(MemberProfileOverview::class);

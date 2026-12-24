@@ -29,30 +29,67 @@ final class GrowthProfileTest extends TestCase
         $other = $this->member();
         $entry = route('profile.edit', ['view' => 'owner']);
         $this->get($entry)->assertRedirect(route('login'));
-        $this->actingAs($owner)->get($entry.'&member='.$other->id)->assertRedirect(route('members.show', $owner->id));
-        $this->get(route('members.show', $owner->id))->assertOk()->assertInertia(fn ($page) => $page
-            ->component('members/Show')->where('isOwnProfile', true)->where('preview', 'owner'));
-        $this->actingAs($other)->get(route('members.show', $owner->id))->assertNotFound();
+        $this->actingAs($owner)->get($entry.'&member='.$other->id.'&preview=guest')->assertOk()->assertHeader('X-Robots-Tag', 'noindex')
+            ->assertInertia(fn ($page) => $page->component('members/Show')
+                ->where('member.id', $owner->id)->where('ownerRoute', true)
+                ->where('isOwnProfile', true)->where('preview', 'owner')
+                ->where('overview.profile.about', 'Only me')->where('activeTab', 'overview'));
+        foreach ([route('profile.edit'), route('profile.edit', ['tab' => 'overview'])] as $overviewUrl) {
+            $this->get($overviewUrl)->assertOk()->assertInertia(fn ($page) => $page
+                ->component('members/Show')->where('ownerRoute', true)->where('member.id', $owner->id));
+        }
+        $this->get(route('profile.edit', ['tab' => 'edit']))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('settings/profile'));
+        $this->get(route('profile.edit', ['tab' => 'privacy']))->assertOk()
+            ->assertInertia(fn ($page) => $page->component('settings/profile'));
+        $this->actingAs($other)->get($entry.'&member='.$owner->id.'&preview=owner')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('members/Show')
+                ->where('member.id', $other->id)->where('ownerRoute', true));
+        $this->get(route('members.show', $owner->id))->assertNotFound();
+        $this->actingAs($owner)->get(route('members.show', $other->id))->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ownerRoute', false)->where('isOwnProfile', false));
     }
 
-    public function test_my_profile_entry_keeps_private_settings_for_an_account_without_a_profile(): void
+    public function test_my_profile_entry_renders_empty_private_owner_workspace_without_creating_profile(): void
     {
         $user = User::factory()->create(['onboarding_step' => 3]);
         $this->actingAs($user)->get(route('profile.edit', ['view' => 'owner']))->assertOk()
-            ->assertInertia(fn ($page) => $page->component('settings/profile'));
+            ->assertInertia(fn ($page) => $page->component('members/Show')->where('ownerRoute', true)
+                ->where('member.id', $user->id)->where('isOwnProfile', true)->where('publicProfileAvailable', false));
         $this->assertNull($user->fresh()->profile);
     }
 
-    public function test_my_profile_still_opens_private_settings_when_public_directory_is_disabled(): void
+    public function test_private_owner_workspace_and_tabs_remain_available_when_public_directory_is_disabled(): void
     {
         $owner = $this->member();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'onboarding_step' => 3]);
         $this->actingAs($admin)->put('/admin/page-visibility', ['version' => 0, 'settings' => [
             'members' => ['enabled' => false, 'reason' => 'Directory offline'],
         ]])->assertSessionHasNoErrors();
-        $this->actingAs($owner)->get(route('profile.edit', ['view' => 'owner']))->assertOk()
-            ->assertInertia(fn ($page) => $page->component('settings/profile'));
+        $this->actingAs($owner);
+        foreach (['overview', 'posts', 'learning', 'background'] as $tab) {
+            $this->get(route('profile.edit', ['view' => 'owner', 'profile_tab' => $tab]))->assertOk()
+                ->assertInertia(fn ($page) => $page->component('members/Show')
+                    ->where('member.id', $owner->id)->where('ownerRoute', true)
+                    ->where('activeTab', $tab)->where('network', null)->has('suggestions', 0));
+        }
         $this->get(route('members.show', $owner->id))->assertStatus(503);
+    }
+
+    public function test_public_guest_and_other_member_share_the_redesigned_view_without_owner_fields(): void
+    {
+        $owner = $this->member(['visibility' => 'public', 'about' => 'Public summary', 'role' => 'Private role',
+            'field_visibility' => ['professional_summary' => 'public', 'current_job_title' => 'private']]);
+        $url = route('members.show', $owner->id);
+        $this->get($url.'?preview=owner')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('members/Show')->where('ownerRoute', false)->where('isOwnProfile', false)
+            ->where('preview', null)->where('canInteract', false)
+            ->where('overview.profile.about', 'Public summary')->where('overview.profile.role', '')
+            ->missing('overview.profile.email')->missing('overview.profile.phone'));
+        $this->actingAs($this->member())->get($url.'?preview=owner')->assertOk()->assertInertia(fn ($page) => $page
+            ->component('members/Show')->where('ownerRoute', false)->where('isOwnProfile', false)
+            ->where('preview', null)->where('overview.profile.role', '')
+            ->missing('overview.profile.email')->missing('overview.profile.phone'));
     }
 
     public function test_owner_guest_preview_and_other_member_cannot_expand_visibility(): void

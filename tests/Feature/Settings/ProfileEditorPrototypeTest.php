@@ -77,7 +77,7 @@ final class ProfileEditorPrototypeTest extends TestCase
         $this->assertSame(1, $member->experiences()->count(), 'A repeat save must update, not duplicate, the owned record.');
     }
 
-    public function test_owner_overview_loads_persisted_editor_sections_without_exposing_them_on_privacy_tab(): void
+    public function test_owner_editor_loads_persisted_sections_without_exposing_them_on_privacy_tab(): void
     {
         $this->withoutVite();
         $member = User::factory()->create(['onboarding_step' => 3]);
@@ -89,7 +89,7 @@ final class ProfileEditorPrototypeTest extends TestCase
             ],
         ]);
 
-        $this->actingAs($member)->get(route('profile.edit', ['tab' => 'overview']))
+        $this->actingAs($member)->get(route('profile.edit', ['tab' => 'edit']))
             ->assertOk()->assertInertia(fn ($page) => $page
                 ->component('settings/profile')
                 ->where('profileData.editor_details.tools_software', 'Jira')
@@ -236,7 +236,7 @@ final class ProfileEditorPrototypeTest extends TestCase
         unset($records);
         $this->actingAs($member)->patch(route('profile.update'), $payload)->assertSessionHasNoErrors();
         $member = $member->fresh();
-        $this->actingAs($member)->get(route('profile.edit', ['tab' => 'overview']))->assertOk()->assertInertia(fn ($page) => $page
+        $this->actingAs($member)->get(route('profile.edit', ['tab' => 'edit']))->assertOk()->assertInertia(fn ($page) => $page
             ->where('profileData.editor_details.records.research.0.title', 'Delivery research')
             ->where('profileData.editor_details.records.skill_groups.0.skills', 'PHP, TypeScript')
             ->where('profileData.editor_details.records.interests.0.title', 'Reading')
@@ -348,7 +348,7 @@ final class ProfileEditorPrototypeTest extends TestCase
         $this->assertSame(['PHP', 'SQL'], $member->profile->skills);
         $this->assertSame(['Bangla'], $member->profile->languages);
         $this->assertSame(1, $member->experiences()->count());
-        $this->get(route('profile.edit', ['tab' => 'overview']))->assertOk()->assertInertia(fn ($page) => $page
+        $this->get(route('profile.edit', ['tab' => 'edit']))->assertOk()->assertInertia(fn ($page) => $page
             ->where('profileData.editor_details.records.projects.0.period', 'Summer 2024')
             ->where('profileData.editor_details.records.awards.0.period', '2024'));
         $freshDocument = app(\App\Domain\Identity\Services\ResumeDocument::class)->fromProfile($member->fresh()->loadMissing(['profile', 'educations', 'experiences', 'profileProjects', 'certifications']));

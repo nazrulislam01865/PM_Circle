@@ -8,7 +8,7 @@ use App\Domain\Billing\Services\ProfileCompletionRewardService;
 use App\Domain\Identity\Services\MemberProfileAccess;
 use App\Domain\Identity\Services\ProfileCompleteness;
 use App\Domain\Identity\Services\ProfileFieldPrivacy;
-use App\Support\Admin\PageVisibility;
+use App\Http\Controllers\Members\MemberDirectoryController;
 use App\Services\Resume\ApplyProfileImport;
 use App\Services\Resume\ProfileImportPresenter;
 use App\Services\Resume\ResumeTextExtractor;
@@ -40,7 +40,7 @@ class ProfileController extends Controller
      * - imports (p2.png)
      * - privacy
      */
-    public function edit(Request $request): Response|RedirectResponse
+    public function edit(Request $request): Response|RedirectResponse|\Symfony\Component\HttpFoundation\Response
     {
         $user = $request->user();
         $activeTab = $request->query('tab', 'overview');
@@ -50,15 +50,13 @@ class ProfileController extends Controller
         if ($activeTab === 'assistant') {
             return redirect()->route('member.resume-assistant');
         }
-        // Dashboard "My profile" opens the same owner presentation as the Growth menu.
-        // Explicit settings/edit links remain the private management workspace.
-        if ($request->query('view') === 'owner' && ! $request->has('tab')) {
-            $user->loadMissing('profile');
-            if (MemberProfileAccess::allows($user, $user)
-                && ! PageVisibility::blocked(PageVisibility::rules(), '/members/'.$user->id)) {
-                return redirect()->route('members.show', ['member' => $user->id]);
+        // My Profile is the signed-in owner's private workspace. It does not
+        // depend on the public directory, and explicit edit/privacy tabs stay intact.
+        if (! in_array($activeTab, ['edit', 'imports', 'privacy'], true)) {
+            if (MemberProfileAccess::allowsOwnWorkspace($user, $user)) {
+                return app()->call([app(MemberDirectoryController::class), 'owner'], ['request' => $request]);
             }
-            // A new account or a disabled directory still gets its own settings.
+            // Incomplete onboarding or mandatory verification still uses private settings.
         }
         if (! in_array($activeTab, ['overview', 'edit', 'imports', 'privacy'], true)) {
             $activeTab = 'overview';

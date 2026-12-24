@@ -107,7 +107,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     const openExplore = () => setOpen('explore');
     useEffect(() => { setOpen(null); }, [page.url]);
     const footerLink = (href: string, label: string) => isVisible(href) ? <Link key={href} href={applicationUrl(href)}>{label}</Link> : null;
-    const profileHref = user ? `/members/${user.id}` : '/login';
+    const profileHref = user ? '/settings/profile?view=owner' : '/login';
     const initials = user?.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
     const body = headerOnly ? children : <main id="growth-main" className={mainClassName} tabIndex={-1}>{children}</main>;
     const plansHref = member ? memberNavigation.plans : '/pricing?view=membership';
@@ -160,7 +160,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     }
     // Keep the PM shell's
     // global control styles outside the independently styled Growth content.
-    if (!user && !authFlow) {
+    if (!user) {
         const chromeHost = 'pm-app pm-page-shell pm-home-v2-shell pm-guest-public-shell pm-growth-chrome-host';
         return <NotificationCenterProvider><ExploreContext.Provider value={openExplore}>
             <div className="pm-page-shell pm-growth-public-frame">

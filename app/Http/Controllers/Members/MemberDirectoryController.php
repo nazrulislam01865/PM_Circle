@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Members;
 use App\Domain\Billing\Actions\SetTemporaryMembership;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\PublicPageContent;
+use App\Support\Admin\PageVisibility;
 use App\Domain\Community\Queries\FeedQuery;
 use App\Domain\Identity\Services\MemberProfileOverview;
 use App\Domain\Identity\Services\MemberProfileAccess;
@@ -194,23 +195,39 @@ final class MemberDirectoryController extends Controller
 
     public function show(Request $request, string $member, FeedQuery $feed, MemberProfileOverview $overview): Response|HttpResponse
     {
+        return $this->renderProfile($request, $member, $feed, $overview, false);
+    }
+
+    /** Called only from the authenticated, module-protected settings entry. */
+    public function owner(Request $request, FeedQuery $feed, MemberProfileOverview $overview): Response|HttpResponse
+    {
+        abort_unless($request->user(), 403);
+        $profileResponse = $this->renderProfile($request, (string) $request->user()->id, $feed, $overview, true);
+        $response = $profileResponse instanceof Response ? $profileResponse->toResponse($request) : $profileResponse;
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->set('X-Robots-Tag', 'noindex');
+        return $response;
+    }
+
+    private function renderProfile(Request $request, string $member, FeedQuery $feed, MemberProfileOverview $overview, bool $ownerRoute): Response|HttpResponse
+    {
         // Resolve inside the controller so even a missing account receives the shared Inertia layout.
         $id = filter_var($member, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $member = $id === false ? null : User::query()->find($id);
         $viewer = $request->user()?->is_admin === true ? null : $request->user();
         $member?->load(['profile:id,user_id,role,headline,bio,about,field_visibility,visibility,industry,country,city,skills,avatar_path,cover_photo_path,open_to_opportunities,languages,linkedin_url,editor_details']);
-        if (! MemberProfileAccess::allows($member, $viewer)) {
+        if (! ($ownerRoute ? MemberProfileAccess::allowsOwnWorkspace($member, $viewer) : MemberProfileAccess::allows($member, $viewer))) {
             abort_if($request->expectsJson(), 404);
 
             return Inertia::render('members/Unavailable', ['content' => fn () => PublicPageContent::load('member-directory')])->toResponse($request)->setStatusCode(404);
         }
         $isOwnProfile = $viewer?->id === $member->id;
-        $profile = $member->profile;
+        $profile = $member->profile ?? new Profile(['visibility' => 'private']);
         $filters = $request->validate([
-            'tab' => ['nullable', 'in:overview,posts,learning,background'], 'cursor' => ['nullable', 'string', 'max:4096'],
+            ($ownerRoute ? 'profile_tab' : 'tab') => ['nullable', 'in:overview,posts,learning,background'], 'cursor' => ['nullable', 'string', 'max:4096'],
             'preview' => ['nullable', 'in:owner,member,guest'], 'network' => ['nullable','in:followers,following'], 'network_page' => ['nullable','integer','min:1','max:100000'],
         ]);
-        $preview = $isOwnProfile ? ($filters['preview'] ?? 'owner') : null;
+        $preview = $ownerRoute ? 'owner' : ($isOwnProfile ? ($filters['preview'] ?? 'owner') : null);
         $narrowed = $isOwnProfile && $preview !== 'owner';
         $audienceViewer = $preview === 'guest' ? null : $viewer;
         $ownerScope = $isOwnProfile && ! $narrowed;
@@ -219,7 +236,9 @@ final class MemberDirectoryController extends Controller
         }
         $project = $overview->forMember($member, $profile, $audienceViewer, true, $narrowed);
         $social = app(\App\Domain\Identity\Services\GrowthProfileCommunity::class);
-        $tab = $filters['tab'] ?? 'overview';
+        $tab = $filters[$ownerRoute ? 'profile_tab' : 'tab'] ?? 'overview';
+        $directoryAvailable = ! $ownerRoute || (! PageVisibility::blocked(PageVisibility::rules(), '/members')
+            && ! PageVisibility::blocked(PageVisibility::rules(), '/members/'.$member->id));
 
         if ($viewer && ! $isOwnProfile && $viewer->status === 'active' && ! $viewer->is_admin) {
             // Single indexed write per viewer/day. Guest and self views are never counted.
@@ -250,16 +269,17 @@ final class MemberDirectoryController extends Controller
             'member' => ['id' => $member->id, 'name' => $project['profile']['name'], 'profile' => [
                 'role' => $project['profile']['role'] ?: null, 'headline' => $project['profile']['headline'] ?: null,
                 'bio' => in_array('professional_summary', $project['visibleFields'], true) ? $profile->bio : null]],
-            'isOwnProfile' => $isOwnProfile, 'preview' => $preview,
+            'isOwnProfile' => $isOwnProfile, 'preview' => $preview, 'ownerRoute' => $ownerRoute,
+            'publicProfileAvailable' => ! $ownerRoute || ($directoryAvailable && MemberProfileAccess::allows($member, $viewer)),
             'following' => ! $narrowed && $viewer ? DB::table('member_follows')->where('follower_id', $viewer->id)->where('followed_id', $member->id)->exists() : false,
             'overview' => $project,
             'activeTab' => $tab,
             'canFollow' => ! $isOwnProfile && in_array($profile->visibility, ProfileFieldPrivacy::profileAudiences($viewer), true) && ($member->account_preferences['follow'] ?? 'Members only') !== 'No one',
             'canInteract' => ! $narrowed && in_array('members_only', ProfileFieldPrivacy::profileAudiences($viewer), true),
             'posts' => $postPage,
-            'network' => in_array('connections', $project['visibleFields'], true) ? $social->network($member, $audienceViewer, $ownerScope, $filters['network'] ?? null, (int) ($filters['network_page'] ?? 1)) : null,
+            'network' => $directoryAvailable && in_array('connections', $project['visibleFields'], true) ? $social->network($member, $audienceViewer, $ownerScope, $filters['network'] ?? null, (int) ($filters['network_page'] ?? 1)) : null,
             'milestones' => in_array('earned_milestones', $project['visibleFields'], true) ? $social::awards($member, $audience) : [],
-            'suggestions' => $social->suggestions($member, $audienceViewer),
+            'suggestions' => $directoryAvailable ? $social->suggestions($member, $audienceViewer) : [],
         ]);
     }
 

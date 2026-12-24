@@ -5,6 +5,7 @@ import { Share2 } from 'lucide-react';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { useState } from 'react';
 import { GrowthDialog } from '@/components/profile/GrowthDialog';
+import { ProfileMediaPreview } from '@/components/profile/ProfileMediaPreview';
 import { ProfileOverviewSections } from '@/components/profile/ProfileOverviewSections';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import type { ProfileData, RowData } from '@/components/profile/profileResumeFields';
@@ -20,7 +21,7 @@ type Props = {
     member: Person; overview: {profile: Omit<ProfileData,'email'|'phone'>; visibleFields: string[]; featuredProjectId?: number | null};
     posts: { data: PostPreview[]; next_cursor:string|null; previous_cursor:string|null };
     activeTab:ProfileTab; following:boolean; isOwnProfile:boolean; canFollow:boolean; canInteract:boolean;
-    preview?:'owner'|'member'|'guest'|null;
+    preview?:'owner'|'member'|'guest'|null; ownerRoute?:boolean; publicProfileAvailable?:boolean;
     network?:{followers:number;following:number;people:Person[];kind:NetworkKind|null;page:number;more:boolean}|null;
     milestones?:{name:string}[]; suggestions?:Person[];
 };
@@ -29,14 +30,14 @@ const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).j
 const safeLink=(s:unknown)=>typeof s==='string' && /^https?:\/\//i.test(s) ? s : '';
 const text=(s:unknown)=>typeof s==='string'||typeof s==='number'?String(s):'';
 const h=(v:string)=>applicationUrl(v);
-export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,network,milestones=[],suggestions=[]}:Props) {
+export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,ownerRoute=false,publicProfileAvailable=true,network,milestones=[],suggestions=[]}:Props) {
     const profile=overview.profile, records=profile.editor_details?.records??{}, can=(key:string)=>overview.visibleFields.includes(key);
     const base='/members/'+member.id, editable=isOwnProfile&&(!preview||preview==='owner');
     const [share,setShare]=useState(false);
     const { available } = usePageVisibility();
     const link=(tab:ProfileTab=activeTab,more:Record<string,string>={})=>{
-        const params=new URLSearchParams({tab,...(preview&&preview!=='owner'?{preview}:{}),...more});
-        return h(base+'?'+params.toString());
+        const params=new URLSearchParams(ownerRoute ? {view:'owner',profile_tab:tab,...more} : {tab,...(preview&&preview!=='owner'?{preview}:{}),...more});
+        return h((ownerRoute ? '/settings/profile' : base)+'?'+params.toString());
     };
     const links=can('portfolio_and_links') ? Array.from(new Set([profile.linkedin_url,profile.editor_details?.portfolio,profile.editor_details?.github,...(records.links??[]).map(r=>r.url)].map(safeLink).filter(Boolean))) : [];
     const skills=profile.skills??[], interests=(records.interests??[]).map(row=>text(row.title)).filter(Boolean);
@@ -59,11 +60,11 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
     return <GrowthLayout><Head title={member.name+' · PMwaypoint'}/>
         <section className={'wrap section growth-profile'+(isOwnProfile?' growth-profile--owner':'')}>
             {!isOwnProfile&&<Link className="link growth-member-directory-link" href={h('/members')}>{copy.profileHeader.directory}</Link>}
-            <div className="card profilehead"><div className="cover">{profile.cover_photo_path&&<img src={h(profile.cover_photo_path)} alt=""/>}</div><div className="profileinfo">
-                <div className="between"><span className="avatar big">{profile.avatar_path?<img src={h(profile.avatar_path)} alt=""/>:initials(member.name)}</span>
+            <div className="card profilehead"><div className="cover"><ProfileMediaPreview src={profile.cover_photo_path} fallback={null}/></div><div className="profileinfo">
+                <div className="between"><span className="avatar big"><ProfileMediaPreview src={profile.avatar_path} fallback={initials(member.name)}/></span>
                 <div className="row growth-profile-actions">{editable?<><Link href={h('/settings/profile?tab=edit')} className="btn outline">{copy.profileHeader.edit}</Link><Link href={h('/dashboard?growth=overview')} className="btn">{copy.profileHeader.growth}</Link>{available('/dashboard/resume-assistant')&&<Link href={h('/dashboard/resume-assistant')} className="btn outline">{copy.profileHeader.resume}</Link>}</>:
                 !isOwnProfile&&(canFollow||following)&&<button className="btn" onClick={()=>canInteract?router.visit(h(base+'/follow'),{method:following?'delete':'post',preserveScroll:true}):router.visit(h('/login'))}>{following?copy.profileHeader.following:copy.profileHeader.follow}</button>}
-                <button type="button" className="icon" aria-label={copy.profileHeader.share} onClick={()=>setShare(true)}><Share2 size={18}/></button></div></div>
+                {publicProfileAvailable&&available(base)&&<button type="button" className="icon" aria-label={copy.profileHeader.share} onClick={()=>setShare(true)}><Share2 size={18}/></button>}</div></div>
                 <h1>{profile.name}</h1>{(profile.headline||profile.role)&&<h3>{profile.headline||profile.role}</h3>}{location&&<p>{location}</p>}{can('availability')&&profile.open_to_opportunities&&<span className="tag green">{copy.profileHeader.opportunity}</span>}
                 {network&&<div className="row growth-profile-network">{(['followers','following'] as const).map(k=><Link key={k} className="link" href={link(activeTab,{network:k})} preserveScroll>{network[k]} {k}</Link>)}</div>}
             </div></div>
@@ -85,9 +86,9 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
                 <section className="card"><h3>{copy.profileSidebar.milestones}</h3>{tags(milestones.map(m=>m.name),can('earned_milestones'))}</section>
                 <section className="card"><h3>{copy.profileSidebar.certifications}</h3>{can('certifications_and_licences')?list(merged(profile.certifications,records.certifications)||[],'name',[],copy.profileSidebar.noCertificates):<p>{copy.profileOverview.notShared}</p>}</section>
                 <section className="card"><h3>{copy.profileSidebar.links}</h3>{links.length?links.map(s=><p key={s}><a href={s} rel="noopener noreferrer">{s}</a></p>):<p>{can('portfolio_and_links')?copy.profileSidebar.noLinks:copy.profileOverview.notShared}</p>}</section>
-                <section className="card"><h3>{copy.profileSidebar.people}</h3>{suggestions.length?suggestions.map(person):<Link className="link" href={h('/members')}>{copy.profileSidebar.find}</Link>}</section>
+                {available(base)&&available('/members')&&<section className="card"><h3>{copy.profileSidebar.people}</h3>{suggestions.length?suggestions.map(person):<Link className="link" href={h('/members')}>{copy.profileSidebar.find}</Link>}</section>}
             </aside></div>
             {network?.kind&&<GrowthDialog heading={network.kind==='followers'?copy.profileDialogs.followers:copy.profileDialogs.following} close={()=>router.visit(link(),{preserveScroll:true})}>{network.people.length?network.people.map(person):<p>{copy.profileDialogs.empty}</p>}<div className="row">{network.page>1&&<Link href={link(activeTab,{network:network.kind,network_page:String(network.page-1)})}>{copy.profileDialogs.previous}</Link>}{network.more&&<Link href={link(activeTab,{network:network.kind,network_page:String(network.page+1)})}>{copy.profileDialogs.next}</Link>}</div></GrowthDialog>}
-            {share&&<GrowthDialog heading={copy.profileDialogs.share} close={()=>setShare(false)}><label>{copy.profileDialogs.link}<input type="text" readOnly onFocus={e=>e.target.select()} value={new URL(h(base),window.location.origin).href}/></label></GrowthDialog>}
+            {share&&publicProfileAvailable&&available(base)&&<GrowthDialog heading={copy.profileDialogs.share} close={()=>setShare(false)}><label>{copy.profileDialogs.link}<input type="text" readOnly onFocus={e=>e.target.select()} value={new URL(h(base),window.location.origin).href}/></label></GrowthDialog>}
         </section></GrowthLayout>;
 }

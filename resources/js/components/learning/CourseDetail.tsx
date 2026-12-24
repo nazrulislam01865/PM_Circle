@@ -222,7 +222,7 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
         action = <Link className="pm-guide-button" href={applicationUrl(isAuthenticated ? '/join/step/2' : '/register')}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;
     } else if (!eligible) {
         description = 'This course is not included in your current membership. You can still view its published outline.';
-        action = <Link className="pm-guide-button" href={applicationUrl("/membership")}><LockKeyhole size={16} aria-hidden="true"/> Plan &amp; usage</Link>;
+        action = <Link className="pm-guide-button" href={applicationUrl("/membership?view=usage")}><LockKeyhole size={16} aria-hidden="true"/> Plan &amp; usage</Link>;
     } else {
         description = paid ? `Included with your ${memberTier === 'plus' ? 'Plus' : 'Pro'} membership.` : 'Free for PMwaypoint community members.';
         action = <button type="button" className="pm-guide-button" onClick={onEnroll} disabled={submitting} aria-busy={submitting}>{submitting ? 'Enrolling…' : 'Enroll now'}</button>;

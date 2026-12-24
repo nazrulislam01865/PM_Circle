@@ -6,7 +6,7 @@ const learn: MemberCrumb = { label: 'Learn & Practice', href: '/dashboard/learni
 const exams: MemberCrumb = { label: 'Exam Simulator', href: '/exams/pmp' };
 const profile: MemberCrumb = { label: 'My profile', href: '/settings/profile?view=owner' };
 const account: MemberCrumb = { label: 'Account', href: '/settings/account' };
-const career: MemberCrumb = { label: 'Profile & career', href: '/settings/profile' };
+const career: MemberCrumb = { label: 'Profile & career', href: '/settings/profile?view=owner' };
 const community: MemberCrumb = { label: 'Community', href: '/community' };
 const browse: MemberCrumb = { label: 'Browse courses', href: '/dashboard/learning' };
 const myLearning: MemberCrumb = { label: 'My learning', href: '/dashboard/learning/my-learning' };

@@ -321,6 +321,25 @@
     border: var(--pmw-border-width, 1px) solid var(--pm-member-card-line);
     border-radius: var(--pm-member-card-corner); box-shadow: none;
 }
+/* Daily Challenge's feature is an intentional contrast surface, not a neutral card.
+   Keep the shared white workspace and card geometry; restore only its original fill. */
+.pm-app.pm-member-sidebar-layout .pm-dash-body .growth-ui .gc-page .feature.card {
+    background-color: var(--pmw-primary-fill);
+    border-color: var(--pmw-primary-fill);
+    color: var(--pmw-on-fill);
+}
+.pm-app.pm-member-sidebar-layout .pm-dash-body .growth-ui .gc-page .feature.card :is(h2,p,.tag) {
+    color: var(--pmw-on-fill);
+}
+/* The member shell already owns the responsive horizontal gutter. Do not apply
+   the public reader's second max-width or padding on the signed-in detail page. */
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content > .pm-member-page-surface.gc-reader {
+    width: 100%;
+    max-width: 100%;
+    margin-inline: 0;
+    padding-inline: 0;
+    padding-block-start: 0;
+}
 .pm-app.pm-member-sidebar-layout .pm-member-feed-card-scope { background: transparent; min-width: 0; }
 .pm-app.pm-member-sidebar-layout .growth-ui .pm-community-feed-card {
     margin: 0; padding: var(--pmw-card-padding); color: var(--ink);

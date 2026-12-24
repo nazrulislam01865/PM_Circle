@@ -7,6 +7,15 @@ use App\Models\User;
 /** One access contract for profile pages and author links. Never loads relations. */
 final class MemberProfileAccess
 {
+    /** Private workspace eligibility is independent of public directory visibility. */
+    public static function allowsOwnWorkspace(?User $member, ?User $viewer): bool
+    {
+        return $member && $viewer && (int) $member->id > 0 && (int) $member->id === (int) $viewer->id
+            && $member->status === 'active' && ! $member->is_admin
+            && $member->onboarding_step >= 3
+            && (! config('pmwaypoint.email_verification_required') || $member->hasVerifiedEmail());
+    }
+
     public static function allows(?User $member, ?User $viewer): bool
     {
         if (! $member || ! $member->relationLoaded('profile')) {

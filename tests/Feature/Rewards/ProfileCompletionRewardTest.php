@@ -183,7 +183,7 @@ final class ProfileCompletionRewardTest extends TestCase
         $this->assertSame('issued_once', $service->forMember($user->fresh())['status']);
         $this->assertNull($service->forMember($user->fresh())['code']);
         $this->assertDatabaseCount('profile_completion_rewards', 1);
-        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn ($page) => $page->where('profileReward.status', 'issued_once')->where('profileReward.code', null));
+        $this->get(route('profile.edit', ['tab' => 'edit']))->assertOk()->assertInertia(fn ($page) => $page->where('profileReward.status', 'issued_once')->where('profileReward.code', null));
         $this->get(route('dashboard'))->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.reward.status', 'issued_once')->where('dashboard.reward.code', null));
         $this->expectException(ValidationException::class);
         $service->discountMinor($user->fresh(), $first['code'], 10000, 'BDT', 'simulator');
@@ -197,7 +197,7 @@ final class ProfileCompletionRewardTest extends TestCase
         $service = app(ProfileCompletionRewardService::class);
         $first = $service->forMember($user->fresh());
         $this->assertSame('ready', $first['status']);
-        $this->get(route('profile.edit'))->assertOk()->assertInertia(fn ($page) => $page->where('profileReward.code', $first['code']));
+        $this->get(route('profile.edit', ['tab' => 'edit']))->assertOk()->assertInertia(fn ($page) => $page->where('profileReward.code', $first['code']));
         $this->get(route('dashboard'))->assertOk()->assertInertia(fn ($page) => $page->where('dashboard.reward.code', $first['code']));
     }
 

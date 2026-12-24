@@ -29,7 +29,7 @@ export const memberSidebarGroups: { title: string; items: MemberSidebarEntry[] }
         { id: 'saved', label: 'Saved posts', href: '/saved-posts' },
     ] },
     { title: 'Account', items: [
-        { id: 'plan', label: 'Plan & usage', href: '/membership' },
+        { id: 'plan', label: 'Plan & usage', href: '/membership?view=usage' },
         { id: 'settings', label: 'Settings', href: '/settings/account' },
         { id: 'activity', label: 'Activity log', href: '/activity-log', premium: true },
     ] },

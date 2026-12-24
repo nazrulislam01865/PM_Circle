@@ -1,0 +1,13 @@
+✔ signed-in feature card retains the central colored surface and readable text (12.86289ms)
+✔ signed-in challenge detail follows the shell gutter and guest reader remains separate (3.862817ms)
+✔ the owner profile and its edit workspace select My profile, including profile tabs (4.350768ms)
+✔ other members, directory, and explicit guest/member previews keep directory navigation (1.941813ms)
+✔ My profile and Plan & usage links open their dedicated workspaces (0.4719ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 647.07027

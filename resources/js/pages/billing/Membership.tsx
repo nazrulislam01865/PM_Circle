@@ -39,7 +39,7 @@ export default function Membership({ plans, currentPlan, currentPlanName, tempor
     return <MemberDashboardLayout dashboard={memberShell}>
         <Head title="Membership plans" />
         <div className="pm-membership-comparison">
-            <Link href={applicationUrl("/membership")} className="pm-account-back">← Plan &amp; usage</Link>
+            <Link href={applicationUrl("/membership?view=usage")} className="pm-account-back">← Plan &amp; usage</Link>
             <PricingComparisonContent
                 plans={plans} content={content} memberView
                 error={error}

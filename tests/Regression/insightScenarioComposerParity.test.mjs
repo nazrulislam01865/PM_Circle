@@ -15,7 +15,8 @@ test('all scenario and insight composers use shared text and emoji only controls
     assert.match(composer, /<Smile size=\{22\}/);
     assert.match(composer, /\{allowMedia && <>[\s\S]*?Attach a GIF[\s\S]*?Attach an image/);
     const response = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
-    assert.match(response, /aria-label="Insert emoji"/);
+    assert.match(response, /<GrowthCommentComposer[\s\S]*?allowMedia=\{false\}/);
+    assert.match(read('resources/js/components/community/GrowthCommentComposer.tsx'), /aria-label="Insert emoji"/);
     assert.doesNotMatch(response, /type="file"/);
 });
 test('scenario retains its root response endpoint, AI review and error handling', () => {

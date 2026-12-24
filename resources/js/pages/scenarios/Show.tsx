@@ -300,6 +300,8 @@ export default function Show({
                     scenarioId={scenario.id}
                     draft={draft}
                     reviewAvailable={reviewAvailable}
+                    avatarName={auth.user?.name ?? 'Member'}
+                    avatarSrc={auth.user?.avatar_path}
                 />
             ) : (
                 <div className="card">

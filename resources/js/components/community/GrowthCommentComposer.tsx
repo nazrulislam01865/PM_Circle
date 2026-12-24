@@ -39,7 +39,7 @@ const MAX_DRAFTS = 24;
 let draftViewer = 0;
 
 /** Shared post/discussion comment editor. Scenario replies provide a text-submit callback; post comments use their existing media endpoint. */
-export function GrowthCommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, allowAnonymous = false, maxLength = 2000, minLength = 2, allowMentions = true, placeholder, submitLabel }: {
+export function GrowthCommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, allowAnonymous = false, maxLength = 2000, minLength = 2, allowMentions = true, placeholder, submitLabel, bodyValue, onBodyChange, editorLabel, formLabel, describedBy }: {
     postId?: number;
     parentId?: number | null;
     avatarName: string;
@@ -54,6 +54,12 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
     allowMentions?: boolean;
     placeholder?: string;
     submitLabel?: string;
+    /** A caller-owned draft can retain its own autosave and submission lifecycle. */
+    bodyValue?: string;
+    onBodyChange?: (value: string) => void;
+    editorLabel?: string;
+    formLabel?: string;
+    describedBy?: string;
     onCancel?: () => void;
     replyToName?: string;
     replyToUserId?: number;
@@ -63,7 +69,12 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
     const viewer = usePage<{ auth?: { user?: { id: number } | null } }>().props.auth?.user?.id ?? 0;
     if (draftViewer !== viewer) { commentDrafts.clear(); draftViewer = viewer; }
     const initialMention = parentId !== null ? replyMention(replyToName) : '';
-    const [body, setBody] = useState(() => parentId !== null ? initialMention : compact || postId === undefined ? '' : (commentDrafts.get(postId)?.body ?? ''));
+    const [localBody, setLocalBody] = useState(() => parentId !== null ? initialMention : compact || postId === undefined ? '' : (commentDrafts.get(postId)?.body ?? ''));
+    const body = bodyValue ?? localBody;
+    const setBody = (value: string) => {
+        if (bodyValue === undefined) setLocalBody(value);
+        else onBodyChange?.(value);
+    };
     const [selectedMentions, setSelectedMentions] = useState<CommentMention[]>(() => parentId !== null
         ? (replyToUserId && initialMention ? [{ id: replyToUserId, start: 0, label: initialMention.trimEnd() }] : [])
         : compact || postId === undefined ? [] : commentDrafts.get(postId)?.mentions ?? []);
@@ -205,7 +216,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
         try {
             if (onSubmitText) {
                 await onSubmitText(body.trim(), mentionPayload(body, selectedMentions), allowAnonymous && anonymous);
-                setSelectedMentions([]); setBody(''); setEmojiOpen(false);
+                setSelectedMentions([]); if (bodyValue === undefined) setBody(''); setEmojiOpen(false);
                 return;
             }
             if (postId === undefined) throw new Error('Comment destination is unavailable.');
@@ -253,13 +264,13 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
         } finally { sending.current = false; setBusy(false); }
     };
 
-    return <form data-interactive={canInteract} data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}${!allowMedia ? ' pm-comment-compose--text-only' : ''}`} onSubmit={event => { void submit(event); }} aria-label={isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment'}>
+    return <form data-interactive={canInteract} data-feed-pin={Boolean(body || file || busy) || undefined} className={`pm-comment-compose${compact ? ' pm-comment-compose--reply' : ''}${!allowMedia ? ' pm-comment-compose--text-only' : ''}`} onSubmit={event => { void submit(event); }} aria-label={formLabel ?? (isReply ? `Reply to ${replyToName ?? 'comment'}` : 'Write a comment')}>
         <Avatar name={avatarName} src={avatarSrc} size={compact ? 32 : 38} />
         <div className="pm-comment-compose-field">
             <div className="pm-comment-compose-input-row">
             <div className={`pm-comment-editor${selectedMentions.length ? ' pm-comment-editor--highlighted' : ''}`}>
             <div ref={mirror} className="pm-comment-editor-mirror" aria-hidden="true"><CommentMentionText body={body} mentions={selectedMentions}/>{body.endsWith('\n') ? '\u200b' : ''}</div>
-            <textarea ref={editor} onScroll={event => { if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={isReply ? 'Write a reply' : 'Add a comment'}
+            <textarea ref={editor} onScroll={event => { if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={editorLabel ?? (isReply ? 'Write a reply' : 'Add a comment')} aria-describedby={describedBy}
                 placeholder={placeholder ?? (isReply ? 'Write a reply...' : 'Add a comment...')}
                 maxLength={maxLength} rows={1} value={body}
                 onChange={event => {
@@ -289,7 +300,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
                         <small className="pm-media-ratio-hint">Up to 5 MB</small>
                     </>}
                     {isReply && onCancel && <button type="button" title="Cancel reply" aria-label="Cancel reply" disabled={busy} onClick={onCancel}><X size={19}/></button>}
-                    <button className="pm-comment-submit" type="submit" aria-label={busy ? 'Sending comment' : (submitLabel ?? (isReply ? 'Send reply' : 'Send comment'))} title={submitLabel ?? (isReply ? 'Send reply' : 'Send comment')} disabled={!canInteract || !valid || busy}>
+                    <button className="pm-comment-submit" type="submit" aria-label={busy ? (submitLabel ? 'Submitting…' : 'Sending comment') : (submitLabel ?? (isReply ? 'Send reply' : 'Send comment'))} title={submitLabel ?? (isReply ? 'Send reply' : 'Send comment')} disabled={!canInteract || !valid || busy}>
                         {busy ? <LoaderCircle size={21} className="animate-spin" aria-hidden="true"/> : <Send size={21} aria-hidden="true"/>}
                     </button>
                 </div>

@@ -50,3 +50,5 @@ yarn-error.log
 
 # Project backup archives
 *.zip
+
+/storage/logs/*.log

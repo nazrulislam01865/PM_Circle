@@ -97,50 +97,57 @@ function WallCard({
         if (!canReact) { onJoin('reply to a challenge response'); return; }
         setReplyTo((old) => old?.id === target.id ? null : target);
     }
+    // Replies always attach to the top-level response (item.id); replying to a reply mentions its author.
+    const composer = (target: WallItem) =>
+        canReact && replyTo?.id === target.id ? (
+            <CommentComposer key={target.id} compact parentId={item.id} allowMedia={false} maxLength={1000000}
+                avatarName={member?.name ?? 'Member'} avatarSrc={member?.avatar_path} canInteract onJoin={onJoin} onCancel={() => setReplyTo(null)}
+                replyToName={target.visibility === 'anonymous' ? undefined : target.user?.name}
+                replyToUserId={target.visibility === 'anonymous' ? undefined : target.user?.id}
+                replyToCommentId={target.id} placeholder="Reply publicly" submitLabel="Reply"
+                onSubmitText={async (body, mentions) => {
+                    const response = await fetch(applicationUrl(`/scenarios/${scenario.id}/responses`), {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
+                        body: JSON.stringify({ body, mentions, parent_id: item.id, reply_to_id: target.id }),
+                    });
+                    if (!response.ok) throw new Error('Could not save this reply. Please try again.');
+                    setReplyTo(null);
+                    refresh();
+                }}
+            />
+        ) : null;
     return (
-        <GrowthCommentFrame id={'response-' + item.id}
-            authorName={author} avatarSrc={anon ? null : item.user?.profile?.avatar_path}
-            authorRole={anon ? null : item.user?.profile?.role}
-            createdAt={item.created_at} body={item.body} mentions={item.mentions}
-            menu={mine && <ContentActionMenu kind="answer" endpoint={'/scenarios/' + scenario.id + '/responses/' + item.id} isOwner onDeleted={refresh} />}>
-            <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${item.id}/reactions`}
-                initial={item.reactions?.[0]?.type ?? null} total={item.reactions_count ?? 0} canInteract={canReact}
-                onJoin={onJoin} onReply={() => replyToItem(item)} replying={replyTo?.id === item.id} showReply={canReact} />
-            {(Boolean(replyTo) || Boolean(item.replies?.length)) && (
-                <details className="gc-thread" open={replyTo ? true : undefined}>
-                    <summary>Replies{item.replies?.length ? ' (' + item.replies.length + ')' : ''}</summary>
-                    {item.replies?.map((r) => (
-                        <GrowthCommentFrame key={r.id} id={'response-' + r.id} nested
-                            authorName={r.visibility === 'anonymous' ? 'Anonymous professional' : r.user?.name ?? 'Member'}
-                            avatarSrc={r.visibility === 'anonymous' ? null : r.user?.profile?.avatar_path}
-                            createdAt={r.created_at} body={r.body} mentions={r.mentions}>
-                            <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${r.id}/reactions`}
-                                initial={r.reactions?.[0]?.type ?? null} total={r.reactions_count ?? 0} canInteract={canReact}
-                                onJoin={onJoin} onReply={() => replyToItem(r)} replying={replyTo?.id === r.id} showReply={canReact} />
-                        </GrowthCommentFrame>
-                    ))}
-                    {canReact && replyTo && (
-                        <CommentComposer key={replyTo.id} compact parentId={item.id} allowMedia={false} maxLength={10000}
-                            avatarName={member?.name ?? 'Member'} avatarSrc={member?.avatar_path} canInteract onJoin={onJoin} onCancel={() => setReplyTo(null)}
-                            replyToName={replyTo.visibility === 'anonymous' ? undefined : replyTo.user?.name}
-                            replyToUserId={replyTo.visibility === 'anonymous' ? undefined : replyTo.user?.id}
-                            replyToCommentId={replyTo.id} placeholder="Reply publicly" submitLabel="Reply"
-                            onSubmitText={async (body, mentions) => {
-                                const response = await fetch(applicationUrl(`/scenarios/${scenario.id}/responses`), {
-                                    method: 'POST', credentials: 'same-origin',
-                                    headers: { Accept: 'application/json', 'Content-Type': 'application/json',
-                                        'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' },
-                                    body: JSON.stringify({ body, mentions, parent_id: item.id, reply_to_id: replyTo.id }),
-                                });
-                                if (!response.ok) throw new Error('Could not save this reply. Please try again.');
-                                setReplyTo(null);
-                                refresh();
-                            }}
-                        />
-                    )}
-                </details>
-            )}
-        </GrowthCommentFrame>
+        <>
+            <GrowthCommentFrame id={'response-' + item.id}
+                authorName={author} avatarSrc={anon ? null : item.user?.profile?.avatar_path}
+                authorRole={anon ? null : item.user?.profile?.role}
+                createdAt={item.created_at} body={item.body} mentions={item.mentions}
+                menu={mine && <ContentActionMenu kind="answer" endpoint={'/scenarios/' + scenario.id + '/responses/' + item.id} isOwner onDeleted={refresh} />}>
+                <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${item.id}/reactions`}
+                    initial={item.reactions?.[0]?.type ?? null} total={item.reactions_count ?? 0} canInteract={canReact}
+                    onJoin={onJoin} onReply={() => replyToItem(item)} replying={replyTo?.id === item.id} showReply={canReact} />
+                {composer(item)}
+            </GrowthCommentFrame>
+            {item.replies?.map((r) => {
+                const ranon = r.visibility === 'anonymous';
+                const rmine = r.viewer_is_author || Boolean(member && member.id === r.user?.id);
+                return (
+                    <GrowthCommentFrame key={r.id} id={'response-' + r.id} nested
+                        authorName={ranon ? 'Anonymous professional' : r.user?.name ?? 'Member'}
+                        avatarSrc={ranon ? null : r.user?.profile?.avatar_path}
+                        authorRole={ranon ? null : r.user?.profile?.role}
+                        createdAt={r.created_at} body={r.body} mentions={r.mentions}
+                        menu={rmine && <ContentActionMenu kind="answer" endpoint={'/scenarios/' + scenario.id + '/responses/' + r.id} isOwner onDeleted={refresh} />}>
+                        <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${r.id}/reactions`}
+                            initial={r.reactions?.[0]?.type ?? null} total={r.reactions_count ?? 0} canInteract={canReact}
+                            onJoin={onJoin} onReply={() => replyToItem(r)} replying={replyTo?.id === r.id} showReply={canReact} />
+                        {composer(r)}
+                    </GrowthCommentFrame>
+                );
+            })}
+        </>
     );
 }
 export default function Show({

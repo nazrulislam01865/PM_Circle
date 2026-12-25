@@ -34,6 +34,8 @@ export type OwnAnswer = {
     } | null;
 };
 const words = (value: string) => (value.trim() ? value.trim().split(/\s+/).length : 0);
+/** Daily Challenge responses are not capped; a large ceiling disables the composer counter and limit. */
+const UNLIMITED_RESPONSE = 1_000_000;
 
 export function GrowthResponseForm({
     scenarioId,
@@ -50,7 +52,8 @@ export function GrowthResponseForm({
 }) {
     const statusId = useId();
     const [body, setBody] = useState(draft?.body ?? '');
-    const [visibility, setVisibility] = useState<Visibility>(draft?.visibility ?? 'private');
+    // Responses are shared with members by default; only the AI scoring stays private to the author.
+    const [visibility] = useState<Visibility>(draft?.visibility ?? 'public');
     const [save, setSave] = useState('');
     const [busy, setBusy] = useState(false);
     const last = useRef(JSON.stringify(draft ?? { body: '', visibility: 'private' }));
@@ -148,7 +151,7 @@ export function GrowthResponseForm({
                 onJoin={() => {}}
                 allowMedia={false}
                 allowMentions={false}
-                maxLength={10000}
+                maxLength={UNLIMITED_RESPONSE}
                 minLength={2}
                 bodyValue={body}
                 onBodyChange={(value) => {
@@ -169,25 +172,7 @@ export function GrowthResponseForm({
                 {words(body) > 0 && words(body) + ' words. '}
                 <span role="status">{save || 'Drafts are saved privately to your account.'}</span>
             </p>
-            <div className="filters">
-                <label>
-                    Response visibility
-                    <select
-                        value={visibility}
-                        disabled={busy}
-                        onChange={(e) => {
-                            dirty.current = true;
-                            setSave('');
-                            setVisibility(e.target.value as Visibility);
-                        }}
-                    >
-                        <option value="private">Private</option>
-                        <option value="public">Public</option>
-                        <option value="anonymous">Anonymous</option>
-                    </select>
-                </label>
-                <p className="small">{submitLabel} using the send icon above.</p>
-            </div>
+            <p className="small">{submitLabel} using the send icon above. Your response is shared with members; your AI feedback stays private to you.</p>
         </section>
     );
 }

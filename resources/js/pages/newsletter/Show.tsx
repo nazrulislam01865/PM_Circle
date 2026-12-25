@@ -114,6 +114,9 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                             </button>
                         }
                     />
+                    <button type="button" className="icon" aria-label="Print article" onClick={() => window.print()}>
+                        <Printer className="ico" />
+                    </button>
                 </div>
             </div>
             {bookmark.error && <p role="alert">{bookmark.error}</p>}
@@ -172,7 +175,14 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                         <ul>
                             {issue.references.map((r) => (
                                 <li key={r.key}>
-                                    {r.label} · {r.publisher}
+                                    {r.url ? (
+                                        <a href={r.url} target="_blank" rel="noopener noreferrer nofollow">
+                                            {r.label}
+                                        </a>
+                                    ) : (
+                                        r.label
+                                    )}
+                                    {' · ' + r.publisher}
                                 </li>
                             ))}
                         </ul>

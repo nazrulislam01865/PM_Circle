@@ -326,6 +326,10 @@ final class NewsletterReview
     /** The bundled cover for a style, or null when the file is not deployed. */
     public static function fallbackCover(string $style, bool $growth = false): ?string
     {
+        // 'varied' has no bundled art of its own; resolve it to a concrete style's fallback image.
+        if ($style === 'varied') {
+            $style = NewsletterSettings::heroStyleFor($style);
+        }
         $file = 'images/newsletter/'.$style.'.svg';
         if (is_file(public_path($file))) {
             return $file;

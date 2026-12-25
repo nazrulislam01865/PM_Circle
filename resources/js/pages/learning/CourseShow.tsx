@@ -61,6 +61,7 @@ export default function CourseShow({ catalogSettings, course, isMember, isAuthen
     const memberView = isMember;
     const isAdmin = usePage<{ auth?: { user?: { is_admin?: boolean } | null } }>().props.auth?.user?.is_admin === true;
     const root = memberView ? '/dashboard/learning' : '/learning';
+    const fromMyLearning = new URL(usePage().url, 'https://pmwaypoint.local').searchParams.get('from') === 'my-learning';
     const url = memberView ? `${root}/courses/${encodeURIComponent(course.slug)}` : demoCourseHref(course.slug);
 
     const enroll = () => {
@@ -108,7 +109,7 @@ export default function CourseShow({ catalogSettings, course, isMember, isAuthen
         units.set(group, [...(units.get(group)??[]), {title:lesson.title, position:index+1}]);
     });
     const busy=submitting||saving||recommending;
-    return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><CourseNav root={root}/>
+    return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><CourseNav root={root} active={fromMyLearning ? 'learning' : undefined}/>
         <section className={'co-coursehero '+(course.accessTier==='free'?'mint':'violet')}><div><div className="co-tags"><span className="tag green">{tierLabel(course.accessTier)}</span>{course.level&&<span className="tag ink">{course.level}</span>}</div><h1>{course.title}</h1><p>{course.summary}</p><span className="tag">{course.lessons.length} {course.lessons.length===1?'lesson':'lessons'}{course.minutes?' · '+durationLabel(course.minutes):''}</span></div><CourseArt src={course.coverUrl || catalogSettings?.fallback_cover} fallbackIcon={catalogSettings?.fallback_icon} topic={course.category} tier={course.accessTier} hero/></section>
         <div className="co-detail"><div className="stack"><section className="card co-panel"><h2>{catalogSettings?.outcomes_title ?? 'What you’ll learn'}</h2>{course.objectives?.length?<ul className="co-outcomes">{course.objectives.map((o,i)=><li key={i}>{o}</li>)}</ul>:<p>{course.overview||course.summary}</p>}{course.presentation?.audience&&<><h3>{catalogSettings?.audience_title ?? 'Who it’s for'}</h3><p>{course.presentation.audience}</p></>}</section>
         <section className="card co-panel"><h2>{catalogSettings?.syllabus_title ?? 'Course syllabus'}</h2>{units.size?[...units].map(([name,lessons],i)=><details key={name} className="co-unit" open={i===0}><summary>{name}</summary><ol>{lessons.map(l=><li key={l.position}><div><b>{l.title}</b></div>{canRead?<CourseLink to={url+'/lessons/'+l.position}>Open lesson</CourseLink>:<span className="tag ink">Locked</span>}</li>)}</ol></details>):<p>{catalogSettings?.syllabus_empty ?? 'No lessons have been published yet.'}</p>}</section></div>

@@ -178,7 +178,7 @@
 .growth-ui .listmode .article{display:grid;grid-template-columns:180px 1fr;align-items:start}
 .growth-ui .listmode .article .art{grid-row:span 5}
 .growth-ui .listmode .article .meta{margin:0}
-.growth-ui .auth{display:grid;grid-template-columns:1fr 1fr;min-height:65vh;align-items:center;gap:50px}
+.growth-ui .auth{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-height:65vh;align-items:center;gap:50px}
 .growth-ui .auth .card{max-width:440px;margin:auto;width:100%}
 .growth-ui .progressline{position:fixed;top:76px;height:3px;background:var(--pmw-primary-fill);z-index:45;left:0}
 .growth-ui .check{display:flex;align-items:center;gap:9px;font-weight:400}
@@ -225,7 +225,7 @@
 .growth-ui .side-nav{display:flex;overflow:auto}
 .growth-ui .side-nav button{white-space:nowrap;width:auto}
 .growth-ui .footer .wrap{grid-template-columns:1fr 1fr}
-.growth-ui .auth{grid-template-columns:1fr;gap:24px}
+.growth-ui .auth{grid-template-columns:minmax(0,1fr);gap:24px}
 .growth-ui .auth .art{display:none}
 .growth-ui .progressline{top:64px}
 .growth-ui .tiles{grid-template-columns:1fr}
@@ -272,6 +272,8 @@
 .growth-ui .modal{padding:18px}
 .growth-ui .auth .card{padding:22px}
 .growth-ui .hero .btn{padding:9px 13px}}
+/* The compact .wrap padding shorthand above resets block padding; keep auth content clear of the sticky header. */
+@media(max-width:520px){.growth-ui .wrap.auth{padding-block:var(--pmw-space-8,2rem)}}
 
 
 

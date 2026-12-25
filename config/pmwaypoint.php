@@ -6,6 +6,10 @@ return [
     // All other values, including absent/invalid configuration, keep checkout closed.
     'release_stage' => env('PMWAYPOINT_RELEASE_STAGE', 'free'),
 
+    // Free-launch rule: only tested, approved, non-AI courses are published. AI-authored courses
+    // can be reviewed and approved, but publishing stays blocked until this is explicitly turned on.
+    'ai_courses_publish' => (bool) env('PMWAYPOINT_AI_COURSES_PUBLISH', false),
+
     // Full path to Poppler's pdftotext when it is not on the web server's PATH.
     'pdftotext_path' => env('PDFTOTEXT_PATH', 'pdftotext'),
 

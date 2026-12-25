@@ -3,9 +3,17 @@
 namespace App\Http\Controllers\Learning;
 
 use App\Domain\Billing\Queries\CurrentMemberPlan;
+use App\Domain\Billing\Queries\MemberFeatureAccess;
+use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Learning\AiCourses\CourseViews;
 use App\Domain\Learning\Queries\CourseCertificateData;
 use App\Domain\Learning\Queries\DemoCourseCatalog;
+use App\Domain\Notifications\ActivityNotifier;
+use App\Domain\Notifications\ActivityPreferences;
 use App\Http\Controllers\Controller;
+use App\Models\LearningCourseQuestion;
+use App\Models\LearningCourseResource;
+use App\Services\Learning\CatalogSettings;
 use App\Services\Learning\CourseLessonProgress;
 use App\Services\Learning\ReviewComments;
 use Illuminate\Http\RedirectResponse;
@@ -22,28 +30,29 @@ final class DemoCourseController extends Controller
         $joined = $member && ! $member->is_admin && $member->status === 'active' && (int) $member->onboarding_step >= 3 && $member->hasVerifiedEmail();
         $courseModel = $catalog->findPublished($course, true, $joined ? $member->id : null);
         abort_unless($courseModel, 404);
+        CourseViews::record($request, $courseModel->id);
         $record = $catalog->detailData($courseModel);
         $tier = $joined ? $plans->code($member) : 'free';
-        $eligible = \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($tier, $record['accessTier']);
+        $eligible = MemberFeatureAccess::allowsCourse($tier, $record['accessTier']);
         $enrolled = $joined && DB::table('learning_demo_course_enrollments')
             ->where('user_id', $member->id)->where('course_slug', $course)->exists();
         $saved = $joined && DB::table('learning_demo_course_saves')
             ->where('user_id', $member->id)->where('course_slug', $course)->exists();
 
         $counts = $courseModel->practice_enabled
-            ? \App\Models\LearningCourseQuestion::query()->where('course_id', $courseModel->id)
+            ? LearningCourseQuestion::query()->where('course_id', $courseModel->id)
                 ->where('is_published', true)->selectRaw('section_title, topic_title, COUNT(*) AS total')
                 ->groupBy('section_title', 'topic_title')->get()->groupBy('section_title')
             : collect();
         $canRead = $joined && $enrolled && $eligible;
         $lessonTitles = $canRead ? collect($record['lessons'])->filter(fn ($lesson) => ! empty($lesson['uid']))->pluck('title', 'uid') : collect();
-        $resources = $canRead ? \App\Models\LearningCourseResource::query()->where('course_id', $courseModel->id)
+        $resources = $canRead ? LearningCourseResource::query()->where('course_id', $courseModel->id)
             ->where('is_published', true)->where(function ($query) {
                 $query->where(fn ($link) => $link->where('kind', 'link')->whereNotNull('url')->where('url', '<>', ''))
                     ->orWhere(fn ($file) => $file->where('kind', 'file')->whereNotNull('file_path')->where('file_path', '<>', ''));
             })->orderBy('section_title')->orderBy('title')
             ->get(['id', 'title', 'section_title', 'lesson_uid', 'description', 'kind', 'original_name'])
-            ->filter(fn ($resource) => \App\Domain\Billing\Queries\ModuleAccess::enabled($tier, 'course_pdf') || $resource->kind !== 'file' || strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) !== 'pdf')->values()
+            ->filter(fn ($resource) => ModuleAccess::enabled($tier, 'course_pdf') || $resource->kind !== 'file' || strtolower(pathinfo($resource->original_name ?? '', PATHINFO_EXTENSION)) !== 'pdf')->values()
             ->map(fn ($resource) => [
                 'id' => $resource->id, 'title' => $resource->title,
                 'section' => $resource->section_title, 'lessonTitle' => $resource->lesson_uid ? $lessonTitles->get($resource->lesson_uid) : null, 'description' => $resource->description,
@@ -86,7 +95,7 @@ final class DemoCourseController extends Controller
         ) : null;
 
         return Inertia::render('learning/CourseShow', [
-            'catalogSettings' => fn () => app(\App\Services\Learning\CatalogSettings::class)->get(),
+            'catalogSettings' => fn () => app(CatalogSettings::class)->get(),
             'certificate' => $certificate ? CourseCertificateData::fromRecord($certificate) : null,
             'course' => [
                 ...collect($record)->except('lessons')->all(),
@@ -140,7 +149,7 @@ final class DemoCourseController extends Controller
         abort_unless($accessTier, 404);
 
         // Paid-labelled courses carry no separate charge for active Plus/Pro subscribers.
-        abort_unless(\App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
+        abort_unless(MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
         $inserted = DB::table('learning_demo_course_enrollments')->insertOrIgnore([
             'user_id' => $request->user()->id,
             'course_slug' => $course,
@@ -148,9 +157,9 @@ final class DemoCourseController extends Controller
             'updated_at' => now(),
         ]);
 
-        if ($inserted && \App\Domain\Notifications\ActivityPreferences::topicEnabled($request->user()->account_preferences ?? [], 'learnNotify')) {
+        if ($inserted && ActivityPreferences::topicEnabled($request->user()->account_preferences ?? [], 'learnNotify')) {
             $userId = $request->user()->id;
-            DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forCourseEnrollment($userId, $course));
+            DB::afterCommit(static fn () => app(ActivityNotifier::class)->forCourseEnrollment($userId, $course));
         }
 
         return redirect()->route($request->routeIs('dashboard.learning.courses.enroll') ? 'dashboard.learning.courses.show' : 'learning.courses.show', $course);

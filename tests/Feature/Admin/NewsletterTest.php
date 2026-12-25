@@ -1128,10 +1128,12 @@ final class NewsletterTest extends TestCase
         $this->artisan('newsletter:prepare');
         $this->assertDatabaseHas('newsletter_issues', ['id' => $held, 'status' => 'pending_review', 'cover_status' => 'failed']);
         Http::assertNothingSent();
-        foreach (NewsletterSettings::HERO_STYLES as $style) {
+        foreach (NewsletterSettings::CONCRETE_HERO_STYLES as $style) {
             $this->assertFileExists(public_path("images/growth/newsroom/$style.svg"));
             $this->assertSame(is_file(public_path("images/newsletter/$style.svg")) ? "images/newsletter/$style.svg" : "images/growth/newsroom/$style.svg", NewsletterReview::fallbackCover($style, growth: true));
         }
+        // 'varied' carries no art of its own; it resolves to a concrete style's fallback image.
+        $this->assertSame(NewsletterReview::fallbackCover('monochrome', growth: true), NewsletterReview::fallbackCover('varied', growth: true));
     }
 
     private function simulate(string $scenario): array

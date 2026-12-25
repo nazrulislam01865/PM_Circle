@@ -74,7 +74,9 @@ for (const prefix of ['', '/home']) {
     });
     test('auth, authenticated Growth and dashboard layouts stay distinct at '+(prefix||'/'), () => {
         const auth = screen(prefix,'/login','auth/login',AuthPageFrame);
-        assert.match(auth,/growth-auth-card/);assert.doesNotMatch(auth,/pm-growth-chrome-host|pm-v2-site-footer/);
+        // Guest sign-in shares the public header and footer used by the other public pages.
+        assert.match(auth,/growth-auth-card/);assert.match(auth,/class="pm-v2-header pmw-head growth-nav[ "]/);assert.match(auth,/class="pm-v2-site-footer"/);
+        assert.doesNotMatch(auth,/growth-expanded-nav/);assert.equal((auth.match(/<footer\b/g)||[]).length,1);
         for(const [path,user] of [['/membership',{id:1,name:'Member',onboarding_step:3}],['/community',{id:2,name:'Admin',is_admin:true}]]){
             const content=screen(prefix,path,'billing/GrowthMembership',GrowthLayout,{}, {auth:{user}});
             assert.doesNotMatch(content,/pm-growth-chrome-host|pm-v2-site-footer/);

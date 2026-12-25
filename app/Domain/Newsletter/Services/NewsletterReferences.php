@@ -10,19 +10,23 @@ namespace App\Domain\Newsletter\Services;
  */
 final class NewsletterReferences
 {
-    /** key => [label, publisher]. Adding an entry here is the only way a new reference becomes citable. */
+    /**
+     * key => [label, publisher, url]. Adding an entry here is the only way a new reference becomes citable.
+     * The url is the standard's own page at its publishing body, so a reader can open the real, verifiable
+     * source -- the reference is never a free-text name or an invented link.
+     */
     private const CATALOGUE = [
-        'pmbok' => ['A Guide to the Project Management Body of Knowledge (PMBOK Guide)', 'Project Management Institute'],
-        'pmi_standard_for_pm' => ['The Standard for Project Management', 'Project Management Institute'],
-        'pulse_of_the_profession' => ['Pulse of the Profession', 'Project Management Institute'],
-        'prince2' => ['PRINCE2 (PRojects IN Controlled Environments)', 'AXELOS'],
-        'iso_21502' => ['ISO 21502: Guidance on Project Management', 'International Organization for Standardization'],
-        'agile_manifesto' => ['The Manifesto for Agile Software Development', 'Agile Alliance'],
-        'scrum_guide' => ['The Scrum Guide', 'Ken Schwaber and Jeff Sutherland'],
-        'safe' => ['The Scaled Agile Framework (SAFe)', 'Scaled Agile, Inc.'],
-        'itil' => ['ITIL 4', 'AXELOS'],
-        'cobit' => ['COBIT', 'ISACA'],
-        'dmbok' => ['DAMA-DMBOK: Data Management Body of Knowledge', 'DAMA International'],
+        'pmbok' => ['A Guide to the Project Management Body of Knowledge (PMBOK Guide)', 'Project Management Institute', 'https://www.pmi.org/standards/pmbok'],
+        'pmi_standard_for_pm' => ['The Standard for Project Management', 'Project Management Institute', 'https://www.pmi.org/standards'],
+        'pulse_of_the_profession' => ['Pulse of the Profession', 'Project Management Institute', 'https://www.pmi.org/learning/thought-leadership/pulse'],
+        'prince2' => ['PRINCE2 (PRojects IN Controlled Environments)', 'AXELOS', 'https://www.axelos.com/certifications/prince2-project-management'],
+        'iso_21502' => ['ISO 21502: Guidance on Project Management', 'International Organization for Standardization', 'https://www.iso.org/standard/74947.html'],
+        'agile_manifesto' => ['The Manifesto for Agile Software Development', 'Agile Alliance', 'https://agilemanifesto.org/'],
+        'scrum_guide' => ['The Scrum Guide', 'Ken Schwaber and Jeff Sutherland', 'https://scrumguides.org/'],
+        'safe' => ['The Scaled Agile Framework (SAFe)', 'Scaled Agile, Inc.', 'https://scaledagileframework.com/'],
+        'itil' => ['ITIL 4', 'AXELOS', 'https://www.axelos.com/certifications/itil-service-management'],
+        'cobit' => ['COBIT', 'ISACA', 'https://www.isaca.org/resources/cobit'],
+        'dmbok' => ['DAMA-DMBOK: Data Management Body of Knowledge', 'DAMA International', 'https://www.dama.org/cpages/body-of-knowledge'],
     ];
 
     public static function keys(): array
@@ -30,10 +34,10 @@ final class NewsletterReferences
         return array_keys(self::CATALOGUE);
     }
 
-    /** [{key, label, publisher}], catalogue order, for showing the AI what it may choose from. */
+    /** [{key, label, publisher, url}], catalogue order, for showing the AI what it may choose from. */
     public static function options(): array
     {
-        return array_map(static fn ($key, $entry) => ['key' => $key, 'label' => $entry[0], 'publisher' => $entry[1]], array_keys(self::CATALOGUE), self::CATALOGUE);
+        return array_map(static fn ($key, $entry) => ['key' => $key, 'label' => $entry[0], 'publisher' => $entry[1], 'url' => $entry[2]], array_keys(self::CATALOGUE), self::CATALOGUE);
     }
 
     public static function schema(): array
@@ -73,13 +77,13 @@ final class NewsletterReferences
         return [$fallback];
     }
 
-    /** [{key, label, publisher}] ready to render, in catalogue order for stable output. */
+    /** [{key, label, publisher, url}] ready to render, in catalogue order for stable output. */
     public static function view(array $keys): array
     {
         $wanted = array_flip($keys);
 
         return array_values(array_filter(array_map(
-            static fn ($key, $entry) => isset($wanted[$key]) ? ['key' => $key, 'label' => $entry[0], 'publisher' => $entry[1]] : null,
+            static fn ($key, $entry) => isset($wanted[$key]) ? ['key' => $key, 'label' => $entry[0], 'publisher' => $entry[1], 'url' => $entry[2]] : null,
             array_keys(self::CATALOGUE), self::CATALOGUE,
         )));
     }

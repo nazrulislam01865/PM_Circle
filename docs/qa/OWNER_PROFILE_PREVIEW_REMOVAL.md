@@ -1,5 +1,0 @@
-# Remove owner profile-preview dropdown
-
-Baseline: PMwaypoint-Member-White-Sections-Full.zip. Source change: removed exactly one JSX row in `resources/js/pages/members/Show.tsx` (the visible Profile preview label and Owner/Member/Guest selector). The profile header, tabs, edit controls, backend privacy and owner authorization, existing preview URL logic, and previous white-background correction remain untouched.
-
-The existing client bundle was not rebuilt in this workspace; a new cache-busted client stylesheet entry adds a narrowly scoped compatibility rule to suppress the old preview row when opening the included previously-built JavaScript. The application source removes the row itself, not merely hides it; a fresh `npm run build:ssr` rebuild from the merged clean commit is required before deployment and removes the old markup. No full Vite/PHP/browser run is claimed. ZIP checks, source diff, CSS asset and manifest dependency checks passed. No database migration needed for this change; all existing migration files retained. Nothing deployed.

@@ -40,6 +40,14 @@
 .pm-interview-admin-checkbox input{width:1.1rem;height:1.1rem;accent-color:var(--blue)}
 .pm-interview-admin-modal footer{display:flex;justify-content:flex-end;gap:var(--s2);padding-top:var(--s4);border-top:1px solid var(--border)}
 .pm-interview-admin-error{color:var(--red);font-size:var(--text-sm);line-height:var(--line-sm)}
+.pm-interview-admin-bulkbar{display:flex;flex-wrap:wrap;align-items:end;gap:var(--s3);margin-bottom:var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--border)}
+.pm-interview-admin-bulk-selectall{display:flex;align-items:center;gap:var(--s2);font:var(--semibold) var(--text-ui)/var(--line-ui) var(--font-ui)}
+.pm-interview-admin-bulk-selectall input{width:1.1rem;height:1.1rem;accent-color:var(--blue)}
+.pm-interview-admin-bulkactions{display:flex;flex-wrap:wrap;align-items:end;gap:var(--s2);margin-left:auto}
+.pm-interview-admin-bulkactions .pm-admin-choice-trigger{min-width:11rem}
+.pm-interview-admin-record-select{display:flex;align-items:center;flex:none}
+.pm-interview-admin-record-select input{width:1.1rem;height:1.1rem;accent-color:var(--blue)}
+.pm-interview-admin-record.is-selected{background:color-mix(in srgb, var(--blue) 7%, transparent)}
 .pm-interview-admin-modal .pm-admin-field>small{color:var(--muted);font-size:var(--text-xs)}
 @media(max-width:52rem){.pm-interview-admin-groups{grid-template-columns:minmax(0,1fr)}.pm-interview-admin-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:38rem){.pm-interview-admin-stats{grid-template-columns:minmax(0,1fr)}.pm-interview-admin-filters,.pm-interview-admin-grid{grid-template-columns:minmax(0,1fr)}.pm-interview-admin-record,.pm-interview-admin-option{flex-wrap:wrap}.pm-interview-admin-record .pm-interview-admin-status,.pm-interview-admin-option .pm-interview-admin-status{margin-left:auto}.pm-interview-admin-title{flex-wrap:wrap}.pm-interview-admin-modal{padding:var(--s4)}.pm-interview-admin-option .pm-admin-button,.pm-interview-admin-record .pm-admin-button{min-height:var(--control-touch)}}

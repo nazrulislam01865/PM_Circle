@@ -90,6 +90,11 @@
 .growth-ui .gc-reader .comment + .comment {
     margin-block-start: 12px;
 }
+/* Align the response text and actions with the author name rather than the avatar edge. */
+.growth-ui .gc-reader .comment > .body,
+.growth-ui .gc-reader .comment > .pm-comment-engagement {
+    padding-inline-start: 52px;
+}
 
 .growth-ui .gc-card-actions { flex-wrap: wrap; }
 

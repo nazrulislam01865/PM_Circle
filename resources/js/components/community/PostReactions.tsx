@@ -3,7 +3,12 @@ import { useReactionOptions, type ReactionType } from '@/components/home/HomeEng
 import { ReactionMark } from './PostReactionMark';
 import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
 
-const PostReactionDialog = lazy(() => import('./PostReactionDialog').then(module => ({ default: module.PostReactionDialog })));
+const loadReactionDialog = () => import('./PostReactionDialog').then(module => ({ default: module.PostReactionDialog }));
+const PostReactionDialog = lazy(loadReactionDialog);
+// Warm the lazy chunk on first hover/focus/press so the dialog is ready by the time the count is clicked,
+// and the loading notice (shown as an overlay, never inline) does not flash in the reaction row.
+let dialogPreload: Promise<unknown> | null = null;
+const preloadReactionDialog = () => { dialogPreload ??= loadReactionDialog(); };
 
 export type ReactionCounts = Partial<Record<ReactionType, number>>;
 
@@ -26,13 +31,14 @@ export function PostReactionSummary({ postId, total, counts, onRefresh }: {
 
     return <>
         <button ref={trigger} data-feed-pin={open || undefined} type="button" className="pm-post-reaction-summary" onClick={() => setOpen(true)}
+            onPointerEnter={preloadReactionDialog} onFocus={preloadReactionDialog} onPointerDown={preloadReactionDialog}
             aria-label={`View ${total} ${total === 1 ? 'reaction' : 'reactions'} and members`}>
             <span className="pm-post-reaction-stack" aria-hidden="true">
                 {displayed.map(({ type }) => <ReactionMark key={type} type={type}/>)}
             </span>
             <span className="pm-post-reaction-total">{total}</span>
         </button>
-        {open && <DeferredInteraction label="reactions" onClose={close}><PostReactionDialog postId={postId} initialTotal={total} initialCounts={counts}
+        {open && <DeferredInteraction label="reactions" onClose={close} overlay><PostReactionDialog postId={postId} initialTotal={total} initialCounts={counts}
             onClose={close} onRefresh={onRefresh}/></DeferredInteraction>}
     </>;
 }

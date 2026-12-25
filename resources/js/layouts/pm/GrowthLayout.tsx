@@ -160,7 +160,9 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     }
     // Keep the PM shell's
     // global control styles outside the independently styled Growth content.
-    if (!user && !authFlow) {
+    // Guest sign-in, sign-up and password screens share this public header and
+    // footer; authenticated auth/onboarding steps keep the account header below.
+    if (!user) {
         const chromeHost = 'pm-app pm-page-shell pm-home-v2-shell pm-guest-public-shell pm-growth-chrome-host';
         return <NotificationCenterProvider><ExploreContext.Provider value={openExplore}>
             <div className="pm-page-shell pm-growth-public-frame">

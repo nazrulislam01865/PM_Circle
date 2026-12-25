@@ -16,7 +16,24 @@ final class NewsletterSettings
 
     public const FALLBACKS = ['evergreen', 'skip', 'notify'];
 
-    public const HERO_STYLES = ['monochrome', 'minimal', 'abstract'];
+    /** 'varied' rotates the concrete styles per issue so successive covers do not all look alike. */
+    public const HERO_STYLES = ['varied', 'monochrome', 'minimal', 'abstract'];
+
+    /** The concrete visual styles a cover can actually be rendered in. */
+    public const CONCRETE_HERO_STYLES = ['monochrome', 'minimal', 'abstract'];
+
+    /**
+     * Resolve a configured hero style to a concrete one. 'varied' rotates by a stable per-issue
+     * seed so the same issue keeps its style across retries while different issues differ.
+     */
+    public static function heroStyleFor(string $style, ?int $seed = null): string
+    {
+        if (in_array($style, self::CONCRETE_HERO_STYLES, true)) {
+            return $style;
+        }
+
+        return self::CONCRETE_HERO_STYLES[($seed ?? 0) % count(self::CONCRETE_HERO_STYLES)];
+    }
 
     public const WORD_RANGES = ['350-500', '600-850', '900-1200'];
 
@@ -42,7 +59,7 @@ final class NewsletterSettings
             'fallback' => 'evergreen', 'confidence' => 75,
             'word_range' => '600-850', 'headline_max' => 85, 'auto_seo' => true, 'verified_urls' => true, 'ai_layout' => true,
             'tags' => true, 'references' => true, 'visuals' => 'always',
-            'hero' => true, 'hero_style' => 'monochrome', 'cover_fallback' => true,
+            'hero' => true, 'hero_style' => 'varied', 'cover_fallback' => true,
             'max_retries' => 2, 'monthly_cap' => 15,
             // Set by the final Save in Backend Setup; only decides whether its steps are ticked.
             'setup_complete' => false,

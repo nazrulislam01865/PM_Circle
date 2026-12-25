@@ -53,6 +53,6 @@ test('each adapter keeps its actual domain actions, limits and privacy state', (
     assert.match(sources.news, /className="pm-post-menu-trigger"\s+aria-label="Comment options"/);
     assert.match(sources.challenge, /responses\.data\.filter\(\(r\) => r\.visibility !== 'private'\)/);
     assert.match(sources.challenge, /avatarSrc=\{anon \? null/);
-    assert.match(sources.challenge, /parent_id: item.id, reply_to_id: replyTo.id/);
+    assert.match(sources.challenge, /parent_id: item.id, reply_to_id: target.id/);
     assert.match(sources.challenge, /canRespond = member && !expired/);
 });

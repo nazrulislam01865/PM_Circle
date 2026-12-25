@@ -104,6 +104,7 @@
 }
 .growth-ui .growth-news .icon.on {
     color: var(--pmw-primary, #5535d4);
+    background: var(--gx-bg-f0edfc);
 }
 .growth-ui .growth-news-discussion .pm-insight-discussion {
     margin: 0;
@@ -130,6 +131,11 @@
 .growth-ui .growth-news .comment .body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    /* Align the comment text with the author name rather than the avatar edge. */
+    padding-inline-start: 52px;
+}
+.growth-ui .growth-news .comment .pm-thread-actions {
+    padding-inline-start: 52px;
 }
 .growth-ui .growth-news .avatar img {
     height: 100%;

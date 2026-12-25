@@ -3,8 +3,8 @@ import { AdminChoice } from '@/components/admin/AdminChoice';
 import { PmpManagementTabs, pmpBankUrl } from '@/components/admin/PmpManagementTabs';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Plus, Save, Search, ShieldCheck, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Plus, Save, Search, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import { QuestionOptionCard } from '@/components/admin/learning/QuestionOptionCard';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { PmpSampleQuestionSelect, type SampleQuestionOption } from '@/components/admin/PmpSampleQuestionSelect';
@@ -141,6 +141,34 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
     const switchActive = (item: BankRow) => router.patch(applicationUrl(`/admin/exam-simulator/pmp/questions/${item.id}/status`), {
         is_active: !item.is_active,
     }, { preserveScroll: true, onError: setErrors });
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const [bulkBusy, setBulkBusy] = useState(false);
+    // Clear any selection whenever the visible rows change (filter or page navigation).
+    useEffect(() => { setSelected(new Set()); }, [questions]);
+    const pmpIds = questions?.data.map(item => item.id) ?? [];
+    const allSelected = pmpIds.length > 0 && pmpIds.every(id => selected.has(id));
+    const toggleOne = (id: number) => setSelected(previous => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
+    const toggleAll = () => setSelected(previous => {
+        const next = new Set(previous);
+        if (pmpIds.every(id => next.has(id))) pmpIds.forEach(id => next.delete(id));
+        else pmpIds.forEach(id => next.add(id));
+        return next;
+    });
+    const bulkDelete = () => {
+        if (!selected.size || bulkBusy) return;
+        if (!window.confirm(`Delete ${selected.size} selected question${selected.size === 1 ? '' : 's'}? Questions used in attempts are kept.`)) return;
+        setBulkBusy(true); setErrors({});
+        router.post(applicationUrl('/admin/exam-simulator/pmp/questions/bulk-delete'), { ids: [...selected] }, {
+            preserveScroll: true, preserveState: true,
+            onSuccess: () => setSelected(new Set()),
+            onError: setErrors,
+            onFinish: () => setBulkBusy(false),
+        });
+    };
 
     return <AdminLayout active="/admin/exam-simulator/pmp/questions" title="PMP exam management"
         subtitle="Manage the question bank, exam rules and AI tutoring.">
@@ -276,8 +304,15 @@ function PmpQuestionList({ tab, settings, selectedSampleQuestions, questions, st
                     <AdminChoice id="pmp-filter-review" label="Review status" value={query.review_status} placeholder="All reviews" clearable options={classification.review_status} onChange={value => setQuery(s => ({...s, review_status: value}))}/>
                     <button type="submit" className="pm-admin-button pm-admin-button-quiet"><Search size={16}/> Filter</button>
                 </form>
-                <div className="pm-pmp-bank-table-wrap"><table className="pm-pmp-bank-table"><thead><tr><th>Question</th><th>Domain / approach</th><th>Correct</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-                    {questions.data.map(item => <tr key={item.id}><td><strong>{item.code}</strong><small>{item.prompt}</small></td><td>{choiceLabel(classification.domain, item.domain)}<small>{choiceLabel(classification.difficulty, item.difficulty)}{item.approach ? ` · ${choiceLabel(classification.approach, item.approach)}` : ''}</small></td><td>{item.correct_option}</td>
+                {questions.data.length > 0 && <div className="pm-pmp-bank-bulkbar">
+                    <label className="pm-pmp-bank-bulk-selectall"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all questions on this page"/><span>{selected.size > 0 ? `${selected.size} selected` : 'Select all on page'}</span></label>
+                    {selected.size > 0 && <div className="pm-pmp-bank-bulkactions">
+                        <button type="button" className="pm-admin-button pm-admin-button-danger" disabled={bulkBusy} onClick={bulkDelete}><Trash2 size={15}/>{bulkBusy ? ' Deleting…' : ' Delete selected'}</button>
+                        <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={bulkBusy} onClick={() => setSelected(new Set())}><X size={15}/> Clear</button>
+                    </div>}
+                </div>}
+                <div className="pm-pmp-bank-table-wrap"><table className="pm-pmp-bank-table"><thead><tr><th className="pm-pmp-bank-select-col"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all questions on this page"/></th><th>Question</th><th>Domain / approach</th><th>Correct</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                    {questions.data.map(item => <tr key={item.id} className={selected.has(item.id) ? 'is-selected' : ''}><td className="pm-pmp-bank-select-col"><input type="checkbox" checked={selected.has(item.id)} onChange={() => toggleOne(item.id)} aria-label={`Select question ${item.code}`}/></td><td><strong>{item.code}</strong><small>{item.prompt}</small></td><td>{choiceLabel(classification.domain, item.domain)}<small>{choiceLabel(classification.difficulty, item.difficulty)}{item.approach ? ` · ${choiceLabel(classification.approach, item.approach)}` : ''}</small></td><td>{item.correct_option}</td>
                         <td><span className="pm-pmp-bank-status">{choiceLabel(classification.review_status, item.review_status ?? 'Approved')}</span></td>
                         <td><span className={`pm-pmp-bank-status ${item.is_active ? 'is-active' : ''}`}>{choiceLabel(classification.status, item.is_active ? 'active' : 'inactive', item.is_active ? 'Active' : 'Inactive')}</span></td>
                         <td><div className="pm-pmp-bank-row-actions"><Link href={applicationUrl(`${pmpBankUrl}/${item.id}/edit`)} className="pm-admin-button pm-admin-button-quiet">Edit</Link>

@@ -1,6 +1,0 @@
-
-> build
-> vp build && node scripts/phase4/homepage-css.mjs
-
-[plugin @laravel/vite-plugin-wayfinder] Types generated for actions, routes, form variants
-transforming...

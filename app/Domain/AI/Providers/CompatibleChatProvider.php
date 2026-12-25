@@ -122,7 +122,7 @@ final class CompatibleChatProvider implements AiProvider
         $timeout = $safety ? $profile['safety_timeout_seconds'] : ($profile['generation_timeout_seconds'] ?? min(35, (int) config('pm-ai.timeout_seconds', 25)));
         try {
             $response = AiHttp::client(feature: $feature, operation: $safety ? 'safety' : 'generation')->withToken($key)->acceptJson()->withoutRedirecting()->connectTimeout(5)->timeout($timeout)->post(AiHttp::endpoint($this->provider, $model), self::body($this->provider, $model, $instructions, $input, $schema, $limit));
-        } catch (ConnectionException) { throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503); }
+        } catch (ConnectionException $error) { throw ProviderHttpFailure::connection($error); }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408 || $response->status() < 400) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ProviderHttpFailure::details($response));
             $code = ProviderHttpFailure::errorCode((array) $response->json());

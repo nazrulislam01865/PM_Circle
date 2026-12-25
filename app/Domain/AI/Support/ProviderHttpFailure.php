@@ -82,6 +82,22 @@ final class ProviderHttpFailure
         };
     }
 
+    /**
+     * The connection was never established, so the provider cannot have received or charged the request.
+     * Every other transport failure (such as a timeout while waiting for the reply) stays unknown.
+     */
+    public static function neverSent(\Illuminate\Http\Client\ConnectionException $error): bool
+    {
+        return $error->getPrevious() instanceof \GuzzleHttp\Exception\ConnectException;
+    }
+
+    public static function connection(\Illuminate\Http\Client\ConnectionException $error, array $details = []): AiFailure
+    {
+        return self::neverSent($error)
+            ? new AiFailure('PROVIDER_UNAVAILABLE', 503, details: [...$details, 'cause' => 'CONNECTION_NOT_ESTABLISHED'])
+            : new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: $details);
+    }
+
     /** Only a configured alternate for non-quota, definitive routing failures is eligible. */
     public static function allowsFallback(AiFailure $failure): bool
     {

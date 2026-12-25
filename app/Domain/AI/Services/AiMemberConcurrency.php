@@ -3,6 +3,7 @@
 namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Support\AiFailure;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,17 @@ final class AiMemberConcurrency
     public const PLANS = ['free', 'plus', 'pro'];
     public const LEGACY_SCOPES = ['feature:pmp', 'feature:ask_ai'];
     public const PENDING = ['queued', 'reserved', 'running', 'provider_status_unknown'];
+
+    /** How long an unconfirmed provider outcome blocks the member. Its cost and credit holds stay until reconciled. */
+    public const UNKNOWN_BLOCK_SECONDS = 120;
+
+    /** Limits a request query to the ones that should still stop the member from starting another. */
+    public static function blocking(Builder $query): Builder
+    {
+        return $query->where(fn ($q) => $q->whereIn('status', ['queued', 'reserved', 'running'])
+            ->orWhere(fn ($unknown) => $unknown->where('status', 'provider_status_unknown')
+                ->where('updated_at', '>', now()->subSeconds(self::UNKNOWN_BLOCK_SECONDS))));
+    }
 
     public static function hardLimit(): int
     {
@@ -69,7 +81,7 @@ final class AiMemberConcurrency
 
     public static function pending(int $userId): int
     {
-        return DB::table('ai_requests')->where('user_id', $userId)->whereIn('status', self::PENDING)->count();
+        return self::blocking(DB::table('ai_requests')->where('user_id', $userId))->count();
     }
 
     /** Must run before inserting a new request, inside the existing user-lock transaction. */

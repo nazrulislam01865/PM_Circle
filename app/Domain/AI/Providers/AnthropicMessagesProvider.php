@@ -38,7 +38,7 @@ final class AnthropicMessagesProvider implements AiProvider
                 'tools' => [['name' => 'pmwaypoint_structured_answer', 'description' => 'Return the requested answer as structured data only.', 'input_schema' => $schema]],
                 'tool_choice' => ['type' => 'tool', 'name' => 'pmwaypoint_structured_answer'],
             ]);
-        } catch (ConnectionException) { throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503); }
+        } catch (ConnectionException $error) { throw ProviderHttpFailure::connection($error); }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ProviderHttpFailure::details($response));
             $code = ProviderHttpFailure::errorCode((array) $response->json());

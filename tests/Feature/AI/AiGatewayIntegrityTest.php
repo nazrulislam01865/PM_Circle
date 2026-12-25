@@ -294,6 +294,51 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 5, 'reserved' => 0, 'spent_lifetime' => 0]);
     }
 
+    public function test_unconfirmed_request_stops_blocking_the_member_but_keeps_its_holds(): void
+    {
+        config()->set('pm-ai.hard_chat_concurrent', 1);
+        $receipt = app(AiGateway::class)->submit($this->member, $this->input());
+        DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->update([
+            'status' => 'provider_status_unknown', 'error_code' => 'RECONCILING', 'updated_at' => now(),
+        ]);
+        try {
+            app(AiGateway::class)->submit($this->member, $this->input());
+            $this->fail('A fresh unconfirmed request must still block.');
+        } catch (AiFailure $failure) {
+            $this->assertSame(409, $failure->httpStatus);
+        }
+        $this->travel(3)->minutes();
+        $second = app(AiGateway::class)->submit($this->member, $this->input());
+
+        $this->assertNotSame($receipt['request_id'], $second['request_id']);
+        $this->assertDatabaseHas('ai_requests', ['request_uuid' => $receipt['request_id'], 'status' => 'provider_status_unknown']);
+        // Both holds remain: the old outcome is never assumed to be free.
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 1, 'reserved' => 4]);
+    }
+
+    public function test_only_an_unestablished_connection_is_a_definite_failure(): void
+    {
+        $request = new \GuzzleHttp\Psr7\Request('POST', 'https://api.openai.com/v1/responses');
+        $wrap = fn (\Throwable $e) => new \Illuminate\Http\Client\ConnectionException($e->getMessage(), 0, $e);
+        $code = fn (\Throwable $e) => \App\Domain\AI\Support\ProviderHttpFailure::connection($wrap($e))->safeCode;
+
+        $this->assertSame('PROVIDER_UNAVAILABLE', $code(new \GuzzleHttp\Exception\ConnectException('cURL error 6', $request)));
+        $this->assertSame('PROVIDER_STATUS_UNKNOWN', $code(new \GuzzleHttp\Exception\NetworkTimeoutException('cURL error 28', $request)));
+        $this->assertSame('PROVIDER_STATUS_UNKNOWN', $code(new \GuzzleHttp\Exception\NetworkException('cURL error 56', $request)));
+    }
+
+    public function test_unreachable_provider_fails_at_once_and_returns_credits(): void
+    {
+        // A closed local port gives a real refused connection, without contacting any provider.
+        config()->set('pm-ai.endpoint', 'http://127.0.0.1:9');
+        $receipt = app(AiGateway::class)->submit($this->member, $this->input());
+        $id = (int) DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id');
+        app(AiExecutionService::class)->execute($id);
+
+        $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'failed', 'error_code' => 'PROVIDER_UNAVAILABLE']);
+        $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $this->member->id, 'available' => 5, 'reserved' => 0]);
+    }
+
     public function test_pmp_dashboard_and_usage_endpoint_share_credit_balances(): void
     {
         $this->member->update(['onboarding_step' => 3]);

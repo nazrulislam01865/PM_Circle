@@ -38,8 +38,8 @@ final class LessonAiSessionController extends Controller
         $messages = [];
         $pending = null;
         if ($conversation) {
-            $requestRow = DB::table('ai_requests')->where('conversation_id', $conversation)->where('user_id', $request->user()->id)
-                ->whereIn('status', ['queued', 'reserved', 'running', 'provider_status_unknown'])->orderByDesc('id')
+            $requestRow = \App\Domain\AI\Services\AiMemberConcurrency::blocking(DB::table('ai_requests')->where('conversation_id', $conversation)->where('user_id', $request->user()->id))
+                ->orderByDesc('id')
                 ->first(['id', 'request_uuid', 'payload_encrypted']);
             $messages = DB::table('ai_messages')->where('conversation_id', $conversation)
                 ->whereIn('role', ['user', 'assistant'])

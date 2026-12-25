@@ -269,17 +269,15 @@ final class AiGateway
                     'attempt_id' => $context['attempt_id'], 'question_id' => $context['question_id'],
                 ]);
             }
-            if ($feature === 'pmp_explain' && DB::table('ai_requests')
+            if ($feature === 'pmp_explain' && AiMemberConcurrency::blocking(DB::table('ai_requests')
                 ->where('conversation_id', $conversationId)
-                ->where('feature_code', 'pmp_explain')
-                ->whereIn('status', ['queued', 'running', 'provider_status_unknown'])->exists()) {
+                ->where('feature_code', 'pmp_explain'))->exists()) {
                 throw new AiFailure('ALREADY_RUNNING', 409);
             }
             // Keep one in-flight question turn at a time. This guarantees ordered
             // context and prevents simultaneous tabs racing the conversation history.
-            if ($feature === 'pmp_followup' && DB::table('ai_requests')
-                ->where('conversation_id', $conversationId)
-                ->whereIn('status', ['queued', 'running', 'provider_status_unknown'])->exists()) {
+            if ($feature === 'pmp_followup' && AiMemberConcurrency::blocking(DB::table('ai_requests')
+                ->where('conversation_id', $conversationId))->exists()) {
                 throw new AiFailure('ALREADY_RUNNING', 409);
             }
             if ($feature === 'pmp_followup') {
@@ -310,8 +308,7 @@ final class AiGateway
             if (! $valid) {
                 throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
             }
-            if (LessonAiContext::isLesson($context['subject_type']) && DB::table('ai_requests')->where('conversation_id', $conversationId)
-                ->whereIn('status', ['queued', 'running', 'reserved', 'provider_status_unknown'])->exists()) {
+            if (LessonAiContext::isLesson($context['subject_type']) && AiMemberConcurrency::blocking(DB::table('ai_requests')->where('conversation_id', $conversationId))->exists()) {
                 throw new AiFailure('CONVERSATION_BUSY', 409);
             }
             return $conversationId;

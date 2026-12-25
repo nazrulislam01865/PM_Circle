@@ -48,8 +48,8 @@ final class GeminiTrendProvider implements AiProvider
                         'maxOutputTokens' => $maxOutputTokens,
                     ],
                 ]);
-        } catch (ConnectionException) {
-            throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+        } catch (ConnectionException $error) {
+            throw ProviderHttpFailure::connection($error);
         }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ProviderHttpFailure::details($response));

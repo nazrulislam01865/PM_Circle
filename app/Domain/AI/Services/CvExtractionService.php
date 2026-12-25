@@ -11,6 +11,7 @@ use App\Domain\AI\Support\AiHttp;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\DB;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\ProviderHttpFailure;
 use App\Domain\AI\Support\ResumeContactMask;
 use App\Domain\AI\Support\ResumeProviderRejection;
 use Illuminate\Support\Facades\Log;
@@ -230,7 +231,7 @@ final class CvExtractionService
             throw new AiFailure('NOT_ENTITLED', 403);
         }
         if (DB::table('ai_credit_orders')->where('user_id', $memberId)->where('status', 'reversal_review')->exists()) throw new AiFailure('PAYMENT_REVIEW_REQUIRED', 403);
-        $pending = DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', 'resume_extract')->whereIn('status', ['running', 'provider_status_unknown'])->latest('id')->first(['id']);
+        $pending = AiMemberConcurrency::blocking(DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', 'resume_extract'))->latest('id')->first(['id']);
         if ($pending) throw new AiFailure('RECONCILING', 409, details: ['request_id' => (int) $pending->id]);
         $rate = app(ResumeExtractionSettings::class)->creditRate();
         AiFeatureCatalog::assertAssistantTariff('resume_extract', $rate);
@@ -254,7 +255,12 @@ final class CvExtractionService
                 throw $failure;
             }
             try { $response = AiHttp::client(feature: 'resume_extract', requestId: $requestId)->withToken($candidate['key'])->acceptJson()->withoutRedirecting()->connectTimeout(4)->timeout($timeout)->post(rtrim((string) config('pm-ai.endpoint'), '/').'/responses', $body); }
-            catch (ConnectionException) {
+            catch (ConnectionException $error) {
+                if (ProviderHttpFailure::neverSent($error)) {
+                    $ledger->reject($requestId, 'PROVIDER_UNAVAILABLE');
+                    app(AiCredentialHealth::class)->failure($credential['ref'], 'PROVIDER_UNAVAILABLE');
+                    throw new AiFailure('PROVIDER_UNAVAILABLE', 503, details: ['request_id' => $requestId]);
+                }
                 $ledger->unknown($requestId);
                 app(AiCredentialHealth::class)->failure($credential['ref'], 'PROVIDER_STATUS_UNKNOWN');
                 throw new AiFailure('RECONCILING', 503, details: ['request_id' => $requestId]);

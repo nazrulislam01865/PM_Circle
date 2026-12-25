@@ -167,9 +167,9 @@ final class OpenAiResponsesProvider implements AiProvider
         }
         try {
             $response = $client->post(config('pm-ai.endpoint').'/responses', $body);
-        } catch (ConnectionException) {
+        } catch (ConnectionException $error) {
             // An HTTP timeout is ambiguous: the provider may already have processed the request.
-            throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'CONNECTION_TIMEOUT_OR_TRANSPORT', 'timeout_seconds' => $callTimeout]);
+            throw ProviderHttpFailure::connection($error, ['cause' => 'CONNECTION_TIMEOUT_OR_TRANSPORT', 'timeout_seconds' => $callTimeout]);
         }
         if (! $response->successful()) {
             if ($response->status() >= 500 || $response->status() === 408) throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'UPSTREAM_HTTP_ERROR', ...ProviderHttpFailure::details($response)]);

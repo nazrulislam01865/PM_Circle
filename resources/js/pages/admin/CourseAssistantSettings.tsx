@@ -2,7 +2,8 @@ import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowance
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useState, useCallback, type FormEvent } from 'react';
+import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
 import {
     ChevronRight,
     Clock,
@@ -45,9 +46,10 @@ type Props = {
 
 /** Courses → AI settings: AI course generation (outline and lesson drafts), contract round 2. */
 function CourseGenerationSettings({
-    settings,
+    settings, canManageConnection,
 }: {
     settings: AcsCourseGeneration;
+    canManageConnection: boolean;
 }) {
     const form = useForm({
         enabled: settings.enabled,
@@ -57,13 +59,16 @@ function CourseGenerationSettings({
         retries: String(settings.retries),
     });
     const [testing, setTesting] = useState(false);
+    const [routingBusy, setRoutingBusy] = useState(false);
+    const [routeReady, setRouteReady] = useState(false);
+    const onOperationState = useCallback((_operation: string, _status: unknown, canTest: boolean) => setRouteReady(canTest), []);
     const ready = settings.connection.status === 'Ready';
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (form.processing || !form.isDirty) return;
+        if (form.processing || routingBusy || testing || !form.isDirty) return;
         form.transform((data) => ({
             enabled: data.enabled,
-            model: data.model,
+            expected_model: data.model || null,
             max_lessons: Number(data.max_lessons),
             max_tokens: Number(data.max_tokens),
             retries: Number(data.retries),
@@ -109,6 +114,16 @@ function CourseGenerationSettings({
     return (
         <div id="course-generation">
             <Notices saved={form.recentlySuccessful} errors={form.errors} />
+            {canManageConnection ? <Panel title="Course generation provider connection">
+                <p className="pm-admin-hint">This connection is shared by course outlines and lesson drafts, independently of the member lesson assistant above. Choose a saved credential and model from central AI Management.</p>
+                <WorkspaceConnectionPicker
+                    idPrefix="course-generation-connection" inline refreshHealth={false}
+                    operations={[{value:'course_outline',label:'Course outline and lesson drafting'}]}
+                    portalContainer={null} disabled={testing || form.processing || form.isDirty}
+                    onBusy={setRoutingBusy} onOperationState={onOperationState}
+                    onSaved={() => router.reload({only:['courseGeneration']})}
+                />
+            </Panel> : <Panel title="Course generation provider connection"><p className="pm-admin-hint">Connection selection requires AI workspace access.</p></Panel>}
             <form
                 id="course-generation-settings"
                 className="pm-career-settings-column"
@@ -128,7 +143,7 @@ function CourseGenerationSettings({
                     <p className="pm-admin-hint">
                         Generates course outlines and lesson drafts (reading,
                         quiz, knowledge checks, glossary, practice scenario and
-                        FAQ) using the provider and API key from AI Setup. Every
+                        FAQ) using the course generation connection above. Every
                         draft is reviewed before publishing.
                     </p>
                     <div className="pm-course-ai-access-grid">
@@ -145,19 +160,19 @@ function CourseGenerationSettings({
                                 <strong>Enable AI course generation</strong>
                             </CheckField>
                             <p className="pm-admin-hint">
-                                Enabling requires a model. Outline and lesson
+                                Enabling requires a configured model. Outline and lesson
                                 drafting always use the same model.
                             </p>
                         </div>
                         <AdminChoice
                             id="course-generation-model"
-                            label="Model"
+                            label="Saved generation model"
                             value={form.data.model}
-                            options={settings.models}
-                            placeholder="Choose a model"
-                            disabled={form.processing}
+                            options={form.data.model ? [{value:form.data.model,label:form.data.model}] : []}
+                            placeholder="Choose a model above"
+                            disabled
                             error={form.errors.model}
-                            onChange={(value) => form.setData('model', value)}
+                            onChange={() => {}}
                         />
                     </div>
                     <div className="pm-admin-field-grid">
@@ -234,13 +249,14 @@ function CourseGenerationSettings({
                         <Actions
                             form="course-generation-settings"
                             processing={form.processing}
-                            disabled={!form.isDirty}
+                            disabled={!form.isDirty || routingBusy || testing}
                         >
                             <button
                                 type="button"
                                 className="pm-admin-button"
                                 disabled={
-                                    testing ||
+                                    testing || routingBusy ||
+                                    (canManageConnection && !routeReady) ||
                                     form.processing ||
                                     form.isDirty ||
                                     !settings.gatewayEnabled ||
@@ -254,7 +270,7 @@ function CourseGenerationSettings({
                                 }
                                 onClick={test}
                             >
-                                {testing ? 'Testing…' : 'Test connection'}
+                                {testing ? 'Testing…' : 'Test saved generation connection'}
                             </button>
                             <button
                                 type="button"
@@ -299,7 +315,7 @@ export default function CourseAssistantSettings({
     return (
         <AdminLayout
             title="Course AI Assistant settings"
-            subtitle="Manage the AI connection and access to lesson tutoring."
+            subtitle="Manage independent AI connections for lesson tutoring and course generation."
             active={path}
             breadcrumb={[
                 'PMwaypoint',
@@ -335,6 +351,7 @@ export default function CourseAssistantSettings({
                             key={`${feature.enabled}-${feature.max_output_tokens}`}
                             inline
                             feature="lesson_ai_assistant"
+                            panelTitle="Lesson assistant provider connection"
                             connection={connection}
                             allowTest={gatewayEnabled}
                             refreshHealth={false}
@@ -454,6 +471,7 @@ export default function CourseAssistantSettings({
                     <CourseGenerationSettings
                         key={`${courseGeneration.enabled}-${courseGeneration.model}-${courseGeneration.maxLessons}-${courseGeneration.maxTokens}-${courseGeneration.retries}`}
                         settings={courseGeneration}
+                        canManageConnection={canManageConnection}
                     />
                 )}
                 {(can('ai_usage.view') || can('ai_workspace.view')) && (

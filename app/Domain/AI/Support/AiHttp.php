@@ -19,16 +19,19 @@ final class AiHttp
     private static ?int $requestId = null;
     private static bool $diagnostic = false;
 
+    private static bool $recheckModel = false;
+
     /** Scope correlation to one synchronous provider execution, including its safety calls. */
-    public static function forRequest(int $id, bool $diagnostic, callable $execute): mixed
+    public static function forRequest(int $id, bool $diagnostic, callable $execute, bool $recheckModel = false): mixed
     {
-        $previous = [self::$requestId, self::$diagnostic];
+        $previous = [self::$requestId, self::$diagnostic, self::$recheckModel];
         self::$requestId = $id;
         self::$diagnostic = $diagnostic;
+        self::$recheckModel = $diagnostic && $recheckModel;
         try {
             return $execute();
         } finally {
-            [self::$requestId, self::$diagnostic] = $previous;
+            [self::$requestId, self::$diagnostic, self::$recheckModel] = $previous;
         }
     }
 
@@ -41,7 +44,8 @@ final class AiHttp
     {
         $requestId ??= self::$requestId;
         if ($verification || self::$diagnostic) $operation = 'diagnostic';
-        return static fn (callable $next): callable => static function (RequestInterface $request, array $options) use ($next, $verification, $feature, $operation, $requestId) {
+        $recheckModel = self::$recheckModel;
+        return static fn (callable $next): callable => static function (RequestInterface $request, array $options) use ($next, $verification, $recheckModel, $feature, $operation, $requestId) {
             $secret = $request->getHeaderLine('Authorization') ?: ($request->getHeaderLine('x-goog-api-key') ?: $request->getHeaderLine('x-api-key'));
             if ($secret === '') {
                 // All supported AI adapters authenticate before reaching this transport.
@@ -52,6 +56,10 @@ final class AiHttp
             $path = $request->getUri()->getPath();
             $model = self::model($request);
             $keys = self::scopeKeys($base, $path, $model);
+            // A deliberate course-operation test may recheck an expired model-only
+            // rejection. Never open a credential-wide auth, quota or endpoint block.
+            $canRecover = static fn (string $key, array $state): bool => $verification
+                || ($recheckModel && $key === $keys[2] && ($state['code'] ?? null) === 'model_not_found');
             $now = now()->timestamp;
             try {
                 $states = Cache::many($keys);
@@ -61,7 +69,7 @@ final class AiHttp
                     if (! is_array($state)) continue;
                     $permanent = (bool) ($state['permanent'] ?? false);
                     $active = (int) ($state['until'] ?? 0) > $now;
-                    if ($active || ($permanent && ! $verification)) {
+                    if ($active || ($permanent && ! $canRecover($key, $state))) {
                         return Create::promiseFor(self::blocked($state, $now));
                     }
                     if ($permanent) $recover[$key] = $state;
@@ -75,7 +83,7 @@ final class AiHttp
                 foreach ($keys as $key) {
                     $state = $states[$key] ?? null;
                     if (! is_array($state)) continue;
-                    if ((int) ($state['until'] ?? 0) > $now || (! empty($state['permanent']) && (! $verification || ($recover[$key] ?? null) !== $state))) {
+                    if ((int) ($state['until'] ?? 0) > $now || (! empty($state['permanent']) && (! $canRecover($key, $state) || ($recover[$key] ?? null) !== $state))) {
                         self::release($capacity);
                         return Create::promiseFor(self::blocked($state, $now));
                     }

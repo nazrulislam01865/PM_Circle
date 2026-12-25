@@ -160,4 +160,40 @@ final class AiHttpCooldownTest extends TestCase
         }
     }
 
+    public function test_explicit_course_model_recheck_recovers_only_an_expired_model_block(): void
+    {
+        $sent = 0;
+        Http::fake(function () use (&$sent) {
+            return ++$sent === 1 ? Http::response(['error' => ['code' => 'model_not_found']], 404, ['Retry-After' => '30']) : Http::response(['ok' => true]);
+        });
+        $url = 'https://api.openai.com/v1/responses';
+        $key = 'synthetic-course-model';
+        $call = fn () => AiHttp::client()->withToken($key)->post($url, ['model' => 'gpt-6-luna']);
+        $this->assertSame(404, $call()->status());
+        $this->assertSame(404, AiHttp::forRequest(1, true, $call, recheckModel: true)->status());
+        $this->assertSame(1, $sent);
+        $this->travel(601)->seconds();
+        $this->assertSame(404, $call()->status());
+        $this->assertSame(1, $sent);
+        $this->assertTrue(AiHttp::forRequest(1, true, $call, recheckModel: true)->successful());
+        $this->assertNull(AiHttp::status($url, $key, 'gpt-6-luna'));
+        $this->assertTrue($call()->successful());
+        $this->assertSame(3, $sent);
+    }
+
+    public function test_course_model_recheck_does_not_bypass_billing_or_auth_and_is_scoped(): void
+    {
+        Http::fake(['*'=>Http::sequence()->push(['error'=>['code'=>'insufficient_quota']],429)->push(['error'=>['code'=>'invalid_api_key']],401)->push(['error'=>['code'=>'model_not_found']],404)]);
+        $url='https://api.openai.com/v1/responses';
+        $call=fn(string $key)=>AiHttp::client()->withToken($key)->post($url,['model'=>'gpt-6-luna']);
+        $this->assertSame(429,$call('synthetic-billing')->status());
+        $this->assertSame(401,$call('synthetic-auth')->status());
+        $this->assertSame(404,$call('synthetic-model')->status());
+        $this->travel(10000)->seconds();
+        $this->assertSame(429,AiHttp::forRequest(2,true,fn()=>$call('synthetic-billing'),recheckModel:true)->status());
+        $this->assertSame(401,AiHttp::forRequest(2,true,fn()=>$call('synthetic-auth'),recheckModel:true)->status());
+        $this->assertSame(404,$call('synthetic-model')->status());
+        Http::assertSentCount(3);
+    }
+
 }

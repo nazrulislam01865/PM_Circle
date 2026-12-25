@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title">
-  <title id="title">Editorial cover</title>
-  <path fill="#dff4ee" d="M0 0h1280v720H0z"/>
-  <g fill="none" stroke="#509b88" stroke-width="2" opacity=".21"><circle cx="1072" cy="168" r="326"/><circle cx="269" cy="806" r="447"/></g>
-  <g transform="translate(592 312)" fill="none" stroke="#509b88" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".8">
-    <path d="M19 21h64v54c0 7-4 11-11 11H21c-7 0-11-4-11-11V36h9v39c0 7 3 11 9 11"/>
-    <path d="M32 34h15v16H32zm27 1h11m-11 13h11M32 62h38M32 73h29"/>
-  </g>
-</svg>

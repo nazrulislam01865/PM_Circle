@@ -8,6 +8,7 @@ use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\AiHttp;
 use App\Models\AiCourseSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -85,18 +86,25 @@ final class CourseAiSettings
      */
     public function save(array $data, int $actor, AiAdminAccess $access): void
     {
-        $model = trim((string) ($data['model'] ?? ''));
+        $centralRoute = array_key_exists('expected_model', $data);
+        $model = trim((string) ($centralRoute ? $data['expected_model'] : ($data['model'] ?? '')));
         $enabled = (bool) $data['enabled'];
         if ($enabled && $model === '') {
             throw ValidationException::withMessages(['model' => 'Choose a model before switching course generation on.']);
         }
-        if ($model !== '' && ! in_array($model, $this->models(), true)) {
+        if ($model !== '' && (! $centralRoute || $enabled) && ! in_array($model, $this->models(), true)) {
             throw ValidationException::withMessages(['model' => 'Choose an approved, priced model that works with the provider configured in AI Setup.']);
         }
-        DB::transaction(function () use ($data, $actor, $access, $model, $enabled): void {
+        DB::transaction(function () use ($data, $actor, $access, $model, $enabled, $centralRoute): void {
             $rows = DB::table('ai_features')->whereIn('code', AiFeatureCatalog::COURSE_AUTHORING)->orderBy('code')->lockForUpdate()->get()->keyBy('code');
             if ($rows->count() !== count(AiFeatureCatalog::COURSE_AUTHORING)) {
                 throw ValidationException::withMessages(['enabled' => 'Run the AI course migrations first.']);
+            }
+            if ($centralRoute) {
+                if ((string) $rows->get(AiFeatureCatalog::COURSE_LESSON)->model !== $model) {
+                    throw ValidationException::withMessages(['model' => 'The saved generation connection changed. Reload before saving settings.']);
+                }
+                if ($enabled && ! $this->aligned()) throw ValidationException::withMessages(['model' => self::message('COURSE_CONNECTION_MISMATCH')]);
             }
             foreach ($rows as $code => $row) {
                 if ($enabled && ! DB::table('ai_prompt_versions')->where('feature_code', $code)->where('version', $row->prompt_version)->whereNotNull('published_at')->exists()) {
@@ -104,8 +112,8 @@ final class CourseAiSettings
                 }
             }
             foreach ($rows as $row) {
-                $values = ['enabled' => $enabled, 'model' => $model];
-                if ((bool) $row->enabled === $enabled && (string) $row->model === $model) {
+                $values = ['enabled' => $enabled, ...($centralRoute ? [] : ['model' => $model])];
+                if ((bool) $row->enabled === $enabled && ($centralRoute || (string) $row->model === $model)) {
                     continue;
                 }
                 DB::table('ai_features')->where('id', $row->id)->update([...$values, 'updated_at' => now()]);
@@ -126,6 +134,7 @@ final class CourseAiSettings
     public function test(): int
     {
         try {
+            if (! $this->aligned()) throw new AiFailure('COURSE_CONNECTION_MISMATCH', 422);
             return $this->ai->call(AiFeatureCatalog::COURSE_OUTLINE, self::TEST_SAMPLE, null)['tokens'];
         } catch (AiFailure $failure) {
             throw ValidationException::withMessages(['course_generation' => self::message($failure->safeCode)]);
@@ -147,24 +156,46 @@ final class CourseAiSettings
                 }
             }
         }
+        if (! $this->aligned()) {
+            return ['status' => 'Paused', 'message' => self::message('COURSE_CONNECTION_MISMATCH'), 'testedAt' => null];
+        }
         $model = (string) ($this->feature()->model ?? '');
-        $last = DB::table('ai_requests')->whereIn('feature_code', AiFeatureCatalog::COURSE_AUTHORING)->whereIn('subject_type', [CourseAi::TEST_SUBJECT, 'ai_course_job'])
-            ->where('model', $model)->where('status', '!=', 'running')->orderByDesc('id')->first(['status', 'error_code', 'updated_at']);
-        if (! $last) {
+        $provider = AiFeatureRouting::primaryProvider(AiFeatureCatalog::COURSE_OUTLINE, $model);
+        $slot = AiFeatureRouting::slot(AiFeatureCatalog::COURSE_OUTLINE, $provider);
+        $account = $this->routing->primaryAccounting(AiFeatureCatalog::COURSE_OUTLINE, $slot);
+        if (! $account) return ['status' => 'Paused', 'message' => self::message('PROVIDER_NOT_CONFIGURED'), 'testedAt' => null];
+        // The actual saved primary route, not an earlier credential or a successful backup.
+        $block = AiHttp::status(AiHttp::endpoint($provider, $model), $this->routing->primarySecret(AiFeatureCatalog::COURSE_OUTLINE, $slot), $model);
+        if ($block) return ['status' => 'Needs attention', 'message' => self::message($block['code']).' Retest the saved generation connection after any active cooldown.', 'testedAt' => null];
+        $lastQuery = DB::table('ai_requests')->whereIn('feature_code', AiFeatureCatalog::COURSE_AUTHORING)->whereIn('subject_type', [CourseAi::TEST_SUBJECT, 'ai_course_job'])
+            ->where('provider', $provider)->where('credential_ref', $account['ref'])->where('model', $model)->where('status', '!=', 'running');
+        if (preg_match('/^credential:([0-9]+)$/D', $account['ref'], $match)) {
+            $changed = DB::table('ai_workspace_credentials')->where('id', (int) $match[1])->value('updated_at');
+            if ($changed) $lastQuery->where('created_at', '>=', $changed);
+        }
+        // A later outline success must never hide a failed lesson call (or vice versa).
+        $latest = collect(AiFeatureCatalog::COURSE_AUTHORING)->mapWithKeys(fn ($code) => [$code => (clone $lastQuery)->where('feature_code', $code)
+            ->orderByDesc('id')->first(['feature_code', 'status', 'error_code', 'updated_at'])])->filter();
+        if ($latest->isEmpty()) {
             return ['status' => 'Not tested', 'message' => "Not tested yet with $model. Run a connection test.", 'testedAt' => null];
         }
+        $failed = $latest->first(fn ($row) => $row->status !== 'completed');
+        $last = $failed ?? $latest->sortByDesc('updated_at')->first();
         $testedAt = $last->updated_at ? Carbon::parse($last->updated_at)->toIso8601String() : null;
-        if ($last->status === 'completed') {
-            return ['status' => 'Ready', 'message' => "The provider last answered correctly with $model.", 'testedAt' => $testedAt];
+        if (! $failed) {
+            $verified = $latest->count() === 2 ? 'Outline and lesson responses verified.' : ($latest->has(AiFeatureCatalog::COURSE_OUTLINE)
+                ? 'Outline response verified; lesson generation has not yet been verified with this connection.' : 'Lesson response verified; outline generation has not yet been verified with this connection.');
+            return ['status' => 'Ready', 'message' => "Saved primary model: $model. $verified", 'testedAt' => $testedAt];
         }
         $code = $last->status === 'provider_status_unknown' ? 'PROVIDER_STATUS_UNKNOWN' : (string) ($last->error_code ?: 'PROVIDER_UNAVAILABLE');
-
-        return ['status' => 'Needs attention', 'message' => 'The last request failed. '.self::message($code), 'testedAt' => $testedAt];
+        $label = $last->feature_code === AiFeatureCatalog::COURSE_OUTLINE ? 'Outline' : 'Lesson drafting';
+        return ['status' => 'Needs attention', 'message' => $label.' last request failed. '.self::message($code), 'testedAt' => $testedAt];
     }
 
     public static function message(string $code): string
     {
         return match ($code) {
+            'COURSE_CONNECTION_MISMATCH' => 'Outline and lesson generation have different saved primary connections. Synchronize them in Course generation provider connection.',
             'AI_DISABLED' => 'The AI gateway is switched off for this site (PM_AI_ENABLED).',
             'FEATURE_DISABLED' => 'Course generation is switched off. Choose a model and switch it on.',
             'MODEL_NOT_CONFIGURED' => 'Choose a model for course generation.',
@@ -179,6 +210,15 @@ final class CourseAiSettings
             'OUTLINE_EXISTS' => 'Lessons were added while the outline was generating, so the outline was not applied.',
             default => AiCredentialDiagnostic::message($code),
         };
+    }
+
+    private function aligned(): bool
+    {
+        $models = DB::table('ai_features')->whereIn('code', AiFeatureCatalog::COURSE_AUTHORING)->pluck('model', 'code');
+        $a = $this->routing->route(AiFeatureCatalog::COURSE_OUTLINE)?->primary_credential_id;
+        $b = $this->routing->route(AiFeatureCatalog::COURSE_LESSON)?->primary_credential_id;
+        return $models->count() === 2 && $models->get(AiFeatureCatalog::COURSE_OUTLINE) === $models->get(AiFeatureCatalog::COURSE_LESSON)
+            && (string) $a === (string) $b;
     }
 
     private function feature(): ?object

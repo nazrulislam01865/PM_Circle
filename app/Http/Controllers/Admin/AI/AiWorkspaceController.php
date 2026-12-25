@@ -422,14 +422,26 @@ final class AiWorkspaceController extends Controller
     public function connectionOptions(Request $request, string $feature, AiAdminAccess $access, AiWorkspaceCredentials $credentials, AiFeatureRouting $routing)
     {
         $access->authorize($request->user(), 'ai.manage_features');
+        $coursePair = $feature === AiFeatureCatalog::COURSE_OUTLINE;
+        if ($coursePair) abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'ai_workspace.manage'), 403);
         $operation = $this->connectionOperation($feature);
+        $paired = $coursePair ? $this->pairedCourseState($operation) : null;
         $slot = $operation['slot'];
         $selected = $operation['primary_credential_id'];
         $profiles = app(AiWorkspaceProviders::class)->rows();
-        $courseRecovery = $feature === AiFeatureCatalog::LESSON_ASSISTANT;
+        $courseRecovery = $feature === AiFeatureCatalog::LESSON_ASSISTANT || $coursePair;
         $rows = collect($credentials->rows($profiles, $courseRecovery ? null : AiFeatureRouting::compatibleSlots($feature)));
         $default = $rows->first(fn ($row) => $row['slot'] === $slot && $row['slot_active'] && $row['enabled'] && $row['provider_status'] === 'Active' && empty($row['legacy_image_only']));
-        $options = $rows->where('source', 'registry')->map(function ($row) use ($feature) {
+        $cacheKeys = collect();
+        $verifiedModels = [];
+        if ($coursePair) {
+            $revisions = DB::table('ai_workspace_credentials')->whereIn('id', $rows->where('source', 'registry')->pluck('id'))->pluck('revision', 'id');
+            $cacheKeys = $revisions->map(fn ($revision, $id) => $this->courseProbeKey((int) $id, (int) $revision));
+            foreach ($cacheKeys->isEmpty() ? [] : Cache::many($cacheKeys->values()->all()) as $receiptKey => $verifiedModel) {
+                if (is_string($verifiedModel)) $verifiedModels[$receiptKey] = [$verifiedModel];
+            }
+        }
+        $options = $rows->where('source', 'registry')->map(function ($row) use ($feature, $coursePair, $verifiedModels, $cacheKeys) {
             $issue = AiWorkspaceCredentials::selectionIssue($row, $feature);
 
             return [
@@ -437,6 +449,7 @@ final class AiWorkspaceController extends Controller
                 'suffix' => $row['suffix'], 'health_code' => $row['health_code'], 'checked_at' => $row['checked_at'],
                 'routing_target' => $row['routing_target'], 'shared' => $issue === null && $row['slot'] !== AiFeatureRouting::slot($feature, $row['provider']),
                 'selection_issue' => $issue,
+                ...($coursePair ? ['verified_models' => $verifiedModels[$cacheKeys->get((int) $row['id'])] ?? []] : []),
                 'eligible' => $issue === null && $row['health_code'] === 'OPERATION_VERIFIED' && $row['checked_at'] && Carbon::parse($row['checked_at'])->gt(now()->subMinutes(15)),
             ];
         })->filter(fn ($row) => $courseRecovery || $row['selection_issue'] === null)->values()->all();
@@ -463,9 +476,10 @@ final class AiWorkspaceController extends Controller
             'unpriced_models' => $modelOptions['unpriced'],
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
-            'connection' => in_array($feature, AiFeatureRouting::NEWSLETTER, true) ? app(NewsletterReadiness::class)->connectionStatus() : ($feature === 'trend_draft' ? [...app(TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(FeatureConnectionStatus::class)->status(match ($feature) {
+            ...($coursePair ? ['paired' => $paired] : []),
+            'connection' => $coursePair ? $this->courseConnectionStatus($operation, $paired, $routing) : (in_array($feature, AiFeatureRouting::NEWSLETTER, true) ? app(NewsletterReadiness::class)->connectionStatus() : ($feature === 'trend_draft' ? [...app(TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(FeatureConnectionStatus::class)->status(match ($feature) {
                 'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', AiFeatureCatalog::LESSON_ASSISTANT => AiFeatureCatalog::LESSON_ASSISTANT,
-            }, $operation['model'], $operation['enabled'])),
+            }, $operation['model'], $operation['enabled']))),
             'credentials' => $options,
             'providers' => array_values($providers), 'current_adapter' => AiRuntimeSettings::slots()[$slot]['provider'],
         ])->header('Cache-Control', 'no-store');
@@ -474,7 +488,19 @@ final class AiWorkspaceController extends Controller
     public function saveConnectionPrimary(Request $request, string $feature, AiAdminAccess $access, AiFeatureRouting $routing)
     {
         $access->authorize($request->user(), 'ai.manage_features');
-        $data = $request->validate(['credential_id' => ['present', 'nullable', 'integer', 'min:1'], 'expected' => ['required', 'string', 'max:30'], 'primary_model' => ['required', 'string', 'max:80'], 'expected_model' => ['present', 'nullable', 'string', 'max:80']]);
+        $coursePair = $feature === AiFeatureCatalog::COURSE_OUTLINE;
+        if ($coursePair) abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'ai_workspace.manage'), 403);
+        $data = $request->validate(['credential_id' => ['present', 'nullable', 'integer', 'min:1'], 'expected' => ['required', 'string', 'max:30'], 'primary_model' => ['required', 'string', 'max:80'], 'expected_model' => ['present', 'nullable', 'string', 'max:80'],
+            ...($coursePair ? [
+                'expected_pair' => ['required', 'array:selected,model'],
+                'expected_pair.selected' => ['required', 'string', 'max:30'],
+                'expected_pair.model' => ['present', 'nullable', 'string', 'max:80'],
+            ] : []),
+        ]);
+        if ($coursePair) {
+            $this->saveCoursePair($data, $request, $access, $routing);
+            return response()->json(['message' => 'Course outline and lesson drafting connections saved. Test the saved course generation connection.']);
+        }
         DB::transaction(function () use ($feature, $data, $request, $access, $routing): void {
             // Serialize with the existing workspace writer for catalog operations.
             $catalog = DB::table('ai_features')->where('code', $feature)->lockForUpdate()->first();
@@ -500,6 +526,69 @@ final class AiWorkspaceController extends Controller
         return response()->json(['message' => 'Workspace connection saved. Test the saved feature connection.']);
     }
 
+    /** A credential may be rotated in place; an old revision must never verify the new secret. */
+    private function courseProbeKey(int $id, int $revision): string
+    {
+        return 'pm:ai-course-outline:credential-probe:'.$id.':'.$revision;
+    }
+
+    private function pairedCourseState(array $outline): array
+    {
+        $lesson = DB::table('ai_features')->where('code', AiFeatureCatalog::COURSE_LESSON)->first(['model']);
+        $id = DB::table('ai_workspace_feature_routes')->where('feature_code', AiFeatureCatalog::COURSE_LESSON)->value('primary_credential_id');
+        return ['selected' => $id === null ? 'default' : (string) $id, 'model' => $lesson?->model ?: null,
+            'divergent' => ! $lesson || $outline['model'] !== ($lesson->model ?: null) || (string) $id !== (string) $outline['primary_credential_id']];
+    }
+
+    private function courseConnectionStatus(array $operation, array $pair, AiFeatureRouting $routing): array
+    {
+        $model = $operation['model'];
+        $configured = ! $pair['divergent'] && filled($model) && $routing->primaryConfigured(AiFeatureCatalog::COURSE_OUTLINE, $operation['slot']);
+        $state = $pair['divergent'] ? ['status' => 'Different routes', 'message' => 'Outline and lesson drafting have different primary assignments. Review both and save one course generation connection.', 'testedAt' => null]
+            : app(CourseAiSettings::class)->connection();
+        return ['configured' => $configured, 'connected' => $configured && $state['status'] === 'Ready', 'pending' => false,
+            'code' => $pair['divergent'] ? 'COURSE_ROUTES_DIFFER' : ($state['status'] === 'Ready' ? 'OPERATION_VERIFIED' : 'COURSE_CONNECTION_NOT_VERIFIED'),
+            'model' => $model, 'message' => $state['message'], 'checked_at' => $state['testedAt']];
+    }
+
+    private function saveCoursePair(array $data, Request $request, AiAdminAccess $access, AiFeatureRouting $routing): void
+    {
+        DB::transaction(function () use ($data, $request, $access, $routing): void {
+            $stages = AiFeatureCatalog::COURSE_AUTHORING;
+            // Fixed lock order shared with the generation-settings writer. Lock both
+            // catalog rows even when the per-operation routing rows don't yet exist.
+            $features = DB::table('ai_features')->whereIn('code', $stages)->orderBy('code')->lockForUpdate()->get()->keyBy('code');
+            abort_unless($features->count() === count($stages), 422, 'Run the AI course generation migrations first.');
+            $routes = DB::table('ai_workspace_feature_routes')->whereIn('feature_code', $stages)->orderBy('feature_code')->lockForUpdate()->get()->keyBy('feature_code');
+            $model = $data['primary_model'];
+            $id = $data['credential_id'];
+            $adapter = AiFeatureRouting::providerForModel($model);
+            foreach ($stages as $stage) {
+                $row = $features->get($stage);
+                $currentId = $routes->get($stage)?->primary_credential_id;
+                $expected = $stage === AiFeatureCatalog::COURSE_OUTLINE ? ['selected' => $data['expected'], 'model' => $data['expected_model']] : $data['expected_pair'];
+                abort_unless(($currentId === null ? 'default' : (string) $currentId) === $expected['selected'] && ($row->model ?: null) === $expected['model'], 409, 'A course generation assignment changed. Refresh before saving.');
+                abort_unless($adapter && $routing->compatible($stage, $adapter, $model) && AiFeatureRouting::price($model), 422, 'Choose a priced model supported by both course generation stages.');
+            }
+            if ($id !== null) {
+                $key = DB::table('ai_workspace_credentials')->where('id', $id)->lockForUpdate()->first();
+                abort_unless($key && $key->health_code === 'OPERATION_VERIFIED' && $key->checked_at && Carbon::parse($key->checked_at)->gt(now()->subMinutes(15))
+                    && Cache::get($this->courseProbeKey((int) $id, (int) $key->revision)) === $model,
+                    422, 'Verify this exact API key and model for course generation within 15 minutes, then save.');
+            } else {
+                $slot = AiFeatureRouting::slot(AiFeatureCatalog::COURSE_OUTLINE, $adapter);
+                $runtime = app(AiRuntimeSettings::class);
+                $runtime->clearCredentialSelection($slot);
+                abort_unless(filled($runtime->credential($slot)), 422, 'The selected provider has no active default credential. Choose a saved key.');
+            }
+            foreach ($stages as $stage) {
+                $route = $routes->get($stage);
+                $routing->save($stage, ['primary_model' => $model, 'primary_credential_id' => $id, 'backup_credential_id' => $route?->backup_credential_id,
+                    'backup_model' => $route?->backup_model, 'strategy' => $route?->strategy ?? 'primary_only'], $request->user()->id, $access);
+            }
+        }, 3);
+    }
+
     private function connectionModels(string $feature, string $slot, ?string $current, AiFeatureRouting $routing): array
     {
         return $this->connectionModelOptions($feature, $slot, $routing)['priced'];
@@ -516,11 +605,12 @@ final class AiWorkspaceController extends Controller
 
     private function connectionOperation(string $feature): array
     {
-        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
+        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::LESSON_ASSISTANT, AiFeatureCatalog::COURSE_OUTLINE], true), 404);
         $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
         $provider = AiFeatureRouting::primaryProvider($feature, $catalog?->model);
         $model = match ($feature) {
             'trend_draft' => app(TrendAiConnection::class)->model($provider, $catalog?->model),
+            AiFeatureCatalog::COURSE_OUTLINE => $catalog?->model ?: null,
             default => $catalog?->model,
         };
 
@@ -807,12 +897,18 @@ final class AiWorkspaceController extends Controller
         if (isset($data['feature'], $data['model'])) {
             abort_unless(in_array($data['feature'], AiFeatureRouting::codes(), true), 404);
             $routing = app(AiFeatureRouting::class);
-            $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p', 'p.id', '=', 'c.provider_id')->where('c.id', $id)->first(['c.slot', 'p.adapter', 'p.status']);
+            $key = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p', 'p.id', '=', 'c.provider_id')->where('c.id', $id)->first(['c.slot', 'c.revision', 'p.adapter', 'p.status']);
             abort_unless($key && $key->status === 'Active' && AiFeatureRouting::supportsAdapter($data['feature'], $key->adapter) && in_array($key->slot, AiRuntimeSettings::explicitCredentialSlots(AiFeatureRouting::slot($data['feature'], $key->adapter)), true)
                 && $routing->compatible($data['feature'], $key->adapter, $data['model']) && AiFeatureRouting::price($data['model']), 422, 'Choose a compatible credential and a model with approved pricing.');
+            if (in_array($data['feature'], AiFeatureCatalog::COURSE_AUTHORING, true)) abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'ai_workspace.manage'), 403);
             $target = [$data['feature'], $data['model']];
         }
         $code = $credentials->test($id, $request->user()->id, $access, $target);
+        if (($data['feature'] ?? null) === AiFeatureCatalog::COURSE_OUTLINE) {
+            $receiptKey = $this->courseProbeKey($id, (int) $key->revision);
+            if ($code === 'OPERATION_VERIFIED') Cache::put($receiptKey, $data['model'], now()->addMinutes(15));
+            elseif (Cache::get($receiptKey) === $data['model']) Cache::forget($receiptKey);
+        }
 
         return response()->json(['code' => $code, 'message' => AiCredentialDiagnostic::message($code)]);
     }
@@ -833,6 +929,7 @@ final class AiWorkspaceController extends Controller
                 && $slot === AiFeatureRouting::slot($data['feature'], $adapter)
                 && app(AiFeatureRouting::class)->compatible($data['feature'], $adapter, $data['model'])
                 && AiFeatureRouting::price($data['model']), 422, 'Choose a compatible credential and a model with approved pricing.');
+            if (in_array($data['feature'], AiFeatureCatalog::COURSE_AUTHORING, true)) abort_unless(\App\Support\Admin\StaffAccess::allows($request->user(), 'ai_workspace.manage'), 403);
             $target = [$data['feature'], $data['model']];
         }
         $code = $credentials->testEnvironment($slot, $request->user()->id, $access, $target);

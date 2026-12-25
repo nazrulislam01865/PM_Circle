@@ -82,8 +82,8 @@ final class CourseAi
             $estimate = max(0.000001, ($input * (float) $price['input'] + $output * (float) $price['output']) / 1000000 * 1.2);
             $request = $this->usage->begin($code, $model, $price, $estimate, $account, provider: $provider, subjectType: $jobId === null ? self::TEST_SUBJECT : 'ai_course_job', subjectId: $jobId);
             try {
-                $response = AiHttp::forRequest($request, false, fn () => AiProviderRegistry::resolve($provider, app(AiProvider::class))
-                    ->generate($model, $instructions, ['_ai_feature_code' => $code, ...$context], $schema, $output, false));
+                $response = AiHttp::forRequest($request, $jobId === null, fn () => AiProviderRegistry::resolve($provider, app(AiProvider::class))
+                    ->generate($model, $instructions, ['_ai_feature_code' => $code, ...$context], $schema, $output, false), recheckModel: $jobId === null);
                 try {
                     $result = $this->catalog->validate($code, $response['result'], null, $version, $schema);
                 } catch (AiFailure $invalid) {

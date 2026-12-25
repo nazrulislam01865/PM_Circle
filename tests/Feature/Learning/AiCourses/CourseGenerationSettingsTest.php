@@ -138,4 +138,34 @@ final class CourseGenerationSettingsTest extends TestCase
         $member = $this->member();
         $this->actingAs($member)->put(self::SAVE, $this->body(['enabled' => false]))->assertForbidden();
     }
+    public function test_generation_limit_form_cannot_overwrite_a_newer_central_model(): void
+    {
+        $this->actingAs($this->admin());
+        $this->put(self::SAVE, $this->body(['enabled' => false]))->assertSessionHasNoErrors();
+        $this->put(self::SAVE, $this->body(['expected_model' => 'gpt-5-nano', 'model' => 'gpt-5-mini', 'enabled' => false, 'max_lessons' => 11]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(11, AiCourseSettings::current()->max_lessons);
+        $this->assertSame(2, DB::table('ai_features')->whereIn('code', ['course_outline', 'course_lesson_draft'])->where('model', 'gpt-5-nano')->count());
+        $this->put(self::SAVE, $this->body(['expected_model' => '', 'enabled' => false, 'max_lessons' => 8]))->assertSessionHasErrors('model');
+        $this->assertSame(11, AiCourseSettings::current()->max_lessons);
+    }
+    public function test_outline_success_cannot_hide_a_lesson_failure_for_the_same_route(): void
+    {
+        $this->actingAs($this->admin());
+        $this->put(self::SAVE, $this->body())->assertSessionHasNoErrors();
+        $this->provider->queue = [$this->outline(1)];
+        $this->post(self::TEST)->assertSessionHasNoErrors();
+        $receipt = (array) DB::table('ai_requests')->where('subject_type', CourseAi::TEST_SUBJECT)->first();
+        unset($receipt['id']);
+        $receipt['request_uuid'] = (string) \Illuminate\Support\Str::uuid();
+        $receipt['feature_code'] = 'course_lesson_draft';
+        $receipt['subject_type'] = 'ai_course_job';
+        $receipt['status'] = 'failed';
+        $receipt['error_code'] = 'PROVIDER_MODEL_NOT_FOUND';
+        DB::table('ai_requests')->insert($receipt);
+        $this->provider->queue = [$this->outline(1)];
+        $this->post(self::TEST)->assertSessionHasNoErrors();
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Needs attention')
+            ->where('courseGeneration.connection.message', fn ($v) => str_contains($v, 'Lesson drafting last request failed')));
+    }
 }

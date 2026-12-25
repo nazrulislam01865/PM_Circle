@@ -95,6 +95,7 @@ final class FeatureSettingsController extends Controller
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'model' => ['nullable', 'string', 'max:120'],
+            'expected_model' => ['sometimes', 'nullable', 'string', 'max:120'],
             'max_lessons' => ['required', 'integer', 'between:2,20'],
             'max_tokens' => ['required', 'integer', 'between:1000,60000'],
             'retries' => ['required', 'integer', 'between:0,2'],

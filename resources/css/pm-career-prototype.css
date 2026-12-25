@@ -75,7 +75,9 @@
 .pmw-prototype .career-choice>input {flex-shrink:0;margin-top:var(--pmw-space-1);accent-color:var(--pmw-primary)}
 .pmw-prototype .career-choice-value,.pmw-prototype .career-choice small {overflow-wrap:anywhere;white-space:pre-line}
 .pmw-prototype .career-choice-status {color:var(--pmw-muted);font-weight:var(--pmw-weight-semibold)}
-.pm-career-surface .career-review-panel {overflow:auto;max-height:78vh}
+/* The review scrolls as one piece. Rows keep their full height, so the consent box and buttons are never squeezed or clipped. */
+.pm-career-surface .career-review-panel {display:grid;grid-auto-rows:max-content;align-content:start;overflow:auto;max-height:max(26rem,calc(100dvh - var(--pm-profile-editor-header-top,var(--header-height)) - var(--pmw-space-6)))}
+.pm-career-surface .career-review-panel .pm-resume-analysis-body {overflow:visible;overscroll-behavior:auto}
 @media(min-width:961px){.pm-career-surface .pm-resume-builder-grid {grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
 @media(max-width:960px){.pm-career-surface .pm-resume-builder-grid {grid-template-columns:minmax(0,1fr)}}
 
@@ -240,6 +242,8 @@
 .pm-resume-workspace.pm-career-surface .career-live-preview .pm-resume-preview-card {display:flex;flex:1 1 auto;flex-direction:column;min-height:0;border:0;border-radius:0;box-shadow:none}
 .pm-resume-workspace.pm-career-surface .career-live-preview :is(.career-live-heading,.pm-resume-preview-card > header,.pm-resume-preview-controls) {flex:none}
 .pm-resume-workspace.pm-career-surface .career-live-preview .pm-resume-paper-viewport {flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior-y:auto}
+/* The Preview tab keeps the document in its own frame, so a long résumé scrolls inside it. */
+.pm-resume-workspace.pm-career-surface .pm-resume-preview-only .pm-resume-paper-viewport:not(.pm-resume-native-viewport) {flex:none;height:max(24rem,calc(100dvh - var(--pm-profile-editor-header-top,var(--header-height)) - 11rem));max-height:none;overflow:auto;overscroll-behavior:auto}
 .pm-resume-workspace.pm-career-surface .career-preview-layout {scroll-margin-top:calc(var(--pm-profile-editor-header-top,var(--header-height)) + var(--pmw-space-4))}
 @media(max-width:59.99rem) {
     /* On phones and tablets the résumé comes first and its export options follow. */
@@ -263,6 +267,13 @@
 .pm-resume-history-change > .is-after {border-color:var(--pmw-primary)}
 .pm-resume-history-change span {color:var(--pmw-muted);font-size:var(--pmw-type-control)}
 .pm-resume-history-change p {max-height:14rem;margin:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.pm-resume-history-change p span {display:block;color:inherit;font-size:inherit}
+.pm-resume-history-change p .is-removed {background:var(--warning-soft);text-decoration:line-through}
+.pm-resume-history-change p .is-added {background:var(--pmw-primary-soft);font-weight:var(--pmw-weight-semibold)}
+.pm-resume-history-diff > p {margin:0}
+.pm-resume-history-full {display:grid;gap:var(--pmw-space-3);max-height:20rem;margin:0;overflow:auto}
+.pm-resume-history-full dt {color:var(--pmw-muted);font-size:var(--pmw-type-control)}
+.pm-resume-history-full dd {margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .pm-resume-history-confirm {display:grid;gap:var(--pmw-space-3);padding:var(--pmw-space-3);border-radius:var(--pmw-radius-input);background:var(--pmw-soft,var(--surface2))}
 .pm-resume-history-confirm p {margin:0}
 .pm-resume-history-confirm > div {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--pmw-space-2)}

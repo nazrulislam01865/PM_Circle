@@ -159,6 +159,7 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
             </>}
             {profileResumeImportsVisible && !locked && !completed && <Link className="pm-account-inline-link" href={applicationUrl("/settings/profile?tab=imports")}>Manage résumé imports</Link>}
         </div>
+        {!completed && !locked && selected && resume && !approved && <p role="status" className="pm-resume-builder-meta">Tick the “I agree” box above to run the review.</p>}
         <div className="pm-resume-analysis-actions">
             {onClose && <button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={onClose}>{completed?'Done':shouldPoll?'Close':'Cancel'}</button>}
             {shouldPoll ? <button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={check}>Check status</button> : completed ? <button type="button" className="pm-button pm-button-outline" onClick={()=>{setReceipt(null);setConsent(false);setError('');}}>New review</button> : <button type="button" className="pm-button" disabled={!canSubmit} onClick={submit}>{busy?'Starting…':failed?'Try again':'Run AI review'}</button>}

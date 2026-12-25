@@ -5,10 +5,16 @@ import { applicationUrl } from '@/lib/application-url';
 import type { ResumeDocument } from './resumeFieldSchema';
 
 export type ResumeHistoryContent = { fields: Record<string, string>; document: ResumeDocument; template_id: string | null };
-type Version = { id: number; kind: string; saved_at: string; first: boolean; readable: boolean; changes: { label: string; before: string; after: string }[] };
+type Version = { id: number; kind: string; saved_at: string; first: boolean; readable: boolean; changes: { label: string; before: string; after: string }[]; content: { label: string; text: string }[] };
 
 const endpoint = (path = '') => applicationUrl(`/dashboard/resume-assistant/history${path}`);
 const when = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+/** Marks the lines that exist on one side only, so a small edit in a long section is easy to spot. */
+function Lines({ text, other, empty, mark }: { text: string; other: string; empty: string; mark: 'removed' | 'added' }) {
+    if (!text) return <p>{empty}</p>;
+    const known = new Set(other.split('\n'));
+    return <p>{text.split('\n').map((line, index) => <span key={index} className={line && !known.has(line) ? `is-${mark}` : undefined}>{line || '\u00a0'}</span>)}</p>;
+}
 const request = async (url: string, method = 'GET') => {
     const response = await fetch(url, { method, cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '' } });
     if ([401, 419].includes(response.status)) throw new Error('Your session has expired. Sign in again to continue.');
@@ -49,12 +55,16 @@ export function ResumeHistoryDialog({ onClose, onRestore }: { onClose: () => voi
                     {version.readable && confirm !== version.id && <button type="button" className="pm-button pm-button-outline" disabled={busy} aria-label={`Restore version from ${when(version.saved_at)}`} onClick={() => setConfirm(version.id)}><RotateCcw aria-hidden="true"/> Restore</button>}
                 </div>
                 {confirm === version.id && <div className="pm-resume-history-confirm" role="group" aria-label="Confirm restore"><p>Open this version in the editor? Any edits you have not saved will be replaced.</p><div><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={() => setConfirm(null)}>Cancel</button><button type="button" className="pm-button" disabled={busy} onClick={() => restore(version)}>{busy ? 'Opening…' : 'Restore version'}</button></div></div>}
-                {!version.readable ? <p className="pm-resume-builder-meta">This version can no longer be opened.</p>
-                    : version.first ? <p className="pm-resume-builder-meta">Oldest saved version</p>
-                    : !version.changes.length ? <p className="pm-resume-builder-meta">No wording changes</p>
-                    : <details><summary><span>Changed: {version.changes.map(change => change.label).join(', ')}</span><ChevronDown aria-hidden="true"/></summary>
-                        {version.changes.map(change => <div className="pm-resume-history-change" key={change.label}><h4>{change.label}</h4><div><span>Before</span><p>{change.before || 'Empty'}</p></div><div className="is-after"><span>After</span><p>{change.after || 'Removed'}</p></div></div>)}
-                    </details>}
+                {!version.readable ? <p className="pm-resume-builder-meta">This version can no longer be opened.</p> : <>
+                    {version.first ? <p className="pm-resume-builder-meta">First saved version, so there is nothing earlier to compare it with. Its contents are below.</p>
+                        : !version.changes.length ? <p className="pm-resume-builder-meta">No wording changes from the save before.</p>
+                        : <div className="pm-resume-history-diff"><p className="pm-resume-builder-meta">Changed in this save: {version.changes.map(change => change.label).join(', ')}</p>
+                            {version.changes.map(change => <div className="pm-resume-history-change" key={change.label}><h4>{change.label}</h4><div><span>Before</span><Lines text={change.before} other={change.after} empty="Empty" mark="removed"/></div><div className="is-after"><span>In this version</span><Lines text={change.after} other={change.before} empty="Removed" mark="added"/></div></div>)}
+                        </div>}
+                    <details open={version.first}><summary><span>View full version</span><ChevronDown aria-hidden="true"/></summary>
+                        <dl className="pm-resume-history-full">{version.content.map(item => <div key={item.label}><dt>{item.label}</dt><dd>{item.text}</dd></div>)}</dl>
+                    </details>
+                </>}
             </li>)}</ol>}
             <div className="pm-resume-builder-actions pm-resume-dialog-footer">
                 {!!versions?.length && (confirm === 'clear'

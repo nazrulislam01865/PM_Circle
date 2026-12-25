@@ -45,7 +45,7 @@ final class ResumeHistory
         });
     }
 
-    /** Newest first. Each item lists what changed since the save before it. */
+    /** Newest first. Each item holds what the version contains and what changed since the save before it. */
     public function list(int $userId): array
     {
         $rows = DB::table('resume_versions')->where('user_id', $userId)->orderByDesc('id')->limit(self::KEEP)->get()->values();
@@ -59,6 +59,8 @@ final class ResumeHistory
             'readable' => $contents[$index] !== null,
             'changes' => isset($contents[$index + 1]) && $contents[$index] !== null
                 ? $this->changes($contents[$index + 1], $contents[$index]) : [],
+            'content' => collect($this->readable($contents[$index] ?? []))->filter(fn ($text) => $text !== '')
+                ->map(fn ($text, $label) => ['label' => $label, 'text' => $text])->values()->all(),
         ])->all();
     }
 

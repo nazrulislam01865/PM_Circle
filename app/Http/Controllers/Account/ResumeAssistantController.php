@@ -150,6 +150,16 @@ final class ResumeAssistantController extends Controller
         return response()->noContent();
     }
 
+    /** Removes the member's own draft and its saved copies. The profile is never touched. */
+    public function destroyDraft(Request $request, ResumeHistory $history): \Illuminate\Http\RedirectResponse
+    {
+        DB::transaction(fn () => $history->clear((int) $request->user()->id));
+        $request->session()->forget('resume_assistant.'.$request->user()->id);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Résumé draft deleted.']);
+
+        return redirect()->back(303, [], route('member.resume-assistant'));
+    }
+
     public function save(ResumeAssistantRequest $request, ResumeAssistantProfile $profiles, ResumeHistory $history)
     {
         $data = $request->validated();

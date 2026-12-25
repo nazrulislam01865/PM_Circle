@@ -1,7 +1,7 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react';
-import { ArrowRight, Download, History, Palette, FileText, Info, Sparkles, UploadCloud, UserRound, LoaderCircle, CircleAlert, CheckCircle2, ChevronDown } from 'lucide-react';
+import { ArrowRight, Download, History, Palette, Trash2, FileText, Info, Sparkles, UploadCloud, UserRound, LoaderCircle, CircleAlert, CheckCircle2, ChevronDown } from 'lucide-react';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import { FormField } from '@/components/pm/FormField';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -48,6 +48,7 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
     const template=templates.find(t=>t.id===templateId)??templates[0];
     const [pickerOpen,setPickerOpen]=useState(false);
     const [historyOpen,setHistoryOpen]=useState(false);
+    const [deleteOpen,setDeleteOpen]=useState(false);
     const [sample,setSample] = useState(false);
     const [careerView, setCareerView] = useState<'start'|'import'|'editor'>('start');
     const [activeGroup,setActiveGroup] = useState<BuilderGroupId>('personal');
@@ -186,6 +187,14 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
         if(content.template_id && templates.some(t=>t.id===content.template_id))setTemplateId(content.template_id);
         setCompleted([]);setStarted([]);selectGroup('personal');setErrors({});setHistoryOpen(false);
         setMessage(`Version from ${savedAt} is open. Choose Save Draft to keep it.`);
+    };
+    const deleteDraft = () => {
+        if (inFlight.current || sample) return;
+        inFlight.current=true; setBusy(true); setErrors({});
+        router.delete(applicationUrl('/dashboard/resume-assistant/draft'), { preserveScroll:true, preserveState:true,
+            onSuccess:()=>{reset();setTemplateId(templates[0].id);setReviewReceipt(null);setReviewField(null);setMessage('Draft deleted. The editor now shows your profile details.');},
+            onError:()=>setMessage('The draft could not be deleted. Please try again.'),
+            onFinish:()=>{inFlight.current=false;setBusy(false);setDeleteOpen(false);} });
     };
     const exportCurrent = async (format: ResumeExportFormat) => {
         if (sample || busy || exportInFlight.current) return;
@@ -340,6 +349,7 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
                         {features.some(f=>f.code==='resume_analyze')&&<button className={`pm-button pm-button-outline pm-resume-review-action${reviewScore !== null ? ' has-score' : ''}`} type="button" disabled={editorBusy||sample} onClick={()=>navigateStage('review')}><Sparkles aria-hidden="true"/> {reviewScore !== null ? `AI Score: ${reviewScore}%` : 'Review with AI'}</button>}
                         <button type="button" className="pm-button pm-button-outline" disabled={editorBusy || reviewBusy} onClick={openPicker}><Palette aria-hidden="true"/> Template</button>
                         <button type="button" className="pm-button pm-button-outline" disabled={editorBusy||sample} onClick={()=>setHistoryOpen(true)}><History aria-hidden="true"/> History</button>
+                        <button type="button" className="pm-button pm-button-outline" disabled={editorBusy||sample} onClick={()=>setDeleteOpen(true)}><Trash2 aria-hidden="true"/> Delete draft</button>
                         <button type="button" className="pm-button pm-button-outline" disabled={editorBusy||sample||!!exporting} onClick={()=>exportCurrent('pdf')}>{exporting==='pdf'?<LoaderCircle aria-hidden="true" className="animate-spin"/>:<Download aria-hidden="true"/>} {exporting==='pdf'?'Preparing…':'Export PDF'}</button>
                     </div>
                 </div>
@@ -413,6 +423,7 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
                 <div className="pm-resume-builder-actions"><button ref={cancelFreshDraft} type="button" className="pm-button pm-button-outline" onClick={()=>setFreshDraftOpen(false)}>Cancel</button><button type="button" className="pm-button" disabled={editorBusy || !!exporting} onClick={replaceWorkingDraft}>Replace draft</button></div>
             </DialogContent>
         </Dialog>
+        <Dialog open={deleteOpen} onOpenChange={open=>{if(!busy)setDeleteOpen(open);}}><DialogContent className="pmw-prototype pm-resume-builder-dialog"><DialogHeader><DialogTitle>Delete your résumé draft?</DialogTitle><DialogDescription>This permanently removes your saved draft and its history. Your profile and uploaded files are not changed. This cannot be undone.</DialogDescription></DialogHeader><div className="pm-resume-builder-actions"><button type="button" className="pm-button pm-button-outline" disabled={busy} onClick={()=>setDeleteOpen(false)}>Cancel</button><button type="button" className="pm-button" disabled={busy} onClick={deleteDraft}>{busy?'Deleting…':'Delete draft'}</button></div></DialogContent></Dialog>
         <Dialog open={submitConfirm} onOpenChange={setSubmitConfirm}><DialogContent className="pm-resume-builder-dialog"><DialogHeader><DialogTitle>Submit profile</DialogTitle><DialogDescription>Apply the reviewed résumé to your profile Overview and Edit profile, and save the complete CV privately. Matching entries are updated and new entries added; existing records and verified credentials are preserved. This includes reviewed draft fields hidden by the selected template. Your existing profile visibility settings apply to the imported fields.</DialogDescription></DialogHeader><div className="pm-resume-builder-actions"><button type="button" className="pm-button pm-button-outline" onClick={()=>setSubmitConfirm(false)}>Cancel</button><button type="button" className="pm-button" disabled={busy||sample||stale} onClick={()=>save('submit')}>Submit profile</button></div></DialogContent></Dialog>
         <Dialog open={!!uploadFile} onOpenChange={open=>{if(!open&&!busy){setUploadFile(null);setExtracted(null);}}}>
             <DialogContent className={`pmw-prototype pm-resume-builder-dialog pm-resume-upload-dialog${extracted?' is-review':''}`} showCloseButton={!busy} onEscapeKeyDown={event=>{if(busy)event.preventDefault();}} onInteractOutside={event=>{if(busy)event.preventDefault();}}>

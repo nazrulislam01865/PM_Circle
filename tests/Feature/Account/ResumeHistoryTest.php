@@ -34,6 +34,7 @@ final class ResumeHistoryTest extends TestCase
             ->assertJsonCount(2, 'versions')->json('versions');
         $this->assertSame([['label' => 'Summary', 'before' => 'First summary', 'after' => 'Second summary']], $versions[0]['changes']);
         $this->assertTrue($versions[1]['first']);
+        $this->assertContains(['label' => 'Summary', 'text' => 'First summary'], $versions[1]['content']);
         $this->assertStringNotContainsString('summary', DB::table('resume_versions')->value('payload'));
 
         $older = $versions[1]['id'];
@@ -47,6 +48,20 @@ final class ResumeHistoryTest extends TestCase
         $this->assertDatabaseCount('resume_versions', 2);
         $this->actingAs($user)->deleteJson(route('member.resume-assistant.history.clear'))->assertNoContent();
         $this->assertDatabaseCount('resume_versions', 0);
+    }
+
+    public function test_a_member_can_delete_only_their_own_draft(): void
+    {
+        $user = User::factory()->create(['onboarding_step' => 3]);
+        $other = User::factory()->create(['onboarding_step' => 3]);
+        $this->saveDraft($other, 'Other summary');
+        $this->saveDraft($user, 'My summary');
+
+        $this->actingAs($user)->delete(route('member.resume-assistant.draft.destroy'))->assertRedirect();
+
+        $this->assertNull(session('resume_assistant.'.$user->id));
+        $this->assertDatabaseMissing('resume_versions', ['user_id' => $user->id]);
+        $this->assertDatabaseHas('resume_versions', ['user_id' => $other->id]);
     }
 
     public function test_only_the_latest_versions_are_kept(): void

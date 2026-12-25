@@ -35,8 +35,8 @@ final class NanoCourseSafety
                     'schema' => ['type' => 'object', 'properties' => ['allowed' => ['type' => 'boolean']], 'required' => ['allowed'], 'additionalProperties' => false],
                 ]],
             ]);
-        } catch (ConnectionException) {
-            throw new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
+        } catch (ConnectionException $error) {
+            throw ProviderHttpFailure::connection($error);
         }
         if (! $response->successful()) {
             $status = $response->status();

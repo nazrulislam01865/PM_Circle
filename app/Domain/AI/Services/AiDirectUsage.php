@@ -20,7 +20,7 @@ final class AiDirectUsage
                 if (! $member || $member->is_admin || $member->status !== 'active' || ! $member->hasVerifiedEmail()) {
                     throw new AiFailure('NOT_ENTITLED', 403);
                 }
-                if ($feature === 'resume_extract' && DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', $feature)->whereIn('status', ['running', 'provider_status_unknown'])->exists()) throw new AiFailure('RECONCILING', 409);
+                if ($feature === 'resume_extract' && AiMemberConcurrency::blocking(DB::table('ai_requests')->where('user_id', $memberId)->where('feature_code', $feature))->exists()) throw new AiFailure('RECONCILING', 409);
                 $membership = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->fresh($member);
                 $plan = $membership['code'];
                 app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();

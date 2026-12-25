@@ -17,8 +17,13 @@ final class SubmitAnswerRequest extends FormRequest
         return [
             'position' => ['required', 'integer', 'min:0', 'max:49'],
             'skip' => ['sometimes', 'boolean'],
-            'answer' => ['required_unless:skip,true', 'nullable', 'string'],
+            'answer' => ['required_unless:skip,true', 'nullable', 'string', 'max:5000'],
             'mode' => ['required', Rule::in(['type', 'speak'])],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['answer.max' => 'Shorten your answer to 5,000 characters or fewer.'];
     }
 }

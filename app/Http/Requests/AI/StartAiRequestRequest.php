@@ -45,7 +45,7 @@ final class StartAiRequestRequest extends FormRequest
             'subject.resume_facts' => ['sometimes', 'nullable', 'string', 'max:1500', 'prohibits:subject.resume_context', 'prohibited_unless:feature,resume_rewrite', 'prohibited_unless:subject.draft,true,1'],
             'subject.resume_context' => ['sometimes', 'nullable', 'string', 'max:4998', 'prohibits:subject.resume_facts', 'prohibited_unless:feature,resume_rewrite', 'prohibited_unless:subject.draft,true,1'],
             'subject.rewrite_style' => ['sometimes', 'in:default,metric,action,concise', 'prohibited_unless:feature,resume_rewrite', 'prohibited_unless:subject.draft,true,1'],
-            'subject.job_description' => ['sometimes', 'nullable', 'string', 'max:1500', 'prohibited_unless:feature,resume_rewrite', 'prohibited_unless:subject.draft,true,1'],
+            'subject.job_description' => ['sometimes', 'nullable', 'string', 'max:3000', 'prohibited_unless:feature,resume_rewrite', 'prohibited_unless:subject.draft,true,1'],
             'conversation_id' => ['sometimes', 'integer', 'min:1'],
             'message' => ['nullable', 'string', 'max:20000'],
             'consent' => ['sometimes', 'boolean'],

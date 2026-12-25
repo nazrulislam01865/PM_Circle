@@ -44,8 +44,7 @@ final class PmpQuestionChatController extends Controller
         if ($conversationId) {
             $firstCompleted = DB::table('ai_requests')->where('conversation_id', $conversationId)
                 ->where('feature_code', 'pmp_explain')->where('status', 'completed')->exists();
-            $pending = DB::table('ai_requests')->where('conversation_id', $conversationId)
-                ->whereIn('status', ['queued', 'running', 'provider_status_unknown'])
+            $pending = \App\Domain\AI\Services\AiMemberConcurrency::blocking(DB::table('ai_requests')->where('conversation_id', $conversationId))
                 ->orderByDesc('id')->first(['request_uuid', 'status']);
             $messages = DB::table('ai_messages as am')
                 ->where('am.conversation_id', $conversationId)

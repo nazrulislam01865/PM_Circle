@@ -194,7 +194,10 @@ final class InterviewController extends Controller
                 && (($prior->status === 'skipped') === ! empty($data['skip']))) {
                 return $this->answerData($prior);
             }
-            if ($prior && in_array($prior->review_status, ['queued', 'running', 'reserved', 'provider_status_unknown'], true)) {
+            // An unknown provider outcome needs an administrator, so it must not trap the member on this question.
+            // Skipping is allowed; the credit hold stays on the request until it is reconciled.
+            $pendingStatuses = empty($data['skip']) ? ['queued', 'running', 'reserved', 'provider_status_unknown'] : ['queued', 'running', 'reserved'];
+            if ($prior && in_array($prior->review_status, $pendingStatuses, true)) {
                 abort(409, 'An AI evaluation is pending. Check its status before changing your answer.');
             }
             if (! $prior) {

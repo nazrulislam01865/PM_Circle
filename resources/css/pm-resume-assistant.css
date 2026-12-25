@@ -197,7 +197,7 @@
 /* Private AI analysis: opaque surface, stable shared backdrop, scrollable body and visible actions. */
 .pm-resume-analysis-overlay[data-slot="dialog-overlay"] { background:var(--pm-guide-dialog-backdrop); opacity:1; animation:none; }
 .pm-resume-analysis-dialog[data-slot="dialog-content"] { display:grid; grid-template-rows:auto minmax(0,1fr); width:min(40rem,calc(100% - 2 * var(--s4))); max-height:calc(100dvh - 2 * var(--s4)); overflow:hidden; background:var(--surface); opacity:1; animation:none; box-shadow:var(--pm-guide-dialog-shadow); }
-.pm-resume-analysis-panel { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0; min-width:0; gap:var(--s3); }
+.pm-resume-analysis-panel { display:grid; grid-template-rows:minmax(0,1fr) auto auto; min-height:0; min-width:0; gap:var(--s3); }
 .pm-resume-analysis-body { display:grid; align-content:start; min-height:0; min-width:0; gap:var(--s3); overflow:auto; overscroll-behavior:contain; padding-inline-end:var(--s1); }
 .pm-resume-analysis-form,.pm-resume-analysis-results { display:grid; gap:var(--s3); min-width:0; }
 .pm-resume-analysis-dialog .pm-field { display:grid; gap:var(--s1); margin:0; min-width:0; }

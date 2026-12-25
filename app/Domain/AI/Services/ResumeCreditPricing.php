@@ -22,7 +22,7 @@ final class ResumeCreditPricing
 
     public static function overhead(string $prompt, int $maxOutput): int
     {
-        return strlen($prompt) + strlen(ResumeWritingGuidance::INSTRUCTIONS) + self::FRAMING_TOKENS + $maxOutput;
+        return strlen($prompt) + strlen(ResumeWritingGuidance::INSTRUCTIONS) + strlen(ResumeWritingGuidance::TAILORING) + self::FRAMING_TOKENS + $maxOutput;
     }
 
     /** Conservative byte-based hold, not a final token count. No extra tokenization/API call. */

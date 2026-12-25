@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Http\Requests\Settings\ResumeAssistantRequest;
 use App\Domain\Identity\Services\ResumeAssistantProfile;
+use App\Domain\Identity\Services\ResumeHistory;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -100,7 +101,8 @@ final class ResumeAssistantController extends Controller
             'EXTRACTION_INCOMPLETE', 'EXTRACTION_INVALID_OUTPUT' => 'AI could not read all the details. Import without AI or try again. No credits were charged.',
             'EXTRACTION_DECLINED' => 'AI could not process this document. You can import it without AI.',
             'INSUFFICIENT_CREDITS' => 'You do not have enough AI credits. Import without AI or top up your balance.',
-            'RECONCILING', 'PROVIDER_STATUS_UNKNOWN' => 'Your previous AI request is still being checked. You can import without AI in the meantime.',
+            'RECONCILING', 'PROVIDER_STATUS_UNKNOWN' => 'The AI service did not reply in time. Try again in about 2 minutes, or import without AI now.',
+            'PROVIDER_UNAVAILABLE' => 'The AI service could not be reached. No credits were charged. Try again shortly, or import without AI.',
             'FEATURE_DAILY_LIMIT_REACHED' => 'Your daily AI limit has been reached. Import without AI or try again later.',
             'NOT_ENTITLED' => 'AI extraction is not included in your current plan. You can import without AI.',
             'PAYMENT_REVIEW_REQUIRED' => 'Your AI credit account needs attention. You can import without AI.',
@@ -128,7 +130,38 @@ final class ResumeAssistantController extends Controller
         return $exports->render(array_intersect_key($data, array_flip(['name', 'email', 'role', 'location', 'summary'])), $data['document'], $data['format'], $data['template_id'] ?? null);
     }
 
-    public function save(ResumeAssistantRequest $request, ResumeAssistantProfile $profiles)
+    public function history(Request $request, ResumeHistory $history): \Illuminate\Http\JsonResponse
+    {
+        return response()->json(['versions' => $history->list((int) $request->user()->id), 'keep' => ResumeHistory::KEEP])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function historyVersion(Request $request, int $version, ResumeHistory $history): \Illuminate\Http\JsonResponse
+    {
+        $content = $history->find((int) $request->user()->id, $version);
+        abort_if($content === null, 404);
+
+        return response()->json($content)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function clearHistory(Request $request, ResumeHistory $history): \Illuminate\Http\Response
+    {
+        $history->clear((int) $request->user()->id);
+
+        return response()->noContent();
+    }
+
+    /** Removes the member's own draft and its saved copies. The profile is never touched. */
+    public function destroyDraft(Request $request, ResumeHistory $history): \Illuminate\Http\RedirectResponse
+    {
+        DB::transaction(fn () => $history->clear((int) $request->user()->id));
+        $request->session()->forget('resume_assistant.'.$request->user()->id);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Résumé draft deleted.']);
+
+        return redirect()->back(303, [], route('member.resume-assistant'));
+    }
+
+    public function save(ResumeAssistantRequest $request, ResumeAssistantProfile $profiles, ResumeHistory $history)
     {
         $data = $request->validated();
         $key = 'resume_assistant.'.$request->user()->id;
@@ -140,6 +173,8 @@ final class ResumeAssistantController extends Controller
             $request->session()->forget($key);
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Profile updated.']);
         }
+        // The save above already succeeded. A history problem is reported, never shown as a failed save.
+        rescue(fn () => $history->record((int) $request->user()->id, $data['action'], $data));
         return array_key_exists('document', $data)
             ? redirect()->route('profile.edit', ['tab' => 'assistant'])
             : redirect()->route('member.resume-assistant');

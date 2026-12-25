@@ -8,6 +8,8 @@ import { PMDropdown } from '@/components/pm/PMDropdown';
 
 import { resumeReviewMessage, resumeReviewPending, resumeReviewSections } from './resumeReviewPresentation';
 
+const jobLimit = 3000;
+
 function ResumeComparisonText({text,bullets,enhanced=false}:{text:string;bullets:boolean;enhanced?:boolean}) {
     const lines=text.split(/\r?\n/).filter(line=>line.trim());
     if(!bullets||lines.length<2) return <p className="pm-resume-comparison-text">{text}</p>;
@@ -32,6 +34,7 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
     const [rewriteStyle,setRewriteStyle]=useState('default');
     const [tailor,setTailor]=useState(initialTailor);
     const [jobDescription,setJobDescription]=useState('');
+    const [jobCut,setJobCut]=useState(false);
     const job=tailor?jobDescription.trim():'';
     const styleLength=rewriteStyle==='default'?0:rewriteStyle.length;
     const cvContext=Array.from(baseContext).slice(0,Math.max(0,inputLimit-Array.from((currentDraft??'').trim()).length-Array.from(job).length-styleLength)).join('');
@@ -96,7 +99,7 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
         const canGenerate = Boolean(selected && approved && !busy && !shouldPoll && !waitingForResult && !inputTooLong && !retryContextChanged && (!tailor||job.length>0) && (currentDraft ?? '').trim().length >= 2);
         const toneOptions = <div className="pm-resume-ai-options"><span className="pm-resume-inline-label">Writing style</span><div role="group" aria-label="Tone or style" className="pm-resume-builder-actions">{[['default','Default'],['metric','Metric-focused'],['action','Action-oriented'],['concise','Concise']].map(([value,label])=><button key={value} type="button" className="pm-resume-tone-option" aria-pressed={rewriteStyle===value} disabled={waiting||retryContextChanged} onClick={()=>setRewriteStyle(value)}>{label}</button>)}</div></div>;
         return <section className="pm-resume-inline-suggestion" aria-labelledby={`${comparisonId}-title`}>
-            <div className="pm-resume-builder-row pm-resume-ai-heading"><h4 id={`${comparisonId}-title`}><Sparkles aria-hidden="true"/> AI Resume Assistant — {bulletComparison?'Optimizing Bullets':'Optimizing Wording'}</h4><button type="button" className="pm-resume-suggest" aria-label="Close AI suggestion" disabled={busy} onClick={onKeepOriginal}><X aria-hidden="true"/></button></div>
+            <div className="pm-resume-builder-row pm-resume-ai-heading"><h4 id={`${comparisonId}-title`}><Sparkles aria-hidden="true"/> AI Resume Assistant — {tailor?'Tailoring to a Job':bulletComparison?'Optimizing Bullets':'Optimizing Wording'}</h4><button type="button" className="pm-resume-suggest" aria-label="Close AI suggestion" disabled={busy} onClick={onKeepOriginal}><X aria-hidden="true"/></button></div>
             <div className="pm-resume-ai-original"><strong>Original Draft</strong><ResumeComparisonText text={currentDraft??''} bullets={bulletComparison}/></div>
             {(result!==null||waiting)&&<div className="pm-resume-ai-enhanced">
                 <div className="pm-resume-builder-row"><h4><Sparkles aria-hidden="true"/> AI-Enhanced Suggestions</h4>{result!==null&&<button type="button" className="pm-resume-suggest" disabled={waiting} aria-pressed={editingSuggestion} onClick={()=>setEditingSuggestion(v=>!v)}><Pencil aria-hidden="true"/> {editingSuggestion?'Done editing':'Edit wording'}</button>}</div>
@@ -104,12 +107,13 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
                     {result===null?<p className="pm-resume-builder-meta">Preparing your suggestion…</p>:editingSuggestion?<div className="pm-resume-grow-text"><span aria-hidden="true">{suggested+'\n'}</span><textarea aria-label="Edit AI-enhanced suggestion" className="pm-textarea" value={suggested} maxLength={maxSuggestionLength} readOnly={waiting} onChange={e=>setEditedSuggestion(e.target.value)}/></div>:<ResumeComparisonText text={suggested} bullets={bulletComparison} enhanced/>}
                 </div>
             </div>}
-            {(!bulletComparison||initialSection!=='Responsibilities'||initialTailor)&&<div className="pm-resume-tailor-options">{!initialTailor&&<button type="button" className="pm-resume-suggest" aria-expanded={tailor} disabled={waiting||retryContextChanged} onClick={()=>setTailor(v=>!v)}> {tailor?'Hide job description':'Tailor to job description'}</button>}{tailor&&<FormField label="Target job description" htmlFor={`${comparisonId}-job`}><div className="pm-resume-grow-text"><span aria-hidden="true">{jobDescription+'\n'}</span><textarea id={`${comparisonId}-job`} className="pm-textarea" maxLength={1500} rows={3} value={jobDescription} disabled={waiting||retryContextChanged} onChange={e=>setJobDescription(e.target.value)} placeholder="Paste the relevant job requirements"/></div></FormField>}</div>}
+            {(!bulletComparison||initialSection!=='Responsibilities'||initialTailor)&&<div className="pm-resume-tailor-options">{!initialTailor&&<button type="button" className="pm-resume-suggest" aria-expanded={tailor} disabled={waiting||retryContextChanged} onClick={()=>setTailor(v=>!v)}> {tailor?'Hide job description':'Tailor to job description'}</button>}{tailor&&<FormField label="Target job description" htmlFor={`${comparisonId}-job`}><div className="pm-resume-grow-text"><span aria-hidden="true">{jobDescription+'\n'}</span><textarea id={`${comparisonId}-job`} className="pm-textarea" rows={5} value={jobDescription} aria-describedby={`${comparisonId}-job-count`} disabled={waiting||retryContextChanged} onChange={e=>{setJobCut(e.target.value.length>jobLimit);setJobDescription(e.target.value.slice(0,jobLimit));}} placeholder="Paste the job title and its main requirements"/></div><p id={`${comparisonId}-job-count`} className="pm-resume-builder-meta">{jobDescription.length.toLocaleString('en')} of {jobLimit.toLocaleString('en')} characters{jobCut?'. The rest was not included, so keep the job title and requirements in the part above.':''}</p></FormField>}</div>}
             {result===null&&toneOptions}
             {!selected ? <p className="pm-resume-builder-meta">AI writing suggestions are not available for your current membership or configuration.</p> : <>
                 <div className="pm-resume-ai-permission">
                 {(!approved || result === null) && <label className="pm-account-check pm-resume-consent"><input type="checkbox" checked={approved} disabled={busy || Boolean(pending)} onChange={e=>setConsentedContext(e.target.checked ? consentContext : null)}/><span>Allow sharing this field, relevant CV details and any job description with the AI provider.</span></label>}</div>
             </>}
+            {result===null && selected && !waiting && !canGenerate && !retryContextChanged && !inputTooLong && <p role="status" className="pm-resume-builder-meta">{tailor&&!job?'Paste a job description to continue.':!approved?(consentedContext===null?'Tick the box above to continue.':'You changed the request, so please tick the box again.'):''}</p>}
             {retryContextChanged && <p role="alert" className="pm-error">Restore the previous CV context before retrying the pending request.</p>}
             {inputTooLong && <p role="alert" className="pm-error">The selected field exceeds the AI input limit. Shorten it before requesting a suggestion.</p>}
             {result !== null && suggested.length > maxSuggestionLength && <p role="alert" className="pm-error">Shorten the suggested wording to {maxSuggestionLength} characters before applying it.</p>}
@@ -122,7 +126,7 @@ export function ResumeAiReview({resumes, features, initialSection = '', onSugges
             {error && <p role="alert" className="pm-error">{error}</p>}
             {pending && <p className="pm-resume-builder-meta">Keeping your original wording does not cancel a request already submitted.</p>}
             <div className="pm-resume-builder-actions pm-resume-ai-actions">
-                {result !== null ? <button type="button" className="pm-button" disabled={busy || contextChanged || unchanged || !suggested.trim() || suggested.length > maxSuggestionLength} onClick={()=>onSuggestion?.(suggested)}>{editingSuggestion?'Accept Changes':'Apply & Insert'} <Sparkles aria-hidden="true"/></button> : <button type="button" className="pm-button" disabled={!canGenerate} onClick={submit}>{busy?'Working…':pending?'Generating…':'Generate suggestion'}</button>}
+                {result !== null ? <button type="button" className="pm-button" disabled={busy || contextChanged || unchanged || !suggested.trim() || suggested.length > maxSuggestionLength} onClick={()=>onSuggestion?.(suggested)}>{editingSuggestion?'Accept Changes':'Apply & Insert'} <Sparkles aria-hidden="true"/></button> : <button type="button" className="pm-button" disabled={!canGenerate} onClick={submit}>{busy?'Working…':pending?'Generating…':tailor?'Tailor to this job':'Generate suggestion'}</button>}
                 {result !== null && <button type="button" className="pm-button pm-button-outline" disabled={!canGenerate} onClick={submit}>Try Another Version <RefreshCw aria-hidden="true"/></button>}
                 <button type="button" className="pm-resume-suggest" disabled={busy} onClick={onKeepOriginal}>Cancel</button>
                 {(pending || waitingForResult) && <button type="button" className="pm-resume-suggest" disabled={busy} onClick={check}>Check status</button>}

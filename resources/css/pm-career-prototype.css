@@ -215,7 +215,6 @@
     border-bottom:var(--pmw-border-width) solid var(--pmw-border);
 }
 @media(max-width:900px) {
-    .pm-resume-workspace.pm-career-surface .career-live-preview {display:none}
     .pm-resume-workspace.pm-career-surface .career-work-tools {
         position:sticky;
         top:var(--pm-profile-editor-header-top,var(--header-height));
@@ -223,6 +222,52 @@
         width:100%;
     }
 }
+
+/* The preview follows the form and scrolls inside its own frame, however long the résumé is. */
+.pm-resume-workspace.pm-career-surface .career-live-preview {
+    --career-preview-top:calc(var(--pm-profile-editor-header-top,var(--header-height)) + var(--pmw-space-3));
+    position:sticky;
+    top:var(--career-preview-top);
+    display:flex;
+    flex-direction:column;
+    align-content:start;
+    gap:0;
+    min-width:0;
+    min-height:0;
+    max-height:max(26rem,calc(100dvh - var(--career-preview-top) - var(--pmw-space-4)));
+    overflow:hidden;
+}
+.pm-resume-workspace.pm-career-surface .career-live-preview .pm-resume-preview-card {display:flex;flex:1 1 auto;flex-direction:column;min-height:0;border:0;border-radius:0;box-shadow:none}
+.pm-resume-workspace.pm-career-surface .career-live-preview :is(.career-live-heading,.pm-resume-preview-card > header,.pm-resume-preview-controls) {flex:none}
+.pm-resume-workspace.pm-career-surface .career-live-preview .pm-resume-paper-viewport {flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior-y:auto}
+.pm-resume-workspace.pm-career-surface .career-preview-layout {scroll-margin-top:calc(var(--pm-profile-editor-header-top,var(--header-height)) + var(--pmw-space-4))}
+@media(max-width:59.99rem) {
+    /* On phones and tablets the résumé comes first and its export options follow. */
+    .pm-resume-workspace.pm-career-surface .career-preview-layout > .career-export-panel {order:2}
+}
+
+.pm-resume-history-dialog.pm-resume-builder-dialog[data-slot="dialog-content"] {width:min(42rem,calc(100% - 2 * var(--pmw-space-4)))}
+.pm-resume-history-list {display:grid;gap:var(--pmw-space-3);margin:0;padding:0;list-style:none}
+.pm-resume-history-list > li {display:grid;gap:var(--pmw-space-3);min-width:0;padding:var(--pmw-space-4);border:var(--pmw-border-width) solid var(--pmw-border);border-radius:var(--pmw-radius-card);background:var(--pmw-surface)}
+.pm-resume-history-head {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--pmw-space-3)}
+.pm-resume-history-head > div {display:grid;gap:var(--pmw-space-1)}
+.pm-resume-history-tags {display:flex;flex-wrap:wrap;gap:var(--pmw-space-2);color:var(--pmw-muted);font-size:var(--pmw-type-control)}
+.pm-resume-history-tags .is-latest {color:var(--pmw-primary);font-weight:var(--pmw-weight-semibold)}
+.pm-resume-history-list summary {display:flex;align-items:center;justify-content:space-between;gap:var(--pmw-space-2);min-height:2.75rem;cursor:pointer;list-style:none;color:var(--pmw-primary);overflow-wrap:anywhere}
+.pm-resume-history-list summary::-webkit-details-marker {display:none}
+.pm-resume-history-list summary svg {flex:none;width:1.125rem;transition:transform .2s ease}
+.pm-resume-history-list details[open] summary svg {transform:rotate(180deg)}
+.pm-resume-history-change {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--pmw-space-2);padding-top:var(--pmw-space-3)}
+.pm-resume-history-change h4 {grid-column:1/-1;margin:0}
+.pm-resume-history-change > div {min-width:0;padding:var(--pmw-space-3);border:var(--pmw-border-width) solid var(--pmw-border);border-radius:var(--pmw-radius-input)}
+.pm-resume-history-change > .is-after {border-color:var(--pmw-primary)}
+.pm-resume-history-change span {color:var(--pmw-muted);font-size:var(--pmw-type-control)}
+.pm-resume-history-change p {max-height:14rem;margin:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.pm-resume-history-confirm {display:grid;gap:var(--pmw-space-3);padding:var(--pmw-space-3);border-radius:var(--pmw-radius-input);background:var(--pmw-soft,var(--surface2))}
+.pm-resume-history-confirm p {margin:0}
+.pm-resume-history-confirm > div {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--pmw-space-2)}
+@media(max-width:560px) {.pm-resume-history-change {grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce) {.pm-resume-history-list summary svg {transition:none}}
 
 /* Opt-in route body only; the shared Growth header and private route guards
    are unchanged. This keeps the prototype width at each viewport. */
@@ -233,6 +278,9 @@
 @media(max-width:800px) {
     .growth-ui > .wrap.pm-resume-route-body {padding-top:calc(var(--pmw-space-4) + var(--pmw-space-1) / 2)}
     .pm-resume-route-body .pm-resume-workspace {--pm-profile-editor-header-top:var(--growth-nav-height,65px)}
+}
+@media(max-width:900px) {
+    .pm-resume-workspace.pm-career-surface .career-preview-layout {scroll-margin-top:calc(var(--pm-profile-editor-header-top) + 5rem)}
 }
 
 /* Résumé Builder: keep the shared member rail and its heading bare, but make

@@ -9,7 +9,7 @@ export function resumeAnalysisContext(identity: {role: string; company: string; 
     const groups = [[line('Current role', identity.role), line('Professional headline', document.headline), line('Current company', identity.company), line('Professional summary', identity.summary)].filter(Boolean).join('\n')];
     for (const section of privateResumeSections) {
         if (section.id === 'references') continue;
-        const entries = (document[section.id] ?? []).map(row => section.fields.filter(([key]) => key !== 'team').map(([key,label]) => line(label, row[key])).filter(Boolean).join('\n')).filter(Boolean);
+        const entries = (document[section.id] ?? []).map(row => section.fields.filter(([key]) => key !== 'team' && key !== 'location').map(([key,label]) => line(label, row[key])).filter(Boolean).join('\n')).filter(Boolean);
         if (entries.length) groups.push(`${section.title}\n${entries.join('\n\n')}`);
     }
     const nonempty = groups.filter(Boolean);

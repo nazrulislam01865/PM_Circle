@@ -159,6 +159,9 @@ final class AiExecutionService
             }
             if ($request->feature_code === 'resume_rewrite' && $request->subject_type === 'resume_editor_draft') {
                 $instructions .= "\n".ResumeWritingGuidance::INSTRUCTIONS;
+                if (trim((string) ($context['context']['target_job_description'] ?? '')) !== '') {
+                    $instructions .= "\n".ResumeWritingGuidance::TAILORING;
+                }
             }
             if ($request->feature_code === 'interview_answer_review') {
                 $instructions .= (int) $request->schema_version >= 2

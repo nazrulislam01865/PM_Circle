@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Http\Requests\Settings\ResumeAssistantRequest;
 use App\Domain\Identity\Services\ResumeAssistantProfile;
+use App\Domain\Identity\Services\ResumeHistory;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -128,7 +129,28 @@ final class ResumeAssistantController extends Controller
         return $exports->render(array_intersect_key($data, array_flip(['name', 'email', 'role', 'location', 'summary'])), $data['document'], $data['format'], $data['template_id'] ?? null);
     }
 
-    public function save(ResumeAssistantRequest $request, ResumeAssistantProfile $profiles)
+    public function history(Request $request, ResumeHistory $history): \Illuminate\Http\JsonResponse
+    {
+        return response()->json(['versions' => $history->list((int) $request->user()->id), 'keep' => ResumeHistory::KEEP])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function historyVersion(Request $request, int $version, ResumeHistory $history): \Illuminate\Http\JsonResponse
+    {
+        $content = $history->find((int) $request->user()->id, $version);
+        abort_if($content === null, 404);
+
+        return response()->json($content)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function clearHistory(Request $request, ResumeHistory $history): \Illuminate\Http\Response
+    {
+        $history->clear((int) $request->user()->id);
+
+        return response()->noContent();
+    }
+
+    public function save(ResumeAssistantRequest $request, ResumeAssistantProfile $profiles, ResumeHistory $history)
     {
         $data = $request->validated();
         $key = 'resume_assistant.'.$request->user()->id;
@@ -140,6 +162,8 @@ final class ResumeAssistantController extends Controller
             $request->session()->forget($key);
             Inertia::flash('toast', ['type' => 'success', 'message' => 'Profile updated.']);
         }
+        // The save above already succeeded. A history problem is reported, never shown as a failed save.
+        rescue(fn () => $history->record((int) $request->user()->id, $data['action'], $data));
         return array_key_exists('document', $data)
             ? redirect()->route('profile.edit', ['tab' => 'assistant'])
             : redirect()->route('member.resume-assistant');

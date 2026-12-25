@@ -3,6 +3,7 @@
 namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Support\ResumeContactMask;
 use App\Models\ProfileResume;
 use App\Models\User;
 use App\Services\Resume\ResumeTextExtractor;
@@ -106,11 +107,16 @@ final class AiSubjectContext
                 }
                 $style = $feature === 'resume_rewrite' ? (string) ($subject['rewrite_style'] ?? 'default') : 'default';
                 $job = $feature === 'resume_rewrite' ? trim((string) ($subject['job_description'] ?? '')) : '';
-                if (!in_array($style, ['default', 'metric', 'action', 'concise'], true) || mb_strlen($job) > 1500) throw new AiFailure('MESSAGE_TOO_LONG', 422);
+                if (!in_array($style, ['default', 'metric', 'action', 'concise'], true) || mb_strlen($job) > 3000) throw new AiFailure('MESSAGE_TOO_LONG', 422);
                 $inputLength = mb_strlen($text) + mb_strlen($facts) + mb_strlen($cvContext) + mb_strlen($job) + ($style === 'default' ? 0 : strlen($style));
                 if (mb_strlen($text) < 2 || mb_strlen($facts) > 1500 || mb_strlen($cvContext) > 4998 || $inputLength > $limit) {
                     throw new AiFailure('MESSAGE_TOO_LONG', 422);
                 }
+                // The field being rewritten is returned to the member, so it stays intact. Everything else is masked.
+                if ($feature === 'resume_analyze') $text = ResumeContactMask::redact($text, $user->name);
+                $facts = ResumeContactMask::redact($facts, $user->name);
+                $cvContext = ResumeContactMask::redact($cvContext, $user->name);
+                $job = ResumeContactMask::redact($job);
                 return ['subject_type' => 'resume_editor_draft', 'subject_id' => null,
                     'context' => ['resume_excerpt' => $text, 'estimated_input_chars' => $inputLength, 'section' => $section,
                         ...($facts !== '' ? ['related_resume_facts' => $facts] : []),
@@ -125,7 +131,7 @@ final class AiSubjectContext
             }
             // CPU/IO intensive PDF/DOCX extraction runs only inside the queue worker.
             // The admission payload never stores raw resume content.
-            $text = $includeResumeText ? $this->extractor->extract($resume) : '';
+            $text = $includeResumeText ? ResumeContactMask::redact($this->extractor->extract($resume), $user->name) : '';
             $section = (string) ($subject['section'] ?? '');
             if ($feature === 'resume_rewrite' && trim($section) === '') {
                 throw new AiFailure('RESUME_SECTION_REQUIRED', 422);

@@ -1,0 +1,59 @@
+{
+  "results": [
+    {
+      "width": 390,
+      "path": "/",
+      "code": 200,
+      "title": "Get better. Every day. | PMwaypoint - PMwaypoint",
+      "body": "PMwaypoint\nSign in\nJoin free\nHome\nChallenge\nCommunity\nCourses\nAI\nMore\nYour daily professional growth space\nGet better.\nEvery day.\n\nThink, learn and connect. Small daily steps to build your confidence,",
+      "viewport": 390,
+      "inputs": 0
+    },
+    {
+      "width": 390,
+      "path": "/login",
+      "code": 200,
+      "title": "Log in - PMwaypoint",
+      "body": "Skip to content\nPMwaypoint\nSign in\nJoin free\nHome\nChallenge\nCommunity\nCourses\nAI\nMore\nGet better.\nEvery day.\n\nYour professional growth journey starts with one small step.\n\nWelcome back\n\nLog in to your",
+      "viewport": 390,
+      "inputs": 3
+    },
+    {
+      "width": 390,
+      "path": "/register",
+      "code": 200,
+      "title": "Verify your email - PMwaypoint",
+      "body": "Skip to content\nPMwaypoint\nSign in\nJoin free\nHome\nChallenge\nCommunity\nCourses\nAI\nMore\nGet better.\nEvery day.\n\nYour professional growth journey starts with one small step.\n\nEmail verification\nStep 1 of",
+      "viewport": 390,
+      "inputs": 1
+    },
+    {
+      "width": 1440,
+      "path": "/",
+      "code": 200,
+      "title": "Get better. Every day. | PMwaypoint - PMwaypoint",
+      "body": "PMwaypoint\nBY ITQAN\nHome\nDaily Challenge\nCommunity\nCourses\nAI at PMwaypoint\nExplore\nSign in\nJoin free\nYour daily professional growth space\nGet better.\nEvery day.\n\nThink, learn and connect. Small daily",
+      "viewport": 1440,
+      "inputs": 0
+    },
+    {
+      "width": 1440,
+      "path": "/login",
+      "code": 200,
+      "title": "Log in - PMwaypoint",
+      "body": "Skip to content\nPMwaypoint\nBY ITQAN\nHome\nDaily Challenge\nCommunity\nCourses\nAI at PMwaypoint\nExplore\nSign in\nJoin free\nGet better.\nEvery day.\n\nYour professional growth journey starts with one small ste",
+      "viewport": 1440,
+      "inputs": 3
+    },
+    {
+      "width": 1440,
+      "path": "/register",
+      "code": 200,
+      "title": "Verify your email - PMwaypoint",
+      "body": "Skip to content\nPMwaypoint\nBY ITQAN\nHome\nDaily Challenge\nCommunity\nCourses\nAI at PMwaypoint\nExplore\nSign in\nJoin free\nGet better.\nEvery day.\n\nYour professional growth journey starts with one small ste",
+      "viewport": 1440,
+      "inputs": 1
+    }
+  ],
+  "failures": []
+}

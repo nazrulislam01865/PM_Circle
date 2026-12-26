@@ -2624,6 +2624,7 @@
     "Preparing your suggestion…": "p, ResumeAiReview",
     "Preparing...": "button, ProfileImageCropDialog",
     "Preparing…": "button, ResumeAssistant",
+    "Press Enter for the next field, or Ctrl+S to save the draft.": "p, ResumeAssistant",
     "Prev 20": "button, PmpExamNavigator",
     "Prevent creep with formal change control.": "desc, StartingPointResult",
     "Preview": "a, ResumeImportsTab",

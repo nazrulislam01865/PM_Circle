@@ -11,7 +11,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { HomeSearch } from './HomeSearch';
 import { LanguageSwitcher } from '@/components/pm/LanguageSwitcher';
 import { Brand, useSiteBranding } from '@/components/pm/Brand';
-import { GrowthMobileIcon } from '@/components/pm/GrowthMobileIcon';
+import { MobileNavigationRail } from '@/components/pm/MobileNavigationRail';
 import '@/../css/pm-prototype-guest-menu.css';
 
 type NavigationLink = { href: string; label: string };
@@ -230,10 +230,8 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
         {!brandOnly && searchOpen && <HomeSearch onClose={close} unifiedSearchHref={unifiedSearchHref}/>}
     </header>
     {!brandOnly && <>
-        <nav className="pmw-bottom pm-prototype-guest-rail" aria-label="Mobile navigation">
-            {mobilePrimary.map(({href,label,short}) => <Link key={href} href={applicationUrl(href)} aria-current={pathnameCurrent(href)} onClick={closeOnVisit}><GrowthMobileIcon name={mobileGlyph[href as keyof typeof mobileGlyph]}/>{short ?? label}</Link>)}
-            <button type="button" aria-haspopup="dialog" aria-controls={moreId} aria-expanded={moreOpen} onClick={e=>openMore(e.currentTarget)}><GrowthMobileIcon name="more"/>{menuCopy.moreLabel}</button>
-        </nav>
+        <MobileNavigationRail moreLabel={menuCopy.moreLabel} moreId={moreId} moreOpen={moreOpen} onMore={openMore} onNavigate={closeOnVisit}
+            items={mobilePrimary.map(({href,label,short}) => ({href, label, short, glyph: mobileGlyph[href as keyof typeof mobileGlyph], current: pathnameCurrent(href)}))}/>
         {moreOpen && <PublicExploreDialog id={moreId} opener={opener.current} visible={href=>href!=='/newsroom'||newsEnabled!==false} onClose={close}/>}
     </>}</>;
 }

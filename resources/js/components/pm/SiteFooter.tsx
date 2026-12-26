@@ -4,10 +4,12 @@ import { MemberFooter } from '@/components/pm/MemberFooter';
 import { HomeFooter } from '@/components/home/v2/HomeFooter';
 
 import type { PmpPublicContent } from '@/types/pmp-public';
+import type { ReactNode } from 'react';
 import { shouldShowMemberFooter, shouldShowSiteFooter } from '@/components/pm/siteFooterVisibility';
 
 /** One approved footer presentation for public, member and auth pages. */
-export function SiteFooter({ member = false, pmpFooterContent, variant: _variant, homepageChrome = false, homeEventsVisible = true, homeAiVisible = true }: { member?: boolean; pricingPrototype?: boolean; homepageChrome?: boolean; variant?: 'pmp' | 'contact' | 'home'; homeEventsVisible?: boolean; homeAiVisible?: boolean; pmpFooterContent?: PmpPublicContent['footer'] }) {
+/** `memberLead` (member footer only) is supplied by the member layout so guest pages never load member code. */
+export function SiteFooter({ member = false, memberLead, pmpFooterContent, variant: _variant, homepageChrome = false, homeEventsVisible = true, homeAiVisible = true }: { member?: boolean; memberLead?: ReactNode; pricingPrototype?: boolean; homepageChrome?: boolean; variant?: 'pmp' | 'contact' | 'home'; homeEventsVisible?: boolean; homeAiVisible?: boolean; pmpFooterContent?: PmpPublicContent['footer'] }) {
     const page = usePage<{ siteFooter?: PmpPublicContent['footer']; growthNewsroomEnabled?: boolean }>();
     const visibility = usePageVisibility();
     // Growth pages previously withheld Newsroom links when its feature was off.
@@ -20,7 +22,7 @@ export function SiteFooter({ member = false, pmpFooterContent, variant: _variant
         socials: source.socials.filter(link => !link.href || available(link.href)),
     } : undefined;
 
-    if (member) return shouldShowMemberFooter(page.url) && content ? <MemberFooter content={content}/> : null;
+    if (member) return shouldShowMemberFooter(page.url) && content ? <MemberFooter content={content} lead={memberLead}/> : null;
 
     // Existing Laravel shared props provide the cached footer. Avoid additional frontend requests.
     if (!shouldShowSiteFooter(page.url) || !content) return null;

@@ -28,8 +28,10 @@ test('logout and interview breadcrumbs resolve in both launch modes using the ru
 });
 
 test('member, admin and email verification logout controls use prefix-aware POST buttons', () => {
-    const header = read('resources/js/components/dashboard/DashboardHeader.tsx');
-    assert.match(header, /<InertiaLink href=\{applicationUrl\("\/logout"\)\} method="post" as="button"/);
+    // Member sign-out now lives in the avatar's "Your account" dialog.
+    const header = read('resources/js/components/dashboard/MemberAccountDialog.tsx');
+    assert.match(read('resources/js/components/dashboard/DashboardHeader.tsx'), /<MemberAccountDialog /);
+    assert.match(header, /<InertiaLink href=\{applicationUrl\(['"]\/logout['"]\)\} method="post" as="button"/);
     assert.match(header, /router\.flushAll\(\)/);
     assert.doesNotMatch(header, /href="\/logout"/);
     const menu = read('resources/js/components/user-menu-content.tsx');

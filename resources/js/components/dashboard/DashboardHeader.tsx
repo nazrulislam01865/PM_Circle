@@ -1,9 +1,14 @@
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
-import { Link as InertiaLink, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
+import { MemberAccountDialog } from '@/components/dashboard/MemberAccountDialog';
+import { MemberModal } from '@/components/dashboard/MemberModal';
+
+/** The prototype's suggested topics in the search dialog. */
+const popularSearches = ['AI', 'Project management', 'Career'];
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
-import { ChevronDown, History, LogOut, Menu, Search, Settings2, UserRound, X } from 'lucide-react';
+import { ChevronDown, Menu, Search } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
@@ -17,9 +22,10 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false,
     const [searchOpen, setSearchOpen] = useState(false);
     const searchInput = useRef<HTMLInputElement>(null);
     const searchButton = useRef<HTMLButtonElement>(null);
-    const page = usePage<{ memberShell?: { plan?: string }; auth?: { user?: { name: string; avatar_path?: string | null; avatar?: string | null } | null } }>();
+    const page = usePage<{ memberShell?: { plan?: string; member?: { role?: string | null } }; auth?: { user?: { name: string; avatar_path?: string | null; avatar?: string | null } | null } }>();
     const user = page.props.auth?.user;
     const plan = page.props.memberShell?.plan;
+    const role = page.props.memberShell?.member?.role ?? null;
     const showFreeBadge = plan === 'free';
     // The authenticated identity is authoritative, including an explicitly removed photo.
     // Older page-specific shell projections may omit the avatar entirely.
@@ -31,15 +37,16 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false,
     const globalSearch = searchDestination === '/search';
     const learningSearch = searchDestination === '/learning';
     const [menuOpen, setMenuOpen] = useState(false);
-    const submit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const query = search.trim();
+    const go = (term: string) => {
+        const query = term.trim();
         if (query.length > 0 && searchDestination) {
             setSearchOpen(false);
             router.get(applicationUrl(searchDestination), globalSearch ? { q: query } : { search: query });
         }
     };
-    const closeSearch = () => { setSearchOpen(false); searchButton.current?.focus(); };
+    const submit = (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); go(search); };
+    // The modal returns focus to the search button itself when it closes.
+    const closeSearch = () => setSearchOpen(false);
     const toggleSearch = () => {
         if (searchOpen) { closeSearch(); return; }
         setMenuOpen(false);
@@ -49,25 +56,29 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false,
     };
     return <div className="pm-dash-header-controls">
         {onMenu && <button type="button" onClick={onMenu} className="pm-dash-mobile-menu" aria-label="Open dashboard navigation"><Menu size={23}/></button>}
-        {searchDestination && <form className={`pm-site-member-search${searchOpen ? ' is-open' : ''}`} role="search" onSubmit={submit}>
-            <button ref={searchButton} type="button" aria-label="Search PMwaypoint" aria-expanded={searchOpen} aria-controls="pm-member-search-panel"
+        {searchDestination && <div className="pm-site-member-search">
+            <button ref={searchButton} type="button" aria-label="Search PMwaypoint" aria-haspopup="dialog" aria-expanded={searchOpen} aria-controls="pm-member-search-panel"
                 onClick={toggleSearch}><Search size={21} aria-hidden="true"/></button>
-            <div id="pm-member-search-panel" className="pm-member-search-panel" hidden={!searchOpen}>
-                <div className="pm-member-search-mobile-title"><strong>Search PMwaypoint</strong><button type="button" aria-label="Close search" onClick={closeSearch}><X size={20} aria-hidden="true"/></button></div>
-                <input id="pm-member-search-input" ref={searchInput} aria-label="Search lessons, questions, people, or topics"
-                    placeholder={globalSearch ? 'Search challenges, articles, posts and people…' : learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}
+        </div>}
+        {searchDestination && searchOpen && <MemberModal id="pm-member-search-panel" title="Search PMwaypoint" closeLabel="Close search" className="pm-member-search-dialog" onClose={closeSearch}>
+            <form role="search" onSubmit={submit}>
+                <input id="pm-member-search-input" ref={searchInput} autoFocus aria-label="Search lessons, questions, people, or topics"
+                    placeholder={globalSearch ? 'Search challenges, articles, people…' : learningSearch ? 'Search learning paths and topics...' : 'Search community discussions...'}
                     value={search} maxLength={80} onChange={event => setSearch(event.target.value)}
-                    onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeSearch(); } }}
-                    tabIndex={searchOpen ? 0 : -1} type="search" enterKeyHint="search"/>
-                <button type="submit" className="pm-member-search-submit pm-button" disabled={!search.trim()}><Search size={18} aria-hidden="true"/> Search</button>
+                    type="search" enterKeyHint="search"/>
+                <button type="submit" className="pm-member-search-submit" disabled={!search.trim()}>Search</button>
+            </form>
+            <div className="pm-member-search-popular">
+                <p>Popular searches</p>
+                <div>{popularSearches.map(term => <button key={term} type="button" onClick={() => go(term)}>{term}</button>)}</div>
             </div>
-        </form>}
+        </MemberModal>}
         <div className="pm-dash-header-right">
             {showFreeBadge && <Link href={applicationUrl('/membership')} className="pm-header-plan" aria-label="Free account. View plan">Free</Link>}
             <LanguageSwitcher/>
             <NotificationBell/>
-            <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar}/><ChevronDown size={17}/></button>
-            {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href={applicationUrl("/settings/profile?view=owner")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><UserRound size={17}/> My profile</Link>{available('/activity-log') && <Link href={applicationUrl("/activity-log")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><History size={17}/> Activity Log</Link>}<Link href={applicationUrl("/settings/account")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><InertiaLink href={applicationUrl("/logout")} method="post" as="button" role="menuitem" onClick={() => { router.flushAll(); setMenuOpen(false); }}><LogOut size={17}/> Log out</InertiaLink></div>}
+            <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label="Your account"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar} eager/><ChevronDown size={17}/></button>
+            {menuOpen && <MemberAccountDialog name={accountName} role={role} avatar={<DashboardAvatar name={accountName} size={48} demo={isDemo} src={accountAvatar}/>} visible={available} onClose={() => setMenuOpen(false)}/>}
         </div>
     </div>;
 }

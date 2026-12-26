@@ -231,3 +231,6 @@
 
 /* Admin AI course authoring body (approved Growth prototype); scoped under .pm-acs. */
 @import './pm-ai-courses.css';
+
+/* Logged-in member frame: public-style top header and full-width footer. */
+@import './pm-member-top-header.css';

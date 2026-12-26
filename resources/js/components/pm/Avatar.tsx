@@ -14,7 +14,8 @@ const portraitByName: Record<string, string> = {
     'Alex Rivera': 'alex', 'Fatima Khan': 'fatima', 'Sara Ahmed': 'sara',
     'Daniel Chen': 'daniel', 'Meera Das': 'meera',
 };
-export function Avatar({ name, size = 42, src, disableDemoFallback = false }: { name: string; size?: number; src?: string | null; disableDemoFallback?: boolean }) {
+/** `eager` is for always-visible chrome such as the header: a lazy image there paints blank for a frame each time the shell remounts. */
+export function Avatar({ name, size = 42, src, disableDemoFallback = false, eager = false }: { name: string; size?: number; src?: string | null; disableDemoFallback?: boolean; eager?: boolean }) {
     const index = Array.from(name).reduce((value, char) => value + char.charCodeAt(0), 0) % swatches.length;
     const initials = name.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
     const portrait = src || (!disableDemoFallback && portraitByName[name] ? `/images/demo/${portraitByName[name]}.webp` : null);
@@ -23,6 +24,6 @@ export function Avatar({ name, size = 42, src, disableDemoFallback = false }: { 
     const mediaUrl = uploaded ? `/profile-media/avatar/${encodeURIComponent(uploaded[1])}` : portrait;
     const displayed = failed === mediaUrl ? null : mediaUrl;
     return <span aria-label={name} title={name} className="pm-avatar" style={{ width: size, height: size, background: swatches[index], fontSize: `max(var(--pm-avatar-initial-min), ${size * 0.28}px)` }}>
-        {displayed ? <img src={applicationUrl(displayed)} onError={() => setFailed(displayed)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }}/> : initials}
+        {displayed ? <img src={applicationUrl(displayed)} onError={() => setFailed(displayed)} alt="" loading={eager ? 'eager' : 'lazy'} style={{ width: '100%', height: '100%', objectFit: 'cover' }}/> : initials}
     </span>;
 }

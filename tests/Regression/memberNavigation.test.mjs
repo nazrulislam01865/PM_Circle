@@ -123,6 +123,6 @@ test('authenticated sidebar grid keeps the compact footer in the workspace colum
     assert.match(css, /\.pm-member-sidebar-layout \.pm-dash-workspace/);
     assert.match(css, /\.pm-member-content-frame > \.pm-member-footer/);
     assert.match(shell, /<div className="pm-member-content-frame">/);
-    assert.match(shell, /<SiteFooter member\/>/);
+    assert.match(shell, /<SiteFooter member(?: memberLead=\{help\})?\/>/);
     assert.ok(app.includes("@import './pm-member-sidebar-restore.css';"));
 });

@@ -42,5 +42,5 @@ test('cached offer label and modal are shared on every guest and member page', (
     assert.match(member, /\{discountLabel && <HomeOfferBar/);
     assert.match(member, /<RewardOfferProvider discountLabel=\{discountLabel\} isMember>/);
     assert.match(read('resources/js/layouts/pm/AuthPageFrame.tsx'), /\{label && <HomeOfferBar/);
-    assert.match(read('resources/js/components/pm/SiteHeader.tsx'), /<MemberCompactHeader dashboard=\{memberShell\}/);
+    assert.match(read('resources/js/components/pm/SiteHeader.tsx'), /<MemberTopHeader dashboard=\{memberShell\}/);
 });

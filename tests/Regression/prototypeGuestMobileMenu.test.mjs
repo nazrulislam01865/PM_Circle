@@ -10,7 +10,9 @@ test('guest mobile bar offers prototype destinations and honors page visibility'
   assert.match(header,/const mobilePrimary = \[\s*\.\.\.links,\s*\{ href: '\/learning'/);
   assert.match(header,/href: '\/explore-ai', label: 'AI at PMwaypoint', short: 'AI'/);
   assert.match(header,/\.filter\(item => available\(item\.href\)\)/);
-  assert.match(header,/aria-current=\{pathnameCurrent\(href\)\}/);
+  assert.match(header,/<MobileNavigationRail [^\n]*moreId=\{moreId\}/);
+  assert.match(header,/current: pathnameCurrent\(href\)/);
+  assert.match(read('resources/js/components/pm/MobileNavigationRail.tsx'),/className=\{`pmw-bottom pm-prototype-guest-rail/);
   assert.match(css,/@media\(max-width:800px\)/);
   assert.match(css,/var\(--pmw-menu-rail-height\)/);
   assert.match(read('resources/css/pm-design-tokens.css'),/--pmw-menu-rail-height:\s*3\.875rem;/);

@@ -46,6 +46,9 @@ async function updateRead(url: string): Promise<void> {
 }
 
 /** Mounted once per member shell so its bell and notification page share one connection. */
+/** The latest feed per signed-in member, kept for the life of the page. Cleared once no member is signed in. */
+const feedCache = new Map<string, { items: Notification[]; unread: number; nextCursor: string | null }>();
+
 export function NotificationCenterProvider({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
     const page = usePage<{
         auth?: { user?: { id: number; is_admin?: boolean; onboarding_step?: number; email_verified_at?: string | null } | null };
@@ -56,11 +59,15 @@ export function NotificationCenterProvider({ children, admin = false }: { childr
     const memberId = user && (admin ? user.is_admin && user.email_verified_at : !user.is_admin && (user.onboarding_step ?? 0) >= 3 && (!page.props.emailVerificationRequired || user.email_verified_at)) ? user.id : null;
     const base = admin ? '/admin/notifications' : '/notifications';
     const realtime = admin ? null : page.props.notificationRealtime ?? null;
-    const [items, setItems] = useState<Notification[]>([]);
-    const [unread, setUnread] = useState(0);
-    const [loading, setLoading] = useState(true);
+    // Each Inertia visit remounts the member shell. Start from the last feed so the badge
+    // does not drop to zero and reappear in the header on every navigation.
+    const cacheKey = memberId ? `${base}:${memberId}` : null;
+    const cached = cacheKey ? feedCache.get(cacheKey) : undefined;
+    const [items, setItems] = useState<Notification[]>(() => cached?.items ?? []);
+    const [unread, setUnread] = useState(() => cached?.unread ?? 0);
+    const [loading, setLoading] = useState(() => !cached);
     const [error, setError] = useState(false);
-    const [nextCursor, setNextCursor] = useState<string | null>(null);
+    const [nextCursor, setNextCursor] = useState<string | null>(() => cached?.nextCursor ?? null);
     const fetchSequence = useRef(0);
     const markingAllRead = useRef(false);
 
@@ -127,9 +134,15 @@ export function NotificationCenterProvider({ children, admin = false }: { childr
         }
     }, [memberId, refresh, base]);
 
+    // Keep the cache current so the next remount starts from what is on screen now.
+    useEffect(() => {
+        if (!cacheKey) { feedCache.clear(); return; }
+        if (!loading) feedCache.set(cacheKey, { items, unread, nextCursor });
+    }, [cacheKey, items, unread, nextCursor, loading]);
+
     useEffect(() => {
         if (!memberId) return;
-        setLoading(true);
+        if (!feedCache.has(`${base}:${memberId}`)) setLoading(true);
         void refresh();
         let active = true;
         let client: Pusher | null = null;

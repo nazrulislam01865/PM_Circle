@@ -1,0 +1,166 @@
+/* Logged-in member frame: the public home page header on top, the page on the
+   public home rail, then one full-width footer. Replaces the sidebar grid from
+   pm-member-sidebar-restore.css; page content rules keyed on
+   .pm-member-sidebar-layout .pm-dash-body still apply. */
+.pm-app.pm-member-top-layout {
+    --pm-member-top-gutter: 36px;
+    --pm-member-top-rail: min(var(--pmw-content-max, 1280px), calc(100% - 2 * var(--pm-member-top-gutter)));
+    --pm-member-top-header-height: 76px;
+    --header-height: var(--pm-member-top-header-height);
+    background: var(--pm-member-canvas, var(--canvas));
+}
+@media (max-width: 1050px) {
+    .pm-app.pm-member-top-layout { --pm-member-top-header-height: 64px; }
+}
+@media (max-width: 580px) {
+    .pm-app.pm-member-top-layout { --pm-member-top-gutter: 16px; }
+}
+
+/* Header: the host only scopes the public header styles, so the header itself
+   sticks to the page rather than to the host. */
+.pm-member-top-layout > .pm-member-top-host { display: contents; }
+.pm-member-top-layout .pm-member-top-header {
+    position: sticky;
+    top: var(--pm-member-offer-top);
+    z-index: 90;
+    width: 100%;
+    height: auto;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.pm-member-top-layout .pm-member-top-header .pm-v2-header-inner {
+    width: var(--pm-member-top-rail);
+    max-width: 100%;
+    margin-inline: auto;
+}
+.pm-member-top-header .pm-v2-header-inner { min-height: var(--pm-member-top-header-height); }
+.pm-member-top-header .pm-brand { flex: none; }
+.pm-member-top-header .pm-v2-header-nav > :is(a, .pm-member-top-link) { white-space: nowrap; }
+.pm-member-top-header .pm-v2-header-nav > .pm-member-top-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--pmw-ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pm-member-top-utilities { flex: none; }
+.pm-member-top-header .pm-dash-header-controls,
+.pm-member-top-header .pm-dash-header-right { display: flex; align-items: center; gap: var(--s2); }
+.pm-member-top-header .pm-dash-account-menu { top: calc(100% + var(--s2)); }
+.pm-member-top-saved {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-touch);
+    height: var(--control-touch);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+}
+.pm-member-top-saved:hover { color: var(--pmw-primary); }
+.pm-member-top-saved:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.pm-member-top-header .pm-v2-menu-toggle { color: var(--ink); }
+
+/* Page and footer: no sidebar column; the page rail matches the public home page. */
+.pm-member-top-layout > .pm-member-content-frame { display: block; flex: 1 0 auto; min-width: 0; }
+.pm-member-top-layout .pm-dash-workspace,
+.pm-member-top-layout.pm-member-home .pm-dash-workspace { width: 100%; min-width: 0; }
+.pm-app.pm-member-top-layout .pm-dash-body { --pm-member-body-rail: var(--pm-member-top-rail); }
+.pm-member-top-layout .pm-dash-feed-sticky-controls,
+.pm-member-top-layout.pm-member-home .pm-dash-feed-sticky-controls,
+.pm-member-top-layout .pm-member-tertiary-sticky { top: calc(var(--header-height) + var(--pm-member-offer-top)); }
+.pm-member-top-layout #main-content { scroll-margin-top: calc(var(--header-height) + var(--pm-member-offer-top) + var(--s2)); }
+.pm-member-top-layout > .pm-member-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s4);
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: var(--s3) calc((100% - var(--pm-member-top-rail)) / 2);
+    border-top: 1px solid var(--border);
+    background: var(--canvas);
+    color: var(--pm-guide-body-color);
+    font: var(--regular) var(--pm-guide-text-meta)/var(--line-ui) var(--font-ui);
+}
+
+/* Compact screens: the public header's drawer, with Explore opening inline. */
+@media (max-width: 1050px) {
+    .pm-member-top-header .pm-v2-header-nav { gap: var(--s1); }
+    .growth-nav.pm-member-top-header .pm-v2-header-nav > :is(a, .pm-member-top-link),
+    .growth-nav.pm-member-top-header .pm-v2-nav-menu > .pm-v2-nav-trigger { font-size: var(--pmw-type-body, 1rem); }
+    .pm-member-top-header .pm-v2-header-nav > .pm-member-top-link { min-height: var(--control-touch); width: 100%; }
+    .pm-member-top-header .pm-dash-header-controls,
+    .pm-member-top-header .pm-dash-header-right { gap: var(--s1); }
+}
+@media (max-width: 700px) {
+    .pm-member-top-header .pm-header-plan,
+    .pm-member-top-saved { display: none; }
+    .pm-member-top-header .pm-v2-header-inner { gap: var(--s1); }
+    .pm-member-top-header .pm-brand-copy { display: none; }
+    .pm-member-top-layout > .pm-member-footer { flex-direction: column; align-items: flex-start; }
+}
+/* Phones: the public page's bottom bar replaces the drawer, as on the public site. */
+@media (max-width: 800px) {
+    .pm-member-top-layout:has(.pm-member-top-rail) .pm-member-top-header .pm-v2-menu-toggle { display: none; }
+    .pm-app.pm-member-top-layout:has(.pm-member-top-rail) { padding-bottom: calc(var(--pmw-menu-rail-height, 3.875rem) + env(safe-area-inset-bottom, 0px)); }
+    .pmw-bottom.pm-member-top-rail .pm-member-top-link { display: grid; justify-items: center; }
+}
+@media (max-width: 420px) {
+    .pm-member-top-header .pm-dash-account-button svg { display: none; }
+}
+
+/* One footer: the Help Centre link that sat in the sidebar's bottom cell now
+   leads the same bar, keeping its icon-and-text look. */
+.pm-member-footer-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s6); min-width: 0; }
+.pm-member-footer .pm-member-footer-help {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--control-height);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: var(--regular) var(--pm-guide-text-control, var(--text-ui))/var(--line-ui) var(--font-ui);
+    text-decoration: none;
+    cursor: pointer;
+}
+.pm-member-footer .pm-member-footer-help:hover { color: var(--pm-primary-hover); }
+.pm-member-footer .pm-member-footer-help:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* "Your account" dialog (avatar), on the public Explore dialog's frame, as in the prototype. */
+.pm-prototype-guest-dialog.pm-member-account-dialog { width: min(36rem, calc(100% - 2rem)); }
+.pm-member-account-dialog .pm-member-account-who { display: flex; align-items: center; gap: var(--pmw-space-3, .75rem); padding-bottom: var(--pmw-space-4, 1rem); border-bottom: 1px solid var(--pmw-border, #e7e4ef); }
+.pm-member-account-dialog .pm-member-account-who > div strong { display: block; font-size: var(--pmw-type-body, 1rem); }
+.pm-member-account-dialog .pm-member-account-who > div span { display: block; color: var(--pmw-muted, #716d80); font-size: var(--pmw-type-small, .875rem); }
+.pm-member-account-dialog .pm-member-account-links { display: grid; padding: var(--pmw-space-2, .5rem) 0 var(--pmw-space-4, 1rem); }
+.pm-member-account-dialog .pm-member-account-links a { padding: .7rem 0; color: var(--pmw-ink, #211d35); font-size: var(--pmw-type-body, 1rem); text-decoration: none; }
+.pm-member-account-dialog .pm-member-account-links a:hover { color: var(--pmw-primary, #5535d4); }
+.pm-member-account-dialog .pm-member-account-signout { width: 100%; min-height: 2.75rem; border: 1px solid var(--pmw-border, #e7e4ef); border-radius: var(--pmw-radius-md, .625rem); background: transparent; color: var(--pmw-primary, #5535d4); font: inherit; font-weight: var(--pmw-weight-semibold, 600); cursor: pointer; }
+
+/* Notifications and search dialogs (bell and search icon), on the same frame, as in the prototype. */
+.pm-prototype-guest-dialog.pm-member-notification-dialog { width: min(36rem, calc(100% - 2rem)); }
+.pm-member-notification-dialog .pm-notification-list { gap: var(--pmw-space-4, 1rem); }
+.pm-member-notification-dialog .pm-notification-item { align-items: center; padding: 1.25rem 1.5rem; border: 1px solid var(--pmw-border, #e7e4ef); border-radius: var(--pmw-radius-card, .75rem); background: var(--pmw-art-lilac-surface, #f3f0ff); }
+.pm-member-notification-dialog .pm-notification-item:hover, .pm-member-notification-dialog .pm-notification-item:focus-visible { border-color: var(--pmw-primary, #5535d4); }
+/* The prototype's popup is a plain list of messages; the full page keeps icons, dates and arrows. */
+.pm-member-notification-dialog .pm-notification-icon, .pm-member-notification-dialog .pm-notification-item > svg, .pm-member-notification-dialog .pm-notification-copy small { display: none; }
+.pm-member-notification-dialog .pm-notification-copy { font-size: var(--pmw-type-body, 1rem); }
+.pm-member-notification-dialog .pm-notification-message { margin: 0; padding: 1.25rem 0; color: var(--pmw-muted, #716d80); }
+.pm-member-modal .pm-member-modal-wide { display: grid; place-items: center; width: 100%; min-height: 2.75rem; margin-top: var(--pmw-space-4, 1rem); padding: 0 1rem; border: 1px solid var(--pmw-border, #e7e4ef); border-radius: var(--pmw-radius-md, .625rem); background: transparent; color: var(--pmw-primary, #5535d4); font: inherit; font-weight: var(--pmw-weight-semibold, 600); text-decoration: none; }
+.pm-prototype-guest-dialog.pm-member-search-dialog { width: min(40rem, calc(100% - 2rem)); }
+.pm-member-search-dialog form { display: grid; gap: var(--pmw-space-4, 1rem); padding-bottom: var(--pmw-space-4, 1rem); border-bottom: 1px solid var(--pmw-border, #e7e4ef); }
+.pm-member-search-dialog input { width: 100%; min-height: 3rem; padding: 0 1rem; border: 1px solid var(--pmw-border, #e7e4ef); border-radius: var(--pmw-radius-md, .625rem); color: var(--pmw-ink, #211d35); font: inherit; }
+.pm-member-search-dialog input:focus-visible { outline: 3px solid var(--pmw-focus); outline-offset: 1px; }
+.pm-member-search-dialog .pm-member-search-submit { display: block; min-height: 2.75rem; border: 0; border-radius: var(--pmw-radius-md, .625rem); background: var(--pmw-primary, #5535d4); color: #fff; font: inherit; font-weight: var(--pmw-weight-bold, 700); cursor: pointer; }
+.pm-member-search-dialog .pm-member-search-submit:disabled { opacity: .7; cursor: default; }
+.pm-member-search-popular p { margin: var(--pmw-space-4, 1rem) 0 var(--pmw-space-2, .5rem); color: var(--pmw-muted, #716d80); }
+.pm-member-search-popular div { display: flex; flex-wrap: wrap; gap: var(--pmw-space-2, .5rem); }
+.pm-member-search-popular button { padding: .35rem .85rem; border: 0; border-radius: 999px; background: var(--pmw-art-lilac-surface, #f3f0ff); color: var(--pmw-primary, #5535d4); font: inherit; font-weight: var(--pmw-weight-semibold, 600); cursor: pointer; }

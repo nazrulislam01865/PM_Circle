@@ -32,7 +32,7 @@ test('the four prototype groups preserve stored keys and clarify photo and deliv
 test('privacy stays inside the existing profile page, member header and footer', () => {
   assert.match(page, /<ProfilePrivacyTab/);
   assert.match(page, /<MemberDashboardLayout/);
-  assert.match(layout, /<MemberCompactHeader/);
+  assert.match(layout, /<MemberTopHeader/);
   assert.match(layout, /<SiteFooter/);
   assert.match(read('resources/js/components/profile/ProfileWorkspaceHeader.tsx'), /'Manage your professional profile and who can see it\.'/);
   assert.match(read('resources/js/components/profile/ProfileWorkspaceHeader.tsx'), /Resume & imports/);

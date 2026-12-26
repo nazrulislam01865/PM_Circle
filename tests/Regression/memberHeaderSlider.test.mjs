@@ -36,8 +36,8 @@ test('rotation is cancellable and pauses during interaction, hidden tabs and red
     assert.match(slider, /Resume announcements/);
 });
 
-test('guest and admin remain isolated, and timed exams keep the original compact header', () => {
-    assert.match(read('resources/js/components/pm/SiteHeader.tsx'), /<MemberCompactHeader dashboard=\{memberShell\}[^\n]*showSlider=\{false\}/);
+test('guest and admin remain isolated, and timed exams use the member top header without the bottom bar', () => {
+    assert.match(read('resources/js/components/pm/SiteHeader.tsx'), /<MemberTopHeader dashboard=\{memberShell\}[^\n]*rail=\{false\}/);
     assert.doesNotMatch(read('resources/js/layouts/admin/AdminLayout.tsx'), /MemberHeaderSlider|pm-member-header-with-slider/);
     assert.doesNotMatch(read('resources/js/components/home/v2/HomeHeader.tsx'), /MemberHeaderSlider/);
     assert.match(css, /\.pm-app\.pm-member-sidebar-layout \{ --header-height: calc\(var\(--pm-header-base-height\) \+ var\(--pm-member-slider-row-height\)\)/);

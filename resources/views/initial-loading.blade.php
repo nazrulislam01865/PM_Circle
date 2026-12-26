@@ -10,11 +10,9 @@
             default => $skeletonLayout,
         };
     }
-    $skeletonUser = $page['props']['auth']['user'] ?? null;
-    $skeletonRail = str_starts_with($skeletonComponent, 'admin/') || (
-        !str_starts_with($skeletonComponent, 'auth/') && $skeletonComponent !== 'exam/Take' &&
-        $skeletonUser && !($skeletonUser['is_admin'] ?? false) && ($skeletonUser['onboarding_step'] ?? 0) >= 3
-    );
+    // Only the admin console keeps a side rail. The member shell uses the top header alone,
+    // so a rail here would be swapped for a different layout when the page mounts.
+    $skeletonRail = str_starts_with($skeletonComponent, 'admin/');
     $renderSkeleton = function ($shape) use (&$renderSkeleton, $skeletonDefinitions) {
         if (is_string($shape) && str_starts_with($shape, '@')) {
             return $renderSkeleton($skeletonDefinitions['fragments'][substr($shape, 1)]);

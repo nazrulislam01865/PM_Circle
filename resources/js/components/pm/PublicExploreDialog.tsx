@@ -23,7 +23,7 @@ export function PublicExploreDialog({id, member=false, visible, opener, onClose}
             if (trigger?.isConnected) trigger.focus({preventScroll:true});
         };
     },[opener]);
-    const cards=entries.filter(i=>available(i.href) && (i.key!=='help'||available('/help-center')) && (!visible||visible(i.href)));
+    const cards=entries.filter(i=>available(i.href) && (i.key!=='help'||available('/help-center')) && (i.key!=='milestones'||available('/dashboard/features/achievements')) && (!visible||visible(i.href)));
     const extras=[{href:'/simulators',label:banner.examLabel},{href:'/events',label:banner.eventsLabel}].filter(i=>available(i.href)&&(!visible||visible(i.href)));
     return <dialog ref={ref} id={id} className="pm-prototype-guest-dialog" aria-labelledby={titleId}
         onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{

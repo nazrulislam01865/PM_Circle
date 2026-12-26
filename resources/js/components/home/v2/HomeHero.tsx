@@ -2,20 +2,41 @@ import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
 import { HomePhoto } from './HomePhoto';
 import { HomeAction } from './HomeUi';
 import { useRewardOfferDialog } from '@/components/rewards/RewardOfferDialog';
 
+// The bar sits above the header. Remember a dismissal for the browsing session, or it
+// returns on the next visit and pushes the header down again. The server snapshot keeps hydration consistent.
+const offerDismissedKey = 'pm-offer-bar-dismissed';
+const offerListeners = new Set<() => void>();
+let offerDismissed: boolean | undefined;
+function readOfferDismissed(): boolean {
+    if (offerDismissed === undefined) {
+        try { offerDismissed = window.sessionStorage.getItem(offerDismissedKey) === '1'; } catch { offerDismissed = false; }
+    }
+    return offerDismissed;
+}
+function subscribeOfferDismissed(listener: () => void) {
+    offerListeners.add(listener);
+    return () => { offerListeners.delete(listener); };
+}
+function dismissOffer() {
+    offerDismissed = true;
+    try { window.sessionStorage.setItem(offerDismissedKey, '1'); } catch { /* storage unavailable */ }
+    offerListeners.forEach(listener => listener());
+}
+
 export function HomeOfferBar({ discountLabel }: { discountLabel?: string }) {
-    const [visible, setVisible] = useState(true);
+    const visible = !useSyncExternalStore(subscribeOfferDismissed, readOfferDismissed, () => false);
     const openOffer = useRewardOfferDialog();
     const { available } = usePageVisibility();
     if (!visible || !discountLabel || !available('/simulators')) return null;
     return <div className="pm-v2-offer-bar"><span className="pm-v2-offer-copy"><strong>Exam Simulator offer</strong> · Complete your profile to get {discountLabel.replace(/\s+off$/i, '')} off</span>
         <span><button type="button" className="pm-v2-offer-link" onClick={() => openOffer?.()}>View offer</button></span>
-        <button type="button" aria-label="Dismiss promotional offer" onClick={() => setVisible(false)}><X aria-hidden="true"/></button></div>;
+        <button type="button" aria-label="Dismiss promotional offer" onClick={dismissOffer}><X aria-hidden="true"/></button></div>;
 }
 
 export function HomeHero({ hero }: { hero: HomepagePresentation['hero'] }) {

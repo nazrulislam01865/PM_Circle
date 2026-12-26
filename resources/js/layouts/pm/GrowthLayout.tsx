@@ -16,6 +16,7 @@ import { ArrowRight, Bookmark, ChevronDown, Search, X } from 'lucide-react';
 import { Suspense, createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { memberPublicLayout } from './memberPublicLayoutLoader';
+import { memberAccountLinks } from '@/components/pm/memberAccountLinks';
 import type { DashboardShellData } from '@/types/dashboard';
 
 const primary = [
@@ -137,12 +138,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
         </MenuDialog>}
         {open === 'account' && member && user && <MenuDialog title="Your account" onClose={close}>
             <div className="row author"><span className="avatar" aria-hidden="true">{initials}</span><strong>{user.name}</strong></div><div className="line" />
-            <div className="stack growth-account-links">{[
-                [profileHref, 'My profile'], [memberNavigation.growth, 'My Growth'], [memberNavigation.resume, 'AI Resume Builder'],
-                [memberNavigation.interview, 'AI Interview Prep'], [memberNavigation.learning, 'My Learning'], [memberNavigation.usage, 'AI Usage'],
-                [memberNavigation.saved, 'Saved content'], ['/settings/account', 'Account settings'], ['/settings/profile?tab=privacy', 'Privacy'],
-                [plansHref, 'Compare plans'], [memberNavigation.billing, 'Billing'], ['/help-center', 'Help & complaints'],
-            ].map(([href, label]) => isVisible(href) && <Link key={href} href={applicationUrl(href)} onClick={close}>{label}</Link>)}
+            <div className="stack growth-account-links">{memberAccountLinks.map(({ href, label }) => isVisible(href) && <Link key={href} href={applicationUrl(href)} onClick={close}>{label}</Link>)}
                 <Link as="button" href={applicationUrl('/logout')} method="post" className="btn outline" onClick={close}>Sign out</Link>
             </div>
         </MenuDialog>}

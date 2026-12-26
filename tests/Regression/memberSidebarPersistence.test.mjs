@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { memberSidebarActive, memberSidebarContains, memberSidebarGroups } from '../../resources/js/components/dashboard/memberSidebarNavigation.ts';
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-test('desktop sidebar choice survives remount, reload and unavailable storage', async () => {
+test('stored sidebar preference stays safe, and the member shell now uses the top header instead of the sidebar', async () => {
     const previous = globalThis.window;
     const values = new Map();
     globalThis.window = { localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) } };
@@ -30,10 +30,8 @@ test('desktop sidebar choice survives remount, reload and unavailable storage', 
         if (previous === undefined) delete globalThis.window; else globalThis.window = previous;
     }
     const shell = read('resources/js/layouts/pm/MemberDashboardLayout.tsx');
-    assert.match(shell, /useState\(readSidebarPreference\)/);
-    assert.match(shell, /writeSidebarPreference\(next\)/);
-    assert.match(shell, /onToggle=\{toggleSidebar\}/);
-    assert.match(shell, /onExpandNavigation=\{navigationCollapsed \? toggleSidebar : undefined\}/);
+    assert.match(shell, /<MemberTopHeader dashboard=\{dashboard\}/);
+    assert.doesNotMatch(shell, /DashboardSidebar|readSidebarPreference/);
 });
 
 test('exam submenu resolves every existing destination and protects the entire premium group', () => {

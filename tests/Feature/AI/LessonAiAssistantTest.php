@@ -66,7 +66,7 @@ final class LessonAiAssistantTest extends TestCase
         DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($matrix, JSON_THROW_ON_ERROR)]);
         app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active']);
-        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', [
             'enabled' => true, 'feature' => 'group:course', 'period' => 'week', 'responses' => 1, 'reason' => 'Weekly course test',
         ])->assertOk();
         // A historical recommendation is a distinct action but consumes the same group allowance.
@@ -93,8 +93,8 @@ final class LessonAiAssistantTest extends TestCase
         $this->withoutVite();
         \Illuminate\Support\Facades\Http::preventStrayRequests();
         $feature = AiFeatureCatalog::LESSON_ASSISTANT;
-        $page = '/admin/ai/course-assistant-settings';
-        $matrixPage = '/admin/module-access';
+        $page = '/pmwayadmin/ai/course-assistant-settings';
+        $matrixPage = '/pmwayadmin/module-access';
         $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now()]);
         DB::table('subscriptions')->where('user_id', $this->member->id)->update(['ends_at' => now()->subDay()]);
         $this->actingAs($admin)->get($page)->assertOk()->assertInertia(fn ($p) => $p
@@ -139,7 +139,7 @@ final class LessonAiAssistantTest extends TestCase
         $access['lesson_ai'] = [true,true,true,$custom=>true];
         DB::table('membership_module_access')->where('id',1)->update(['published'=>json_encode($access, JSON_THROW_ON_ERROR), 'revision'=>3]);
         DB::table('ai_features')->where('code',AiFeatureCatalog::LESSON_ASSISTANT)->update(['min_plan'=>$custom]);
-        $url = '/admin/ai/course-assistant-settings';
+        $url = '/pmwayadmin/ai/course-assistant-settings';
         $this->actingAs($admin)->get($url)->assertOk()->assertInertia(fn($p)=>$p->where('lessonEligibility.restriction',$custom)
             ->where('lessonEligibility.plans.1.eligible',false)->where('lessonEligibility.plans.3.code',$custom)
             ->where('lessonEligibility.plans.3.eligible',true));

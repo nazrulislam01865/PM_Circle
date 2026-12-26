@@ -1,0 +1,67 @@
+{
+  "baseline": {
+    "tests": 1206,
+    "assertions": 25400,
+    "errors": 4,
+    "failures": 42,
+    "skipped": 6,
+    "passed": 1154,
+    "seconds": 744.793225
+  },
+  "candidate": {
+    "tests": 1211,
+    "assertions": 26469,
+    "errors": 4,
+    "failures": 44,
+    "skipped": 6,
+    "passed": 1157,
+    "seconds": 667.152099
+  },
+  "new_failing": [
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseGenerationTest::test_jobs_over_the_lesson_or_token_limits_are_blocked",
+    "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_the_connection_is_managed_in_the_ai_workspace_and_must_be_tested_before_it_is_switched_on"
+  ],
+  "resolved": [],
+  "added": [
+    "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_administrator_mfa_is_required_and_returns_to_the_administration_dashboard",
+    "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_all_administration_routes_use_only_the_new_external_namespace",
+    "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_rendered_admin_urls_keep_existing_logical_route_policies_and_stored_links",
+    "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_retired_http_paths_are_not_aliases_and_member_and_administrator_sign_in_remain_separate",
+    "Tests\\Feature\\Launch\\RootRedirectTest::test_only_the_mounted_root_is_muted_and_the_original_home_remains_available"
+  ],
+  "removed": [],
+  "status_transitions": [
+    {
+      "name": "Tests\\Feature\\Learning\\AiCourses\\AiCourseGenerationTest::test_jobs_over_the_lesson_or_token_limits_are_blocked",
+      "before": {
+        "pass": 1
+      },
+      "after": {
+        "failure": 1
+      }
+    },
+    {
+      "name": "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_the_connection_is_managed_in_the_ai_workspace_and_must_be_tested_before_it_is_switched_on",
+      "before": {
+        "pass": 1
+      },
+      "after": {
+        "failure": 1
+      }
+    }
+  ],
+  "targeted_rerun_after_stale_assertions_corrected": [
+    {
+      "name": "Tests\\Feature\\Learning\\AiCourses\\AiCourseGenerationTest::test_jobs_over_the_lesson_or_token_limits_are_blocked",
+      "status": "pass",
+      "assertions": 14
+    },
+    {
+      "name": "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_the_connection_is_managed_in_the_ai_workspace_and_must_be_tested_before_it_is_switched_on",
+      "status": "pass",
+      "assertions": 34
+    }
+  ],
+  "unresolved_new_failures": [],
+  "note": "Matched full PHPUnit rerun before the final two test-only assertion corrections; both originally new failure IDs then passed together in the targeted rerun. Production source was unchanged between runs. Counts of the full run remain as originally observed, not represented as a fresh full suite."
+}

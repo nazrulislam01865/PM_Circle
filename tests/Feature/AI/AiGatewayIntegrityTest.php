@@ -119,7 +119,7 @@ final class AiGatewayIntegrityTest extends TestCase
         app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active']);
         $policy = ['feature' => 'group:pmp', 'enabled' => true, 'period' => 'day', 'responses' => 1, 'reason' => 'Exam allowance fixture'];
-        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', $policy)->assertOk();
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', $policy)->assertOk();
         $fake = new class implements AiProvider {
             public int $calls = 0;
             public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
@@ -151,7 +151,7 @@ final class AiGatewayIntegrityTest extends TestCase
         $this->assertSame(1, $fake->calls);
         $this->assertDatabaseCount('ai_requests', 1);
         // A personal override grants exactly one additional reply, not a different tariff or subscription.
-        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', [
             ...$policy, 'user_id' => $this->member->id, 'responses' => 2,
         ])->assertOk();
         $second = $this->actingAs($this->member)->postJson($messageUrl, $next)->assertAccepted()->json();

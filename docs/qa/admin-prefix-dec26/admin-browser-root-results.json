@@ -1,0 +1,47 @@
+[
+  {
+    "check": "1366 admin form rendered",
+    "ok": true,
+    "detail": "200"
+  },
+  {
+    "check": "1366 admin ignores Bangla guest preference",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "1366 actual compiled form submits canonical endpoint",
+    "ok": true,
+    "detail": "http://127.0.0.1:32117/pmwayadmin/login"
+  },
+  {
+    "check": "1366 actual sign-in lands on new admin dashboard",
+    "ok": true,
+    "detail": "http://127.0.0.1:32117/pmwayadmin/dashboard"
+  },
+  {
+    "check": "1366 administrative links all migrated",
+    "ok": true,
+    "detail": "{'canonical_links': 42, 'old_links': 0}"
+  },
+  {
+    "check": "1366 admin page /ai/translation",
+    "ok": true,
+    "detail": "(200, 'http://127.0.0.1:32117/pmwayadmin/ai/translation')"
+  },
+  {
+    "check": "1366 admin page /newsroom",
+    "ok": true,
+    "detail": "(200, 'http://127.0.0.1:32117/pmwayadmin/newsroom')"
+  },
+  {
+    "check": "1366 existing session logs out to new login",
+    "ok": true,
+    "detail": "(302, 'http://127.0.0.1:32117/pmwayadmin/login')"
+  },
+  {
+    "check": "1366 no browser page errors",
+    "ok": true,
+    "detail": "[]"
+  }
+]

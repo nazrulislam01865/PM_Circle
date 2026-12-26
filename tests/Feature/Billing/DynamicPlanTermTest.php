@@ -27,10 +27,10 @@ final class DynamicPlanTermTest extends TestCase
         $plan = Plan::create(['name'=>'Team','code'=>'team','active'=>false]);
         $admin = User::factory()->create(['is_admin'=>true]);
         $member = User::factory()->create(['onboarding_step'=>3]);
-        $grantRoute = '/admin/membership-validity/members/'.$member->id;
+        $grantRoute = '/pmwayadmin/membership-validity/members/'.$member->id;
         $grant = ['action'=>'grant','plan'=>'team','months'=>1,'expected_revision'=>-1,
             'starts_at'=>'2026-01-31T16:00:00.000+06:00','reason'=>'One sponsored month'];
-        $this->actingAs($admin)->put('/admin/membership-validity/durations', ['plan'=>'team','months'=>1,'amount_minor'=>0,'active'=>true])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/membership-validity/durations', ['plan'=>'team','months'=>1,'amount_minor'=>0,'active'=>true])->assertSessionHasNoErrors();
         $this->put($grantRoute, $grant)->assertSessionHasErrors('plan');
         $this->assertDatabaseMissing('temporary_memberships', ['user_id'=>$member->id]);
         $plan->forceFill(['first_published_at'=>now(),'active'=>true])->save();

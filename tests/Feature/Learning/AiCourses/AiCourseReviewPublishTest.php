@@ -26,7 +26,7 @@ final class AiCourseReviewPublishTest extends TestCase
 
     private function base(AiCourseDraft $draft): string
     {
-        return "/admin/learning/ai-courses/{$draft->id}";
+        return "/pmwayadmin/learning/ai-courses/{$draft->id}";
     }
 
     public function test_structure_check_reports_missing_items_and_goes_stale_after_any_edit(): void
@@ -238,17 +238,17 @@ final class AiCourseReviewPublishTest extends TestCase
         $this->assertSame($course->id, $v2->learning_course_id);
         $this->assertNotNull($v1->refresh()->archived_at);
 
-        $this->get('/admin/learning/ai-courses/releases')->assertInertia(fn (Assert $page) => $page->has('releases', 2)
+        $this->get('/pmwayadmin/learning/ai-courses/releases')->assertInertia(fn (Assert $page) => $page->has('releases', 2)
             ->where('releases.0.revision', 2)->where('releases.0.archived', false)->where('releases.0.learnerHref', '/learning/courses/'.$course->slug)
-            ->where('releases.1.archived', true)->where('releases.1.learnerHref', null)->where('releases.0.analyticsHref', '/admin/learning/ai-courses/analytics?course=release%3A'.$v2->id));
-        $this->get('/admin/learning/ai-courses/all?stage=published')->assertInertia(fn (Assert $page) => $page->where('drafts.0.hasRelease', true)
-            ->where('drafts.0.analyticsHref', '/admin/learning/ai-courses/analytics?course=release%3A'.$v2->id)
+            ->where('releases.1.archived', true)->where('releases.1.learnerHref', null)->where('releases.0.analyticsHref', '/pmwayadmin/learning/ai-courses/analytics?course=release%3A'.$v2->id));
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=published')->assertInertia(fn (Assert $page) => $page->where('drafts.0.hasRelease', true)
+            ->where('drafts.0.analyticsHref', '/pmwayadmin/learning/ai-courses/analytics?course=release%3A'.$v2->id)
             ->where('drafts.0.rollup.viewed', 0)->where('builtIn', fn ($builtIn) => collect($builtIn)->doesntContain('id', $course->id)));
 
-        $this->post("/admin/learning/ai-courses/releases/{$v2->id}/archive")->assertSessionHas('status', 'Removed from the catalogue. Learner enrolments and progress are kept.');
+        $this->post("/pmwayadmin/learning/ai-courses/releases/{$v2->id}/archive")->assertSessionHas('status', 'Removed from the catalogue. Learner enrolments and progress are kept.');
         $this->assertFalse(LearningCourse::query()->findOrFail($course->id)->is_published);
-        $this->post("/admin/learning/ai-courses/releases/{$v2->id}/archive")->assertSessionHasErrors('release');
-        $this->get('/admin/learning/ai-courses/all?stage=archived')->assertInertia(fn (Assert $page) => $page->has('archived', 2));
+        $this->post("/pmwayadmin/learning/ai-courses/releases/{$v2->id}/archive")->assertSessionHasErrors('release');
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=archived')->assertInertia(fn (Assert $page) => $page->has('archived', 2));
 
         $this->delete($this->base($draft))->assertRedirect(route('admin.ai-courses.index'))->assertSessionHas('status', 'Draft discarded.');
         $this->assertSoftDeleted('ai_course_drafts', ['id' => $draft->id]);
@@ -266,7 +266,7 @@ final class AiCourseReviewPublishTest extends TestCase
         $this->post($this->base($draft).'/checks');
         $this->post($this->base($draft).'/approve', ['confirm_facts' => '1', 'confirm_learner' => '1'])->assertSessionHasNoErrors();
         $this->post($this->base($draft).'/publish')->assertSessionHasErrors(['publish' => CoursePublisher::CATEGORY_ERROR]);
-        $this->get($this->base($draft).'/5')->assertInertia(fn (Assert $page) => $page->where('draft.category', null)->where('draft.categoriesHref', '/admin/master-data'));
+        $this->get($this->base($draft).'/5')->assertInertia(fn (Assert $page) => $page->where('draft.category', null)->where('draft.categoriesHref', '/pmwayadmin/master-data'));
         $this->post($this->base($draft).'/publish', ['category' => 'Not a category either'])->assertSessionHasErrors(['publish' => CoursePublisher::CATEGORY_ERROR]);
     }
 

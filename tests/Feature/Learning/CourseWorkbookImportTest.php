@@ -21,8 +21,8 @@ final class CourseWorkbookImportTest extends TestCase
         $file = fn () => UploadedFile::fake()->createWithContent('courses.xlsx', file_get_contents(base_path('tests/Fixtures/learning/course-workbook.xlsx')));
         $admin = User::factory()->create(['is_admin'=>true,'onboarding_step'=>3,'email_verified_at'=>now()]);
         $member = User::factory()->create(['is_admin'=>false,'onboarding_step'=>3,'email_verified_at'=>now()]);
-        $this->actingAs($member)->post('/admin/learning/courses/import',['file'=>$file()])->assertForbidden();
-        $this->actingAs($admin)->post('/admin/learning/courses/import',['file'=>$file()])->assertRedirect('/admin/learning/courses?status=draft')->assertSessionHasNoErrors();
+        $this->actingAs($member)->post('/pmwayadmin/learning/courses/import',['file'=>$file()])->assertForbidden();
+        $this->actingAs($admin)->post('/pmwayadmin/learning/courses/import',['file'=>$file()])->assertRedirect('/pmwayadmin/learning/courses?status=draft')->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug','workbook-integration-qa')->firstOrFail();
         $this->assertFalse($course->is_published);
         $this->assertCount(2,$course->lessons[0]['reading_sections']);
@@ -42,8 +42,8 @@ final class CourseWorkbookImportTest extends TestCase
         $question = $course->questions()->sole();
         $this->assertSame(2,$question->revisit_section_order);
         $this->assertSame('Incorrect explanation',$question->incorrect_feedback);
-        $this->post('/admin/learning/courses/import',['file'=>$file()])->assertSessionHasErrors('file');
-        $this->patch('/admin/learning/courses/'.$course->id.'/publish')->assertRedirect();
+        $this->post('/pmwayadmin/learning/courses/import',['file'=>$file()])->assertSessionHasErrors('file');
+        $this->patch('/pmwayadmin/learning/courses/'.$course->id.'/publish')->assertRedirect();
         DB::table('learning_demo_course_enrollments')->insert(['user_id'=>$member->id,'course_slug'=>$course->slug,'created_at'=>now(),'updated_at'=>now()]);
         $url='/learning/courses/'.$course->slug.'/lessons/1';
         $this->actingAs($member)->get($url)->assertInertia(fn(Assert $page)=>$page->where('canRead',true)->has('lesson.reading_sections',2)->where('lesson.practice_scenario.question','What should you do?')->missing('lesson.practice_scenario.answer')->where('progress.lessons.0.moduleId','qa-module')->has('progress.lessons.0.readingHeadings',2)->where('lesson.video_url','https://example.com/qa.mp4')->missing('questions.0.correct_option')->missing('questions.0.incorrect_feedback')->missing('lesson.knowledge_checks'));

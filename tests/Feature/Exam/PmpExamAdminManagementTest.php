@@ -58,7 +58,7 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_question_bank_returns_only_a_page_of_summaries_and_editor_loads_one_record(): void
     {
         $this->actingAs($this->admin());
-        $base = '/admin/exam-simulator/pmp/questions';
+        $base = '/pmwayadmin/exam-simulator/pmp/questions';
         foreach (range(1, 21) as $number) {
             $this->post($base, [...$this->question(), 'prompt' => "PMP paging fixture $number"])->assertSessionHasNoErrors();
         }
@@ -87,15 +87,15 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_pmp_classification_catalog_controls_editor_filters_and_new_questions(): void
     {
         $this->actingAs($this->admin());
-        $base = '/admin/exam-simulator/pmp/questions';
+        $base = '/pmwayadmin/exam-simulator/pmp/questions';
         $this->post($base, $this->question())->assertSessionHasNoErrors();
         $id = DB::table('pmp_exam_questions')->value('id');
         $domain = DB::table('master_data_options')->where('category', 'pmp_exam_domain')->where('value', 'Process')->first();
-        $this->patch('/admin/master-data/'.$domain->id, ['label' => 'Process delivery', 'sort_order' => 1, 'is_active' => true])->assertSessionHasNoErrors();
+        $this->patch('/pmwayadmin/master-data/'.$domain->id, ['label' => 'Process delivery', 'sort_order' => 1, 'is_active' => true])->assertSessionHasNoErrors();
         $this->get($base.'/create')->assertInertia(fn ($page) => $page
             ->where('editor.classification.domain.0.value', 'Process')->where('editor.classification.domain.0.label', 'Process delivery'));
         $this->get($base)->assertInertia(fn ($page) => $page->where('classification.domain.0.label', 'Process delivery'));
-        $this->patch('/admin/master-data/'.$domain->id, ['label' => 'Process delivery', 'sort_order' => 1, 'is_active' => false])->assertSessionHasNoErrors();
+        $this->patch('/pmwayadmin/master-data/'.$domain->id, ['label' => 'Process delivery', 'sort_order' => 1, 'is_active' => false])->assertSessionHasNoErrors();
         $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.classification.domain', 2));
         $this->get($base.'/'.$id.'/edit')->assertInertia(fn ($page) => $page->has('editor.classification.domain', 3)
             ->where('editor.classification.domain.2.value', 'Process'));
@@ -111,10 +111,10 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_pmp_question_type_uses_master_data_without_allowing_unsupported_scoring_formats(): void
     {
         $this->actingAs($this->admin());
-        $base = '/admin/exam-simulator/pmp/questions';
+        $base = '/pmwayadmin/exam-simulator/pmp/questions';
         $type = DB::table('master_data_options')->where('category', 'question_type')->where('value', 'single_choice')->first();
         $this->assertNotNull($type);
-        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Single answer', 'sort_order' => 10, 'is_active' => true])
+        $this->patch('/pmwayadmin/master-data/'.$type->id, ['label' => 'Single answer', 'sort_order' => 10, 'is_active' => true])
             ->assertSessionHasNoErrors();
         $this->get($base.'/create')->assertInertia(fn ($page) => $page
             ->where('editor.questionTypes.0.value', 'Single Select')->where('editor.questionTypes.0.label', 'Single answer'));
@@ -128,18 +128,18 @@ final class PmpExamAdminManagementTest extends TestCase
         }
         $this->postJson($base, [...$this->question(), 'question_type' => 'Multiple Select'])
             ->assertUnprocessable()->assertJsonValidationErrors('question_type');
-        $this->postJson('/admin/master-data', ['category' => 'question_type', 'value' => 'Multiple Select', 'label' => 'Multiple Select'])
+        $this->postJson('/pmwayadmin/master-data', ['category' => 'question_type', 'value' => 'Multiple Select', 'label' => 'Multiple Select'])
             ->assertUnprocessable()->assertJsonValidationErrors('value');
         $this->post($base, [...$this->question(), 'question_type' => 'Single Select'])->assertSessionHasNoErrors();
         $id = DB::table('pmp_exam_questions')->value('id');
-        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Single answer', 'sort_order' => 10, 'is_active' => false])->assertSessionHasNoErrors();
+        $this->patch('/pmwayadmin/master-data/'.$type->id, ['label' => 'Single answer', 'sort_order' => 10, 'is_active' => false])->assertSessionHasNoErrors();
         $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.questionTypes', 5));
         $this->postJson($base, $this->question())->assertUnprocessable()->assertJsonValidationErrors('question_type');
-        $this->delete('/admin/master-data/'.$type->id)->assertRedirect();
+        $this->delete('/pmwayadmin/master-data/'.$type->id)->assertRedirect();
         $this->assertDatabaseMissing('master_data_options', ['id' => $type->id]);
         $this->assertDatabaseHas('pmp_exam_questions', ['id' => $id, 'question_type' => 'Single Select']);
         $this->get($base.'/'.$id.'/edit')->assertInertia(fn ($page) => $page->where('editor.questionTypes.5.value', 'Single Select')->where('editor.questionTypes.5.can_save', true));
-        $this->post('/admin/master-data', ['category' => 'question_type', 'value' => 'single_choice', 'label' => 'Choose one'])->assertSessionHasNoErrors();
+        $this->post('/pmwayadmin/master-data', ['category' => 'question_type', 'value' => 'single_choice', 'label' => 'Choose one'])->assertSessionHasNoErrors();
         $this->get($base.'/create')->assertInertia(fn ($page) => $page->has('editor.questionTypes', 6));
         $this->assertSame('Choose one', array_column(\App\Support\Admin\PmpQuestionTypes::options(), 'label', 'value')['Single Select']);
     }
@@ -148,41 +148,41 @@ final class PmpExamAdminManagementTest extends TestCase
     {
         $type = DB::table('master_data_options')->where('category', 'question_type')->where('value', 'numeric')->first();
         $other = DB::table('master_data_options')->where('category', 'course_question_kind')->first();
-        $this->actingAs($this->member())->delete('/admin/master-data/'.$type->id)->assertForbidden();
-        $this->actingAs($this->admin())->delete('/admin/master-data/'.$other->id)->assertNotFound();
-        $this->delete('/admin/master-data/'.$type->id)->assertRedirect();
+        $this->actingAs($this->member())->delete('/pmwayadmin/master-data/'.$type->id)->assertForbidden();
+        $this->actingAs($this->admin())->delete('/pmwayadmin/master-data/'.$other->id)->assertNotFound();
+        $this->delete('/pmwayadmin/master-data/'.$type->id)->assertRedirect();
         $this->assertDatabaseMissing('master_data_options', ['id' => $type->id]);
         $this->assertNotContains('numeric', \App\Support\Admin\CourseMasterData::values()['question_type']);
-        $this->post('/admin/master-data', ['category' => 'question_type', 'value' => 'numeric', 'label' => 'Calculate'])->assertSessionHasNoErrors();
+        $this->post('/pmwayadmin/master-data', ['category' => 'question_type', 'value' => 'numeric', 'label' => 'Calculate'])->assertSessionHasNoErrors();
         $this->assertContains('numeric', \App\Support\Admin\CourseMasterData::values()['question_type']);
     }
 
     public function test_only_admin_can_manage_exam_settings_and_questions(): void
     {
-        $this->get('/admin/exam-simulator/pmp/questions')->assertRedirect();
-        $this->actingAs($this->member())->get('/admin/exam-simulator/pmp/questions')->assertForbidden();
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings())->assertForbidden();
-        $this->post('/admin/exam-simulator/pmp/questions', $this->question())->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/exam-simulator/pmp/questions')->assertOk();
+        $this->get('/pmwayadmin/exam-simulator/pmp/questions')->assertRedirect();
+        $this->actingAs($this->member())->get('/pmwayadmin/exam-simulator/pmp/questions')->assertForbidden();
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings())->assertForbidden();
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions', $this->question())->assertForbidden();
+        $this->actingAs($this->admin())->get('/pmwayadmin/exam-simulator/pmp/questions')->assertOk();
     }
 
     public function test_admin_can_search_active_questions_and_select_the_public_sample(): void
     {
         $admin = $this->admin();
         $member = $this->member();
-        $url = '/admin/exam-simulator/pmp/questions/sample-options';
+        $url = '/pmwayadmin/exam-simulator/pmp/questions/sample-options';
 
         $this->getJson($url)->assertStatus(401);
         $this->actingAs($member)->getJson($url)->assertForbidden();
 
         $this->actingAs($admin);
-        $this->post('/admin/exam-simulator/pmp/questions', $this->question('pmp-sample-active'))
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions', $this->question('pmp-sample-active'))
             ->assertSessionHasNoErrors()->assertRedirect();
-        $this->post('/admin/exam-simulator/pmp/questions', $this->question('pmp-sample-inactive'))
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions', $this->question('pmp-sample-inactive'))
             ->assertSessionHasNoErrors()->assertRedirect();
         $activeId = (int) DB::table('pmp_exam_questions')->where('code', 'pmp-sample-active')->value('id');
         $inactiveId = (int) DB::table('pmp_exam_questions')->where('code', 'pmp-sample-inactive')->value('id');
-        $this->patch("/admin/exam-simulator/pmp/questions/{$inactiveId}/status", ['is_active' => false])
+        $this->patch("/pmwayadmin/exam-simulator/pmp/questions/{$inactiveId}/status", ['is_active' => false])
             ->assertSessionHasNoErrors()->assertRedirect();
 
         $results = $this->getJson($url.'?search=sample')->assertOk()->json('questions');
@@ -193,13 +193,13 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->assertArrayNotHasKey('correct_option', $results[0]);
         $this->getJson($url.'?search='.str_repeat('x', 101))->assertUnprocessable();
 
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings(['sample_question_id' => $inactiveId]))
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings(['sample_question_id' => $inactiveId]))
             ->assertSessionHasErrors('sample_question_id');
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings(['sample_question_id' => $activeId]))
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings(['sample_question_id' => $activeId]))
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_settings', ['id' => 1, 'sample_question_id' => $activeId]);
 
-        $this->get('/admin/exam-simulator/pmp/questions')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        $this->get('/pmwayadmin/exam-simulator/pmp/questions')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
             ->component('admin/PmpQuestionBank')
             ->where('selectedSampleQuestion.id', $activeId)
             ->etc());
@@ -210,7 +210,7 @@ final class PmpExamAdminManagementTest extends TestCase
             ->where('sampleQuestion.correct', 'B')
             ->etc());
 
-        $this->actingAs($admin)->put('/admin/exam-simulator/pmp/settings', $this->settings(['sample_question_id' => null]))
+        $this->actingAs($admin)->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings(['sample_question_id' => null]))
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_settings', ['id' => 1, 'sample_question_id' => null]);
     }
@@ -220,24 +220,24 @@ final class PmpExamAdminManagementTest extends TestCase
         $admin = $this->admin();
         $this->actingAs($admin);
         foreach (['sample-one', 'sample-two', 'sample-three'] as $code) {
-            $this->post('/admin/exam-simulator/pmp/questions', $this->question($code))
+            $this->post('/pmwayadmin/exam-simulator/pmp/questions', $this->question($code))
                 ->assertSessionHasNoErrors();
         }
         $ids = DB::table('pmp_exam_questions')->orderBy('id')->pluck('id')->values();
-        $this->assertCount(3, $this->getJson('/admin/exam-simulator/pmp/questions/sample-options?domain=Process')->assertOk()->json('questions'));
-        $this->assertCount(0, $this->getJson('/admin/exam-simulator/pmp/questions/sample-options?domain=People')->assertOk()->json('questions'));
+        $this->assertCount(3, $this->getJson('/pmwayadmin/exam-simulator/pmp/questions/sample-options?domain=Process')->assertOk()->json('questions'));
+        $this->assertCount(0, $this->getJson('/pmwayadmin/exam-simulator/pmp/questions/sample-options?domain=People')->assertOk()->json('questions'));
         $first = (int) $ids[0];
         $second = (int) $ids[1];
         $third = (int) $ids[2];
 
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings([
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings([
             'sample_question_ids' => [$second, $first], 'sample_question_id' => $second,
         ]))->assertSessionHasNoErrors();
         $record = DB::table('pmp_exam_settings')->where('id', 1)->first();
         $this->assertSame([$second, $first], json_decode($record->sample_question_ids, true));
         $this->assertSame($second, (int) $record->sample_question_id);
 
-        $this->get('/admin/exam-simulator/pmp/questions')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        $this->get('/pmwayadmin/exam-simulator/pmp/questions')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
             ->component('admin/PmpQuestionBank')
             ->where('selectedSampleQuestions.0.id', $second)
             ->where('selectedSampleQuestions.1.id', $first)
@@ -259,7 +259,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->assertDatabaseCount('pmp_exam_attempts', 0);
 
         // Deactivating a selected question must not expose it to guests.
-        $this->actingAs($admin)->patch("/admin/exam-simulator/pmp/questions/{$second}/status", ['is_active' => false])
+        $this->actingAs($admin)->patch("/pmwayadmin/exam-simulator/pmp/questions/{$second}/status", ['is_active' => false])
             ->assertSessionHasNoErrors();
         $this->app['auth']->guard()->logout();
         $this->get('/exam-simulator/pmp/details')->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
@@ -267,16 +267,16 @@ final class PmpExamAdminManagementTest extends TestCase
             ->where('sampleQuestions.0.id', $first)
             ->etc());
 
-        $this->actingAs($admin)->put('/admin/exam-simulator/pmp/settings', $this->settings([
+        $this->actingAs($admin)->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings([
             'sample_question_ids' => [$first, $second], 'sample_question_id' => $first,
         ]))->assertSessionHasErrors('sample_question_ids');
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings([
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings([
             'sample_question_ids' => [$first, $first], 'sample_question_id' => $first,
         ]))->assertSessionHasErrors();
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings([
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings([
             'sample_question_ids' => [$first, $third], 'sample_question_id' => $first,
         ]))->assertSessionHasNoErrors();
-        $this->put('/admin/exam-simulator/pmp/settings', $this->settings([
+        $this->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings([
             'sample_question_ids' => [], 'sample_question_id' => null,
         ]))->assertSessionHasNoErrors();
         $this->assertSame([], json_decode(DB::table('pmp_exam_settings')->value('sample_question_ids'), true));
@@ -290,10 +290,10 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_admin_settings_drive_new_exam_length_and_deadline(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->put('/admin/exam-simulator/pmp/settings', $this->settings())->assertRedirect();
+        $this->actingAs($admin)->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings())->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_settings', ['id' => 1, 'full_question_count' => 3, 'full_duration_minutes' => 24]);
         for ($i = 0; $i < 4; $i++) {
-            $this->post('/admin/exam-simulator/pmp/questions', $this->question('case-'.$i))->assertRedirect();
+            $this->post('/pmwayadmin/exam-simulator/pmp/questions', $this->question('case-'.$i))->assertRedirect();
         }
         $member = $this->member();
         $url = $this->actingAs($member)->postJson('/exams/pmp/start')->assertOk()->json('takeUrl');
@@ -303,7 +303,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->assertSame('full', $record->mode);
         $this->assertSame(24, (int) round(\Carbon\Carbon::parse($record->started_at)->diffInMinutes($record->expires_at, true)));
 
-        $this->actingAs($admin)->put('/admin/exam-simulator/pmp/settings', $this->settings(['full_duration_minutes' => 45]))->assertRedirect();
+        $this->actingAs($admin)->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings(['full_duration_minutes' => 45]))->assertRedirect();
         $this->assertSame(24, (int) round(\Carbon\Carbon::parse($record->started_at)->diffInMinutes($record->expires_at, true)));
         $this->assertSame(65, json_decode($record->rules_snapshot, true)['target_below']);
     }
@@ -313,18 +313,18 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $heading = 'code,domain,difficulty,question,option_a,option_b,option_c,option_d,correct,explanation,other_options,takeaway,concepts,references,active';
         $valid = $heading."\nimport-one,People,Easy,Question one?,A,B,C,D,B,Correct because B,,,,,yes\n";
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('questions.csv', $valid),
         ])->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_questions', ['code' => 'import-one', 'correct_option' => 'B']);
 
         $invalid = $heading."\nimport-two,People,Easy,Question two?,A,B,C,D,C,Reason,,,,,yes\nimport-three,People,Easy,Question three?,A,B,C,D,Z,Reason,,,,,yes\n";
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('questions.csv', $invalid),
         ])->assertSessionHasErrors('file');
         $this->assertDatabaseMissing('pmp_exam_questions', ['code' => 'import-two']);
 
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('questions.csv', $valid),
         ])->assertSessionHasErrors('file');
         $this->assertSame(1, DB::table('pmp_exam_questions')->count());
@@ -333,7 +333,7 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_excel_template_download_and_import_are_supported(): void
     {
         $this->actingAs($this->admin());
-        $this->get('/admin/exam-simulator/pmp/questions/template')
+        $this->get('/pmwayadmin/exam-simulator/pmp/questions/template')
             ->assertOk()
             ->assertDownload('PMwaypoint_PMP_Question_Bank.xlsx');
 
@@ -343,7 +343,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $rows = $method->invoke(app(\App\Services\Exam\PmpQuestionImporter::class), $template);
         $this->assertCount(1, $rows, 'The downloadable template must have no sample questions.');
         $this->assertSame(array_slice(\App\Services\Exam\PmpQuestionContent::WORKBOOK_HEADERS, 1), $rows[0]);
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($template, 'pmwaypoint-pmp-question-template.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasErrors('file');
@@ -351,7 +351,7 @@ final class PmpExamAdminManagementTest extends TestCase
 
         // Keep source test data separately; the admin download must remain blank.
         $original = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($original, 'pmwaypoint-pmp-questions.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -366,7 +366,7 @@ final class PmpExamAdminManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $original = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($original, 'pmp-original.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
             'activate_all' => '1',
@@ -383,7 +383,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->assertCount(4, json_decode($source->option_rationales, true, 512, JSON_THROW_ON_ERROR));
 
         // Retrying must never overwrite any already published question or attempt.
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($original, 'pmp-original.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
             'activate_all' => true,
@@ -395,7 +395,7 @@ final class PmpExamAdminManagementTest extends TestCase
     {
         $content = "code,domain,question,option_a,option_b,option_c,option_d,correct\n".
             "pmp-unauthorized,People,Question?,A,B,C,D,B\n";
-        $this->actingAs($this->member())->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->actingAs($this->member())->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('question.csv', $content),
             'activate_all' => true,
         ])->assertForbidden();
@@ -420,7 +420,7 @@ final class PmpExamAdminManagementTest extends TestCase
         rewind($handle);
         $content = stream_get_contents($handle);
         fclose($handle);
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('invalid.csv', $content),
             'activate_all' => true,
         ])->assertSessionHasErrors('file');
@@ -430,7 +430,7 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_word_question_import_is_rejected(): void
     {
         $this->actingAs($this->admin());
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('questions.docx', 'Not an Excel workbook'),
         ])->assertSessionHasErrors('file');
     }
@@ -438,20 +438,20 @@ final class PmpExamAdminManagementTest extends TestCase
     public function test_attempted_question_answer_key_cannot_be_changed_but_can_be_deactivated(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->post('/admin/exam-simulator/pmp/questions', $this->question())->assertRedirect();
+        $this->actingAs($admin)->post('/pmwayadmin/exam-simulator/pmp/questions', $this->question())->assertRedirect();
         $id = (int) DB::table('pmp_exam_questions')->value('id');
         $member = $this->member();
         $this->actingAs($member)->postJson('/exams/pmp/start')->assertOk();
         $changed = $this->question();
         $changed['correct_option'] = 'C';
-        $this->actingAs($admin)->put("/admin/exam-simulator/pmp/questions/{$id}", $changed)->assertSessionHasErrors('question');
-        $this->patch("/admin/exam-simulator/pmp/questions/{$id}/status", ['is_active' => false])->assertRedirect();
+        $this->actingAs($admin)->put("/pmwayadmin/exam-simulator/pmp/questions/{$id}", $changed)->assertSessionHasErrors('question');
+        $this->patch("/pmwayadmin/exam-simulator/pmp/questions/{$id}/status", ['is_active' => false])->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_questions', ['id' => $id, 'correct_option' => 'B', 'is_active' => false]);
     }
 
     public function test_invalid_threshold_order_is_rejected(): void
     {
-        $this->actingAs($this->admin())->put('/admin/exam-simulator/pmp/settings', $this->settings([
+        $this->actingAs($this->admin())->put('/pmwayadmin/exam-simulator/pmp/settings', $this->settings([
             'needs_improvement_below' => 80, 'target_below' => 70,
         ]))->assertSessionHasErrors('target_below');
     }
@@ -460,7 +460,7 @@ final class PmpExamAdminManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $template = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($template, 'pmwaypoint-pmp-question-template.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertRedirect();
@@ -478,7 +478,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->assertSame(json_decode($question->options, true)['C'], $question->correct_answer_text);
         $this->assertSame(4, count(json_decode($question->option_rationales, true, 512, JSON_THROW_ON_ERROR)));
         $this->assertStringContainsString('A:', $question->other_options);
-        $this->patch("/admin/exam-simulator/pmp/questions/{$question->id}/status", [
+        $this->patch("/pmwayadmin/exam-simulator/pmp/questions/{$question->id}/status", [
             'is_active' => true,
         ])->assertSessionHasErrors('review_status');
         $this->assertDatabaseHas('pmp_exam_questions', ['id' => $question->id, 'is_active' => false]);
@@ -510,12 +510,12 @@ final class PmpExamAdminManagementTest extends TestCase
         $wrong = $row;
         $wrong[0] = 'pmp-import-02';
         $wrong[12] = 'This does not match Option B';
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('pmp-official.csv', $makeCsv([$headers, $row, $wrong])),
         ])->assertSessionHasErrors('file');
         $this->assertDatabaseMissing('pmp_exam_questions', ['code' => 'pmp-import-01']);
 
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('pmp-official.csv', $makeCsv([$headers, $row])),
         ])->assertRedirect();
         $question = DB::table('pmp_exam_questions')->where('code', 'pmp-import-01')->first();
@@ -532,7 +532,7 @@ final class PmpExamAdminManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $template = base_path('tests/Fixtures/pmp-question-bank-original.xlsx');
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => new UploadedFile($template, 'PMwaypoint_PMP_Question_Bank.xlsx',
                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true),
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -579,7 +579,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $payload = $this->question('manual-source-test');
         $payload['correct_answer_text'] = 'Analyze impact';
-        $this->post('/admin/exam-simulator/pmp/questions', $payload)
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions', $payload)
             ->assertSessionHasNoErrors()->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_questions', [
             'code' => 'manual-source-test', 'correct_option' => 'B',
@@ -587,7 +587,7 @@ final class PmpExamAdminManagementTest extends TestCase
         ]);
         $invalid = $this->question('manual-mismatch-test');
         $invalid['correct_answer_text'] = 'Ignore';
-        $this->post('/admin/exam-simulator/pmp/questions', $invalid)
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions', $invalid)
             ->assertSessionHasErrors('correct_answer_text');
         $this->assertDatabaseMissing('pmp_exam_questions', ['code' => 'manual-mismatch-test']);
     }
@@ -597,7 +597,7 @@ final class PmpExamAdminManagementTest extends TestCase
         $this->actingAs($this->admin());
         $headers = [...\App\Services\Exam\PmpQuestionContent::WORKBOOK_HEADERS, 'Unknown Column'];
         $content = implode(',', $headers)."\n".implode(',', array_fill(0, 31, 'test'))."\n";
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => UploadedFile::fake()->createWithContent('altered.csv', $content),
         ])->assertSessionHasErrors('file');
     }

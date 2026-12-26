@@ -42,10 +42,10 @@ final class EditorialPublicSectionsTest extends TestCase
             $this->actingAs($admin);
             $version = 0;
             foreach (PublicPageContent::defaults($key) as $section => $fields) {
-                $this->get("/admin/public-pages/$slug?section=$section")->assertInertia(fn (Assert $p) => $p->component('admin/PublicPageEditor')->where('section', $section));
+                $this->get("/pmwayadmin/public-pages/$slug?section=$section")->assertInertia(fn (Assert $p) => $p->component('admin/PublicPageEditor')->where('section', $section));
                 if ($section === 'banner') $fields['title'] = "Managed $slug title";
                 if ($section === 'reader') $fields['contents'] = 'What this story covers';
-                $this->put("/admin/public-pages/$slug/$section", ['content' => $fields, 'version' => $version++])
+                $this->put("/pmwayadmin/public-pages/$slug/$section", ['content' => $fields, 'version' => $version++])
                     ->assertRedirect()->assertSessionHasNoErrors();
             }
             Auth::logout();
@@ -64,18 +64,18 @@ final class EditorialPublicSectionsTest extends TestCase
         config(['newsletter.enabled' => true, 'insights.enabled' => true]);
         Storage::fake('public');
         $this->actingAs(User::factory()->create(['is_admin' => true, 'email_verified_at' => now(), 'status' => 'active', 'onboarding_step' => 3]));
-        $url = $this->postJson('/admin/homepage/images', ['image' => UploadedFile::fake()->image('section.png', 120, 80)])->assertOk()->json('url');
+        $url = $this->postJson('/pmwayadmin/homepage/images', ['image' => UploadedFile::fake()->image('section.png', 120, 80)])->assertOk()->json('url');
         foreach (['trends' => ['insights', 'content'], 'newsroom' => ['newsroom', 'pageCopy.banner']] as $key => [$slug, $prop]) {
             PublicPageContent::clear($key);
             $fields = PublicPageContent::defaults($key)['banner'];
             $fields['imageAlt'] = 'Page illustration';
             $fields['image'] = '/storage/homepage/missing-file.png';
-            $this->put("/admin/public-pages/$slug/banner", ['version' => 0, 'content' => $fields])->assertSessionHasErrors('content.image');
+            $this->put("/pmwayadmin/public-pages/$slug/banner", ['version' => 0, 'content' => $fields])->assertSessionHasErrors('content.image');
             $fields['image'] = $url;
-            $this->put("/admin/public-pages/$slug/banner", ['version' => 0, 'content' => $fields])->assertSessionHasNoErrors();
+            $this->put("/pmwayadmin/public-pages/$slug/banner", ['version' => 0, 'content' => $fields])->assertSessionHasNoErrors();
             $this->get("/$slug")->assertInertia(fn (Assert $p) => $p->where("$prop.image", $url)->where("$prop.imageAlt", 'Page illustration'));
             $fields['image'] = null;
-            $this->put("/admin/public-pages/$slug/banner", ['version' => 1, 'content' => $fields])->assertSessionHasNoErrors();
+            $this->put("/pmwayadmin/public-pages/$slug/banner", ['version' => 1, 'content' => $fields])->assertSessionHasNoErrors();
             $this->get("/$slug")->assertInertia(fn (Assert $p) => $p->where("$prop.image", null));
         }
     }
@@ -86,7 +86,7 @@ final class EditorialPublicSectionsTest extends TestCase
         Storage::fake('public');
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $this->actingAs($admin);
-        $media = $this->postJson('/admin/homepage/images', ['image' => UploadedFile::fake()->image('decoration.png', 96, 96)])->assertOk()->json('url');
+        $media = $this->postJson('/pmwayadmin/homepage/images', ['image' => UploadedFile::fake()->image('decoration.png', 96, 96)])->assertOk()->json('url');
         $recordCounts = [];
         foreach (['newsletter_issues', 'scenarios', 'trend_articles'] as $table) $recordCounts[$table] = DB::table($table)->count();
         $sections = [
@@ -98,7 +98,7 @@ final class EditorialPublicSectionsTest extends TestCase
             $page = $slug === 'insights' ? 'trends' : $slug;
             $revision = 0;
             foreach ($map as $section => $field) {
-                $uri = "/admin/public-pages/$slug/$section";
+                $uri = "/pmwayadmin/public-pages/$slug/$section";
                 $defaults = PublicPageContent::defaults($page)[$section];
                 $payload = fn ($url) => ['version' => $revision, 'content' => array_replace($defaults, [$field => $url])];
                 $this->put($uri, $payload('/storage/homepage/unavailable.png'))->assertSessionHasErrors("content.$field");

@@ -62,7 +62,7 @@ final class InterviewAiReviewTest extends TestCase
         DB::table('membership_module_access')->where('id',1)->update(['published'=>json_encode($matrix, JSON_THROW_ON_ERROR)]);
         app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
         $admin = User::factory()->create(['is_admin'=>true]);
-        $path = '/admin/ai/usage-management/request-allowances';
+        $path = '/pmwayadmin/ai/usage-management/request-allowances';
         $policy = ['enabled'=>true,'feature'=>InterviewAiReview::FEATURE,'period'=>'week','responses'=>0,'reason'=>'Interview allowance test'];
         $this->actingAs($admin)->putJson($path,$policy)->assertOk();
         $wallet = app(AiCreditService::class);

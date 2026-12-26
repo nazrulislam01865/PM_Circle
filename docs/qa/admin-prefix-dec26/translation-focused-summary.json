@@ -1,0 +1,32 @@
+{
+  "php-mounted-final": {
+    "result": "passed",
+    "tests": 15,
+    "passed": 15,
+    "assertions": 222
+  },
+  "php-unmounted-final": {
+    "result": "passed",
+    "tests": 15,
+    "passed": 15,
+    "assertions": 222
+  },
+  "related-workspace-mounted": {
+    "result": "passed",
+    "tests": 38,
+    "passed": 38,
+    "assertions": 375
+  },
+  "related-workspace-unmounted": {
+    "result": "passed",
+    "tests": 38,
+    "passed": 38,
+    "assertions": 375
+  },
+  "dictionary": {
+    "translated": 5817,
+    "total": 5841,
+    "missing": 24,
+    "provider_calls": 0
+  }
+}

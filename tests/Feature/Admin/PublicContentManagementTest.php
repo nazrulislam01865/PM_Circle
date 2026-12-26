@@ -29,20 +29,20 @@ final class PublicContentManagementTest extends TestCase
 
     public function test_page_section_management_is_authorized_and_preserves_other_sections(): void
     {
-        $this->get('/admin/public-pages/about')->assertRedirect();
+        $this->get('/pmwayadmin/public-pages/about')->assertRedirect();
         $this->actingAs(User::factory()->create(['is_admin' => false, 'email_verified_at' => now(), 'onboarding_step' => 3]))
-            ->get('/admin/public-pages/about')->assertForbidden();
+            ->get('/pmwayadmin/public-pages/about')->assertForbidden();
         $this->actingAs($this->admin());
         $this->get('/about')->assertInertia(fn (Assert $page) => $page->component('public/About')->where('content.banner.title', 'About PMwaypoint'));
-        $this->put('/admin/public-pages/about/intro', ['version' => 0, 'content' => ['title' => 'Updated introduction', 'description' => 'New text', 'enabled' => false]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/public-pages/about/intro', ['version' => 0, 'content' => ['title' => 'Updated introduction', 'description' => 'New text', 'enabled' => false]])->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/about')->assertInertia(fn (Assert $page) => $page->where('content.intro.title', 'Updated introduction')->where('content.intro.enabled', false)->has('content.features.cards', 3));
-        $this->put('/admin/public-pages/about/intro', ['version' => 0, 'content' => ['title' => 'Stale', 'description' => 'Stale', 'enabled' => true]])->assertSessionHasErrors('version');
+        $this->put('/pmwayadmin/public-pages/about/intro', ['version' => 0, 'content' => ['title' => 'Stale', 'description' => 'Stale', 'enabled' => true]])->assertSessionHasErrors('version');
         $company = PublicPageContent::defaults('about')['company'];
         $company['href'] = '//evil.example';
-        $this->put('/admin/public-pages/about/company', ['version' => 1, 'content' => $company])->assertSessionHasErrors('content.href');
+        $this->put('/pmwayadmin/public-pages/about/company', ['version' => 1, 'content' => $company])->assertSessionHasErrors('content.href');
         $features = PublicPageContent::defaults('about')['features'];
         $features['cards'] = [];
-        $this->put('/admin/public-pages/about/features', ['version' => 1, 'content' => $features])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/public-pages/about/features', ['version' => 1, 'content' => $features])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame([], PublicPageContent::load('about')['features']['cards']);
         $this->assertSame('Updated introduction', PublicPageContent::load('about')['intro']['title']);
     }
@@ -67,18 +67,18 @@ final class PublicContentManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $data = $this->payload();
-        $this->post('/admin/trend-reports', $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post('/pmwayadmin/trend-reports', $data)->assertRedirect()->assertSessionHasNoErrors();
         $id = DB::table('trend_articles')->where('slug', 'delivery-report')->value('id');
         $this->get('/pm-trends/delivery-report')->assertNotFound();
         $data['revision'] = 1;
         $data['status'] = 'published';
-        $this->put('/admin/trend-reports/'.$id, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/trend-reports/'.$id, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/pm-trends?topic=Delivery')->assertInertia(fn (Assert $page) => $page->where('reports.total', 1)->where('reports.data.0.title', 'Delivery report'));
         $this->get('/pm-trends/delivery-report')->assertInertia(fn (Assert $page) => $page->component('trends/Show')->where('article.classification', 'Editorial report')->where('article.bodyHtml', fn ($html) => ! str_contains($html, '<script') && ! str_contains($html, 'href="javascript:')));
-        $this->put('/admin/trend-reports/'.$id, $data)->assertSessionHasErrors('revision');
+        $this->put('/pmwayadmin/trend-reports/'.$id, $data)->assertSessionHasErrors('revision');
         $data['revision'] = 2;
         $data['status'] = 'archived';
-        $this->put('/admin/trend-reports/'.$id, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/trend-reports/'.$id, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/pm-trends/delivery-report')->assertNotFound();
         $this->assertDatabaseHas('trend_articles', ['id' => $id, 'status' => 'archived']);
     }

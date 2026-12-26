@@ -15,6 +15,7 @@ use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use App\Support\SignupVerificationMode;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, PrivateResetLinkResponse::class);
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, PrivateResetLinkResponse::class);
         $this->app->singleton(LoginResponse::class, RoleAwareLoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, RoleAwareLoginResponse::class);
         $this->app->singleton(LogoutResponse::class, RoleAwareLogoutResponse::class);
     }
 
@@ -61,7 +63,7 @@ class FortifyServiceProvider extends ServiceProvider
         // Password login uses Fortify for both entry points; email OTP is a separate member flow.
         Fortify::authenticateUsing(function (Request $request): ?User {
             $email = Str::lower(trim((string) $request->input('email', '')));
-            $isAdminEntry = \App\Support\ApplicationPath::matches($request, 'admin/login');
+            $isAdminEntry = $request->routeIs('admin.login.store');
             if (! $isAdminEntry && ! \App\Support\ApplicationPath::matches($request, 'login')) {
                 return null;
             }

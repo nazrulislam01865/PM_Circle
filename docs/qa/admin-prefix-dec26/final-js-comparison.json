@@ -1,0 +1,45 @@
+{
+  "Node": {
+    "baseline": {
+      "suites": 0,
+      "pass": 1114,
+      "fail": 433,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "tests": 1547,
+      "seconds": 118.774226637
+    },
+    "candidate": {
+      "suites": 0,
+      "pass": 1118,
+      "fail": 432,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "tests": 1550,
+      "seconds": 90.79781631
+    },
+    "new_failing": [],
+    "resolved": [
+      "runtime directories remain in source archives without compiled templates"
+    ],
+    "added_cases": [
+      "admin navigation and actions resolve to one canonical URL (mount: /home)",
+      "admin navigation and actions resolve to one canonical URL (mount: root)",
+      "translation admin controls use the delegated workspace permission enforced by routes"
+    ],
+    "removed_cases": [],
+    "status_transitions": [
+      {
+        "name": "runtime directories remain in source archives without compiled templates",
+        "before": {
+          "failure": 1
+        },
+        "after": {
+          "pass": 1
+        }
+      }
+    ]
+  }
+}

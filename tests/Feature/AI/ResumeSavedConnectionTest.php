@@ -22,14 +22,14 @@ final class ResumeSavedConnectionTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         Http::preventStrayRequests();
         Http::fake(['https://api.openai.com/v1/responses' => Http::sequence()->push(['error' => ['code' => 'invalid_api_key', 'message' => 'private upstream detail']], 401)->push(['status' => 'completed', 'usage' => ['input_tokens' => 100, 'output_tokens' => 80], 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode(['fields' => ['name' => 'Example Candidate', 'role' => '', 'company' => '', 'location' => '', 'summary' => ''], 'document' => array_merge(array_fill_keys(ResumeDocument::CONTACT, ''), array_fill_keys(array_keys(ResumeDocument::SECTIONS), []))])]]]]])]);
-        $this->actingAs($admin)->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()->assertJsonPath('code', 'PROVIDER_AUTH_FAILED')->assertDontSee('private upstream detail')->assertDontSee('synthetic-extraction-key');
+        $this->actingAs($admin)->postJson('/pmwayadmin/ai/feature-connection/resume_extract')->assertOk()->assertJsonPath('code', 'PROVIDER_AUTH_FAILED')->assertDontSee('private upstream detail')->assertDontSee('synthetic-extraction-key');
         // An explicit diagnostic must respect the shared cooldown after an authentication failure.
-        $this->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()
+        $this->postJson('/pmwayadmin/ai/feature-connection/resume_extract')->assertOk()
             ->assertJsonPath('connected', false)->assertJsonPath('code', 'PROVIDER_AUTH_FAILED');
         Http::assertSentCount(1);
         $this->assertDatabaseCount('ai_requests', 1);
         $this->travel(61)->seconds(); // The guard's default Retry-After is 60 seconds.
-        $this->postJson('/admin/ai/feature-connection/resume_extract')->assertOk()
+        $this->postJson('/pmwayadmin/ai/feature-connection/resume_extract')->assertOk()
             ->assertJsonPath('connected', true)->assertJsonPath('code', 'OPERATION_VERIFIED');
         Http::assertSentCount(2);
         $this->assertDatabaseCount('ai_requests', 2);

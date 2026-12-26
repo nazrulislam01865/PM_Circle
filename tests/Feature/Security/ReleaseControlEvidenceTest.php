@@ -18,7 +18,7 @@ final class ReleaseControlEvidenceTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin'=>false,'status'=>'active','onboarding_step'=>3]));
         $this->getJson(route('admin.dashboard'))->assertForbidden();
         $this->getJson(route('admin.audit-log.index'))->assertForbidden();
-        $this->putJson('/admin/ai/workspace/assistant-settings/course-assistant', [])->assertForbidden();
+        $this->putJson('/pmwayadmin/ai/workspace/assistant-settings/course-assistant', [])->assertForbidden();
     }
 
     public function test_untrusted_origins_cannot_read_credentialed_api_responses(): void

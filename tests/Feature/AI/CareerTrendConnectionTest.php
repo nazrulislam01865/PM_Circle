@@ -16,7 +16,7 @@ final class CareerTrendConnectionTest extends TestCase
     use RefreshDatabase;
 
     // Career Trends settings moved to /insights; /career-trends is now a GET-only legacy redirect.
-    private const URL = '/admin/ai/insights';
+    private const URL = '/pmwayadmin/ai/insights';
     private const MODEL = 'gemini-test-model';
 
     private function editor(): User

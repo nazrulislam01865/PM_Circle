@@ -75,7 +75,7 @@ trait AiCourseTestSupport
 
     protected function createDraft(User $user, array $changes = []): AiCourseDraft
     {
-        $this->actingAs($user)->post('/admin/learning/ai-courses', $this->brief($changes))->assertSessionHasNoErrors();
+        $this->actingAs($user)->post('/pmwayadmin/learning/ai-courses', $this->brief($changes))->assertSessionHasNoErrors();
 
         return AiCourseDraft::query()->latest('id')->firstOrFail();
     }
@@ -146,12 +146,12 @@ trait AiCourseTestSupport
     {
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn (int $i): array => ['title' => "Planned lesson $i", 'module' => 'Core', 'outcome' => "Outcome $i", 'minutes' => 6], range(1, $lessons))]);
         foreach ($draft->lessons()->get() as $lesson) {
-            $this->put("/admin/learning/ai-courses/{$draft->id}/lessons/{$lesson->id}/content", $this->contentPayload(['q' => 'Question for '.$lesson->title]))->assertSessionHasNoErrors();
+            $this->put("/pmwayadmin/learning/ai-courses/{$draft->id}/lessons/{$lesson->id}/content", $this->contentPayload(['q' => 'Question for '.$lesson->title]))->assertSessionHasNoErrors();
         }
-        $this->post("/admin/learning/ai-courses/{$draft->id}/checks")->assertSessionHasNoErrors();
-        $this->post("/admin/learning/ai-courses/{$draft->id}/submit")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/checks")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/submit")->assertSessionHasNoErrors();
         foreach ($draft->lessons()->get() as $lesson) {
-            $this->post("/admin/learning/ai-courses/{$draft->id}/lessons/{$lesson->id}/review")->assertSessionHasNoErrors();
+            $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/lessons/{$lesson->id}/review")->assertSessionHasNoErrors();
         }
 
         return $draft->refresh();

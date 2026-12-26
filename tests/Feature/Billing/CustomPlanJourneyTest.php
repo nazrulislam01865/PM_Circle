@@ -23,8 +23,8 @@ final class CustomPlanJourneyTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ADMIN = '/admin/membership-validity';
-    private const LIMITS = '/admin/ai/usage-management/request-allowances';
+    private const ADMIN = '/pmwayadmin/membership-validity';
+    private const LIMITS = '/pmwayadmin/ai/usage-management/request-allowances';
     private User $admin;
     private User $member;
     private User $other;
@@ -95,7 +95,7 @@ final class CustomPlanJourneyTest extends TestCase
         $matrix['exam_review'][3] = true;
         $matrix['exam_practice'][3] = [1];
         $matrix['exam_ai'][3] = true;
-        $this->put('/admin/module-access',['plan_codes'=>$codes,'allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),
+        $this->put('/pmwayadmin/module-access',['plan_codes'=>$codes,'allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),
             'revision'=>DB::table('membership_module_access')->value('revision'),'action'=>'publish','matrix'=>$matrix])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($this->member)->get('/simulators')->assertStatus(503);

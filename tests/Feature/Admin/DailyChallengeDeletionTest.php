@@ -16,7 +16,7 @@ final class DailyChallengeDeletionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/daily-challenge/workspace';
+    private const BASE = '/pmwayadmin/ai/daily-challenge/workspace';
 
     protected function setUp(): void
     {
@@ -102,7 +102,7 @@ final class DailyChallengeDeletionTest extends TestCase
             $this->from(self::BASE.'?list=published')->delete(self::BASE.'/published/'.$id)->assertRedirect(self::BASE.'?list=published');
             $this->assertDatabaseHas('scenarios', ['id' => $id, 'status' => 'deleted']);
             $this->get('/scenarios/'.$slug)->assertNotFound();
-            $this->put('/admin/ai/daily-challenge/'.$id.'/expires', ['expires_at' => now()->subMinutes(5)->toISOString(), 'reason' => 'Attempted expiry change'])->assertNotFound();
+            $this->put('/pmwayadmin/ai/daily-challenge/'.$id.'/expires', ['expires_at' => now()->subMinutes(5)->toISOString(), 'reason' => 'Attempted expiry change'])->assertNotFound();
         }
         $this->assertDatabaseHas('scenario_responses', ['id' => $response, 'scenario_id' => $published]);
         $this->get(self::BASE.'?list=published')->assertOk()->assertInertia(fn (Assert $page) => $page->has('published.data', 0));

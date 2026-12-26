@@ -33,7 +33,7 @@ final class LaunchRoutingTest extends TestCase
         foreach ($routes as $route) {
             $uri = $route->uri();
             $name = $route->getName() ?? '';
-            if (str_starts_with($name, 'launch.') || $uri === 'up' || $uri === '.well-known/passkey-endpoints'
+            if (str_starts_with($name, 'launch.') || $uri === 'up' || $uri === 'sitemap.xml' || $uri === '.well-known/passkey-endpoints'
                 || $uri === 'broadcasting/auth' || str_starts_with($uri, 'storage/') || str_starts_with($uri, 'webhooks/payments/')) {
                 continue;
             }
@@ -48,8 +48,8 @@ final class LaunchRoutingTest extends TestCase
     {
         foreach ([
             'login' => '/home/login', 'register' => '/home/register',
-            'dashboard' => '/home/dashboard', 'admin.login' => '/home/admin/login',
-            'admin.dashboard' => '/home/admin', 'admin.coming-soon.index' => '/home/admin/coming-soon',
+            'dashboard' => '/home/dashboard', 'admin.login' => '/home/pmwayadmin/login',
+            'admin.dashboard' => '/home/pmwayadmin/dashboard', 'admin.coming-soon.index' => '/home/pmwayadmin/coming-soon',
             'community.index' => '/home/community', 'learning.index' => '/home/learning',
             'pm-trends.index' => '/home/insights', 'events.index' => '/home/events',
             'pricing' => '/home/pricing', 'scenarios.index' => '/home/daily-challenge',
@@ -62,7 +62,7 @@ final class LaunchRoutingTest extends TestCase
         $routes = app('router')->getRoutes();
         $this->assertSame('home', $routes->match(Request::create('/home/', 'GET'))->getName());
         $this->assertSame('login', $routes->match(Request::create('/home/login', 'GET'))->getName());
-        $this->assertSame('admin.login.store', $routes->match(Request::create('/home/admin/login', 'POST'))->getName());
+        $this->assertSame('admin.login.store', $routes->match(Request::create('/home/pmwayadmin/login', 'POST'))->getName());
         $this->assertSame('contact.submit', $routes->match(Request::create('/home/contact', 'POST'))->getName());
         $this->assertSame('launch.subscribe', $routes->match(Request::create('/coming-soon/subscribe', 'POST'))->getName());
     }
@@ -76,17 +76,17 @@ final class LaunchRoutingTest extends TestCase
         $this->get('/home')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertInertia(fn (Assert $page) => $page->component('public/Home'));
         $this->get('/home/login')->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
-        $this->get('/home/admin')->assertRedirect(route('admin.login'));
+        $this->get('/home/pmwayadmin/dashboard')->assertRedirect(route('admin.login'));
         $this->get('/home/dashboard')->assertRedirect(route('login'));
         $this->get('/home/join/step/1')->assertRedirect('/home/register');
     }
 
     public function test_logical_path_matching_and_reversible_links(): void
     {
-        $this->assertSame('/admin/login', ApplicationPath::canonical('/home/admin/login'));
-        $this->assertSame('/home/admin/login', ApplicationPath::url('/admin/login'));
-        $this->assertSame('/home/admin/login', ApplicationPath::url('/home/admin/login'));
-        $this->assertTrue(ApplicationPath::matches(Request::create('/home/admin/login'), 'admin/*'));
+        $this->assertSame('/admin/login', ApplicationPath::canonical('/home/pmwayadmin/login'));
+        $this->assertSame('/home/pmwayadmin/login', ApplicationPath::url('/admin/login'));
+        $this->assertSame('/home/pmwayadmin/login', ApplicationPath::url('/home/admin/login'));
+        $this->assertTrue(ApplicationPath::matches(Request::create('/home/pmwayadmin/login'), 'admin/*'));
         $this->assertTrue(ApplicationPath::matches(Request::create('/home/login'), 'login'));
         $this->assertFalse(ApplicationPath::matches(Request::create('/home/login'), 'admin/*'));
     }

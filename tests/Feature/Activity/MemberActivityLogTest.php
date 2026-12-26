@@ -202,7 +202,7 @@ final class MemberActivityLogTest extends TestCase
         $comment = Comment::create(['post_id' => $post->id, 'author_id' => $member->id, 'body' => 'Original comment', 'check_status' => 'approved']);
         $this->actingAs($other)->deleteJson('/posts/'.$post->id)->assertForbidden();
         $this->deleteJson('/posts/'.$post->id.'/comments/'.$comment->id)->assertForbidden();
-        $this->get('/admin/audit-log')->assertForbidden();
+        $this->get('/pmwayadmin/audit-log')->assertForbidden();
         $this->actingAs($member)->deleteJson('/activity-log/history', ['confirmation' => 'CLEAR', 'request_id' => (string) Str::uuid()])->assertOk();
         $this->deleteJson('/posts/'.$post->id.'/comments/'.$comment->id)->assertOk();
         $this->deleteJson('/posts/'.$post->id, ['confirmation' => 'DELETE'])->assertOk();
@@ -210,7 +210,7 @@ final class MemberActivityLogTest extends TestCase
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
         $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $member->id, 'member_id' => $member->id, 'event' => 'comment_deleted', 'subject_id' => $comment->id]);
         $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $member->id, 'member_id' => $member->id, 'event' => 'post_deleted', 'subject_id' => $post->id]);
-        $this->actingAs($admin)->get('/admin/audit-log?member='.$member->id)->assertOk()
+        $this->actingAs($admin)->get('/pmwayadmin/audit-log?member='.$member->id)->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('admin/ActivityAuditLog')
                 ->where('memberId', $member->id)->has('events.data', 3)->has('activity.items', 3)->etc());
         $ids = array_column(app(MemberActivityFeed::class)->page($member->id, audit: true)['items'], 'id');

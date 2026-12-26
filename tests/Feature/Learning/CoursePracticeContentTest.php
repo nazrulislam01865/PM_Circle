@@ -72,11 +72,11 @@ final class CoursePracticeContentTest extends TestCase
             'options' => ['A' => 'Assess', 'B' => 'Ignore', 'C' => 'Delay', 'D' => 'Abandon'],
             'correct_option' => 'A', 'explanation' => 'Evaluate the risk.', 'is_published' => true,
         ];
-        $this->actingAs($this->user())->post("/admin/learning/courses/{$course->id}/questions", $payload)->assertForbidden();
-        $this->actingAs($admin)->post("/admin/learning/courses/{$course->id}/questions", $payload)->assertRedirect();
+        $this->actingAs($this->user())->post("/pmwayadmin/learning/courses/{$course->id}/questions", $payload)->assertForbidden();
+        $this->actingAs($admin)->post("/pmwayadmin/learning/courses/{$course->id}/questions", $payload)->assertRedirect();
         $this->assertDatabaseHas('learning_course_questions', ['course_id' => $course->id, 'prompt' => $payload['prompt']]);
         $this->assertTrue(\Illuminate\Support\Str::isUuid($course->questions()->firstOrFail()->code));
-        $this->post("/admin/learning/courses/{$course->id}/questions", [
+        $this->post("/pmwayadmin/learning/courses/{$course->id}/questions", [
             ...$payload, 'code' => 'my-question-2', 'topic_title' => 'Unrelated topic',
         ])->assertSessionHasErrors('topic_title');
         $this->assertDatabaseCount('learning_course_questions', 1);
@@ -89,12 +89,12 @@ final class CoursePracticeContentTest extends TestCase
         $header = implode(',', \App\Services\Learning\CourseQuestionImporter::LEGACY_HEADERS);
         $row = 'C-001,Foundations,Stakeholders,scenario,Easy,"What should a PM do?",Assess,Ignore,Wait,Cancel,A,"Explain why",No';
         $invalid = 'C-002,Foundations,Unknown,question,Easy,"What now?",Assess,Ignore,Wait,Cancel,A,"Explain",Yes';
-        $this->post("/admin/learning/courses/{$course->id}/questions/import", [
+        $this->post("/pmwayadmin/learning/courses/{$course->id}/questions/import", [
             'file' => UploadedFile::fake()->createWithContent('questions.csv', $header."\n".$row."\n".$invalid."\n"),
             'publish_all' => false,
         ])->assertSessionHasErrors('file');
         $this->assertDatabaseCount('learning_course_questions', 0);
-        $this->post("/admin/learning/courses/{$course->id}/questions/import", [
+        $this->post("/pmwayadmin/learning/courses/{$course->id}/questions/import", [
             'file' => UploadedFile::fake()->createWithContent('questions.csv', $header."\n".$row."\n"),
             'publish_all' => true,
         ])->assertRedirect();
@@ -102,7 +102,7 @@ final class CoursePracticeContentTest extends TestCase
             'course_id' => $course->id, 'code' => 'C-001',
             'topic_title' => 'Stakeholders', 'is_published' => true,
         ]);
-        $this->post("/admin/learning/courses/{$course->id}/questions/import", [
+        $this->post("/pmwayadmin/learning/courses/{$course->id}/questions/import", [
             'file' => UploadedFile::fake()->createWithContent('questions.csv', $header."\n".$row."\n"),
             'publish_all' => false,
         ])->assertSessionHasErrors('file');
@@ -180,7 +180,7 @@ final class CoursePracticeContentTest extends TestCase
         $other->slug = 'other-course';
         $other->save();
         $admin = $this->user(true);
-        $this->actingAs($admin)->post("/admin/learning/courses/{$course->id}/resources", [
+        $this->actingAs($admin)->post("/pmwayadmin/learning/courses/{$course->id}/resources", [
             'title' => 'Study notes', 'section_title' => 'Foundations', 'lesson_uid' => $uid, 'description' => '',
             'kind' => 'file', 'file' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf'),
             'is_published' => true,

@@ -23,14 +23,14 @@ final class ExplorePresentationSectionsTest extends TestCase
         $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','onboarding_step'=>3,'email_verified_at'=>now()]);
         $this->actingAs($admin);
         $fields = PublicPageContent::defaults('explore-menu')['resume'];
-        $img = $this->postJson('/admin/homepage/images', ['image'=>UploadedFile::fake()->image('symbol.png', 32, 32)])->assertOk()->json('url');
+        $img = $this->postJson('/pmwayadmin/homepage/images', ['image'=>UploadedFile::fake()->image('symbol.png', 32, 32)])->assertOk()->json('url');
         $fields['iconImage'] = $img;
         $fields['title'] = 'Résumé studio';
-        $this->put('/admin/public-pages/explore-menu/resume', ['version'=>0, 'content'=>$fields + ['href'=>'/dashboard']])->assertSessionHasErrors('content');
-        $this->put('/admin/public-pages/explore-menu/resume', ['version'=>0, 'content'=>$fields])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/public-pages/explore-menu/resume', ['version'=>0, 'content'=>$fields + ['href'=>'/dashboard']])->assertSessionHasErrors('content');
+        $this->put('/pmwayadmin/public-pages/explore-menu/resume', ['version'=>0, 'content'=>$fields])->assertSessionHasNoErrors();
         Auth::logout();
         $this->get('/explore-ai')->assertInertia(fn (Assert $page) => $page->where('exploreMenu.resume.iconImage', $img)->where('exploreMenu.resume.title', 'Résumé studio')->missing('exploreMenu.resume.href'));
-        $this->put('/admin/public-pages/explore-menu/resume', ['version'=>1, 'content'=>$fields])->assertRedirect();
+        $this->put('/pmwayadmin/public-pages/explore-menu/resume', ['version'=>1, 'content'=>$fields])->assertRedirect();
     }
 
     public function test_ai_philosophy_and_resume_entry_respond_to_admin_edits_without_redefining_features(): void
@@ -38,14 +38,14 @@ final class ExplorePresentationSectionsTest extends TestCase
         $this->withoutVite();
         Storage::fake('public');
         $this->actingAs(User::factory()->create(['is_admin'=>true,'status'=>'active','onboarding_step'=>3,'email_verified_at'=>now()]));
-        $image = $this->postJson('/admin/homepage/images', ['image'=>UploadedFile::fake()->image('feature.png', 256, 192)])->assertOk()->json('url');
+        $image = $this->postJson('/pmwayadmin/homepage/images', ['image'=>UploadedFile::fake()->image('feature.png', 256, 192)])->assertOk()->json('url');
         $fields = PublicPageContent::defaults('explore-ai')['philosophy'];
         $fields['title'] = 'Test philosophy';
         $fields['photoImage'] = $image;
-        $this->put('/admin/public-pages/explore-ai/philosophy', ['version'=>0,'content'=>$fields])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/public-pages/explore-ai/philosophy', ['version'=>0,'content'=>$fields])->assertSessionHasNoErrors();
         $r = PublicPageContent::defaults('ai-resume-assistant')['entry'];
         $r['guestTitle'] = 'Start a private résumé';
-        $this->put('/admin/public-pages/ai-resume-assistant/entry', ['version'=>0,'content'=>$r])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/public-pages/ai-resume-assistant/entry', ['version'=>0,'content'=>$r])->assertSessionHasNoErrors();
         Auth::logout();
         $this->get('/ai-resume-assistant')->assertInertia(fn (Assert $page) => $page->where('content.entry.guestTitle', $r['guestTitle'])->missing('resume')->missing('draft'));
         $this->get('/explore-ai')->assertInertia(fn (Assert $page) => $page->where('content.philosophy.title', 'Test philosophy')->where('content.philosophy.photoImage', $image)

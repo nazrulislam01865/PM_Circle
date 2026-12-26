@@ -63,7 +63,7 @@ final class AiCourseRichLessonTest extends TestCase
                 'options' => ['A' => 'One', 'B' => 'Two', 'C' => 'Three', 'D' => 'Four'], 'correct_option' => 'A', 'explanation' => 'Empty prompt breaks the item schema.'],
         ];
         $this->provider->queue = [[...$this->lessonResult(), 'knowledge_checks' => [$invalid[0], $valid[0], $invalid[1], $valid[1], $invalid[2], $valid[2], $invalid[3], $valid[3], $invalid[4], $invalid[5], $invalid[6]]]];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
 
         $this->assertSame('completed', AiCourseJob::query()->sole()->status);
         $rules = $this->provider->calls[0][1]['knowledge_check_rules'];
@@ -78,7 +78,7 @@ final class AiCourseRichLessonTest extends TestCase
         $this->assertSame('Your supplier warns of a two-week delay. Write the risk entry.', $content['scenario']['question']);
         $this->assertCount(2, $content['faq']);
 
-        $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
             ->where('draft.lessons.0.content.knowledgeChecks.1', [
                 'kind' => 'scenario', 'difficulty' => 'Moderate', 'questionType' => 'multiple_choice', 'prompt' => 'Which two belong in the entry?',
                 'scenarioText' => 'A supplier warns of a delay.', 'options' => ['A' => 'Cause', 'B' => 'Favourite colour', 'C' => 'Impact', 'D' => 'Lunch order'],
@@ -91,7 +91,7 @@ final class AiCourseRichLessonTest extends TestCase
             ->where('options.questionTypes.0.label', 'Single choice')
             ->where('options.difficulties', [['value' => 'Easy', 'label' => 'Easy'], ['value' => 'Moderate', 'label' => 'Moderate'], ['value' => 'Hard', 'label' => 'Hard']])
             ->where('options.questionKinds', [['value' => 'question', 'label' => 'Standard question'], ['value' => 'scenario', 'label' => 'Scenario-based question']]));
-        $this->post("/admin/learning/ai-courses/{$draft->id}/checks")->assertSessionHas('status', 'Structure checks passed. Human review is still required.');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/checks")->assertSessionHas('status', 'Structure checks passed. Human review is still required.');
     }
 
     public function test_a_lesson_with_no_valid_knowledge_check_fails_and_is_metered(): void
@@ -101,7 +101,7 @@ final class AiCourseRichLessonTest extends TestCase
         $bad['options']['B'] = 'cause';
         // The model is asked once more for an answer in the course format; both answers are metered.
         $this->provider->queue = [[...$this->lessonResult(), 'knowledge_checks' => [$bad]], [...$this->lessonResult(), 'knowledge_checks' => [$bad]]];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHas('status', 'The job failed. Check the job status and AI Setup.');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHas('status', 'The job failed. Check the job status and AI Setup.');
         $job = AiCourseJob::query()->sole();
         $this->assertCount(2, $this->provider->calls);
         $this->assertSame(['failed', 'INVALID_AI_RESPONSE', 900], [$job->status, $job->error_code, $job->actual_tokens]);
@@ -115,18 +115,18 @@ final class AiCourseRichLessonTest extends TestCase
         [, $draft, $lesson] = $this->draftWithLesson();
         $lesson->forceFill(['content' => ['module' => 'Core', 'blocks' => [['title' => 'T', 'text' => 'X']], 'takeaways' => ['a'], 'prompt' => 'p', 'cue' => ['front' => 'f', 'back' => 'b'],
             'quiz' => ['q' => 'q', 'options' => ['A', 'B', 'C'], 'correct' => 0, 'why' => 'w']]])->save();
-        $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
             ->where('draft.lessons.0.content.knowledgeChecks', [])->where('draft.lessons.0.content.glossary', [])
             ->where('draft.lessons.0.content.scenario', null)->where('draft.lessons.0.content.faq', []));
         // Rule 8: an old draft has no knowledge checks yet.
-        $this->post("/admin/learning/ai-courses/{$draft->id}/checks")->assertSessionHasErrors('checks');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/checks")->assertSessionHasErrors('checks');
         $this->assertSame(['knowledge checks'], $draft->refresh()->qa['issues'][0]['missing']);
     }
 
     public function test_lesson_content_put_validates_knowledge_checks_with_the_course_rules(): void
     {
         [, $draft, $lesson] = $this->draftWithLesson();
-        $url = "/admin/learning/ai-courses/{$draft->id}/lessons/{$lesson->id}/content";
+        $url = "/pmwayadmin/learning/ai-courses/{$draft->id}/lessons/{$lesson->id}/content";
         $cases = [
             [['options' => ['A' => 'Cause', 'B' => 'cause', 'C' => 'Date', 'D' => 'Status']], 'knowledge_checks.0.options', 'Enter different answer options.'],
             [['options' => ['A' => 'Cause', 'B' => '', 'C' => 'Date', 'D' => 'Status']], 'knowledge_checks.0.options', 'Provide all four answer options.'],
@@ -170,13 +170,13 @@ final class AiCourseRichLessonTest extends TestCase
         $this->put($url, $body)->assertSessionHasNoErrors();
         $this->assertCount(3, $lesson->refresh()->content['knowledge_checks']);
         $this->assertCount(1, $lesson->content['faq']);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/checks")->assertSessionHas('status');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/checks")->assertSessionHas('status');
 
         // Rule 8: a stored check that breaks its type rules fails the structure check.
         $content = $lesson->content;
         $content['knowledge_checks'][0]['correct_option'] = 'E';
         $lesson->forceFill(['content' => $content])->save();
-        $this->post("/admin/learning/ai-courses/{$draft->id}/checks")->assertSessionHasErrors('checks');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/checks")->assertSessionHasErrors('checks');
         $this->assertSame([['name' => 'Planned lesson', 'missing' => ['knowledge checks']]], $draft->refresh()->qa['issues']);
     }
 }

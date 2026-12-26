@@ -22,7 +22,7 @@ final class PublicShareMetadataTest extends TestCase
         $this->assertSame('https://pmwaypoint.example/images/branding/pmwaypoint.png', $meta['image']);
         $request->setUserResolver(fn () => (object) ['id'=>123]);
         $this->assertNull(PublicShareMetadata::forPage($request, $page));
-        $this->assertNull(PublicShareMetadata::forPage(Request::create('/admin/newsroom/published-story'), $page));
+        $this->assertNull(PublicShareMetadata::forPage(Request::create('/pmwayadmin/newsroom/published-story'), $page));
     }
 
     public function test_mounted_public_story_and_home_are_resolved_while_invalid_origin_is_rejected(): void
@@ -71,7 +71,7 @@ final class PublicShareMetadataTest extends TestCase
         $props = ['content'=>['helpCentre'=>['title'=>'Public page'], 'complaints'=>['description'=>'Description'], 'banner'=>['title'=>'Private field','metaTitle'=>'Private field']]];
         foreach ([
             ['community/PostShow','/posts/1'], ['public/GrowthSearch','/search?q=secret'],
-            ['public/About','/admin/about'], ['public/Pricing','/pricing?view=checkout'],
+            ['public/About','/pmwayadmin/about'], ['public/Pricing','/pricing?view=checkout'],
             ['public/Terms','/terms?version=legal-1'], ['public/Support','/contact?view=support'],
             ['exam/MemberSample','/exam-simulator/pmp/details'], ['auth/login','/login'],
         ] as [$component,$path]) {

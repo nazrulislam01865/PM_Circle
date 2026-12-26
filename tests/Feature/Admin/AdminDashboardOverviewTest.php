@@ -31,11 +31,11 @@ final class AdminDashboardOverviewTest extends TestCase
 
     public function test_admin_dashboard_is_protected_and_has_a_dynamic_overview(): void
     {
-        $this->get('/admin')->assertRedirect();
+        $this->get('/pmwayadmin/dashboard')->assertRedirect();
         $member = User::factory()->create(['is_admin' => false, 'email_verified_at' => now()]);
-        $this->actingAs($member)->get('/admin')->assertForbidden();
+        $this->actingAs($member)->get('/pmwayadmin/dashboard')->assertForbidden();
 
-        $this->actingAs($this->admin())->get('/admin?days=30')->assertOk()->assertInertia(
+        $this->actingAs($this->admin())->get('/pmwayadmin/dashboard?days=30')->assertOk()->assertInertia(
             fn (Assert $page) => $page->component('admin/Dashboard')
                 ->where('days', 30)
                 ->has('series', 30)
@@ -71,7 +71,7 @@ final class AdminDashboardOverviewTest extends TestCase
         ]);
 
         Cache::flush();
-        $this->actingAs($admin)->get('/admin')->assertOk()->assertInertia(
+        $this->actingAs($admin)->get('/pmwayadmin/dashboard')->assertOk()->assertInertia(
             fn (Assert $page) => $page->component('admin/Dashboard')
                 ->where('stats.members.value', 1)
                 ->where('stats.learners.value', 1)
@@ -85,7 +85,7 @@ final class AdminDashboardOverviewTest extends TestCase
 
     public function test_unexpected_query_values_use_a_safe_default(): void
     {
-        $this->actingAs($this->admin())->get('/admin?days[]=90')->assertOk()->assertInertia(
+        $this->actingAs($this->admin())->get('/pmwayadmin/dashboard?days[]=90')->assertOk()->assertInertia(
             fn (Assert $page) => $page->component('admin/Dashboard')->where('days', 7)->has('series', 7)
         );
     }

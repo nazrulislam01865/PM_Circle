@@ -12,7 +12,7 @@ final class AssistantBasicSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = '/admin/ai/workspace/assistant-settings/resume-assistant';
+    private const URL = '/pmwayadmin/ai/workspace/assistant-settings/resume-assistant';
 
     private function setupFeatures(): User
     {

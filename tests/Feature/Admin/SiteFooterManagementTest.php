@@ -31,10 +31,10 @@ final class SiteFooterManagementTest extends TestCase
 
     public function test_only_admin_can_edit_the_shared_footer(): void
     {
-        $this->get('/admin/footer')->assertRedirect();
+        $this->get('/pmwayadmin/footer')->assertRedirect();
         $this->actingAs(User::factory()->create(['onboarding_step' => 3, 'email_verified_at' => now()]))
-            ->get('/admin/footer')->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/footer')->assertOk();
+            ->get('/pmwayadmin/footer')->assertForbidden();
+        $this->actingAs($this->admin())->get('/pmwayadmin/footer')->assertOk();
     }
 
     public function test_footer_updates_are_atomic_and_leave_pmp_page_content_intact(): void
@@ -50,7 +50,7 @@ final class SiteFooterManagementTest extends TestCase
         ];
         $footer['socials'] = [['label' => 'Network', 'href' => 'https://example.org/profile', 'icon' => 'globe', 'image' => '']];
         $footer['member_links'] = [['label' => 'Privacy', 'href' => '/privacy']];
-        $this->put('/admin/footer', ['footer' => $footer, 'version' => $revision])->assertRedirect('/admin/footer');
+        $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $revision])->assertRedirect('/pmwayadmin/footer');
         $saved = PmpPublicContent::load();
         $this->assertSame('Our community', $saved['footer']['description']);
         $this->assertSame($footer['columns'], $saved['footer']['columns']);
@@ -60,7 +60,7 @@ final class SiteFooterManagementTest extends TestCase
         $this->assertSame($before['plans'], $saved['plans']);
         $this->assertSame($revision + 1, $this->version());
         $footer['description'] = 'Overwritten';
-        $this->put('/admin/footer', ['footer' => $footer, 'version' => $revision])->assertSessionHasErrors('version');
+        $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $revision])->assertSessionHasErrors('version');
         $this->assertSame('Our community', PmpPublicContent::load()['footer']['description']);
     }
 
@@ -95,13 +95,13 @@ final class SiteFooterManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $footer = PmpPublicContent::defaults()['footer'];
-        foreach (['/admin', '//example.org', 'javascript:alert(1)', '/careers', 'http://example.org'] as $unsafe) {
+        foreach (['/admin','/pmwayadmin/dashboard', '//example.org', 'javascript:alert(1)', '/careers', 'http://example.org'] as $unsafe) {
             $footer['bottom_links'] = [['label' => 'Invalid', 'href' => $unsafe]];
-            $this->put('/admin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.bottom_links.0.href');
+            $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.bottom_links.0.href');
         }
         $footer['bottom_links'] = [];
         $footer['socials'][0]['href'] = 'javascript:alert(1)';
-        $this->put('/admin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.socials.0.href');
+        $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.socials.0.href');
         $this->assertSame(0, HomePageContent::query()->where('key', PmpPublicContent::KEY)->count());
     }
 
@@ -115,7 +115,7 @@ final class SiteFooterManagementTest extends TestCase
             $footer[$field] = [];
         }
         $footer['show_member_notice'] = false;
-        $this->put('/admin/footer', ['footer' => $footer, 'version' => $this->version()])->assertRedirect('/admin/footer');
+        $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $this->version()])->assertRedirect('/pmwayadmin/footer');
         $saved = PmpPublicContent::load()['footer'];
         $this->assertSame('PMwaypoint', $saved['brand_name']);
         foreach (['columns', 'socials', 'bottom_links', 'member_links'] as $field) {
@@ -129,18 +129,18 @@ final class SiteFooterManagementTest extends TestCase
         $this->actingAs($this->admin());
         $footer = PmpPublicContent::defaults()['footer'];
         $footer['brand_logo'] = 'https://example.org/logo.png';
-        $this->put('/admin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.brand_logo');
+        $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.brand_logo');
         $footer['brand_logo'] = '';
         $footer['socials'][0]['image'] = 'https://example.org/icon.png';
-        $this->put('/admin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.socials.0.image');
+        $this->put('/pmwayadmin/footer', ['footer' => $footer, 'version' => $this->version()])->assertSessionHasErrors('footer.socials.0.image');
     }
 
     public function test_old_navigation_editor_redirects_and_cannot_create_footer_menu_options(): void
     {
         $this->actingAs($this->admin());
-        $this->get('/admin/navigation?category=footer_menu')->assertRedirect('/admin/footer');
-        $this->get('/admin/exam-simulator/pmp?section=footer')->assertRedirect('/admin/footer');
-        $this->post('/admin/navigation', ['category' => 'footer_menu', 'label' => 'Old menu', 'value' => '/about'])->assertSessionHasErrors('category');
+        $this->get('/pmwayadmin/navigation?category=footer_menu')->assertRedirect('/pmwayadmin/footer');
+        $this->get('/pmwayadmin/exam-simulator/pmp?section=footer')->assertRedirect('/pmwayadmin/footer');
+        $this->post('/pmwayadmin/navigation', ['category' => 'footer_menu', 'label' => 'Old menu', 'value' => '/about'])->assertSessionHasErrors('category');
     }
 
     public function test_legacy_footer_brand_and_social_configuration_are_preserved(): void

@@ -36,13 +36,13 @@ final class FeatureSettingsTest extends TestCase
     public function test_settings_pages_and_actions_require_only_an_active_verified_admin(): void
     {
         $this->withoutVite();
-        $pages = ['/admin/ai/pmp-settings', '/admin/ai/daily-challenge', '/admin/ai/daily-challenge/workspace', '/admin/ai/career-trends', '/admin/ai/insights'];
+        $pages = ['/pmwayadmin/ai/pmp-settings', '/pmwayadmin/ai/daily-challenge', '/pmwayadmin/ai/daily-challenge/workspace', '/pmwayadmin/ai/career-trends', '/pmwayadmin/ai/insights'];
         // The settings updates live on these routes (/career-trends is a GET-only legacy redirect).
-        $updates = ['/admin/ai/pmp-settings', '/admin/ai/daily-challenge', '/admin/ai/insights'];
+        $updates = ['/pmwayadmin/ai/pmp-settings', '/pmwayadmin/ai/daily-challenge', '/pmwayadmin/ai/insights'];
         $admin = $this->admin();
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
         // /daily-challenge and /career-trends now redirect; assert the pages they lead to render.
-        foreach (['/admin/ai/pmp-settings', '/admin/ai/daily-challenge/workspace', '/admin/ai/insights'] as $url) {
+        foreach (['/pmwayadmin/ai/pmp-settings', '/pmwayadmin/ai/daily-challenge/workspace', '/pmwayadmin/ai/insights'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
         foreach ([
@@ -60,9 +60,9 @@ final class FeatureSettingsTest extends TestCase
                 $this->putJson($url, [])->assertForbidden();
             }
             foreach (['pmp', 'daily-challenge'] as $feature) {
-                $this->postJson('/admin/ai/feature-connection/'.$feature)->assertForbidden();
+                $this->postJson('/pmwayadmin/ai/feature-connection/'.$feature)->assertForbidden();
             }
-            $this->postJson('/admin/ai/daily-challenge/generate')->assertForbidden();
+            $this->postJson('/pmwayadmin/ai/daily-challenge/generate')->assertForbidden();
         }
     }
 
@@ -73,7 +73,7 @@ final class FeatureSettingsTest extends TestCase
         $examBefore = app(PmpExamSettings::class)->get();
         $limitsBefore = DB::table('ai_chat_limit_policies')->orderBy('id')->get()->toArray();
         $featuresBefore = DB::table('ai_features')->where('code', 'pmp_explain')->first();
-        $url = '/admin/ai/pmp-settings';
+        $url = '/pmwayadmin/ai/pmp-settings';
         $this->actingAs($this->admin())->from($url)->put($url, ['features' => [
             'pmp_explain' => ['enabled' => true, 'model' => 'gpt-5-nano'],
             'pmp_followup' => ['enabled' => false, 'model' => 'gpt-5-nano'],
@@ -94,7 +94,7 @@ final class FeatureSettingsTest extends TestCase
         config()->set('pm-ai.allowed_models', ['gpt-5-nano']);
         $this->artisan('pm-ai:setup-pmp-chat', self::PMP_SETUP)->assertExitCode(0);
         $before = DB::table('ai_features')->whereIn('code', ['pmp_explain', 'pmp_followup'])->pluck('model', 'code')->all();
-        $url = '/admin/ai/pmp-settings';
+        $url = '/pmwayadmin/ai/pmp-settings';
         $this->actingAs($this->admin())->from($url)->put($url, ['features' => [
             'pmp_explain' => ['enabled' => false],
             'pmp_followup' => ['enabled' => false],
@@ -111,15 +111,15 @@ final class FeatureSettingsTest extends TestCase
         $this->artisan('pm-ai:setup-pmp-chat', self::PMP_SETUP)->assertExitCode(0);
         $this->actingAs($this->admin());
         $route = ['primary_model' => 'gpt-5-nano', 'strategy' => 'primary_only', 'enabled' => false];
-        $this->putJson('/admin/ai/workspace/features/pmp_followup', $route)->assertOk();
-        $this->putJson('/admin/ai/workspace/features/pmp_explain', $route)->assertOk();
-        $this->get('/admin/ai/pmp-settings')->assertOk()->assertInertia(fn ($page) => $page
+        $this->putJson('/pmwayadmin/ai/workspace/features/pmp_followup', $route)->assertOk();
+        $this->putJson('/pmwayadmin/ai/workspace/features/pmp_explain', $route)->assertOk();
+        $this->get('/pmwayadmin/ai/pmp-settings')->assertOk()->assertInertia(fn ($page) => $page
             ->where('features.pmp_explain.enabled', false)->where('features.pmp_followup.enabled', false));
-        $this->putJson('/admin/ai/workspace/features/pmp_followup', [...$route, 'enabled' => true])
+        $this->putJson('/pmwayadmin/ai/workspace/features/pmp_followup', [...$route, 'enabled' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('enabled');
-        $this->putJson('/admin/ai/workspace/features/pmp_explain', [...$route, 'enabled' => true])->assertOk();
-        $this->putJson('/admin/ai/workspace/features/pmp_followup', [...$route, 'enabled' => true])->assertOk();
-        $this->get('/admin/ai/pmp-settings')->assertOk()->assertInertia(fn ($page) => $page
+        $this->putJson('/pmwayadmin/ai/workspace/features/pmp_explain', [...$route, 'enabled' => true])->assertOk();
+        $this->putJson('/pmwayadmin/ai/workspace/features/pmp_followup', [...$route, 'enabled' => true])->assertOk();
+        $this->get('/pmwayadmin/ai/pmp-settings')->assertOk()->assertInertia(fn ($page) => $page
             ->where('features.pmp_explain.enabled', true)->where('features.pmp_followup.enabled', true));
     }
 
@@ -156,7 +156,7 @@ final class FeatureSettingsTest extends TestCase
         $this->actingAs($admin);
         $pmpBefore = app(PmpExamSettings::class)->get();
         foreach (['daily-challenge', 'pmp'] as $feature) {
-            $url = '/admin/ai/feature-connection/'.$feature;
+            $url = '/pmwayadmin/ai/feature-connection/'.$feature;
             $receipt = $this->postJson($url)->assertOk()->assertJsonPath('pending', true)->assertDontSee('synthetic-daily-secret')->json();
             // The test runs inline after commit, so the request is already settled; re-executing must not resend.
             $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
@@ -209,14 +209,14 @@ final class FeatureSettingsTest extends TestCase
             return Http::response(['id' => 'test-shared', 'status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($payload)]]]], 'usage' => ['input_tokens' => 50, 'output_tokens' => 30]]);
         });
         foreach ($results as $operation => $payload) {
-            $url = '/admin/ai/workspace/connection/'.$operation;
+            $url = '/pmwayadmin/ai/workspace/connection/'.$operation;
             $options = $this->getJson($url)->assertOk()->assertJsonPath('default_name', null)->assertJsonPath('credentials.0.id', (string) $key)->assertJsonPath('credentials.0.shared', true)->assertDontSee('synthetic-shared-secret')->json();
             $this->assertNotContains((string) $moderation, array_column($options['credentials'], 'id'));
             $data = ['credential_id' => $key, 'expected' => 'default', 'primary_model' => 'gpt-5-nano', 'expected_model' => 'gpt-5-nano'];
             $this->putJson($url, [...$data, 'credential_id' => $moderation])->assertUnprocessable();
             $this->putJson($url, $data)->assertOk();
             $this->getJson($url)->assertOk()->assertJsonPath('connection.configured', true)->assertJsonPath('connection.connected', false);
-            $diagnostic = '/admin/ai/feature-connection/'.($operation === 'scenario_generate' ? 'daily-challenge' : 'daily-challenge-review');
+            $diagnostic = '/pmwayadmin/ai/feature-connection/'.($operation === 'scenario_generate' ? 'daily-challenge' : 'daily-challenge-review');
             $receipt = $this->postJson($diagnostic)->assertOk()->assertJsonPath('pending', true)->json();
             $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
             $this->assertNull($row->user_id);
@@ -252,7 +252,7 @@ final class FeatureSettingsTest extends TestCase
         foreach ($results as $code => $result) {
             $payload = $result;
             DB::table('ai_features')->where('code', $code)->update(['enabled' => true, 'model' => 'gpt-5-nano']);
-            $url = '/admin/ai/feature-connection/'.$code;
+            $url = '/pmwayadmin/ai/feature-connection/'.$code;
             $receipt = $this->actingAs($this->admin())->postJson($url)->assertOk()->assertJsonPath('pending', true)->json();
             $row = DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->first();
             $this->assertNull($row->user_id);
@@ -270,7 +270,7 @@ final class FeatureSettingsTest extends TestCase
         ]);
         $admin = $this->admin();
         $this->actingAs($admin);
-        $url = '/admin/ai/feature-connection/daily-challenge-review';
+        $url = '/pmwayadmin/ai/feature-connection/daily-challenge-review';
         $envelope = static fn (array $payload) => ['id' => 'synthetic-review', 'status' => 'completed',
             'output' => [['content' => [['type' => 'output_text', 'text' => json_encode($payload)]]]],
             'usage' => ['input_tokens' => 50, 'output_tokens' => 30]];
@@ -299,8 +299,8 @@ final class FeatureSettingsTest extends TestCase
         $this->getJson($url.'/'.$first)->assertOk()->assertJsonPath('code', 'PROVIDER_STATUS_UNKNOWN');
         $this->assertTrue(app(FeatureConnectionStatus::class)->status('daily-challenge-review', 'gpt-5-nano')['connected']);
         // Optional, authorized financial settlement remains independent of testing.
-        $this->postJson('/admin/ai/requests/'.$first.'/refund-unknown', ['reason' => 'Confirmed provider outcome in billing records.', 'upstream_reconciled' => false])->assertUnprocessable();
-        $this->postJson('/admin/ai/requests/'.$first.'/refund-unknown', ['reason' => 'Confirmed provider outcome in billing records.', 'upstream_reconciled' => true])->assertOk();
+        $this->postJson('/pmwayadmin/ai/requests/'.$first.'/refund-unknown', ['reason' => 'Confirmed provider outcome in billing records.', 'upstream_reconciled' => false])->assertUnprocessable();
+        $this->postJson('/pmwayadmin/ai/requests/'.$first.'/refund-unknown', ['reason' => 'Confirmed provider outcome in billing records.', 'upstream_reconciled' => true])->assertOk();
         $this->assertDatabaseHas('ai_requests', ['id' => $row->id, 'status' => 'failed', 'error_code' => 'RECONCILED_NO_DELIVERABLE']);
         $this->assertFalse(DB::table('ai_request_budget_allocations')->where('request_id', $row->id)->where('finalized', false)->exists());
         $this->assertTrue(DB::table('ai_request_budget_allocations')->where('request_id', $row->id)->where('actual_usd', '>', 0)->exists());
@@ -312,9 +312,9 @@ final class FeatureSettingsTest extends TestCase
         $this->configureGenerationDiagnostic();
         config()->set('pm-ai.global_daily_budget_usd', 0);
         Http::fake();
-        $this->actingAs($this->admin())->postJson('/admin/ai/feature-connection/pmp')->assertOk()->assertJsonPath('code', 'BUDGET_NOT_CONFIGURED');
+        $this->actingAs($this->admin())->postJson('/pmwayadmin/ai/feature-connection/pmp')->assertOk()->assertJsonPath('code', 'BUDGET_NOT_CONFIGURED');
         config()->set('pm-ai.enabled', false);
-        $this->postJson('/admin/ai/feature-connection/daily-challenge')->assertOk()->assertJsonPath('code', 'FEATURE_DISABLED');
+        $this->postJson('/pmwayadmin/ai/feature-connection/daily-challenge')->assertOk()->assertJsonPath('code', 'FEATURE_DISABLED');
         $this->assertDatabaseCount('ai_requests', 0);
         Http::assertNothingSent();
     }
@@ -328,16 +328,16 @@ final class FeatureSettingsTest extends TestCase
         config()->set('pm-ai.post_check_provider', 'responses');
         Http::fake();
         $this->actingAs($this->admin());
-        $daily = '/admin/ai/feature-connection/daily-challenge';
+        $daily = '/pmwayadmin/ai/feature-connection/daily-challenge';
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->postJson($daily)->assertOk();
         }
         $this->postJson($daily)->assertStatus(429)->assertHeader('Retry-After');
-        $this->postJson('/admin/ai/feature-connection/pmp')->assertOk();
-        $this->postJson('/admin/ai/feature-connection/feed-moderation')->assertNotFound();
-        $this->postJson('/admin/ai/feed-moderation/test')->assertNotFound();
-        $this->postJson('/admin/ai/insights/connection-test', ['provider' => 'openai'])->assertOk();
-        $this->getJson('/admin/ai/insights/connection-test/11111111-1111-4111-8111-111111111111')->assertNotFound();
+        $this->postJson('/pmwayadmin/ai/feature-connection/pmp')->assertOk();
+        $this->postJson('/pmwayadmin/ai/feature-connection/feed-moderation')->assertNotFound();
+        $this->postJson('/pmwayadmin/ai/feed-moderation/test')->assertNotFound();
+        $this->postJson('/pmwayadmin/ai/insights/connection-test', ['provider' => 'openai'])->assertOk();
+        $this->getJson('/pmwayadmin/ai/insights/connection-test/11111111-1111-4111-8111-111111111111')->assertNotFound();
         Http::assertNothingSent();
         $this->travel(61)->seconds();
         $this->postJson($daily)->assertOk();

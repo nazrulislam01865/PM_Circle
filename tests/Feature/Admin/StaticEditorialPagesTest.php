@@ -32,10 +32,10 @@ final class StaticEditorialPagesTest extends TestCase
             $this->actingAs($admin);
             $revision = 0;
             foreach (PublicPageContent::defaults($key) as $section => $fields) {
-                $this->get("/admin/public-pages/{$key}?section={$section}")->assertOk();
+                $this->get("/pmwayadmin/public-pages/{$key}?section={$section}")->assertOk();
                 $field = array_key_first($fields);
                 $fields[$field] = "Edited {$section} title or copy";
-                $this->put("/admin/public-pages/{$key}/{$section}", ['version' => $revision++, 'content' => $fields])->assertRedirect()->assertSessionHasNoErrors();
+                $this->put("/pmwayadmin/public-pages/{$key}/{$section}", ['version' => $revision++, 'content' => $fields])->assertRedirect()->assertSessionHasNoErrors();
             }
             auth()->logout();
             $this->get($url)->assertOk()->assertInertia(function (Assert $page) use ($key, $component, $prop) {
@@ -60,9 +60,9 @@ final class StaticEditorialPagesTest extends TestCase
         foreach (PublicPageContent::defaults('help-guides') as $key => $fields) {
             $fields['guide2Title'] = "Updated {$key} guide";
             $fields['guide2Step1'] = "Updated {$key} instruction";
-            $this->get("/admin/public-pages/help-guides?section={$key}")->assertOk()
+            $this->get("/pmwayadmin/public-pages/help-guides?section={$key}")->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->where('section', $key));
-            $this->put("/admin/public-pages/help-guides/{$key}", ['version' => $revision++, 'content' => $fields])
+            $this->put("/pmwayadmin/public-pages/help-guides/{$key}", ['version' => $revision++, 'content' => $fields])
                 ->assertSessionHasNoErrors();
         }
         auth()->logout();
@@ -79,11 +79,11 @@ final class StaticEditorialPagesTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now(), 'onboarding_step' => 3]);
         $this->actingAs($admin);
         $file = \Illuminate\Http\UploadedFile::fake()->image('editorial.png', 75, 75);
-        $url = $this->postJson('/admin/homepage/images', ['image' => $file])->assertOk()->json('url');
+        $url = $this->postJson('/pmwayadmin/homepage/images', ['image' => $file])->assertOk()->json('url');
         foreach ([['policy-centre','privacy','documentImage'], ['public-support','contactCards','emailIcon'], ['public-search','results','emptyIcon']] as [$page, $section, $field]) {
             $fields = PublicPageContent::defaults($page)[$section];
-            $this->get("/admin/public-pages/{$page}?section={$section}")->assertInertia(fn (Assert $p) => $p->where('mediaFields', fn ($fields) => collect($fields)->contains($field)));
-            $this->put("/admin/public-pages/{$page}/{$section}", ['version' => 0, 'content' => [...$fields, $field => $url]])->assertSessionHasNoErrors();
+            $this->get("/pmwayadmin/public-pages/{$page}?section={$section}")->assertInertia(fn (Assert $p) => $p->where('mediaFields', fn ($fields) => collect($fields)->contains($field)));
+            $this->put("/pmwayadmin/public-pages/{$page}/{$section}", ['version' => 0, 'content' => [...$fields, $field => $url]])->assertSessionHasNoErrors();
         }
         auth()->logout();
         $this->get('/privacy')->assertOk()->assertInertia(fn (Assert $p) => $p->where('policyFrame.documentImage', $url)->has('legalPage'));

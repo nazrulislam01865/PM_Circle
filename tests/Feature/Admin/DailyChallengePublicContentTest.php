@@ -40,12 +40,12 @@ final class DailyChallengePublicContentTest extends TestCase
             $key = array_key_first($fields);
             $fields[$key] = "Edited $section";
             $expected[$section] = $fields;
-            $this->get("/admin/public-pages/daily-challenge?section=$section")->assertOk()
+            $this->get("/pmwayadmin/public-pages/daily-challenge?section=$section")->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->where('section', $section));
-            $this->put("/admin/public-pages/daily-challenge/$section", ['version' => $version++, 'content' => $fields])
+            $this->put("/pmwayadmin/public-pages/daily-challenge/$section", ['version' => $version++, 'content' => $fields])
                 ->assertRedirect()->assertSessionHasNoErrors();
         }
-        $this->put('/admin/public-pages/daily-challenge/banner', ['version' => 0, 'content' => $expected['banner']])
+        $this->put('/pmwayadmin/public-pages/daily-challenge/banner', ['version' => 0, 'content' => $expected['banner']])
             ->assertSessionHasErrors('version');
 
         Auth::logout();
@@ -61,7 +61,7 @@ final class DailyChallengePublicContentTest extends TestCase
 
     public function test_regular_member_cannot_edit_challenge_sections_or_change_dynamic_feature_fields(): void
     {
-        $url = '/admin/public-pages/daily-challenge/featured';
+        $url = '/pmwayadmin/public-pages/daily-challenge/featured';
         $member = User::factory()->create(['is_admin' => false, 'status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $fields = PublicPageContent::defaults('daily-challenge')['featured'];
         $this->actingAs($member)->put($url, ['version' => 0, 'content' => $fields])->assertForbidden();

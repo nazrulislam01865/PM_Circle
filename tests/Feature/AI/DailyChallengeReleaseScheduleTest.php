@@ -17,7 +17,7 @@ final class DailyChallengeReleaseScheduleTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/daily-challenge/workspace';
+    private const BASE = '/pmwayadmin/ai/daily-challenge/workspace';
 
     protected function setUp(): void
     {

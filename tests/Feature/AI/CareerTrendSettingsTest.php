@@ -17,7 +17,7 @@ final class CareerTrendSettingsTest extends TestCase
         $this->withoutVite();
         $member = User::factory()->create(['is_admin' => false]);
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $this->actingAs($member)->get($url)->assertForbidden();
         $this->actingAs($member)->put($url, CareerTrendSettings::defaults())->assertForbidden();
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
@@ -37,7 +37,7 @@ final class CareerTrendSettingsTest extends TestCase
     {
         $this->withoutVite();
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $snapshot = [
             'evidence.newsDays' => 12,
             'research.candidateTarget' => 9,
@@ -67,7 +67,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_title_guidance_is_saved_and_legacy_language_is_forced_to_english(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $legacy = array_replace(CareerTrendSettings::defaults(), ['language' => 'Bangla']);
         unset($legacy['template_title']);
         DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode($legacy)]);
@@ -86,7 +86,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_long_editorial_configuration_is_saved_without_truncation(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $settings = app(CareerTrendSettings::class)->get();
         $ai = array_intersect_key($settings, array_flip(CareerTrendSettings::sectionFields('ai')));
         $fields = ['template_title', 'template_summary', 'template_tone', 'template_body', 'report_guidance', 'cover_prompt', ...array_keys(CareerTrendSettings::SECTION_GUIDANCE)];
@@ -110,7 +110,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_source_settings_allow_more_than_sixteen_distinct_publisher_domains(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $settings = app(CareerTrendSettings::class)->get();
         $sources = array_intersect_key($settings, array_flip(CareerTrendSettings::sectionFields('content')));
         $domains = array_map(fn ($n) => 'publisher'.$n.'.example.com', range(1, 60));
@@ -153,7 +153,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_keyword_only_settings_do_not_require_legacy_topics(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $values = array_replace(CareerTrendSettings::defaults(), [
             'keywords' => 'Risk management, Communication, risk management', 'topics' => [],
         ]);
@@ -168,7 +168,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_automatic_category_and_two_hundred_rotation_entries(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $settings = app(CareerTrendSettings::class)->get();
         DB::table('career_trend_settings')->where('id', 1)->update(['settings' => json_encode(array_replace($settings, ['primary_category' => 'AI & Technology']))]);
         $ai = array_intersect_key($settings, array_flip(CareerTrendSettings::sectionFields('ai')));
@@ -193,7 +193,7 @@ final class CareerTrendSettingsTest extends TestCase
         $admin = User::factory()->create(['is_admin'=>true]);
         $values = CareerTrendSettings::defaults();
         DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode(array_replace($values,['research_tool_price_usd'=>'1','research_reserve_usd'=>'0.01']))]);
-        $this->actingAs($admin)->put('/admin/ai/career-trends',$values)->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/ai/career-trends',$values)->assertSessionHasNoErrors();
         $saved = app(CareerTrendSettings::class)->get();
         $this->assertArrayNotHasKey('research_tool_price_usd',$saved);
         $this->assertArrayNotHasKey('research_reserve_usd',$saved);
@@ -201,7 +201,7 @@ final class CareerTrendSettingsTest extends TestCase
     public function test_insights_ai_tab_saves_multiple_slots_and_source_tab_cannot_replace_them(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights';
+        $url = '/pmwayadmin/ai/insights';
         $values = app(CareerTrendSettings::class)->get();
         $ai = array_intersect_key($values, array_flip(CareerTrendSettings::sectionFields('ai')));
         $ai = array_replace($ai, [

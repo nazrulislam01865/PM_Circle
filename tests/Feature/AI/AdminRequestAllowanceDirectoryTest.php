@@ -12,7 +12,7 @@ final class AdminRequestAllowanceDirectoryTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGE = '/admin/ai/usage-management';
+    private const PAGE = '/pmwayadmin/ai/usage-management';
     private const LIMITS = self::PAGE.'/request-allowances';
     private const LIST = self::PAGE.'/member-directory';
 

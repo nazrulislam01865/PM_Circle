@@ -136,7 +136,7 @@ final class PostingRestrictionPolicyTest extends TestCase
             'status' => 'pending_review', 'check_version' => 1,
             'check_category' => 'harassment',
         ])->save();
-        $this->actingAs($admin)->post("/admin/post-reviews/{$post->id}", [
+        $this->actingAs($admin)->post("/pmwayadmin/post-reviews/{$post->id}", [
             'decision' => 'approve',
         ])->assertRedirect();
         $this->assertSame(0, DB::table('post_check_violations')->where('user_id', $author->id)->count());
@@ -145,7 +145,7 @@ final class PostingRestrictionPolicyTest extends TestCase
             'author_id' => $author->id, 'body' => 'Ambiguous, ultimately permitted comment',
             'check_status' => 'pending_review',
         ]);
-        $this->actingAs($admin)->post("/admin/comment-reviews/{$comment->id}", [
+        $this->actingAs($admin)->post("/pmwayadmin/comment-reviews/{$comment->id}", [
             'decision' => 'approve',
         ])->assertRedirect();
         $this->assertSame(0, DB::table('comment_check_violations')->where('user_id', $author->id)->count());
@@ -161,7 +161,7 @@ final class PostingRestrictionPolicyTest extends TestCase
         $post = $this->createPost($author);
         $post->forceFill(['status' => 'pending_review', 'check_version' => 1,
             'check_category' => 'harassment'])->save();
-        $this->actingAs($admin)->post("/admin/post-reviews/{$post->id}", [
+        $this->actingAs($admin)->post("/pmwayadmin/post-reviews/{$post->id}", [
             'decision' => 'reject',
         ])->assertRedirect();
         $this->assertSame(1, DB::table('post_check_violations')->where('user_id', $author->id)->count());
@@ -169,7 +169,7 @@ final class PostingRestrictionPolicyTest extends TestCase
             'author_id' => $author->id, 'body' => 'A comment needing review',
             'check_status' => 'pending_review',
         ]);
-        $this->actingAs($admin)->post("/admin/comment-reviews/{$comment->id}", [
+        $this->actingAs($admin)->post("/pmwayadmin/comment-reviews/{$comment->id}", [
             'decision' => 'reject',
         ])->assertRedirect();
         $this->assertSame(1, DB::table('comment_check_violations')->where('user_id', $author->id)->count());

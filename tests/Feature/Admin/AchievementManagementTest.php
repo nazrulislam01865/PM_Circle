@@ -17,11 +17,11 @@ final class AchievementManagementTest extends TestCase
         $this->withoutVite();
         $member = User::factory()->create(['onboarding_step' => 3]);
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($member)->get('/admin/achievements')->assertForbidden();
-        $this->actingAs($admin)->get('/admin/achievements')->assertOk()->assertInertia(fn ($page) => $page->component('admin/AchievementBadges')->has('badges', 42));
+        $this->actingAs($member)->get('/pmwayadmin/achievements')->assertForbidden();
+        $this->actingAs($admin)->get('/pmwayadmin/achievements')->assertOk()->assertInertia(fn ($page) => $page->component('admin/AchievementBadges')->has('badges', 42));
         $data = ['name' => 'Community champion', 'category' => 'Community', 'mode' => 'milestone', 'metric' => 'posts', 'target' => 2, 'art' => 'posts', 'tier' => 1, 'publishStatus' => 'active', 'match' => 'all', 'required' => 1];
-        $this->post('/admin/achievements/badges', [...$data, 'metric' => 'events'])->assertSessionHasErrors('targets');
-        $this->post('/admin/achievements/badges', $data)->assertRedirect('/admin/achievements');
+        $this->post('/pmwayadmin/achievements/badges', [...$data, 'metric' => 'events'])->assertSessionHasErrors('targets');
+        $this->post('/pmwayadmin/achievements/badges', $data)->assertRedirect('/pmwayadmin/achievements');
         $this->assertDatabaseCount('achievement_badges', 43);
     }
 
@@ -38,9 +38,9 @@ final class AchievementManagementTest extends TestCase
         $award = DB::table('achievement_awards')->where('user_id', $member->id)->where('badge_id', $id)->first();
         $this->assertNotNull($award);
         $this->assertSame(1, DB::table('achievement_awards')->where('user_id', $member->id)->where('badge_id', $id)->count());
-        $this->actingAs($admin)->patch('/admin/achievements/badges/'.$id.'/status', ['status' => 'paused', 'version' => 1])->assertRedirect();
+        $this->actingAs($admin)->patch('/pmwayadmin/achievements/badges/'.$id.'/status', ['status' => 'paused', 'version' => 1])->assertRedirect();
         $this->assertSame('earned', collect($service->snapshot($member, false)['badges'])->firstWhere('id', $id)['status']);
-        $this->post('/admin/achievements/awards/'.$award->id.'/revoke', ['reason' => 'Verified correction'])->assertRedirect();
+        $this->post('/pmwayadmin/achievements/awards/'.$award->id.'/revoke', ['reason' => 'Verified correction'])->assertRedirect();
         $this->assertSame('locked', collect($service->snapshot($member, false)['badges'])->firstWhere('id', $id)['status']);
         $this->assertDatabaseHas('achievement_awards', ['id' => $award->id, 'revocation_reason' => 'Verified correction']);
     }

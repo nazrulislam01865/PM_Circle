@@ -15,7 +15,7 @@ test('the complete theme is scoped to permitted frontend pages; admin and its lo
     const shell = readFileSync(new URL('../../resources/views/app.blade.php', import.meta.url), 'utf8');
     assert.match(shell, /!str_starts_with\(\$component, 'admin\/'\)/);
     assert.match(shell, /\$component !== 'auth\/admin-login'/);
-    assert.match(shell, /'home\/admin', 'home\/admin\/\*'/);
+    assert.match(shell, /!\\App\\Support\\ApplicationPath::matches\(request\(\), 'admin', 'admin\/\*'\)/);
     assert.match(shell, /@if\(\$frontendBrand\) data-pm-brand="growth" @endif/);
     const appJs = readFileSync(new URL('../../resources/js/app.tsx', import.meta.url), 'utf8');
     assert.match(appJs, /router\.on\('navigate'/);

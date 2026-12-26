@@ -39,7 +39,7 @@ final class MembershipFoundationTest extends TestCase
         $this->assertSame('pro', app(CurrentMemberPlan::class)->code($member));
         $this->actingAs($member)->post('/membership/temporary', ['plan' => 'plus', 'months' => 1])->assertForbidden();
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->put('/admin/membership-validity/members/'.$member->id, ['months' => 2, 'restart' => true])->assertForbidden();
+        $this->actingAs($admin)->put('/pmwayadmin/membership-validity/members/'.$member->id, ['months' => 2, 'restart' => true])->assertForbidden();
         config()->set('pmwaypoint.complimentary_access_suspended', true);
         $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
         config()->set('pmwaypoint.complimentary_access_suspended', false);
@@ -70,15 +70,15 @@ final class MembershipFoundationTest extends TestCase
         $this->withoutVite();
         $role = AdminRole::create(['name' => 'Membership reader', 'level' => 10, 'permissions' => ['membership.view', 'member_access.view']]);
         $admin = User::factory()->create(['is_admin' => true, 'admin_role_id' => $role->id]);
-        $this->actingAs($admin)->get('/admin/module-access')->assertOk();
-        $this->get('/admin/membership-validity')->assertOk();
-        $this->putJson('/admin/module-access', [])->assertForbidden();
-        $this->putJson('/admin/membership-validity/durations', [])->assertForbidden();
-        $this->putJson('/admin/membership-validity/members/1', [])->assertForbidden();
+        $this->actingAs($admin)->get('/pmwayadmin/module-access')->assertOk();
+        $this->get('/pmwayadmin/membership-validity')->assertOk();
+        $this->putJson('/pmwayadmin/module-access', [])->assertForbidden();
+        $this->putJson('/pmwayadmin/membership-validity/durations', [])->assertForbidden();
+        $this->putJson('/pmwayadmin/membership-validity/members/1', [])->assertForbidden();
         $aiRole = AdminRole::create(['name' => 'AI-only administrator', 'level' => 10, 'permissions' => ['ai_credits.view', 'ai_credits.manage']]);
         $aiAdmin = User::factory()->create(['is_admin' => true, 'admin_role_id' => $aiRole->id]);
-        $this->actingAs($aiAdmin)->getJson('/admin/module-access')->assertForbidden();
-        $this->putJson('/admin/module-access', [])->assertForbidden();
+        $this->actingAs($aiAdmin)->getJson('/pmwayadmin/module-access')->assertForbidden();
+        $this->putJson('/pmwayadmin/module-access', [])->assertForbidden();
     }
 
     public function test_mapped_ai_policy_keeps_existing_legacy_and_published_precedence(): void

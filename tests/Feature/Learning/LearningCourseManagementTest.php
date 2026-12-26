@@ -71,11 +71,11 @@ final class LearningCourseManagementTest extends TestCase
 
     public function test_only_admin_can_create_courses_and_member_cannot_publish(): void
     {
-        $this->get('/admin/learning/courses')->assertRedirect();
-        $this->actingAs($this->member())->get('/admin/learning/courses')->assertForbidden();
-        $this->post('/admin/learning/courses', $this->payload())->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/learning/courses')->assertOk();
-        $this->post('/admin/learning/courses', $this->payload())->assertRedirect();
+        $this->get('/pmwayadmin/learning/courses')->assertRedirect();
+        $this->actingAs($this->member())->get('/pmwayadmin/learning/courses')->assertForbidden();
+        $this->post('/pmwayadmin/learning/courses', $this->payload())->assertForbidden();
+        $this->actingAs($this->admin())->get('/pmwayadmin/learning/courses')->assertOk();
+        $this->post('/pmwayadmin/learning/courses', $this->payload())->assertRedirect();
         $this->assertDatabaseHas('learning_courses', [
             'slug' => 'pmwaypoint-learning-fundamentals', 'is_published' => true,
         ]);
@@ -84,10 +84,10 @@ final class LearningCourseManagementTest extends TestCase
     public function test_new_course_can_be_saved_as_draft_then_published(): void
     {
         $this->actingAs($this->admin());
-        $this->post('/admin/learning/courses', $this->payload(['is_published' => false]))->assertRedirect();
+        $this->post('/pmwayadmin/learning/courses', $this->payload(['is_published' => false]))->assertRedirect();
         $course = LearningCourse::query()->where('slug', 'pmwaypoint-learning-fundamentals')->firstOrFail();
         $this->get('/learning/courses/'.$course->slug)->assertNotFound();
-        $this->patch('/admin/learning/courses/'.$course->id.'/publish')->assertRedirect();
+        $this->patch('/pmwayadmin/learning/courses/'.$course->id.'/publish')->assertRedirect();
         $this->get('/learning/courses/'.$course->slug)->assertOk();
     }
 
@@ -100,7 +100,7 @@ final class LearningCourseManagementTest extends TestCase
             'user_id' => $member->id, 'course_slug' => $course->slug,
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->put('/admin/learning/courses/'.$course->id, $this->payload([
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, $this->payload([
             'title' => 'Renamed Agile & Scrum Curriculum',
         ]))->assertRedirect();
         $this->assertDatabaseHas('learning_courses', [
@@ -114,7 +114,7 @@ final class LearningCourseManagementTest extends TestCase
 
     public function test_public_course_detail_does_not_expose_private_lesson_body(): void
     {
-        $this->actingAs($this->admin())->post('/admin/learning/courses', $this->payload([
+        $this->actingAs($this->admin())->post('/pmwayadmin/learning/courses', $this->payload([
             'lessons' => [['title' => 'Private lesson', 'body' => 'PrivateLearnerNotesShouldNotLeak']],
         ]))->assertRedirect();
 
@@ -128,7 +128,7 @@ final class LearningCourseManagementTest extends TestCase
     {
         $this->actingAs($this->admin());
         $before = LearningCourse::query()->count();
-        $this->post('/admin/learning/courses', $this->payload([
+        $this->post('/pmwayadmin/learning/courses', $this->payload([
             'title' => 'Invalid course',
             'objectives' => [],
             'lessons' => [['title' => 'Incomplete', 'body' => '']],

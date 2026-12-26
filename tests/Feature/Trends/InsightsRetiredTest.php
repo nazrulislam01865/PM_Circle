@@ -60,13 +60,13 @@ final class InsightsRetiredTest extends TestCase
     public function test_admin_insights_pages_lead_to_the_newsletter_area(): void
     {
         $this->actingAs($this->admin());
-        foreach (['/admin/insight-reports', '/admin/insight-reports/create', '/admin/insight-reports/subscribers', '/admin/trend-reports',
-            '/admin/ai/insights', '/admin/ai/insights/dashboard', '/admin/ai/insights/create', '/admin/ai/career-trends', '/admin/public-pages/insights'] as $url) {
+        foreach (['/pmwayadmin/insight-reports', '/pmwayadmin/insight-reports/create', '/pmwayadmin/insight-reports/subscribers', '/pmwayadmin/trend-reports',
+            '/pmwayadmin/ai/insights', '/pmwayadmin/ai/insights/dashboard', '/pmwayadmin/ai/insights/create', '/pmwayadmin/ai/career-trends', '/pmwayadmin/public-pages/insights'] as $url) {
             $this->get($url)->assertRedirect(ApplicationPath::url('/admin/newsletter'));
         }
-        $this->postJson('/admin/ai/insights/drafts')->assertNotFound();
-        $this->postJson('/admin/ai/editorial/trends')->assertNotFound();
-        $this->get('/admin/newsletter')->assertOk();
+        $this->postJson('/pmwayadmin/ai/insights/drafts')->assertNotFound();
+        $this->postJson('/pmwayadmin/ai/editorial/trends')->assertNotFound();
+        $this->get('/pmwayadmin/newsroom')->assertOk();
         // The member analytics page with a similar name is a different feature.
         $this->assertTrue(PageVisibility::matches('/dashboard/features/insights', '/dashboard/features/insights'));
     }

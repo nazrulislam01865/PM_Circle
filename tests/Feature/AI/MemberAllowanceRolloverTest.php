@@ -55,7 +55,7 @@ final class MemberAllowanceRolloverTest extends TestCase
         app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
         $opening = $wallet->balance($member->id)['available'];
         $openingGrants = DB::table('ai_credit_grants')->where('user_id', $member->id)->count();
-        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', [
             'feature' => 'group:pmp', 'period' => $period, 'responses' => 1, 'output_tokens' => 5000,
             'enabled' => true, 'reason' => 'Synthetic calendar rollover test.',
         ])->assertOk();

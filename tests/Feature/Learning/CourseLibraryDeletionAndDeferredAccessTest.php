@@ -18,7 +18,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
     {
         $this->withoutVite();
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3, 'email_verified_at' => now()]);
-        $root = '/admin/learning/courses/import';
+        $root = '/pmwayadmin/learning/courses/import';
         $this->actingAs($admin);
         $file = UploadedFile::fake()->createWithContent('course.xlsx', file_get_contents(resource_path('templates/scrum-course-sample.xlsx')));
         $validated = $this->postJson($root.'/validate', ['file' => $file])->assertOk()->assertJsonPath('stats.lessons', 22)->assertJsonPath('stats.practiceScenarios', 22)->json();
@@ -28,7 +28,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         $this->assertNull($course->category);
         $this->assertNull($course->access_tier);
         $this->assertFalse($course->is_published);
-        $this->patch('/admin/learning/courses/'.$course->id.'/publish')->assertSessionHasErrors('course');
+        $this->patch('/pmwayadmin/learning/courses/'.$course->id.'/publish')->assertSessionHasErrors('course');
         $review = app(CourseDraftReview::class);
         $payload = $review->payload($course);
         $revision = $review->fingerprint($payload);
@@ -52,7 +52,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         $member = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $course = LearningCourse::query()->where('slug', 'agile-scrum-fundamentals')->sole();
         DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
-        $url = '/admin/learning/courses/'.$course->id;
+        $url = '/pmwayadmin/learning/courses/'.$course->id;
         $this->actingAs($member)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
         $this->actingAs($admin)->deleteJson($url, ['confirmation' => 'DELETE NOW'])->assertUnprocessable();
         $this->deleteJson($url, ['confirmation' => ' dElEtE '])->assertOk()->assertJsonPath('deleted', true);
@@ -70,7 +70,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $member = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $this->actingAs($admin);
-        $root = '/admin/learning/courses/import';
+        $root = '/pmwayadmin/learning/courses/import';
         $base = 'scrum-foundations-the-2020-scrum-guide';
         $workbook = fn () => UploadedFile::fake()->createWithContent('course.xlsx', file_get_contents(resource_path('templates/scrum-course-sample.xlsx')));
         $validate = fn () => $this->postJson($root.'/validate', ['file' => $workbook()]);
@@ -84,7 +84,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         foreach (['learning_demo_course_enrollments', 'learning_demo_course_saves'] as $table) {
             DB::table($table)->insert(['user_id' => $member->id, 'course_slug' => $base, 'created_at' => now(), 'updated_at' => now()]);
         }
-        $this->deleteJson('/admin/learning/courses/'.$original->id, ['confirmation' => 'DELETE'])->assertOk();
+        $this->deleteJson('/pmwayadmin/learning/courses/'.$original->id, ['confirmation' => 'DELETE'])->assertOk();
         $create();
         $replacement = LearningCourse::query()->where('slug', $base.'--reimport-2')->sole();
         $this->assertNotSame($original->id, $replacement->id);
@@ -96,7 +96,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
             $this->assertDatabaseMissing($table, ['user_id' => $member->id, 'course_slug' => $replacement->slug]);
         }
         $validate()->assertUnprocessable()->assertJsonValidationErrors('file');
-        $this->deleteJson('/admin/learning/courses/'.$replacement->id, ['confirmation' => 'DELETE'])->assertOk();
+        $this->deleteJson('/pmwayadmin/learning/courses/'.$replacement->id, ['confirmation' => 'DELETE'])->assertOk();
         $create();
         $this->assertDatabaseHas('learning_courses', ['slug' => $base.'--reimport-3', 'deleted_at' => null]);
     }
@@ -113,7 +113,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
             'outline' => [['title' => 'Delivery', 'topics' => ['Planning']]],
             'lessons' => [['title' => 'Plan a delivery', 'body' => 'Study material', 'section_title' => 'Delivery', 'topic_title' => 'Planning']],
         ];
-        $url = '/admin/learning/courses';
+        $url = '/pmwayadmin/learning/courses';
         $this->post($url, ['course_payload' => json_encode($payload)])->assertSessionHasErrors('title');
         $this->deleteJson($url.'/'.$course->id, ['confirmation' => 'DELETE'])->assertOk();
         $this->post($url, ['course_payload' => json_encode($payload)])->assertSessionHasNoErrors()->assertRedirect();

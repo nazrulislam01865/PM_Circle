@@ -14,7 +14,7 @@ final class CourseAuthoringPrimaryConnectionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = '/admin/ai/workspace/connection/course_outline';
+    private const URL = '/pmwayadmin/ai/workspace/connection/course_outline';
     private const MODEL = 'gpt-5-nano';
 
     private function setupCourse(): int
@@ -53,7 +53,7 @@ final class CourseAuthoringPrimaryConnectionTest extends TestCase
         $this->getJson(self::URL)->assertOk()->assertJsonPath('paired.divergent', false)->assertJsonPath('model', null)->assertDontSee('synthetic-course-primary');
         $this->putJson(self::URL, $data)->assertUnprocessable(); // Generic green key health is not a model receipt.
         Http::fake(['https://api.openai.com/v1/responses' => Http::response(['status' => 'completed', 'output' => [['content' => [['type' => 'output_text', 'text' => 'OK']]]], 'usage' => ['input_tokens' => 10, 'output_tokens' => 5]])]);
-        $this->postJson('/admin/ai/workspace/credentials/'.$id.'/test', ['feature' => AiFeatureCatalog::COURSE_OUTLINE, 'model' => self::MODEL])
+        $this->postJson('/pmwayadmin/ai/workspace/credentials/'.$id.'/test', ['feature' => AiFeatureCatalog::COURSE_OUTLINE, 'model' => self::MODEL])
             ->assertOk()->assertJsonPath('code', 'OPERATION_VERIFIED');
         Http::assertSent(fn ($r) => $r['model'] === self::MODEL && $r->hasHeader('Authorization', 'Bearer synthetic-course-primary'));
         $this->getJson(self::URL)->assertOk()->assertJsonFragment(['verified_models' => [self::MODEL]]);

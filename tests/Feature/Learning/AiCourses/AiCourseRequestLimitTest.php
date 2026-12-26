@@ -28,7 +28,7 @@ final class AiCourseRequestLimitTest extends TestCase
     {
         Queue::fake();
         $draft = $this->createDraft($this->admin());
-        $url = "/admin/learning/ai-courses/{$draft->id}";
+        $url = "/pmwayadmin/learning/ai-courses/{$draft->id}";
 
         // An ordinary planning session used to reach the generation limit before even generating.
         for ($i = 0; $i < 12; $i++) {
@@ -47,8 +47,8 @@ final class AiCourseRequestLimitTest extends TestCase
         $admin = $this->admin();
         $a = $this->createDraft($admin);
         $b = $this->createDraft($admin);
-        $aUrl = "/admin/learning/ai-courses/{$a->id}";
-        $bUrl = "/admin/learning/ai-courses/{$b->id}";
+        $aUrl = "/pmwayadmin/learning/ai-courses/{$a->id}";
+        $bUrl = "/pmwayadmin/learning/ai-courses/{$b->id}";
         for ($i = 0; $i < 10; $i++) {
             $url = $i % 2 ? "$aUrl/outline" : "$bUrl/drafts";
             $this->postJson($url, ['retry' => 'invalid'])->assertUnprocessable();
@@ -76,7 +76,7 @@ final class AiCourseRequestLimitTest extends TestCase
         $draft = $this->createDraft($this->admin(), ['mode' => 'manual', 'lessons' => $lessons]);
         $this->provider->queue = [new AiFailure('PROVIDER_RATE_LIMITED', 503, retrySafe: true, details: ['http_status' => 429])];
 
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertRedirect();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertRedirect();
         $job = AiCourseJob::query()->sole();
         $this->assertSame(['failed', 'PROVIDER_RATE_LIMITED'], [$job->status, $job->error_code]);
         $this->assertStringContainsString('Wait for the cooldown', AiCoursePresenter::jobReason($job));

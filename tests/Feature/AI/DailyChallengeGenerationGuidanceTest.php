@@ -57,7 +57,7 @@ final class DailyChallengeGenerationGuidanceTest extends TestCase
 
     public function test_admin_can_save_multi_domains_topics_and_guidance(): void
     {
-        $this->actingAs($this->admin)->put('/admin/ai/daily-challenge', $this->settingsInput())
+        $this->actingAs($this->admin)->put('/pmwayadmin/ai/daily-challenge', $this->settingsInput())
             ->assertSessionHasNoErrors();
 
         $row = DB::table('daily_challenge_settings')->where('id', 1)->first();
@@ -71,21 +71,21 @@ final class DailyChallengeGenerationGuidanceTest extends TestCase
     {
         $invalid = $this->settingsInput();
         $invalid['generation_domains'] = ['Nonexistent domain'];
-        $this->actingAs($this->admin)->put('/admin/ai/daily-challenge', $invalid)
+        $this->actingAs($this->admin)->put('/pmwayadmin/ai/daily-challenge', $invalid)
             ->assertSessionHasErrors('generation_domains.0');
         $this->assertNull(DB::table('daily_challenge_settings')->where('id', 1)->value('generation_title_hint'));
 
         DB::table('master_data_options')->where('category', 'daily_challenge_topic')
             ->where('value', 'Risk Management')->update(['is_active' => false]);
         $invalid = $this->settingsInput();
-        $this->actingAs($this->admin)->put('/admin/ai/daily-challenge', $invalid)
+        $this->actingAs($this->admin)->put('/pmwayadmin/ai/daily-challenge', $invalid)
             ->assertSessionHasErrors('generation_topics.0');
     }
 
     public function test_non_admin_cannot_change_generation_guidance(): void
     {
         $member = User::factory()->create(['is_admin' => false]);
-        $this->actingAs($member)->put('/admin/ai/daily-challenge', $this->settingsInput())
+        $this->actingAs($member)->put('/pmwayadmin/ai/daily-challenge', $this->settingsInput())
             ->assertForbidden();
     }
 
@@ -124,10 +124,10 @@ final class DailyChallengeGenerationGuidanceTest extends TestCase
 
     public function test_queued_manual_title_and_generation_focus_are_pinned_for_the_date(): void
     {
-        $this->actingAs($this->admin)->put('/admin/ai/daily-challenge', $this->settingsInput())
+        $this->actingAs($this->admin)->put('/pmwayadmin/ai/daily-challenge', $this->settingsInput())
             ->assertSessionHasNoErrors();
 
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', [
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', [
             'date' => '2026-12-05', 'exact_title' => 'Recovering a delayed procurement milestone',
         ])->assertSessionHasNoErrors();
 
@@ -141,7 +141,7 @@ final class DailyChallengeGenerationGuidanceTest extends TestCase
         $this->assertStringContainsString('editorial_brief', $payload['instructions']);
 
         // The slot is immutable once queued; a second title must not replace it.
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', [
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', [
             'date' => '2026-12-05', 'exact_title' => 'Different title',
         ])->assertSessionHasNoErrors();
         $this->assertSame(1, DB::table('ai_requests')->where('feature_code', 'scenario_generate')->count());
@@ -153,7 +153,7 @@ final class DailyChallengeGenerationGuidanceTest extends TestCase
 
     public function test_completed_ai_result_uses_the_exact_admin_title(): void
     {
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', [
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', [
             'date' => '2026-12-06', 'exact_title' => 'When the supplier changes the plan',
         ])->assertSessionHasNoErrors();
 

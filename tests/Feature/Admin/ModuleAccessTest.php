@@ -41,7 +41,7 @@ final class ModuleAccessTest extends TestCase
         $this->assertTrue(ModuleAccessHistory::restore(ModuleAccessHistory::encode($restored))['release_pmp'][0]);
         $history['release_pmp'] = [true];
         $this->assertNull(ModuleAccessHistory::restore($history));
-        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(function (Assert $page) use ($release) {
+        $this->actingAs($admin)->get('/pmwayadmin/module-access')->assertInertia(function (Assert $page) use ($release) {
             foreach ($release as $key) {
                 foreach (['published', 'draft'] as $state) {
                     $page->where($state.'.'.$key, [false, false, false]);
@@ -68,8 +68,8 @@ final class ModuleAccessTest extends TestCase
         $matrix['general_ask_ai'][4] = $matrix['course_browse'][4] = $matrix['course_starting_ai'][4] = true;
         $matrix['course_access'][4] = [0,1];
         $form = ['action'=>'publish','matrix'=>$matrix,'revision'=>0,'allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current())];
-        $this->actingAs($admin)->put('/admin/module-access', ['plan_codes'=>array_reverse($codes)]+$form)->assertSessionHasErrors('matrix');
-        $this->put('/admin/module-access', ['plan_codes'=>$codes]+$form)->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/module-access', ['plan_codes'=>array_reverse($codes)]+$form)->assertSessionHasErrors('matrix');
+        $this->put('/pmwayadmin/module-access', ['plan_codes'=>$codes]+$form)->assertSessionHasNoErrors();
         $this->assertFalse(ModuleAccess::enabled('alpha','profile'));
         $this->assertTrue(MemberFeatureAccess::allowsCourse('studio','plus'));
         $this->assertFalse(MemberFeatureAccess::allowsCourse('studio','pro'));
@@ -78,7 +78,7 @@ final class ModuleAccessTest extends TestCase
         $this->assertFalse(MemberFeatureAccess::allowsAi('studio','newsletter_write','plus'));
         $this->assertFalse(MemberFeatureAccess::allowsAi('studio','ask_ai','staff'));
         $this->assertFalse(MemberFeatureAccess::allowsAi('pro','ask_ai','studio'));
-        $this->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/module-access')->assertInertia(fn (Assert $page) => $page
             ->where('planCodes.4','studio')->where('published.general_ask_ai.4',true)->where('history.0.matrix.course_access.4',[0,1]));
         // Retiring a plan from sale does not change a still-valid member's published rights.
         DB::table('plans')->where('code','studio')->update(['active'=>false]);
@@ -104,7 +104,7 @@ final class ModuleAccessTest extends TestCase
         $allocation['academy'] = ['auto_issue'=>true,'include_complimentary'=>false];
         $concurrent = \App\Domain\AI\Services\AiMemberConcurrency::settings();
         $concurrent['limits']['academy'] = 0;
-        $this->actingAs($admin)->putJson('/admin/ai/plan-configuration', [
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/plan-configuration', [
             'allowances'=>['amounts'=>$amounts,'allocation'=>$allocation,'revision'=>AiAllowancePolicy::revision($rows)],
             'concurrency'=>['revision'=>$concurrent['revision'],'limits'=>$concurrent['limits']],
         ])->assertOk();
@@ -126,14 +126,14 @@ final class ModuleAccessTest extends TestCase
         $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now(),'onboarding_step'=>3]);
         $matrix = ModuleAccess::baseline();
         $allowanceCount = DB::table('ai_plan_allowances')->count();
-        $this->actingAs($member)->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertForbidden();
-        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page->component('admin/ModuleAccess')->has('definitions',45)->where('revision',0));
-        $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'draft','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($member)->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertForbidden();
+        $this->actingAs($admin)->get('/pmwayadmin/module-access')->assertInertia(fn (Assert $page) => $page->component('admin/ModuleAccess')->has('definitions',45)->where('revision',0));
+        $this->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'draft','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertNull(DB::table('membership_module_access')->where('id',1)->value('published'));
-        $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertSessionHasErrors('matrix');
+        $this->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertSessionHasErrors('matrix');
         $invalid = $matrix; $invalid['tokens'][0] = -1;
-        $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>1,'action'=>'publish','matrix'=>$invalid])->assertSessionHasErrors('matrix');
-        $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>1,'action'=>'publish','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>1,'action'=>'publish','matrix'=>$invalid])->assertSessionHasErrors('matrix');
+        $this->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>1,'action'=>'publish','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('membership_module_access',['id'=>1,'revision'=>2]);
         $this->assertSame($allowanceCount, DB::table('ai_plan_allowances')->count());
         $this->app->forgetScopedInstances();
@@ -156,8 +156,8 @@ final class ModuleAccessTest extends TestCase
         $matrix['exam_practice'][0] = [1];
         $matrix['exam_analytics'][1] = [1];
         $matrix['interview'][0] = [0];
-        $this->actingAs($admin)->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
-        $this->put('/admin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>ModuleAccess::baseline()])->assertSessionHasErrors('matrix');
+        $this->actingAs($admin)->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>$matrix])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-access', ['allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'revision'=>0,'action'=>'publish','matrix'=>ModuleAccess::baseline()])->assertSessionHasErrors('matrix');
         $this->app->forgetScopedInstances();
         $this->assertFalse(MemberFeatureAccess::resumeAi('free'));
         $this->assertFalse(MemberFeatureAccess::allowsExamSimulator('free'));
@@ -174,9 +174,9 @@ final class ModuleAccessTest extends TestCase
         $member = User::factory()->create(['is_admin'=>false,'status'=>'active','email_verified_at'=>now(),'onboarding_step'=>3]);
         config()->set('pm-ai.enabled', true);
         $matrix = ModuleAccess::baseline();
-        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page->where('baseline.tokens.0', AiAllowancePolicy::freeAmount(AiAllowancePolicy::current())));
-        $this->putJson('/admin/ai/allowances/plans', ['revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'amounts'=>['free'=>8000,'plus'=>25000,'pro'=>75000]])->assertOk();
-        $this->put('/admin/module-access', [
+        $this->actingAs($admin)->get('/pmwayadmin/module-access')->assertInertia(fn (Assert $page) => $page->where('baseline.tokens.0', AiAllowancePolicy::freeAmount(AiAllowancePolicy::current())));
+        $this->putJson('/pmwayadmin/ai/allowances/plans', ['revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'amounts'=>['free'=>8000,'plus'=>25000,'pro'=>75000]])->assertOk();
+        $this->put('/pmwayadmin/module-access', [
             'revision'=>0, 'allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),
             'action'=>'publish', 'matrix'=>$matrix,
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -186,19 +186,19 @@ final class ModuleAccessTest extends TestCase
         $this->assertSame(8000, app(AiCreditService::class)->balance($member->id)['available']);
         $this->assertDatabaseCount('ai_credit_grants', 1);
         $oldRevision = AiAllowancePolicy::revision(AiAllowancePolicy::current());
-        $this->postJson('/admin/ai/allowances', ['plan_code'=>'plus','monthly_credits'=>32000,
+        $this->postJson('/pmwayadmin/ai/allowances', ['plan_code'=>'plus','monthly_credits'=>32000,
             'auto_issue'=>true, 'include_complimentary'=>true, 'reason'=>'Test central allowance'])->assertCreated();
-        $this->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/module-access')->assertInertia(fn (Assert $page) => $page
             ->where('published.tokens.1', 32000)->where('baseline.tokens.1', 32000));
-        $this->put('/admin/module-access', ['revision'=>1,'allowance_revision'=>$oldRevision,'action'=>'publish','matrix'=>$matrix])
+        $this->put('/pmwayadmin/module-access', ['revision'=>1,'allowance_revision'=>$oldRevision,'action'=>'publish','matrix'=>$matrix])
             ->assertSessionHasErrors('matrix');
         $this->assertSame(32000, (int) AiAllowancePolicy::currentPaid()->get('plus')->monthly_credits);
         $matrix['tokens'] = [9000, 35000, 75000];
-        $this->put('/admin/module-access', ['revision'=>1,'allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'action'=>'publish','matrix'=>$matrix])
+        $this->put('/pmwayadmin/module-access', ['revision'=>1,'allowance_revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()),'action'=>'publish','matrix'=>$matrix])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(32000, (int) AiAllowancePolicy::currentPaid()->get('plus')->monthly_credits);
-        $this->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page->where('published.tokens.0', 8000)->where('published.tokens.1', 32000));
-        $this->putJson('/admin/ai/allowances/plans', ['revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'amounts'=>['free'=>9000,'plus'=>35000,'pro'=>75000]])->assertOk();
+        $this->get('/pmwayadmin/module-access')->assertInertia(fn (Assert $page) => $page->where('published.tokens.0', 8000)->where('published.tokens.1', 32000));
+        $this->putJson('/pmwayadmin/ai/allowances/plans', ['revision'=>AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'amounts'=>['free'=>9000,'plus'=>35000,'pro'=>75000]])->assertOk();
         $this->app->forgetScopedInstances();
         app(AiMemberAllowance::class)->sync($member);
         $this->assertSame(8000, app(AiCreditService::class)->balance($member->id)['available']);

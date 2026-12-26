@@ -38,12 +38,12 @@ final class AiUsageDashboardTest extends TestCase
                     'user_id' => $actor->id, 'permission' => $permission, 'created_at' => now(),
                 ]);
             }
-            $this->actingAs($actor)->get('/admin/ai/usage-management')->assertForbidden();
-            $this->getJson('/admin/ai/usage-management/members?q=test')->assertForbidden();
-            $this->postJson('/admin/ai/chat-limits/policies', [])->assertForbidden();
-            $this->postJson('/admin/ai/allowances', [])->assertForbidden();
-            $this->postJson('/admin/ai/credits/grants', [])->assertForbidden();
-            $this->getJson('/admin/ai/credits/reconciliation')->assertForbidden();
+            $this->actingAs($actor)->get('/pmwayadmin/ai/usage-management')->assertForbidden();
+            $this->getJson('/pmwayadmin/ai/usage-management/members?q=test')->assertForbidden();
+            $this->postJson('/pmwayadmin/ai/chat-limits/policies', [])->assertForbidden();
+            $this->postJson('/pmwayadmin/ai/allowances', [])->assertForbidden();
+            $this->postJson('/pmwayadmin/ai/credits/grants', [])->assertForbidden();
+            $this->getJson('/pmwayadmin/ai/credits/reconciliation')->assertForbidden();
         }
     }
 
@@ -51,7 +51,7 @@ final class AiUsageDashboardTest extends TestCase
     {
         $this->withoutVite();
         $admin = $this->administrator([]);
-        $this->actingAs($admin)->get('/admin/ai/usage-management')
+        $this->actingAs($admin)->get('/pmwayadmin/ai/usage-management')
             ->assertOk()->assertInertia(fn ($page) => $page
                 ->component('admin/AiUsageManagement')
                 ->where('capabilities.quotas', true)
@@ -60,9 +60,9 @@ final class AiUsageDashboardTest extends TestCase
                 ->where('providerUsage.calls', 0)
                 ->where('configuration.execution.max_additional_attempts', 2)
             );
-        $this->getJson('/admin/ai/usage-management/members?q=test')->assertOk();
-        $this->getJson('/admin/ai/credits/reconciliation')->assertOk()->assertJsonPath('auto_repaired', false);
-        $this->postJson('/admin/ai/chat-limits/policies', [])->assertStatus(410);
+        $this->getJson('/pmwayadmin/ai/usage-management/members?q=test')->assertOk();
+        $this->getJson('/pmwayadmin/ai/credits/reconciliation')->assertOk()->assertJsonPath('auto_repaired', false);
+        $this->postJson('/pmwayadmin/ai/chat-limits/policies', [])->assertStatus(410);
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
 
@@ -73,10 +73,10 @@ final class AiUsageDashboardTest extends TestCase
         $member = User::factory()->create([
             'name' => 'Jordan Example', 'email' => 'jordan@example.test', 'is_admin' => false,
         ]);
-        $this->actingAs($admin)->getJson('/admin/ai/usage-management/members?q=jordan')
+        $this->actingAs($admin)->getJson('/pmwayadmin/ai/usage-management/members?q=jordan')
             ->assertOk()->assertJsonPath('members.0.id', $member->id);
-        $this->getJson('/admin/ai/usage-management/members?q=x')->assertUnprocessable();
-        $this->getJson('/admin/ai/usage-management/members/'.$member->id)
+        $this->getJson('/pmwayadmin/ai/usage-management/members?q=x')->assertUnprocessable();
+        $this->getJson('/pmwayadmin/ai/usage-management/members/'.$member->id)
             ->assertOk()->assertJsonPath('member.email', 'jordan@example.test')
             ->assertJsonPath('plan', 'free')
             ->assertJsonPath('concurrent.pending', 0)
@@ -88,15 +88,15 @@ final class AiUsageDashboardTest extends TestCase
         $admin = $this->administrator([]);
         $admin->update(['name' => 'Nazrul Example']);
         $member = User::factory()->create(['name' => 'Nazrul Member', 'is_admin' => false]);
-        $this->actingAs($admin)->getJson('/admin/ai/usage-management/members?q=NAZRUL')
+        $this->actingAs($admin)->getJson('/pmwayadmin/ai/usage-management/members?q=NAZRUL')
             ->assertOk()->assertJsonCount(2, 'members')
             ->assertJsonFragment(['id' => $admin->id, 'is_admin' => true])
             ->assertJsonFragment(['id' => $member->id, 'is_admin' => false]);
-        $this->getJson('/admin/ai/usage-management/members?q=%25%25')->assertOk()->assertJsonCount(0, 'members');
-        $this->getJson('/admin/ai/usage-management/members/'.$admin->id)->assertOk()
+        $this->getJson('/pmwayadmin/ai/usage-management/members?q=%25%25')->assertOk()->assertJsonCount(0, 'members');
+        $this->getJson('/pmwayadmin/ai/usage-management/members/'.$admin->id)->assertOk()
             ->assertJsonPath('member.is_admin', true)->assertJsonPath('can_sync_allowance', false)
             ->assertJsonMissingPath('member.password');
-        $this->postJson('/admin/ai/usage-management/members/'.$admin->id.'/sync-allowance')->assertUnprocessable();
+        $this->postJson('/pmwayadmin/ai/usage-management/members/'.$admin->id.'/sync-allowance')->assertUnprocessable();
     }
 
     public function test_admin_can_set_replace_and_revoke_shared_member_restriction(): void
@@ -105,10 +105,10 @@ final class AiUsageDashboardTest extends TestCase
         $admin = $this->administrator([]);
         $member = User::factory()->create(['is_admin' => false]);
         $policy = \App\Domain\AI\Services\AiMemberConcurrency::class;
-        $this->actingAs($admin)->putJson('/admin/ai/concurrency/plans', [
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/concurrency/plans', [
             'revision' => $policy::settings()['revision'], 'limits' => ['free' => 2, 'plus' => 2, 'pro' => 3],
         ])->assertOk();
-        $url = '/admin/ai/usage-management/members/'.$member->id.'/concurrency';
+        $url = '/pmwayadmin/ai/usage-management/members/'.$member->id.'/concurrency';
         $this->actingAs($member)->putJson($url, ['max_concurrent' => 0, 'reason' => 'Pause'])->assertForbidden();
         $this->actingAs($admin)->putJson($url, ['max_concurrent' => 3, 'reason' => 'Above plan'])->assertUnprocessable();
         $this->putJson($url, ['max_concurrent' => 0, 'reason' => 'Pause'])->assertOk();
@@ -117,10 +117,10 @@ final class AiUsageDashboardTest extends TestCase
         $this->assertSame(1, $policy::limit($member->id, 'free'));
         $this->assertSame(1, DB::table('ai_chat_user_overrides')->where('user_id', $member->id)->where('status', 'active')->count());
         $id = DB::table('ai_chat_user_overrides')->where('user_id', $member->id)->where('status', 'active')->value('id');
-        $this->getJson('/admin/ai/usage-management/members/'.$member->id)->assertOk()
+        $this->getJson('/pmwayadmin/ai/usage-management/members/'.$member->id)->assertOk()
             ->assertJsonPath('concurrent.limit', 1)->assertJsonPath('plan_concurrency', 2)
             ->assertJsonPath('overrides.0.id', $id);
-        $this->postJson('/admin/ai/chat-limits/overrides/'.$id.'/revoke', ['reason' => 'Restore plan'])->assertOk();
+        $this->postJson('/pmwayadmin/ai/chat-limits/overrides/'.$id.'/revoke', ['reason' => 'Restore plan'])->assertOk();
         $this->assertSame(2, $policy::limit($member->id, 'free'));
         $this->assertSame(2, DB::table('ai_audit_events')->where('action', 'chat_override.concurrency')->count());
     }
@@ -131,7 +131,7 @@ final class AiUsageDashboardTest extends TestCase
         $this->actingAs($this->administrator([]));
         $policy = \App\Domain\AI\Services\AiMemberConcurrency::class;
         $limits = ['free' => 1, 'plus' => 2, 'pro' => 3];
-        $this->putJson('/admin/ai/concurrency/plans', ['revision' => $policy::settings()['revision'], 'limits' => $limits])->assertOk();
+        $this->putJson('/pmwayadmin/ai/concurrency/plans', ['revision' => $policy::settings()['revision'], 'limits' => $limits])->assertOk();
         $this->assertSame($limits, $policy::settings()['limits']);
         $this->assertDatabaseHas('ai_chat_limit_policies', ['plan_code' => 'plus', 'feature_scope' => $policy::SCOPE, 'max_concurrent' => 2]);
         $this->assertGreaterThan(0, DB::table('ai_audit_events')->where('action', 'chat_concurrency.publish')->count());
@@ -147,12 +147,12 @@ final class AiUsageDashboardTest extends TestCase
             'user_id' => $member->id, 'credits' => 4,
             'external_reference' => 'g12', 'reason' => 'ok',
         ];
-        $this->postJson('/admin/ai/credits/grants', $grant)->assertCreated()
+        $this->postJson('/pmwayadmin/ai/credits/grants', $grant)->assertCreated()
             ->assertJsonPath('created', true);
-        $this->postJson('/admin/ai/credits/grants', $grant)->assertOk()
+        $this->postJson('/pmwayadmin/ai/credits/grants', $grant)->assertOk()
             ->assertJsonPath('created', false);
         $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $member->id, 'available' => 4]);
-        $this->postJson('/admin/ai/credits/grants', [
+        $this->postJson('/pmwayadmin/ai/credits/grants', [
             ...$grant, 'external_reference' => 'g13', 'reason' => '',
         ])->assertUnprocessable();
         $this->assertSame(1, DB::table('ai_audit_events')->where('action', 'credits.grant')->count());
@@ -161,8 +161,8 @@ final class AiUsageDashboardTest extends TestCase
     public function test_retired_policy_and_override_endpoints_reject_mutations(): void
     {
         $this->actingAs($this->administrator([]));
-        $this->postJson('/admin/ai/chat-limits/policies', ['plan_code' => 'plus'])->assertStatus(410);
-        $this->postJson('/admin/ai/chat-limits/overrides', ['max_cycle_tokens' => 50000])->assertStatus(410);
+        $this->postJson('/pmwayadmin/ai/chat-limits/policies', ['plan_code' => 'plus'])->assertStatus(410);
+        $this->postJson('/pmwayadmin/ai/chat-limits/overrides', ['max_cycle_tokens' => 50000])->assertStatus(410);
     }
 
     public function test_server_console_permission_provision_is_explicit_and_idempotent(): void
@@ -184,14 +184,14 @@ final class AiUsageDashboardTest extends TestCase
         $admin = $this->administrator([]);
         $member = User::factory()->create(['is_admin' => false]);
         $this->actingAs($admin);
-        $this->postJson('/admin/ai/credits/grants', [
+        $this->postJson('/pmwayadmin/ai/credits/grants', [
             'user_id' => $member->id, 'credits' => 20,
             'external_reference' => 'test-existing-wallet', 'reason' => 'Existing balance',
         ])->assertCreated();
-        $this->postJson('/admin/ai/allowances', [
+        $this->postJson('/pmwayadmin/ai/allowances', [
             'plan_code' => 'plus', 'monthly_credits' => 120, 'reason' => 'New allowance',
         ])->assertCreated();
-        $this->postJson('/admin/ai/allowances', [
+        $this->postJson('/pmwayadmin/ai/allowances', [
             'plan_code' => 'pro', 'monthly_credits' => 300, 'reason' => 'New allowance',
         ])->assertCreated();
         $this->assertDatabaseHas('ai_plan_allowances', ['plan_code' => 'plus', 'monthly_credits' => 120]);
@@ -199,9 +199,9 @@ final class AiUsageDashboardTest extends TestCase
         $this->assertTrue(DB::table('ai_plan_allowances')->where('plan_code', 'plus')
             ->where('monthly_credits', 120)->where('active_from_utc', '<=', now())->exists());
         $this->assertDatabaseHas('ai_credit_wallets', ['user_id' => $member->id, 'available' => 20]);
-        $this->getJson('/admin/ai/usage-management/members/'.$member->id)
+        $this->getJson('/pmwayadmin/ai/usage-management/members/'.$member->id)
             ->assertOk()->assertJsonPath('wallet.available', 20)->assertJsonPath('grants.0.total', 20);
-        $this->postJson('/admin/ai/chat-limits/policies', [])->assertStatus(410);
+        $this->postJson('/pmwayadmin/ai/chat-limits/policies', [])->assertStatus(410);
         $this->assertDatabaseMissing('ai_admin_permissions', ['user_id' => $admin->id]);
     }
 
@@ -219,7 +219,7 @@ final class AiUsageDashboardTest extends TestCase
             'concurrency' => ['revision' => $concurrency::settings()['revision'], 'limits' => ['free' => 1, 'plus' => 2, 'pro' => 3]],
         ];
         $count = DB::table('ai_plan_allowances')->count();
-        $url = '/admin/ai/plan-configuration';
+        $url = '/pmwayadmin/ai/plan-configuration';
         $this->actingAs($admin)->putJson($url, [...$payload, 'concurrency' => [...$payload['concurrency'], 'revision' => str_repeat('0', 64)]])->assertUnprocessable();
         $this->assertSame($count, DB::table('ai_plan_allowances')->count());
         $this->putJson($url, $payload)->assertOk();
@@ -237,7 +237,7 @@ final class AiUsageDashboardTest extends TestCase
         $member = User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]);
         $policy = \App\Domain\AI\Services\AiAllowancePolicy::class;
         $revision = $policy::revision($policy::current());
-        $url = '/admin/ai/allowances/plans';
+        $url = '/pmwayadmin/ai/allowances/plans';
         $payload = ['revision' => $revision, 'amounts' => ['free' => 8000, 'plus' => 10000, 'pro' => 20000]];
         $this->actingAs($member)->putJson($url, $payload)->assertForbidden();
         $this->actingAs($admin)->putJson($url, [...$payload, 'amounts' => [...$payload['amounts'], 'pro' => -1]])->assertUnprocessable();
@@ -245,8 +245,8 @@ final class AiUsageDashboardTest extends TestCase
         $this->assertNull(DB::table('membership_module_access')->where('id', 1)->value('published'));
         $this->assertDatabaseCount('ai_credit_grants', 0);
         $this->putJson($url, $payload)->assertUnprocessable();
-        $this->get('/admin/module-access')->assertInertia(fn ($page) => $page->where('baseline.tokens.0', 8000)->where('baseline.tokens.1', 10000)->where('baseline.tokens.2', 20000));
-        $this->get('/admin/ai/usage-management')->assertInertia(fn ($page) => $page->where('allowanceSettings.amounts.free', 8000)->where('allowanceSettings.amounts.plus', 10000)->where('allowanceSettings.amounts.pro', 20000));
+        $this->get('/pmwayadmin/module-access')->assertInertia(fn ($page) => $page->where('baseline.tokens.0', 8000)->where('baseline.tokens.1', 10000)->where('baseline.tokens.2', 20000));
+        $this->get('/pmwayadmin/ai/usage-management')->assertInertia(fn ($page) => $page->where('allowanceSettings.amounts.free', 8000)->where('allowanceSettings.amounts.plus', 10000)->where('allowanceSettings.amounts.pro', 20000));
         $this->app->forgetScopedInstances();
         app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
         app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($member);
@@ -264,7 +264,7 @@ final class AiUsageDashboardTest extends TestCase
         config(['pm-ai.hard_chat_concurrent' => 3]);
         $this->actingAs($this->administrator([]));
         $policy = \App\Domain\AI\Services\AiMemberConcurrency::class;
-        $this->putJson('/admin/ai/concurrency/plans', ['revision' => $policy::settings()['revision'],
+        $this->putJson('/pmwayadmin/ai/concurrency/plans', ['revision' => $policy::settings()['revision'],
             'limits' => ['free' => 1, 'plus' => 1, 'pro' => 2]])->assertOk();
         $this->assertTrue(DB::table('ai_chat_limit_policies')->where('plan_code', 'plus')
             ->where('feature_scope', $policy::SCOPE)->where('max_concurrent', 1)

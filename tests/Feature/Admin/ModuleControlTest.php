@@ -102,39 +102,39 @@ final class ModuleControlTest extends TestCase
 
     public function test_admin_saves_settings_with_validation_and_version_protection(): void
     {
-        $this->get('/admin/module-control')->assertRedirect();
-        $this->actingAs($this->member())->get('/admin/module-control')->assertForbidden();
-        $this->put('/admin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => false, 'members' => false]]])->assertForbidden();
+        $this->get('/pmwayadmin/module-control')->assertRedirect();
+        $this->actingAs($this->member())->get('/pmwayadmin/module-control')->assertForbidden();
+        $this->put('/pmwayadmin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => false, 'members' => false]]])->assertForbidden();
 
         $admin = $this->admin();
-        $this->actingAs($admin)->get('/admin/module-control')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ModuleControl')
+        $this->actingAs($admin)->get('/pmwayadmin/module-control')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ModuleControl')
             ->has('modules', count(ModuleControl::MODULES))->where('version', 0)->where('modules.0.public', true)->where('modules.0.members', true));
-        $this->put('/admin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => false, 'members' => false, 'message' => ' Back in May. ']]])
+        $this->put('/pmwayadmin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => false, 'members' => false, 'message' => ' Back in May. ']]])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($admin->id, HomePageContent::query()->where('key', ModuleControl::KEY)->value('updated_by'));
-        $this->get('/admin/module-control')->assertInertia(fn (Assert $page) => $page->where('version', 1)->where('updatedBy', $admin->name)->where('pageVisibility', []));
-        $this->get('/admin/events')->assertOk();
+        $this->get('/pmwayadmin/module-control')->assertInertia(fn (Assert $page) => $page->where('version', 1)->where('updatedBy', $admin->name)->where('pageVisibility', []));
+        $this->get('/pmwayadmin/events')->assertOk();
         // Staff browse the site as registered users.
         $this->get('/events')->assertStatus(503)->assertInertia(fn (Assert $page) => $page->where('reason', 'Back in May.')->where('signIn', false));
 
-        $this->put('/admin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasErrors('version');
-        $this->put('/admin/module-control', ['version' => 1, 'modules' => ['dashboard' => ['public' => false, 'members' => false]]])->assertSessionHasErrors('modules');
-        $this->put('/admin/module-control', ['version' => 1, 'modules' => ['events' => ['public' => 'maybe', 'members' => true]]])->assertSessionHasErrors('modules.events.public');
+        $this->put('/pmwayadmin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasErrors('version');
+        $this->put('/pmwayadmin/module-control', ['version' => 1, 'modules' => ['dashboard' => ['public' => false, 'members' => false]]])->assertSessionHasErrors('modules');
+        $this->put('/pmwayadmin/module-control', ['version' => 1, 'modules' => ['events' => ['public' => 'maybe', 'members' => true]]])->assertSessionHasErrors('modules.events.public');
         // Saving one module keeps the others.
-        $this->put('/admin/module-control', ['version' => 1, 'modules' => ['courses' => ['public' => false, 'members' => true]]])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-control', ['version' => 1, 'modules' => ['courses' => ['public' => false, 'members' => true]]])->assertSessionHasNoErrors();
         $this->get('/events')->assertStatus(503);
-        $this->put('/admin/module-control', ['version' => 2, 'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-control', ['version' => 2, 'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasNoErrors();
         $this->get('/events')->assertOk();
     }
 
     public function test_delegated_staff_need_the_visibility_permission(): void
     {
         $viewer = $this->admin(['admin_role_id' => AdminRole::create(['name' => 'Viewer', 'level' => 10, 'permissions' => ['visibility.view']])->id]);
-        $this->actingAs($viewer)->get('/admin/module-control')->assertOk();
-        $this->put('/admin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => false, 'members' => false]]])->assertForbidden();
+        $this->actingAs($viewer)->get('/pmwayadmin/module-control')->assertOk();
+        $this->put('/pmwayadmin/module-control', ['version' => 0, 'modules' => ['events' => ['public' => false, 'members' => false]]])->assertForbidden();
         $this->assertContains('/admin/module-control', array_column(StaffAccess::navigation($viewer), 'href'));
         $other = $this->admin(['admin_role_id' => AdminRole::create(['name' => 'Other', 'level' => 10, 'permissions' => ['events.view']])->id]);
-        $this->actingAs($other)->get('/admin/module-control')->assertForbidden();
+        $this->actingAs($other)->get('/pmwayadmin/module-control')->assertForbidden();
     }
 
     public function test_actions_and_data_requests_are_blocked_and_menus_receive_the_rule(): void
@@ -200,38 +200,38 @@ final class ModuleControlTest extends TestCase
     {
         $admin = $this->admin();
         $hideDetails = ['course-details' => ['enabled' => false, 'reason' => 'Details hidden.']];
-        $this->actingAs($admin)->get('/admin/page-visibility')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/PageVisibility')
+        $this->actingAs($admin)->get('/pmwayadmin/page-visibility')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/PageVisibility')
             ->has('modules', count(ModuleControl::MODULES))->where('moduleVersion', 0)
             ->where('pages', fn ($pages) => collect($pages)->firstWhere('key', 'certificate-details')['module'] === 'courses'
                 && collect($pages)->firstWhere('key', 'home')['module'] === null && collect($pages)->firstWhere('key', 'login')['module'] === null));
 
         // One save turns the module off and records a page choice inside it.
-        $this->put('/admin/page-visibility', ['version' => 0, 'module_version' => 0, 'settings' => $hideDetails,
+        $this->put('/pmwayadmin/page-visibility', ['version' => 0, 'module_version' => 0, 'settings' => $hideDetails,
             'modules' => ['courses' => ['public' => false, 'members' => false, 'message' => 'Courses return soon.']]])->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/learning')->assertStatus(503)->assertInertia(fn (Assert $page) => $page->where('reason', 'Courses return soon.'));
         $this->get('/events')->assertOk();
         // Module control shows the same switch.
-        $this->get('/admin/module-control')->assertInertia(fn (Assert $page) => $page->where('version', 1)->where('modules.0.public', false)->where('modules.0.members', false));
+        $this->get('/pmwayadmin/module-control')->assertInertia(fn (Assert $page) => $page->where('version', 1)->where('modules.0.public', false)->where('modules.0.members', false));
         Auth::logout();
         $this->get('/learning')->assertStatus(503);
 
         // Turning it on again applies the page choice that was kept.
-        $this->actingAs($admin)->put('/admin/page-visibility', ['version' => 1, 'module_version' => 1, 'settings' => $hideDetails,
+        $this->actingAs($admin)->put('/pmwayadmin/page-visibility', ['version' => 1, 'module_version' => 1, 'settings' => $hideDetails,
             'modules' => ['courses' => ['public' => true, 'members' => true, 'message' => '']]])->assertSessionHasNoErrors();
         $this->assertNotSame(503, $this->get('/learning')->status());
         $this->get('/learning/courses/example')->assertStatus(503)->assertInertia(fn (Assert $page) => $page->where('reason', 'Details hidden.'));
 
         // Saving only pages never touches the modules, even if they changed elsewhere meanwhile.
         $this->switch('events', false, false);
-        $this->put('/admin/page-visibility', ['version' => 2, 'module_version' => 0, 'settings' => ['about' => ['enabled' => true]], 'modules' => []])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/page-visibility', ['version' => 2, 'module_version' => 0, 'settings' => ['about' => ['enabled' => true]], 'modules' => []])->assertSessionHasNoErrors();
         $this->get('/events')->assertStatus(503);
         // A module conflict saves nothing at all.
-        $this->put('/admin/page-visibility', ['version' => 3, 'module_version' => 0, 'settings' => ['about' => ['enabled' => false]],
+        $this->put('/pmwayadmin/page-visibility', ['version' => 3, 'module_version' => 0, 'settings' => ['about' => ['enabled' => false]],
             'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasErrors('version');
         $this->get('/about')->assertOk();
         $this->get('/events')->assertStatus(503);
-        $this->put('/admin/page-visibility', ['version' => 3, 'settings' => ['about' => ['enabled' => true]], 'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasErrors('module_version');
-        $this->put('/admin/page-visibility', ['version' => 3, 'module_version' => 3, 'settings' => ['about' => ['enabled' => true]], 'modules' => ['home' => ['public' => false, 'members' => false]]])->assertSessionHasErrors('modules');
+        $this->put('/pmwayadmin/page-visibility', ['version' => 3, 'settings' => ['about' => ['enabled' => true]], 'modules' => ['events' => ['public' => true, 'members' => true]]])->assertSessionHasErrors('module_version');
+        $this->put('/pmwayadmin/page-visibility', ['version' => 3, 'module_version' => 3, 'settings' => ['about' => ['enabled' => true]], 'modules' => ['home' => ['public' => false, 'members' => false]]])->assertSessionHasErrors('modules');
     }
 
     public function test_catalog_references_real_page_families_and_ai_features(): void

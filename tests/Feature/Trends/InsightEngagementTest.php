@@ -39,9 +39,9 @@ final class InsightEngagementTest extends TestCase
         $this->postJson($path.'/comments/'.$comment.'/report',['reason'=>'Test report'])->assertOk();
         $this->actingAs($member)->postJson('/insights/subscription',['email'=>$member->email])->assertOk()->assertJson(['subscribed'=>true]);
         $this->assertDatabaseHas('trend_subscribers',['user_id'=>$member->id]);
-        $this->get('/admin/insight-reports/subscribers')->assertStatus(403);
+        $this->get('/pmwayadmin/insight-reports/subscribers')->assertStatus(403);
         $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now()]);
-        $this->actingAs($admin)->get('/admin/insight-reports/subscribers')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('admin/InsightSubscribers')->where('subscribers.data.0.user_id',$member->id));
+        $this->actingAs($admin)->get('/pmwayadmin/insight-reports/subscribers')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->component('admin/InsightSubscribers')->where('subscribers.data.0.user_id',$member->id));
         $this->actingAs($member);
         $this->deleteJson('/insights/subscription')->assertOk()->assertJson(['subscribed'=>false]);
         $this->deleteJson($path.'/bookmark')->assertOk()->assertJson(['saved'=>false]);

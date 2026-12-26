@@ -23,7 +23,7 @@ final class PublicSearchSectionsTest extends TestCase
         foreach (PublicPageContent::defaults('public-search') as $section => $fields) {
             if ($section === 'results') $fields['empty'] = 'Try another phrase.';
             if ($section === 'filters') $fields['articles'] = 'News articles';
-            $this->put('/admin/public-pages/public-search/'.$section, ['version' => $revision++, 'content' => $fields])->assertSessionHasNoErrors();
+            $this->put('/pmwayadmin/public-pages/public-search/'.$section, ['version' => $revision++, 'content' => $fields])->assertSessionHasNoErrors();
         }
         Auth::logout();
         $this->get('/search?type=articles&q=unlikely-needle')->assertInertia(fn (Assert $p) => $p->component('public/GrowthSearch')

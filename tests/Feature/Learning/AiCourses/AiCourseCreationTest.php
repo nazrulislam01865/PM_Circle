@@ -21,7 +21,7 @@ final class AiCourseCreationTest extends TestCase
     public function test_ai_mode_creates_a_draft_with_the_saved_brief_and_opens_step_two(): void
     {
         $admin = $this->admin();
-        $response = $this->actingAs($admin)->post('/admin/learning/ai-courses', $this->brief());
+        $response = $this->actingAs($admin)->post('/pmwayadmin/learning/ai-courses', $this->brief());
         $draft = AiCourseDraft::query()->sole();
         $response->assertRedirect(route('admin.ai-courses.workspace', ['draft' => $draft->id, 'step' => 2]))->assertSessionHas('status', 'Course draft created.');
         $this->assertSame('draft', $draft->stage);
@@ -31,7 +31,7 @@ final class AiCourseCreationTest extends TestCase
         $this->assertEquals(['count' => 4, 'minutes' => 7, 'mode' => 'ai'], array_intersect_key($draft->brief, array_flip(['count', 'minutes', 'mode'])));
         $this->assertSame(0, $draft->lessons()->count());
 
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/ai-courses/Workspace')
             ->where('step', 2)
             ->where('draft.stage', 'draft')->where('draft.stageLabel', 'Draft')->where('draft.briefComplete', true)
@@ -73,7 +73,7 @@ final class AiCourseCreationTest extends TestCase
             'lessons' => 'Every manual lesson needs a title, outcome and duration.',
         ];
         foreach ($cases as $key => $changes) {
-            $this->post('/admin/learning/ai-courses', $this->brief($changes))->assertSessionHasErrors([$key => $messages[$key]]);
+            $this->post('/pmwayadmin/learning/ai-courses', $this->brief($changes))->assertSessionHasErrors([$key => $messages[$key]]);
         }
         $this->assertSame(0, AiCourseDraft::query()->count());
     }
@@ -86,7 +86,7 @@ final class AiCourseCreationTest extends TestCase
         $references = implode("\n", array_map(fn ($i) => "Reference $i ".$long('source', 200), range(1, 60)));
         $fields = ['title' => $long('Title', 15000), 'topic' => $long('Topic', 10000), 'audience' => $long('Audience', 15000), 'blurb' => $long('Catalogue', 15000),
             'prerequisites' => $long('Prior', 15000), 'context' => $long('Context', 15000), 'constraints' => $long('Avoid', 15000)];
-        $this->actingAs($admin)->post('/admin/learning/ai-courses', $this->brief([...$fields, 'goals' => $goals, 'references' => $references]))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/pmwayadmin/learning/ai-courses', $this->brief([...$fields, 'goals' => $goals, 'references' => $references]))->assertSessionHasNoErrors();
 
         $draft = AiCourseDraft::query()->sole();
         $this->assertSame(trim($fields['title']), $draft->title);
@@ -96,7 +96,7 @@ final class AiCourseCreationTest extends TestCase
         $this->assertCount(60, $draft->brief['references']);
         $this->assertSame(trim($fields['context']), $draft->brief['context']);
 
-        $this->post('/admin/learning/ai-courses', $this->brief(['mode' => 'manual', 'lessons' => [['title' => $long('Lesson', 12000), 'module' => $long('Module', 12000), 'outcome' => $long('Outcome', 15000), 'minutes' => 5]]]))->assertSessionHasNoErrors();
+        $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['mode' => 'manual', 'lessons' => [['title' => $long('Lesson', 12000), 'module' => $long('Module', 12000), 'outcome' => $long('Outcome', 15000), 'minutes' => 5]]]))->assertSessionHasNoErrors();
         $lesson = AiCourseDraft::query()->latest('id')->first()->lessons()->sole();
         $this->assertSame(trim($long('Lesson', 12000)), $lesson->title);
         $this->assertSame(trim($long('Outcome', 15000)), $lesson->outcome);
@@ -105,13 +105,13 @@ final class AiCourseCreationTest extends TestCase
     public function test_the_lesson_limit_follows_generation_settings_and_drafts_are_capped_at_eight(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->put('/admin/learning/ai-courses/settings', ['max_lessons' => 5, 'max_tokens' => 24000, 'retries' => 1])->assertSessionHas('status');
-        $this->post('/admin/learning/ai-courses', $this->brief(['count' => 6]))->assertSessionHasErrors(['count']);
-        $this->put('/admin/learning/ai-courses/settings', ['max_lessons' => 1, 'max_tokens' => 24000, 'retries' => 1])->assertSessionHasErrors(['settings' => 'Choose valid generation limits.']);
+        $this->actingAs($admin)->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 5, 'max_tokens' => 24000, 'retries' => 1])->assertSessionHas('status');
+        $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['count' => 6]))->assertSessionHasErrors(['count']);
+        $this->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 1, 'max_tokens' => 24000, 'retries' => 1])->assertSessionHasErrors(['settings' => 'Choose valid generation limits.']);
         for ($i = 0; $i < 8; $i++) {
-            $this->post('/admin/learning/ai-courses', $this->brief(['count' => 2]))->assertSessionHasNoErrors();
+            $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['count' => 2]))->assertSessionHasNoErrors();
         }
-        $this->post('/admin/learning/ai-courses', $this->brief(['count' => 2]))->assertSessionHasErrors(['draft' => 'Discard an unused draft before creating another one.']);
+        $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['count' => 2]))->assertSessionHasErrors(['draft' => 'Discard an unused draft before creating another one.']);
         $this->assertSame(8, AiCourseDraft::query()->count());
     }
 
@@ -120,17 +120,17 @@ final class AiCourseCreationTest extends TestCase
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
         $this->actingAs($admin);
-        $this->get('/admin/learning/ai-courses')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Overview')
+        $this->get('/pmwayadmin/learning/ai-courses')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Overview')
             ->where('lastDraft.id', $draft->id)->where('inReview', 0)->where('approved', 0)->where('issueCount', 0)->where('latestIssueDraftId', null)
             ->where('links.testLab', null)->has('links.analytics')->has('links.challengeActivity')->has('links.aiUsage'));
-        $this->get('/admin/learning/ai-courses/all?stage=draft')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Index')
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=draft')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Index')
             ->where('filter', 'draft')->has('drafts', 1)->where('drafts.0.lessonCount', 0)->where('drafts.0.rollup', null)->where('drafts.0.analyticsHref', null)->where('draftCount', 1)->where('archived', []));
-        $this->get('/admin/learning/ai-courses/create')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Create')
+        $this->get('/pmwayadmin/learning/ai-courses/create')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Create')
             ->where('options.levels.0.value', 'Foundations')->where('options.tiers.2.value', 'Premium')->where('draftCount', 1));
-        $this->get('/admin/learning/ai-courses/review')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/ReviewQueue')->has('drafts', 0));
-        $this->get('/admin/learning/ai-courses/releases')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Releases')->where('max', 12));
-        $this->get('/admin/learning/ai-courses/guide')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Guide'));
-        $this->get('/admin/learning/ai-courses/all?stage=bogus')->assertSessionHasErrors('stage');
-        $this->get("/admin/learning/ai-courses/{$draft->id}/9")->assertNotFound();
+        $this->get('/pmwayadmin/learning/ai-courses/review')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/ReviewQueue')->has('drafts', 0));
+        $this->get('/pmwayadmin/learning/ai-courses/releases')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Releases')->where('max', 12));
+        $this->get('/pmwayadmin/learning/ai-courses/guide')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Guide'));
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=bogus')->assertSessionHasErrors('stage');
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/9")->assertNotFound();
     }
 }

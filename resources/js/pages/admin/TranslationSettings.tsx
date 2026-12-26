@@ -57,7 +57,7 @@ export default function TranslationSettings({ connection, coverage }: Props) {
         <div className="pm-ai-workspace">
             <Panel title="Translation connection" description="The provider, model and API key used for translation." action={<ConnectionStatus connection={connection}/>}>
                 <ConnectionNotice connection={connection}/>
-                {can('ai.manage_features')
+                {can('ai_workspace.manage')
                     ? <WorkspaceConnectionPicker inline idPrefix="translation-ai" operations={operations} portalContainer={null} disabled={busy} onBusy={setBusy} onSaved={refresh}/>
                     : <Notice>AI Management access is required to change the connection.</Notice>}
                 {can('ai_workspace.manage') && <div className="pm-ai-workspace-between">

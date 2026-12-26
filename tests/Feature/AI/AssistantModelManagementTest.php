@@ -13,7 +13,7 @@ final class AssistantModelManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/workspace';
+    private const BASE = '/pmwayadmin/ai/workspace';
     private const OPERATIONS = [
         'lesson_ai_assistant' => 'course-assistant',
         'course_starting_point' => 'course-assistant',

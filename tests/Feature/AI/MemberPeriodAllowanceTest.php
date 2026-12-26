@@ -16,7 +16,7 @@ use Tests\TestCase;
 final class MemberPeriodAllowanceTest extends TestCase
 {
     use RefreshDatabase;
-    private const PATH = '/admin/ai/usage-management/request-allowances';
+    private const PATH = '/pmwayadmin/ai/usage-management/request-allowances';
 
     private function admin(): User
     {
@@ -43,8 +43,8 @@ final class MemberPeriodAllowanceTest extends TestCase
     public function test_admin_saves_reads_replaces_and_removes_rules_and_directories_do_not_expose_staff(): void
     {
         $this->actingAs($this->admin()); $old=User::factory()->create(['created_at'=>now()->subDays(15)]); $new=User::factory()->create();
-        $this->getJson('/admin/ai/usage-management/member-directory?tab=new')->assertOk()->assertJsonCount(1,'members')->assertJsonPath('members.0.id',$new->id)->assertJsonMissingPath('members.0.password');
-        $this->getJson('/admin/ai/usage-management/member-directory?tab=all')->assertOk()->assertJsonCount(2,'members')->assertJsonFragment(['id'=>$old->id]);
+        $this->getJson('/pmwayadmin/ai/usage-management/member-directory?tab=new')->assertOk()->assertJsonCount(1,'members')->assertJsonPath('members.0.id',$new->id)->assertJsonMissingPath('members.0.password');
+        $this->getJson('/pmwayadmin/ai/usage-management/member-directory?tab=all')->assertOk()->assertJsonCount(2,'members')->assertJsonFragment(['id'=>$old->id]);
         $this->setRule(); $this->setRule(['period'=>'month','responses'=>5]);$this->setRule(['user_id'=>$new->id,'responses'=>0]);
         $this->getJson(self::PATH)->assertOk()->assertJsonCount(2,'policies')->assertJsonPath('policies.0.responses',5);
         $this->getJson(self::PATH.'?user_id='.$new->id)->assertOk()->assertJsonPath('policies.0.responses',0);

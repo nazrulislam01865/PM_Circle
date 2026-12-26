@@ -12,7 +12,7 @@ final class CentralFeatureLimitsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = '/admin/ai/usage-management/feature-limits/';
+    private const URL = '/pmwayadmin/ai/usage-management/feature-limits/';
 
     public function test_central_policy_changes_preserve_other_routes_wallets_and_tariff_history(): void
     {
@@ -41,7 +41,7 @@ final class CentralFeatureLimitsTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         $this->actingAs($admin)->putJson(self::URL.'resume_rewrite', ['request_daily_limit' => 3])->assertUnprocessable();
         $this->putJson(self::URL.'resume_rewrite', ['daily_usd' => 1])->assertUnprocessable();
-        $this->putJson('/admin/ai/workspace/features/lesson_ai_assistant', ['primary_model' => 'gpt-5-nano', 'strategy' => 'primary_only', 'daily_usd' => 1])->assertUnprocessable();
+        $this->putJson('/pmwayadmin/ai/workspace/features/lesson_ai_assistant', ['primary_model' => 'gpt-5-nano', 'strategy' => 'primary_only', 'daily_usd' => 1])->assertUnprocessable();
         DB::table('ai_features')->where('code', 'resume_rewrite')->update(['daily_limit' => 3, 'credit_tariff' => 2]);
         // daily_challenge_review is registered by the seeder, not by migrations.
         $this->seed(\Database\Seeders\DailyChallengeAiSeeder::class);

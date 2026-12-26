@@ -149,7 +149,7 @@ final class CareerTrendResearchTest extends TestCase
         Queue::fake(); Http::fake();
         $member = User::factory()->create(['is_admin'=>false]);
         $admin = User::factory()->create(['is_admin'=>true]);
-        $url = '/admin/ai/insights/drafts';
+        $url = '/pmwayadmin/ai/insights/drafts';
         $body = ['slot_key'=>'trend:research-test', 'brief'=>'Legacy override must not be used', 'automatic'=>false, 'source_ids'=>[999999]];
         $this->actingAs($member)->postJson($url,$body)->assertForbidden();
         $receipt = $this->actingAs($admin)->postJson($url,$body)->assertStatus(202)->assertJsonPath('status','research_queued')->json();
@@ -385,8 +385,8 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
         $this->assertSame($existingArticles, DB::table('trend_articles')->orderBy('id')->pluck('id')->all());
         $admin = User::factory()->create(['is_admin'=>true]);
-        $this->actingAs($admin)->postJson('/admin/ai/editorial/'.$id.'/approve',['reason'=>'Reviewed report evidence'])->assertSuccessful();
-        $this->postJson('/admin/ai/insights/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
+        $this->actingAs($admin)->postJson('/pmwayadmin/ai/editorial/'.$id.'/approve',['reason'=>'Reviewed report evidence'])->assertSuccessful();
+        $this->postJson('/pmwayadmin/ai/insights/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
         $this->assertDatabaseCount('trend_articles', count($existingArticles) + 1);
         $this->assertDatabaseHas('trend_articles', ['title' => $report['title'], 'status' => 'published']);
@@ -526,14 +526,14 @@ final class CareerTrendResearchTest extends TestCase
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'pending_review']);
         $this->assertSame(1,$searchCalls);
         $this->assertSame(1,$generationCalls);
-        $url = '/admin/ai/editorial/'.$id;
+        $url = '/pmwayadmin/ai/editorial/'.$id;
         $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('content.title',$report['title'])->assertJsonPath('error_code','TREND_REPEATED_CONTENT')->assertJsonPath('duplicate_fields', ['title']);
         $this->postJson($url.'/approve',['reason'=>'Reviewed evidence'])->assertStatus(422)->assertJsonPath('code','TREND_REPEATED_CONTENT')->assertJsonPath('duplicate_fields', ['title']);
         // A retry of the same draft adopts newly saved title guidance without redoing successful research.
         $newGuidance = 'Lead with a verified planning or communication finding.';
         $settings = array_replace(app(CareerTrendSettings::class)->get(), ['template_title' => $newGuidance]);
         DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode($settings)]);
-        $this->postJson('/admin/ai/insights/drafts/'.$id.'/retry')->assertStatus(202);
+        $this->postJson('/pmwayadmin/ai/insights/drafts/'.$id.'/retry')->assertStatus(202);
         $retry = DB::table('ai_editorial_drafts')->find($id);
         $this->assertNotEquals($draft->request_id, $retry->request_id);
         $request = DB::table('ai_requests')->find($retry->request_id);
@@ -550,7 +550,7 @@ final class CareerTrendResearchTest extends TestCase
         $this->patchJson($url,['content'=>$report,'reason'=>'Revised repeated headline'])->assertSuccessful();
         $this->getJson($url)->assertOk()->assertJsonPath('duplicate_fields', [])->assertJsonPath('error_code', null);
         $this->postJson($url.'/approve',['reason'=>'Reviewed revised report'])->assertSuccessful();
-        $this->postJson('/admin/ai/insights/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
+        $this->postJson('/pmwayadmin/ai/insights/drafts/'.$id.'/release',['reason'=>'Release approved report'])->assertSuccessful();
         $this->assertDatabaseHas('ai_editorial_drafts',['id'=>$id,'status'=>'published']);
     }
 
@@ -617,7 +617,7 @@ final class CareerTrendResearchTest extends TestCase
         foreach ($urls as $url) $ids[] = DB::table('trend_sources')->insertGetId(['canonical_url'=>$url,'publisher'=>parse_url($url,PHP_URL_HOST),'published_at'=>now(),'content_hash'=>hash('sha256',$url),'rights_status'=>'verified','verified_by'=>$admin->id,'excerpt_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString('Career evidence'),'created_at'=>now(),'updated_at'=>now()]);
         $content = ['title'=>'Career evidence','summary'=>'Two sources provide a limited signal.','body_markdown'=>'## Actions\nBuild relevant skills.','source_urls'=>$urls];
         $id = DB::table('ai_editorial_drafts')->insertGetId(['feature'=>'trend_draft','slot_key'=>'trend:quality-hold','status'=>'pending_review','source_refs_json'=>json_encode($ids),'payload_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString(json_encode($content)),'trend_quality'=>json_encode(['score'=>75,'minimum'=>80]),'created_at'=>now(),'updated_at'=>now()]);
-        $url = '/admin/ai/editorial/'.$id;
+        $url = '/pmwayadmin/ai/editorial/'.$id;
         $this->actingAs($admin)->postJson($url.'/approve',['reason'=>'Reviewed evidence'])->assertStatus(422)->assertJsonPath('code','TREND_QUALITY_BELOW_MINIMUM');
         $content['summary'] = 'Revised summary, still limited evidence.';
         $this->patchJson($url,['content'=>$content,'reason'=>'Revised report summary'])->assertSuccessful();

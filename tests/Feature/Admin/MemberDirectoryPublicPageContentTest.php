@@ -25,7 +25,7 @@ final class MemberDirectoryPublicPageContentTest extends TestCase
 
         $this->get('/members')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('content.banner.title', 'Members')->where('members.total', 1));
-        $this->actingAs($public)->put('/admin/public-pages/member-directory/banner', [
+        $this->actingAs($public)->put('/pmwayadmin/public-pages/member-directory/banner', [
             'version' => 0,
             'content' => PublicPageContent::defaults('member-directory')['banner'],
         ])->assertForbidden();
@@ -36,9 +36,9 @@ final class MemberDirectoryPublicPageContentTest extends TestCase
         foreach (PublicPageContent::defaults('member-directory') as $section => $fields) {
             $fields[array_key_first($fields)] = "Revised $section";
             $expected[$section] = $fields;
-            $this->get("/admin/public-pages/member-directory?section=$section")->assertOk()
+            $this->get("/pmwayadmin/public-pages/member-directory?section=$section")->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->where('section', $section));
-            $this->put("/admin/public-pages/member-directory/$section", ['version' => $version++, 'content' => $fields])
+            $this->put("/pmwayadmin/public-pages/member-directory/$section", ['version' => $version++, 'content' => $fields])
                 ->assertRedirect()->assertSessionHasNoErrors();
         }
         Auth::logout();

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Translation;
 
 use App\Domain\AI\Contracts\AiProvider;
+use App\Domain\AI\Services\AiFeatureRouting;
+use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Translation\StaticDictionary;
 use App\Domain\Translation\TranslationAi;
@@ -10,6 +12,7 @@ use App\Domain\Translation\TranslationValidator;
 use App\Models\AdminRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -96,35 +99,53 @@ final class WebsiteTranslationTest extends TestCase
     public function test_the_connection_is_managed_in_the_ai_workspace_and_must_be_tested_before_it_is_switched_on(): void
     {
         $this->actingAs($this->admin());
-        $this->get('/admin/ai/translation')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/TranslationSettings')
+        $this->get('/pmwayadmin/ai/translation')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/TranslationSettings')
             ->where('connection.code', 'NOT_TESTED')->where('connection.enabled', false)->has('coverage.total'));
-        $this->get('/admin/ai/workspace/connection/content_translate')->assertOk()->assertJsonPath('feature', 'content_translate')->assertJsonPath('model', 'gpt-5-nano')->assertJsonPath('connection.connected', false);
-        $this->get('/admin/ai/workspace/features')->assertOk()->assertInertia(fn (Assert $page) => $page->where('features', fn ($features) => collect($features)->firstWhere('code', 'content_translate')['href'] === '/admin/ai/translation'));
+        $this->get('/pmwayadmin/ai/workspace/connection/content_translate')->assertOk()->assertJsonPath('feature', 'content_translate')->assertJsonPath('model', 'gpt-5-nano')->assertJsonPath('connection.connected', false);
+        $this->get('/pmwayadmin/ai/workspace/features')->assertOk()->assertInertia(fn (Assert $page) => $page->where('features', fn ($features) => collect($features)->firstWhere('code', 'content_translate')['href'] === '/admin/ai/translation'));
 
-        $this->postJson('/admin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
-        $this->postJson('/admin/ai/translation/test')->assertOk();
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
         $this->assertDatabaseHas('ai_requests', ['feature_code' => 'content_translate', 'subject_type' => 'translation_test', 'status' => 'completed', 'input_tokens' => 100]);
-        $this->postJson('/admin/ai/translation/activate', ['enabled' => true])->assertOk();
+        $this->assertCount(1, $this->provider->calls);
+        $this->assertSame('content_translate', $this->provider->calls[0]['context']['_ai_feature_code']);
+        $this->assertSame('Bangla (Bangladesh)', $this->provider->calls[0]['context']['target_language']);
+        $this->assertSame([['id' => '1', 'text' => 'Start learning today', 'where' => 'button']], $this->provider->calls[0]['context']['items']);
+        $this->assertFalse($this->provider->calls[0]['useExternalModeration']);
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertOk();
         $this->assertTrue((bool) DB::table('ai_features')->where('code', 'content_translate')->value('enabled'));
-        $this->postJson('/admin/ai/translation/activate', ['enabled' => false])->assertOk();
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => false])->assertOk();
         $this->assertFalse((bool) DB::table('ai_features')->where('code', 'content_translate')->value('enabled'));
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', true)->where('connection.enabled', false));
     }
 
     public function test_a_failed_test_is_explained_and_keeps_translation_off(): void
     {
         $this->actingAs($this->admin());
         $this->provider->failure = new AiFailure('PROVIDER_STATUS_UNKNOWN', 503);
-        $this->postJson('/admin/ai/translation/test')->assertJsonValidationErrors(['connection' => 'did not confirm']);
-        $this->postJson('/admin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertJsonValidationErrors(['connection' => 'did not confirm']);
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+    }
+
+    public function test_a_shape_valid_but_untranslated_probe_is_metered_as_failed(): void
+    {
+        $this->actingAs($this->admin());
+        $this->provider->answer = fn (string $text): string => $text;
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertJsonValidationErrors('connection');
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => TranslationAi::FEATURE, 'subject_type' => 'translation_test',
+            'status' => 'failed', 'error_code' => 'INVALID_AI_RESPONSE', 'input_tokens' => 100, 'output_tokens' => 50]);
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)->where('connection.code', 'INVALID_AI_RESPONSE'));
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->assertCount(1, $this->provider->calls);
     }
 
     public function test_only_ai_administrators_can_open_or_change_it(): void
     {
         $this->actingAs($this->admin(['ai_workspace.view']));
-        $this->postJson('/admin/ai/translation/test')->assertForbidden();
-        $this->postJson('/admin/ai/translation/activate', ['enabled' => true])->assertForbidden();
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertForbidden();
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertForbidden();
         $this->actingAs($this->admin([]));
-        $this->get('/admin/ai/translation')->assertForbidden();
+        $this->get('/pmwayadmin/ai/translation')->assertForbidden();
         $this->assertSame([], $this->provider->calls);
     }
 
@@ -206,8 +227,8 @@ final class WebsiteTranslationTest extends TestCase
 
         $this->withUnencryptedCookie('pm_language', 'bn');
         $this->get('/about')->assertSee('lang="bn"', false)->assertInertia(fn (Assert $page) => $page->where('language', 'bn'));
-        $this->get('/admin/login')->assertSee('lang="en"', false);
-        $this->actingAs($this->admin())->get('/admin/ai/translation')->assertSee('lang="en"', false)->assertInertia(fn (Assert $page) => $page->where('language', 'en'));
+        $this->get('/pmwayadmin/login')->assertSee('lang="en"', false);
+        $this->actingAs($this->admin())->get('/pmwayadmin/ai/translation')->assertSee('lang="en"', false)->assertInertia(fn (Assert $page) => $page->where('language', 'en'));
     }
 
     public function test_a_member_keeps_the_choice_on_the_account(): void
@@ -219,5 +240,98 @@ final class WebsiteTranslationTest extends TestCase
         // The account wins over what another reader chose in this browser.
         $this->withUnencryptedCookie('pm_language', 'en');
         $this->actingAs($member->fresh())->get('/about')->assertSee('lang="bn"', false);
+    }
+
+    private function translationCredential(string $name, bool $enabled): int
+    {
+        $provider = DB::table('ai_workspace_providers')->where('adapter', 'openai')->where('is_default', true)->value('id');
+
+        return DB::table('ai_workspace_credentials')->insertGetId([
+            'slot' => 'api_key', 'name' => $name, 'provider_id' => $provider,
+            'secret_encrypted' => Crypt::encryptString('synthetic-'.$name),
+            'suffix' => 'fake', 'revision' => 1, 'enabled' => $enabled, 'health_code' => 'OPERATION_VERIFIED',
+            'checked_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function translationRoute(int $primary, ?int $backup = null): void
+    {
+        DB::table('ai_workspace_feature_routes')->updateOrInsert(['feature_code' => TranslationAi::FEATURE], [
+            'primary_credential_id' => $primary, 'backup_credential_id' => $backup,
+            'strategy' => $backup !== null ? 'priority_failover' : 'primary_only',
+            'backup_model' => $backup !== null ? 'gpt-5-nano' : null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        app(AiFeatureRouting::class)->forget();
+        app(AiRuntimeSettings::class)->forget();
+    }
+
+    public function test_rotation_invalidates_old_translation_verification(): void
+    {
+        $primary = $this->translationCredential('translation-primary', true);
+        $this->translationRoute($primary);
+        $this->actingAs($this->admin());
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', true)->where('connection.code', 'OPERATION_VERIFIED'));
+
+        // A saved new revision is a new diagnostic identity, even if the secret was re-entered.
+        DB::table('ai_workspace_credentials')->where('id', $primary)->increment('revision');
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)->where('connection.code', 'NOT_TESTED'));
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
+
+        DB::table('ai_workspace_credentials')->where('id', $primary)->update([
+            'secret_encrypted' => Crypt::encryptString('synthetic-translator-rotated'),
+            'revision' => 3,
+        ]);
+        app(AiRuntimeSettings::class)->forget();
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)->where('connection.code', 'NOT_TESTED'));
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->assertCount(2, $this->provider->calls);
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertOk();
+        $this->assertCount(3, $this->provider->calls);
+        $identities = DB::table('ai_requests')->where('feature_code', TranslationAi::FEATURE)->where('subject_type', 'translation_test')->pluck('client_key');
+        $this->assertCount(3, $identities->unique());
+        $this->assertTrue($identities->every(fn (?string $identity) => is_string($identity) && preg_match('/^[a-f0-9]{64}$/D', $identity)));
+    }
+
+    public function test_disabled_primary_does_not_test_backup_or_charge_for_a_diagnostic(): void
+    {
+        $primary = $this->translationCredential('translation-disabled', false);
+        $backup = $this->translationCredential('translation-backup', true);
+        $this->translationRoute($primary, $backup);
+        $this->actingAs($this->admin());
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertJsonValidationErrors('connection');
+        $this->assertCount(0, $this->provider->calls);
+        $this->assertDatabaseMissing('ai_requests', ['feature_code' => TranslationAi::FEATURE, 'subject_type' => 'translation_test']);
+
+        // The separate, already enabled translation generator may use the configured backup.
+        $this->enable();
+        $dictionary = $this->messages(['Start now please']);
+        $result = $dictionary->translateMissing('bn', null, fn () => null);
+        $this->assertSame(1, $result['translated']);
+        $this->assertCount(1, $this->provider->calls);
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => TranslationAi::FEATURE, 'subject_type' => 'translation_static', 'credential_ref' => 'credential:'.$backup, 'status' => 'completed']);
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', false));
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+    }
+
+    public function test_model_change_and_old_ledger_rows_require_a_fresh_test(): void
+    {
+        config(['pm-ai.allowed_models' => ['gpt-5-nano', 'gpt-4.1-mini']]);
+        DB::table('ai_model_prices')->insert(['model' => 'gpt-4.1-mini', 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1, 'output_usd_per_m' => 4, 'effective_from' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->admin());
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
+        DB::table('ai_features')->where('code', TranslationAi::FEATURE)->update(['model' => 'gpt-4.1-mini']);
+        app(AiRuntimeSettings::class)->forget();
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)->where('connection.code', 'NOT_TESTED'));
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
+        $this->assertDatabaseHas('ai_requests', ['feature_code' => TranslationAi::FEATURE, 'subject_type' => 'translation_test', 'model' => 'gpt-4.1-mini', 'status' => 'completed']);
+        DB::table('ai_requests')->where('feature_code', TranslationAi::FEATURE)->where('model', 'gpt-4.1-mini')->update(['client_key' => null]);
+        $this->get('/pmwayadmin/ai/translation')->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)->where('connection.code', 'NOT_TESTED'));
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->postJson('/pmwayadmin/ai/translation/test')->assertOk();
+        $this->postJson('/pmwayadmin/ai/translation/activate', ['enabled' => true])->assertOk();
+        $this->assertCount(3, $this->provider->calls);
     }
 }

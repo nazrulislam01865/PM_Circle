@@ -80,7 +80,7 @@ final class CourseGenerationSettingsTest extends TestCase
 
         // AI Setup edits the same rows: switching one feature off there pauses generation here too.
         DB::table('ai_features')->where('code', 'course_lesson_draft')->update(['enabled' => false]);
-        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Paused'));
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.enabled', false)->where('courseGeneration.connection.status', 'Not tested'));
 
         $this->put(self::SAVE, $this->body(['enabled' => false]))->assertSessionHas('status', 'Course generation settings saved. Generation is off.');
         $this->assertSame(0, DB::table('ai_features')->whereIn('code', ['course_outline', 'course_lesson_draft'])->where('enabled', true)->count());
@@ -105,17 +105,102 @@ final class CourseGenerationSettingsTest extends TestCase
         $this->assertSame(['course_outline', CourseAi::TEST_SUBJECT, null, 'completed', 'gpt-5-nano', 400, 50], [$request->feature_code, $request->subject_type, $request->subject_id, $request->status, $request->model, (int) $request->input_tokens, (int) $request->output_tokens]);
         $this->assertGreaterThan(0, (float) $request->cost_usd);
         $this->assertTrue(DB::table('ai_audit_events')->where('action', 'course_generation.connection.test')->exists());
-        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Paused')
-            ->where('courseGeneration.connection.message', 'Course generation is switched off. Choose a model and switch it on.'));
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Partially tested')
+            ->where('courseGeneration.enabled', false));
 
         $this->put(self::SAVE, $this->body())->assertSessionHasNoErrors();
-        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Ready')
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Partially tested')
             ->where('courseGeneration.connection.testedAt', fn ($value) => is_string($value) && $value !== ''));
 
         $this->provider->queue = [new AiFailure('PROVIDER_AUTH_FAILED', 503)];
         $this->post(self::TEST)->assertSessionHasErrors('course_generation');
         $this->assertSame(['failed', 'PROVIDER_AUTH_FAILED'], [DB::table('ai_requests')->orderByDesc('id')->value('status'), DB::table('ai_requests')->orderByDesc('id')->value('error_code')]);
         $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Needs attention'));
+    }
+
+    public function test_one_test_per_stage_and_durable_status_for_the_exact_saved_connection(): void
+    {
+        $this->actingAs($this->admin());
+        $this->put(self::SAVE, $this->body(['enabled' => false]))->assertSessionHasNoErrors();
+        $this->postJson(self::TEST, ['stage' => 'lesson_ai_assistant'])->assertUnprocessable();
+        $this->assertSame([], $this->provider->calls);
+        $this->provider->queue = [$this->outline(1), new AiFailure('PROVIDER_PERMISSION_DENIED', 403), $this->lessonResult()];
+        $this->post(self::TEST)->assertSessionHasNoErrors();
+        $this->post(self::TEST, ['stage' => 'course_lesson_draft'])->assertSessionHasErrors('course_generation');
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Needs attention'));
+        $this->post(self::TEST, ['stage' => 'course_lesson_draft'])->assertSessionHasNoErrors();
+        $this->travel(1)->days();
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.enabled', false)
+            ->where('courseGeneration.connection.status', 'Ready')->where('courseGeneration.connection.testedAt', fn ($v) => $v !== null));
+        $this->assertSame(['course_outline', 'course_lesson_draft', 'course_lesson_draft'], array_column($this->provider->calls, 0));
+        $this->assertDatabaseCount('ai_course_drafts', 0);
+        config(['pm-ai.api_key' => 'different-synthetic-key-in-the-same-slot']);
+        app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.connection.status', 'Not tested')
+            ->where('courseGeneration.connection.testedAt', null));
+        $this->assertDatabaseCount('ai_requests', 3); // Reloads do not make paid calls.
+    }
+
+    public function test_a_missing_primary_never_sends_a_diagnostic_to_the_backup(): void
+    {
+        $this->actingAs($this->admin());
+        $this->put(self::SAVE, $this->body())->assertSessionHasNoErrors();
+        $provider = DB::table('ai_workspace_providers')->where('adapter', 'openai')->where('is_default', true)->value('id');
+        $backup = DB::table('ai_workspace_credentials')->insertGetId([
+            'name' => 'Backup fixture', 'slot' => 'api_key', 'provider_id' => $provider, 'enabled' => true,
+            'secret_encrypted' => \Illuminate\Support\Facades\Crypt::encryptString('synthetic-backup-key'),
+            'suffix' => '-key', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach (['course_outline', 'course_lesson_draft'] as $feature) {
+            DB::table('ai_workspace_feature_routes')->updateOrInsert(['feature_code' => $feature],
+                ['strategy' => 'priority_failover', 'backup_credential_id' => $backup, 'backup_model' => 'gpt-5-nano', 'created_at' => now(), 'updated_at' => now()]);
+        }
+        config(['pm-ai.api_key' => null]);
+        app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
+        app(\App\Domain\AI\Services\AiFeatureRouting::class)->forget();
+        $this->post(self::TEST)->assertSessionHasErrors('course_generation');
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('courseGeneration.providerConfigured', false)
+            ->where('courseGeneration.connection.status', 'Paused'));
+        $this->assertSame([], $this->provider->calls);
+        $this->assertDatabaseCount('ai_requests', 0);
+    }
+
+    public function test_overlapping_test_does_not_create_a_second_reservation_or_contact_the_provider(): void
+    {
+        $this->actingAs($this->admin());
+        $this->put(self::SAVE, $this->body())->assertSessionHasNoErrors();
+        $lock = \Illuminate\Support\Facades\Cache::lock('pm:course-authoring:diagnostic:course_outline', 300);
+        $this->assertTrue($lock->get());
+        try {
+            $this->post(self::TEST)->assertSessionHasErrors('course_generation');
+            $this->assertSame([], $this->provider->calls);
+            $this->assertDatabaseCount('ai_requests', 0);
+        } finally { $lock->release(); }
+    }
+
+    public function test_lesson_tutor_retains_exact_diagnostic_after_cache_expiry_but_not_after_rotation(): void
+    {
+        $code = 'lesson_ai_assistant';
+        $url = '/admin/ai/feature-connection/'.$code;
+        $this->actingAs($this->admin());
+        DB::table('ai_features')->where('code', $code)->update(['enabled' => true, 'model' => 'gpt-5-nano']);
+        // The isolated transport worker is not needed for this readback test; seed its real completion.
+        $this->postJson($url)->assertOk()->assertJsonPath('pending', true);
+        $row = DB::table('ai_requests')->where('subject_type', 'feature_connection_test')->sole();
+        DB::table('ai_requests')->where('id', $row->id)->update(['status' => 'completed', 'updated_at' => now(), 'completed_at' => now()]);
+        $this->getJson($url.'/'.$row->request_uuid)->assertOk()->assertJsonPath('connected', true);
+        $this->travel(1)->days();
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->getJson('/admin/ai/workspace/connection/'.$code)->assertOk()->assertJsonPath('connection.connected', true)
+            ->assertJsonMissingPath('connection.request_id');
+        DB::table('ai_requests')->where('id', $row->id)->update(['status' => 'failed', 'error_code' => 'PROVIDER_PERMISSION_DENIED']);
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)
+            ->where('connection.code', 'PROVIDER_PERMISSION_DENIED'));
+        config(['pm-ai.api_key' => 'different-synthetic-key-in-the-same-slot']);
+        app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
+        $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('connection.code', 'NOT_TESTED')->where('connection.connected', false));
+        $this->assertDatabaseCount('ai_requests', 1);
     }
 
     public function test_staff_without_ai_feature_management_cannot_configure_course_generation(): void

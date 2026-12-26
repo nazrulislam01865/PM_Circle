@@ -125,7 +125,9 @@ final class AiCourseGenerationTest extends TestCase
         $this->assertSame(['ai'], $draft->lessons()->distinct()->pluck('seed')->all());
         $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
             ->where('draft.latestJob.actualTokens', 450)->where('draft.latestJob.status', 'completed')->where('draft.latestJobIssue', false)
-            ->where('connection.status', 'Ready')->has('draft.lessons', 4));
+            ->where('connection.status', 'Partially tested')
+            ->where('connection.message', fn (string $message) => str_contains($message, 'Outline response verified; lesson generation has not yet been verified'))
+            ->has('draft.lessons', 4));
     }
 
     public function test_lesson_drafting_fills_only_missing_seeded_lessons_and_never_overwrites_saved_edits(): void
@@ -136,6 +138,8 @@ final class AiCourseGenerationTest extends TestCase
         $this->post("/admin/learning/ai-courses/{$draft->id}/lessons")->assertSessionHas('status', 'Blank lesson added. Add its outcome and content.');
         [$first, $second, $third, $blank] = $draft->lessons()->get()->all();
         $this->assertSame('manual', $blank->seed);
+        // All outline rows need a saved outcome before lesson drafting unlocks.
+        $this->put("/admin/learning/ai-courses/{$draft->id}/lessons/{$blank->id}", ['title' => 'Manual lesson', 'module' => 'Core', 'outcome' => 'Complete the manual exercise', 'minutes' => 5])->assertSessionHasNoErrors();
         $this->put("/admin/learning/ai-courses/{$draft->id}/lessons/{$first->id}/content", $this->contentPayload(['a' => 'Admin edit']))->assertSessionHasNoErrors();
         $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();

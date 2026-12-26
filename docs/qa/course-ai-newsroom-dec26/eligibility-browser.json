@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "plans": [
+        "Free: Not included",
+        "Plus: Included",
+        "Pro: Included"
+      ],
+      "legacySelect": false,
+      "usageNote": true,
+      "matrix": "AI lesson assistant",
+      "focusedRows": 1
+    },
+    {
+      "width": 390,
+      "plans": [
+        "Free: Not included",
+        "Plus: Included",
+        "Pro: Included"
+      ],
+      "legacySelect": false,
+      "usageNote": true,
+      "matrix": "AI lesson assistant",
+      "focusedRows": 1
+    }
+  ],
+  "faults": []
+}

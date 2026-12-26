@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AcsStep } from '@/types/ai-courses';
+import type { AcsDraft, AcsStep } from '@/types/ai-courses';
 import { AcsActions, AcsButton, AcsHero, AcsLink } from './AcsPrimitives';
 import { acsPaths } from './routes';
 
@@ -39,14 +39,16 @@ export function AcsWorkspaceHeader({
 }
 
 /**
- * Five step buttons (any step is selectable). Below 660px the rail is replaced by a
+ * Five step buttons follow saved progress. Below 660px the rail is replaced by a
  * labelled select, as in the prototype.
  */
 export function AcsStepBar({
     step,
+    progress,
     onSelect,
 }: {
     step: AcsStep;
+    progress: AcsDraft['progress'];
     onSelect: (step: AcsStep) => void;
 }) {
     return (
@@ -58,6 +60,8 @@ export function AcsStepBar({
                         <AcsButton
                             key={name}
                             active={current}
+                            disabled={index + 1 > progress.maxStep}
+                            title={index + 1 > progress.maxStep ? progress.reason ?? undefined : undefined}
                             aria-current={current ? 'step' : undefined}
                             onClick={() => onSelect((index + 1) as AcsStep)}
                         >
@@ -76,8 +80,8 @@ export function AcsStepBar({
                     }
                 >
                     {acsSteps.map((name, index) => (
-                        <option key={name} value={index + 1}>
-                            {index + 1}. {name}
+                        <option key={name} value={index + 1} disabled={index + 1 > progress.maxStep}>
+                            {index + 1}. {name}{index + 1 > progress.maxStep ? ' (locked)' : ''}
                         </option>
                     ))}
                 </select>
@@ -89,17 +93,19 @@ export function AcsStepBar({
 /** Sticky Back / Continue footer. */
 export function AcsActionsBar({
     step,
+    progress,
     onSelect,
     children,
 }: {
     step: AcsStep;
+    progress: AcsDraft['progress'];
     onSelect: (step: AcsStep) => void;
     children?: ReactNode;
 }) {
     return (
         <div className="pm-acs-actionsbar">
             <p className="pm-acs-small">
-                {children ??
+                {children ?? (step === progress.maxStep ? progress.reason : null) ??
                     'Use the Save button in an open editor before leaving this step.'}
             </p>
             <AcsActions>
@@ -111,6 +117,7 @@ export function AcsActionsBar({
                 {step < 5 && (
                     <AcsButton
                         variant="primary"
+                        disabled={step >= progress.maxStep}
                         onClick={() => onSelect((step + 1) as AcsStep)}
                     >
                         Continue

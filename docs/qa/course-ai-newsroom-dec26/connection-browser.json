@@ -1,0 +1,131 @@
+{
+  "passed": 25,
+  "checks": [
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Free, Plus, Pro eligibility listed without legacy selector"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Plan policy link uses existing module access page"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "No legacy minimum-plan dropdown"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Saved assignment remains identified without a fresh change receipt"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Selected operation initially outline"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Generation stays disabled when explicitly testing saved connection"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "A completed outline is only partially verified; no green combined status"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Administrator can select the lesson-drafting operation"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Both stage results persist on real page reload"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "One POST for each deliberate test; no automatic tests on reload"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Unsaved settings disable operation test"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Course AI settings fit viewport"
+    },
+    {
+      "viewport": "desktop",
+      "width": 1440,
+      "test": "Manage eligible plans opens correct central feature"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Free, Plus, Pro eligibility listed without legacy selector"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Plan policy link uses existing module access page"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "No legacy minimum-plan dropdown"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Saved assignment remains identified without a fresh change receipt"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Selected operation initially outline"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Generation stays disabled when explicitly testing saved connection"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Administrator can select the lesson-drafting operation"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Both stage results persist on real page reload"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "One POST for each deliberate test; no automatic tests on reload"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Unsaved settings disable operation test"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Course AI settings fit viewport"
+    },
+    {
+      "viewport": "phone",
+      "width": 390,
+      "test": "Manage eligible plans opens correct central feature"
+    }
+  ],
+  "pageErrors": []
+}

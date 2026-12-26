@@ -8,6 +8,7 @@ use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\InsightFeedIngestion;
 use App\Domain\Newsletter\Jobs\GenerateNewsletterCover;
 use App\Domain\Newsletter\Jobs\RunNewsletterPipeline;
+use App\Domain\Newsletter\Services\NewsletterCallout;
 use App\Domain\Newsletter\Services\NewsletterDedupe;
 use App\Domain\Newsletter\Services\NewsletterEstimate;
 use App\Domain\Newsletter\Services\NewsletterFlowDiagram;
@@ -613,6 +614,94 @@ final class NewsletterTest extends TestCase
         $this->assertStringContainsString('<svg', NewsletterReview::html($boxes));
         // Labels are text, never markup.
         $this->assertStringContainsString('<span>Make &lt;b&gt;it&lt;/b&gt;</span>', NewsletterReview::html($this->pilotFlow('Make &lt;b&gt;it&lt;/b&gt;')));
+    }
+
+    public function test_plain_article_can_publish_without_unnecessary_visual_rewrites(): void
+    {
+        $this->settings(['visuals' => 'always', 'hero' => false, 'max_retries' => 2], true);
+        $draft = $this->article(['body_markdown' => trim(str_repeat('Practical advice for delivery leaders. ', 140)),
+            'presentation' => ['layout' => 'briefing', 'blocks' => ['body', 'takeaways', 'hero', 'summary'], 'highlight' => null]]);
+        $this->provider->queue = [$draft];
+        $this->assertSame('scheduled', $this->runSlot()->outcome);
+        $this->assertCount(1, $this->provider->calls);
+        $saved = DB::table('newsletter_issues')->sole();
+        $this->assertSame($draft['body_markdown'], $saved->body_markdown);
+        $this->assertSame($draft['presentation'], json_decode($saved->presentation, true));
+    }
+
+    public function test_upgrade_preserves_selected_custom_writer_and_runtime_overrides_its_old_visual_rule(): void
+    {
+        $feature = DB::table('ai_features')->where('code', 'newsletter_write');
+        $versions = DB::table('ai_prompt_versions')->where('feature_code', 'newsletter_write');
+        $stock = (clone $versions)->where('evaluation_reference', 'newsletter-pipeline-v6')->sole();
+        $v7 = (clone $versions)->where('evaluation_reference', 'newsletter-pipeline-v7')->sole();
+        $this->assertSame((int) $v7->version, (int) (clone $feature)->value('prompt_version'));
+        $custom = 'Write in our approved editorial voice. Always add a table, a chart and two to five headings.';
+        $feature->update(['prompt_version' => $stock->version]);
+        (clone $versions)->where('version', $stock->version)->update(['template' => $custom]);
+        $migration = require database_path('migrations/2026_12_27_020000_newsletter_content_led_layout.php');
+        $migration->up();
+        $this->assertSame((int) $stock->version, (int) (clone $feature)->value('prompt_version'));
+        $this->assertSame($custom, (clone $versions)->where('version', $stock->version)->value('template'));
+
+        $this->settings(['visuals' => 'always', 'hero' => false, 'max_retries' => 2], true);
+        $answer = $this->article(['body_markdown' => trim(str_repeat('Practical advice for delivery leaders. ', 140))]);
+        $this->app->instance(AiProvider::class, app(OpenAiResponsesProvider::class));
+        $writer = [];
+        Http::fake(function ($http) use (&$writer, $answer) {
+            if (isset($http['text']['format']['schema']['properties']['allowed'])) {
+                return Http::response(\Tests\Support\AiResponsesFixture::completed(['allowed' => true]));
+            }
+            $writer[] = $http->data();
+            return Http::response(\Tests\Support\AiResponsesFixture::completed($answer));
+        });
+        $this->assertSame('scheduled', $this->runSlot()->outcome);
+        $this->assertCount(1, $writer);
+        $this->assertStringStartsWith($custom, $writer[0]['instructions']);
+        $this->assertStringContainsString('supersedes any earlier fixed section count', $writer[0]['instructions']);
+        $this->assertSame($answer['body_markdown'], DB::table('newsletter_issues')->sole()->body_markdown);
+    }
+
+    public function test_sourced_optional_pie_preserves_its_editorial_order_without_a_mandatory_table(): void
+    {
+        $this->settings(['visuals' => 'when_data', 'hero' => false, 'max_retries' => 2], true);
+        $this->source(extra: ['snippet' => 'Synthetic survey: 42% in delivery and 58% in planning.']);
+        $body = "## What the survey found\n\n".trim(str_repeat('A practical description of programme delivery. ', 115)).
+            "\n\nThe synthetic survey records the split between delivery and planning.\n\n> [!PIE]\n> Delivery (%) | 42\n> Planning (%) | 58";
+        $blocks = ['body', 'summary', 'takeaways', 'hero'];
+        $this->provider->queue = [$this->scan(), $this->article(['body_markdown' => $body, 'presentation' => ['layout' => 'feature', 'blocks' => $blocks, 'highlight' => null]])];
+        $this->assertSame('scheduled', $this->runSlot()->outcome);
+        $this->assertSame(['newsletter_scan', 'newsletter_write'], array_column($this->provider->calls, 0));
+        $issue = DB::table('newsletter_issues')->sole();
+        $this->assertSame($blocks, json_decode($issue->presentation, true)['blocks']);
+        $this->assertStringContainsString('newsletter-slice-0', NewsletterReview::html($issue->body_markdown));
+        $this->assertStringNotContainsString('<table', NewsletterReview::html($issue->body_markdown));
+    }
+
+    public function test_optional_visual_modes_never_require_numbers_and_enforce_evidence_when_present(): void
+    {
+        $data = [['title' => 'Delivery survey', 'snippet' => 'Of respondents, 42% reported earlier delivery.']];
+        $table = "| Group | Share |\n|---|---|\n| Delivery | 42% |";
+        $qualitative = "> [!MAP]\n> Sponsor | Team\n> Team | Deliverable";
+        foreach (['always', 'when_data', 'off'] as $mode) {
+            $this->assertNull(NewsletterCallout::visualProblem('A useful plain-language guide.', [], $mode));
+        }
+        $this->assertNull(NewsletterCallout::visualProblem($table, $data, 'when_data'));
+        $this->assertNotNull(NewsletterCallout::visualProblem($table, [], 'when_data'));
+        $this->assertNotNull(NewsletterCallout::visualProblem(str_replace('42%', '41%', $table), $data, 'always'));
+        $this->assertNotNull(NewsletterCallout::visualProblem($table, $data, 'off'));
+        $this->assertNull(NewsletterCallout::visualProblem($qualitative, [], 'always'));
+        $this->assertNotNull(NewsletterCallout::visualProblem($qualitative, $data, 'when_data'));
+        $this->assertNotNull(NewsletterCallout::visualProblem($qualitative, [], 'off'));
+    }
+
+    public function test_disallowed_visual_goes_to_review_instead_of_auto_publication(): void
+    {
+        $this->settings(['visuals' => 'off', 'hero' => false, 'max_retries' => 0], true);
+        $this->provider->queue = [$this->article()];
+        $this->assertSame('review', $this->runSlot()->outcome);
+        $this->assertCount(1, $this->provider->calls);
+        $this->assertStringContainsString('Visuals are switched off', DB::table('newsletter_issues')->sole()->review_reasons);
     }
 
     public function test_the_writer_is_asked_to_shorten_sentence_long_diagram_labels_without_holding_the_article(): void

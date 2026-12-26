@@ -37,6 +37,7 @@ final class ModuleAccessController extends Controller
             $draft['tokens'] = $amounts;
         }
         return Inertia::render('admin/ModuleAccess', [
+            'initialFeature' => $request->query('feature') === 'lesson_ai' ? 'lesson_ai' : null,
             'planCodes' => $codes, 'definitions' => ModuleAccess::definitions(), 'baseline' => $baseline,
             'published' => $published, 'draft' => $draft,
             'allowanceRevision' => AiAllowancePolicy::revision($allowances),

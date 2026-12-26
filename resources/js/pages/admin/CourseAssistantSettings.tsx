@@ -2,7 +2,7 @@ import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowance
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState, useCallback, type FormEvent } from 'react';
+import { useState, useCallback, useRef, type FormEvent } from 'react';
 import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
 import {
     ChevronRight,
@@ -38,7 +38,7 @@ type Feature = {
     max_output_tokens: number;
 };
 type Props = {
-    lessonPlanChoices?: {value:string;label:string}[];
+    lessonEligibility?: {published:boolean; restriction:string|null; revision:number|null; plans:{code:string;name:string;eligible:boolean}[]}|null;
     feature: Feature | null;
     connection: Connection;
     gatewayEnabled: boolean;
@@ -60,6 +60,9 @@ function CourseGenerationSettings({
         retries: String(settings.retries),
     });
     const [testing, setTesting] = useState(false);
+    const testInFlight = useRef(false);
+    const [diagnosticStage, setDiagnosticStage] = useState('course_outline');
+    const [testError, setTestError] = useState('');
     const [routingBusy, setRoutingBusy] = useState(false);
     const [routeReady, setRouteReady] = useState(false);
     const onOperationState = useCallback((_operation: string, _status: unknown, canTest: boolean) => setRouteReady(canTest), []);
@@ -78,16 +81,21 @@ function CourseGenerationSettings({
             preserveScroll: true,
         });
     };
-    const test = () =>
+    const test = () => {
+        if (testInFlight.current || form.processing || form.isDirty || routingBusy || !settings.gatewayEnabled || !settings.providerConfigured || !settings.model || (canManageConnection && !routeReady)) return;
+        testInFlight.current = true;
+        setTesting(true);
+        setTestError('');
         router.post(
             applicationUrl(`${path}/course-generation/test`),
-            {},
+            { stage: diagnosticStage },
             {
                 preserveScroll: true,
-                onStart: () => setTesting(true),
-                onFinish: () => setTesting(false),
+                onError: errors => setTestError(String(errors.course_generation ?? errors.stage ?? 'The connection test could not complete.')),
+                onFinish: () => { testInFlight.current = false; setTesting(false); },
             },
         );
+    };
     const number = (
         key: 'max_lessons' | 'max_tokens' | 'retries',
         label: string,
@@ -213,7 +221,7 @@ function CourseGenerationSettings({
                         />
                         <PreviewRow
                             icon={<PlugZap />}
-                            label="Connection"
+                            label="Saved connection"
                             value={
                                 <span
                                     className={
@@ -228,11 +236,21 @@ function CourseGenerationSettings({
                             }
                         />
                     </Preview>
+                    {testError && <p role="alert" className="pm-admin-error">{testError}</p>}
                     {settings.connection.message && (
                         <p className="pm-admin-hint" role="status">
                             {settings.connection.message}
                         </p>
                     )}
+                    <AdminChoice
+                        id="course-generation-test-stage"
+                        label="Operation to test"
+                        value={diagnosticStage}
+                        options={[{ value: 'course_outline', label: 'Course outline' }, { value: 'course_lesson_draft', label: 'Lesson drafting' }]}
+                        disabled={testing || routingBusy || form.processing}
+                        onChange={stage => { setDiagnosticStage(stage); setTestError(''); }}
+                    />
+                    <p className="pm-admin-hint">Testing sends one budgeted sample for the selected operation, without changing a course. It does not enable generation.</p>
                     <div className="pm-course-ai-connection-footer">
                         <div className="pm-ai-connection-links">
                             <Link href={applicationUrl(settings.aiSetupHref)}>
@@ -296,7 +314,7 @@ export default function CourseAssistantSettings({
     feature,
     connection,
     gatewayEnabled,
-    lessonPlanChoices = [],
+    lessonEligibility = null,
     courseGeneration = null,
 }: Props) {
     const { can } = useAdminAccess();
@@ -306,7 +324,6 @@ export default function CourseAssistantSettings({
         can('ai_workspace.manage');
     const form = useForm({
         enabled: Boolean(feature?.enabled),
-        min_plan: feature?.min_plan ?? 'plus',
     });
     const disabled = !feature || form.processing;
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -429,16 +446,22 @@ export default function CourseAssistantSettings({
                                     in English or Bangla.
                                 </p>
                             </div>
-                            <AdminChoice
-                                id="course-ai-membership"
-                                label="Eligible membership policy"
-                                value={form.data.min_plan}
-                                options={lessonPlanChoices}
-                                disabled={disabled}
-                                onChange={(value) =>
-                                    form.setData('min_plan', value)
-                                }
-                            />
+                            {lessonEligibility && <section id="course-ai-membership" aria-labelledby="course-ai-membership-heading">
+                                <strong id="course-ai-membership-heading">Eligible membership plans</strong>
+                                <ul aria-label="Plan eligibility">
+                                    {lessonEligibility.plans.map(plan => <li key={plan.code}>{plan.name}: {plan.eligible ? 'Included' : 'Not included'}</li>)}
+                                </ul>
+                                <p className="pm-admin-hint">{lessonEligibility.published ? 'Published plan access.' : 'No plan policy published yet. Current access is shown.'} Members still need access to the lesson and available AI usage.</p>
+                                {can('member_access.view') && <Link className="pm-admin-button pm-admin-button-quiet" href={applicationUrl('/admin/module-access?feature=lesson_ai')}>
+                                    {can('member_access.manage') ? 'Manage eligible plans' : 'View module access'}
+                                </Link>}
+                                {lessonEligibility.restriction && <p className="pm-admin-hint">An additional restriction is saved for <strong>{lessonEligibility.restriction}</strong>. It stays in place until explicitly removed.
+                                    {lessonEligibility.published && can('member_access.view') && can('member_access.manage') && <button type="button" className="pm-admin-button" disabled={form.isDirty || disabled}
+                                        onClick={() => {if (window.confirm('Remove the additional restriction? All plans included in the published AI lesson assistant row will be eligible.')) {
+                                            router.put(applicationUrl(path), {adopt_published_policy:lessonEligibility.restriction, policy_revision:lessonEligibility.revision}, {preserveScroll:true});
+                                        }}}>Use published plan access only</button>}
+                                </p>}
+                            </section>}
                         </div>
                         <div className="pm-course-ai-actions">
                             <span className="pm-admin-hint" role="status">

@@ -247,6 +247,10 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::put('/interview-preparation/settings', [InterviewCatalogController::class, 'updateSettings'])->middleware('throttle:20,1')->name('interview-catalog.settings.update');
     // Admin AI course authoring. Static paths are declared before /{draft}.
     Route::prefix('/learning/ai-courses')->name('ai-courses.')->group(function (): void {
+        // Laravel's unprefixed numeric throttles share the actor key across unrelated routes.
+        // Preserve both ceilings, but editing a brief must not consume a generation attempt.
+        $courseEdit = 'throttle:20,1,course-authoring-edit:';
+        $courseGenerate = 'throttle:10,1,course-authoring-generate:';
         $pages = AiCoursePagesController::class;
         $drafts = AiCourseDraftController::class;
         $lessons = AiCourseLessonController::class;
@@ -254,29 +258,29 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
         Route::get('/', [$pages, 'overview'])->name('overview');
         Route::get('/all', [$pages, 'index'])->name('index');
         Route::get('/create', [$pages, 'create'])->name('create');
-        Route::post('/', [$drafts, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::post('/', [$drafts, 'store'])->middleware($courseEdit)->name('store');
         Route::get('/review', [$pages, 'review'])->name('review');
         Route::get('/releases', [$pages, 'releases'])->name('releases');
-        Route::post('/releases/{release}/archive', [AiCourseReleaseController::class, 'archive'])->whereNumber('release')->middleware('throttle:20,1')->name('releases.archive');
+        Route::post('/releases/{release}/archive', [AiCourseReleaseController::class, 'archive'])->whereNumber('release')->middleware($courseEdit)->name('releases.archive');
         Route::get('/analytics', [$pages, 'analytics'])->name('analytics');
         Route::get('/guide', [$pages, 'guide'])->name('guide');
-        Route::put('/settings', [$drafts, 'settings'])->middleware('throttle:20,1')->name('settings.update');
+        Route::put('/settings', [$drafts, 'settings'])->middleware($courseEdit)->name('settings.update');
         Route::get('/{draft}/{step?}', [$pages, 'workspace'])->whereNumber(['draft', 'step'])->name('workspace');
-        Route::put('/{draft}/brief', [$drafts, 'updateBrief'])->whereNumber('draft')->middleware('throttle:20,1')->name('brief.update');
-        Route::post('/{draft}/outline', [$generation, 'outline'])->whereNumber('draft')->middleware('throttle:10,1')->name('outline.generate');
-        Route::post('/{draft}/lessons', [$lessons, 'store'])->whereNumber('draft')->middleware('throttle:20,1')->name('lessons.store');
-        Route::put('/{draft}/lessons/{lesson}', [$lessons, 'update'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware('throttle:20,1')->name('lessons.update');
-        Route::post('/{draft}/lessons/{lesson}/move', [$lessons, 'move'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware('throttle:20,1')->name('lessons.move');
-        Route::delete('/{draft}/lessons/{lesson}', [$lessons, 'destroy'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware('throttle:20,1')->name('lessons.destroy');
-        Route::post('/{draft}/drafts', [$generation, 'drafts'])->whereNumber('draft')->middleware('throttle:10,1')->name('drafts.generate');
-        Route::put('/{draft}/lessons/{lesson}/content', [$lessons, 'content'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware('throttle:20,1')->name('lessons.content');
-        Route::post('/{draft}/lessons/{lesson}/review', [$lessons, 'review'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware('throttle:20,1')->name('lessons.review');
-        Route::post('/{draft}/checks', [$drafts, 'checks'])->whereNumber('draft')->middleware('throttle:20,1')->name('checks.run');
-        Route::post('/{draft}/submit', [$drafts, 'submit'])->whereNumber('draft')->middleware('throttle:20,1')->name('submit');
-        Route::post('/{draft}/approve', [$drafts, 'approve'])->whereNumber('draft')->middleware('throttle:20,1')->name('approve');
-        Route::post('/{draft}/publish', [$drafts, 'publish'])->whereNumber('draft')->middleware('throttle:20,1')->name('publish');
-        Route::post('/{draft}/reopen', [$drafts, 'reopen'])->whereNumber('draft')->middleware('throttle:20,1')->name('reopen');
-        Route::delete('/{draft}', [$drafts, 'destroy'])->whereNumber('draft')->middleware('throttle:20,1')->name('destroy');
+        Route::put('/{draft}/brief', [$drafts, 'updateBrief'])->whereNumber('draft')->middleware($courseEdit)->name('brief.update');
+        Route::post('/{draft}/outline', [$generation, 'outline'])->whereNumber('draft')->middleware($courseGenerate)->name('outline.generate');
+        Route::post('/{draft}/lessons', [$lessons, 'store'])->whereNumber('draft')->middleware($courseEdit)->name('lessons.store');
+        Route::put('/{draft}/lessons/{lesson}', [$lessons, 'update'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.update');
+        Route::post('/{draft}/lessons/{lesson}/move', [$lessons, 'move'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.move');
+        Route::delete('/{draft}/lessons/{lesson}', [$lessons, 'destroy'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.destroy');
+        Route::post('/{draft}/drafts', [$generation, 'drafts'])->whereNumber('draft')->middleware($courseGenerate)->name('drafts.generate');
+        Route::put('/{draft}/lessons/{lesson}/content', [$lessons, 'content'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.content');
+        Route::post('/{draft}/lessons/{lesson}/review', [$lessons, 'review'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.review');
+        Route::post('/{draft}/checks', [$drafts, 'checks'])->whereNumber('draft')->middleware($courseEdit)->name('checks.run');
+        Route::post('/{draft}/submit', [$drafts, 'submit'])->whereNumber('draft')->middleware($courseEdit)->name('submit');
+        Route::post('/{draft}/approve', [$drafts, 'approve'])->whereNumber('draft')->middleware($courseEdit)->name('approve');
+        Route::post('/{draft}/publish', [$drafts, 'publish'])->whereNumber('draft')->middleware($courseEdit)->name('publish');
+        Route::post('/{draft}/reopen', [$drafts, 'reopen'])->whereNumber('draft')->middleware($courseEdit)->name('reopen');
+        Route::delete('/{draft}', [$drafts, 'destroy'])->whereNumber('draft')->middleware($courseEdit)->name('destroy');
     });
     Route::get('/learning/courses', [LearningCourseController::class, 'index'])->name('learning-courses.index');
     Route::get('/learning/courses/import', [LearningCourseImportController::class, 'create'])->name('learning-courses.import');

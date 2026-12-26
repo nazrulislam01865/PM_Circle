@@ -8,7 +8,10 @@ final class NewsletterCallout
     public const LABELS = ['TIP' => 'Practical tip', 'NOTE' => 'Context', 'CAUTION' => 'Watch out', 'STAT' => 'Evidence in numbers'];
 
     public const INSTRUCTIONS = <<<'PROMPT'
-Reader presentation: retain the saved word range, enrichment settings and editorial policy. Develop the body with concrete context, why the subject matters, evidence and practical implications instead of repeating the summary. Vary the order and number of story-specific sections; select presentation blocks appropriate to this article. In Markdown, you can introduce a useful callout using a blockquote with the first line exactly "> [!TIP]", "> [!NOTE]", "> [!CAUTION]" or "> [!STAT]" followed by a quoted paragraph. Choose only useful callouts; avoid decorative repetition, copied takeaways or unrelated promotion. TIP is actionable guidance; NOTE adds relevant context; CAUTION flags a real limitation. For STAT, bold the important figure using Markdown syntax. Use only figures literally supplied by the selected sources, with the publisher, unit, time period and population/denominator where applicable. If there is no supporting numeric evidence, omit STAT and use qualitative guidance instead. Never invent a statistic, chart data or claim from model memory, never treat the editorial kind Evergreen as a topic tag, and never insert arbitrary HTML, scripts, external icons or advertisements. For graphs use optional Markdown blocks "> [!BAR]" for categorical comparisons or "> [!LINE]" for an ordered time series, then 2–8 quoted lines in the exact form "Measure and unit | 42" (signed decimals, shared unit, no % in the numeric column). For part-to-whole evidence use "> [!PIE]" followed by 2–8 mutually exclusive, exhaustive rows in the form "Category (%) | 42" (percentages must total 100 within rounding tolerance). Do not use PIE for overlapping survey answers or incomplete categories. For relationships use "> [!MAP]" then 2–6 lines in the form "Concept | Related concept"; the application draws the relationship pairs without inventing edges. Put source attribution, period/denominator and explanation in the surrounding prose. The reader renders these blocks as accessible graphs or diagrams, not model-supplied markup. Prefer these trusted visual blocks over inline SVG; a valid MAP, BAR, LINE or PIE satisfies the configured diagram requirement. Use graphs only for actual comparable numbers in the selected source text, relationship maps only for relationships supported by the article, and never with arbitrary placeholder values. When enrichment.visuals is off, omit STAT, BAR, LINE, PIE, MAP and optional data visuals; otherwise honor its table/chart requirements. Use specific topical tags, such as the technology, method or practice actually discussed.
+Reader presentation policy (supersedes any earlier fixed section count, template or mandatory visual pairing): choose sections, headings, block order and their emphasis for this article's purpose and evidence. No heading quota. A concise narrative without headings or visuals is valid. Do not force the same template or add a table and a chart to meet a quota. Preserve editorial scope, word range, published limits, source and disclosure rules. Use specific topic tags, never the editorial fallback label Evergreen as a topic tag.
+enrichment.visuals: "always" means the AI may choose helpful visuals, including none. Use a GFM comparison table for precise comparisons; a relationship diagram for an actual dependency; a statistical highlight for one important supported number; different graph types for appropriate data. "when_data" permits only visuals presenting figures actually supplied by the selected sources; otherwise use prose. "off" means omit all tables, charts, diagrams and statistical highlights. Qualitative icon-led context, useful tips and cautions may use Markdown blockquotes starting with "> [!NOTE]", "> [!TIP]" or "> [!CAUTION]", followed by quoted text. Never manufacture a visual or ask for extra evidence calls.
+For "> [!STAT]", give a quoted paragraph with the important number in bold. For "> [!BAR]" (category comparisons) or "> [!LINE]" (time series), use 2–8 quoted rows "Measure and unit | 42" with numeric signed decimals and a common unit. For "> [!PIE]" use 2–8 distinct, mutually exclusive, exhaustive rows "Category (%) | 42" totalling 100 within rounding tolerance. For "> [!MAP]" use 2–6 quoted "Concept | Related concept" pairs representing actual relationships. Attribute source, time period, unit and denominator where applicable in the surrounding text. Never invent figures, dates, categories or quotations. If evidence is insufficient, omit the visual. Use only these trusted Markdown conventions, not AI-authored HTML, styles, scripts or external assets.
+When layout selection is enabled, choose the layout and order for this specific story. The site supplies the title, disclosure and sources. Use only allowed presentation blocks; include summary, hero, takeaways and body once, and contents or an exact body quotation as highlight only if useful. The article body may have as many or as few sections as its subject warrants within the editorial limits.
 PROMPT;
 
     public static function decorate(\DOMElement $root): void
@@ -150,35 +153,69 @@ PROMPT;
         $quote->parentNode?->replaceChild($figure, $quote);
     }
 
-    /** A conservative evidence screen, not a semantic fact checker. Unmatched figures require editorial review. */
-    public static function unsupportedStatistics(string $markdown, array $sources): bool
+    /** Visible visual text only: SVG coordinates, HTML attributes and Markdown delimiters are not data. */
+    private static function visualClaims(string $markdown): array
     {
-        preg_match_all('/^\s*>\s*\[!(?:STAT|BAR|LINE|PIE)\]\s*\R((?:[ \t]*>.*(?:\R|$))*)/m', $markdown, $statBlocks);
-        $evidence = implode("\n", array_map(static fn (array $source): string => ($source['title'] ?? '').' '.($source['snippet'] ?? ''), $sources));
-        $numbers = static function (string $text): array {
-            // An attached sign is meaningful, except when the dash follows another word/number
-            // (e.g. the second year in 2025-2026). Unicode minus is equivalent to ASCII minus.
-            preg_match_all('/(?<![\pL\pN])[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*%)?(?![\pL\pN])/u', $text, $matches);
-            return array_map(static fn (string $number): string => ltrim(str_replace('−', '-', preg_replace('/[,\s]/', '', $number) ?? $number), '+'), $matches[0]);
-        };
-        $known = $numbers($evidence);
-        foreach ($statBlocks[1] as $block) {
-            // Graph columns explicitly marked '%' must match percentages, not bare counts.
-            $block = preg_replace('/^(>[^\n]*%[^\n]*\|[ \t]*[-−+]?\d+(?:\.\d+)?)[ \t]*$/mu', '$1%', $block) ?? $block;
-            $claims = $numbers($block);
-            if ($claims === [] || array_diff($claims, $known) !== []) {
-                return true;
-            }
+        $visuals = [];
+        preg_match_all('/^\s*>\s*\[!(STAT|BAR|LINE|PIE|MAP)\]\s*\R((?:[ \t]*>.*(?:\R|$))*)/m', $markdown, $blocks, PREG_SET_ORDER);
+        foreach ($blocks as [, $kind, $body]) {
+            // A percent column must match a percentage, not an unrelated raw count.
+            $visuals[] = [$kind, preg_replace('/^(>[^\n]*%[^\n]*\|[ \t]*[-−+]?\d+(?:\.\d+)?)[ \t]*$/mu', '$1%', $body) ?? $body];
         }
-        // SVG coordinate numbers are drawing instructions, not evidence. Examine its visible text only.
         preg_match_all('~<svg\b.*?</svg>~is', $markdown, $charts);
         foreach ($charts[0] as $chart) {
             preg_match_all('~<text\b[^>]*>(.*?)</text>~is', $chart, $labels);
-            if (array_diff($numbers(html_entity_decode(strip_tags(implode(' ', $labels[1])))), $known) !== []) {
-                return true;
+            $visuals[] = ['svg', html_entity_decode(strip_tags(implode(' ', $labels[1])))];
+        }
+        // Look only at real table cells in the safe reader HTML (not prose containing a pipe).
+        if (str_contains($markdown, '|') || stripos($markdown, '<table') !== false) {
+            preg_match_all('~<table\b[^>]*>(.*?)</table>~is', NewsletterReview::html($markdown), $tables);
+            foreach ($tables[1] as $table) {
+                $visuals[] = ['table', html_entity_decode(strip_tags(preg_replace('~</t[hd]>~i', ' ', $table) ?? $table))];
             }
         }
 
-        return false;
+        return $visuals;
+    }
+
+    private static function numbers(string $text): array
+    {
+        // A sign attached to the number matters; the dash in a year range is not a sign.
+        preg_match_all('/(?<![\pL\pN])[-−+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*%)?(?![\pL\pN])/u', $text, $matches);
+
+        return array_map(static fn (string $n): string => ltrim(str_replace('−', '-', preg_replace('/[,\s]/', '', $n) ?? $n), '+'), $matches[0]);
+    }
+
+    /** An audit screen, not a semantic fact checker. Unmatched figures require editorial review. */
+    public static function visualProblem(string $markdown, array $sources, string $policy): ?string
+    {
+        $visuals = self::visualClaims($markdown);
+        if (! $visuals) {
+            return null;
+        }
+        if ($policy === 'off') {
+            return 'Visuals are switched off. Remove visual blocks and tables; keep the information in prose.';
+        }
+        $known = self::numbers(implode("\n", array_map(static fn (array $s): string => ($s['title'] ?? '').' '.($s['snippet'] ?? ''), $sources)));
+        foreach ($visuals as [$type, $visible]) {
+            // "Phase 1" and "Option 2" are identifiers, not quantified evidence. Keep signed
+            // values, percentages and calendar years; the period of a measured claim matters.
+            $labelled = preg_replace('/\b(?:step|phase|option|group|category|cohort|stage|level)\s+\d{1,2}\b(?![.%])/iu', '', $visible) ?? $visible;
+            $claims = self::numbers($labelled);
+            if ($policy === 'when_data' && ($type === 'MAP' || $claims === [])) {
+                return 'Only visuals showing source-supported figures are enabled. Omit this qualitative visual.';
+            }
+            if ((in_array($type, ['STAT', 'BAR', 'LINE', 'PIE'], true) && ! $claims) || array_diff($claims, $known) !== []) {
+                return 'A highlighted statistic, table or chart label does not match the supplied evidence. Remove it or cite a supported figure.';
+            }
+        }
+
+        return null;
+    }
+
+    /** Retained for callers auditing numerical evidence independent of the chosen presentation policy. */
+    public static function unsupportedStatistics(string $markdown, array $sources): bool
+    {
+        return self::visualProblem($markdown, $sources, 'always') !== null;
     }
 }

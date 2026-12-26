@@ -88,6 +88,78 @@ final class LessonAiAssistantTest extends TestCase
         \Illuminate\Support\Facades\Http::assertNothingSent();
     }
 
+    public function test_admin_course_policy_uses_each_effective_plan_and_publishing_unlocks_the_funded_free_member_route(): void
+    {
+        $this->withoutVite();
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        $feature = AiFeatureCatalog::LESSON_ASSISTANT;
+        $page = '/admin/ai/course-assistant-settings';
+        $matrixPage = '/admin/module-access';
+        $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now()]);
+        DB::table('subscriptions')->where('user_id', $this->member->id)->update(['ends_at' => now()->subDay()]);
+        $this->actingAs($admin)->get($page)->assertOk()->assertInertia(fn ($p) => $p
+            ->missing('lessonPlanChoices')->where('lessonEligibility.published', false)
+            ->where('lessonEligibility.plans.0', ['code'=>'free','name'=>'Free','eligible'=>false])
+            ->where('lessonEligibility.plans.1.eligible',true)->where('lessonEligibility.plans.2.eligible',true));
+        $this->get($matrixPage.'?feature=lesson_ai')->assertOk()->assertInertia(fn($p) => $p->where('initialFeature','lesson_ai'));
+        $this->actingAs($this->member)->getJson($this->sessionUrl())->assertForbidden();
+        $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        $matrix['lesson_ai'] = [true,false,true];
+        $rev = \App\Domain\AI\Services\AiAllowancePolicy::revision(\App\Domain\AI\Services\AiAllowancePolicy::current());
+        $form = ['allowance_revision'=>$rev, 'matrix'=>$matrix];
+        $this->actingAs($admin)->put($matrixPage, $form + ['action'=>'draft','revision'=>0])->assertSessionHasNoErrors();
+        $this->actingAs($this->member)->postJson('/ai/requests', $this->input())->assertForbidden();
+        $this->actingAs($admin)->put($matrixPage, $form + ['action'=>'publish','revision'=>1])->assertSessionHasNoErrors();
+        $this->get($page)->assertOk()->assertInertia(fn($p) => $p->where('lessonEligibility.published',true)
+            ->where('lessonEligibility.plans.0.eligible',true)->where('lessonEligibility.plans.1.eligible',false)
+            ->where('lessonEligibility.plans.2.eligible',true));
+        // An old settings client cannot override the published row through an unrelated save.
+        $this->putJson($page, ['enabled'=>true,'min_plan'=>'pro'])->assertUnprocessable()->assertJsonValidationErrors('min_plan');
+        $this->put($page, ['enabled'=>true])->assertSessionHasNoErrors();
+        $this->actingAs($this->member)->getJson($this->sessionUrl())->assertOk();
+        $receipt = $this->postJson('/ai/requests',$this->input())->assertAccepted()->json();
+        $this->assertDatabaseHas('ai_requests',['user_id'=>$this->member->id,'feature_code'=>$feature]);
+        // An already-queued answer cannot use a newly revoked Free permission.
+        $matrix['lesson_ai'][0] = false;
+        $this->actingAs($admin)->put($matrixPage, ['allowance_revision'=>$rev, 'matrix'=>$matrix, 'action'=>'publish', 'revision'=>2])->assertSessionHasNoErrors();
+        $this->mock(AiProvider::class, fn ($mock) => $mock->shouldNotReceive('generate'));
+        app(AiExecutionService::class)->execute(DB::table('ai_requests')->where('request_uuid', $receipt['request_id'])->value('id'));
+        $this->actingAs($this->member)->getJson('/ai/requests/'.$receipt['request_id'])->assertOk()->assertJsonPath('status','failed')->assertJsonPath('credits_charged',0);
+        $this->getJson($this->sessionUrl())->assertForbidden();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
+    public function test_existing_custom_plan_restriction_is_never_silently_widened(): void
+    {
+        $this->withoutVite();
+        $admin = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now()]);
+        $custom = 'studio';
+        DB::table('plans')->insert(['code'=>$custom, 'name'=>'Studio', 'active'=>true,'first_published_at'=>now()]);
+        $access = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        $access['lesson_ai'] = [true,true,true,$custom=>true];
+        DB::table('membership_module_access')->where('id',1)->update(['published'=>json_encode($access, JSON_THROW_ON_ERROR), 'revision'=>3]);
+        DB::table('ai_features')->where('code',AiFeatureCatalog::LESSON_ASSISTANT)->update(['min_plan'=>$custom]);
+        $url = '/admin/ai/course-assistant-settings';
+        $this->actingAs($admin)->get($url)->assertOk()->assertInertia(fn($p)=>$p->where('lessonEligibility.restriction',$custom)
+            ->where('lessonEligibility.plans.1.eligible',false)->where('lessonEligibility.plans.3.code',$custom)
+            ->where('lessonEligibility.plans.3.eligible',true));
+        $this->put($url,['enabled'=>true])->assertSessionHasNoErrors();
+        $this->putJson($url,['enabled'=>true,'min_plan'=>'plus'])->assertUnprocessable();
+        $this->actingAs($this->member)->postJson('/ai/requests',$this->input())->assertForbidden();
+        $adopt = ['adopt_published_policy'=>$custom,'policy_revision'=>3];
+        $this->putJson($url,$adopt)->assertForbidden();
+        $role = \App\Models\AdminRole::create(['name'=>'Course settings only','level'=>10,'permissions'=>['courses.view','courses.manage','ai_workspace.view','ai_workspace.manage']]);
+        $staff = User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now(),'admin_role_id'=>$role->id]);
+        $this->actingAs($staff)->putJson($url,$adopt)->assertForbidden();
+        $this->actingAs($admin)->putJson($url,[...$adopt,'policy_revision'=>2])->assertUnprocessable();
+        $this->assertDatabaseHas('ai_features',['code'=>AiFeatureCatalog::LESSON_ASSISTANT,'min_plan'=>$custom]);
+        $this->put($url,$adopt)->assertSessionHasNoErrors();
+        $this->get($url)->assertInertia(fn($p)=>$p->where('lessonEligibility.restriction',null)->where('lessonEligibility.plans.0.eligible',true)
+            ->where('lessonEligibility.plans.1.eligible',true)->where('lessonEligibility.plans.3.eligible',true));
+        $this->putJson($url,$adopt)->assertUnprocessable();
+        $this->assertDatabaseCount('ai_requests',0);
+    }
+
     private function sessionUrl(?array $subject = null): string
     {
         return '/ai/lesson-session?'.http_build_query($subject ?? $this->subject);

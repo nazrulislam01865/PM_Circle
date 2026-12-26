@@ -35,9 +35,9 @@ export function AcsDraftRow({
             ? { label: 'Review', step: 4, primary: true }
             : draft.stage === 'approved'
               ? {
-                    label: permissions.isAdminView
-                        ? 'Publish'
-                        : 'View approval',
+                    label: permissions.canPublish
+                        ? 'Open publishing'
+                        : 'View publishing status',
                     step: 5,
                     primary: false,
                 }
@@ -64,17 +64,22 @@ export function AcsDraftRow({
                         reviewed
                     </span>
                 </p>
+                {draft.stage === 'approved' && !permissions.canPublish && (
+                    <p className="pm-acs-small">
+                        {permissions.publishEnabled
+                            ? 'Approved. A staff member with course publishing permission can release it.'
+                            : 'Approved. AI course publishing is switched off for this site.'}
+                    </p>
+                )}
                 {draft.hasRelease && <AcsRollupLine rollup={draft.rollup} />}
             </div>
             <AcsActions>
-                <AcsButton
+                <AcsLink
+                    href={acsPaths.workspace(draft.id, action.step)}
                     variant={action.primary ? 'primary' : 'outline'}
-                    onClick={() =>
-                        visit(acsPaths.workspace(draft.id, action.step))
-                    }
                 >
                     {action.label}
-                </AcsButton>
+                </AcsLink>
                 {draft.hasRelease && (
                     <AcsButton
                         onClick={() =>

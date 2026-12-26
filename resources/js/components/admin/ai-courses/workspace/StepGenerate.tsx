@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { AcsLesson } from '@/types/ai-courses';
 import { AcsIssues } from '../AcsData';
+import { AcsLessonEditor } from '../AcsLessonEditor';
 import { AcsJobBanner } from '../AcsJobBanner';
 import {
     AcsActions,
@@ -19,9 +20,12 @@ export function StepGenerate({
     draft,
     permissions,
     connection,
+    options: formOptions,
+    resetWarning,
     jobActive,
 }: WorkspaceStepProps) {
     const [busy, setBusy] = useState(false);
+    const [editingId, setEditingId] = useState<number | null>(null);
     const options = {
         ...stay,
         onStart: () => setBusy(true),
@@ -100,23 +104,39 @@ export function StepGenerate({
                     }
                 />
                 {draft.lessons.map((lesson) => (
-                    <AcsVersionRow as="div" key={lesson.id}>
-                        <span>
-                            <b>{lesson.title}</b>
-                            <small> · {lessonStatus(lesson)}</small>
-                        </span>
-                        {canGenerate &&
-                            !lesson.content &&
-                            lesson.seed === 'ai' &&
-                            !jobActive && (
-                                <AcsButton
-                                    disabled={busy || jobActive}
-                                    onClick={() => draftLessons(lesson.id)}
-                                >
-                                    Draft this lesson
-                                </AcsButton>
-                            )}
-                    </AcsVersionRow>
+                    <Fragment key={lesson.id}>
+                        <AcsVersionRow as="div">
+                            <span>
+                                <b>{lesson.title}</b>
+                                <small> · {lessonStatus(lesson)}</small>
+                            </span>
+                            <AcsActions>
+                                {permissions.canEdit && (
+                                    <AcsButton
+                                        aria-expanded={editingId === lesson.id}
+                                        onClick={() => setEditingId(editingId === lesson.id ? null : lesson.id)}
+                                    >
+                                        {editingId === lesson.id ? 'Close editor' : 'Edit lesson content'}
+                                    </AcsButton>
+                                )}
+                                {canGenerate && !lesson.content && lesson.seed === 'ai' && !jobActive && (
+                                    <AcsButton disabled={busy || jobActive} onClick={() => draftLessons(lesson.id)}>
+                                        Draft this lesson
+                                    </AcsButton>
+                                )}
+                            </AcsActions>
+                        </AcsVersionRow>
+                        {permissions.canEdit && editingId === lesson.id && (
+                            <AcsLessonEditor
+                                key={JSON.stringify(lesson.content)}
+                                draftId={draft.id}
+                                lesson={lesson}
+                                options={formOptions}
+                                resetWarning={resetWarning}
+                                initiallyOpen
+                            />
+                        )}
+                    </Fragment>
                 ))}
             </AcsCard>
             <AcsCard title="Course structure test">

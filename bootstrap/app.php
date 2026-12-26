@@ -65,6 +65,14 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $retryAfter = max(1, (int) $response->headers->get('Retry-After', '60'));
 
+            if ($request->routeIs('admin.ai-courses.outline.generate', 'admin.ai-courses.drafts.generate')) {
+                $step = $request->routeIs('admin.ai-courses.outline.generate') ? 2 : 3;
+
+                return redirect()->route('admin.ai-courses.workspace', ['draft' => $request->route('draft'), 'step' => $step], 303)
+                    ->withErrors(['draft' => "You have reached the course generation request limit. Try again in {$retryAfter} seconds. This request did not start a job."])
+                    ->header('Retry-After', (string) $retryAfter);
+            }
+
             if (\App\Support\ApplicationPath::matches($request, 'events', 'events/*', 'admin/events', 'admin/events/*')) {
                 $route = match ($request->route()?->getName()) {
                     'events.store' => route('events.create'),

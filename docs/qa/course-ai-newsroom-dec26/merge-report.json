@@ -1,0 +1,259 @@
+{
+  "latest_input": "Archive 2(8).zip",
+  "latest_input_sha256": "217548e1877ba4a66b9899a7fa6d232de1405d921c9c8f390596fad79fe8ae49",
+  "prior_input": "Archive(20261226-110529).zip",
+  "merged": [
+    {
+      "path": "app/Http/Controllers/Admin/ModuleAccessController.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseStage.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseAi.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseReviewWorkflow.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CoursePublisher.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseBriefService.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseGenerationService.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseStructureCheck.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseOutlineService.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/CourseAiSettings.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Learning/AiCourses/AiCoursePresenter.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/AI/Services/AiFeatureRouting.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/AI/Services/FeatureConnectionStatus.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/AI/Services/AiAllowancePolicy.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/AI/Services/AiDirectUsage.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Newsletter/Services/NewsletterCallout.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Newsletter/Services/NewsletterSettings.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Domain/Newsletter/Services/NewsletterPipeline.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Http/Controllers/Admin/AI/AiManagementController.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Http/Controllers/Admin/AI/FeatureSettingsController.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Http/Controllers/Admin/AI/AiWorkspaceController.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Http/Controllers/Admin/AiCourses/AiCoursePagesController.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "app/Http/Controllers/Admin/AiCourses/AiCourseDraftController.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "bootstrap/app.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/types/ai-courses.ts",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/pages/admin/AiWorkspace.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/pages/admin/CourseAssistantSettings.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/pages/admin/ModuleAccess.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/pages/newsletter/Show.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai-courses/AcsCourseRows.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai-courses/AcsLessonEditor.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai-courses/AcsWorkspaceChrome.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai/WorkspaceConnectionPicker.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/newsletter/SettingsSteps.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/pages/admin/ai-courses/ReviewQueue.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/pages/admin/ai-courses/Workspace.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai-courses/workspace/StepGenerate.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai-courses/workspace/StepReview.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "resources/js/components/admin/ai-courses/workspace/StepPublish.tsx",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "routes/application.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "tests/Feature/Admin/NewsletterTest.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "tests/Feature/AI/LessonAiAssistantTest.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "tests/Feature/Learning/AiCourses/AiCourseReviewPublishTest.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "tests/Feature/Learning/AiCourses/CourseGenerationSettingsTest.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "tests/Feature/Learning/AiCourses/AiCourseGenerationTest.php",
+      "action": "Merged change; matching prior original"
+    },
+    {
+      "path": "tests/Feature/Learning/AiCourses/AiCourseWorkspaceProgressTest.php",
+      "action": "Merged addition"
+    },
+    {
+      "path": "tests/Feature/Learning/AiCourses/AiCourseRequestLimitTest.php",
+      "action": "Merged addition"
+    },
+    {
+      "path": "tests/Feature/Learning/AiCourses/AiCoursePublishHandoffTest.php",
+      "action": "Merged addition"
+    },
+    {
+      "path": "database/migrations/2026_12_27_020000_newsletter_content_led_layout.php",
+      "action": "Merged addition"
+    },
+    {
+      "path": "docs/PMwaypoint-Course-AI-Newsroom-Workflow-QA.md",
+      "action": "Merged addition"
+    },
+    {
+      "path": "docs/qa/COURSE_AI_PUBLISH_HANDOFF.md",
+      "action": "Merged addition"
+    },
+    {
+      "path": "scripts/phase4/homepage-css.mjs",
+      "action": "Merged addition"
+    },
+    {
+      "path": "scripts/i18n/transform.mjs",
+      "action": "Merged addition"
+    },
+    {
+      "path": "scripts/i18n/scope.mjs",
+      "action": "Merged addition"
+    },
+    {
+      "path": "scripts/i18n/vite-plugin.mjs",
+      "action": "Merged addition"
+    },
+    {
+      "path": "scripts/i18n/extract.mjs",
+      "action": "Merged addition"
+    },
+    {
+      "path": "deploy/nginx/pmwaypoint-errors.conf",
+      "action": "Merged addition"
+    },
+    {
+      "path": "docker/resume-native/Dockerfile",
+      "action": "Merged addition"
+    },
+    {
+      "path": ".env.example",
+      "action": "Restored safe scaffold"
+    },
+    {
+      "path": ".editorconfig",
+      "action": "Restored safe scaffold"
+    },
+    {
+      "path": ".gitignore",
+      "action": "Restored safe scaffold"
+    },
+    {
+      "path": ".npmrc",
+      "action": "Restored safe scaffold"
+    },
+    {
+      "path": "INSTALL_AND_RUN_COMMANDS.md",
+      "action": "Restored safe scaffold"
+    }
+  ]
+}

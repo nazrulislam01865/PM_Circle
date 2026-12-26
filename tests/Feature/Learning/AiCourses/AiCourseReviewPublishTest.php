@@ -50,10 +50,10 @@ final class AiCourseReviewPublishTest extends TestCase
 
         $this->put($this->base($draft).'/brief', ['title' => 'Renamed course', 'topic' => 'Risk & Change', 'tier' => 'Free', 'level' => 'Foundations', 'audience' => 'New PMs', 'blurb' => 'Blurb'])->assertSessionHas('status', 'Course brief saved.');
         $this->get($this->base($draft).'/3')->assertInertia(fn (Assert $page) => $page->where('draft.qa.passing', true)->where('draft.qa.current', false)
-            ->where('draft.canSubmit', true)->where('draft.submitBlockers', []));
+            ->where('draft.canSubmit', false)->where('draft.submitBlockers', [CourseReviewWorkflow::TEST_REQUIRED]));
     }
 
-    public function test_send_to_review_is_blocked_when_the_automatic_structure_test_fails(): void
+    public function test_send_to_review_requires_a_current_explicit_passing_structure_test(): void
     {
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => [['title' => 'Only lesson', 'module' => '', 'outcome' => 'Do it', 'minutes' => 5]]]);
@@ -62,10 +62,14 @@ final class AiCourseReviewPublishTest extends TestCase
         $content = $lesson->refresh()->content;
         $lesson->forceFill(['content' => [...$content, 'knowledge_checks' => []]])->save();
 
+        $this->post($this->base($draft).'/submit')->assertSessionHasErrors(['draft' => CourseReviewWorkflow::TEST_REQUIRED]);
+        $this->assertNull($draft->refresh()->qa, 'Sending to review must not silently run missing tests.');
+        $this->post($this->base($draft).'/checks')->assertSessionHasErrors('checks');
         $this->post($this->base($draft).'/submit')->assertSessionHasErrors(['draft' => CourseReviewWorkflow::STRUCTURE_BLOCKER]);
         $this->assertSame(['lessons', false], [$draft->refresh()->stage, $draft->qa['passing']]);
         $this->assertSame(['knowledge checks'], $draft->qa['issues'][0]['missing']);
-        $this->get($this->base($draft).'/4')->assertInertia(fn (Assert $page) => $page->where('draft.canSubmit', false)->where('draft.submitBlockers', [CourseReviewWorkflow::STRUCTURE_BLOCKER]));
+        $this->get($this->base($draft).'/4')->assertRedirect($this->base($draft).'/3');
+        $this->get($this->base($draft).'/3')->assertInertia(fn (Assert $page) => $page->where('draft.canSubmit', false)->where('draft.submitBlockers', [CourseReviewWorkflow::STRUCTURE_BLOCKER]));
     }
 
     public function test_lesson_content_validation_and_starter_heuristic(): void
@@ -96,8 +100,10 @@ final class AiCourseReviewPublishTest extends TestCase
         $this->put($this->base($draft)."/lessons/{$one->id}/content", $this->contentPayload())->assertSessionHasNoErrors();
         $this->post($this->base($draft).'/submit')->assertSessionHasErrors(['draft' => 'Every lesson needs a learning outcome and saved content.']);
         $this->put($this->base($draft)."/lessons/{$two->id}/content", $this->contentPayload(['q' => 'Second question']))->assertSessionHasNoErrors();
-        // Send to review runs the structure test itself when it was never run. Lessons do not need to be marked reviewed first.
+        // Step 3 must be complete before review; individual human reviews happen in step 4.
+        $this->post($this->base($draft).'/submit')->assertSessionHasErrors(['draft' => CourseReviewWorkflow::TEST_REQUIRED]);
         $this->assertNull($draft->refresh()->qa);
+        $this->post($this->base($draft).'/checks')->assertSessionHasNoErrors();
         $this->post($this->base($draft).'/submit')->assertRedirect(route('admin.ai-courses.workspace', ['draft' => $draft->id, 'step' => 4]));
         $this->assertSame(['in_review', 4, true], [$draft->refresh()->stage, $draft->step, $draft->qa['passing']]);
 

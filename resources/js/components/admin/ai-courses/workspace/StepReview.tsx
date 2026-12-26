@@ -133,8 +133,9 @@ export function StepReview({
                 )}
             {editable && draft.canSubmit && (
                 <p className="pm-acs-small">
-                    Send to review runs the course structure test automatically.
-                    Lessons can be marked reviewed before or after sending.
+                    The current draft passed its structure test. Choose Send to
+                    review to add it to the review queue. Lessons can be marked
+                    reviewed before or after sending.
                 </p>
             )}
             {draft.stage === 'in_review' && (
@@ -197,7 +198,7 @@ export function StepReview({
                     </AcsActions>
                 </AcsForm>
             )}
-            {permissions.canEdit && permissions.isAdminView && editable && (
+            {permissions.canEdit && editable && (
                 <AcsActions>
                     <AcsButton
                         variant="primary"

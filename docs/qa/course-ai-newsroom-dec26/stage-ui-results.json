@@ -1,0 +1,212 @@
+[
+  {
+    "width": 390,
+    "check": "responsive desktop/mobile controls",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "desktop button gates through 1",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "mobile option gates through 1",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "continue blocked at 1",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "desktop button gates through 2",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "mobile option gates through 2",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "continue blocked at 2",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "desktop button gates through 3",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "mobile option gates through 3",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "continue blocked at 3",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "desktop button gates through 4",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "mobile option gates through 4",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "continue blocked at 4",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "desktop button gates through 5",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "mobile option gates through 5",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "no hidden manual editors before selection",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "selected manual editor accessible in Generate & Test",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "editor closes in place",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "revisit preceding step without relocking completed plan",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "return to unlocked stage",
+    "passed": true
+  },
+  {
+    "width": 390,
+    "check": "no uncaught component errors",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "responsive desktop/mobile controls",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "desktop button gates through 1",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "mobile option gates through 1",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "continue blocked at 1",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "desktop button gates through 2",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "mobile option gates through 2",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "continue blocked at 2",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "desktop button gates through 3",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "mobile option gates through 3",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "continue blocked at 3",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "desktop button gates through 4",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "mobile option gates through 4",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "continue blocked at 4",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "desktop button gates through 5",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "mobile option gates through 5",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "no hidden manual editors before selection",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "selected manual editor accessible in Generate & Test",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "editor closes in place",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "revisit preceding step without relocking completed plan",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "return to unlocked stage",
+    "passed": true
+  },
+  {
+    "width": 1366,
+    "check": "no uncaught component errors",
+    "passed": true
+  }
+]

@@ -11,6 +11,7 @@ use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiHttp;
 use App\Models\AiCourseSettings;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -45,10 +46,10 @@ final class CourseAiSettings
         $model = (string) ($feature->model ?? '');
 
         return [
-            'enabled' => (bool) ($feature->enabled ?? false), 'model' => $model,
+            'enabled' => (bool) ($feature->enabled ?? false) && DB::table('ai_features')->where('code', AiFeatureCatalog::COURSE_OUTLINE)->where('enabled', true)->exists(), 'model' => $model,
             'models' => array_map(fn (string $value): array => ['value' => $value, 'label' => $value], $this->models()),
             'gatewayEnabled' => (bool) config('pm-ai.enabled'), 'providerConfigured' => $this->providerConfigured($model),
-            'connection' => $this->connection(),
+            'connection' => $this->connection(requireEnabled: false),
             'maxLessons' => $settings->max_lessons, 'maxTokens' => $settings->max_tokens, 'retries' => $settings->retries,
             'timeoutSeconds' => (int) config('pm-ai.course_authoring_timeout_seconds', 50), 'aiSetupHref' => self::AI_SETUP_HREF,
         ];
@@ -126,16 +127,28 @@ final class CourseAiSettings
     }
 
     /**
-     * One small metered outline request through CourseAi (the path real jobs use). The newest test or job
-     * request for the saved model is what `connection` reports.
+     * One metered synthetic request for the explicitly selected stage; never creates a course or retries with a backup.
      *
      * @return int tokens used
      */
-    public function test(): int
+    public function test(string $stage = AiFeatureCatalog::COURSE_OUTLINE): int
     {
         try {
             if (! $this->aligned()) throw new AiFailure('COURSE_CONNECTION_MISMATCH', 422);
-            return $this->ai->call(AiFeatureCatalog::COURSE_OUTLINE, self::TEST_SAMPLE, null)['tokens'];
+            $context = match ($stage) {
+                AiFeatureCatalog::COURSE_OUTLINE => self::TEST_SAMPLE,
+                AiFeatureCatalog::COURSE_LESSON => [
+                    'course' => self::TEST_SAMPLE['course'],
+                    'lesson' => ['title' => 'Identify schedule dependencies', 'module' => 'Planning', 'outcome' => 'Identify one dependency.', 'minutes' => 5],
+                    'knowledge_check_rules' => CourseKnowledgeChecks::modelRules(),
+                ],
+                default => throw new AiFailure('FEATURE_UNAVAILABLE', 422),
+            };
+            $lock = Cache::lock('pm:course-authoring:diagnostic:'.$stage, 300);
+            if (! $lock->get()) throw ValidationException::withMessages(['course_generation' => 'A test of this operation is already running. Wait for the result before testing again.']);
+            try {
+                return $this->ai->call($stage, $context, null)['tokens'];
+            } finally { $lock->release(); }
         } catch (AiFailure $failure) {
             throw ValidationException::withMessages(['course_generation' => self::message($failure->safeCode)]);
         }
@@ -147,11 +160,11 @@ final class CourseAiSettings
      *
      * @return array{status: string, message: string|null, testedAt: string|null}
      */
-    public function connection(): array
+    public function connection(bool $requireEnabled = true): array
     {
-        foreach ([false, true] as $requireEnabled) {
+        foreach ($requireEnabled ? [false, true] : [false] as $checkSwitch) {
             foreach (AiFeatureCatalog::COURSE_AUTHORING as $code) {
-                if ($paused = CourseAi::paused($code, $requireEnabled)) {
+                if ($paused = CourseAi::paused($code, $checkSwitch)) {
                     return ['status' => 'Paused', 'message' => self::message($paused), 'testedAt' => null];
                 }
             }
@@ -165,14 +178,14 @@ final class CourseAiSettings
         $account = $this->routing->primaryAccounting(AiFeatureCatalog::COURSE_OUTLINE, $slot);
         if (! $account) return ['status' => 'Paused', 'message' => self::message('PROVIDER_NOT_CONFIGURED'), 'testedAt' => null];
         // The actual saved primary route, not an earlier credential or a successful backup.
-        $block = AiHttp::status(AiHttp::endpoint($provider, $model), $this->routing->primarySecret(AiFeatureCatalog::COURSE_OUTLINE, $slot), $model);
+        $secret = $this->routing->primarySecret(AiFeatureCatalog::COURSE_OUTLINE, $slot);
+        if (! $secret) return ['status' => 'Paused', 'message' => self::message('PROVIDER_NOT_CONFIGURED'), 'testedAt' => null];
+        $block = AiHttp::status(AiHttp::endpoint($provider, $model), $secret, $model);
         if ($block) return ['status' => 'Needs attention', 'message' => self::message($block['code']).' Retest the saved generation connection after any active cooldown.', 'testedAt' => null];
-        $lastQuery = DB::table('ai_requests')->whereIn('feature_code', AiFeatureCatalog::COURSE_AUTHORING)->whereIn('subject_type', [CourseAi::TEST_SUBJECT, 'ai_course_job'])
+        $lastQuery = DB::table('ai_requests')->whereNull('user_id')->whereIn('feature_code', AiFeatureCatalog::COURSE_AUTHORING)->whereIn('subject_type', [CourseAi::TEST_SUBJECT, 'ai_course_job'])
             ->where('provider', $provider)->where('credential_ref', $account['ref'])->where('model', $model)->where('status', '!=', 'running');
-        if (preg_match('/^credential:([0-9]+)$/D', $account['ref'], $match)) {
-            $changed = DB::table('ai_workspace_credentials')->where('id', (int) $match[1])->value('updated_at');
-            if ($changed) $lastQuery->where('created_at', '>=', $changed);
-        }
+        // Ledger rows from before exact configuration tracking cannot prove a rotated key still works.
+        $lastQuery->where('client_key', CourseAi::connectionFingerprint($provider, $model, $account['ref'], $secret));
         // A later outline success must never hide a failed lesson call (or vice versa).
         $latest = collect(AiFeatureCatalog::COURSE_AUTHORING)->mapWithKeys(fn ($code) => [$code => (clone $lastQuery)->where('feature_code', $code)
             ->orderByDesc('id')->first(['feature_code', 'status', 'error_code', 'updated_at'])])->filter();
@@ -185,7 +198,7 @@ final class CourseAiSettings
         if (! $failed) {
             $verified = $latest->count() === 2 ? 'Outline and lesson responses verified.' : ($latest->has(AiFeatureCatalog::COURSE_OUTLINE)
                 ? 'Outline response verified; lesson generation has not yet been verified with this connection.' : 'Lesson response verified; outline generation has not yet been verified with this connection.');
-            return ['status' => 'Ready', 'message' => "Saved primary model: $model. $verified", 'testedAt' => $testedAt];
+            return ['status' => $latest->count() === 2 ? 'Ready' : 'Partially tested', 'message' => "Saved primary model: $model. $verified", 'testedAt' => $testedAt];
         }
         $code = $last->status === 'provider_status_unknown' ? 'PROVIDER_STATUS_UNKNOWN' : (string) ($last->error_code ?: 'PROVIDER_UNAVAILABLE');
         $label = $last->feature_code === AiFeatureCatalog::COURSE_OUTLINE ? 'Outline' : 'Lesson drafting';
@@ -238,7 +251,7 @@ final class CourseAiSettings
     private function configured(string $code, string $provider): bool
     {
         try {
-            return $this->routing->configured($code, AiFeatureRouting::slot($code, $provider));
+            return $this->routing->primaryConfigured($code, AiFeatureRouting::slot($code, $provider));
         } catch (AiFailure) {
             return false;
         }

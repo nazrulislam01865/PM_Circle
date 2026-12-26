@@ -11,10 +11,10 @@ import { planCodes as legacyCodes, planName, type Duration, type SignupPlan } fr
 import { AccessMatrix, describe, type Feature, type Matrix, type Value } from '@/components/admin/module-access/AccessMatrix';
 import { canSeeRequestAllowances, requestAllowanceDestination } from '@/components/admin/ai/workspace-navigation';
 
-type Props = { planCodes?: string[]; definitions: Feature[]; baseline: Matrix; published: Matrix | null; draft: Matrix | null; revision: number; allowanceRevision: string; prices: Duration[]; signupPlans: SignupPlan[]; history: {revision:number; actor_id:number | null; source:string; created_at:string; matrix:Matrix | null}[] };
+type Props = { initialFeature?: 'lesson_ai' | null; planCodes?: string[]; definitions: Feature[]; baseline: Matrix; published: Matrix | null; draft: Matrix | null; revision: number; allowanceRevision: string; prices: Duration[]; signupPlans: SignupPlan[]; history: {revision:number; actor_id:number | null; source:string; created_at:string; matrix:Matrix | null}[] };
 const path = '/admin/module-access';
 
-export default function ModuleAccess({ planCodes = [...legacyCodes], definitions, baseline, published, draft, revision, allowanceRevision, prices, signupPlans, history = [] }: Props) {
+export default function ModuleAccess({ initialFeature = null, planCodes = [...legacyCodes], definitions, baseline, published, draft, revision, allowanceRevision, prices, signupPlans, history = [] }: Props) {
     const { can } = useAdminAccess();
     const canManage = can('member_access.manage');
     const [matrix, setMatrix] = useState<Matrix>(() => structuredClone(draft ?? published ?? baseline));
@@ -23,7 +23,7 @@ export default function ModuleAccess({ planCodes = [...legacyCodes], definitions
     const [editRevision, setEditRevision] = useState(revision);
     const [editAllowanceRevision, setEditAllowanceRevision] = useState(allowanceRevision);
     const [group, setGroup] = useState('All modules');
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(() => definitions.find(feature => feature.key === initialFeature)?.name ?? '');
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');

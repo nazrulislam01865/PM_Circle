@@ -12,9 +12,9 @@ final class AiDirectUsage
 {
     public function __construct(private readonly AiBudgetService $budget) {}
 
-    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null, ?int $memberId = null, int $hold = 0, ?int $creditRate = null, ?int $outputCeiling = null): int
+    public function begin(string $feature, string $model, array $price, float $estimate, array $credential, ?string $runTable = null, ?int $runId = null, string $provider = 'openai', string $subjectType = 'workspace_direct', ?int $subjectId = null, ?int $memberId = null, int $hold = 0, ?int $creditRate = null, ?int $outputCeiling = null, ?string $connectionFingerprint = null): int
     {
-        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId, $memberId, $hold, $creditRate, $outputCeiling): int {
+        return DB::transaction(function () use ($feature, $model, $price, $estimate, $credential, $runTable, $runId, $provider, $subjectType, $subjectId, $memberId, $hold, $creditRate, $outputCeiling, $connectionFingerprint): int {
             if ($memberId !== null) {
                 $member = \App\Models\User::query()->whereKey($memberId)->lockForUpdate()->first(['id', 'status', 'is_admin', 'email_verified_at']);
                 if (! $member || $member->is_admin || $member->status !== 'active' || ! $member->hasVerifiedEmail()) {
@@ -39,7 +39,7 @@ final class AiDirectUsage
             }
             if (! empty($price['provider_managed_image_tool'])) $price['estimated_image_cost_usd'] = $estimate;
             $id = DB::table('ai_requests')->insertGetId([
-                'request_uuid' => (string) Str::uuid(), 'feature_code' => $feature, 'subject_type' => $subjectType, 'subject_id' => $subjectId,
+                'request_uuid' => (string) Str::uuid(), 'client_key' => $connectionFingerprint, 'feature_code' => $feature, 'subject_type' => $subjectType, 'subject_id' => $subjectId,
                 'user_id' => $memberId, 'estimated_hold' => $hold,
                 ...($outputCeiling !== null ? ['max_output_tokens' => $outputCeiling] : []),
                 'status' => 'running', 'provider' => $provider, 'model' => $model, 'payload_encrypted' => Crypt::encryptString('{}'),

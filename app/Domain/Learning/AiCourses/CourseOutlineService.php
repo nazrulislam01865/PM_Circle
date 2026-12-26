@@ -29,6 +29,7 @@ final class CourseOutlineService
     /** @param  array<string, mixed>  $values  validated outline fields: title, module, outcome, minutes */
     public function update(AiCourseDraft $draft, AiCourseLesson $lesson, array $values): ?string
     {
+        CourseStage::requireStep($draft, 2);
         $values = ['title' => trim($values['title']), 'module' => trim($values['module']), 'outcome' => trim($values['outcome']), 'minutes' => (int) $values['minutes']];
         if ($lesson->title === $values['title'] && $lesson->module === $values['module'] && $lesson->outcome === $values['outcome'] && $lesson->minutes === $values['minutes']) {
             return null;
@@ -40,6 +41,7 @@ final class CourseOutlineService
 
     public function move(AiCourseDraft $draft, AiCourseLesson $lesson, string $direction): ?string
     {
+        CourseStage::requireStep($draft, 2);
         return DB::transaction(function () use ($draft, $lesson, $direction): ?string {
             $ordered = $draft->lessons()->lockForUpdate()->get()->values();
             $index = $ordered->search(fn (AiCourseLesson $row): bool => $row->id === $lesson->id);
@@ -59,6 +61,7 @@ final class CourseOutlineService
 
     public function remove(AiCourseDraft $draft, AiCourseLesson $lesson): ?string
     {
+        CourseStage::requireStep($draft, 2);
         return DB::transaction(function () use ($draft, $lesson): ?string {
             $lesson->delete();
             foreach ($draft->lessons()->get() as $position => $row) {

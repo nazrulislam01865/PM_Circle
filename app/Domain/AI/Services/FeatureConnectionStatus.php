@@ -81,6 +81,21 @@ final class FeatureConnectionStatus
         }
         if (array_key_exists('remediation_required', $base)) return $base;
         $cached = Cache::get($this->cacheKey($feature, $model)) ?? [];
+        // The short UI cache is not the record of a saved tutor diagnostic.
+        // Read the existing ledger on a cache miss; never send another paid test on reload.
+        if ($feature === AiFeatureCatalog::LESSON_ASSISTANT && $cached === []) {
+            $row = DB::table('ai_requests')->whereNull('user_id')->where('feature_code', $feature)->where('subject_type', 'feature_connection_test')
+                ->where('client_key', $this->fingerprint($feature, $model))->latest('id')
+                ->first(['status', 'error_code', 'lease_until', 'updated_at']);
+            if ($row) {
+                $pending = in_array($row->status, ['queued', 'running'], true) && $row->lease_until && now()->lt(\Illuminate\Support\Carbon::parse($row->lease_until));
+                $code = match ($row->status) {
+                    'completed' => null, 'queued', 'running' => $pending ? 'TEST_PENDING' : 'TEST_TIMEOUT',
+                    'provider_status_unknown' => 'PROVIDER_STATUS_UNKNOWN', default => $row->error_code ?: 'AI_PROCESSING_FAILED',
+                };
+                $cached = [...$this->result($feature, $model, $code, \Illuminate\Support\Carbon::parse($row->updated_at)->toIso8601String(), $base), 'pending' => (bool) $pending];
+            }
+        }
         unset($cached['retry_at'], $cached['remediation_required']);
         $health = $base['credential_health_code'];
         if ($health && ! in_array($health, ['OPERATION_VERIFIED', 'RUNTIME_RECOVERED'], true)
@@ -94,7 +109,7 @@ final class FeatureConnectionStatus
         return [...$base, ...$cached, ...array_intersect_key($base, array_flip(['credential_name', 'credential_health_code', 'credential_checked_at']))];
     }
 
-    private function result(string $feature, ?string $model, ?string $code, ?string $checkedAt = null): array
+    private function result(string $feature, ?string $model, ?string $code, ?string $checkedAt = null, ?array $base = null): array
     {
         $verification = $this->verification($feature);
         $message = match ($code) {
@@ -127,7 +142,7 @@ final class FeatureConnectionStatus
             'CONFIGURATION_CHANGED' => 'Connection configuration changed. Run a new test.',
             default => 'Connection test did not complete successfully. Check the AI configuration and worker logs.',
         };
-        return [...$this->base($feature, $model), 'connected' => $code === null, 'code' => $code, 'message' => $message,
+        return [...($base ?? $this->base($feature, $model)), 'connected' => $code === null, 'code' => $code, 'message' => $message,
             'checked_at' => $checkedAt ?? now()->toIso8601String()];
     }
 
@@ -286,7 +301,7 @@ final class FeatureConnectionStatus
         $previous = Cache::get($cache);
         // A late poll or financial settlement of an older diagnostic must not replace
         // the result of a newer test for this saved configuration.
-        $superseded = $feature === 'daily-challenge-review' && DB::table('ai_requests')
+        $superseded = in_array($feature, ['daily-challenge-review', AiFeatureCatalog::LESSON_ASSISTANT], true) && DB::table('ai_requests')
             ->where('subject_type', 'feature_connection_test')->where('feature_code', $row->feature_code)
             ->where('client_key', $row->client_key)->where('id', '>', $row->id)->exists();
         if (! $superseded && $checkedAt->copy()->addMinutes(10)->isFuture() && (! isset($previous['checked_at']) || $checkedAt->gte(\Illuminate\Support\Carbon::parse($previous['checked_at'])))) {

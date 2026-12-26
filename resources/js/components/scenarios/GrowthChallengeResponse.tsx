@@ -52,8 +52,9 @@ export function GrowthResponseForm({
 }) {
     const statusId = useId();
     const [body, setBody] = useState(draft?.body ?? '');
-    // Responses are shared with members by default; only the AI scoring stays private to the author.
-    const [visibility, setVisibility] = useState<Visibility>(draft?.visibility ?? defaultVisibility);
+    // Responses are shared with every member, so there is no visibility choice; only the AI scoring stays
+    // private to the author. A follow-up comment keeps the visibility of the response it adds to.
+    const visibility = defaultVisibility;
     const [save, setSave] = useState('');
     const [busy, setBusy] = useState(false);
     const last = useRef(JSON.stringify(draft ?? { body: '', visibility: 'private' }));
@@ -170,15 +171,6 @@ export function GrowthResponseForm({
                 describedBy={statusId}
                 submitLabel={submitLabel}
             />
-            <label className="small">Visibility{' '}
-                <select value={visibility} disabled={busy} onChange={event => {
-                    dirty.current = true; setVisibility(event.target.value as Visibility);
-                }}>
-                    <option value="public">Share with members</option>
-                    <option value="anonymous">Share anonymously</option>
-                    <option value="private">Only me</option>
-                </select>
-            </label>
             <span id={statusId} role="status" className={save.startsWith('Draft not saved') ? 'small' : 'sr-only'}>{save}</span>
         </section>
     );

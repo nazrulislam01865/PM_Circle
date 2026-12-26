@@ -56,11 +56,13 @@ export function AcsLessonEditor({
     lesson,
     options,
     resetWarning,
+    initiallyOpen = false,
 }: {
     draftId: number;
     lesson: AcsLesson;
     options?: AcsFormOptions;
     resetWarning?: string | null;
+    initiallyOpen?: boolean;
 }) {
     const choices = acsQuestionChoices(options);
     const toast = useAcsToast();
@@ -211,7 +213,7 @@ export function AcsLessonEditor({
     }
 
     return (
-        <details className="pm-acs-editor">
+        <details className="pm-acs-editor" open={initiallyOpen || undefined}>
             <summary>
                 Edit reading, practice, quiz &amp; knowledge checks
             </summary>

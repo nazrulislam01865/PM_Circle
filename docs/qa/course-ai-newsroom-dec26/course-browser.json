@@ -1,0 +1,156 @@
+{
+  "passed": 30,
+  "observations": [
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Signed in through real admin login"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Unsubmitted draft absent from review queue"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Direct final-step link returns to required Generate & Test stage"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Final step shown disabled"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Continue disabled before required checks"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "A passing structure check enables Continue"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Review & Preview opens only after checks"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Passing checks alone does not enqueue"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Explicit submit adds draft to review queue"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Cannot approve before review and confirmations"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Approval hands off to final Publish & Versions screen"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Approved queue action opens the actual publish control"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Publish persists and exits the approval state"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Published state survives reload"
+    },
+    {
+      "mode": "desktop",
+      "width": 1440,
+      "name": "Published draft leaves review queue"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Signed in through real admin login"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Unsubmitted draft absent from review queue"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Direct final-step link returns to required Generate & Test stage"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Final step shown disabled"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Continue disabled before required checks"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "A passing structure check enables Continue"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Review & Preview opens only after checks"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Passing checks alone does not enqueue"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Explicit submit adds draft to review queue"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Cannot approve before review and confirmations"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Approval hands off to final Publish & Versions screen"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Approved queue action opens the actual publish control"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Publish persists and exits the approval state"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Published state survives reload"
+    },
+    {
+      "mode": "mobile",
+      "width": 390,
+      "name": "Published draft leaves review queue"
+    }
+  ],
+  "pageErrors": []
+}

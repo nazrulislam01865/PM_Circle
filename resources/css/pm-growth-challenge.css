@@ -110,6 +110,10 @@
 .growth-ui .gc-reader .gc-body {
     padding: 0;
 }
+/* "Your response" sat flush against the composer below it. */
+.growth-ui .gc-reader .gc-response-title {
+    margin: 32px 0 16px;
+}
 .growth-ui .gc-reader .gc-review-pending,
 .growth-ui .gc-reader .gc-guest-actions,
 .growth-ui .gc-reader .gc-emoji > .row {

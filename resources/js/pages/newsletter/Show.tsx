@@ -56,7 +56,10 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
     const tag = readerTag(issue.tags, topic ?? undefined) ?? publicEditorialLabel(issue.kind);
     const { available } = usePageVisibility();
     const blocks = issue.presentation.blocks;
-    const summary = <p className="growth-news-summary">{issue.summary}</p>;
+    const standard = issue.presentation.layout === 'standard';
+    const lead = blocks[0] === 'summary';
+    const hero = <StoryArt story={issue} index={1} />;
+    const summary = <p data-reader-block="summary" className="growth-news-summary">{issue.summary}</p>;
     const contents = issue.contents.length > 0 && (
         <details className="card">
             <summary>{c.reader.contents}</summary>
@@ -71,6 +74,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
     );
     const parts: Record<string, ReactNode> = {
         summary,
+        hero,
         takeaways: issue.takeaways.length > 0 && (
             <div className="card subtle">
                 <h3>{c.reader.glance}</h3>
@@ -124,7 +128,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
             </div>
             {bookmark.error && <p role="alert">{bookmark.error}</p>}
             <h1>{issue.title}</h1>
-            {summary}
+            {lead && summary}
             <div className="meta growth-news-byline">
                 {c.reader.author}
                 {issue.published_at && (
@@ -139,14 +143,14 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                 <SectionIcon icon={c.reader.disclosureIcon} fallback={<Sparkles className="ico" />} /> {c.reader.disclosure}
                 {issue.reviewed ? ' · ' + c.reader.reviewed : '.'}
             </div>
-            <StoryArt story={issue} index={1} />
+            {standard && <div data-reader-block="hero">{hero}</div>}
             <article className="growth-news-prose">
-                {blocks
-                    .filter((k) => k !== 'summary' && k !== 'hero')
+                {(lead ? blocks.slice(1) : blocks)
+                    .filter((k) => !standard || k !== 'hero')
                     .map((k) => (
-                        <div key={k}>
+                        <div key={k} data-reader-block={k === 'summary' ? undefined : k}>
                             {parts[k]}
-                            {k === 'takeaways' &&
+                            {standard && k === 'takeaways' &&
                                 issue.readMinutes >= 6 &&
                                 !blocks.includes('contents') &&
                                 contents}

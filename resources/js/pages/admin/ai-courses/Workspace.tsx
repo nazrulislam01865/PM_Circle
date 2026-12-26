@@ -56,8 +56,10 @@ export default function Workspace({
         return () => window.clearInterval(timer);
     }, [jobActive]);
 
-    const select = (next: AcsStep) =>
-        router.visit(applicationUrl(acsPaths.workspace(draft.id, next)));
+    const select = (next: AcsStep) => {
+        if (next <= draft.progress.maxStep && next !== step)
+            router.visit(applicationUrl(acsPaths.workspace(draft.id, next)));
+    };
     const props: WorkspaceStepProps = {
         draft,
         permissions,
@@ -80,9 +82,9 @@ export default function Workspace({
                 tier={draft.tier}
                 stage={draft.stageLabel}
             />
-            <AcsStepBar step={step} onSelect={select} />
+            <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
             <Panel {...props} />
-            <AcsActionsBar step={step} onSelect={select} />
+            <AcsActionsBar step={step} progress={draft.progress} onSelect={select} />
         </AcsPage>
     );
 }

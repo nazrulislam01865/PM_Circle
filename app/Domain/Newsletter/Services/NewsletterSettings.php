@@ -37,7 +37,7 @@ final class NewsletterSettings
 
     public const WORD_RANGES = ['350-500', '600-850', '900-1200'];
 
-    /** always: every article carries a table and a chart or diagram; when_data: only when the brief supports one. */
+    /** The stored “always” option permits the AI to choose visuals; no mode requires them. */
     public const VISUALS = ['always', 'when_data', 'off'];
 
     /** Most entries each toggle list can hold. Matches LIST_LIMIT in controls.tsx. */

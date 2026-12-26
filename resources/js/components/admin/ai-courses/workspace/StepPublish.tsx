@@ -23,15 +23,14 @@ export function StepPublish({
     options: formOptions,
 }: WorkspaceStepProps) {
     const [busy, setBusy] = useState(false);
+    const [publishError, setPublishError] = useState('');
     const [category, setCategory] = useState(draft.category ?? '');
     const categories = [
         { value: '', label: 'Choose a category' },
         ...formOptions.topics,
     ];
     const canChooseCategory =
-        permissions.isAdminView &&
-        permissions.canPublish &&
-        (draft.stage === 'approved' || draft.stage === 'published');
+        permissions.canPublish && draft.stage === 'approved';
     const [discarding, setDiscarding] = useState(false);
     const options = {
         preserveScroll: true,
@@ -50,7 +49,7 @@ export function StepPublish({
             <AcsCard title="Publish & versions">
                 <p>
                     Only an approved version can enter the learner catalogue.
-                    Existing learners keep access to their enrolled version.
+                    Publishing updates the learner catalogue and adds a release to the version history below.
                 </p>
                 <p>
                     <AcsTag
@@ -94,9 +93,10 @@ export function StepPublish({
                             required
                             value={category}
                             options={categories}
-                            onChange={(event) =>
-                                setCategory(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setCategory(event.target.value);
+                                setPublishError('');
+                            }}
                         />
                         <p className="pm-acs-small">
                             {draft.category === null ? (
@@ -116,9 +116,12 @@ export function StepPublish({
                         </p>
                     </div>
                 )}
-                {permissions.isAdminView ? (
+                {publishError && (
+                    <AcsState tone="warning" role="alert">{publishError}</AcsState>
+                )}
+                {(permissions.canReview || permissions.isAdminView) && (
                     <AcsActions>
-                        {draft.stage === 'approved' && (
+                        {draft.stage === 'approved' && permissions.canReview && (
                             <AcsButton
                                 variant="primary"
                                 disabled={publishBlocked}
@@ -131,11 +134,15 @@ export function StepPublish({
                                     router.post(
                                         acsUrl.publish(draft.id),
                                         { category },
-                                        options,
+                                        {
+                                            ...options,
+                                            onBefore: () => setPublishError(''),
+                                            onError: (errors) => setPublishError(String(errors.publish || errors.category || Object.values(errors)[0] || 'Could not publish the course.')),
+                                        },
                                     )
                                 }
                             >
-                                Publish to catalogue
+                                {busy ? 'Please wait…' : 'Publish to catalogue'}
                             </AcsButton>
                         )}
                         {['in_review', 'approved', 'published'].includes(
@@ -155,7 +162,7 @@ export function StepPublish({
                                     Reopen draft
                                 </AcsButton>
                             )}
-                        {permissions.canEdit && (
+                        {permissions.isAdminView && permissions.canEdit && (
                             <AcsButton
                                 disabled={busy}
                                 onClick={() => setDiscarding(true)}
@@ -164,25 +171,27 @@ export function StepPublish({
                             </AcsButton>
                         )}
                     </AcsActions>
-                ) : (
-                    <p>Only Admin can publish.</p>
                 )}
-                {permissions.isAdminView &&
-                    draft.stage === 'approved' &&
+                {draft.stage === 'approved' &&
                     !permissions.publishEnabled && (
                         <AcsState tone="warning">
-                            Publishing is switched off for the Free launch.
-                            Approved versions wait here until it is turned on.
+                            This draft is approved but not published. AI course publishing is switched off.
+                            Ask the site operator to set <code>PMWAYPOINT_AI_COURSES_PUBLISH=true</code> and refresh the Laravel configuration,
+                            then return here. This does not enable paid checkout.
                         </AcsState>
                     )}
-                {permissions.isAdminView &&
-                    draft.stage === 'approved' &&
+                {draft.stage === 'approved' &&
                     permissions.publishEnabled &&
                     !permissions.canReview && (
                         <AcsState tone="warning">
-                            Publishing needs the course publish permission.
+                            This draft is approved. A staff member with course publishing permission must publish it.
                         </AcsState>
                     )}
+                {draft.stage === 'published' && latest && (
+                    <AcsState tone="success" role="status">
+                        Published to the catalogue as version {latest.revision}.
+                    </AcsState>
+                )}
                 {latest?.learnerHref && (
                     <p>
                         <AcsLink href={latest.learnerHref}>

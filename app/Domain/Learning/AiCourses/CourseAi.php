@@ -7,8 +7,10 @@ use App\Domain\AI\Services\AiDirectUsage;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\AiProviderRegistry;
+use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiHttp;
+use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -18,6 +20,12 @@ final class CourseAi
 {
     /** ai_requests.subject_type of a connection test (no course data, nothing stored but the metered request). */
     public const TEST_SUBJECT = 'ai_course_test';
+
+    /** Private correlation for historical diagnostics. Never a credential or authorization to spend. */
+    public static function connectionFingerprint(string $provider, string $model, string $ref, #[\SensitiveParameter] string $secret): string
+    {
+        return hash_hmac('sha256', json_encode([$provider, $model, $ref, AiHttp::endpoint($provider, $model), $secret], JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
 
     public function __construct(private readonly AiFeatureCatalog $catalog, private readonly AiFeatureRouting $routing, private readonly AiDirectUsage $usage) {}
 
@@ -78,9 +86,11 @@ final class CourseAi
         $output = (int) $feature['max_output_tokens'];
         $input = (int) ceil(($characters + mb_strlen($instructions)) / 2.5) + 800;
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
-        foreach ($this->routing->directRoutes($code, $featureModel) as ['provider' => $provider, 'model' => $model, 'price' => $price, 'account' => $account]) {
+        foreach ($this->routing->directRoutes($code, $featureModel, primaryOnly: $jobId === null) as ['provider' => $provider, 'model' => $model, 'price' => $price, 'account' => $account]) {
             $estimate = max(0.000001, ($input * (float) $price['input'] + $output * (float) $price['output']) / 1000000 * 1.2);
-            $request = $this->usage->begin($code, $model, $price, $estimate, $account, provider: $provider, subjectType: $jobId === null ? self::TEST_SUBJECT : 'ai_course_job', subjectId: $jobId);
+            $secret = app(AiRuntimeSettings::class)->credential(AiFeatureRouting::slot($code, $provider));
+            $identity = self::connectionFingerprint($provider, $model, $account['ref'], $secret);
+            $request = $this->usage->begin($code, $model, $price, $estimate, $account, provider: $provider, subjectType: $jobId === null ? self::TEST_SUBJECT : 'ai_course_job', subjectId: $jobId, connectionFingerprint: $identity);
             try {
                 $response = AiHttp::forRequest($request, $jobId === null, fn () => AiProviderRegistry::resolve($provider, app(AiProvider::class))
                     ->generate($model, $instructions, ['_ai_feature_code' => $code, ...$context], $schema, $output, false), recheckModel: $jobId === null);
@@ -104,7 +114,9 @@ final class CourseAi
                 }
                 $this->usage->reject($request, $failure->safeCode);
                 // A connection test judges the primary connection; it never passes because a backup answered.
-                if (! $failure->retrySafe || $jobId === null) {
+                // A confirmed rate/quota rejection concerns this connection, not one lesson.
+                // Do not try another key or immediately dispatch every remaining lesson.
+                if ($jobId === null || ! ProviderHttpFailure::allowsFallback($failure)) {
                     throw new AiFailure($failure->safeCode, $failure->httpStatus, false, null, [...$failure->details, 'request_id' => $request]);
                 }
                 $last = new AiFailure($failure->safeCode, $failure->httpStatus, true, null, [...$failure->details, 'request_id' => $request]);

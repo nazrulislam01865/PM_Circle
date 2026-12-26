@@ -84,6 +84,7 @@ final class CourseGenerationService
             if ($step === 'lessons' && $pending->isEmpty()) {
                 throw ValidationException::withMessages(['draft' => 'There are no missing lesson drafts to generate.']);
             }
+            CourseStage::requireStep($draft, $step === 'outline' ? 2 : 3);
             $count = $step === 'outline' ? max(1, (int) ($draft->brief['count'] ?? 1)) : $draft->lessons()->count();
             $units = $step === 'outline' ? self::outlineEstimate($count) : self::draftEstimate($pending->count());
             $job = $retry ? $prior : new AiCourseJob(['draft_id' => $draft->id, 'step' => $step, 'lesson_id' => $target, 'created_by' => $user->id, 'attempts' => 0]);

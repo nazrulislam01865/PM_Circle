@@ -122,12 +122,12 @@ final class AiFeatureRouting
     }
 
     /** Primary, then the approved backup with its own provider, model and price. One credential is selected at a time. */
-    public function directRoutes(string $feature, string $model): \Generator
+    public function directRoutes(string $feature, string $model, bool $primaryOnly = false): \Generator
     {
         $runtime = app(AiRuntimeSettings::class);
         $route = $this->route($feature);
         $plan = [[self::primaryProvider($feature, $model), $model, $route?->primary_credential_id]];
-        if ($route?->strategy === 'priority_failover' && $route->backup_credential_id) {
+        if (! $primaryOnly && $route?->strategy === 'priority_failover' && $route->backup_credential_id) {
             $adapter = DB::table('ai_workspace_credentials as c')->join('ai_workspace_providers as p', 'p.id', '=', 'c.provider_id')->where('c.id', $route->backup_credential_id)->value('p.adapter');
             $backup = $route->backup_model ?: $model;
             if ($adapter && $this->compatible($feature, $adapter, $backup)) $plan[] = [$adapter, $backup, $route->backup_credential_id];
@@ -267,6 +267,23 @@ final class AiFeatureRouting
         $this->forget();
     }
 
+    /** Only an explicit membership administrator action may remove an existing exact-plan restriction. */
+    public function adoptPublishedLessonPolicy(string $expectedMinimum, int $expectedRevision, int $actor, AiAdminAccess $access): void
+    {
+        DB::transaction(function () use ($expectedMinimum, $expectedRevision, $actor, $access): void {
+            $policy = DB::table('membership_module_access')->where('id', 1)->lockForUpdate()->first(['published', 'revision']);
+            $row = DB::table('ai_features')->where('code', AiFeatureCatalog::LESSON_ASSISTANT)->lockForUpdate()->first(['id', 'min_plan']);
+            if (! $policy?->published || (int) $policy->revision !== $expectedRevision || ! $row || $row->min_plan !== $expectedMinimum
+                || in_array($row->min_plan, \App\Domain\Billing\Queries\MembershipCatalog::BUILT_INS, true)) {
+                throw ValidationException::withMessages(['adopt_published_policy' => 'Plan access changed. Reload and review the current published policy.']);
+            }
+            // The existing minimum is only a fallback before first publication for standard plans.
+            DB::table('ai_features')->where('id', $row->id)->update(['min_plan' => 'plus', 'updated_at' => now()]);
+            $access->audit($actor, 'feature.settings.update', 'ai_features', $row->id, ['min_plan' => $row->min_plan],
+                ['min_plan' => 'plus'], 'Membership administrator adopted published lesson access for all plans');
+        }, 3);
+    }
+
     /** Central usage policy; do not require a working provider to change a safety cap. */
     public function saveUsageLimits(string $feature, array $data, int $actor, AiAdminAccess $access): void
     {
@@ -307,6 +324,7 @@ final class AiFeatureRouting
 
     private function catalogSettings(object $row, array $data): array
     {
+        AiAllowancePolicy::guardLessonMinimum($row->code, $row->min_plan, $data);
         if ((isset($data['credit_tariff']) || ($data['enabled'] ?? false)) && ($data['enabled'] ?? $row->enabled) && AiFeatureCatalog::requiresPositiveCredits($row->code) && (int) ($data['credit_tariff'] ?? $row->credit_tariff) < 1) {
             throw \Illuminate\Validation\ValidationException::withMessages(['credit_tariff' => 'Set a positive shared-wallet credit charge for this AI operation.']);
         }

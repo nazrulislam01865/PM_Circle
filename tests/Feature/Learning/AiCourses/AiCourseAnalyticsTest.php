@@ -61,7 +61,7 @@ final class AiCourseAnalyticsTest extends TestCase
         DB::table('learning_course_recommendations')->insert(['course_id' => $course->id, 'user_id' => $u1->id, 'created_at' => now()]);
 
         $admin = $this->admin();
-        $query = '/admin/learning/ai-courses/analytics?course=course:'.$course->id;
+        $query = '/pmwayadmin/learning/ai-courses/analytics?course=course:'.$course->id;
         $this->actingAs($admin)->get($query.'&tab=learners')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/ai-courses/Analytics')
             ->where('filters', ['course' => 'course:'.$course->id, 'period' => '30', 'source' => 'platform', 'scope' => 'version', 'tab' => 'learners'])
@@ -77,7 +77,7 @@ final class AiCourseAnalyticsTest extends TestCase
 
         $this->get($query.'&period=all&scope=family')->assertInertia(fn (Assert $page) => $page
             ->where('funnel.enrolled', 3)->where('funnel.viewed', 3)->where('lessons', null)->where('learners', null));
-        $this->get('/admin/learning/ai-courses/all')->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/learning/ai-courses/all')->assertInertia(fn (Assert $page) => $page
             ->where('builtIn', fn ($rows) => collect($rows)->firstWhere('id', $course->id)['rollup'] == ['viewed' => 3, 'enrolled' => 3, 'progressing' => 1, 'completed' => 1, 'ratingAverage' => 5, 'ratingCount' => 1]));
     }
 
@@ -108,20 +108,20 @@ final class AiCourseAnalyticsTest extends TestCase
         ]);
         $row = fn (array $rows, int $id): array => collect($rows)->firstWhere('id', $id);
 
-        $this->actingAs($this->admin())->get('/admin/learning/ai-courses/all')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->admin())->get('/pmwayadmin/learning/ai-courses/all')->assertInertia(fn (Assert $page) => $page
             ->where('builtIn', fn ($rows) => $row($rows->all(), $published->id) === [
                 'id' => $published->id, 'title' => 'Analytics Sample Course', 'isPublished' => true, 'accessTier' => 'free', 'level' => 'Beginner', 'minutes' => 20,
                 'rollup' => $row($rows->all(), $published->id)['rollup'], 'learnerHref' => '/learning/courses/analytics-sample-course',
-                'analyticsHref' => '/admin/learning/ai-courses/analytics?course=course%3A'.$published->id, 'editHref' => '/admin/learning/courses/'.$published->id.'/edit',
+                'analyticsHref' => '/pmwayadmin/learning/ai-courses/analytics?course=course%3A'.$published->id, 'editHref' => '/pmwayadmin/learning/courses/'.$published->id.'/edit',
             ] && $row($rows->all(), $draft->id)['isPublished'] === false && $row($rows->all(), $draft->id)['learnerHref'] === null
-                && $row($rows->all(), $draft->id)['analyticsHref'] === null && $row($rows->all(), $draft->id)['editHref'] === '/admin/learning/courses/'.$draft->id.'/edit'));
+                && $row($rows->all(), $draft->id)['analyticsHref'] === null && $row($rows->all(), $draft->id)['editHref'] === '/pmwayadmin/learning/courses/'.$draft->id.'/edit'));
 
-        $this->get('/admin/learning/ai-courses/all?stage=draft')->assertInertia(fn (Assert $page) => $page->where('builtIn', fn ($rows) => collect($rows)->contains('id', $draft->id) && collect($rows)->doesntContain('id', $published->id) && collect($rows)->every(fn ($item) => $item['isPublished'] === false)));
-        $this->get('/admin/learning/ai-courses/all?stage=published')->assertInertia(fn (Assert $page) => $page->where('builtIn', fn ($rows) => collect($rows)->contains('id', $published->id) && collect($rows)->doesntContain('id', $draft->id) && collect($rows)->every(fn ($item) => $item['isPublished'] === true)));
-        $this->get('/admin/learning/ai-courses/all?stage=in_review')->assertInertia(fn (Assert $page) => $page->where('builtIn', []));
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=draft')->assertInertia(fn (Assert $page) => $page->where('builtIn', fn ($rows) => collect($rows)->contains('id', $draft->id) && collect($rows)->doesntContain('id', $published->id) && collect($rows)->every(fn ($item) => $item['isPublished'] === false)));
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=published')->assertInertia(fn (Assert $page) => $page->where('builtIn', fn ($rows) => collect($rows)->contains('id', $published->id) && collect($rows)->doesntContain('id', $draft->id) && collect($rows)->every(fn ($item) => $item['isPublished'] === true)));
+        $this->get('/pmwayadmin/learning/ai-courses/all?stage=in_review')->assertInertia(fn (Assert $page) => $page->where('builtIn', []));
 
         // A viewer without edit rights sees the courses but no edit link.
-        $this->actingAs($this->admin(['courses.view']))->get('/admin/learning/ai-courses/all')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->admin(['courses.view']))->get('/pmwayadmin/learning/ai-courses/all')->assertInertia(fn (Assert $page) => $page
             ->where('builtIn', fn ($rows) => collect($rows)->contains('id', $draft->id) && collect($rows)->contains('id', $published->id) && collect($rows)->every(fn ($item) => $item['editHref'] === null)));
     }
 }

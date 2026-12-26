@@ -31,32 +31,32 @@ final class AiManagementPresentationTest extends TestCase
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }
-        $this->actingAs($admin)->get('/admin/ai/workspace/overview')->assertOk()
+        $this->actingAs($admin)->get('/pmwayadmin/ai/workspace/overview')->assertOk()
             ->assertInertia(fn ($page) => $page->component('admin/AiWorkspace')->has('credentials')->missing('healthEvents')->missing('failures'));
-        $this->get('/admin/ai/workspace/health')->assertOk()
+        $this->get('/pmwayadmin/ai/workspace/health')->assertOk()
             ->assertInertia(fn ($page) => $page->where('healthView', 'connections')->has('credentials')->missing('healthEvents')->missing('failures'));
-        $this->get('/admin/ai/workspace/health?view=events&page=2')->assertOk()
+        $this->get('/pmwayadmin/ai/workspace/health?view=events&page=2')->assertOk()
             ->assertInertia(fn ($page) => $page->where('healthView', 'events')->where('healthEvents.current_page', 2)
                 ->has('healthEvents.data', 15)->where('healthEvents.next_page_url', fn ($url) => str_contains($url, 'view=events'))
                 ->missing('credentials')->missing('failures'));
-        $this->get('/admin/ai/workspace/health?view=failures&page=2')->assertOk()
+        $this->get('/pmwayadmin/ai/workspace/health?view=failures&page=2')->assertOk()
             ->assertInertia(fn ($page) => $page->where('healthView', 'failures')->where('failures.current_page', 2)
                 ->has('failures.data', 15)->where('failures.next_page_url', fn ($url) => str_contains($url, 'view=failures'))
                 ->missing('healthEvents')->missing('failures.data.0.payload_encrypted'));
-        $this->get('/admin/ai/workspace/audit?page=2')->assertOk()
+        $this->get('/pmwayadmin/ai/workspace/audit?page=2')->assertOk()
             ->assertInertia(fn ($page) => $page->where('audit.current_page', 2)->has('audit.data', 15));
-        $this->get('/admin/ai/usage-management')->assertOk()
+        $this->get('/pmwayadmin/ai/usage-management')->assertOk()
             ->assertInertia(fn ($page) => $page->where('audit', null));
-        $this->get('/admin/ai/usage-management?tab=reports&report=audit&audit_page=2')->assertOk()
+        $this->get('/pmwayadmin/ai/usage-management?tab=reports&report=audit&audit_page=2')->assertOk()
             ->assertInertia(fn ($page) => $page->where('initialTab', 'reports')->where('initialReport', 'audit')
                 ->where('audit.current_page', 2)->has('audit.data', 15)
                 ->where('audit.next_page_url', fn ($url) => str_contains($url, 'report=audit') && str_contains($url, 'audit_page=3')));
-        $this->get('/admin/ai/workspace/features?view=prompts')->assertOk()
+        $this->get('/pmwayadmin/ai/workspace/features?view=prompts')->assertOk()
             ->assertInertia(fn ($page) => $page->where('featureView', 'prompts'));
         Http::assertNothingSent();
         $member = User::factory()->create(['is_admin' => false]);
-        $this->actingAs($member)->get('/admin/ai/workspace/health?view=events')->assertForbidden();
-        $this->get('/admin/ai/workspace/audit')->assertForbidden();
-        $this->get('/admin/ai/usage-management?tab=reports&report=audit')->assertForbidden();
+        $this->actingAs($member)->get('/pmwayadmin/ai/workspace/health?view=events')->assertForbidden();
+        $this->get('/pmwayadmin/ai/workspace/audit')->assertForbidden();
+        $this->get('/pmwayadmin/ai/usage-management?tab=reports&report=audit')->assertForbidden();
     }
 }

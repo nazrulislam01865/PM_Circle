@@ -19,7 +19,7 @@ final class AiManagementHubTest extends TestCase
         $this->actingAs($admin);
 
         foreach (['connections', 'assistants', 'limits', 'advanced'] as $section) {
-            $this->get('/admin/ai/workspace/'.$section)->assertOk()->assertInertia(fn ($page) => $page
+            $this->get('/pmwayadmin/ai/workspace/'.$section)->assertOk()->assertInertia(fn ($page) => $page
                 ->component('admin/AiManagementHub')->where('section', $section)
                 ->missing('credentials')->missing('features')->missing('models')->missing('usage')->missing('budgets'));
         }
@@ -33,7 +33,7 @@ final class AiManagementHubTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]));
 
         foreach (['connections', 'assistants', 'limits', 'advanced'] as $section) {
-            $this->get('/admin/ai/workspace/'.$section)->assertForbidden();
+            $this->get('/pmwayadmin/ai/workspace/'.$section)->assertForbidden();
         }
     }
 }

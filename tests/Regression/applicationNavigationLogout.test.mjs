@@ -15,7 +15,7 @@ test('logout and interview breadcrumbs resolve in both launch modes using the ru
             const { applicationUrl, canonicalPath } = await import(`../../resources/js/lib/application-url.ts?mode=${prefix || 'normal'}`);
             for (const href of ['/logout', '/home/logout']) assert.equal(applicationUrl(href), `${prefix}/logout`);
             assert.deepEqual(applicationUrl({ url: '/home/logout', method: 'post' }), { url: `${prefix}/logout`, method: 'post' });
-            assert.equal(applicationUrl('/admin/logout'), `${prefix}/admin/logout`);
+            assert.equal(applicationUrl('/admin/logout'), `${prefix}/pmwayadmin/logout`);
             const trail = memberBreadcrumbs(canonicalPath(`${prefix}/interview-preparation/results/42`));
             assert.deepEqual(trail.filter(item => item.href).map(item => applicationUrl(item.href)), [
                 `${prefix}/dashboard`, `${prefix}/settings/profile`, `${prefix}/interview-preparation`, `${prefix}/interview-preparation/results`,

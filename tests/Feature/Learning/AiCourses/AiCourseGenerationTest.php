@@ -36,15 +36,15 @@ final class AiCourseGenerationTest extends TestCase
         Queue::fake();
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->assertSame(['outline', 'queued', 1, 520], [$job->step, $job->status, $job->attempts, $job->estimate_tokens]);
         Queue::assertPushed(GenerateCourseOutline::class, fn ($pushed) => $pushed->jobId === $job->id);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasErrors(['draft' => 'A generation job is already running for this draft.']);
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasErrors(['draft' => 'A generation job is already running for this draft.']);
 
         $manual = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "L$i", 'module' => '', 'outcome' => "O$i", 'minutes' => 5], range(1, 4))]);
-        $this->post("/admin/learning/ai-courses/{$manual->id}/outline")->assertSessionHasErrors(['draft']);
-        $this->post("/admin/learning/ai-courses/{$manual->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$manual->id}/outline")->assertSessionHasErrors(['draft']);
+        $this->post("/pmwayadmin/learning/ai-courses/{$manual->id}/drafts")->assertSessionHasNoErrors();
         $drafts = AiCourseJob::query()->where('draft_id', $manual->id)->sole();
         $this->assertSame(['lessons', 3600], [$drafts->step, $drafts->estimate_tokens]);
         Queue::assertPushed(DraftCourseLessons::class);
@@ -56,7 +56,7 @@ final class AiCourseGenerationTest extends TestCase
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
         $draft->forceFill(['audience' => ''])->save();
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasErrors(['draft' => 'Save a complete course brief first.']);
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasErrors(['draft' => 'Save a complete course brief first.']);
         $this->assertSame(0, AiCourseJob::query()->count());
     }
 
@@ -65,25 +65,25 @@ final class AiCourseGenerationTest extends TestCase
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
         DB::table('ai_features')->where('code', 'course_outline')->update(['enabled' => false]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")
             ->assertSessionHas('status', 'Job not started: Course generation is switched off. Choose a model and switch it on.');
         $job = AiCourseJob::query()->sole();
         $this->assertSame(['provider_paused', 1, 'FEATURE_DISABLED'], [$job->status, $job->attempts, $job->error_code]);
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page
             ->where('draft.latestJob.label', 'AC-'.$job->id)->where('draft.latestJob.statusLabel', 'Provider paused')->where('draft.latestJob.canRetry', false)
             ->where('draft.latestJob.reason', 'Course generation is switched off. Choose a model and switch it on.')
             ->where('draft.latestJob.setupHref', '/admin/ai/course-assistant-settings#course-generation')
             ->where('draft.latestJob.name', 'Outline')->where('draft.latestJobIssue', true)->where('connection.status', 'Paused'));
 
         DB::table('ai_features')->where('code', 'course_outline')->update(['enabled' => true, 'model' => '']);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline");
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline");
         $this->assertSame('MODEL_NOT_CONFIGURED', AiCourseJob::query()->latest('id')->first()->error_code);
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page
             ->where('draft.latestJob.reason', 'Choose a model for course generation.'));
 
         DB::table('ai_features')->where('code', 'course_outline')->update(['model' => 'gpt-5-nano']);
         config(['pm-ai.enabled' => false]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline");
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline");
         $this->assertSame(['provider_paused', 'AI_DISABLED'], [AiCourseJob::query()->latest('id')->first()->status, AiCourseJob::query()->latest('id')->first()->error_code]);
         $this->assertSame([], $this->provider->calls);
     }
@@ -92,15 +92,15 @@ final class AiCourseGenerationTest extends TestCase
     {
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['count' => 4]);
-        $this->put('/admin/learning/ai-courses/settings', ['max_lessons' => 3, 'max_tokens' => 24000, 'retries' => 1]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")
+        $this->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 3, 'max_tokens' => 24000, 'retries' => 1]);
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")
             ->assertSessionHas('status', 'Job not started: The job is above the lesson or token limits in the course generation settings.');
         $this->assertSame('blocked_by_limits', AiCourseJob::query()->latest('id')->first()->status);
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.setupHref', null));
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.setupHref', null));
 
-        $this->put('/admin/learning/ai-courses/settings', ['max_lessons' => 20, 'max_tokens' => 1000, 'retries' => 1]);
+        $this->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 20, 'max_tokens' => 1000, 'retries' => 1]);
         $manual = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "L$i", 'module' => '', 'outcome' => "O$i", 'minutes' => 5], range(1, 2))]);
-        $this->post("/admin/learning/ai-courses/{$manual->id}/drafts");
+        $this->post("/pmwayadmin/learning/ai-courses/{$manual->id}/drafts");
         $job = AiCourseJob::query()->latest('id')->first();
         $this->assertSame(['blocked_by_limits', 1800], [$job->status, $job->estimate_tokens]);
         $this->assertSame([], $this->provider->calls);
@@ -111,7 +111,7 @@ final class AiCourseGenerationTest extends TestCase
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
         $this->provider->queue = [$this->outline(4)];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")->assertSessionHas('status', 'Generation finished. Existing edits were kept.');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHas('status', 'Generation finished. Existing edits were kept.');
         $job = AiCourseJob::query()->sole();
         $this->assertSame(['completed', 450, 520], [$job->status, $job->actual_tokens, $job->estimate_tokens]);
         $request = DB::table('ai_requests')->where('id', $job->ai_request_id)->first();
@@ -123,7 +123,7 @@ final class AiCourseGenerationTest extends TestCase
         $this->assertSame('outline', $draft->stage);
         $this->assertSame(['Lesson 1: risk practice', 'Lesson 2: risk practice', 'Lesson 3: risk practice', 'Lesson 4: risk practice'], $draft->lessons()->pluck('title')->all());
         $this->assertSame(['ai'], $draft->lessons()->distinct()->pluck('seed')->all());
-        $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
             ->where('draft.latestJob.actualTokens', 450)->where('draft.latestJob.status', 'completed')->where('draft.latestJobIssue', false)
             ->where('connection.status', 'Partially tested')
             ->where('connection.message', fn (string $message) => str_contains($message, 'Outline response verified; lesson generation has not yet been verified'))
@@ -135,17 +135,17 @@ final class AiCourseGenerationTest extends TestCase
         Queue::fake();
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "Planned $i", 'module' => '', 'outcome' => "Outcome $i", 'minutes' => 5], range(1, 3))]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/lessons")->assertSessionHas('status', 'Blank lesson added. Add its outcome and content.');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/lessons")->assertSessionHas('status', 'Blank lesson added. Add its outcome and content.');
         [$first, $second, $third, $blank] = $draft->lessons()->get()->all();
         $this->assertSame('manual', $blank->seed);
         // All outline rows need a saved outcome before lesson drafting unlocks.
-        $this->put("/admin/learning/ai-courses/{$draft->id}/lessons/{$blank->id}", ['title' => 'Manual lesson', 'module' => 'Core', 'outcome' => 'Complete the manual exercise', 'minutes' => 5])->assertSessionHasNoErrors();
-        $this->put("/admin/learning/ai-courses/{$draft->id}/lessons/{$first->id}/content", $this->contentPayload(['a' => 'Admin edit']))->assertSessionHasNoErrors();
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->put("/pmwayadmin/learning/ai-courses/{$draft->id}/lessons/{$blank->id}", ['title' => 'Manual lesson', 'module' => 'Core', 'outcome' => 'Complete the manual exercise', 'minutes' => 5])->assertSessionHasNoErrors();
+        $this->put("/pmwayadmin/learning/ai-courses/{$draft->id}/lessons/{$first->id}/content", $this->contentPayload(['a' => 'Admin edit']))->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->assertSame(1800, $job->estimate_tokens);
         // The admin saves lesson two while the job is waiting: the job must keep that edit.
-        $this->put("/admin/learning/ai-courses/{$draft->id}/lessons/{$second->id}/content", $this->contentPayload(['a' => 'Saved while queued']))->assertSessionHasNoErrors();
+        $this->put("/pmwayadmin/learning/ai-courses/{$draft->id}/lessons/{$second->id}/content", $this->contentPayload(['a' => 'Saved while queued']))->assertSessionHasNoErrors();
         $this->provider->queue = [$this->lessonResult('third')];
         (new DraftCourseLessons($job->id))->handle(app(CourseGenerationService::class));
 
@@ -159,7 +159,7 @@ final class AiCourseGenerationTest extends TestCase
         $this->assertNull($third->starter);
         $this->assertNull($blank->refresh()->content);
         $this->assertSame('lessons', $draft->refresh()->stage);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasErrors(['draft' => 'There are no missing lesson drafts to generate.']);
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasErrors(['draft' => 'There are no missing lesson drafts to generate.']);
     }
 
     public function test_a_single_lesson_can_be_drafted(): void
@@ -168,12 +168,12 @@ final class AiCourseGenerationTest extends TestCase
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "Planned $i", 'module' => '', 'outcome' => "Outcome $i", 'minutes' => 5], range(1, 2))]);
         $target = $draft->lessons()->get()[1];
         $this->provider->queue = [$this->lessonResult()];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts", ['lesson' => $target->id])->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts", ['lesson' => $target->id])->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->assertSame([$target->id, 900, 'completed'], [$job->lesson_id, $job->estimate_tokens, $job->status]);
         $this->assertNotNull($target->refresh()->content);
         $this->assertNull($draft->lessons()->get()[0]->content);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts", ['lesson' => 999999])->assertNotFound();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts", ['lesson' => 999999])->assertNotFound();
     }
 
     public function test_a_timed_out_job_can_be_retried_once_as_the_same_job(): void
@@ -181,36 +181,36 @@ final class AiCourseGenerationTest extends TestCase
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
         $this->provider->queue = [new ConnectionException('timeout'), $this->outline(4)];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")->assertSessionHas('status', 'The job timed out. You can retry the same job.');
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHas('status', 'The job timed out. You can retry the same job.');
         $job = AiCourseJob::query()->sole();
         $this->assertSame(['timed_out', 1, 0], [$job->status, $job->attempts, $job->actual_tokens]);
         $this->assertSame('provider_status_unknown', DB::table('ai_requests')->where('id', $job->ai_request_id)->value('status'));
         $this->assertSame(0, $draft->lessons()->count());
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.canRetry', true)->where('draft.latestJob.statusLabel', 'Timed out'));
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.canRetry', true)->where('draft.latestJob.statusLabel', 'Timed out'));
 
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline", ['retry' => true])->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline", ['retry' => true])->assertSessionHasNoErrors();
         $this->assertSame(1, AiCourseJob::query()->count());
         $job->refresh();
         $this->assertSame(['completed', 2, 450], [$job->status, $job->attempts, $job->actual_tokens]);
         $this->assertSame(4, $draft->lessons()->count());
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline", ['retry' => true])->assertSessionHasErrors(['draft']);
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline", ['retry' => true])->assertSessionHasErrors(['draft']);
     }
 
     public function test_retry_limit_is_enforced_and_other_failures_are_not_retryable(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->put('/admin/learning/ai-courses/settings', ['max_lessons' => 20, 'max_tokens' => 24000, 'retries' => 0]);
+        $this->actingAs($admin)->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 20, 'max_tokens' => 24000, 'retries' => 0]);
         $draft = $this->createDraft($admin);
         $this->provider->queue = [new AiFailure('PROVIDER_STATUS_UNKNOWN', 503, details: ['cause' => 'CONNECTION_TIMEOUT_OR_TRANSPORT'])];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline");
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline");
         $job = AiCourseJob::query()->sole();
         $this->assertSame('timed_out', $job->status);
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.canRetry', false));
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline", ['retry' => true])->assertSessionHasErrors(['draft']);
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.canRetry', false));
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline", ['retry' => true])->assertSessionHasErrors(['draft']);
 
         $other = $this->createDraft($admin);
         $this->provider->queue = [['lessons' => []]];
-        $this->post("/admin/learning/ai-courses/{$other->id}/outline")->assertSessionHas('status', 'The job failed. Check the job status and AI Setup.');
+        $this->post("/pmwayadmin/learning/ai-courses/{$other->id}/outline")->assertSessionHas('status', 'The job failed. Check the job status and AI Setup.');
         $failed = AiCourseJob::query()->where('draft_id', $other->id)->sole();
         $this->assertSame(['failed', 'INVALID_AI_RESPONSE', 450], [$failed->status, $failed->error_code, $failed->actual_tokens]);
         $this->assertSame(0, $other->lessons()->count());
@@ -232,7 +232,7 @@ final class AiCourseGenerationTest extends TestCase
         Queue::fake();
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "Planned $i", 'module' => '', 'outcome' => "Outcome $i", 'minutes' => 5], range(1, 3))]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->assertSame(2700, $job->estimate_tokens);
         $this->provider->queue = [$this->lessonResult('one'), $this->lessonResult('two'), $this->lessonResult('three')];
@@ -262,7 +262,7 @@ final class AiCourseGenerationTest extends TestCase
         Queue::fake();
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "Planned $i", 'module' => '', 'outcome' => "Outcome $i", 'minutes' => 5], range(1, 3))]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->provider->queue = [$this->lessonResult('one'), new AiFailure('INVALID_AI_RESPONSE', 503), new AiFailure('INVALID_AI_RESPONSE', 503), $this->lessonResult('three')];
         $service = app(CourseGenerationService::class);
@@ -288,7 +288,7 @@ final class AiCourseGenerationTest extends TestCase
         $this->assertNotNull($third->refresh()->content);
         $this->assertSame('lessons', $draft->refresh()->stage);
         // The skipped lesson can be drafted on its own afterwards.
-        $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page->where('draft.lessons.1.content', null)->where('draft.latestJob.status', 'failed'));
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page->where('draft.lessons.1.content', null)->where('draft.latestJob.status', 'failed'));
     }
 
     public function test_a_wrong_format_answer_followed_by_a_good_one_completes_the_lesson(): void
@@ -296,7 +296,7 @@ final class AiCourseGenerationTest extends TestCase
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => [['title' => 'Planned', 'module' => '', 'outcome' => 'Outcome', 'minutes' => 5]]]);
         $this->provider->queue = [new AiFailure('INVALID_AI_RESPONSE', 503), $this->lessonResult('ok')];
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->assertSame(['completed', null], [$job->status, $job->current_lesson_id]);
         $this->assertNotNull($draft->lessons()->first()->content);
@@ -307,7 +307,7 @@ final class AiCourseGenerationTest extends TestCase
         Queue::fake();
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => array_map(fn ($i) => ['title' => "Planned $i", 'module' => '', 'outcome' => "Outcome $i", 'minutes' => 5], range(1, 2))]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->provider->queue = [new AiFailure('PROVIDER_NOT_CONFIGURED', 503)];
         (new DraftCourseLessons($job->id))->handle(app(CourseGenerationService::class));
@@ -321,18 +321,18 @@ final class AiCourseGenerationTest extends TestCase
         Queue::fake();
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['mode' => 'manual', 'lessons' => [['title' => 'Planned', 'module' => '', 'outcome' => 'Outcome', 'minutes' => 5]]]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
-        $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.status', 'queued'));
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page->where('draft.latestJob.status', 'queued'));
 
         $this->travel(CourseGenerationService::STALE_MINUTES + 1)->minutes();
-        $this->get("/admin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
             ->where('draft.latestJob.status', 'timed_out')->where('draft.latestJob.canRetry', true));
         $this->assertSame('JOB_STALLED', $job->refresh()->error_code);
         // A late worker run does nothing.
         (new DraftCourseLessons($job->id))->handle(app(CourseGenerationService::class));
         $this->assertSame([], $this->provider->calls);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts", ['retry' => true])->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts", ['retry' => true])->assertSessionHasNoErrors();
         $this->assertSame(['queued', 2], [$job->refresh()->status, $job->attempts]);
     }
 
@@ -355,9 +355,9 @@ final class AiCourseGenerationTest extends TestCase
         });
         $admin = $this->admin();
         $draft = $this->createDraft($admin, ['count' => 2]);
-        $this->post("/admin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasNoErrors();
         $this->assertSame(2, $draft->lessons()->count());
-        $this->post("/admin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
+        $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
 
         $job = AiCourseJob::query()->where('step', 'lessons')->sole();
         $this->assertSame('completed', $job->status, (string) $job->error_code);

@@ -26,7 +26,7 @@ final class MembershipLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
         $member = User::factory()->create(['onboarding_step' => 3]);
         $admin = User::factory()->create(['is_admin' => true]);
-        $endpoint = '/admin/membership-validity/members/'.$member->id;
+        $endpoint = '/pmwayadmin/membership-validity/members/'.$member->id;
         $grant = ['action' => 'grant', 'plan' => 'plus', 'months' => 1, 'expected_revision' => -1, 'reason' => 'Approved grant'];
         $this->actingAs($member)->put($endpoint, $grant)->assertForbidden();
         $this->actingAs($admin)->put($endpoint, $grant)->assertRedirect()->assertSessionHasNoErrors();

@@ -21,7 +21,7 @@ final class AiCourseWorkspaceProgressTest extends TestCase
     public function test_steps_follow_completed_work_not_the_requested_url_or_last_viewed_tab(): void
     {
         $draft = $this->createDraft($this->admin());
-        $path = "/admin/learning/ai-courses/{$draft->id}";
+        $path = "/pmwayadmin/learning/ai-courses/{$draft->id}";
         $draft->forceFill(['step' => 5])->save(); // Saved by an old client that visited a future tab.
         $this->get($path)->assertInertia(fn (Assert $page) => $page->where('step', 2)->where('draft.progress.maxStep', 2));
         $this->get($path.'/5')->assertRedirect($path.'/2')->assertSessionHas('warning');
@@ -58,7 +58,7 @@ final class AiCourseWorkspaceProgressTest extends TestCase
     public function test_incomplete_brief_and_outline_block_misordered_generation_without_a_provider_call(): void
     {
         $draft = $this->createDraft($this->admin(), ['mode' => 'manual', 'lessons' => [['title' => 'L', 'module' => 'M', 'outcome' => 'O', 'minutes' => 5]]]);
-        $path = "/admin/learning/ai-courses/{$draft->id}";
+        $path = "/pmwayadmin/learning/ai-courses/{$draft->id}";
         $draft->forceFill(['topic' => ''])->save();
         $this->get($path.'/5')->assertRedirect($path.'/1');
         $this->post($path.'/drafts')->assertSessionHasErrors('draft');

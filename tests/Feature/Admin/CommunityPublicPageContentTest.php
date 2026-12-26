@@ -50,7 +50,7 @@ final class CommunityPublicPageContentTest extends TestCase
 
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         $this->actingAs($admin);
-        $image = $this->postJson('/admin/homepage/images', ['image' => UploadedFile::fake()->image('hero.png', 1440, 960)])
+        $image = $this->postJson('/pmwayadmin/homepage/images', ['image' => UploadedFile::fake()->image('hero.png', 1440, 960)])
             ->assertOk()->json('url');
         $version = 0;
         $expected = [];
@@ -58,9 +58,9 @@ final class CommunityPublicPageContentTest extends TestCase
             $fields[array_key_first($fields)] = "Updated $section";
             if ($section === 'banner') $fields['image'] = $image;
             $expected[$section] = $fields;
-            $this->get("/admin/public-pages/community-public?section=$section")->assertOk()
+            $this->get("/pmwayadmin/public-pages/community-public?section=$section")->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->component('admin/PublicPageEditor')->where('section', $section)->where('imageSections', ['banner']));
-            $this->put("/admin/public-pages/community-public/$section", ['version' => $version++, 'content' => $fields])
+            $this->put("/pmwayadmin/public-pages/community-public/$section", ['version' => $version++, 'content' => $fields])
                 ->assertRedirect()->assertSessionHasNoErrors();
         }
 
@@ -77,7 +77,7 @@ final class CommunityPublicPageContentTest extends TestCase
         Storage::fake('public');
         $member = User::factory()->create(['is_admin' => false, 'status' => 'active']);
         $banner = PublicPageContent::defaults('community-public')['banner'];
-        $url = '/admin/public-pages/community-public/banner';
+        $url = '/pmwayadmin/public-pages/community-public/banner';
         $this->actingAs($member)->put($url, ['version' => 0, 'content' => $banner])->assertForbidden();
 
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);

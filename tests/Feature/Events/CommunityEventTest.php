@@ -61,10 +61,10 @@ final class CommunityEventTest extends TestCase
         $this->assertDatabaseHas('community_event_comments', ['event_id' => $event->id, 'status' => 'pending']);
         $this->get('/events/'.$event->slug)->assertInertia(fn (Assert $page) => $page->component('events/Show')->has('comments.data', 0));
         $member = User::factory()->create(['onboarding_step' => 3]);
-        $this->actingAs($member)->get('/admin/events')->assertForbidden();
+        $this->actingAs($member)->get('/pmwayadmin/events')->assertForbidden();
         $admin = User::factory()->create(['is_admin' => true]);
         $comment = \Illuminate\Support\Facades\DB::table('community_event_comments')->where('event_id', $event->id)->value('id');
-        $this->actingAs($admin)->patch('/admin/events/'.$event->id.'/comments/'.$comment, ['status' => 'approved'])->assertRedirect();
+        $this->actingAs($admin)->patch('/pmwayadmin/events/'.$event->id.'/comments/'.$comment, ['status' => 'approved'])->assertRedirect();
         $this->assertDatabaseHas('community_event_comments', ['id' => $comment, 'status' => 'approved']);
     }
 
@@ -84,7 +84,7 @@ final class CommunityEventTest extends TestCase
         $this->assertFalse($event->sponsored);
         $this->get('/events/'.$event->slug)->assertNotFound();
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->patch('/admin/events/'.$event->id.'/status', ['status' => 'published'])->assertRedirect();
+        $this->actingAs($admin)->patch('/pmwayadmin/events/'.$event->id.'/status', ['status' => 'published'])->assertRedirect();
         $this->assertDatabaseHas('community_events', ['id' => $event->id, 'status' => 'published', 'publisher_id' => $admin->id]);
     }
 
@@ -100,8 +100,8 @@ final class CommunityEventTest extends TestCase
             'starts_at' => now('Asia/Dhaka')->addDays(3)->format('Y-m-d\TH:i'), 'format' => 'in-person', 'location' => 'Dhaka',
             'venue' => 'Conference centre', 'map_link' => 'https://maps.app.goo.gl/ExampleLink', 'open_to_everyone' => true,
             'registration_open' => true, 'discussion_open' => true, 'remove_cover_image' => true];
-        $url = '/admin/events/'.$event->id;
-        $this->actingAs($admin)->post($url, $data)->assertRedirect('/admin/events');
+        $url = '/pmwayadmin/events/'.$event->id;
+        $this->actingAs($admin)->post($url, $data)->assertRedirect('/pmwayadmin/events');
         $this->assertDatabaseHas('community_events', ['id' => $event->id, 'map_link' => $data['map_link'], 'cover_path' => null, 'map_path' => 'community-events/old-map.jpg']);
         $disk->assertMissing('community-events/old-cover.jpg');
         $disk->assertExists('community-events/old-map.jpg');
@@ -110,7 +110,7 @@ final class CommunityEventTest extends TestCase
         foreach (['https://example.com/maps', 'javascript:alert(1)', 'https://www.google.com.evil.example/maps', 'https://www.google.com/url?q=https://example.com'] as $invalid) {
             $this->post($url, array_replace($data, ['map_link' => $invalid]))->assertSessionHasErrors('map_link');
         }
-        $this->post($url, array_replace($data, ['format' => 'online']))->assertRedirect('/admin/events');
+        $this->post($url, array_replace($data, ['format' => 'online']))->assertRedirect('/pmwayadmin/events');
         $this->assertDatabaseHas('community_events', ['id' => $event->id, 'map_link' => null, 'map_path' => null]);
         $disk->assertMissing('community-events/old-map.jpg');
     }
@@ -119,7 +119,7 @@ final class CommunityEventTest extends TestCase
     {
         $this->withoutVite();
         $event = $this->event();
-        $url = '/admin/events/settings';
+        $url = '/pmwayadmin/events/settings';
         $data = [...\App\Domain\Events\EventPageContent::defaults(), 'listing_heading' => 'Upcoming sessions', 'detail_about' => 'Session overview'];
         $this->actingAs(User::factory()->create(['onboarding_step'=>3, 'email_verified_at'=>now()]))->put($url, $data)->assertForbidden();
         $this->actingAs(User::factory()->create(['is_admin'=>true, 'onboarding_step'=>3, 'email_verified_at'=>now()]));
@@ -135,7 +135,7 @@ final class CommunityEventTest extends TestCase
     {
         $this->withoutVite();
         $disk = \Illuminate\Support\Facades\Storage::fake('public');
-        $url = '/admin/events/settings';
+        $url = '/pmwayadmin/events/settings';
         $defaults = \App\Domain\Events\EventPageContent::defaults();
         $this->actingAs(User::factory()->create(['is_admin'=>true,'onboarding_step'=>3,'email_verified_at'=>now()]));
         $ad = ['company'=>'Sponsor','initials'=>'S','title'=>'Banner','description'=>'Community event','category'=>'Workshop','action'=>'Learn more','href'=>'https://example.org/events'];

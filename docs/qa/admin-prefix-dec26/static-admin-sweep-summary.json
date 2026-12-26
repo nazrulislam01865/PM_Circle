@@ -1,0 +1,10 @@
+{
+  "registeredStaticCount": 87,
+  "observedCandidateCount": 87,
+  "withInertiaIdentity": 60,
+  "statusCounts": {
+    "200": 81,
+    "302": 6
+  },
+  "mismatches": []
+}

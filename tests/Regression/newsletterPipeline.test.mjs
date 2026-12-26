@@ -85,7 +85,7 @@ test('newsletter stays separate from insights', () => {
     );
     assert.match(
         read('routes/application.php'),
-        /prefix\('newsletter'\)->name\('newsletter\.'\)/,
+        /prefix\('newsroom'\)->name\('newsletter\.'\)/,
     );
 });
 
@@ -107,7 +107,7 @@ test('newsletter styles are scoped and use theme font sizes', () => {
 
 test('every newsletter admin route has a permission and its own rate limit', () => {
     const routes = read('routes/application.php');
-    const start = routes.indexOf("Route::prefix('newsletter')");
+    const start = routes.indexOf("Route::prefix('newsroom')->name('newsletter.')");
     const group = routes.slice(start, routes.indexOf('\n    });', start));
     const names = [...group.matchAll(/->name\('([\w.-]+)'\);/g)].map(
         (match) => match[1],

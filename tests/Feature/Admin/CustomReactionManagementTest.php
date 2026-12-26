@@ -42,17 +42,17 @@ final class CustomReactionManagementTest extends TestCase
 
     private function create(string $label = 'Celebrate'): void
     {
-        $this->post('/admin/reaction-icons', ['label' => $label, 'icon' => $this->image()])
-            ->assertRedirect('/admin/reaction-icons');
+        $this->post('/pmwayadmin/reaction-icons', ['label' => $label, 'icon' => $this->image()])
+            ->assertRedirect('/pmwayadmin/reaction-icons');
     }
 
     public function test_only_admin_can_create_or_edit_custom_reactions(): void
     {
-        $this->post('/admin/reaction-icons', ['label' => 'Celebrate', 'icon' => $this->image()])->assertRedirect();
+        $this->post('/pmwayadmin/reaction-icons', ['label' => 'Celebrate', 'icon' => $this->image()])->assertRedirect();
         $member = User::factory()->create(['onboarding_step' => 3, 'email_verified_at' => now()]);
-        $this->actingAs($member)->post('/admin/reaction-icons', ['label' => 'Celebrate', 'icon' => $this->image()])->assertForbidden();
-        $this->actingAs($member)->patch('/admin/reaction-icons/celebrate', ['label' => 'Cheers', 'active' => true])->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/reaction-icons')->assertOk();
+        $this->actingAs($member)->post('/pmwayadmin/reaction-icons', ['label' => 'Celebrate', 'icon' => $this->image()])->assertForbidden();
+        $this->actingAs($member)->patch('/pmwayadmin/reaction-icons/celebrate', ['label' => 'Cheers', 'active' => true])->assertForbidden();
+        $this->actingAs($this->admin())->get('/pmwayadmin/reaction-icons')->assertOk();
     }
 
     public function test_create_edit_and_archive_keep_existing_icons_and_member_history(): void
@@ -67,30 +67,30 @@ final class CustomReactionManagementTest extends TestCase
         $this->assertSame('Like', ReactionIconCatalog::LABELS['like']);
         $this->assertNull(ReactionIconCatalog::paths()['like']);
 
-        $this->patch('/admin/reaction-icons/celebrate', ['label' => 'Cheers', 'active' => false])
-            ->assertRedirect('/admin/reaction-icons');
+        $this->patch('/pmwayadmin/reaction-icons/celebrate', ['label' => 'Cheers', 'active' => false])
+            ->assertRedirect('/pmwayadmin/reaction-icons');
         $this->assertNotContains('celebrate', ReactionIconCatalog::activeTypes());
         $this->assertContains('celebrate', ReactionIconCatalog::allTypes());
         $this->assertSame('Cheers', ReactionIconCatalog::custom()['celebrate']['label']);
         Storage::disk('public')->assertExists($path);
 
-        $this->patch('/admin/reaction-icons/celebrate', ['label' => 'Cheers', 'active' => true])
-            ->assertRedirect('/admin/reaction-icons');
+        $this->patch('/pmwayadmin/reaction-icons/celebrate', ['label' => 'Cheers', 'active' => true])
+            ->assertRedirect('/pmwayadmin/reaction-icons');
         $this->assertContains('celebrate', ReactionIconCatalog::activeTypes());
     }
 
     public function test_invalid_names_images_duplicates_and_builtins_are_rejected(): void
     {
         $this->actingAs($this->admin());
-        $this->post('/admin/reaction-icons', ['label' => 'Celebrate', 'icon' => UploadedFile::fake()->createWithContent(
+        $this->post('/pmwayadmin/reaction-icons', ['label' => 'Celebrate', 'icon' => UploadedFile::fake()->createWithContent(
             'icon.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
         )])->assertSessionHasErrors('icon');
         $this->create();
-        $this->post('/admin/reaction-icons', ['label' => 'Celebrate', 'icon' => $this->image()])->assertSessionHasErrors('label');
-        $this->post('/admin/reaction-icons', ['label' => 'Like', 'icon' => $this->image()])->assertSessionHasErrors('label');
-        $this->patch('/admin/reaction-icons/like', ['label' => 'Changed', 'active' => true])->assertNotFound();
-        $this->patch('/admin/reaction-icons/unknown', ['label' => 'Changed', 'active' => true])->assertNotFound();
-        $this->delete('/admin/reaction-icons/celebrate')->assertNotFound();
+        $this->post('/pmwayadmin/reaction-icons', ['label' => 'Celebrate', 'icon' => $this->image()])->assertSessionHasErrors('label');
+        $this->post('/pmwayadmin/reaction-icons', ['label' => 'Like', 'icon' => $this->image()])->assertSessionHasErrors('label');
+        $this->patch('/pmwayadmin/reaction-icons/like', ['label' => 'Changed', 'active' => true])->assertNotFound();
+        $this->patch('/pmwayadmin/reaction-icons/unknown', ['label' => 'Changed', 'active' => true])->assertNotFound();
+        $this->delete('/pmwayadmin/reaction-icons/celebrate')->assertNotFound();
     }
 
     public function test_comment_scenario_and_scenario_response_accept_added_reactions(): void
@@ -154,9 +154,9 @@ final class CustomReactionManagementTest extends TestCase
         PostReactionSummary::attach($posts);
         $this->assertSame(1, $posts->first()->reaction_breakdown['celebrate']);
 
-        $this->actingAs($this->admin())->patch('/admin/reaction-icons/celebrate', [
+        $this->actingAs($this->admin())->patch('/pmwayadmin/reaction-icons/celebrate', [
             'label' => 'Celebrate', 'active' => false,
-        ])->assertRedirect('/admin/reaction-icons');
+        ])->assertRedirect('/pmwayadmin/reaction-icons');
         $this->actingAs($member)->postJson("/posts/{$post->id}/reactions", ['type' => 'celebrate'])->assertUnprocessable();
         $this->getJson("/posts/{$post->id}/reactions/users?type=celebrate")
             ->assertOk()->assertJsonPath('counts.celebrate', 1);

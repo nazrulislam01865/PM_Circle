@@ -1,0 +1,29 @@
+{
+  "baseline": {
+    "tests": 1547,
+    "suites": 0,
+    "pass": 1114,
+    "fail": 433,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "candidate": {
+    "tests": 1549,
+    "suites": 0,
+    "pass": 1117,
+    "fail": 432,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "new_failing": [],
+  "resolved": [
+    "runtime directories remain in source archives without compiled templates"
+  ],
+  "added": [
+    "admin navigation and actions resolve to one canonical URL (mount: /home)",
+    "admin navigation and actions resolve to one canonical URL (mount: root)"
+  ],
+  "removed": []
+}

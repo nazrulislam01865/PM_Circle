@@ -29,19 +29,19 @@ final class SimulatorSectionCmsTest extends TestCase
 
     public function test_replacing_a_catalog_card_illustration_with_an_uploaded_image_preserves_routes_and_other_sections(): void
     {
-        $this->get('/admin/public-pages/simulator-catalog')->assertRedirect();
-        $this->actingAs($this->user(false))->get('/admin/public-pages/simulator-catalog')->assertForbidden();
-        $this->post('/admin/homepage/images', ['image' => UploadedFile::fake()->image('badge.png')])->assertForbidden();
+        $this->get('/pmwayadmin/public-pages/simulator-catalog')->assertRedirect();
+        $this->actingAs($this->user(false))->get('/pmwayadmin/public-pages/simulator-catalog')->assertForbidden();
+        $this->post('/pmwayadmin/homepage/images', ['image' => UploadedFile::fake()->image('badge.png')])->assertForbidden();
         $this->actingAs($this->user(true));
-        $this->get('/admin/public-pages/simulator-catalog?section=pmp')->assertOk()->assertInertia(fn (Assert $p) => $p->where('content.title', 'PMP Exam Simulator'));
-        $this->postJson('/admin/homepage/images', ['image' => UploadedFile::fake()->createWithContent('notes.txt', 'benign text file')])->assertUnprocessable()->assertJsonValidationErrors('image');
-        $uploaded = $this->post('/admin/homepage/images', ['image' => UploadedFile::fake()->image('book.png', 32, 32)])->assertOk()->json('url');
+        $this->get('/pmwayadmin/public-pages/simulator-catalog?section=pmp')->assertOk()->assertInertia(fn (Assert $p) => $p->where('content.title', 'PMP Exam Simulator'));
+        $this->postJson('/pmwayadmin/homepage/images', ['image' => UploadedFile::fake()->createWithContent('notes.txt', 'benign text file')])->assertUnprocessable()->assertJsonValidationErrors('image');
+        $uploaded = $this->post('/pmwayadmin/homepage/images', ['image' => UploadedFile::fake()->image('book.png', 32, 32)])->assertOk()->json('url');
         Storage::disk('public')->assertExists('homepage/'.basename($uploaded));
         $defaults = PublicPageContent::defaults('simulator-catalog');
         $card = array_replace($defaults['pmp'], ['title' => 'Example edited simulator', 'image' => $uploaded, 'imageAlt' => 'Study illustration']);
-        $this->put('/admin/public-pages/simulator-catalog/pmp', ['content' => $card, 'version' => 0])->assertSessionHasNoErrors()->assertRedirect();
+        $this->put('/pmwayadmin/public-pages/simulator-catalog/pmp', ['content' => $card, 'version' => 0])->assertSessionHasNoErrors()->assertRedirect();
         $icon = array_replace($defaults['reward'], ['iconImage' => $uploaded]);
-        $this->put('/admin/public-pages/simulator-catalog/reward', ['content' => $icon, 'version' => 1])->assertSessionHasNoErrors()->assertRedirect();
+        $this->put('/pmwayadmin/public-pages/simulator-catalog/reward', ['content' => $icon, 'version' => 1])->assertSessionHasNoErrors()->assertRedirect();
         Auth::logout();
         foreach (['/simulators', '/exam-simulator/pmp'] as $route) {
             $this->get($route)->assertOk()->assertInertia(fn (Assert $p) => $p->component('exam/Browse')
@@ -55,7 +55,7 @@ final class SimulatorSectionCmsTest extends TestCase
         $defaults = PublicPageContent::defaults('simulator-previews');
         $this->actingAs($this->user(true));
         $capm = array_replace($defaults['capm'], ['title' => 'CAPM preview changed', 'description' => 'Admin-updated description.']);
-        $this->put('/admin/public-pages/simulator-previews/capm', ['content' => $capm, 'version' => 0])->assertSessionHasNoErrors()->assertRedirect();
+        $this->put('/pmwayadmin/public-pages/simulator-previews/capm', ['content' => $capm, 'version' => 0])->assertSessionHasNoErrors()->assertRedirect();
         Auth::logout();
         foreach ($defaults as $slug => $original) {
             $expected = $slug === 'capm' ? $capm : $original;

@@ -158,10 +158,10 @@ final class MemberWorkspaceTest extends TestCase
         $this->actingAs($other)->get(route('admin.support.index'))->assertForbidden();
         $this->get('/help-center/requests/'.$ticket->id)->assertNotFound();
         $this->get('/help-center/requests/'.$ticket->id.'/screenshot')->assertNotFound();
-        $this->post('/admin/support-requests/'.$ticket->id, ['status' => 'resolved'])->assertForbidden();
+        $this->post('/pmwayadmin/support-requests/'.$ticket->id, ['status' => 'resolved'])->assertForbidden();
         $reply = ['status' => 'resolved', 'body' => 'Please try again.', 'submission_key' => (string) Str::uuid()];
-        $this->actingAs($admin)->post('/admin/support-requests/'.$ticket->id, $reply)->assertRedirect();
-        $this->post('/admin/support-requests/'.$ticket->id, $reply)->assertRedirect();
+        $this->actingAs($admin)->post('/pmwayadmin/support-requests/'.$ticket->id, $reply)->assertRedirect();
+        $this->post('/pmwayadmin/support-requests/'.$ticket->id, $reply)->assertRedirect();
         $this->assertDatabaseCount('support_request_replies', 1);
         $this->actingAs($member)->get('/help-center/requests/'.$ticket->id)->assertOk()->assertInertia(fn ($page) => $page->component('support/RequestDetails')->where('ticket.status', 'resolved')->where('replies.data.0.body', 'Please try again.')->missing('ticket.screenshot_path'));
     }

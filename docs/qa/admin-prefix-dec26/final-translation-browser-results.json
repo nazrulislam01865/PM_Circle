@@ -1,0 +1,143 @@
+[
+  {
+    "name": "final root bypasses Coming Soon",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "guest changes to bn on final build and real dictionary renders",
+    "ok": true,
+    "detail": {
+      "status": 204,
+      "locale": "bn",
+      "bangla_characters": 3786
+    }
+  },
+  {
+    "name": "guest changes to en on final build and real dictionary renders",
+    "ok": true,
+    "detail": {
+      "status": 204,
+      "locale": "en",
+      "bangla_characters": 5
+    }
+  },
+  {
+    "name": "guest changes to bn on final build and real dictionary renders",
+    "ok": true,
+    "detail": {
+      "status": 204,
+      "locale": "bn",
+      "bangla_characters": 3786
+    }
+  },
+  {
+    "name": "manager: admin login English",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "manager: actual authentication at canonical endpoint",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "manager: translation coverage and status page available in English",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "manager: delegated picker and connection test action visible",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "manager: provider dropdown has real options",
+    "ok": true,
+    "detail": 4
+  },
+  {
+    "name": "viewer: admin login English",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "viewer: actual authentication at canonical endpoint",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "viewer: translation coverage and status page available in English",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "viewer: view-only permission does not expose provider or test controls",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "viewer: backend rejects translation provider test before execution",
+    "ok": true,
+    "detail": 403
+  },
+  {
+    "name": "admin: admin login English",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "admin: actual authentication at canonical endpoint",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "admin: translation coverage and status page available in English",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "admin: delegated picker and connection test action visible",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "admin: provider dropdown has real options",
+    "ok": true,
+    "detail": 4
+  },
+  {
+    "name": "guest changes to bn on final build and real dictionary renders",
+    "ok": true,
+    "detail": {
+      "status": 204,
+      "locale": "bn",
+      "bangla_characters": 3720
+    }
+  },
+  {
+    "name": "mobile member correctly restores saved English independent of guest Bangla preference",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "mobile member actual language switch POST succeeds after hydration",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "mobile member Bangla preference persists after full reload",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "final compiled navigation sends no old admin requests",
+    "ok": true,
+    "detail": []
+  },
+  {
+    "name": "final translation browser encounters no page errors",
+    "ok": true,
+    "detail": []
+  }
+]

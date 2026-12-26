@@ -41,7 +41,7 @@ final class SitemapTest extends TestCase
             ->assertSee('https://canonical.example.test/home/newsroom/visible-issue')
             ->assertDontSee('unpublished-course')->assertDontSee('workspace-demo-course')
             ->assertDontSee('future-issue')->assertDontSee('draft-issue')
-            ->assertDontSee('/admin')->assertDontSee('/my-learning')->assertDontSee('/lessons/')
+            ->assertDontSee('/admin')->assertDontSee('/pmwayadmin')->assertDontSee('/my-learning')->assertDontSee('/lessons/')
             ->assertDontSee('/api/')->assertDontSee('http://localhost');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertNotFalse(simplexml_load_string($response->getContent()));

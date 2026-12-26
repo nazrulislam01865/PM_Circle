@@ -115,16 +115,19 @@ use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 // Admin credentials are accepted only by this separate Fortify login endpoint.
 // It uses Fortify's existing throttling, session regeneration, and 2FA pipeline.
 Route::middleware('guest:web')->group(function (): void {
-    Route::get('/admin/login', fn () => Inertia::render('auth/admin-login'))->name('admin.login');
-    Route::post('/admin/login', [AuthenticatedSessionController::class, 'store'])
+    Route::get('/'.ApplicationPath::ADMIN_PREFIX.'/login', fn () => Inertia::render('auth/admin-login'))->name('admin.login');
+    Route::post('/'.ApplicationPath::ADMIN_PREFIX.'/login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:login')->name('admin.login.store');
 });
-Route::post('/admin/logout', [AuthenticatedSessionController::class, 'destroy'])
+Route::post('/'.ApplicationPath::ADMIN_PREFIX.'/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware(['auth', 'pm.admin'])->name('admin.logout');
 
+// Only the transport path changes. All admin route names and middleware stay the same.
+Route::get('/'.ApplicationPath::ADMIN_PREFIX, fn () => redirect()->route('admin.dashboard'));
+
 // Administration is isolated from public/member areas and authorized on every request.
-Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admin.')->group(function (): void {
-    Route::get('/', AdminDashboardController::class)->name('dashboard');
+Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADMIN_PREFIX)->name('admin.')->group(function (): void {
+    Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
     Route::get('/resume-templates/{template}/assets/{asset}', [ResumeTemplateController::class, 'asset'])->where('template', 'custom-[a-f0-9]{24}')->whereIn('asset', ['thumbnail', 'sample'])->name('resume-templates.asset');
     Route::get('/resume-templates', [ResumeTemplateController::class, 'index'])->name('resume-templates.index');
     Route::post('/resume-templates/analyze', [ResumeTemplateController::class, 'analyze'])->middleware('throttle:10,1')->name('resume-templates.analyze');
@@ -189,7 +192,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/trend-reports/{path?}', function (Request $request, ?string $path = null) {
         return redirect(ApplicationPath::url('/admin/insight-reports'.($path ? '/'.$path : '')).($request->getQueryString() ? '?'.$request->getQueryString() : ''), 301);
     })->where('path', '[a-zA-Z0-9./-]+')->name('trend-reports.legacy');
-    Route::prefix('newsletter')->name('newsletter.')->controller(NewsletterController::class)->group(function (): void {
+    Route::prefix('newsroom')->name('newsletter.')->controller(NewsletterController::class)->group(function (): void {
         Route::get('/', 'setup')->name('setup');
         Route::get('/ai-setup', 'aiSetup')->name('ai-setup');
         Route::post('/ai/test', 'testAi')->middleware('throttle:5,1,newsletter-ai-test')->name('ai.test');
@@ -513,7 +516,7 @@ Route::middleware(['auth', 'pm.member', 'verified'])->group(function () {
 });
 
 // Administrator notifications use the same user-scoped controller, but an independent admin route.
-Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])->prefix('admin/notifications')->name('admin.notifications.')->group(function (): void {
+Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])->prefix(ApplicationPath::ADMIN_PREFIX.'/notifications')->name('admin.notifications.')->group(function (): void {
     $controller = NotificationController::class;
     Route::get('/feed', [$controller, 'index'])->name('feed');
     Route::post('/read-all', [$controller, 'readAll'])->name('read-all');
@@ -706,7 +709,7 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', 'throttle:60
     });
 
 Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
-    ->prefix('admin/ai')->name('admin.ai.')->group(function (): void {
+    ->prefix(ApplicationPath::ADMIN_PREFIX.'/ai')->name('admin.ai.')->group(function (): void {
         $management = AiManagementController::class;
         $limits = AiQuotaAdminController::class;
         $editorial = AiEditorialController::class;

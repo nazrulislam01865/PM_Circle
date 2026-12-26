@@ -116,10 +116,10 @@ final class ProfileCompletionRewardTest extends TestCase
     public function test_fixed_discount_cannot_exceed_subtotal_and_is_currency_scoped(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->put('/admin/profile-rewards', [
+        $this->actingAs($admin)->put('/pmwayadmin/profile-rewards', [
             'enabled' => true, 'discount_type' => 'fixed', 'discount_value' => '500.00',
             'currency' => 'USD', 'validity_days' => 7,
-        ])->assertRedirect('/admin/profile-rewards');
+        ])->assertRedirect('/pmwayadmin/profile-rewards');
 
         $user = $this->member();
         $service = app(ProfileCompletionRewardService::class);
@@ -218,10 +218,10 @@ final class ProfileCompletionRewardTest extends TestCase
     public function test_admin_routes_require_admin_and_validate_discount_values(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->get('/admin/profile-rewards')->assertForbidden();
+        $this->actingAs($member)->get('/pmwayadmin/profile-rewards')->assertForbidden();
 
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->put('/admin/profile-rewards', [
+        $this->actingAs($admin)->put('/pmwayadmin/profile-rewards', [
             'enabled' => true, 'discount_type' => 'percent', 'discount_value' => 101,
             'currency' => 'BDT', 'validity_days' => 0,
         ])->assertSessionHasErrors(['discount_value', 'validity_days']);
@@ -230,10 +230,10 @@ final class ProfileCompletionRewardTest extends TestCase
     public function test_disabled_rewards_do_not_issue_new_codes(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->put('/admin/profile-rewards', [
+        $this->actingAs($admin)->put('/pmwayadmin/profile-rewards', [
             'enabled' => false, 'discount_type' => 'percent', 'discount_value' => 10,
             'currency' => 'BDT', 'validity_days' => 5,
-        ])->assertRedirect('/admin/profile-rewards');
+        ])->assertRedirect('/pmwayadmin/profile-rewards');
 
         $user = $this->member();
         $this->assertNull(app(ProfileCompletionRewardService::class)->forMember($user));

@@ -17,8 +17,8 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/daily-challenge/workspace';
-    private const AI = '/admin/ai/workspace';
+    private const BASE = '/pmwayadmin/ai/daily-challenge/workspace';
+    private const AI = '/pmwayadmin/ai/workspace';
 
     private function admin(): User
     {
@@ -47,7 +47,7 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
         $this->assertStringNotContainsString('PROVIDER_RATE_LIMITED', $message);
         $this->assertSame(1,DB::table('notifications')->where('event_key','daily-challenge-failed:'.$latest)->where('notifiable_id',$admin->id)->count());
         $this->assertDatabaseMissing('notifications',['notifiable_id'=>$member->id,'event_key'=>'daily-challenge-failed:'.$latest]);
-        $this->getJson('/admin/notifications/feed')->assertOk()->assertJsonFragment(['title'=>'Daily Challenge generation failed']);
+        $this->getJson('/pmwayadmin/notifications/feed')->assertOk()->assertJsonFragment(['title'=>'Daily Challenge generation failed']);
     }
 
     public function test_shared_image_picker_uses_registry_and_protects_assigned_credentials(): void
@@ -78,7 +78,7 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
         $this->postJson(self::AI.'/models', ['name'=>'Future image model','code'=>$code,'provider'=>'openai','capability'=>'Image generation','enabled'=>true,'availability'=>'Active'])->assertOk();
         $this->getJson($url)->assertOk()->assertJsonFragment(['value'=>$code,'label'=>$code.' · Model price required','disabled'=>true]);
         $this->assertNotContains($code, app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels());
-        $this->postJson('/admin/ai/model-prices', ['model'=>$code,'input_usd_per_m'=>5,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>10,'reason'=>'Synthetic price for test only'])->assertCreated();
+        $this->postJson('/pmwayadmin/ai/model-prices', ['model'=>$code,'input_usd_per_m'=>5,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>10,'reason'=>'Synthetic price for test only'])->assertCreated();
         $this->getJson($url)->assertOk()->assertJsonFragment(['value'=>$code,'label'=>$code,'disabled'=>false]);
         $id = DB::table('ai_workspace_models')->where('code',$code)->value('id');
         $this->putJson(self::AI.'/models/'.$id, ['name'=>'Future image model','code'=>$code,'provider'=>'openai','capability'=>'Image generation','enabled'=>false,'availability'=>'Disabled'])->assertOk();
@@ -91,7 +91,7 @@ final class DailyChallengeFailureAndImageWorkspaceTest extends TestCase
         $code = 'gpt-6-luna';
         DB::table('ai_workspace_models')->updateOrInsert(['code'=>$code,'capability'=>'Image generation'], ['name'=>'Luna image','enabled'=>true,'availability'=>'Active','created_at'=>now(),'updated_at'=>now()]);
         DB::table('ai_model_prices')->whereIn('model', [$code,'gpt-image-2.5-flare'])->delete();
-        $this->postJson('/admin/ai/model-prices', ['model'=>$code,'input_usd_per_m'=>0,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>10,'reason'=>'Synthetic price for test only'])->assertCreated();
+        $this->postJson('/pmwayadmin/ai/model-prices', ['model'=>$code,'input_usd_per_m'=>0,'cached_input_usd_per_m'=>0,'output_usd_per_m'=>10,'reason'=>'Synthetic price for test only'])->assertCreated();
         $option = fn () => collect($this->getJson(self::AI.'/image-connection')->assertOk()->json('models'))->firstWhere('value',$code);
         $this->assertSame([], $option()['missing_prices']);
         $this->assertFalse($option()['disabled']);

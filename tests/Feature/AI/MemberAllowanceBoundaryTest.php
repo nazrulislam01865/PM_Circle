@@ -68,7 +68,7 @@ final class MemberAllowanceBoundaryTest extends TestCase
 
     private function rule(string $feature, int $responses): void
     {
-        $this->actingAs($this->admin)->putJson('/admin/ai/usage-management/request-allowances', [
+        $this->actingAs($this->admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', [
             'user_id' => $this->member->id, 'enabled' => true,
             'feature' => $feature, 'period' => 'day', 'responses' => $responses, 'reason' => 'Allowance boundary fixture',
         ])->assertOk();
@@ -107,15 +107,15 @@ final class MemberAllowanceBoundaryTest extends TestCase
         $this->app->forgetScopedInstances();
         $form = ['plan'=>'studio', 'enabled'=>true, 'feature'=>'group:scenario', 'period'=>'week','responses'=>1,
             'output_tokens'=>4000,'reason'=>'Approve one scenario review per week.'];
-        $this->actingAs($this->member)->putJson('/admin/ai/usage-management/request-allowances', $form)->assertForbidden();
-        $this->actingAs($this->admin)->putJson('/admin/ai/usage-management/request-allowances', $form)->assertOk();
+        $this->actingAs($this->member)->putJson('/pmwayadmin/ai/usage-management/request-allowances', $form)->assertForbidden();
+        $this->actingAs($this->admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', $form)->assertOk();
         // Neither unrelated plan nor legacy Free ceilings may silently block Studio.
-        $this->putJson('/admin/ai/usage-management/request-allowances', ['plan'=>'free','feature'=>'all','responses'=>0]+$form)->assertOk();
-        $this->putJson('/admin/ai/usage-management/request-allowances', ['plan'=>'pro','feature'=>'all','responses'=>0]+$form)->assertOk();
-        $this->getJson('/admin/ai/usage-management/request-allowances?plan=studio')->assertOk()
+        $this->putJson('/pmwayadmin/ai/usage-management/request-allowances', ['plan'=>'free','feature'=>'all','responses'=>0]+$form)->assertOk();
+        $this->putJson('/pmwayadmin/ai/usage-management/request-allowances', ['plan'=>'pro','feature'=>'all','responses'=>0]+$form)->assertOk();
+        $this->getJson('/pmwayadmin/ai/usage-management/request-allowances?plan=studio')->assertOk()
             ->assertJsonPath('policies.0.period','week');
-        $this->putJson('/admin/ai/usage-management/request-allowances', ['user_id'=>$this->member->id]+$form)->assertUnprocessable();
-        $this->putJson('/admin/ai/usage-management/request-allowances', ['plan'=>'madeup']+$form)->assertUnprocessable();
+        $this->putJson('/pmwayadmin/ai/usage-management/request-allowances', ['user_id'=>$this->member->id]+$form)->assertUnprocessable();
+        $this->putJson('/pmwayadmin/ai/usage-management/request-allowances', ['plan'=>'madeup']+$form)->assertUnprocessable();
         $first = $this->answer();
         $this->review('scenario_review',$first)->assertForbidden()->assertJsonPath('code','NOT_ENTITLED');
         $matrix = ModuleAccess::baseline();
@@ -172,7 +172,7 @@ final class MemberAllowanceBoundaryTest extends TestCase
     public function test_global_module_switches_override_even_generous_member_allowances_on_direct_routes(): void
     {
         $this->rule('all', 100);
-        $this->actingAs($this->admin)->put('/admin/module-control', [
+        $this->actingAs($this->admin)->put('/pmwayadmin/module-control', [
             'version' => 0, 'modules' => array_fill_keys(['courses', 'exams', 'resume', 'daily_challenge', 'interview', 'newsroom'],
                 ['public' => true, 'members' => false]),
         ])->assertRedirect()->assertSessionHasNoErrors();
@@ -213,7 +213,7 @@ final class MemberAllowanceBoundaryTest extends TestCase
 
     public function test_admin_editorial_features_do_not_leak_into_member_allowances(): void
     {
-        $path = '/admin/ai/usage-management/request-allowances';
+        $path = '/pmwayadmin/ai/usage-management/request-allowances';
         $features = $this->actingAs($this->admin)->getJson($path)->assertOk()->json('features');
         foreach (['newsletter_scan', 'newsletter_write', 'trend_draft', 'scenario_generate', 'course_outline', 'course_lesson_draft'] as $feature) {
             self::assertNotContains($feature, $features);
@@ -223,8 +223,8 @@ final class MemberAllowanceBoundaryTest extends TestCase
                 'client_request_key' => (string) Str::uuid(), 'accepted_max_credits' => 1])->assertUnprocessable()->assertJsonValidationErrors('feature');
         }
         // Real generation entry points remain admin-only even for a valid subscription.
-        $this->postJson('/admin/newsletter/drafts', [])->assertForbidden();
-        $this->postJson('/admin/ai/insights/drafts', [])->assertForbidden();
+        $this->postJson('/pmwayadmin/newsroom/drafts', [])->assertForbidden();
+        $this->postJson('/pmwayadmin/ai/insights/drafts', [])->assertForbidden();
         $this->assertDatabaseCount('ai_requests', 0);
         $this->assertDatabaseCount('ai_request_allocations', 0);
         Http::assertNothingSent();

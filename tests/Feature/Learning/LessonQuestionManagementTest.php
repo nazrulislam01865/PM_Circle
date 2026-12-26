@@ -57,7 +57,7 @@ final class LessonQuestionManagementTest extends TestCase
     public function test_admin_can_create_lesson_question_and_reject_invalid_targets_and_answers(): void
     {
         $course = $this->course();
-        $url = "/admin/learning/courses/{$course->id}/questions";
+        $url = "/pmwayadmin/learning/courses/{$course->id}/questions";
         $data = $this->question($course, 0, 'LESSON-1');
         $this->actingAs($this->user())->post($url, $data)->assertForbidden();
         $this->actingAs($this->user(true))->post($url, $data)->assertRedirect();
@@ -72,25 +72,25 @@ final class LessonQuestionManagementTest extends TestCase
     public function test_shared_question_types_control_course_authoring_without_changing_saved_answers(): void
     {
         $course = $this->course();
-        $url = "/admin/learning/courses/{$course->id}/questions";
+        $url = "/pmwayadmin/learning/courses/{$course->id}/questions";
         $this->actingAs($this->user(true));
         $data = [...$this->question($course, 0, 'MULTI'), 'question_type' => 'multiple_choice', 'correct_option' => 'A,B'];
         $this->post($url, $data)->assertSessionHasNoErrors();
         $saved = $course->questions()->sole();
         $type = \App\Models\MasterDataOption::query()->where('category', 'question_type')->where('value', 'multiple_choice')->firstOrFail();
-        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Choose several', 'sort_order' => 1, 'is_active' => false])->assertSessionHasNoErrors();
+        $this->patch('/pmwayadmin/master-data/'.$type->id, ['label' => 'Choose several', 'sort_order' => 1, 'is_active' => false])->assertSessionHasNoErrors();
         $this->assertNotContains('multiple_choice', \App\Support\Admin\CourseMasterData::values()['question_type']);
         $this->post($url, $data)->assertSessionHasErrors('question_type');
         $this->assertSame('A,B', $saved->fresh()->correct_option);
-        $this->patch('/admin/master-data/'.$type->id, ['label' => 'Choose several', 'sort_order' => 1, 'is_active' => true])->assertSessionHasNoErrors();
-        $this->get('/admin/learning/courses/'.$course->id.'/edit?tab=questions')->assertInertia(fn (Assert $page) => $page
+        $this->patch('/pmwayadmin/master-data/'.$type->id, ['label' => 'Choose several', 'sort_order' => 1, 'is_active' => true])->assertSessionHasNoErrors();
+        $this->get('/pmwayadmin/learning/courses/'.$course->id.'/edit?tab=questions')->assertInertia(fn (Assert $page) => $page
             ->where('dropdowns.question_type.0.value', 'multiple_choice')->where('dropdowns.question_type.0.label', 'Choose several'));
     }
 
     public function test_selected_lesson_import_is_atomic_and_saves_scenario(): void
     {
         $course = $this->course();
-        $url = "/admin/learning/courses/{$course->id}/questions/import";
+        $url = "/pmwayadmin/learning/courses/{$course->id}/questions/import";
         $header = implode(',', CourseQuestionImporter::LEGACY_LESSON_HEADERS);
         $row = 'MCQ-1,,,scenario,Easy,What now?,Plan,Ignore,Wait,Cancel,A,Plan the work.,Yes,Project starts.,https://example.com/scenario.mp4';
         $bad = 'MCQ-2,Introduction,Unknown,scenario,Easy,What now?,Plan,Ignore,Wait,Cancel,A,Plan.,Yes,Project starts.,';
@@ -122,7 +122,7 @@ final class LessonQuestionManagementTest extends TestCase
 
     public function test_catalog_settings_are_admin_only_and_reach_both_catalogs(): void
     {
-        $url = '/admin/learning/courses/catalog-settings';
+        $url = '/pmwayadmin/learning/courses/catalog-settings';
         $settings = [...CatalogSettings::DEFAULTS, 'title' => 'Browse professional courses', 'starting_enabled' => false, 'topics_enabled' => false];
         $member = $this->user();
         $this->actingAs($member)->put($url, $settings)->assertForbidden();
@@ -133,7 +133,7 @@ final class LessonQuestionManagementTest extends TestCase
     public function test_option_explanations_are_saved_and_revealed_only_after_a_check(): void
     {
         $course = $this->course();
-        $url = "/admin/learning/courses/{$course->id}/questions";
+        $url = "/pmwayadmin/learning/courses/{$course->id}/questions";
         $data = [...$this->question($course, 0, 'unused'), 'option_explanations' => ['B'=>'Unique reason for B', 'C'=>'Unique reason for C', 'D'=>'Unique reason for D']];
         $this->actingAs($this->user(true))->post($url, [...$data, 'option_explanations'=>['B'=>'Unique reason for B','D'=>'Unique reason for D']])->assertSessionHasErrors('option_explanations.C');
         $this->post($url, $data)->assertSessionHasNoErrors()->assertRedirect();
@@ -150,7 +150,7 @@ final class LessonQuestionManagementTest extends TestCase
     public function test_new_question_csv_import_preserves_individual_explanations_without_manual_id(): void
     {
         $course = $this->course();
-        $url = "/admin/learning/courses/{$course->id}/questions/import";
+        $url = "/pmwayadmin/learning/courses/{$course->id}/questions/import";
         $header = implode(',', CourseQuestionImporter::HEADERS);
         $row = 'Introduction,Planning,question,Easy,single_choice,What now?,Plan,Ignore,Wait,Cancel,A,Plan the work.,,Yes,,Reason B,Reason C,Reason D';
         $this->actingAs($this->user(true))->post($url, ['lesson_uid'=>$course->lessons[0]['uid'],'publish_all'=>false,'file'=>UploadedFile::fake()->createWithContent('questions.csv', "$header\n$row\n")])->assertSessionHasNoErrors()->assertRedirect();
@@ -165,7 +165,7 @@ final class LessonQuestionManagementTest extends TestCase
         $settings->save([...CatalogSettings::DEFAULTS, 'detail_button' => 'Historic CTA']);
         $course = $this->course();
         $course->update(['cover_path' => 'learning/course-covers/record.jpg', 'presentation' => ['audience' => 'Project coordinators']]);
-        $url = '/admin/learning/courses/catalog-settings';
+        $url = '/pmwayadmin/learning/courses/catalog-settings';
         $admin = $this->user(true);
         $this->actingAs($admin)->get($url)->assertInertia(fn (Assert $page) => $page->missing('settings.detail_button')->has('sections'));
         $edits = [...$settings->get(), 'filter_title' => 'Narrow your search', 'audience_title' => 'Intended learners', 'detail_button' => 'Ignored stale option'];
@@ -187,7 +187,7 @@ final class LessonQuestionManagementTest extends TestCase
     public function test_catalog_artwork_uses_course_permission_and_real_assets_keep_priority(): void
     {
         $disk = \Illuminate\Support\Facades\Storage::fake('public');
-        $url = '/admin/learning/courses/catalog-settings';
+        $url = '/pmwayadmin/learning/courses/catalog-settings';
         $this->actingAs($this->user(false))->put($url, CatalogSettings::DEFAULTS)->assertForbidden();
         $this->actingAs($this->user(true));
         $this->put($url, [...CatalogSettings::DEFAULTS,'fallback_cover_file'=>UploadedFile::fake()->create('notes.txt',1,'text/plain')])->assertSessionHasErrors('fallback_cover_file');

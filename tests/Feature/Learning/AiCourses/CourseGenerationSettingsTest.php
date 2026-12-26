@@ -16,11 +16,11 @@ final class CourseGenerationSettingsTest extends TestCase
     use AiCourseTestSupport;
     use RefreshDatabase;
 
-    private const PAGE = '/admin/ai/course-assistant-settings';
+    private const PAGE = '/pmwayadmin/ai/course-assistant-settings';
 
-    private const SAVE = '/admin/ai/course-assistant-settings/course-generation';
+    private const SAVE = '/pmwayadmin/ai/course-assistant-settings/course-generation';
 
-    private const TEST = '/admin/ai/course-assistant-settings/course-generation/test';
+    private const TEST = '/pmwayadmin/ai/course-assistant-settings/course-generation/test';
 
     protected function setUp(): void
     {
@@ -64,7 +64,7 @@ final class CourseGenerationSettingsTest extends TestCase
     {
         $admin = $this->admin();
         $draft = $this->createDraft($admin);
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page
             ->where('connection.status', 'Paused')->where('connection.setupHref', '/admin/ai/course-assistant-settings#course-generation'));
         $this->assertSame('FEATURE_DISABLED', CourseAi::paused('course_outline'));
 
@@ -76,7 +76,7 @@ final class CourseGenerationSettingsTest extends TestCase
         $this->assertSame(2, DB::table('ai_audit_events')->where('action', 'course_generation.enable')->count());
         $this->assertNull(CourseAi::paused('course_outline'));
         $this->assertNull(CourseAi::paused('course_lesson_draft'));
-        $this->get("/admin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('connection.status', 'Not tested'));
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/2")->assertInertia(fn (Assert $page) => $page->where('connection.status', 'Not tested'));
 
         // AI Setup edits the same rows: switching one feature off there pauses generation here too.
         DB::table('ai_features')->where('code', 'course_lesson_draft')->update(['enabled' => false]);
@@ -182,7 +182,7 @@ final class CourseGenerationSettingsTest extends TestCase
     public function test_lesson_tutor_retains_exact_diagnostic_after_cache_expiry_but_not_after_rotation(): void
     {
         $code = 'lesson_ai_assistant';
-        $url = '/admin/ai/feature-connection/'.$code;
+        $url = '/pmwayadmin/ai/feature-connection/'.$code;
         $this->actingAs($this->admin());
         DB::table('ai_features')->where('code', $code)->update(['enabled' => true, 'model' => 'gpt-5-nano']);
         // The isolated transport worker is not needed for this readback test; seed its real completion.
@@ -192,7 +192,7 @@ final class CourseGenerationSettingsTest extends TestCase
         $this->getJson($url.'/'.$row->request_uuid)->assertOk()->assertJsonPath('connected', true);
         $this->travel(1)->days();
         \Illuminate\Support\Facades\Cache::flush();
-        $this->getJson('/admin/ai/workspace/connection/'.$code)->assertOk()->assertJsonPath('connection.connected', true)
+        $this->getJson('/pmwayadmin/ai/workspace/connection/'.$code)->assertOk()->assertJsonPath('connection.connected', true)
             ->assertJsonMissingPath('connection.request_id');
         DB::table('ai_requests')->where('id', $row->id)->update(['status' => 'failed', 'error_code' => 'PROVIDER_PERMISSION_DENIED']);
         $this->get(self::PAGE)->assertInertia(fn (Assert $page) => $page->where('connection.connected', false)

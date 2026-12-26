@@ -21,13 +21,13 @@ final class AiCentralConcurrencyTest extends TestCase
         $member = User::factory()->create(['is_admin' => false]);
         $settings = AiMemberConcurrency::settings();
         $data = ['revision' => $settings['revision'], 'limits' => ['free' => 1, 'plus' => 2, 'pro' => 3]];
-        $this->actingAs($member)->putJson('/admin/ai/concurrency/plans', $data)->assertForbidden();
-        $this->actingAs($admin)->putJson('/admin/ai/concurrency/plans', [...$data, 'limits' => ['free' => 1, 'plus' => 4, 'pro' => 3]])->assertUnprocessable();
-        $this->putJson('/admin/ai/concurrency/plans', $data)->assertOk();
+        $this->actingAs($member)->putJson('/pmwayadmin/ai/concurrency/plans', $data)->assertForbidden();
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/concurrency/plans', [...$data, 'limits' => ['free' => 1, 'plus' => 4, 'pro' => 3]])->assertUnprocessable();
+        $this->putJson('/pmwayadmin/ai/concurrency/plans', $data)->assertOk();
         $this->assertSame($data['limits'], AiMemberConcurrency::settings()['limits']);
-        $this->putJson('/admin/ai/concurrency/plans', $data)->assertUnprocessable();
-        $this->postJson('/admin/ai/chat-limits/policies', [])->assertStatus(410);
-        $this->postJson('/admin/ai/chat-limits/overrides', [])->assertStatus(410);
+        $this->putJson('/pmwayadmin/ai/concurrency/plans', $data)->assertUnprocessable();
+        $this->postJson('/pmwayadmin/ai/chat-limits/policies', [])->assertStatus(410);
+        $this->postJson('/pmwayadmin/ai/chat-limits/overrides', [])->assertStatus(410);
     }
 
     public function test_concurrency_counts_pending_across_features_and_ignores_completed_requests_and_other_members(): void

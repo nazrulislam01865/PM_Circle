@@ -9,13 +9,24 @@ use App\Support\Admin\LaunchSettings;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 final class ComingSoonController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response|RedirectResponse
     {
+        if (config('launch.enabled') && config('launch.redirect_home')) {
+            // Relative, temporary and uncached: stay on the current origin and allow rollback.
+            $home = route('home', [], false);
+            $query = $request->getQueryString();
+
+            return new RedirectResponse($home.($query !== null ? '?'.$query : ''), 302, [
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
         return response()->view('launch.index', LaunchSettings::publicPage())->withHeaders([
             // The public countdown must reflect updates to Admin’s launch setting.
             'Cache-Control' => 'no-store, private',

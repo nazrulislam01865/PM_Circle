@@ -43,11 +43,11 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->assertDatabaseCount('post_reports', 2);
         $commentReport = DB::table('post_reports')->where('comment_id', $comment->id)->value('id');
         $postReport = DB::table('post_reports')->whereNull('comment_id')->value('id');
-        $this->patchJson("/admin/post-reports/{$commentReport}", ['decision' => 'keep', 'decision_reason' => 'No policy violation.'])->assertForbidden();
-        $this->actingAs($admin)->patchJson("/admin/post-reports/{$commentReport}", ['decision' => 'keep'])->assertUnprocessable();
-        $this->patch("/admin/post-reports/{$commentReport}", ['decision' => 'keep', 'decision_reason' => 'No policy violation.'])->assertRedirect();
-        $this->patch("/admin/post-reports/{$postReport}", ['decision' => 'delete', 'decision_reason' => 'Unrelated promotional link.'])->assertRedirect();
-        $this->patch("/admin/post-reports/{$postReport}", ['decision' => 'delete', 'decision_reason' => 'Duplicate action.'])->assertRedirect();
+        $this->patchJson("/pmwayadmin/post-reports/{$commentReport}", ['decision' => 'keep', 'decision_reason' => 'No policy violation.'])->assertForbidden();
+        $this->actingAs($admin)->patchJson("/pmwayadmin/post-reports/{$commentReport}", ['decision' => 'keep'])->assertUnprocessable();
+        $this->patch("/pmwayadmin/post-reports/{$commentReport}", ['decision' => 'keep', 'decision_reason' => 'No policy violation.'])->assertRedirect();
+        $this->patch("/pmwayadmin/post-reports/{$postReport}", ['decision' => 'delete', 'decision_reason' => 'Unrelated promotional link.'])->assertRedirect();
+        $this->patch("/pmwayadmin/post-reports/{$postReport}", ['decision' => 'delete', 'decision_reason' => 'Duplicate action.'])->assertRedirect();
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
         $this->assertDatabaseCount('activity_audit_events', 1);
         $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $admin->id, 'member_id' => $author->id, 'event' => 'post_deleted', 'subject_id' => $post->id]);
@@ -91,10 +91,10 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->postJson($url.'/report', ['reason' => 'spam'])->assertCreated();
         DB::table('post_hides')->insert(['post_id' => $post->id, 'user_id' => $other->id, 'created_at' => now()]);
         $reportId = DB::table('post_reports')->where('reporter_id', $reporter->id)->value('id');
-        $this->actingAs($admin)->get('/admin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get('/pmwayadmin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/PostModeration')->has('reports.data', 2));
-        $this->get("/admin/post-reports/{$reportId}/media")->assertOk();
-        $this->patch("/admin/post-reports/{$reportId}", ['decision' => 'approve', 'decision_reason' => 'Complies with community standards.'])->assertRedirect();
+        $this->get("/pmwayadmin/post-reports/{$reportId}/media")->assertOk();
+        $this->patch("/pmwayadmin/post-reports/{$reportId}", ['decision' => 'approve', 'decision_reason' => 'Complies with community standards.'])->assertRedirect();
         $this->assertSame('published', $post->fresh()->status);
         $this->assertSame($publishedAt, $post->fresh()->published_at->toDateTimeString());
         $this->assertSame(2, DB::table('post_reports')->where('status', 'kept')->count());
@@ -127,7 +127,7 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->assertFalse(Comment::query()->whereKey($reply->id)->notReportedBy($reporter->id)->exists());
         $this->actingAs($other)->getJson("/posts/{$post->id}/comments/preview")->assertOk()->assertJsonCount(1, 'data')->assertJsonCount(1, 'data.0.replies');
         $reportId = DB::table('post_reports')->where('comment_id', $root->id)->value('id');
-        $this->actingAs($admin)->patch("/admin/post-reports/{$reportId}", ['decision' => 'approve', 'decision_reason' => 'No violation found.'])->assertRedirect();
+        $this->actingAs($admin)->patch("/pmwayadmin/post-reports/{$reportId}", ['decision' => 'approve', 'decision_reason' => 'No violation found.'])->assertRedirect();
         $this->assertTrue($root->fresh()->isVisible());
         $this->assertTrue($reply->fresh()->isVisible());
         $this->assertDatabaseHas('post_engagement_stats', ['post_id' => $post->id, 'comments_count' => 2]);
@@ -135,7 +135,7 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->getJson("/posts/{$post->id}/comments/preview")->assertOk()->assertJsonCount(1, 'data')->assertJsonCount(0, 'data.0.replies');
         $this->actingAs($other)->getJson("/posts/{$post->id}/comments/preview")->assertOk()->assertJsonCount(1, 'data.0.replies');
         $reportId = DB::table('post_reports')->where('comment_id', $reply->id)->value('id');
-        $this->actingAs($admin)->patch("/admin/post-reports/{$reportId}", ['decision' => 'reject', 'decision_reason' => 'Spam confirmed.'])->assertRedirect();
+        $this->actingAs($admin)->patch("/pmwayadmin/post-reports/{$reportId}", ['decision' => 'reject', 'decision_reason' => 'Spam confirmed.'])->assertRedirect();
         $this->assertSoftDeleted('comments', ['id' => $reply->id]);
         $this->assertTrue($root->fresh()->isVisible());
         $this->assertDatabaseHas('post_engagement_stats', ['post_id' => $post->id, 'comments_count' => 1]);
@@ -152,9 +152,9 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->actingAs($admin);
         $reporter->delete();
         $this->assertDatabaseHas('post_reports', ['id' => $reportId, 'reporter_id' => null, 'status' => 'pending']);
-        $this->get('/admin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/PostModeration')->has('reports.data', 1));
-        $this->patch("/admin/post-reports/{$reportId}", ['decision' => 'approve', 'decision_reason' => 'No violation found.'])->assertRedirect();
+        $this->patch("/pmwayadmin/post-reports/{$reportId}", ['decision' => 'approve', 'decision_reason' => 'No violation found.'])->assertRedirect();
         $this->assertSame('published', $post->fresh()->status);
     }
 
@@ -174,17 +174,17 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->actingAs($reporter)->postJson("/posts/{$discussion->id}/comments/{$comment->id}/report", ['reason' => 'spam'])->assertCreated();
         $postReport = DB::table('post_reports')->where('post_id', $post->id)->min('id');
         $commentReport = DB::table('post_reports')->where('comment_id', $comment->id)->value('id');
-        $this->get('/admin/post-reports?tab=archived')->assertForbidden();
-        $this->actingAs($admin)->patch("/admin/post-reports/{$postReport}", ['decision' => 'approve_report', 'decision_reason' => 'Confirmed spam.'])->assertRedirect();
-        $this->patch("/admin/post-reports/{$commentReport}", ['decision' => 'approve_report', 'decision_reason' => 'Confirmed spam.'])->assertRedirect();
+        $this->get('/pmwayadmin/post-reports?tab=archived')->assertForbidden();
+        $this->actingAs($admin)->patch("/pmwayadmin/post-reports/{$postReport}", ['decision' => 'approve_report', 'decision_reason' => 'Confirmed spam.'])->assertRedirect();
+        $this->patch("/pmwayadmin/post-reports/{$commentReport}", ['decision' => 'approve_report', 'decision_reason' => 'Confirmed spam.'])->assertRedirect();
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
         $this->assertSoftDeleted('comments', ['id' => $comment->id]);
         $this->assertSame(3, DB::table('post_reports')->where('status', 'deleted')->count());
-        $this->get('/admin/post-reports?tab=archived&per_page=10')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/post-reports?tab=archived&per_page=10')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/PostModeration')->where('reports.total', 2)->has('reports.data', 2)->where('reports.per_page', 10));
-        $this->get('/admin/post-reports?tab=archived&kind=comment')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/post-reports?tab=archived&kind=comment')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('reports.total', 1)->where('reports.data.0.comment_id', $comment->id));
-        $this->get("/admin/post-reports/{$postReport}/media")->assertOk();
+        $this->get("/pmwayadmin/post-reports/{$postReport}/media")->assertOk();
         $this->actingAs($other)->get("/posts/{$post->id}")->assertNotFound();
         $this->get('/post-media/archive.png')->assertNotFound();
         $this->getJson("/posts/{$discussion->id}/comments/preview")->assertOk()->assertJsonCount(0, 'data');
@@ -202,16 +202,16 @@ final class CommunityReportWorkflowTest extends TestCase
             $posts[] = $post;
             DB::table('post_reports')->insert(['post_id' => $post->id, 'reporter_id' => $reporter->id, 'reason' => 'spam', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
         }
-        $this->actingAs($admin)->get('/admin/post-reports?kind=post&per_page=10')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get('/pmwayadmin/post-reports?kind=post&per_page=10')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('reports.total', 11)->where('reports.current_page', 1)->has('reports.data', 10)->where('pendingPosts', null));
-        $this->get('/admin/post-reports?kind=post&per_page=10&page=2')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/post-reports?kind=post&per_page=10&page=2')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('reports.current_page', 2)->has('reports.data', 1));
-        $this->get('/admin/post-reports?kind=comment')->assertOk()->assertInertia(fn (Assert $page) => $page->where('reports.total', 0));
+        $this->get('/pmwayadmin/post-reports?kind=comment')->assertOk()->assertInertia(fn (Assert $page) => $page->where('reports.total', 0));
         $report = DB::table('post_reports')->where('post_id', $posts[0]->id)->value('id');
-        $this->patch("/admin/post-reports/{$report}", ['decision' => 'dismiss_report', 'decision_reason' => 'No violation.'])->assertRedirect();
+        $this->patch("/pmwayadmin/post-reports/{$report}", ['decision' => 'dismiss_report', 'decision_reason' => 'No violation.'])->assertRedirect();
         $this->assertDatabaseHas('post_reports', ['id' => $report, 'status' => 'kept']);
         $this->assertSame('published', $posts[0]->fresh()->status);
-        $this->get('/admin/post-reports?tab=archived')->assertOk()->assertInertia(fn (Assert $page) => $page->where('reports.total', 0));
+        $this->get('/pmwayadmin/post-reports?tab=archived')->assertOk()->assertInertia(fn (Assert $page) => $page->where('reports.total', 0));
         $this->actingAs($reporter)->get("/posts/{$posts[0]->id}")->assertOk();
     }
 
@@ -230,15 +230,15 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->actingAs($admin);
         foreach (['pending', 'resolved', 'posts', 'comments', 'archived', 'members'] as $tab) {
             // List filters and page size must not narrow the attention counts.
-            $this->get("/admin/post-reports?tab={$tab}&kind=comment&per_page=10")->assertOk()->assertInertia(fn (Assert $page) => $page
+            $this->get("/pmwayadmin/post-reports?tab={$tab}&kind=comment&per_page=10")->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->where('pendingCounts', ['pending' => 2, 'posts' => 1, 'comments' => 1]));
         }
 
         $reportId = DB::table('post_reports')->value('id');
-        $this->patch("/admin/post-reports/{$reportId}", ['decision' => 'dismiss_report', 'decision_reason' => 'No violation found.'])->assertRedirect();
-        $this->post("/admin/post-reviews/{$waiting->id}", ['decision' => 'approve'])->assertRedirect();
-        $this->post("/admin/comment-reviews/{$comment->id}", ['decision' => 'approve'])->assertRedirect();
-        $this->get('/admin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->patch("/pmwayadmin/post-reports/{$reportId}", ['decision' => 'dismiss_report', 'decision_reason' => 'No violation found.'])->assertRedirect();
+        $this->post("/pmwayadmin/post-reviews/{$waiting->id}", ['decision' => 'approve'])->assertRedirect();
+        $this->post("/pmwayadmin/comment-reviews/{$comment->id}", ['decision' => 'approve'])->assertRedirect();
+        $this->get('/pmwayadmin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('pendingCounts', ['pending' => 0, 'posts' => 0, 'comments' => 0]));
     }
 

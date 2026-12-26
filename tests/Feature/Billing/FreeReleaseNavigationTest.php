@@ -59,6 +59,6 @@ final class FreeReleaseNavigationTest extends TestCase
         $this->get('/simulators/scrum')->assertRedirect(route('exams.scrum.index'));
         $this->get('/exams/scrum')->assertOk();
         $staff = User::factory()->create(['is_admin'=>true,'onboarding_step'=>3]);
-        $this->actingAs($staff)->get('/admin/footer')->assertOk();
+        $this->actingAs($staff)->get('/pmwayadmin/footer')->assertOk();
     }
 }

@@ -20,7 +20,7 @@ final class CourseBulkWorkflowTest extends TestCase
         $this->withoutVite();
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $member = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
-        $root = '/admin/learning/courses/import';
+        $root = '/pmwayadmin/learning/courses/import';
         $file = fn () => UploadedFile::fake()->createWithContent('courses.xlsx', file_get_contents(base_path('tests/Fixtures/learning/course-workbook.xlsx')));
         $this->actingAs($member)->postJson($root.'/validate', ['file' => $file()])->assertForbidden();
         $this->actingAs($admin);
@@ -54,7 +54,7 @@ final class CourseBulkWorkflowTest extends TestCase
         Storage::fake('local');
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3, 'email_verified_at' => now()]);
         $this->actingAs($admin);
-        $root = '/admin/learning/courses/import';
+        $root = '/pmwayadmin/learning/courses/import';
         $file = UploadedFile::fake()->createWithContent('courses.xlsx', file_get_contents(base_path('tests/Fixtures/learning/course-workbook.xlsx')));
         $token = $this->postJson($root.'/validate', ['file' => $file])->assertOk()->json('token');
         $url = $this->postJson($root.'/drafts', ['token' => $token])->assertOk()->json('url');

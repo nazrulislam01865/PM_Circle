@@ -13,7 +13,7 @@ final class GuidedAiConnectionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/workspace';
+    private const BASE = '/pmwayadmin/ai/workspace';
     private const SECRET = 'synthetic-guided-private-key';
 
     private function configure(): User

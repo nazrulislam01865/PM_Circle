@@ -39,13 +39,13 @@ final class FooterMountedRouteValidationTest extends TestCase
             config(['launch.enabled' => $mounted]);
             $prefix = $mounted ? '/home' : '';
             Route::get($prefix.'/footer-regression-public', fn () => 'public');
-            Route::get($prefix.'/admin/footer-regression-private', fn () => 'private');
+            Route::get($prefix.'/pmwayadmin/footer-regression-private', fn () => 'private');
             Route::get($prefix.'/careers/footer-regression-retired', fn () => 'retired');
             Route::get($prefix.'/footer-regression-protected', fn () => 'private')->middleware('pm.admin');
             $this->assertTrue(HomepageMasterData::isAllowedNewValue('footer_menu', '/footer-regression-public'));
             $this->assertTrue(SiteFooterValidation::safeDestination('/home/footer-regression-public#section'));
             $this->assertTrue(SiteFooterValidation::safeDestination('https://example.org/qa-profile'));
-            foreach (['/admin/footer-regression-private','/home/admin/footer-regression-private','/footer-regression-protected','/home/footer-regression-protected','/home/careers/footer-regression-retired','/unknown-regression-path','//external.example','/home//admin','/footer-regression-public?unsafe=1','https://user:secret@example.org'] as $value) {
+            foreach (['/admin/footer-regression-private','/home/admin/footer-regression-private','/pmwayadmin/footer-regression-private','/home/pmwayadmin/footer-regression-private','/footer-regression-protected','/home/footer-regression-protected','/home/careers/footer-regression-retired','/unknown-regression-path','//external.example','/home//admin','/footer-regression-public?unsafe=1','https://user:secret@example.org'] as $value) {
                 $this->assertFalse(SiteFooterValidation::safeDestination($value), $value);
             }
         }

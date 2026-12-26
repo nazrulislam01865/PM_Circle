@@ -14,7 +14,7 @@ final class AiWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/workspace';
+    private const BASE = '/pmwayadmin/ai/workspace';
 
     private function administrator(): User
     {

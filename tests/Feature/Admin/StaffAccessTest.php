@@ -63,16 +63,16 @@ final class StaffAccessTest extends TestCase
     {
         Storage::fake('local');
         $contributor = $this->admin($this->contributor());
-        $this->actingAs($contributor)->get('/admin')->assertRedirect('/admin/learning/courses');
-        $this->get('/admin/learning/courses')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($contributor)->get('/pmwayadmin/dashboard')->assertRedirect('/pmwayadmin/learning/courses');
+        $this->get('/pmwayadmin/learning/courses')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/LearningCourses')->where('adminAccess.unrestricted', false)
             ->where('adminAccess.permissions', ['courses.view', 'courses.create', 'courses.edit_all', 'courses.upload', 'courses.export'])->has('adminAccess.navigation', 7));
-        foreach (['/admin/staff-access', '/admin/master-data', '/admin/ai/workspace/keys', '/admin/learning/courses/catalog-settings', '/admin/events', '/admin/notifications/feed'] as $path) {
+        foreach (['/pmwayadmin/staff-access', '/pmwayadmin/master-data', '/pmwayadmin/ai/workspace/keys', '/pmwayadmin/learning/courses/catalog-settings', '/pmwayadmin/events', '/pmwayadmin/notifications/feed'] as $path) {
             $this->getJson($path)->assertForbidden();
         }
-        $this->get('/admin/learning/courses/create')->assertOk();
-        $this->postJson('/admin/learning/courses', ['course_payload' => json_encode(['is_published' => true])])->assertForbidden();
-        $root = '/admin/learning/courses/import';
+        $this->get('/pmwayadmin/learning/courses/create')->assertOk();
+        $this->postJson('/pmwayadmin/learning/courses', ['course_payload' => json_encode(['is_published' => true])])->assertForbidden();
+        $root = '/pmwayadmin/learning/courses/import';
         $file = UploadedFile::fake()->createWithContent('courses.xlsx', file_get_contents(base_path('tests/Fixtures/learning/course-workbook.xlsx')));
         $token = $this->postJson($root.'/validate', ['file' => $file])->assertOk()->json('token');
         $url = $this->postJson($root.'/drafts', ['token' => $token])->assertOk()->json('url');
@@ -90,7 +90,7 @@ final class StaffAccessTest extends TestCase
         $this->assertSame('Contributor prepared this lesson.', $course->fresh()->lessons[0]['learning_outcome']);
         $this->assertFalse($course->fresh()->is_published);
         Storage::disk('local')->assertExists($course->resources()->where('kind', 'file')->sole()->file_path);
-        $base = '/admin/learning/courses/'.$course->id;
+        $base = '/pmwayadmin/learning/courses/'.$course->id;
         $this->patchJson($base.'/publish')->assertForbidden();
         $this->deleteJson($base)->assertForbidden();
         $this->postJson($root.'/'.$course->id.'/finalize', ['revision' => $revision])->assertForbidden();
@@ -100,12 +100,12 @@ final class StaffAccessTest extends TestCase
         $this->postJson($base.'/questions/import', ['publish_all' => true])->assertForbidden();
         $this->getJson($base.'/reviews')->assertForbidden();
         $published = LearningCourse::query()->where('is_published', true)->firstOrFail();
-        $publishedPath = '/admin/learning/courses/'.$published->id;
+        $publishedPath = '/pmwayadmin/learning/courses/'.$published->id;
         $this->getJson($publishedPath.'/edit')->assertForbidden();
         $this->putJson($publishedPath, ['is_published' => false])->assertForbidden();
         $this->postJson($publishedPath.'/editor-media')->assertForbidden();
         $this->deleteJson($publishedPath)->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/staff-access')->assertOk();
+        $this->actingAs($this->admin())->get('/pmwayadmin/staff-access')->assertOk();
         $this->patch($base.'/publish')->assertRedirect();
         $this->assertTrue($course->fresh()->is_published);
     }
@@ -114,43 +114,43 @@ final class StaffAccessTest extends TestCase
     {
         $full = $this->admin();
         $role = $this->contributor();
-        $this->actingAs($full)->post('/admin/staff-users', ['name' => 'New Contributor', 'email' => 'contributor@example.test', 'password' => 'StrongPass123!', 'password_confirmation' => 'StrongPass123!', 'admin_role_id' => $role->id])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($full)->post('/pmwayadmin/staff-users', ['name' => 'New Contributor', 'email' => 'contributor@example.test', 'password' => 'StrongPass123!', 'password_confirmation' => 'StrongPass123!', 'admin_role_id' => $role->id])->assertRedirect()->assertSessionHasNoErrors();
         $staff = User::query()->where('email', 'contributor@example.test')->sole();
         $this->assertTrue($staff->is_admin);
         $this->assertTrue(Hash::check('StrongPass123!', $staff->password));
         $this->assertEquals($role->id, $staff->admin_role_id);
-        $this->actingAs($staff)->postJson('/admin/master-data/roles', ['name' => 'Elevate', 'permissions' => ['staff.manage']])->assertForbidden();
+        $this->actingAs($staff)->postJson('/pmwayadmin/master-data/roles', ['name' => 'Elevate', 'permissions' => ['staff.manage']])->assertForbidden();
         $manager = $this->admin(AdminRole::create(['name' => 'Course Manager', 'level' => 50, 'permissions' => ['staff.view', 'staff.assign', 'staff.edit_all', 'roles.view', 'roles.create', 'access.view', 'access.manage', 'courses.view', 'courses.create', 'courses.edit_all', 'courses.upload', 'courses.export']]));
-        $this->actingAs($manager)->postJson('/admin/master-data/roles', ['name' => 'Unauthorized', 'permissions' => ['ai_workspace.manage']])->assertUnprocessable();
-        $this->postJson('/admin/master-data/roles', ['name' => 'Unauthorized', 'permissions' => ['staff.manage']])->assertUnprocessable();
-        $this->putJson('/admin/staff-users/'.$full->id, ['admin_role_id' => $role->id, 'status' => 'disabled'])->assertForbidden();
-        $this->putJson('/admin/staff-users/'.$manager->id, ['admin_role_id' => $role->id, 'status' => 'disabled'])->assertForbidden();
-        $this->put('/admin/staff-users/'.$staff->id, ['admin_role_id' => $role->id, 'status' => 'disabled'])->assertRedirect();
-        $this->actingAs($staff->fresh())->getJson('/admin/learning/courses')->assertForbidden();
-        $this->actingAs($full)->put('/admin/staff-access/roles/'.$role->id, ['permissions' => []])->assertRedirect();
-        $this->put('/admin/staff-users/'.$staff->id, ['admin_role_id' => $role->id, 'status' => 'active'])->assertRedirect();
-        $this->actingAs($staff->fresh())->getJson('/admin/learning/courses')->assertForbidden();
-        $this->actingAs($full)->get('/admin/learning/courses')->assertOk();
+        $this->actingAs($manager)->postJson('/pmwayadmin/master-data/roles', ['name' => 'Unauthorized', 'permissions' => ['ai_workspace.manage']])->assertUnprocessable();
+        $this->postJson('/pmwayadmin/master-data/roles', ['name' => 'Unauthorized', 'permissions' => ['staff.manage']])->assertUnprocessable();
+        $this->putJson('/pmwayadmin/staff-users/'.$full->id, ['admin_role_id' => $role->id, 'status' => 'disabled'])->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-users/'.$manager->id, ['admin_role_id' => $role->id, 'status' => 'disabled'])->assertForbidden();
+        $this->put('/pmwayadmin/staff-users/'.$staff->id, ['admin_role_id' => $role->id, 'status' => 'disabled'])->assertRedirect();
+        $this->actingAs($staff->fresh())->getJson('/pmwayadmin/learning/courses')->assertForbidden();
+        $this->actingAs($full)->put('/pmwayadmin/staff-access/roles/'.$role->id, ['permissions' => []])->assertRedirect();
+        $this->put('/pmwayadmin/staff-users/'.$staff->id, ['admin_role_id' => $role->id, 'status' => 'active'])->assertRedirect();
+        $this->actingAs($staff->fresh())->getJson('/pmwayadmin/learning/courses')->assertForbidden();
+        $this->actingAs($full)->get('/pmwayadmin/learning/courses')->assertOk();
     }
 
     public function test_role_catalogue_permissions_and_staff_users_are_separate(): void
     {
         $full = $this->admin();
-        $this->actingAs($full)->get('/admin/master-data/roles')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/StaffRoles'));
-        $this->post('/admin/master-data/roles', ['name' => 'Read only learning'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($full)->get('/pmwayadmin/master-data/roles')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/StaffRoles'));
+        $this->post('/pmwayadmin/master-data/roles', ['name' => 'Read only learning'])->assertRedirect()->assertSessionHasNoErrors();
         $role = AdminRole::query()->where('name', 'Read only learning')->sole();
         $this->assertSame([], $role->permissions);
-        $this->putJson('/admin/staff-access/roles/'.$role->id, ['permissions' => ['courses.delete']])->assertUnprocessable();
-        $this->put('/admin/staff-access/roles/'.$role->id, ['permissions' => ['courses.view']])->assertRedirect()->assertSessionHasNoErrors();
-        $this->get('/admin/staff-access')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/StaffAccess')->missing('staff'));
-        $this->get('/admin/staff-users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/StaffUsers')->has('staff.data', 1));
+        $this->putJson('/pmwayadmin/staff-access/roles/'.$role->id, ['permissions' => ['courses.delete']])->assertUnprocessable();
+        $this->put('/pmwayadmin/staff-access/roles/'.$role->id, ['permissions' => ['courses.view']])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get('/pmwayadmin/staff-access')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/StaffAccess')->missing('staff'));
+        $this->get('/pmwayadmin/staff-users')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/StaffUsers')->has('staff.data', 1));
         $reader = $this->admin($role->fresh());
-        $this->actingAs($reader)->get('/admin/learning/courses')->assertOk();
-        $this->getJson('/admin/learning/courses/create')->assertForbidden();
-        $this->getJson('/admin/learning/courses/import')->assertForbidden();
-        $this->postJson('/admin/learning/courses', [])->assertForbidden();
-        $this->getJson('/admin/master-data/roles')->assertForbidden();
-        $this->getJson('/admin/staff-users')->assertForbidden();
+        $this->actingAs($reader)->get('/pmwayadmin/learning/courses')->assertOk();
+        $this->getJson('/pmwayadmin/learning/courses/create')->assertForbidden();
+        $this->getJson('/pmwayadmin/learning/courses/import')->assertForbidden();
+        $this->postJson('/pmwayadmin/learning/courses', [])->assertForbidden();
+        $this->getJson('/pmwayadmin/master-data/roles')->assertForbidden();
+        $this->getJson('/pmwayadmin/staff-users')->assertForbidden();
     }
 
     public function test_edit_own_is_scoped_to_server_recorded_course_owner(): void
@@ -165,26 +165,26 @@ final class StaffAccessTest extends TestCase
         $foreign->forceFill(['slug' => 'other-owned-draft', 'created_by' => $other->id, 'is_published' => false])->save();
         $legacy = $source->replicate();
         $legacy->forceFill(['slug' => 'unattributed-draft', 'created_by' => null, 'is_published' => false])->save();
-        $this->actingAs($staff)->get('/admin/learning/courses/'.$own->id.'/edit')->assertOk();
+        $this->actingAs($staff)->get('/pmwayadmin/learning/courses/'.$own->id.'/edit')->assertOk();
         foreach ([$foreign, $legacy] as $record) {
-            $url = '/admin/learning/courses/'.$record->id;
+            $url = '/pmwayadmin/learning/courses/'.$record->id;
             $this->getJson($url.'/edit')->assertForbidden();
             $this->putJson($url, ['created_by' => $staff->id])->assertForbidden();
             $this->postJson($url.'/editor-media', [])->assertForbidden();
         }
-        $this->patchJson('/admin/learning/courses/'.$own->id.'/publish')->assertForbidden();
-        $this->deleteJson('/admin/learning/courses/'.$own->id)->assertForbidden();
+        $this->patchJson('/pmwayadmin/learning/courses/'.$own->id.'/publish')->assertForbidden();
+        $this->deleteJson('/pmwayadmin/learning/courses/'.$own->id)->assertForbidden();
     }
 
     public function test_view_does_not_grant_mutation_in_other_modules(): void
     {
         $role = AdminRole::create(['name' => 'Website reader', 'permissions' => ['master.view', 'events.view', 'ai_workspace.view']]);
         $staff = $this->admin($role);
-        $this->actingAs($staff)->get('/admin/master-data')->assertOk();
-        $this->postJson('/admin/master-data', [])->assertForbidden();
-        $this->postJson('/admin/events', [])->assertForbidden();
-        $this->postJson('/admin/ai/workspace/credentials', [])->assertForbidden();
-        $this->deleteJson('/admin/ai/workspace/credentials/1')->assertForbidden();
+        $this->actingAs($staff)->get('/pmwayadmin/master-data')->assertOk();
+        $this->postJson('/pmwayadmin/master-data', [])->assertForbidden();
+        $this->postJson('/pmwayadmin/events', [])->assertForbidden();
+        $this->postJson('/pmwayadmin/ai/workspace/credentials', [])->assertForbidden();
+        $this->deleteJson('/pmwayadmin/ai/workspace/credentials/1')->assertForbidden();
     }
 
     public function test_system_admin_is_automatic_and_protected_and_role_levels_are_enforced(): void
@@ -194,12 +194,12 @@ final class StaffAccessTest extends TestCase
         $this->assertSame('Admin', $system->name);
         $this->assertSame([], $system->permissions);
         $this->assertTrue(StaffAccess::unrestricted($full));
-        $this->actingAs($full)->get('/admin/master-data/roles')->assertOk();
-        $this->patchJson('/admin/master-data/roles/'.$system->id, ['name' => 'Renamed', 'level' => 99])->assertForbidden();
-        $this->deleteJson('/admin/master-data/roles/'.$system->id)->assertForbidden();
-        $this->putJson('/admin/staff-access/roles/'.$system->id, ['permissions' => []])->assertForbidden();
-        $this->postJson('/admin/master-data/roles', ['name' => 'aDmIn', 'level' => 1])->assertUnprocessable();
-        $this->postJson('/admin/master-data/roles', ['name' => 'Invalid system role', 'level' => 100])->assertUnprocessable();
+        $this->actingAs($full)->get('/pmwayadmin/master-data/roles')->assertOk();
+        $this->patchJson('/pmwayadmin/master-data/roles/'.$system->id, ['name' => 'Renamed', 'level' => 99])->assertForbidden();
+        $this->deleteJson('/pmwayadmin/master-data/roles/'.$system->id)->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-access/roles/'.$system->id, ['permissions' => []])->assertForbidden();
+        $this->postJson('/pmwayadmin/master-data/roles', ['name' => 'aDmIn', 'level' => 1])->assertUnprocessable();
+        $this->postJson('/pmwayadmin/master-data/roles', ['name' => 'Invalid system role', 'level' => 100])->assertUnprocessable();
         $grants = ['roles.view', 'roles.create', 'roles.edit_all', 'roles.delete', 'access.view', 'access.manage', 'staff.view', 'staff.create', 'staff.assign', 'staff.edit_all', 'courses.view'];
         $managerRole = AdminRole::create(['name' => 'Manager', 'level' => 50, 'permissions' => $grants]);
         $manager = $this->admin($managerRole);
@@ -207,19 +207,19 @@ final class StaffAccessTest extends TestCase
         $peer = $this->admin($peerRole);
         $lower = AdminRole::create(['name' => 'Lower', 'level' => 10, 'permissions' => ['courses.view']]);
         $lowerUser = $this->admin($lower);
-        $this->actingAs($manager)->patchJson('/admin/master-data/roles/'.$peerRole->id, ['name' => 'Peer changed', 'level' => 10])->assertForbidden();
-        $this->deleteJson('/admin/master-data/roles/'.$peerRole->id)->assertForbidden();
-        $this->putJson('/admin/staff-access/roles/'.$peerRole->id, ['permissions' => []])->assertForbidden();
-        $this->putJson('/admin/staff-users/'.$peer->id, ['admin_role_id' => $lower->id, 'status' => 'disabled'])->assertForbidden();
-        $this->putJson('/admin/staff-users/'.$full->id, ['admin_role_id' => $lower->id, 'status' => 'disabled'])->assertForbidden();
-        $this->putJson('/admin/staff-users/'.$lowerUser->id, ['admin_role_id' => $system->id, 'status' => 'active'])->assertForbidden();
-        $this->patchJson('/admin/master-data/roles/'.$lower->id, ['name' => 'Elevated', 'level' => 50])->assertForbidden();
-        $this->putJson('/admin/staff-access/roles/'.$lower->id, ['permissions' => ['courses.view', 'courses.publish']])->assertForbidden();
-        $this->deleteJson('/admin/master-data/roles/'.$lower->id)->assertUnprocessable();
-        $this->patch('/admin/master-data/roles/'.$lower->id, ['name' => 'Lower renamed', 'level' => 20])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($manager)->patchJson('/pmwayadmin/master-data/roles/'.$peerRole->id, ['name' => 'Peer changed', 'level' => 10])->assertForbidden();
+        $this->deleteJson('/pmwayadmin/master-data/roles/'.$peerRole->id)->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-access/roles/'.$peerRole->id, ['permissions' => []])->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-users/'.$peer->id, ['admin_role_id' => $lower->id, 'status' => 'disabled'])->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-users/'.$full->id, ['admin_role_id' => $lower->id, 'status' => 'disabled'])->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-users/'.$lowerUser->id, ['admin_role_id' => $system->id, 'status' => 'active'])->assertForbidden();
+        $this->patchJson('/pmwayadmin/master-data/roles/'.$lower->id, ['name' => 'Elevated', 'level' => 50])->assertForbidden();
+        $this->putJson('/pmwayadmin/staff-access/roles/'.$lower->id, ['permissions' => ['courses.view', 'courses.publish']])->assertForbidden();
+        $this->deleteJson('/pmwayadmin/master-data/roles/'.$lower->id)->assertUnprocessable();
+        $this->patch('/pmwayadmin/master-data/roles/'.$lower->id, ['name' => 'Lower renamed', 'level' => 20])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(20, $lower->fresh()->level);
         $empty = AdminRole::create(['name' => 'Unused', 'level' => 1, 'permissions' => []]);
-        $this->delete('/admin/master-data/roles/'.$empty->id)->assertRedirect()->assertSessionHasNoErrors();
+        $this->delete('/pmwayadmin/master-data/roles/'.$empty->id)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('admin_roles', ['id' => $empty->id]);
     }
 
@@ -228,12 +228,12 @@ final class StaffAccessTest extends TestCase
         $full = $this->admin();
         $system = AdminRole::query()->where('is_system', true)->sole();
         $body = ['name' => 'Another Admin', 'email' => 'second-admin@example.test', 'password' => 'abcd12!x', 'password_confirmation' => 'abcd12!x', 'admin_role_id' => $system->id];
-        $this->actingAs($full)->postJson('/admin/staff-users', [...$body, 'password' => 'abcdef12', 'password_confirmation' => 'abcdef12'])->assertUnprocessable();
-        $this->post('/admin/staff-users', $body)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($full)->postJson('/pmwayadmin/staff-users', [...$body, 'password' => 'abcdef12', 'password_confirmation' => 'abcdef12'])->assertUnprocessable();
+        $this->post('/pmwayadmin/staff-users', $body)->assertRedirect()->assertSessionHasNoErrors();
         $new = User::query()->where('email', $body['email'])->sole();
         $this->assertTrue(Hash::check($body['password'], $new->password));
         $this->assertTrue(StaffAccess::unrestricted($new));
-        $this->actingAs($new)->get('/admin/staff-access')->assertOk();
+        $this->actingAs($new)->get('/pmwayadmin/staff-access')->assertOk();
     }
 
     public function test_course_and_pmp_settings_are_grouped_without_granting_global_ai_workspace(): void
@@ -251,9 +251,9 @@ final class StaffAccessTest extends TestCase
         }
         $role = AdminRole::create(['name' => 'Course settings manager', 'level' => 20, 'permissions' => ['courses.view', 'courses.manage']]);
         $staff = $this->admin($role);
-        $this->actingAs($staff)->get('/admin/learning/courses/catalog-settings')->assertOk();
-        $this->getJson('/admin/ai/workspace/keys')->assertForbidden();
-        $this->postJson('/admin/learning/courses', [])->assertForbidden();
+        $this->actingAs($staff)->get('/pmwayadmin/learning/courses/catalog-settings')->assertOk();
+        $this->getJson('/pmwayadmin/ai/workspace/keys')->assertForbidden();
+        $this->postJson('/pmwayadmin/learning/courses', [])->assertForbidden();
     }
 
     public function test_grouped_matrix_contains_each_real_permission_exactly_once(): void
@@ -283,7 +283,7 @@ final class StaffAccessTest extends TestCase
         $this->assertSame(['dashboard.view'], $rows['dashboard']['grants']['view']);
         $this->assertArrayNotHasKey('delete', $rows['dashboard']['grants']);
         $role = AdminRole::create(['name' => 'Existing partial website editor', 'level' => 10, 'permissions' => ['homepage.view', 'homepage.edit_all']]);
-        $this->actingAs($this->admin())->get('/admin/staff-access')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->admin())->get('/pmwayadmin/staff-access')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/StaffAccess')->has('modules.website.grants.view', 7));
         $this->assertSame(['homepage.view', 'homepage.edit_all'], $role->fresh()->permissions);
     }
@@ -311,10 +311,10 @@ final class StaffAccessTest extends TestCase
         $manage = $this->admin(AdminRole::create(['name' => 'Report review only', 'level' => 10, 'permissions' => ['moderation.view', 'moderation.manage']]));
         $archive = $this->admin(AdminRole::create(['name' => 'Report archive only', 'level' => 10, 'permissions' => ['moderation.view', 'moderation.delete']]));
         foreach (['approve_report', 'reject', 'delete'] as $decision) {
-            $this->actingAs($manage)->patchJson('/admin/post-reports/'.$report, ['decision' => $decision, 'decision_reason' => 'Report confirmed.'])->assertForbidden();
+            $this->actingAs($manage)->patchJson('/pmwayadmin/post-reports/'.$report, ['decision' => $decision, 'decision_reason' => 'Report confirmed.'])->assertForbidden();
         }
-        $this->actingAs($archive)->patchJson('/admin/post-reports/'.$report, ['decision' => 'dismiss_report', 'decision_reason' => 'Report dismissed.'])->assertForbidden();
-        $this->patch('/admin/post-reports/'.$report, ['decision' => 'approve_report', 'decision_reason' => 'Report confirmed.'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($archive)->patchJson('/pmwayadmin/post-reports/'.$report, ['decision' => 'dismiss_report', 'decision_reason' => 'Report dismissed.'])->assertForbidden();
+        $this->patch('/pmwayadmin/post-reports/'.$report, ['decision' => 'approve_report', 'decision_reason' => 'Report confirmed.'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSoftDeleted('posts', ['id' => $post->id]);
         $this->assertDatabaseHas('post_reports', ['id' => $report, 'status' => 'deleted']);
     }

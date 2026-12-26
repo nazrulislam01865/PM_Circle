@@ -62,7 +62,7 @@ final class MembershipAdministrationTest extends TestCase
             $this->assertSame($resolved['code'], $row->effective_plan);
             $this->assertSame($resolved['source'], $row->effective_source);
         }
-        $this->actingAs($admin)->get('/admin/membership-overview')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get('/pmwayadmin/membership-overview')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('admin/MembershipOverview')->where('metrics.total', 3));
     }
 
@@ -74,15 +74,15 @@ final class MembershipAdministrationTest extends TestCase
         $this->complimentary($member);
         $role = AdminRole::create(['name' => 'Membership read only', 'level' => 10, 'permissions' => ['membership.view']]);
         $staff = $this->member(['is_admin' => true, 'admin_role_id' => $role->id]);
-        $this->actingAs($staff)->get('/admin/membership-overview')->assertOk()->assertInertia(fn (Assert $page) => $page->where('payments', null));
-        $this->getJson('/admin/membership-payments')->assertForbidden();
-        $this->getJson('/admin/membership-settings')->assertForbidden();
-        $this->putJson('/admin/membership-settings', [])->assertForbidden();
+        $this->actingAs($staff)->get('/pmwayadmin/membership-overview')->assertOk()->assertInertia(fn (Assert $page) => $page->where('payments', null));
+        $this->getJson('/pmwayadmin/membership-payments')->assertForbidden();
+        $this->getJson('/pmwayadmin/membership-settings')->assertForbidden();
+        $this->putJson('/pmwayadmin/membership-settings', [])->assertForbidden();
         $admin = $this->member(['is_admin' => true]);
         $settings = ['revision' => 0, 'signup' => false, 'switching' => false, 'admin_grants' => false, 'notifications' => false];
-        $this->actingAs($admin)->put('/admin/membership-settings', $settings)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/membership-settings', $settings)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('membership_module_access', ['id' => 1, 'settings_revision' => 1, 'revision' => 0]);
-        $this->putJson('/admin/membership-settings', $settings)->assertUnprocessable()->assertJsonValidationErrors('revision');
+        $this->putJson('/pmwayadmin/membership-settings', $settings)->assertUnprocessable()->assertJsonValidationErrors('revision');
         $this->assertFalse(SetTemporaryMembership::enabled());
         $this->assertFalse(SetTemporaryMembership::switchingEnabled());
         $this->assertSame('pro', app(CurrentMemberPlan::class)->fresh($member)['code']);
@@ -95,18 +95,18 @@ final class MembershipAdministrationTest extends TestCase
         $matrix = ModuleAccess::baseline();
         $matrix['interview'][0] = [0];
         $payload = ['allowance_revision' => AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'revision' => 0, 'action' => 'draft', 'matrix' => $matrix];
-        $this->actingAs($admin)->put('/admin/module-access', $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/module-access', $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('membership_access_revisions', 0);
         $this->assertNull(DB::table('membership_module_access')->where('id', 1)->value('published'));
-        $this->put('/admin/module-access', array_replace($payload, ['action' => 'publish', 'revision' => 1]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-access', array_replace($payload, ['action' => 'publish', 'revision' => 1]))->assertRedirect()->assertSessionHasNoErrors();
         $original = DB::table('membership_access_revisions')->where('revision', 2)->value('snapshot');
         $snapshot = json_decode($original, true, 512, JSON_THROW_ON_ERROR);
         $this->assertIsString($snapshot['interview'][0][0]);
         $restored = ModuleAccessHistory::restore($snapshot);
         $this->assertSame([0], $restored['interview'][0]);
         $matrix['interview'][0] = [];
-        $this->put('/admin/module-access', array_replace($payload, ['action' => 'publish', 'revision' => 2, 'matrix' => $matrix]))->assertRedirect()->assertSessionHasNoErrors();
-        $this->put('/admin/module-access', array_replace($payload, ['action' => 'publish', 'revision' => 3, 'matrix' => $restored]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-access', array_replace($payload, ['action' => 'publish', 'revision' => 2, 'matrix' => $matrix]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/module-access', array_replace($payload, ['action' => 'publish', 'revision' => 3, 'matrix' => $restored]))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseCount('membership_access_revisions', 3);
         $this->assertSame($original, DB::table('membership_access_revisions')->where('revision', 2)->value('snapshot'));
     }
@@ -125,25 +125,25 @@ final class MembershipAdministrationTest extends TestCase
                 'checkout_url_encrypted' => 'private', 'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now()];
         }
         DB::table('payment_orders')->insert($rows);
-        $this->actingAs($admin)->get('/admin/membership-overview')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get('/pmwayadmin/membership-overview')->assertInertia(fn (Assert $page) => $page
             ->where('payments.netMinor', 1000)->where('payments.reviewCount', 24));
         $cursor = null;
         $firstIds = DB::table('payment_orders')->orderByDesc('id')->limit(25)->pluck('id')->map(fn ($id) => (int) $id)->all();
         $lastId = (int) DB::table('payment_orders')->min('id');
-        $this->get('/admin/membership-payments')->assertOk()->assertInertia(function (Assert $page) use (&$cursor, $firstIds) {
+        $this->get('/pmwayadmin/membership-payments')->assertOk()->assertInertia(function (Assert $page) use (&$cursor, $firstIds) {
             $page->component('admin/MembershipPayments')->has('orders', 25)->missing('orders.0.checkout_url_encrypted')
                 ->where('orders.0.id', $firstIds[0])->where('orders.24.id', $firstIds[24])->where('previousCursor', null);
             $page->where('nextCursor', function ($value) use (&$cursor) { $cursor = $value; return is_string($value); });
         });
         $this->assertNotEmpty($cursor);
         $previous = null;
-        $this->get('/admin/membership-payments?'.http_build_query(['cursor' => $cursor]))->assertOk()->assertInertia(function (Assert $page) use (&$previous, $lastId) {
+        $this->get('/pmwayadmin/membership-payments?'.http_build_query(['cursor' => $cursor]))->assertOk()->assertInertia(function (Assert $page) use (&$previous, $lastId) {
             $page->has('orders', 1)->where('orders.0.id', $lastId)->where('nextCursor', null);
             $page->where('previousCursor', function ($value) use (&$previous) { $previous = $value; return is_string($value); });
         });
-        $this->get('/admin/membership-payments?'.http_build_query(['cursor' => $previous]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/membership-payments?'.http_build_query(['cursor' => $previous]))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('orders', 25)->where('orders.0.id', $firstIds[0])->where('orders.24.id', $firstIds[24]));
-        $this->get('/admin/membership-payments?status=paid')->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/membership-payments?status=paid')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('orders', 1)->where('orders.0.id', $lastId)->where('nextCursor', null));
     }
 }

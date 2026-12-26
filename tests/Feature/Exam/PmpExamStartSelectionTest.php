@@ -220,7 +220,7 @@ final class PmpExamStartSelectionTest extends TestCase
         rewind($stream);
         $csv = stream_get_contents($stream);
         fclose($stream);
-        $this->post('/admin/exam-simulator/pmp/questions/import', [
+        $this->post('/pmwayadmin/exam-simulator/pmp/questions/import', [
             'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('approved-import.csv', $csv),
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('pmp_exam_questions', ['code' => 'review-approved-1', 'is_active' => true]);
@@ -240,10 +240,10 @@ final class PmpExamStartSelectionTest extends TestCase
             ]);
         }
         $member = $this->member();
-        $this->actingAs($member)->post('/admin/exam-simulator/pmp/questions/activate-approved')->assertForbidden();
+        $this->actingAs($member)->post('/pmwayadmin/exam-simulator/pmp/questions/activate-approved')->assertForbidden();
         $this->getJson('/exams/pmp/start-options')->assertOk()->assertJsonPath('bankTotal', 0);
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
-        $this->actingAs($admin)->post('/admin/exam-simulator/pmp/questions/activate-approved')->assertRedirect();
+        $this->actingAs($admin)->post('/pmwayadmin/exam-simulator/pmp/questions/activate-approved')->assertRedirect();
         $this->assertDatabaseHas('pmp_exam_questions', ['code' => 'review-1', 'is_active' => true]);
         $this->assertDatabaseHas('pmp_exam_questions', ['code' => 'review-2', 'is_active' => false]);
         $this->actingAs($member)->getJson('/exams/pmp/start-options')->assertOk()->assertJsonPath('bankTotal', 1);

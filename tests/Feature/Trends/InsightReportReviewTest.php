@@ -19,7 +19,7 @@ final class InsightReportReviewTest extends TestCase
         $member = User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]);
         $draft = DB::table('ai_editorial_drafts')->insertGetId(['feature' => 'trend_draft', 'slot_key' => 'trend:delete-test', 'status' => 'approved', 'publication_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now()]);
         $active = DB::table('ai_editorial_drafts')->insertGetId(['feature' => 'trend_draft', 'slot_key' => 'trend:active-test', 'status' => 'research_queued', 'created_at' => now(), 'updated_at' => now()]);
-        $base = '/admin/ai/insights';
+        $base = '/pmwayadmin/ai/insights';
         $this->actingAs($member)->deleteJson($base.'/drafts/'.$draft)->assertForbidden();
         $this->actingAs($admin)->get($base.'?section=setup&tab=schedule')->assertRedirect();
         $this->get($base.'?section=reports&list=review&draft='.$draft)->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('admin/CareerTrendReports')->where('reviewId', $draft));
@@ -41,8 +41,8 @@ final class InsightReportReviewTest extends TestCase
             'payload_encrypted'=>\Illuminate\Support\Facades\Crypt::encryptString('{}'),'created_at'=>now(),'updated_at'=>now(),
         ]);
         DB::table('ai_editorial_drafts')->where('id',$draft)->update(['request_id'=>$requestId]);
-        $base = '/admin/ai/insights/drafts';
-        $this->actingAs($admin)->getJson('/admin/ai/editorial/'.$draft)->assertOk()->assertJsonPath('can_delete',true)->assertJsonPath('can_retry',false);
+        $base = '/pmwayadmin/ai/insights/drafts';
+        $this->actingAs($admin)->getJson('/pmwayadmin/ai/editorial/'.$draft)->assertOk()->assertJsonPath('can_delete',true)->assertJsonPath('can_retry',false);
         $this->getJson($base.'?view=drafts')->assertOk()->assertJsonFragment(['id'=>$draft,'can_delete'=>true]);
         $this->deleteJson($base.'/'.$draft)->assertOk()->assertJson(['status'=>'deleted']);
         $this->assertDatabaseHas('ai_requests',['id'=>$requestId,'status'=>'provider_status_unknown','error_code'=>'RECONCILING','estimated_hold'=>4]);
@@ -58,12 +58,12 @@ final class InsightReportReviewTest extends TestCase
         $member = User::factory()->create(['is_admin'=>false, 'status'=>'active', 'email_verified_at'=>now()]);
         $id = DB::table('trend_articles')->insertGetId(['slug'=>'delete-insight-test','title'=>'Test insight','summary'=>'Test summary','body_markdown'=>'Test body','category'=>'Project Management','status'=>'published','listed'=>true,'ai_generated'=>false,'approved_by'=>$admin->id,'published_at'=>now()->subMinute(),'created_at'=>now(),'updated_at'=>now()]);
         DB::table('trend_bookmarks')->insert(['article_id'=>$id,'user_id'=>$member->id,'created_at'=>now(),'updated_at'=>now()]);
-        $this->actingAs($member)->delete('/admin/insight-reports/'.$id)->assertForbidden();
-        $this->actingAs($admin)->from('/admin/insight-reports')->delete('/admin/insight-reports/'.$id)->assertRedirect('/admin/insight-reports');
+        $this->actingAs($member)->delete('/pmwayadmin/insight-reports/'.$id)->assertForbidden();
+        $this->actingAs($admin)->from('/pmwayadmin/insight-reports')->delete('/pmwayadmin/insight-reports/'.$id)->assertRedirect('/pmwayadmin/insight-reports');
         $this->assertDatabaseHas('trend_articles',['id'=>$id,'status'=>'deleted','listed'=>false]);
         $this->assertDatabaseHas('trend_bookmarks',['article_id'=>$id,'user_id'=>$member->id]);
-        $this->get('/admin/insight-reports/'.$id.'/edit')->assertNotFound();
-        $this->get('/admin/insight-reports')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('admin/TrendReports')->where('reports.total', DB::table('trend_articles')->where('status','!=','deleted')->count()));
+        $this->get('/pmwayadmin/insight-reports/'.$id.'/edit')->assertNotFound();
+        $this->get('/pmwayadmin/insight-reports')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('admin/TrendReports')->where('reports.total', DB::table('trend_articles')->where('status','!=','deleted')->count()));
     }
 
     public function test_admin_save_preserves_reader_document_and_public_page_receives_reader_settings(): void
@@ -127,7 +127,7 @@ final class InsightReportReviewTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)->put('/admin/insight-reports/'.$articleId, [
+        $this->actingAs($admin)->put('/pmwayadmin/insight-reports/'.$articleId, [
             'revision' => 0,
             'slug' => 'preserve-reader-doc-test',
             'title' => 'Project delivery teams adopt structured evidence for quarterly planning',

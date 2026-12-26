@@ -43,7 +43,7 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
         $wallet->grant($user->id, 'test', 'resume-group-quota-fixture', 100);
         DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini',
             'enabled_override' => true, 'output_token_limit' => 3000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
-        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/usage-management/request-allowances', [
             'user_id' => $user->id, 'enabled' => true, 'feature' => 'group:resume', 'period' => 'month',
             'responses' => 10, 'output_tokens' => 4000, 'reason' => 'Monthly resume quota fixture',
         ])->assertOk();
@@ -64,7 +64,7 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
         $this->price();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         DB::table('ai_admin_permissions')->insert(['user_id' => $admin->id, 'permission' => 'ai.manage_quotas', 'created_at' => now()]);
-        $this->actingAs($admin)->putJson('/admin/ai/workspace/features/resume_extract', ['primary_model' => 'gpt-4.1-mini', 'strategy' => 'primary_only', 'enabled' => true, 'request_daily_limit' => 2, 'output_token_limit' => 3000])->assertOk();
+        $this->actingAs($admin)->putJson('/pmwayadmin/ai/workspace/features/resume_extract', ['primary_model' => 'gpt-4.1-mini', 'strategy' => 'primary_only', 'enabled' => true, 'request_daily_limit' => 2, 'output_token_limit' => 3000])->assertOk();
         app(AiFeatureRouting::class)->forget();
         $settings = app(ResumeExtractionSettings::class);
         $this->assertTrue($settings->enabled());

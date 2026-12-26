@@ -57,15 +57,15 @@ final class MembershipValidityTest extends TestCase
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
         $member = User::factory()->create(['onboarding_step' => 2]);
         $data = ['plan' => 'pro', 'months' => 9, 'amount_minor' => 500000, 'active' => true];
-        $this->actingAs($member)->put('/admin/membership-validity/durations', $data)->assertForbidden();
+        $this->actingAs($member)->put('/pmwayadmin/membership-validity/durations', $data)->assertForbidden();
         $this->post('/join/step/3', ['plan' => 'pro', 'months' => 9])->assertSessionHasErrors('months');
         $this->assertDatabaseMissing('temporary_memberships', ['user_id' => $member->id]);
-        $this->actingAs($admin)->put('/admin/membership-validity/durations', $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/membership-validity/durations', $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($member)->get('/join/step/3')->assertInertia(fn (Assert $page) => $page
             ->component('auth/RegisterStep3')->where('plans.2.code', 'pro')->where('plans.2.prices.1.months', 9));
         $this->post('/join/step/3', ['plan' => 'pro', 'months' => 9])->assertRedirect(route('join.complete'));
         $before = DB::table('temporary_memberships')->where('user_id', $member->id)->first();
-        $this->actingAs($admin)->put('/admin/membership-validity/durations', [...$data, 'active' => false])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/membership-validity/durations', [...$data, 'active' => false])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($before->ends_at, DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at'));
         $another = User::factory()->create(['onboarding_step' => 2]);
         $this->actingAs($another)->post('/join/step/3', ['plan' => 'pro', 'months' => 9])->assertSessionHasErrors('months');
@@ -75,7 +75,7 @@ final class MembershipValidityTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
         $member = User::factory()->create(['onboarding_step' => 2]);
-        $endpoint = '/admin/membership-validity/signup-plans/pro';
+        $endpoint = '/pmwayadmin/membership-validity/signup-plans/pro';
         $data = ['name' => 'Pro membership', 'benefits' => ['Full exam practice'], 'signup_badge' => 'Featured', 'signup_visible' => true];
         $this->actingAs($member)->put($endpoint, $data)->assertForbidden();
         $this->actingAs($admin)->put($endpoint, $data)->assertRedirect()->assertSessionHasNoErrors();
@@ -92,7 +92,7 @@ final class MembershipValidityTest extends TestCase
         $this->assertSame($end, DB::table('temporary_memberships')->where('user_id', $member->id)->value('ends_at'));
         $this->assertSame('pro', app(CurrentMemberPlan::class)->code($member));
         $this->assertTrue(Plan::where('code', 'pro')->firstOrFail()->active);
-        $this->actingAs($admin)->put('/admin/membership-validity/signup-plans/free', [...$data, 'name' => 'Free', 'signup_visible' => false])->assertRedirect();
+        $this->actingAs($admin)->put('/pmwayadmin/membership-validity/signup-plans/free', [...$data, 'name' => 'Free', 'signup_visible' => false])->assertRedirect();
         $this->assertTrue(Plan::where('code', 'free')->firstOrFail()->signup_visible);
     }
 
@@ -104,7 +104,7 @@ final class MembershipValidityTest extends TestCase
         foreach ([$member, $admin] as $user) {
             DB::table('temporary_memberships')->insert(['user_id' => $user->id, 'plan_code' => 'pro', 'created_at' => now(), 'updated_at' => now()]);
         }
-        $endpoint = '/admin/membership-validity';
+        $endpoint = '/pmwayadmin/membership-validity';
         $this->actingAs($free)->get($endpoint.'?q=Validity')->assertForbidden();
         $this->actingAs($admin)->get($endpoint)->assertInertia(fn (Assert $page) => $page->has('memberMatches', 0));
         $this->get($endpoint.'?q=VALIDITY%20SEARCH')->assertInertia(fn (Assert $page) => $page
@@ -124,7 +124,7 @@ final class MembershipValidityTest extends TestCase
         $member = User::factory()->create(['onboarding_step' => 3]);
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
         DB::table('temporary_memberships')->insert(['user_id' => $member->id, 'plan_code' => 'pro', 'created_at' => now(), 'updated_at' => now()]);
-        $endpoint = '/admin/membership-validity/members/'.$member->id;
+        $endpoint = '/pmwayadmin/membership-validity/members/'.$member->id;
         $this->assertNull(app(CurrentMemberPlan::class)->details($member)['ends_at']);
         $this->assertSame('free', app(CurrentMemberPlan::class)->code($member));
         $this->actingAs($member)->put($endpoint, ['months' => 6, 'restart' => true])->assertForbidden();
@@ -170,11 +170,11 @@ final class MembershipValidityTest extends TestCase
         $plan->update(['name' => 'Plus membership']);
         // Simulate an older active row left by a legacy import.
         $plan->prices()->create(['months' => 1, 'amount_minor' => 49900, 'currency' => 'BDT', 'version' => 2, 'active' => false]);
-        $this->actingAs($admin)->get('/admin/module-access')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($admin)->get('/pmwayadmin/module-access')->assertInertia(fn (Assert $page) => $page
             ->component('admin/ModuleAccess')->where('signupPlans.1.name', 'Plus membership')
             ->where('prices.1.code', 'plus')->where('prices.1.months', 1)
             ->where('prices.1.amount_minor', 49900)->where('prices.1.active', false));
-        $this->get('/admin/membership-validity')->assertInertia(fn (Assert $page) => $page
+        $this->get('/pmwayadmin/membership-validity')->assertInertia(fn (Assert $page) => $page
             ->where('signupPlans.1.name', 'Plus membership')->where('prices.0.amount_minor', 49900)->where('prices.0.active', false));
         $this->actingAs($member)->get('/join/step/3')->assertInertia(fn (Assert $page) => $page
             ->where('plans.1.prices.0.months', 3));
@@ -189,11 +189,11 @@ final class MembershipValidityTest extends TestCase
         $member = User::factory()->create(['onboarding_step' => 3, 'status' => 'active', 'email_verified_at' => now()]);
         $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
         $matrix['resume'] = [false, true, true];
-        $this->actingAs($admin)->put('/admin/module-access', ['revision' => 0, 'allowance_revision' => AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'action' => 'publish', 'matrix' => $matrix])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/pmwayadmin/module-access', ['revision' => 0, 'allowance_revision' => AiAllowancePolicy::revision(AiAllowancePolicy::current()), 'action' => 'publish', 'matrix' => $matrix])->assertRedirect()->assertSessionHasNoErrors();
         $price = Plan::where('code', 'plus')->firstOrFail()->prices()->where('months', 1)->firstOrFail();
         DB::table('subscriptions')->insert(['user_id' => $member->id, 'plan_price_id' => $price->id,
             'status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addMonthNoOverflow(), 'created_at' => now(), 'updated_at' => now()]);
-        $this->put('/admin/membership-validity/durations', ['plan' => 'plus', 'months' => 1, 'amount_minor' => 49900, 'active' => false])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/membership-validity/durations', ['plan' => 'plus', 'months' => 1, 'amount_minor' => 49900, 'active' => false])->assertRedirect()->assertSessionHasNoErrors();
         $this->app->forgetScopedInstances();
         $this->assertSame('plus', app(CurrentMemberPlan::class)->code($member));
         $this->assertTrue(\App\Domain\Billing\Queries\ModuleAccess::memberEnabled($member, 'resume'));
@@ -211,7 +211,7 @@ final class MembershipValidityTest extends TestCase
         $member = User::factory()->create(['onboarding_step' => 2]);
         $admin = User::factory()->create(['is_admin' => true, 'onboarding_step' => 3]);
         $this->actingAs($member)->post('/join/step/3', ['plan' => 'plus', 'months' => 3])->assertRedirect();
-        $endpoint = '/admin/membership-validity/members/'.$member->id;
+        $endpoint = '/pmwayadmin/membership-validity/members/'.$member->id;
         $revision = DB::table('temporary_memberships')->where('user_id', $member->id)->value('revision');
         $renew = ['months' => 1, 'restart' => false, 'extend' => true, 'expected_revision' => $revision, 'reason' => 'Renew membership'];
         $this->actingAs($member)->put($endpoint, $renew)->assertForbidden();

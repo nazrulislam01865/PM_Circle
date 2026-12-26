@@ -1,0 +1,72 @@
+{
+  "root_interstitial_modes": {
+    "muted-default": 21,
+    "muted-cached": 21,
+    "restored": 10,
+    "unmounted": 8
+  },
+  "routes": {
+    "mounted": {
+      "totalBefore": 661,
+      "totalAfter": 662,
+      "oldAdminDefinitions": 336,
+      "remainingOldUris": [],
+      "missing": [],
+      "extra": []
+    },
+    "unmounted": {
+      "totalBefore": 660,
+      "totalAfter": 661,
+      "oldAdminDefinitions": 336,
+      "remainingOldUris": [],
+      "missing": [],
+      "extra": []
+    }
+  },
+  "cache": [
+    {
+      "mode": "mounted",
+      "uncached": 662,
+      "cached": 662,
+      "exactParity": true,
+      "missing": [],
+      "extra": []
+    },
+    {
+      "mode": "unmounted",
+      "uncached": 661,
+      "cached": 661,
+      "exactParity": true,
+      "missing": [],
+      "extra": []
+    }
+  ],
+  "static_admin": {
+    "registeredStaticCount": 87,
+    "observedCandidateCount": 87,
+    "withInertiaIdentity": 60,
+    "statusCounts": {
+      "200": 81,
+      "302": 6
+    },
+    "mismatches": []
+  },
+  "auth": {
+    "mount": {
+      "tool": "phpunit",
+      "result": "passed",
+      "tests": 5,
+      "passed": 5,
+      "assertions": 67,
+      "duration_ms": 24061
+    },
+    "normal": {
+      "tool": "phpunit",
+      "result": "passed",
+      "tests": 5,
+      "passed": 5,
+      "assertions": 67,
+      "duration_ms": 10383
+    }
+  }
+}

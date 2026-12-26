@@ -29,12 +29,12 @@ final class DailyChallengeGenerationRateLimitTest extends TestCase
         // Invalid submissions should never queue AI requests, but count toward
         // the existing five-per-minute protection against repeated submissions.
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->post('/admin/ai/daily-challenge/generate', ['date' => 'invalid'])
+            $this->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => 'invalid'])
                 ->assertSessionHasErrors('date');
         }
 
         $response = $this->withHeader('X-Inertia', 'true')
-            ->post('/admin/ai/daily-challenge/generate', ['date' => '2026-11-18']);
+            ->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => '2026-11-18']);
 
         $response->assertRedirect(route('admin.ai.daily-challenge.index'))
             ->assertSessionHasErrors('date');

@@ -46,7 +46,7 @@ final class CourseAuthoringImportTest extends TestCase
         $data = $this->course('Complete authoring test');
         $data['is_published'] = true;
         $data['lessons'][0]['faq'] = [['question' => 'When does Scrum help?', 'answer' => 'When important answers emerge through experience.']];
-        $this->actingAs($this->user(true))->post('/admin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($this->user(true))->post('/pmwayadmin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'complete-authoring-test')->firstOrFail();
         $lesson = $course->lessons[0];
         $question = $course->questions()->sole();
@@ -78,7 +78,7 @@ final class CourseAuthoringImportTest extends TestCase
         ];
         $data['lessons'][0]['glossary'] = $entries;
         $admin = $this->user(true);
-        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/pmwayadmin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'glossary-authoring')->firstOrFail();
         $this->assertSame($entries, $course->lessons[0]['glossary']);
         $key = app(CourseLessonProgress::class)->lessons($course)[0]['key'];
@@ -89,13 +89,13 @@ final class CourseAuthoringImportTest extends TestCase
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', true)->has('lesson.glossary', 2)->where('lesson.glossary.0.term', 'Framework'));
         $data['lessons'] = $course->lessons;
         $data['lessons'][0]['glossary'][0]['meaning'] = '';
-        $this->actingAs($admin)->put('/admin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertSessionHasErrors('lessons.0.glossary.0.meaning');
+        $this->actingAs($admin)->put('/pmwayadmin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertSessionHasErrors('lessons.0.glossary.0.meaning');
         $data['lessons'][0]['glossary'] = [$entries[1]];
-        $this->put('/admin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame([$entries[1]], $course->fresh()->lessons[0]['glossary']);
         $this->assertSame($key, app(CourseLessonProgress::class)->lessons($course->fresh())[0]['key']);
         $data['lessons'][0]['glossary'] = [];
-        $this->put('/admin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame([], $course->fresh()->lessons[0]['glossary']);
     }
 
@@ -106,7 +106,7 @@ final class CourseAuthoringImportTest extends TestCase
         $data['is_published'] = true;
         $data['lesson_image_indices'] = [0];
         $admin = $this->user(true);
-        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR), 'lesson_images' => [UploadedFile::fake()->image('lesson.png', 100, 100)]])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/pmwayadmin/learning/courses', ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR), 'lesson_images' => [UploadedFile::fake()->image('lesson.png', 100, 100)]])->assertRedirect()->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'lesson-image-authoring')->firstOrFail();
         $path = $course->lessons[0]['image_path'];
         \Illuminate\Support\Facades\Storage::disk('local')->assertExists($path);
@@ -121,9 +121,9 @@ final class CourseAuthoringImportTest extends TestCase
         unset($data['lesson_image_indices']);
         $data['lessons'][0]['image_url'] = 'http://example.com/invalid.png';
         $data['lessons'][0]['image_path'] = null;
-        $this->actingAs($admin)->put('/admin/learning/courses/'.$course->id, $data)->assertSessionHasErrors('lessons.0.image_url');
+        $this->actingAs($admin)->put('/pmwayadmin/learning/courses/'.$course->id, $data)->assertSessionHasErrors('lessons.0.image_url');
         $data['lessons'][0]['image_url'] = 'https://example.com/lesson.png';
-        $this->put('/admin/learning/courses/'.$course->id, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('lesson.image_url', 'https://example.com/lesson.png')->missing('lesson.image_path'));
         $this->get($url.'/image')->assertNotFound();
     }
@@ -133,16 +133,16 @@ final class CourseAuthoringImportTest extends TestCase
         $first = $this->course('Bulk authoring first');
         $first['is_published'] = true;
         $second = $this->course('Bulk authoring second');
-        $url = '/admin/learning/courses/import';
+        $url = '/pmwayadmin/learning/courses/import';
         $this->actingAs($this->user())->post($url, ['file' => $this->file([$first, $second])])->assertForbidden();
-        $this->actingAs($this->user(true))->post($url, ['file' => $this->file([$first, $second])])->assertRedirect('/admin/learning/courses?status=draft')->assertSessionHasNoErrors();
+        $this->actingAs($this->user(true))->post($url, ['file' => $this->file([$first, $second])])->assertRedirect('/pmwayadmin/learning/courses?status=draft')->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'bulk-authoring-first')->firstOrFail();
         $this->assertFalse($course->is_published);
         $this->assertDatabaseHas('learning_courses', ['slug' => 'bulk-authoring-second', 'is_published' => false]);
         $this->assertSame(1, $course->questions()->count());
         $this->get('/learning/courses/'.$course->slug)->assertNotFound();
         $this->post($url, ['file' => $this->file([$first])])->assertSessionHasErrors('file');
-        $this->patch('/admin/learning/courses/'.$course->id.'/publish')->assertRedirect();
+        $this->patch('/pmwayadmin/learning/courses/'.$course->id.'/publish')->assertRedirect();
         $this->assertTrue($course->fresh()->is_published);
     }
 
@@ -151,17 +151,17 @@ final class CourseAuthoringImportTest extends TestCase
         $first = $this->course('Atomic authoring first');
         $second = $this->course('Atomic authoring second');
         $second['lessons'][0]['knowledge_checks'][0]['correct_option'] = 'E';
-        $this->actingAs($this->user(true))->post('/admin/learning/courses/import', ['file' => $this->file([$first, $second])])->assertSessionHasErrors('courses.1.lessons.0.knowledge_checks.0.correct_option');
+        $this->actingAs($this->user(true))->post('/pmwayadmin/learning/courses/import', ['file' => $this->file([$first, $second])])->assertSessionHasErrors('courses.1.lessons.0.knowledge_checks.0.correct_option');
         $this->assertDatabaseMissing('learning_courses', ['slug' => 'atomic-authoring-first']);
         $this->assertDatabaseMissing('learning_courses', ['slug' => 'atomic-authoring-second']);
-        $this->post('/admin/learning/courses', $second)->assertSessionHasErrors('lessons.0.knowledge_checks.0.correct_option');
+        $this->post('/pmwayadmin/learning/courses', $second)->assertSessionHasErrors('lessons.0.knowledge_checks.0.correct_option');
     }
 
     public function test_edit_keeps_existing_questions_and_appends_new_ones_to_stable_lesson_uid(): void
     {
         $this->actingAs($this->user(true));
         $data = $this->course('Stable authoring test');
-        $this->post('/admin/learning/courses', $data)->assertSessionHasNoErrors();
+        $this->post('/pmwayadmin/learning/courses', $data)->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'stable-authoring-test')->firstOrFail();
         $original = $course->questions()->sole();
         $question = $data['lessons'][0]['knowledge_checks'][0];
@@ -170,7 +170,7 @@ final class CourseAuthoringImportTest extends TestCase
         $question['explanation'] = 'Adaptive delivery uses frequent feedback.';
         $data['lessons'] = $course->lessons;
         $data['lessons'][0]['knowledge_checks'] = [$question];
-        $this->put('/admin/learning/courses/'.$course->id, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, $data)->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(2, $course->questions()->count());
         $this->assertDatabaseHas('learning_course_questions', ['id' => $original->id, 'lesson_uid' => $original->lesson_uid]);
         $this->assertSame($original->lesson_uid, $course->fresh()->lessons[0]['uid']);

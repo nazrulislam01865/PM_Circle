@@ -16,7 +16,7 @@ final class DailyChallengeFullPageReviewTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/daily-challenge/workspace';
+    private const BASE = '/pmwayadmin/ai/daily-challenge/workspace';
 
     public function test_review_loads_one_draft_and_private_cover_without_exposing_content_on_list(): void
     {

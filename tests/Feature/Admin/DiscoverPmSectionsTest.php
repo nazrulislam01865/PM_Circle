@@ -22,10 +22,10 @@ final class DiscoverPmSectionsTest extends TestCase
         $this->actingAs($admin);
         $version = 0;
         foreach (PublicPageContent::defaults('discover-pm-public') as $section => $fields) {
-            $this->get("/admin/public-pages/discover-pm-public?section=$section")->assertInertia(fn (Assert $page) => $page->component('admin/PublicPageEditor')->where('section', $section));
+            $this->get("/pmwayadmin/public-pages/discover-pm-public?section=$section")->assertInertia(fn (Assert $page) => $page->component('admin/PublicPageEditor')->where('section', $section));
             if ($section === 'intro') $fields['title'] = 'Your starting point';
             if ($section === 'career-5') $fields['title'] = 'Careers in Bangladesh';
-            $this->put("/admin/public-pages/discover-pm-public/$section", ['version' => $version++, 'content' => $fields])->assertSessionHasNoErrors();
+            $this->put("/pmwayadmin/public-pages/discover-pm-public/$section", ['version' => $version++, 'content' => $fields])->assertSessionHasNoErrors();
         }
         Auth::logout();
         $this->get('/discover-pm')->assertInertia(fn (Assert $page) => $page->component('public/DiscoverPm')

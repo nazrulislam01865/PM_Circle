@@ -22,7 +22,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/ai/daily-challenge/workspace';
+    private const BASE = '/pmwayadmin/ai/daily-challenge/workspace';
     private User $admin;
 
     protected function setUp(): void
@@ -56,10 +56,10 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
 
     public function test_daily_models_are_independently_configurable_and_survive_reseeding(): void
     {
-        $url = '/admin/ai/workspace/connection/scenario_generate';
-        $reviewUrl = '/admin/ai/workspace/connection/daily_challenge_review';
+        $url = '/pmwayadmin/ai/workspace/connection/scenario_generate';
+        $reviewUrl = '/pmwayadmin/ai/workspace/connection/daily_challenge_review';
         $newModel = 'gpt-6-luna';
-        $this->postJson('/admin/ai/workspace/models', [
+        $this->postJson('/pmwayadmin/ai/workspace/models', [
             'name' => 'GPT-6 Luna', 'code' => $newModel, 'provider' => 'openai',
             'capability' => 'Text generation', 'enabled' => true, 'availability' => 'Active',
         ])->assertOk();
@@ -68,7 +68,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
         $this->assertContains($newModel, $this->getJson($url)->assertOk()->json('unpriced_models'));
         $this->assertNotContains($newModel, $this->getJson($url)->assertOk()->json('models'));
         $this->putJson($url, $change)->assertUnprocessable();
-        $this->postJson('/admin/ai/model-prices', [
+        $this->postJson('/pmwayadmin/ai/model-prices', [
             'model' => $newModel, 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1,
             'output_usd_per_m' => 2, 'reason' => 'Synthetic regression test pricing',
         ])->assertCreated();
@@ -99,7 +99,7 @@ final class DailyChallengeWorkspaceSettingsTest extends TestCase
             'secret_encrypted' => Crypt::encryptString('synthetic-workspace-key1'), 'enabled' => true,
             'health_code' => 'OPERATION_VERIFIED', 'checked_at' => now(), 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->putJson('/admin/ai/workspace/connection/'.$operation, [
+        $this->putJson('/pmwayadmin/ai/workspace/connection/'.$operation, [
             'credential_id' => $credential, 'expected' => 'default', 'primary_model' => 'gpt-5-nano', 'expected_model' => 'gpt-5-nano',
         ])->assertOk();
         return $credential;

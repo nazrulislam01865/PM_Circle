@@ -5,7 +5,7 @@
     $component = (string) ($page['component'] ?? '');
     $frontendBrand = $component !== '' && !str_starts_with($component, 'admin/')
         && $component !== 'auth/admin-login' && !str_starts_with($component, 'errors/')
-        && !request()->is('admin', 'admin/*', 'home/admin', 'home/admin/*');
+        && !\App\Support\ApplicationPath::matches(request(), 'admin', 'admin/*');
     // The administration area and its login stay in English.
     $pageLanguage = str_starts_with($component, 'admin/') || $component === 'auth/admin-login' ? 'en' : \App\Support\PageLanguage::current(request());
 @endphp

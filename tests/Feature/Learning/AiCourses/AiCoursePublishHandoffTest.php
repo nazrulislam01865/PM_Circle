@@ -27,8 +27,8 @@ final class AiCoursePublishHandoffTest extends TestCase
         $draft = $this->createDraft($author, ['topic' => 'An original engineering topic', 'mode' => 'manual', 'lessons' => [
             ['title' => 'Identify a risk', 'outcome' => 'Write a risk entry', 'minutes' => 5, 'module' => 'Core'],
         ]]);
-        $base = "/admin/learning/ai-courses/{$draft->id}";
-        $queue = '/admin/learning/ai-courses/review';
+        $base = "/pmwayadmin/learning/ai-courses/{$draft->id}";
+        $queue = '/pmwayadmin/learning/ai-courses/review';
         $lesson = $draft->lessons()->sole();
 
         $this->get($queue)->assertInertia(fn (Assert $page) => $page->has('drafts', 0));
@@ -62,7 +62,7 @@ final class AiCoursePublishHandoffTest extends TestCase
     {
         config(['pmwaypoint.ai_courses_publish' => true]);
         $draft = $this->reviewedDraft($this->admin(), 1);
-        $base = "/admin/learning/ai-courses/{$draft->id}";
+        $base = "/pmwayadmin/learning/ai-courses/{$draft->id}";
         $this->post("$base/approve", ['confirm_facts' => 1, 'confirm_learner' => 1])->assertSessionHasNoErrors();
         $draft->refresh()->forceFill(['confirm_learner_at' => null])->save();
         $this->post("$base/publish")->assertSessionHasErrors('publish');

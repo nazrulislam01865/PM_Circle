@@ -26,7 +26,7 @@ final class DynamicAiProviderTest extends TestCase
         config()->set(['pm-ai.enabled'=>true, 'pm-ai.editorial_enabled'=>true, 'pm-ai.daily_challenge_skip_generation_moderation'=>false, 'pm-ai.global_daily_budget_usd'=>10, 'pm-ai.editorial_budget_usd'=>5]);
         $admin = User::factory()->create(['is_admin'=>true, 'status'=>'active', 'email_verified_at'=>now()]);
         $this->actingAs($admin);
-        $base = '/admin/ai/workspace';
+        $base = '/pmwayadmin/ai/workspace';
         $this->postJson($base.'/providers', ['name'=>'Future Test','adapter'=>'future_test','status'=>'Active'])->assertOk();
         $provider = DB::table('ai_workspace_providers')->where('adapter','future_test')->value('id');
         $this->assertDatabaseHas('ai_workspace_slots',['slot'=>'future_test_api_key']);
@@ -60,7 +60,7 @@ final class DynamicAiProviderTest extends TestCase
         // A deployment operator changes only this model's profile; the existing key and routes remain assigned.
         config()->set('pm-ai-providers.compatible.future_test.models', [$model=>['output_format'=>'json_object','diagnostic_output_tokens'=>2048,'safety_output_tokens'=>1536]]);
         DB::table('ai_features')->where('code', 'scenario_generate')->update(['enabled'=>true]);
-        $diagnostic = '/admin/ai/feature-connection/daily-challenge';
+        $diagnostic = '/pmwayadmin/ai/feature-connection/daily-challenge';
         // The app now executes diagnostics inline after commit (no queue); hold that call to inspect the open reservation first.
         $held = new class { public array $ids = []; public function execute(int $id): void { $this->ids[] = $id; } public function fail(int $id, string $code): void {} };
         $this->instance(AiExecutionService::class, $held);
@@ -87,8 +87,8 @@ final class DynamicAiProviderTest extends TestCase
     public function test_unknown_provider_and_cross_provider_model_registration_are_rejected(): void
     {
         $this->actingAs(User::factory()->create(['is_admin'=>true,'status'=>'active','email_verified_at'=>now()]));
-        $this->postJson('/admin/ai/workspace/providers',['name'=>'Unknown','adapter'=>'unknown_transport','status'=>'Active'])->assertUnprocessable();
-        $this->postJson('/admin/ai/workspace/models',['name'=>'Wrong provider','code'=>'gpt-6-luna','provider'=>'openrouter','capability'=>'Text generation','enabled'=>true])->assertUnprocessable();
+        $this->postJson('/pmwayadmin/ai/workspace/providers',['name'=>'Unknown','adapter'=>'unknown_transport','status'=>'Active'])->assertUnprocessable();
+        $this->postJson('/pmwayadmin/ai/workspace/models',['name'=>'Wrong provider','code'=>'gpt-6-luna','provider'=>'openrouter','capability'=>'Text generation','enabled'=>true])->assertUnprocessable();
         $this->assertFalse(AiProviderRegistry::validModel('unknown_transport','unknown/model'));
     }
 }

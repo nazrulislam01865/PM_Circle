@@ -23,7 +23,7 @@ final class WorkspaceConnectionSelectionTest extends TestCase
         $id = DB::table('ai_workspace_credentials')->insertGetId(['slot' => 'daily_challenge_api_key', 'name' => 'Daily selected', 'secret_encrypted' => Crypt::encryptString('synthetic-private-secret'), 'suffix' => 'cret', 'enabled' => true, 'provider_id' => $provider, 'health_code' => 'OPERATION_VERIFIED', 'checked_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'scenario_generate', 'strategy' => 'primary_only', 'daily_usd' => 1.25, 'created_at' => now(), 'updated_at' => now()]);
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
-        $url = '/admin/ai/workspace/connection/scenario_generate';
+        $url = '/pmwayadmin/ai/workspace/connection/scenario_generate';
         $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('selected', 'default')->assertJsonPath('credentials.0.id', (string) $id)->assertDontSee('synthetic-private-secret');
         $data = ['credential_id' => $id, 'expected' => 'default', 'primary_model' => 'gpt-5-nano', 'expected_model' => 'gpt-5-nano'];
         $this->putJson($url, $data)->assertOk();

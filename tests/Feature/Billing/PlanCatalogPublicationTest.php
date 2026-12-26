@@ -16,7 +16,7 @@ final class PlanCatalogPublicationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const BASE = '/admin/membership-validity';
+    private const BASE = '/pmwayadmin/membership-validity';
 
     protected function setUp(): void
     {
@@ -105,12 +105,12 @@ final class PlanCatalogPublicationTest extends TestCase
         $section = PublicPageContent::defaults('compare-plans')['community'];
         $section['rows'] = [['label' => 'Coaching schedule', 'icon' => 'FileText', 'free' => 'Not included', 'plus' => 'Monthly', 'pro' => 'Weekly',
             'plan_values' => ['trial4' => 'Kick-off workshop']]];
-        $this->put('/admin/public-pages/compare-plans/community', ['version' => 0, 'content' => $section])->assertSessionHasNoErrors();
+        $this->put('/pmwayadmin/public-pages/compare-plans/community', ['version' => 0, 'content' => $section])->assertSessionHasNoErrors();
         $guestView = fn () => PublicPageContent::membershipComparison()['community']['rows'][0];
         $this->assertArrayNotHasKey('plan_values', $guestView());
         $bad = $section;
         $bad['rows'][0]['plan_values']['ghost'] = 'Not configured';
-        $this->put('/admin/public-pages/compare-plans/community', ['version' => 1, 'content' => $bad])->assertSessionHasErrors('content.rows.0.plan_values');
+        $this->put('/pmwayadmin/public-pages/compare-plans/community', ['version' => 1, 'content' => $bad])->assertSessionHasErrors('content.rows.0.plan_values');
         $this->put(self::BASE.'/durations', ['plan' => $p->code, 'months' => 2, 'amount_minor' => 0, 'active' => true])->assertSessionHasNoErrors();
         $this->put(self::BASE.'/signup-plans/'.$p->code, ['name' => 'Team trial', 'benefits' => [], 'signup_visible' => true])->assertSessionHasNoErrors();
         $this->state($p, 'publish')->assertSessionHasNoErrors();

@@ -1,3 +1,4 @@
+import { canonicalPath } from '@/lib/application-url';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -25,7 +26,7 @@ if (typeof document !== 'undefined') {
         }
         const path = new URL(page.url, window.location.origin).pathname;
         const frontend = !page.component.startsWith('admin/') && !page.component.startsWith('errors/')
-            && page.component !== 'auth/admin-login' && !/^\/(?:home\/)?admin(?:\/|$)/.test(path);
+            && page.component !== 'auth/admin-login' && !/^\/admin(?:\/|$)/.test(canonicalPath(path));
         if (frontend) document.documentElement.dataset.pmBrand = 'growth';
         else delete document.documentElement.dataset.pmBrand;
     });

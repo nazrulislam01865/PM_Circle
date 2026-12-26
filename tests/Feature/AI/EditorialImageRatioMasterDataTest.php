@@ -16,7 +16,7 @@ final class EditorialImageRatioMasterDataTest extends TestCase
 
     private const CATEGORY = HomepageMasterData::EDITORIAL_IMAGE_RATIO;
 
-    private const IMAGE_CONNECTION = '/admin/ai/workspace/image-connection';
+    private const IMAGE_CONNECTION = '/pmwayadmin/ai/workspace/image-connection';
 
     protected function setUp(): void
     {
@@ -29,7 +29,7 @@ final class EditorialImageRatioMasterDataTest extends TestCase
 
     public function test_presets_are_seeded_and_admin_can_add_relabel_reorder_and_deactivate_them(): void
     {
-        $this->get('/admin/master-data?category='.self::CATEGORY)->assertOk()
+        $this->get('/pmwayadmin/master-data?category='.self::CATEGORY)->assertOk()
             ->assertInertia(fn ($page) => $page->component('admin/MasterData')->where('selectedCategory', self::CATEGORY));
         $this->getJson(self::IMAGE_CONNECTION)->assertOk()
             ->assertJsonPath('ratio_presets', [
@@ -38,13 +38,13 @@ final class EditorialImageRatioMasterDataTest extends TestCase
                 ['value' => '2:3', 'label' => 'Portrait · 2:3'],
             ])->assertJsonPath('standard_sizes', ['1536x1024', '1024x1024', '1024x1536']);
 
-        $this->post('/admin/master-data', ['category' => self::CATEGORY, 'value' => '16:9', 'label' => 'Widescreen'])->assertRedirect();
+        $this->post('/pmwayadmin/master-data', ['category' => self::CATEGORY, 'value' => '16:9', 'label' => 'Widescreen'])->assertRedirect();
         $preset = MasterDataOption::query()->where('category', self::CATEGORY)->where('value', '16:9')->firstOrFail();
-        $this->patch('/admin/master-data/'.$preset->id, ['label' => 'Landscape · 16:9', 'sort_order' => 1, 'is_active' => true])->assertRedirect();
+        $this->patch('/pmwayadmin/master-data/'.$preset->id, ['label' => 'Landscape · 16:9', 'sort_order' => 1, 'is_active' => true])->assertRedirect();
         $this->getJson(self::IMAGE_CONNECTION)->assertOk()->assertJsonPath('ratio_presets.0', ['value' => '16:9', 'label' => 'Landscape · 16:9']);
 
         DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->update(['image_size' => '1536x864']);
-        $this->patch('/admin/master-data/'.$preset->id, ['label' => 'Landscape · 16:9', 'sort_order' => 1, 'is_active' => false])->assertRedirect();
+        $this->patch('/pmwayadmin/master-data/'.$preset->id, ['label' => 'Landscape · 16:9', 'sort_order' => 1, 'is_active' => false])->assertRedirect();
         $response = $this->getJson(self::IMAGE_CONNECTION)->assertOk()->assertJsonPath('size', '1536x864');
         $this->assertNotContains('16:9', array_column($response->json('ratio_presets'), 'value'));
         $this->assertDatabaseHas('ai_workspace_slots', ['slot' => 'editorial_image_api_key', 'image_size' => '1536x864']);
@@ -56,7 +56,7 @@ final class EditorialImageRatioMasterDataTest extends TestCase
     public function test_invalid_and_duplicate_presets_are_rejected_without_provider_requests(): void
     {
         foreach (['custom', '1536x864', '1080x1920', '0:9', '16:0', '3:2', '6:4', '-1:2'] as $value) {
-            $this->postJson('/admin/master-data', ['category' => self::CATEGORY, 'value' => $value, 'label' => 'Invalid'])->assertUnprocessable()->assertJsonValidationErrors('value');
+            $this->postJson('/pmwayadmin/master-data', ['category' => self::CATEGORY, 'value' => $value, 'label' => 'Invalid'])->assertUnprocessable()->assertJsonValidationErrors('value');
         }
         $this->assertSame(3, MasterDataOption::query()->where('category', self::CATEGORY)->count());
         Http::assertNothingSent();
@@ -64,10 +64,10 @@ final class EditorialImageRatioMasterDataTest extends TestCase
 
     public function test_ratio_creation_is_independent_of_resolution_and_normalizes_duplicates(): void
     {
-        $this->post('/admin/master-data', ['category' => self::CATEGORY, 'value' => '32:18', 'label' => 'Widescreen'])->assertRedirect();
+        $this->post('/pmwayadmin/master-data', ['category' => self::CATEGORY, 'value' => '32:18', 'label' => 'Widescreen'])->assertRedirect();
         $this->assertDatabaseHas('master_data_options', ['category' => self::CATEGORY, 'value' => '16:9']);
-        $this->postJson('/admin/master-data', ['category' => self::CATEGORY, 'value' => '16:9', 'label' => 'Duplicate'])->assertUnprocessable()->assertJsonValidationErrors('value');
-        $this->post('/admin/master-data', ['category' => self::CATEGORY, 'value' => '4:1', 'label' => 'Panorama'])->assertRedirect();
+        $this->postJson('/pmwayadmin/master-data', ['category' => self::CATEGORY, 'value' => '16:9', 'label' => 'Duplicate'])->assertUnprocessable()->assertJsonValidationErrors('value');
+        $this->post('/pmwayadmin/master-data', ['category' => self::CATEGORY, 'value' => '4:1', 'label' => 'Panorama'])->assertRedirect();
         $this->assertDatabaseHas('master_data_options', ['category' => self::CATEGORY, 'value' => '4:1']);
         Http::assertNothingSent();
     }
@@ -103,8 +103,8 @@ final class EditorialImageRatioMasterDataTest extends TestCase
     public function test_member_cannot_manage_or_read_editorial_image_presets(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => false, 'status' => 'active', 'email_verified_at' => now()]));
-        $this->get('/admin/master-data?category='.self::CATEGORY)->assertForbidden();
-        $this->postJson('/admin/master-data', ['category' => self::CATEGORY, 'value' => '16:9', 'label' => 'Widescreen'])->assertForbidden();
+        $this->get('/pmwayadmin/master-data?category='.self::CATEGORY)->assertForbidden();
+        $this->postJson('/pmwayadmin/master-data', ['category' => self::CATEGORY, 'value' => '16:9', 'label' => 'Widescreen'])->assertForbidden();
         $this->getJson(self::IMAGE_CONNECTION)->assertForbidden();
         Http::assertNothingSent();
     }

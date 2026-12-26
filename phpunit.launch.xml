@@ -20,6 +20,8 @@
              FreeReleasePolicyTest explicitly runs the default Free release, with fake providers. -->
         <env name="PMWAYPOINT_RELEASE_STAGE" value="commercial" force="true"/>
         <env name="COMING_SOON_ENABLED" value="true" force="true"/>
+        <!-- Exercise the opt-in countdown and signup fixtures. RootRedirectTest also exercises the muted default. -->
+        <env name="COMING_SOON_REDIRECT_HOME" value="false" force="true"/>
         <!-- Keeps the retired Insights module covered; InsightsRetiredTest switches it off. -->
         <env name="INSIGHTS_ENABLED" value="true" force="true"/>
         <!-- Keep PHPUnit independent of any cached local/production application config. -->

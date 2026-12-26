@@ -21,9 +21,15 @@ export function applicationPrefix(): string {
 }
 
 export function canonicalPath(path: string): string {
-    if (!/^\/home(?:[/?#]|$)/.test(path)) return path;
-    const rest = path.slice(5);
-    return rest.startsWith('/') ? rest : `/${rest}`;
+    if (/^\/home(?:[/?#]|$)/.test(path)) {
+        const rest = path.slice(5);
+        path = rest.startsWith('/') ? rest : `/${rest}`;
+    }
+    // Match the stable logical keys used by navigation, permissions and loading layouts.
+    return path
+        .replace(/^\/pmwayadmin(?:\/dashboard)?\/?(?=[?#]|$)/, '/admin')
+        .replace(/^\/pmwayadmin\/newsroom(?=[/?#]|$)/, '/admin/newsletter')
+        .replace(/^\/pmwayadmin(?=[/?#]|$)/, '/admin');
 }
 
 function isApplicationPath(path: string): boolean {
@@ -36,10 +42,14 @@ function isApplicationPath(path: string): boolean {
 function mapPath(path: string): string {
     const logical = canonicalPath(path).replace(/^\/pm-trends(?=\/|[?#]|$)/, '/insights');
     if (!isApplicationPath(logical)) return path;
+    const external = logical
+        .replace(/^\/admin\/?(?=[?#]|$)/, '/pmwayadmin/dashboard')
+        .replace(/^\/admin\/newsletter(?=[/?#]|$)/, '/pmwayadmin/newsroom')
+        .replace(/^\/admin(?=[/?#]|$)/, '/pmwayadmin');
     const prefix = applicationPrefix();
-    if (!prefix) return logical;
-    if (logical === '/') return prefix;
-    return `${prefix}${logical}`;
+    if (!prefix) return external;
+    if (external === '/') return prefix;
+    return `${prefix}${external}`;
 }
 
 function mapString(value: string): string {

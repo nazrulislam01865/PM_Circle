@@ -46,10 +46,10 @@ final class CourseMasterDataTest extends TestCase
 
     public function test_admin_can_add_course_category_and_use_it_in_course_editor(): void
     {
-        $this->post('/admin/master-data', [
+        $this->post('/pmwayadmin/master-data', [
             'category' => 'course_category', 'value' => 'Business Analysis', 'label' => 'Business Analysis',
         ])->assertRedirect();
-        $this->post('/admin/learning/courses', $this->courseData([
+        $this->post('/pmwayadmin/learning/courses', $this->courseData([
             'title' => 'Custom Course Category', 'category' => 'Business Analysis',
         ]))->assertRedirect();
         $this->assertDatabaseHas('learning_courses', [
@@ -62,7 +62,7 @@ final class CourseMasterDataTest extends TestCase
         MasterDataOption::query()->where('category', 'course_category')
             ->where('value', 'Project Management')->update(['is_active' => false]);
         $this->assertNotContains('Project Management', CourseMasterData::values()['course_category']);
-        $this->post('/admin/learning/courses', $this->courseData())->assertSessionHasErrors('category');
+        $this->post('/pmwayadmin/learning/courses', $this->courseData())->assertSessionHasErrors('category');
     }
 
     public function test_archived_category_is_preserved_when_updating_existing_course(): void
@@ -72,7 +72,7 @@ final class CourseMasterDataTest extends TestCase
             ->where('value', $course->category)->update(['is_active' => false]);
         $choices = CourseMasterData::options(['course_category' => $course->category]);
         $this->assertContains($course->category, array_column($choices['course_category'], 'value'));
-        $this->put('/admin/learning/courses/'.$course->id, $this->courseData([
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, $this->courseData([
             'title' => $course->title, 'category' => $course->category,
             'level' => $course->level, 'access_tier' => $course->access_tier,
         ]))->assertRedirect();
@@ -80,7 +80,7 @@ final class CourseMasterDataTest extends TestCase
 
     public function test_unsupported_access_tier_cannot_be_created_from_master_data(): void
     {
-        $this->post('/admin/master-data', [
+        $this->post('/pmwayadmin/master-data', [
             'category' => 'course_access', 'value' => 'enterprise', 'label' => 'Enterprise',
         ])->assertSessionHasErrors('value');
         $this->assertDatabaseMissing('master_data_options', [
@@ -90,7 +90,7 @@ final class CourseMasterDataTest extends TestCase
     public function test_takeaway_options_are_managed_by_master_data(): void
     {
         $this->assertSame(['idea', 'definition', 'example', 'practical_implication'], CourseMasterData::values()['course_takeaway_type']);
-        $this->post('/admin/master-data', [
+        $this->post('/pmwayadmin/master-data', [
             'category' => 'course_takeaway_type', 'value' => 'case_study', 'label' => 'Case study',
         ])->assertRedirect();
         $this->assertContains('case_study', CourseMasterData::values()['course_takeaway_type']);

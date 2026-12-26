@@ -35,7 +35,7 @@ final class PublicChromeRoutingTest extends TestCase
         $root = config('launch.enabled') ? '/home' : '';
         $this->get($root.'/login')->assertOk()->assertInertia(fn (Assert $p) => $p->component('auth/login'));
         $this->get($root.'/dashboard')->assertRedirect(route('login'));
-        $this->get($root.'/admin')->assertRedirect(route('admin.login'));
+        $this->get($root.'/pmwayadmin/dashboard')->assertRedirect(route('admin.login'));
         $this->get($root.'/help-center/guides')->assertRedirect(route('login'));
         $member = User::factory()->create(['onboarding_step' => 3, 'status' => 'active', 'email_verified_at' => now()]);
         $this->actingAs($member)->get($root ?: '/')->assertRedirect(route('dashboard'));

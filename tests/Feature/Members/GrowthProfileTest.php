@@ -63,7 +63,7 @@ final class GrowthProfileTest extends TestCase
     {
         $owner = $this->member();
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'onboarding_step' => 3]);
-        $this->actingAs($admin)->put('/admin/page-visibility', ['version' => 0, 'settings' => [
+        $this->actingAs($admin)->put('/pmwayadmin/page-visibility', ['version' => 0, 'settings' => [
             'members' => ['enabled' => false, 'reason' => 'Directory offline'],
         ]])->assertSessionHasNoErrors();
         $this->actingAs($owner);
@@ -102,7 +102,7 @@ final class GrowthProfileTest extends TestCase
         $owner->profile()->update(['visibility' => 'public']);
         $this->get($ownerPage)->assertOk()->assertInertia(fn ($p) => $p->where('publicProfileAvailable', true)->where('publicProfileUrl', route('members.show', $owner->id, false)));
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'onboarding_step' => 3]);
-        $this->actingAs($admin)->put('/admin/module-control', ['version' => 0, 'modules' => [
+        $this->actingAs($admin)->put('/pmwayadmin/module-control', ['version' => 0, 'modules' => [
             'members' => ['public' => false, 'members' => true],
         ]])->assertSessionHasNoErrors();
         $this->actingAs($owner)->get($ownerPage)->assertOk()

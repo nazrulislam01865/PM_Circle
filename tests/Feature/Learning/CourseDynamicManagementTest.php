@@ -46,7 +46,7 @@ final class CourseDynamicManagementTest extends TestCase
 
     private function createCourse(): LearningCourse
     {
-        $this->actingAs($this->member(true))->post('/admin/learning/courses', ['course_payload' => json_encode($this->payload(), JSON_THROW_ON_ERROR)])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($this->member(true))->post('/pmwayadmin/learning/courses', ['course_payload' => json_encode($this->payload(), JSON_THROW_ON_ERROR)])->assertSessionHasNoErrors()->assertRedirect();
         return LearningCourse::query()->where('slug', 'dynamic-learning-test')->firstOrFail();
     }
 
@@ -113,19 +113,19 @@ final class CourseDynamicManagementTest extends TestCase
             'source_attribution' => 'Source and license',
             'course_note' => 'Independent course.',
         ];
-        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post('/pmwayadmin/learning/courses', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)])->assertSessionHasNoErrors();
         $course = LearningCourse::query()->where('slug', 'dynamic-learning-test')->firstOrFail();
         $this->assertSame($payload['overview'], $course->overview);
         foreach (['audience', 'language', 'source_attribution', 'course_note'] as $field) {
             $this->assertSame($payload['presentation'][$field], $course->presentation[$field]);
         }
-        $this->get('/admin/learning/courses/'.$course->id.'/edit')->assertInertia(fn (Assert $page) => $page->where('course.presentation.course_note', 'Independent course.'));
+        $this->get('/pmwayadmin/learning/courses/'.$course->id.'/edit')->assertInertia(fn (Assert $page) => $page->where('course.presentation.course_note', 'Independent course.'));
         $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page->where('course.overview', 'Course overview.')->where('course.presentation.audience', 'New Scrum practitioners')->where('course.presentation.language', 'English')->where('course.presentation.source_attribution', 'Source and license')->where('course.presentation.course_note', 'Independent course.'));
         $payload['presentation']['course_note'] = str_repeat('x', 10000);
-        $this->put('/admin/learning/courses/'.$course->id, $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, $payload)->assertSessionHasNoErrors()->assertRedirect();
         $this->assertSame($payload['presentation']['course_note'], $course->fresh()->presentation['course_note']);
         $payload['presentation']['course_note'] = str_repeat('x', 10001);
-        $this->put('/admin/learning/courses/'.$course->id, $payload)->assertSessionHasErrors('presentation.course_note');
+        $this->put('/pmwayadmin/learning/courses/'.$course->id, $payload)->assertSessionHasErrors('presentation.course_note');
         $this->assertSame(str_repeat('x', 10000), $course->fresh()->presentation['course_note']);
     }
 
@@ -133,14 +133,14 @@ final class CourseDynamicManagementTest extends TestCase
     {
         $admin = $this->member(true);
         $payload = $this->payload();
-        $response = $this->actingAs($admin)->post('/admin/learning/courses?editor_section=course-lessons&tab=questions&lesson_position=0', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)]);
+        $response = $this->actingAs($admin)->post('/pmwayadmin/learning/courses?editor_section=course-lessons&tab=questions&lesson_position=0', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)]);
         $course = LearningCourse::query()->where('slug', 'dynamic-learning-test')->firstOrFail();
         $uid = $course->lessons[0]['uid'];
         $destination = route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => 'course-lessons', 'tab' => 'questions', 'lesson' => $uid]);
         $response->assertSessionHasNoErrors()->assertRedirect($destination);
         $payload['lessons'] = $course->lessons;
         $payload['title'] = 'Updated course title';
-        $base = '/admin/learning/courses/'.$course->id;
+        $base = '/pmwayadmin/learning/courses/'.$course->id;
         $this->put($base.'?editor_section=course-lessons&tab=questions&lesson='.$uid, $payload)->assertSessionHasNoErrors()->assertRedirect($destination);
         $this->assertSame('Updated course title', $course->fresh()->title);
         $this->get($destination)->assertInertia(fn (Assert $page) => $page->where('editorSection', 'course-lessons')->where('lessonContent.initialLesson', $uid));
@@ -151,11 +151,11 @@ final class CourseDynamicManagementTest extends TestCase
     {
         $admin = $this->member(true);
         $payload = [...$this->payload(), 'certificate_enabled' => true];
-        $this->actingAs($admin)->post('/admin/learning/courses', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)])
+        $this->actingAs($admin)->post('/pmwayadmin/learning/courses', ['course_payload' => json_encode($payload, JSON_THROW_ON_ERROR)])
             ->assertSessionHasNoErrors()->assertRedirect();
         $course = LearningCourse::query()->where('slug', 'dynamic-learning-test')->firstOrFail();
         $this->assertTrue($course->certificate_enabled);
-        $base = '/admin/learning/courses/'.$course->id;
+        $base = '/pmwayadmin/learning/courses/'.$course->id;
         $this->get($base.'/edit')->assertInertia(fn (Assert $page) => $page->where('course.certificateEnabled', true));
         $payload['lessons'] = $course->lessons;
         $payload['certificate_enabled'] = false;
@@ -304,7 +304,7 @@ final class CourseDynamicManagementTest extends TestCase
     {
         $course = $this->createCourse();
         $uid = $course->lessons[0]['uid'];
-        $base = '/admin/learning/courses/'.$course->id;
+        $base = '/pmwayadmin/learning/courses/'.$course->id;
         $data = ['title' => 'Planning document', 'section_title' => 'Delivery', 'lesson_uid' => $uid, 'kind' => 'link', 'url' => 'https://example.org/planning', 'is_published' => true];
         $this->post($base.'/resources', [...$data, 'lesson_uid' => (string) Str::uuid()])->assertSessionHasErrors('lesson_uid');
         $this->post($base.'/resources', [...$data, 'lesson_uid' => null])->assertSessionHasErrors('lesson_uid');
@@ -334,7 +334,7 @@ final class CourseDynamicManagementTest extends TestCase
     public function test_published_resources_from_all_lessons_appear_together_without_leaking_draft_or_cross_lesson_files(): void
     {
         $course = $this->createCourse();
-        $base = '/admin/learning/courses/'.$course->id;
+        $base = '/pmwayadmin/learning/courses/'.$course->id;
         foreach ([['Planning link', 0, true], ['Quality link', 1, true], ['Draft link', 1, false]] as [$title, $index, $published]) {
             $this->post($base.'/resources', [
                 'title' => $title, 'section_title' => 'Delivery', 'lesson_uid' => $course->lessons[$index]['uid'],
@@ -357,7 +357,7 @@ final class CourseDynamicManagementTest extends TestCase
     {
         Storage::fake('local');
         $course = $this->createCourse();
-        $base = '/admin/learning/courses/'.$course->id;
+        $base = '/pmwayadmin/learning/courses/'.$course->id;
         $file = UploadedFile::fake()->create('planning.pdf', 8, 'application/pdf');
         $this->post($base.'/resources', [
             'title' => 'Planning PDF', 'section_title' => 'Delivery', 'lesson_uid' => $course->lessons[0]['uid'],
@@ -400,7 +400,7 @@ final class CourseDynamicManagementTest extends TestCase
         $this->assertTrue($review->is_published);
         auth()->logout();
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('course.reviewCount', 1)->where('course.rating', 5)->where('ratingDistribution', [0, 0, 0, 0, 1])->where('reviews.0.body', 'Helpful course.')->missing('reviews.0.user_id')->missing('reviews.0.reviewer_name'));
-        $moderate = '/admin/learning/courses/'.$course->id.'/reviews/'.$review->id;
+        $moderate = '/pmwayadmin/learning/courses/'.$course->id.'/reviews/'.$review->id;
         $commentId = json_decode($review->comments, true)[0]['id'];
         $this->actingAs($learner)->post($url.'/reviews', ['operation' => 'edit', 'comment_id' => $commentId, 'body' => 'Updated review.'])->assertRedirect();
         $this->assertSame(1, $course->reviews()->count());

@@ -52,7 +52,7 @@ final class TranslationAi
     }
 
     /** What an administrator must fix first. The connection can be tested before it is switched on. */
-    public function problem(bool $requireEnabled = true): ?string
+    public function problem(bool $requireEnabled = true, bool $primaryOnly = false): ?string
     {
         if (! config('pm-ai.enabled') || ! config('pm-ai.editorial_enabled')) {
             return 'FEATURE_DISABLED';
@@ -65,7 +65,8 @@ final class TranslationAi
         if (! AiFeatureRouting::price($feature->model)) {
             return 'MODEL_PRICE_NOT_CONFIGURED';
         }
-        if (! $this->routing->configured(self::FEATURE, $this->slot($feature->model))) {
+        $slot = $this->slot($feature->model);
+        if (! ($primaryOnly ? $this->routing->primaryConfigured(self::FEATURE, $slot) : $this->routing->configured(self::FEATURE, $slot))) {
             return 'PROVIDER_NOT_CONFIGURED';
         }
         $runtime = app(AiRuntimeSettings::class);
@@ -89,7 +90,7 @@ final class TranslationAi
     /** One small, metered request. Nothing is stored. */
     public function test(): int
     {
-        if ($problem = $this->problem(false)) {
+        if ($problem = $this->problem(false, primaryOnly: true)) {
             throw new AiFailure($problem, 503);
         }
 
@@ -99,7 +100,7 @@ final class TranslationAi
     public function activate(bool $active, ?int $actor): void
     {
         if ($active) {
-            if ($problem = $this->problem(false)) {
+            if ($problem = $this->problem(false, primaryOnly: true)) {
                 throw ValidationException::withMessages(['enabled' => self::describe($problem)]);
             }
             if (! $this->status()['connected']) {
@@ -116,10 +117,18 @@ final class TranslationAi
     public function status(): array
     {
         $row = DB::table('ai_features')->where('code', self::FEATURE)->first(['model', 'enabled']);
+        $provider = AiFeatureRouting::primaryProvider(self::FEATURE, $row?->model);
         $slot = $this->slot($row?->model);
         $account = $this->routing->primaryAccounting(self::FEATURE, $slot);
-        $problem = $this->problem(false);
-        $last = $problem ? null : DB::table('ai_requests')->where('feature_code', self::FEATURE)->where('model', $row->model)->where('credential_ref', $account['ref'] ?? null)
+        $secret = $this->routing->primarySecret(self::FEATURE, $slot);
+        $configured = filled($row?->model) && filled($account) && filled($secret);
+        $problem = $this->problem(false, primaryOnly: true) ?? ($configured ? null : 'PROVIDER_NOT_CONFIGURED');
+        // Accounting keeps the same ID across key rotations. A current, exact connection
+        // fingerprint is required; old ledger rows and backup successes cannot verify it.
+        $last = $problem ? null : DB::table('ai_requests')->where('feature_code', self::FEATURE)
+            ->whereIn('subject_type', ['translation_test', 'translation_static'])
+            ->where('provider', $provider)->where('model', $row->model)->where('credential_ref', $account['ref'])
+            ->where('client_key', self::connectionFingerprint($provider, $row->model, $account['ref'], $secret))
             ->where('status', '!=', 'running')->orderByDesc('id')->first(['status', 'error_code', 'updated_at']);
         $connected = $last?->status === 'completed';
         $code = $problem ?? match (true) {
@@ -130,9 +139,9 @@ final class TranslationAi
         };
 
         return [
-            'model' => $row?->model, 'provider' => AiFeatureRouting::primaryProvider(self::FEATURE, $row?->model),
+            'model' => $row?->model, 'provider' => $provider,
             'credential_name' => $this->routing->primaryName(self::FEATURE, $slot),
-            'configured' => filled($row?->model) && $this->routing->configured(self::FEATURE, $slot),
+            'configured' => $configured,
             'connected' => $connected, 'enabled' => (bool) $row?->enabled,
             'code' => ['MODEL_PRICE_NOT_CONFIGURED' => 'MODEL_PRICE_MISSING'][$code] ?? $code,
             'checked_at' => $last ? Carbon::parse($last->updated_at)->toIso8601String() : null,
@@ -148,6 +157,16 @@ final class TranslationAi
     private function slot(?string $model): string
     {
         return AiFeatureRouting::slot(self::FEATURE, AiFeatureRouting::primaryProvider(self::FEATURE, $model));
+    }
+
+    /** Private, non-reversible correlation only; neither a credential nor authorization to spend. */
+    private static function connectionFingerprint(string $provider, string $model, string $ref, #[\SensitiveParameter] string $secret): string
+    {
+        $revision = preg_match('/^credential:([0-9]+)$/D', $ref, $match)
+            ? DB::table('ai_workspace_credentials')->where('id', (int) $match[1])->value('revision')
+            : null;
+
+        return hash_hmac('sha256', json_encode([$provider, $model, $ref, $revision, AiHttp::endpoint($provider, $model), $secret], JSON_THROW_ON_ERROR), (string) config('app.key'));
     }
 
     private function feature(bool $requireEnabled): object
@@ -184,14 +203,28 @@ final class TranslationAi
         $output = (int) $feature->max_output_tokens;
         $last = new AiFailure('PROVIDER_NOT_CONFIGURED', 503);
         // A backup chosen in AI Management may use another provider and model, each with its own price.
-        foreach ($this->routing->directRoutes(self::FEATURE, $feature->model) as ['provider' => $provider, 'model' => $model, 'price' => $price, 'account' => $account]) {
+        foreach ($this->routing->directRoutes(self::FEATURE, $feature->model, primaryOnly: $test) as ['provider' => $provider, 'model' => $model, 'price' => $price, 'account' => $account]) {
             $estimate = max(0.000001, ($input * (float) $price['input'] + $output * (float) $price['output']) / 1000000 * 1.2);
-            $request = $this->usage->begin(self::FEATURE, $model, $price, $estimate, $account, provider: $provider, subjectType: $test ? 'translation_test' : 'translation_static');
+            $secret = app(AiRuntimeSettings::class)->credential(AiFeatureRouting::slot(self::FEATURE, $provider));
+            if (! $secret) {
+                continue;
+            }
+            $identity = self::connectionFingerprint($provider, $model, $account['ref'], $secret);
+            $request = $this->usage->begin(self::FEATURE, $model, $price, $estimate, $account, provider: $provider, subjectType: $test ? 'translation_test' : 'translation_static', connectionFingerprint: $identity);
             try {
-                $response = AiHttp::forRequest($request, false, fn () => AiProviderRegistry::resolve($provider, app(AiProvider::class))
-                    ->generate($model, $instructions, ['_ai_feature_code' => self::FEATURE, ...$context], $schema, $output, false));
+                $response = AiHttp::forRequest($request, $test, fn () => AiProviderRegistry::resolve($provider, app(AiProvider::class))
+                    ->generate($model, $instructions, ['_ai_feature_code' => self::FEATURE, ...$context], $schema, $output, false), recheckModel: $test);
                 try {
                     $result = $this->read($this->catalog->validate(self::FEATURE, $response['result'], null, $version, $schema), $items);
+                    // A successful probe must show that the configured model can translate the
+                    // sample, not merely return an accepted JSON shape with untranslated text.
+                    if ($test) {
+                        foreach ($items as $item) {
+                            if (TranslationValidator::problems($item['text'], $result[$item['id']] ?? '', $locale)) {
+                                throw new AiFailure('INVALID_AI_RESPONSE', 503);
+                            }
+                        }
+                    }
                 } catch (AiFailure $invalid) {
                     throw new AiFailure($invalid->safeCode, 503, usage: $response);
                 }

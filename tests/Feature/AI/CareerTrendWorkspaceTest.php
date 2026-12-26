@@ -17,7 +17,7 @@ final class CareerTrendWorkspaceTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true]);
         $member = User::factory()->create(['is_admin' => false]);
-        $url = '/admin/ai/insights/drafts';
+        $url = '/pmwayadmin/ai/insights/drafts';
         $this->actingAs($member)->getJson($url)->assertForbidden();
         $this->getJson($url.'/source-readiness')->assertForbidden();
         for ($i = 0; $i < 17; $i++) {
@@ -42,7 +42,7 @@ final class CareerTrendWorkspaceTest extends TestCase
         $settings = array_replace(\App\Domain\Careers\Services\CareerTrendSettings::defaults(), ['automatic_research'=>false]);
         DB::table('career_trend_settings')->where('id',1)->update(['settings'=>json_encode($settings)]);
         $admin = User::factory()->create(['is_admin' => true]);
-        $url = '/admin/ai/insights/drafts';
+        $url = '/pmwayadmin/ai/insights/drafts';
         $data = ['automatic' => true, 'source_ids' => [], 'slot_key' => 'trend:test-idempotency'];
         $this->actingAs($admin)->getJson($url.'/source-readiness')->assertOk()->assertJsonPath('available', 0);
         config()->set('pm-ai.enabled', false);
@@ -70,12 +70,12 @@ final class CareerTrendWorkspaceTest extends TestCase
             'feature'=>'trend_draft','slot_key'=>'trend-scheduled:release-test','status'=>'pending_review','publication_at'=>now()->addDay(),
             'payload_encrypted'=>Crypt::encryptString(json_encode($content)),'source_refs_json'=>json_encode([$source]),'created_at'=>now(),'updated_at'=>now(),
         ]);
-        $url = "/admin/ai/insights/drafts/{$draft}/release";
+        $url = "/pmwayadmin/ai/insights/drafts/{$draft}/release";
         $reason = ['reason'=>'Administrator checked evidence'];
         $this->actingAs($member)->postJson($url,$reason)->assertForbidden();
         $this->actingAs($admin)->postJson($url,$reason)->assertStatus(409)->assertJsonPath('code','DRAFT_NOT_APPROVED');
-        $this->postJson("/admin/ai/editorial/{$draft}/approve",$reason)->assertOk();
-        $this->postJson("/admin/ai/editorial/{$draft}/publish",$reason)->assertStatus(409)->assertJsonPath('code','PUBLICATION_NOT_DUE');
+        $this->postJson("/pmwayadmin/ai/editorial/{$draft}/approve",$reason)->assertOk();
+        $this->postJson("/pmwayadmin/ai/editorial/{$draft}/publish",$reason)->assertStatus(409)->assertJsonPath('code','PUBLICATION_NOT_DUE');
         $this->postJson($url,$reason)->assertOk()->assertJsonPath('status','published');
         $this->postJson($url,$reason)->assertStatus(409);
         $this->assertSame(1,DB::table('trend_articles')->where('title',$content['title'])->count());
@@ -100,9 +100,9 @@ final class CareerTrendWorkspaceTest extends TestCase
         $this->assertSame(['summary'], $history->trendDuplicates($content, 90, $id));
         $this->assertSame([], $history->trendDuplicates($content, 90, $id, true));
         $admin = User::factory()->create(['is_admin' => true]);
-        $this->actingAs($admin)->getJson('/admin/ai/editorial/'.$id)->assertOk()->assertJsonPath('duplicate_fields', []);
+        $this->actingAs($admin)->getJson('/pmwayadmin/ai/editorial/'.$id)->assertOk()->assertJsonPath('duplicate_fields', []);
         DB::table('ai_editorial_drafts')->where('id',$other)->update(['status'=>'approved']);
-        $this->getJson('/admin/ai/editorial/'.$id)->assertOk()->assertJsonPath('duplicate_fields', ['summary']);
+        $this->getJson('/pmwayadmin/ai/editorial/'.$id)->assertOk()->assertJsonPath('duplicate_fields', ['summary']);
         $this->assertSame(['summary'], $history->trendDuplicates($content, 90, $id, true));
         $this->assertSame([], $history->trendDuplicates(['title'=>'Current report','summary'=>$long.' A genuinely distinct ending.'], 90, $id, true));
         $this->assertSame(['title'], $history::trendMatch(['title'=>'PROJECT MANAGEMENT!','summary'=>'New evidence'], ['title'=>'Project management','summary'=>'Different evidence']));

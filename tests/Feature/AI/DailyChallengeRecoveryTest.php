@@ -315,7 +315,7 @@ final class DailyChallengeRecoveryTest extends TestCase
     {
         [$responseId, $original] = $this->failedMemberReview();
         $memberId = DB::table('scenario_responses')->where('id',$responseId)->value('user_id');
-        $path = '/admin/ai/usage-management/request-allowances';
+        $path = '/pmwayadmin/ai/usage-management/request-allowances';
         $rule = ['enabled'=>true,'feature'=>'daily_challenge_review','period'=>'month','reason'=>'Verify member AI request limit'];
         $this->actingAs($this->admin)->putJson($path,$rule+['responses'=>0])->assertOk();
         DB::table('scenario_responses')->where('id',$responseId)->update(['ai_review_status'=>'queued']);
@@ -485,7 +485,7 @@ final class DailyChallengeRecoveryTest extends TestCase
     public function test_manual_generation_recovers_eligible_failure_and_preserves_history(): void
     {
         [$date, $draftId, $historical] = $this->failedDraft();
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', ['date' => $date])
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date])
             ->assertSessionHasNoErrors()->assertSessionHas('daily_generation_notice');
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $draftId, 'status' => 'queued', 'generation_attempts' => 4]);
         $this->assertDatabaseHas('ai_requests', ['id' => $historical, 'status' => 'failed']);
@@ -496,10 +496,10 @@ final class DailyChallengeRecoveryTest extends TestCase
     {
         [$date, $draftId, $historical] = $this->failedDraft();
         DB::table('ai_requests')->where('id', $historical)->update(['status' => 'provider_status_unknown']);
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');
         DB::table('ai_requests')->where('id', $historical)->update(['status' => 'failed']);
         DB::table('ai_editorial_drafts')->where('id', $draftId)->update(['generation_attempts' => 6]);
-        $this->post('/admin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');
+        $this->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');
         $this->assertSame(1, DB::table('ai_requests')->where('subject_type', 'editorial_draft')->where('subject_id', $draftId)->count());
     }
 
@@ -518,7 +518,7 @@ final class DailyChallengeRecoveryTest extends TestCase
         config()->set('pm-ai.daily_challenge_api_key', null);
         app(\App\Domain\AI\Services\AiRuntimeSettings::class)->forget();
         $date = now('Asia/Dhaka')->addDay()->toDateString();
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date])->assertSessionHasErrors('date');
         $this->assertDatabaseMissing('ai_editorial_drafts', ['slot_key' => 'daily-scenario:'.$date]);
         $this->assertDatabaseMissing('ai_requests', ['feature_code' => 'scenario_generate']);
     }
@@ -530,14 +530,14 @@ final class DailyChallengeRecoveryTest extends TestCase
         DB::table('ai_editorial_drafts')->where('id', $draftId)->update([
             'slot_key' => 'daily-scenario:'.$date, 'publication_at' => now()->subDays(3),
         ]);
-        $this->actingAs($this->admin)->post('/admin/ai/daily-challenge/generate', ['date' => $date])
+        $this->actingAs($this->admin)->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date])
             ->assertSessionHasErrors('date');
-        $this->post('/admin/ai/daily-challenge/generate', ['date' => $date, 'archive_recovery' => true])
+        $this->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date, 'archive_recovery' => true])
             ->assertSessionHasNoErrors();
         $this->assertDatabaseHas('ai_editorial_drafts', ['id' => $draftId, 'status' => 'queued', 'archive_recovery' => true]);
         $this->assertDatabaseHas('ai_requests', ['id' => $oldRequest, 'status' => 'failed']);
         $this->assertSame(2, DB::table('ai_requests')->where('subject_type', 'editorial_draft')->where('subject_id', $draftId)->count());
-        $this->post('/admin/ai/daily-challenge/generate', ['date' => $date, 'archive_recovery' => true]);
+        $this->post('/pmwayadmin/ai/daily-challenge/generate', ['date' => $date, 'archive_recovery' => true]);
         $this->assertSame(2, DB::table('ai_requests')->where('subject_type', 'editorial_draft')->where('subject_id', $draftId)->count());
     }
 

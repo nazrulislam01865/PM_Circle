@@ -154,24 +154,24 @@ final class NewsletterTest extends TestCase
     {
         $this->actingAs($this->admin());
         for ($i = 0; $i < 12; $i++) {
-            $this->postJson('/admin/newsletter/simulate', ['scenario' => 'empty'])->assertSuccessful();
+            $this->postJson('/pmwayadmin/newsroom/simulate', ['scenario' => 'empty'])->assertSuccessful();
         }
-        $this->postJson('/admin/newsletter/feeds', ['label' => 'Bad', 'url' => 'http://127.0.0.1/feed'])->assertUnprocessable()->assertJsonValidationErrors('url');
+        $this->postJson('/pmwayadmin/newsroom/feeds', ['label' => 'Bad', 'url' => 'http://127.0.0.1/feed'])->assertUnprocessable()->assertJsonValidationErrors('url');
     }
 
     public function test_setup_page_is_separate_from_insights_and_shows_unpublished_defaults(): void
     {
-        $this->actingAs($this->admin())->get('/admin/newsletter')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterSetup')
+        $this->actingAs($this->admin())->get('/pmwayadmin/newsroom')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterSetup')
             ->where('settings.times', ['08:30', '17:00'])->where('settings.weekdays', [2, 4, 7])->where('settings.cooldown_days', 30)->where('automation.active', false)
             ->where('estimate.uptime', null)->where('estimate.measured', false)->where('estimate.manualRuns', 0)
             ->where('readiness.enabled', true)->where('readiness.ready', false)->where('settings.ai_layout', true)->has('settings.topics', 6)->etc());
-        $this->get('/admin/newsletter/review')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterReviewQueue')->where('issue', null)->etc());
-        $this->get('/admin/newsletter/preview')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterPreview')->where('issue', null)->etc());
+        $this->get('/pmwayadmin/newsroom/review')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterReviewQueue')->where('issue', null)->etc());
+        $this->get('/pmwayadmin/newsroom/preview')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterPreview')->where('issue', null)->etc());
         $this->get('/newsroom')->assertOk()->assertInertia(fn (Assert $page) => $page->component('newsletter/Index')->has('issues.data', 0)->etc());
-        $this->get('/admin/newsletter/ai-setup')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterAiSetup')->where('aiFeatures.newsletter_scan.code', 'newsletter_scan')->where('aiFeatures.newsletter_write.code', 'newsletter_write')->etc());
-        $this->get('/admin/ai/workspace/connection/newsletter_scan')->assertOk()->assertJsonPath('feature', 'newsletter_scan');
-        $this->get('/admin/ai/workspace/connection/newsletter_write')->assertOk()->assertJsonPath('feature', 'newsletter_write');
-        $this->get('/admin/newsletter/logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterLogs')->etc());
+        $this->get('/pmwayadmin/newsroom/ai-setup')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterAiSetup')->where('aiFeatures.newsletter_scan.code', 'newsletter_scan')->where('aiFeatures.newsletter_write.code', 'newsletter_write')->etc());
+        $this->get('/pmwayadmin/ai/workspace/connection/newsletter_scan')->assertOk()->assertJsonPath('feature', 'newsletter_scan');
+        $this->get('/pmwayadmin/ai/workspace/connection/newsletter_write')->assertOk()->assertJsonPath('feature', 'newsletter_write');
+        $this->get('/pmwayadmin/newsroom/logs')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/NewsletterLogs')->etc());
         $this->assertSame($this->insights, DB::table('trend_articles')->count());
     }
 
@@ -184,7 +184,7 @@ final class NewsletterTest extends TestCase
             'cooldown_days' => 45, 'fallback' => 'notify', 'confidence' => 82,
             'hero_style' => 'abstract', 'max_retries' => 1, 'monthly_cap' => 22.5, 'setup_complete' => true,
         ];
-        $this->putJson('/admin/newsletter/settings', ['version' => 1, 'settings' => $settings])->assertOk()->assertJsonPath('version', 2);
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 1, 'settings' => $settings])->assertOk()->assertJsonPath('version', 2);
         $saved = app(NewsletterSettings::class)->get();
         $this->assertSame(['08:30', '12:15', '17:00'], $saved['times']);
         $this->assertTrue($saved['setup_complete']);
@@ -192,11 +192,11 @@ final class NewsletterTest extends TestCase
         foreach (['max_posts_per_day', 'freshness_hours', 'domain_cap', 'fallback', 'confidence', 'hero_style', 'max_retries', 'monthly_cap'] as $key) {
             $this->assertEquals($settings[$key], $saved[$key], "Setting {$key} survives a server round trip.");
         }
-        $this->putJson('/admin/newsletter/settings', ['version' => 1, 'settings' => $settings])->assertStatus(409);
-        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$settings, 'cooldown_days' => 3, 'similarity' => 99, 'timezone' => 'Mars/Base', 'times' => ['25:00']]])
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 1, 'settings' => $settings])->assertStatus(409);
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 2, 'settings' => [...$settings, 'cooldown_days' => 3, 'similarity' => 99, 'timezone' => 'Mars/Base', 'times' => ['25:00']]])
             ->assertJsonValidationErrors(['settings.cooldown_days', 'settings.similarity', 'settings.timezone', 'settings.times.0']);
-        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$settings, 'topics' => [['name' => 'Agile', 'active' => false]]]])->assertJsonValidationErrors('settings.topics');
-        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$settings, 'surprise' => 1]])->assertJsonValidationErrors('settings');
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 2, 'settings' => [...$settings, 'topics' => [['name' => 'Agile', 'active' => false]]]])->assertJsonValidationErrors('settings.topics');
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 2, 'settings' => [...$settings, 'surprise' => 1]])->assertJsonValidationErrors('settings');
     }
 
     public function test_setup_lists_hold_one_hundred_entries_and_shipped_entries_can_be_removed(): void
@@ -205,18 +205,18 @@ final class NewsletterTest extends TestCase
         $list = static fn (int $count): array => array_map(static fn (int $n): array => ['name' => str_pad("Entry $n ", 60, 'x'), 'active' => true], range(1, $count));
         $keys = ['topics', 'audiences', 'regions', 'exclusions'];
         $full = [...NewsletterSettings::defaults(), ...array_fill_keys($keys, $list(100))];
-        $this->putJson('/admin/newsletter/settings', ['version' => 1, 'settings' => $full])->assertOk()->assertJsonPath('version', 2);
-        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => [...$full, ...array_fill_keys($keys, $list(101))]])
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 1, 'settings' => $full])->assertOk()->assertJsonPath('version', 2);
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 2, 'settings' => [...$full, ...array_fill_keys($keys, $list(101))]])
             ->assertJsonValidationErrors(array_map(static fn (string $key): string => 'settings.'.$key, $keys));
         // Full lists still leave room for the article brief.
         $this->assertSame('review', $this->draft([$this->article()])->outcome);
 
         $short = [...$full, ...array_fill_keys(['topics', 'audiences', 'regions'], $list(1)), 'exclusions' => []];
-        $this->putJson('/admin/newsletter/settings', ['version' => 2, 'settings' => $short])->assertOk();
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 2, 'settings' => $short])->assertOk();
         $saved = app(NewsletterSettings::class)->get();
         $this->assertSame([1, 1, 1, 0], array_map(static fn (string $key): int => count($saved[$key]), $keys));
         foreach (['topics', 'audiences', 'regions'] as $key) {
-            $this->putJson('/admin/newsletter/settings', ['version' => 3, 'settings' => [...$short, $key => []]])->assertJsonValidationErrors('settings.'.$key);
+            $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 3, 'settings' => [...$short, $key => []]])->assertJsonValidationErrors('settings.'.$key);
         }
     }
 
@@ -258,11 +258,11 @@ final class NewsletterTest extends TestCase
         $id = $this->issue(['status' => 'published', 'published_at' => now()->subDay()]);
         $this->settings();
         $this->actingAs($this->admin());
-        $this->putJson("/admin/newsletter/issues/$id", $this->edit(1, ['editorial_type' => 'Unlisted', 'geography' => 'Unlisted']))->assertJsonValidationErrors(['editorial_type', 'geography']);
-        $this->putJson("/admin/newsletter/issues/$id", $this->edit(1, ['editorial_type' => 'Analysis', 'geography' => 'Global']))
+        $this->putJson("/pmwayadmin/newsroom/issues/$id", $this->edit(1, ['editorial_type' => 'Unlisted', 'geography' => 'Unlisted']))->assertJsonValidationErrors(['editorial_type', 'geography']);
+        $this->putJson("/pmwayadmin/newsroom/issues/$id", $this->edit(1, ['editorial_type' => 'Analysis', 'geography' => 'Global']))
             ->assertOk()->assertJsonPath('issue.editorial_type', 'Analysis')->assertJsonPath('issue.geography', 'Global');
         $this->get('/newsroom?geo=Global')->assertInertia(fn (Assert $page) => $page->where('issues.total', 0)->etc());
-        $this->postJson("/admin/newsletter/issues/$id/approve", ['revision' => 2])->assertOk();
+        $this->postJson("/pmwayadmin/newsroom/issues/$id/approve", ['revision' => 2])->assertOk();
         $this->get('/newsroom?geo=Global&type=Analysis')->assertInertia(fn (Assert $page) => $page->where('issues.total', 1)->where('issues.data.0.geography', 'Global')->etc());
     }
 
@@ -349,19 +349,19 @@ final class NewsletterTest extends TestCase
         $this->actingAs($this->admin())->postJson($path.'/bookmark')->assertForbidden();
 
         $report = DB::table('newsletter_comment_reports')->value('id');
-        $this->actingAs($this->admin(['newsletter.view']))->patchJson("/admin/newsletter/comment-reports/$report", ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs($this->admin(['newsletter.view']))->patchJson("/pmwayadmin/newsroom/comment-reports/$report", ['decision' => 'approved'])->assertForbidden();
         $this->actingAs($this->admin());
-        $this->get('/admin/newsletter/logs')->assertOk()->assertInertia(fn (Assert $page) => $page->where('commentReports.0.body', 'Useful article')->etc());
-        $this->patchJson("/admin/newsletter/comment-reports/$report", ['decision' => 'approved'])->assertOk();
+        $this->get('/pmwayadmin/newsroom/logs')->assertOk()->assertInertia(fn (Assert $page) => $page->where('commentReports.0.body', 'Useful article')->etc());
+        $this->patchJson("/pmwayadmin/newsroom/comment-reports/$report", ['decision' => 'approved'])->assertOk();
         $this->getJson($path.'/comments')->assertOk()->assertJsonPath('count', 0)->assertJsonCount(0, 'data');
-        $this->get('/admin/newsletter/logs')->assertInertia(fn (Assert $page) => $page->has('commentReports', 0)->etc());
+        $this->get('/pmwayadmin/newsroom/logs')->assertInertia(fn (Assert $page) => $page->has('commentReports', 0)->etc());
     }
 
     public function test_one_ai_setup_connection_updates_both_newsletter_stages(): void
     {
         $this->actingAs($this->admin());
         DB::table('ai_features')->where('code', 'newsletter_scan')->update(['model' => 'old-model']);
-        $this->putJson('/admin/ai/workspace/connection/newsletter_write', [
+        $this->putJson('/pmwayadmin/ai/workspace/connection/newsletter_write', [
             'credential_id' => null, 'expected' => 'default', 'primary_model' => 'gpt-5-nano', 'expected_model' => 'gpt-5-nano',
         ])->assertOk();
         $this->assertSame(['newsletter_scan' => 'gpt-5-nano', 'newsletter_write' => 'gpt-5-nano'],
@@ -382,10 +382,10 @@ final class NewsletterTest extends TestCase
     {
         $this->settings();
         $this->actingAs($this->admin());
-        $status = fn (): array => $this->getJson('/admin/ai/workspace/connection/newsletter_write')->assertOk()->json('connection');
+        $status = fn (): array => $this->getJson('/pmwayadmin/ai/workspace/connection/newsletter_write')->assertOk()->json('connection');
         $this->assertSame(['NOT_TESTED', false], [$status()['code'], $status()['connected']]);
         $this->provider->queue = [$this->scan()];
-        $this->postJson('/admin/newsletter/ai/test')->assertOk();
+        $this->postJson('/pmwayadmin/newsroom/ai/test')->assertOk();
         $this->assertSame(['OPERATION_VERIFIED', true], [$status()['code'], $status()['connected']]);
 
         // A model, key or status saved centrally for one stage reaches the other; output limits stay separate.
@@ -394,7 +394,7 @@ final class NewsletterTest extends TestCase
         $backup = $this->credential('Backup', 'openai', 'api_key');
         $limit = DB::table('ai_features')->where('code', 'newsletter_write')->value('max_output_tokens');
         $route = ['primary_model' => 'gpt-5-nano', 'primary_credential_id' => null, 'backup_credential_id' => $backup, 'backup_model' => 'gpt-5-mini', 'strategy' => 'priority_failover'];
-        $this->putJson('/admin/ai/workspace/features/newsletter_scan', [...$route, 'enabled' => true, 'output_token_limit' => 900])->assertOk();
+        $this->putJson('/pmwayadmin/ai/workspace/features/newsletter_scan', [...$route, 'enabled' => true, 'output_token_limit' => 900])->assertOk();
         $this->assertSame([[$backup, 'gpt-5-mini'], [$backup, 'gpt-5-mini']], DB::table('ai_workspace_feature_routes')->whereIn('feature_code', ['newsletter_scan', 'newsletter_write'])->get()->map(fn ($row) => [(int) $row->backup_credential_id, $row->backup_model])->all());
         $this->assertSame([900, $limit], [DB::table('ai_features')->where('code', 'newsletter_scan')->value('max_output_tokens'), DB::table('ai_features')->where('code', 'newsletter_write')->value('max_output_tokens')]);
 
@@ -403,17 +403,17 @@ final class NewsletterTest extends TestCase
         $this->assertSame('review', $this->draft([$rejected, $this->article()])->outcome);
         $this->assertSame(['gpt-5-nano', 'gpt-5-mini'], DB::table('ai_requests')->where('subject_type', 'newsletter_run')->orderBy('id')->pluck('model')->all());
         $this->provider->queue = [$rejected, $this->scan()];
-        $this->postJson('/admin/newsletter/ai/test')->assertJsonValidationErrors('connection');
+        $this->postJson('/pmwayadmin/newsroom/ai/test')->assertJsonValidationErrors('connection');
         $this->assertFalse($status()['connected']);
 
         // Central settings cannot switch on a connection that has not passed its test.
-        $this->putJson('/admin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => false])->assertOk();
+        $this->putJson('/pmwayadmin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => false])->assertOk();
         $this->assertSame(0, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
-        $this->putJson('/admin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->putJson('/pmwayadmin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => true])->assertJsonValidationErrors('enabled');
         $this->assertSame(0, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
         $this->provider->queue = [$this->scan()];
-        $this->postJson('/admin/newsletter/ai/test')->assertOk();
-        $this->putJson('/admin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => true])->assertOk();
+        $this->postJson('/pmwayadmin/newsroom/ai/test')->assertOk();
+        $this->putJson('/pmwayadmin/ai/workspace/features/newsletter_write', [...$route, 'enabled' => true])->assertOk();
         $this->assertSame(2, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
     }
 
@@ -421,17 +421,17 @@ final class NewsletterTest extends TestCase
     {
         $issue = $this->issue();
         $this->actingAs($this->admin(['newsletter.view', 'newsletter.manage', 'newsletter.edit_all']));
-        $this->get('/admin/newsletter')->assertOk();
-        $this->postJson('/admin/newsletter/automation', ['active' => true])->assertForbidden();
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 1])->assertForbidden();
-        $this->postJson('/admin/newsletter/drafts', [])->assertForbidden();
+        $this->get('/pmwayadmin/newsroom')->assertOk();
+        $this->postJson('/pmwayadmin/newsroom/automation', ['active' => true])->assertForbidden();
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 1])->assertForbidden();
+        $this->postJson('/pmwayadmin/newsroom/drafts', [])->assertForbidden();
         $payload = ['version' => 1, 'settings' => [...NewsletterSettings::defaults(), 'cooldown_days' => 20]];
-        $this->putJson('/admin/newsletter/settings', $payload)->assertOk();
+        $this->putJson('/pmwayadmin/newsroom/settings', $payload)->assertOk();
         // While publishing is live, changing the rules is a publishing decision.
         $this->settings(active: true);
-        $this->putJson('/admin/newsletter/settings', [...$payload, 'version' => 2])->assertForbidden();
-        $this->actingAs($this->admin(['insights.view', 'insights.publish']))->get('/admin/newsletter')->assertForbidden();
-        $this->actingAs(User::factory()->create())->get('/admin/newsletter')->assertStatus(403);
+        $this->putJson('/pmwayadmin/newsroom/settings', [...$payload, 'version' => 2])->assertForbidden();
+        $this->actingAs($this->admin(['insights.view', 'insights.publish']))->get('/pmwayadmin/newsroom')->assertForbidden();
+        $this->actingAs(User::factory()->create())->get('/pmwayadmin/newsroom')->assertStatus(403);
     }
 
     public function test_schedule_uses_the_configured_timezone_and_specific_dates(): void
@@ -960,8 +960,8 @@ final class NewsletterTest extends TestCase
         $this->issue(['status' => 'published', 'published_at' => now()->subHour(), 'slug' => 'today']);
         $this->assertSame('DAILY_CAP_REACHED', $this->runSlot()->error_code);
         $issue = $this->issue();
-        $this->actingAs($this->admin())->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 1])->assertJsonValidationErrors('publication_at');
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 1, 'publication_at' => '2026-12-23T09:00'])->assertOk()->assertJsonPath('issue.status', 'approved');
+        $this->actingAs($this->admin())->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 1])->assertJsonValidationErrors('publication_at');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 1, 'publication_at' => '2026-12-23T09:00'])->assertOk()->assertJsonPath('issue.status', 'approved');
     }
 
     public function test_manual_draft_goes_to_review_and_a_repeated_submit_starts_one_run(): void
@@ -969,32 +969,32 @@ final class NewsletterTest extends TestCase
         $this->settings(['hero' => false, 'mode' => 'manual']);
         $this->actingAs($this->admin());
         $body = ['topic' => 'How mid-market ERP teams cut go-live delays', 'angle' => 'Practical governance', 'key' => (string) Str::uuid()];
-        $run = $this->postJson('/admin/newsletter/drafts', $body)->assertStatus(202)->json('run');
-        $this->assertSame($run, $this->postJson('/admin/newsletter/drafts', $body)->json('run'));
+        $run = $this->postJson('/pmwayadmin/newsroom/drafts', $body)->assertStatus(202)->json('run');
+        $this->assertSame($run, $this->postJson('/pmwayadmin/newsroom/drafts', $body)->json('run'));
         Queue::assertPushed(RunNewsletterPipeline::class, 1);
         $this->provider->queue = [$this->article()];
         app(NewsletterPipeline::class)->run($run);
         $this->assertDatabaseHas('newsletter_issues', ['run_id' => $run, 'mode' => 'manual', 'status' => 'pending_review']);
         $this->assertSame($body['topic'], $this->provider->calls[0][1]['requested_topic']);
-        $this->getJson("/admin/newsletter/runs/$run")->assertOk()->assertJsonPath('outcome', 'review');
-        $this->postJson('/admin/newsletter/drafts', [...$body, 'topic' => 'Best casino strategies for project teams'])->assertJsonValidationErrors('topic');
+        $this->getJson("/pmwayadmin/newsroom/runs/$run")->assertOk()->assertJsonPath('outcome', 'review');
+        $this->postJson('/pmwayadmin/newsroom/drafts', [...$body, 'topic' => 'Best casino strategies for project teams'])->assertJsonValidationErrors('topic');
         config(['newsletter.enabled' => false]);
-        $this->postJson('/admin/newsletter/drafts', [...$body, 'key' => (string) Str::uuid()])->assertJsonValidationErrors('topic');
+        $this->postJson('/pmwayadmin/newsroom/drafts', [...$body, 'key' => (string) Str::uuid()])->assertJsonValidationErrors('topic');
     }
 
     public function test_a_real_draft_without_a_topic_follows_the_saved_setup_and_always_goes_to_review(): void
     {
         $this->settings(['hero' => false, 'confidence' => 60], true);
         $this->actingAs($this->admin());
-        $start = fn () => $this->postJson('/admin/newsletter/drafts', ['topic' => null, 'key' => (string) Str::uuid()]);
-        $this->postJson('/admin/newsletter/drafts', ['key' => (string) Str::uuid()])->assertJsonValidationErrors('topic');
+        $start = fn () => $this->postJson('/pmwayadmin/newsroom/drafts', ['topic' => null, 'key' => (string) Str::uuid()]);
+        $this->postJson('/pmwayadmin/newsroom/drafts', ['key' => (string) Str::uuid()])->assertJsonValidationErrors('topic');
         $run = $start()->assertStatus(202)->json('run');
         // Asking again while it is open follows the same run.
         $this->assertSame($run, $start()->json('run'));
         Queue::assertPushed(RunNewsletterPipeline::class, 1);
         $this->provider->queue = [$this->article()];
         app(NewsletterPipeline::class)->run($run);
-        $this->getJson("/admin/newsletter/runs/$run")->assertOk()->assertJsonPath('outcome', 'review')->assertJsonPath('stages.0.name', 'Collect feeds');
+        $this->getJson("/pmwayadmin/newsroom/runs/$run")->assertOk()->assertJsonPath('outcome', 'review')->assertJsonPath('stages.0.name', 'Collect feeds');
         $this->assertDatabaseHas('newsletter_issues', ['run_id' => $run, 'mode' => 'manual', 'status' => 'pending_review', 'category' => 'Project Management']);
         $this->assertArrayNotHasKey('requested_topic', $this->provider->calls[0][1]);
 
@@ -1002,7 +1002,7 @@ final class NewsletterTest extends TestCase
         $skipped = $start()->json('run');
         $this->assertNotSame($run, $skipped);
         app(NewsletterPipeline::class)->run($skipped);
-        $this->getJson("/admin/newsletter/runs/$skipped")->assertJsonPath('outcome', 'skipped')->assertJsonPath('issue_id', null);
+        $this->getJson("/pmwayadmin/newsroom/runs/$skipped")->assertJsonPath('outcome', 'skipped')->assertJsonPath('issue_id', null);
         $this->assertCount(1, $this->provider->calls);
     }
 
@@ -1010,7 +1010,7 @@ final class NewsletterTest extends TestCase
     {
         $this->settings(['hero' => false]);
         $this->actingAs($this->admin());
-        $run = $this->postJson('/admin/newsletter/drafts', ['topic' => null, 'key' => (string) Str::uuid()])->json('run');
+        $run = $this->postJson('/pmwayadmin/newsroom/drafts', ['topic' => null, 'key' => (string) Str::uuid()])->json('run');
         $seen = null;
         $this->provider->queue = [$this->article()];
         DB::listen(function ($query) use ($run, &$seen): void {
@@ -1027,7 +1027,7 @@ final class NewsletterTest extends TestCase
         $this->assertStringNotContainsString('running', DB::table('newsletter_runs')->where('id', $run)->value('stages'));
         // A worker that died mid-step leaves the marker, which a finished run must not show.
         DB::table('newsletter_runs')->where('id', $run)->update(['status' => 'failed', 'stages' => $seen]);
-        $this->assertNotContains('Stage 2: write', array_column($this->getJson("/admin/newsletter/runs/$run")->json('stages'), 'name'));
+        $this->assertNotContains('Stage 2: write', array_column($this->getJson("/pmwayadmin/newsroom/runs/$run")->json('stages'), 'name'));
     }
 
     private function edit(int $revision, array $changes = []): array
@@ -1041,19 +1041,19 @@ final class NewsletterTest extends TestCase
         $this->settings();
         $this->actingAs($this->admin());
         $edit = $this->edit(1, ['slug' => 'Edited Address', 'body_markdown' => "<script>alert(1)</script>\n\n[x](javascript:alert(1)) **bold**"]);
-        $html = $this->putJson("/admin/newsletter/issues/$issue", $edit)->assertOk()->assertJsonPath('issue.revision', 2)->assertJsonPath('issue.slug', 'edited-address')->json('issue.html');
+        $html = $this->putJson("/pmwayadmin/newsroom/issues/$issue", $edit)->assertOk()->assertJsonPath('issue.revision', 2)->assertJsonPath('issue.slug', 'edited-address')->json('issue.html');
         $this->assertStringNotContainsString('<script', $html);
         $this->assertStringNotContainsString('javascript:', $html);
         $this->assertStringContainsString('<strong>bold</strong>', $html);
-        $this->putJson("/admin/newsletter/issues/$issue", $edit)->assertStatus(409);
-        $this->postJson("/admin/newsletter/issues/$issue/check", ['revision' => 1])->assertStatus(409);
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 1])->assertStatus(409);
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.status', 'published');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $edit)->assertStatus(409);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/check", ['revision' => 1])->assertStatus(409);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 1])->assertStatus(409);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.status', 'published');
         $this->get('/newsletter/edited-address')->assertOk();
-        $this->postJson("/admin/newsletter/issues/$issue/hold")->assertOk()->assertJsonPath('issue.status', 'pending_review');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/hold")->assertOk()->assertJsonPath('issue.status', 'pending_review');
         $this->get('/newsletter/edited-address')->assertNotFound();
-        $this->postJson("/admin/newsletter/issues/$issue/reject", ['reason' => 'Not useful'])->assertOk()->assertJsonPath('issue.status', 'rejected');
-        $this->putJson("/admin/newsletter/issues/$issue", [...$edit, 'revision' => 2])->assertStatus(409);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/reject", ['reason' => 'Not useful'])->assertOk()->assertJsonPath('issue.status', 'rejected');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", [...$edit, 'revision' => 2])->assertStatus(409);
         $this->assertSame(1, DB::table('newsletter_issue_versions')->count());
         $this->assertSame(4, DB::table('ai_audit_events')->where('subject_type', 'newsletter_issues')->count());
     }
@@ -1063,10 +1063,10 @@ final class NewsletterTest extends TestCase
         $issue = $this->issue();
         $this->settings();
         $this->actingAs($this->admin());
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(1, ['category' => 'Gardening', 'title' => str_repeat('a', 86), 'takeaways' => ['A', '', 'C'], 'meta_description' => str_repeat('m', 161)]))
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1, ['category' => 'Gardening', 'title' => str_repeat('a', 86), 'takeaways' => ['A', '', 'C'], 'meta_description' => str_repeat('m', 161)]))
             ->assertJsonValidationErrors(['category', 'title', 'takeaways.1', 'meta_description']);
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(1))->assertOk()->assertJsonPath('issue.revision', 2);
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(2))->assertOk()->assertJsonPath('issue.revision', 2);
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1))->assertOk()->assertJsonPath('issue.revision', 2);
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(2))->assertOk()->assertJsonPath('issue.revision', 2);
         $this->assertSame(1, DB::table('newsletter_issue_versions')->count());
     }
 
@@ -1075,15 +1075,15 @@ final class NewsletterTest extends TestCase
         $issue = $this->issue(['status' => 'published', 'published_at' => now()->subDay()]);
         $this->settings();
         $this->actingAs($this->admin());
-        $this->postJson("/admin/newsletter/issues/$issue/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking.0', 'This revision is already live. Change and save the article to publish an update.');
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 1])->assertJsonValidationErrors('publish');
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(1, ['slug' => 'new-address']))->assertJsonValidationErrors('slug');
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(1))->assertOk()->assertJsonPath('issue.title', 'Edited')->assertJsonPath('issue.has_changes', true);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking.0', 'This revision is already live. Change and save the article to publish an update.');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 1])->assertJsonValidationErrors('publish');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1, ['slug' => 'new-address']))->assertJsonValidationErrors('slug');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1))->assertOk()->assertJsonPath('issue.title', 'Edited')->assertJsonPath('issue.has_changes', true);
         $title = 'Better sprint reviews for distributed delivery teams';
         $this->get('/newsletter/better-sprint-reviews')->assertInertia(fn (Assert $page) => $page->where('issue.title', $title)->etc());
-        $this->get("/admin/newsletter/preview/$issue")->assertInertia(fn (Assert $page) => $page->where('issue.title', 'Edited')->where('feed.data.0.title', $title)->etc());
+        $this->get("/pmwayadmin/newsroom/preview/$issue")->assertInertia(fn (Assert $page) => $page->where('issue.title', 'Edited')->where('feed.data.0.title', $title)->etc());
         $published = DB::table('newsletter_issues')->value('published_at');
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.has_changes', false);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.has_changes', false);
         $this->get('/newsletter/better-sprint-reviews')->assertInertia(fn (Assert $page) => $page->where('issue.title', 'Edited')->etc());
         $this->assertSame($published, DB::table('newsletter_issues')->value('published_at'));
         $this->assertDatabaseHas('ai_audit_events', ['action' => 'newsletter.issue.republish']);
@@ -1094,16 +1094,16 @@ final class NewsletterTest extends TestCase
         $this->settings();
         $this->actingAs($this->admin());
         $unsafe = $this->issue(['slug' => 'unsafe', 'title' => 'Casino operators and their project offices']);
-        $this->postJson("/admin/newsletter/issues/$unsafe/approve", ['revision' => 1, 'override' => true])->assertJsonValidationErrors('publish');
+        $this->postJson("/pmwayadmin/newsroom/issues/$unsafe/approve", ['revision' => 1, 'override' => true])->assertJsonValidationErrors('publish');
         $this->http(live: false);
         $weak = $this->issue(['confidence' => 60, 'sources' => '[{"url":"https://example.org/a","publisher":"example.org","title":"A"}]']);
-        $check = $this->postJson("/admin/newsletter/issues/$weak/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking', [])->json();
+        $check = $this->postJson("/pmwayadmin/newsroom/issues/$weak/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking', [])->json();
         $this->assertSame(['Confidence 60% is below the 75% gate.', 'The source page at example.org could not be verified.'], $check['warnings']);
         $this->assertFalse($check['issue']['sources'][0]['live']);
         $this->assertNotEmpty($check['issue']['sources'][0]['checked_at']);
-        $this->postJson("/admin/newsletter/issues/$weak/approve", ['revision' => 1])->assertJsonValidationErrors('override');
+        $this->postJson("/pmwayadmin/newsroom/issues/$weak/approve", ['revision' => 1])->assertJsonValidationErrors('override');
         $this->assertDatabaseHas('newsletter_issues', ['id' => $weak, 'status' => 'pending_review']);
-        $this->postJson("/admin/newsletter/issues/$weak/approve", ['revision' => 1, 'override' => true])->assertOk()->assertJsonPath('issue.status', 'published');
+        $this->postJson("/pmwayadmin/newsroom/issues/$weak/approve", ['revision' => 1, 'override' => true])->assertOk()->assertJsonPath('issue.status', 'published');
         $this->assertStringContainsString('after reviewing: Confidence 60%', DB::table('ai_audit_events')->where('action', 'newsletter.issue.approve')->value('reason'));
     }
 
@@ -1114,21 +1114,21 @@ final class NewsletterTest extends TestCase
         Storage::disk('local')->put('newsletter/old.webp', 'x');
         $this->actingAs($this->admin());
         $before = DB::table('newsletter_issues')->first();
-        $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'test'])->assertOk()->assertJsonPath('enabled', true)->assertJsonPath('cover', asset(is_file(public_path('images/newsletter/minimal.svg')) ? 'images/newsletter/minimal.svg' : 'images/growth/newsroom/minimal.svg'));
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/cover", ['action' => 'test'])->assertOk()->assertJsonPath('enabled', true)->assertJsonPath('cover', asset(is_file(public_path('images/newsletter/minimal.svg')) ? 'images/newsletter/minimal.svg' : 'images/growth/newsroom/minimal.svg'));
         $this->assertEquals($before, DB::table('newsletter_issues')->first());
-        $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'retry'])->assertOk()->assertJsonPath('issue.cover_status', 'queued');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/cover", ['action' => 'retry'])->assertOk()->assertJsonPath('issue.cover_status', 'queued');
         Queue::assertPushed(GenerateNewsletterCover::class, 1);
-        $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'retry'])->assertStatus(409);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/cover", ['action' => 'retry'])->assertStatus(409);
         // No image provider is configured here, so the job fails without a request.
         app()->call([new GenerateNewsletterCover($issue), 'handle']);
         Http::assertNothingSent();
-        $shown = $this->getJson("/admin/newsletter/issues/$issue")->assertOk()->assertJsonPath('issue.cover_status', 'failed')->assertJsonPath('issue.has_changes', false)->json('issue');
+        $shown = $this->getJson("/pmwayadmin/newsroom/issues/$issue")->assertOk()->assertJsonPath('issue.cover_status', 'failed')->assertJsonPath('issue.has_changes', false)->json('issue');
         $this->assertStringContainsString('/cover?v=', $shown['cover']);
         $this->assertNotEmpty($shown['cover_message']);
         $this->assertDatabaseHas('newsletter_issues', ['id' => $issue, 'cover_status' => 'ready', 'cover_path' => 'newsletter/old.webp', 'revision' => 1]);
-        $this->postJson("/admin/newsletter/issues/$issue/cover", ['action' => 'fallback'])->assertOk()->assertJsonPath('issue.has_changes', true)->assertJsonPath('issue.revision', 2);
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/cover", ['action' => 'fallback'])->assertOk()->assertJsonPath('issue.has_changes', true)->assertJsonPath('issue.revision', 2);
         $this->assertDatabaseHas('newsletter_issues', ['id' => $issue, 'cover_status' => 'ready']);
-        $this->postJson("/admin/newsletter/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.badge.label', 'Published (Fallback Cover)');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.badge.label', 'Published (Fallback Cover)');
     }
 
     public function test_queue_lists_every_status_with_real_badges_and_render_stores_nothing(): void
@@ -1138,13 +1138,13 @@ final class NewsletterTest extends TestCase
         $this->issue(['slug' => 'b']);
         $this->issue(['slug' => 'c', 'mode' => 'auto', 'confidence' => 72]);
         $viewer = $this->actingAs($this->admin(['newsletter.view']));
-        $viewer->get('/admin/newsletter/review')->assertInertia(fn (Assert $page) => $page->where('issues.total', 3)
+        $viewer->get('/pmwayadmin/newsroom/review')->assertInertia(fn (Assert $page) => $page->where('issues.total', 3)
             ->where('issues.data', fn ($rows) => collect($rows)->pluck('badge.label')->sort()->values()->all() === ['Held: Confidence 72%', 'Manual Draft', 'Published (Fallback Cover)'])->etc());
-        $viewer->postJson('/admin/newsletter/render', ['body_markdown' => "**Hi**<script>x</script>\n\n![a](https://x.test/a.png)"])->assertOk()->assertJsonPath('html', '<p><strong>Hi</strong>&lt;script&gt;x&lt;/script&gt;</p><p>a</p>');
+        $viewer->postJson('/pmwayadmin/newsroom/render', ['body_markdown' => "**Hi**<script>x</script>\n\n![a](https://x.test/a.png)"])->assertOk()->assertJsonPath('html', '<p><strong>Hi</strong>&lt;script&gt;x&lt;/script&gt;</p><p>a</p>');
         $this->assertSame(0, DB::table('newsletter_issue_versions')->count());
-        $viewer->postJson('/admin/newsletter/issues/1/check', ['revision' => 1])->assertForbidden();
-        $viewer->putJson('/admin/newsletter/issues/1', $this->edit(1))->assertForbidden();
-        $viewer->postJson('/admin/newsletter/issues/1/cover', ['action' => 'test'])->assertForbidden();
+        $viewer->postJson('/pmwayadmin/newsroom/issues/1/check', ['revision' => 1])->assertForbidden();
+        $viewer->putJson('/pmwayadmin/newsroom/issues/1', $this->edit(1))->assertForbidden();
+        $viewer->postJson('/pmwayadmin/newsroom/issues/1/cover', ['action' => 'test'])->assertForbidden();
     }
 
     public function test_logs_filter_runs_and_memory(): void
@@ -1158,10 +1158,10 @@ final class NewsletterTest extends TestCase
         $run(['kind' => 'auto', 'status' => 'failed', 'outcome' => 'failed']);
         $this->actingAs($this->admin());
         foreach (['' => 4, 'kind=production' => 3, 'kind=simulation' => 1, 'result=failed' => 1, 'result=attention' => 1, 'result=finished' => 1, 'q=100%25' => 1, 'q=nothing' => 0] as $query => $total) {
-            $this->get('/admin/newsletter/logs?'.$query)->assertInertia(fn (Assert $page) => $page->where('runs.total', $total)->etc());
+            $this->get('/pmwayadmin/newsroom/logs?'.$query)->assertInertia(fn (Assert $page) => $page->where('runs.total', $total)->etc());
         }
-        $this->get('/admin/newsletter/logs?topic=SPRINT')->assertInertia(fn (Assert $page) => $page->has('memory', 1)->etc());
-        $this->get('/admin/newsletter/logs?topic=%25')->assertInertia(fn (Assert $page) => $page->has('memory', 0)->etc());
+        $this->get('/pmwayadmin/newsroom/logs?topic=SPRINT')->assertInertia(fn (Assert $page) => $page->has('memory', 1)->etc());
+        $this->get('/pmwayadmin/newsroom/logs?topic=%25')->assertInertia(fn (Assert $page) => $page->has('memory', 0)->etc());
     }
 
     public function test_cover_prompts_follow_current_article_subject_and_saved_style_with_metered_fallback(): void
@@ -1283,7 +1283,7 @@ final class NewsletterTest extends TestCase
 
     private function simulate(string $scenario): array
     {
-        return $this->postJson('/admin/newsletter/simulate', ['scenario' => $scenario])->assertOk()->json();
+        return $this->postJson('/pmwayadmin/newsroom/simulate', ['scenario' => $scenario])->assertOk()->json();
     }
 
     public function test_every_simulation_scenario_is_a_dry_run(): void
@@ -1311,11 +1311,11 @@ final class NewsletterTest extends TestCase
         $this->assertSame([0, 0], [DB::table('newsletter_issues')->count(), DB::table('ai_requests')->count()]);
         $this->assertEquals($before, [DB::table('newsletter_settings')->first(), DB::table('newsletter_sources')->get()->all()]);
         $this->assertSame(4, DB::table('newsletter_runs')->where('kind', 'simulation')->where('outcome', 'simulated')->count());
-        $this->get('/admin/newsletter')->assertInertia(fn (Assert $page) => $page->where('estimate.uptime', null)->etc());
+        $this->get('/pmwayadmin/newsroom')->assertInertia(fn (Assert $page) => $page->where('estimate.uptime', null)->etc());
         Queue::assertNothingPushed();
         Http::assertNothingSent();
         Mail::assertNothingOutgoing();
-        $this->postJson('/admin/newsletter/simulate', ['scenario' => 'other'])->assertJsonValidationErrors('scenario');
+        $this->postJson('/pmwayadmin/newsroom/simulate', ['scenario' => 'other'])->assertJsonValidationErrors('scenario');
     }
 
     public function test_simulation_follows_the_saved_policies(): void
@@ -1340,20 +1340,20 @@ final class NewsletterTest extends TestCase
     {
         $this->settings(['weekdays' => []]);
         $this->actingAs($this->admin());
-        $this->postJson('/admin/newsletter/automation', ['active' => true])->assertJsonValidationErrors('active');
+        $this->postJson('/pmwayadmin/newsroom/automation', ['active' => true])->assertJsonValidationErrors('active');
         $settings = $this->settings();
         DB::table('ai_features')->where('code', 'newsletter_write')->update(['enabled' => false]);
-        $this->postJson('/admin/newsletter/automation', ['active' => true])->assertJsonValidationErrors('active');
+        $this->postJson('/pmwayadmin/newsroom/automation', ['active' => true])->assertJsonValidationErrors('active');
         DB::table('ai_features')->where('code', 'newsletter_write')->update(['enabled' => true]);
-        $this->postJson('/admin/newsletter/automation', ['active' => true])->assertOk()->assertJsonPath('automation.active', true);
-        $this->putJson('/admin/newsletter/settings', ['version' => 1, 'settings' => [...$settings, 'mode' => 'manual']])->assertOk()->assertJsonPath('automation.active', false);
+        $this->postJson('/pmwayadmin/newsroom/automation', ['active' => true])->assertOk()->assertJsonPath('automation.active', true);
+        $this->putJson('/pmwayadmin/newsroom/settings', ['version' => 1, 'settings' => [...$settings, 'mode' => 'manual']])->assertOk()->assertJsonPath('automation.active', false);
     }
 
     /** Start a manual draft through the real endpoint and run it. */
     private function draft(array $answers, string $topic = 'How mid-market ERP teams cut go-live delays'): object
     {
         $this->provider->queue = $answers;
-        $run = $this->postJson('/admin/newsletter/drafts', ['topic' => $topic, 'angle' => null, 'key' => (string) Str::uuid()])->assertStatus(202)->json('run');
+        $run = $this->postJson('/pmwayadmin/newsroom/drafts', ['topic' => $topic, 'angle' => null, 'key' => (string) Str::uuid()])->assertStatus(202)->json('run');
         app(NewsletterPipeline::class)->run($run);
 
         return DB::table('newsletter_runs')->where('id', $run)->first();
@@ -1364,19 +1364,19 @@ final class NewsletterTest extends TestCase
         $this->settings();
         DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->update(['enabled' => false]);
         $this->actingAs($this->admin(['newsletter.view', 'newsletter.manage', 'newsletter.create']));
-        $this->postJson('/admin/newsletter/ai/test')->assertForbidden();
-        $this->postJson('/admin/newsletter/ai/activate', ['enabled' => true])->assertForbidden();
-        $this->get('/admin/newsletter/ai-setup')->assertOk();
-        $this->postJson('/admin/newsletter/drafts', ['topic' => 'A long enough topic', 'key' => (string) Str::uuid()])->assertJsonValidationErrors(['topic' => 'Open AI Setup']);
+        $this->postJson('/pmwayadmin/newsroom/ai/test')->assertForbidden();
+        $this->postJson('/pmwayadmin/newsroom/ai/activate', ['enabled' => true])->assertForbidden();
+        $this->get('/pmwayadmin/newsroom/ai-setup')->assertOk();
+        $this->postJson('/pmwayadmin/newsroom/drafts', ['topic' => 'A long enough topic', 'key' => (string) Str::uuid()])->assertJsonValidationErrors(['topic' => 'Open AI Setup']);
 
         $this->actingAs($this->admin());
-        $this->postJson('/admin/newsletter/ai/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->postJson('/pmwayadmin/newsroom/ai/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
         $this->provider->queue = [new AiFailure('PROVIDER_STATUS_UNKNOWN', 503)];
-        $this->postJson('/admin/newsletter/ai/test')->assertJsonValidationErrors('connection');
-        $this->postJson('/admin/newsletter/ai/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
+        $this->postJson('/pmwayadmin/newsroom/ai/test')->assertJsonValidationErrors('connection');
+        $this->postJson('/pmwayadmin/newsroom/ai/activate', ['enabled' => true])->assertJsonValidationErrors('enabled');
         $this->provider->queue = [$this->scan()];
-        $this->postJson('/admin/newsletter/ai/test')->assertOk()->assertJsonPath('tokens', 450)->assertJsonPath('readiness.tested', true)->assertJsonPath('readiness.enabled', false);
-        $this->postJson('/admin/newsletter/ai/activate', ['enabled' => true])->assertOk()->assertJsonPath('readiness.enabled', true);
+        $this->postJson('/pmwayadmin/newsroom/ai/test')->assertOk()->assertJsonPath('tokens', 450)->assertJsonPath('readiness.tested', true)->assertJsonPath('readiness.enabled', false);
+        $this->postJson('/pmwayadmin/newsroom/ai/activate', ['enabled' => true])->assertOk()->assertJsonPath('readiness.enabled', true);
         $this->assertSame(2, DB::table('ai_features')->whereIn('code', ['newsletter_scan', 'newsletter_write'])->where('enabled', true)->count());
         $this->assertSame([0, 0], [DB::table('newsletter_runs')->count(), DB::table('newsletter_issues')->count()]);
         // Another model has not been tested yet.
@@ -1384,7 +1384,7 @@ final class NewsletterTest extends TestCase
         DB::table('ai_model_prices')->insert(['model' => 'gpt-5-mini', 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1, 'output_usd_per_m' => 4, 'effective_from' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);
         DB::table('ai_features')->where('code', 'newsletter_write')->update(['model' => 'gpt-5-mini']);
         $this->assertFalse(app(NewsletterReadiness::class)->get(NewsletterSettings::defaults())['tested']);
-        $this->postJson('/admin/newsletter/ai/activate', ['enabled' => false])->assertOk()->assertJsonPath('readiness.enabled', false);
+        $this->postJson('/pmwayadmin/newsroom/ai/activate', ['enabled' => false])->assertOk()->assertJsonPath('readiness.enabled', false);
     }
 
     public function test_readiness_follows_the_worker_scheduler_and_sources(): void
@@ -1409,8 +1409,8 @@ final class NewsletterTest extends TestCase
         $body = "## First step\n\nGood teams plan the cutover early.\n\n## Second & last\n\n".trim(str_repeat('planning ', 690));
         $this->assertSame('review', $this->draft([$this->article(['body_markdown' => $body, 'presentation' => ['layout' => 'guide', 'blocks' => ['takeaways', 'contents', 'highlight', 'body'], 'highlight' => 'Good teams plan the cutover early.']])])->outcome);
         $issue = DB::table('newsletter_issues')->sole();
-        $this->postJson("/admin/newsletter/issues/$issue->id/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking', [])->assertJsonPath('issue.presentation.layout', 'guide');
-        $this->postJson("/admin/newsletter/issues/$issue->id/approve", ['revision' => 1, 'override' => true])->assertOk()->assertJsonPath('issue.status', 'published');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue->id/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking', [])->assertJsonPath('issue.presentation.layout', 'guide');
+        $this->postJson("/pmwayadmin/newsroom/issues/$issue->id/approve", ['revision' => 1, 'override' => true])->assertOk()->assertJsonPath('issue.status', 'published');
         auth()->logout();
         $this->get('/newsroom/'.$issue->slug)->assertOk()->assertInertia(fn (Assert $page) => $page->where('issue.presentation', ['layout' => 'guide', 'blocks' => ['summary', 'hero', 'takeaways', 'contents', 'highlight', 'body'], 'highlight' => 'Good teams plan the cutover early.'])
             ->where('issue.contents', [['id' => 'section-1', 'text' => 'First step'], ['id' => 'section-2', 'text' => 'Second & last']])->etc());
@@ -1444,12 +1444,12 @@ final class NewsletterTest extends TestCase
         $this->draft([$this->article()]);
         $plain = DB::table('newsletter_issues')->sole();
         $this->assertNull($plain->presentation);
-        $this->getJson("/admin/newsletter/issues/$plain->id")->assertJsonPath('issue.presentation', NewsletterPresentation::STANDARD);
+        $this->getJson("/pmwayadmin/newsroom/issues/$plain->id")->assertJsonPath('issue.presentation', NewsletterPresentation::STANDARD);
 
         $issue = $this->issue(['presentation' => '{"layout":"briefing","blocks":["takeaways","summary","hero","body"],"highlight":null}']);
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(1, ['layout' => 'rainbow']))->assertJsonValidationErrors('layout');
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(1, ['layout' => 'standard']))->assertOk()->assertJsonPath('issue.presentation.layout', 'standard');
-        $this->putJson("/admin/newsletter/issues/$issue", $this->edit(2, ['layout' => 'briefing']))->assertOk()->assertJsonPath('issue.presentation.blocks.0', 'takeaways');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1, ['layout' => 'rainbow']))->assertJsonValidationErrors('layout');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1, ['layout' => 'standard']))->assertOk()->assertJsonPath('issue.presentation.layout', 'standard');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(2, ['layout' => 'briefing']))->assertOk()->assertJsonPath('issue.presentation.blocks.0', 'takeaways');
     }
 
     public function test_manual_research_uses_the_configured_freshness_and_retries(): void
@@ -1513,12 +1513,12 @@ final class NewsletterTest extends TestCase
     {
         $this->http(rows: [['url' => 'https://news.example.org/a', 'publisher' => 'news.example.org', 'date' => now(), 'excerpt' => "Title A\nSnippet"]]);
         $this->actingAs($this->admin());
-        $this->postJson('/admin/newsletter/feeds', ['label' => 'Bad', 'url' => 'http://127.0.0.1/feed'])->assertJsonValidationErrors('url');
-        $feed = $this->postJson('/admin/newsletter/feeds', ['label' => 'News', 'url' => 'https://news.example.org/feed'])->assertCreated()->json('id');
-        $this->postJson('/admin/newsletter/feeds', ['label' => 'News', 'url' => 'https://news.example.org/feed'])->assertJsonValidationErrors('url');
+        $this->postJson('/pmwayadmin/newsroom/feeds', ['label' => 'Bad', 'url' => 'http://127.0.0.1/feed'])->assertJsonValidationErrors('url');
+        $feed = $this->postJson('/pmwayadmin/newsroom/feeds', ['label' => 'News', 'url' => 'https://news.example.org/feed'])->assertCreated()->json('id');
+        $this->postJson('/pmwayadmin/newsroom/feeds', ['label' => 'News', 'url' => 'https://news.example.org/feed'])->assertJsonValidationErrors('url');
         $this->assertDatabaseHas('newsletter_sources', ['feed_id' => $feed, 'title' => 'Title A', 'snippet' => 'Snippet']);
         $this->source('Used story', 'x.org', ['feed_id' => $feed, 'used_at' => now()]);
-        $this->deleteJson("/admin/newsletter/feeds/$feed")->assertOk();
+        $this->deleteJson("/pmwayadmin/newsroom/feeds/$feed")->assertOk();
         $this->assertSame(['Used story'], DB::table('newsletter_sources')->pluck('title')->all());
     }
 
@@ -1538,8 +1538,8 @@ final class NewsletterTest extends TestCase
         $edit = ['revision' => 1, 'category' => 'Agile & Scrum', 'title' => 'Better sprint reviews', 'slug' => 'better-sprint-reviews', 'summary' => 'Summary.', 'meta_description' => 'Meta.',
             'takeaways' => ['One', 'Two', 'Three'], 'body_markdown' => "## Start\n\nText", 'references' => $keys];
         $this->actingAs($this->admin());
-        $this->putJson("/admin/newsletter/issues/$issue", [...$edit, 'references' => ['invented']])->assertJsonValidationErrors('references.0');
-        $this->putJson("/admin/newsletter/issues/$issue", $edit)->assertOk();
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", [...$edit, 'references' => ['invented']])->assertJsonValidationErrors('references.0');
+        $this->putJson("/pmwayadmin/newsroom/issues/$issue", $edit)->assertOk();
         $this->assertSame($keys, json_decode(DB::table('newsletter_issues')->where('id', $issue)->value('references'), true));
     }
 }

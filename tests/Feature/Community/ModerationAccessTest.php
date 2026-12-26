@@ -21,16 +21,16 @@ class ModerationAccessTest extends TestCase
         $this->actingAs($reporter)->postJson("/posts/{$post->id}/report", ['reason' => 'spam'])->assertCreated();
         $this->assertSame(1, DB::table('notifications')->where('notifiable_id', $admin->id)->where('type', 'report_received')->count());
 
-        $this->actingAs($admin)->patch("/admin/member-access/{$author->id}", ['action' => 'restrict', 'days' => 7])->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($admin)->patch("/pmwayadmin/member-access/{$author->id}", ['action' => 'restrict', 'days' => 7])->assertSessionHasNoErrors()->assertRedirect();
         $this->actingAs($author)->post('/posts', ['topic' => 'General Post', 'body' => 'Blocked'])->assertSessionHasErrors('body');
 
-        $this->actingAs($admin)->patch("/admin/member-access/{$author->id}", ['action' => 'suspend'])->assertRedirect();
+        $this->actingAs($admin)->patch("/pmwayadmin/member-access/{$author->id}", ['action' => 'suspend'])->assertRedirect();
         $this->actingAs($author->fresh())->post('/posts', ['topic' => 'General Post', 'body' => 'Blocked'])->assertForbidden();
-        $this->actingAs($admin)->patch("/admin/member-access/{$author->id}", ['action' => 'restore'])->assertRedirect();
+        $this->actingAs($admin)->patch("/pmwayadmin/member-access/{$author->id}", ['action' => 'restore'])->assertRedirect();
         $this->assertSame('active', $author->fresh()->status);
         $this->assertSame(3, DB::table('activity_audit_events')->where('member_id', $author->id)->count());
 
-        $this->actingAs($reporter)->patch("/admin/member-access/{$author->id}", ['action' => 'suspend'])->assertForbidden();
+        $this->actingAs($reporter)->patch("/pmwayadmin/member-access/{$author->id}", ['action' => 'suspend'])->assertForbidden();
     }
 
     public function test_post_and_comment_lengths_are_limited_and_the_eleventh_post_is_refused(): void

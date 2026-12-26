@@ -1,0 +1,80 @@
+{
+  "PHPUnit": {
+    "baseline": {
+      "tests": 1206,
+      "assertions": 25400,
+      "errors": 4,
+      "failures": 42,
+      "skipped": 6,
+      "passed": 1154,
+      "seconds": 744.793225
+    },
+    "candidate": {
+      "tests": 1215,
+      "assertions": 26604,
+      "errors": 4,
+      "failures": 42,
+      "skipped": 6,
+      "passed": 1163,
+      "seconds": 669.964355
+    },
+    "new_failing": [],
+    "resolved": [],
+    "added_cases": [
+      "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_administrator_mfa_is_required_and_returns_to_the_administration_dashboard",
+      "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_all_administration_routes_use_only_the_new_external_namespace",
+      "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_rendered_admin_urls_keep_existing_logical_route_policies_and_stored_links",
+      "Tests\\Feature\\Auth\\AdministratorPrefixTest::test_retired_http_paths_are_not_aliases_and_member_and_administrator_sign_in_remain_separate",
+      "Tests\\Feature\\Launch\\RootRedirectTest::test_only_the_mounted_root_is_muted_and_the_original_home_remains_available",
+      "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_a_shape_valid_but_untranslated_probe_is_metered_as_failed",
+      "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_disabled_primary_does_not_test_backup_or_charge_for_a_diagnostic",
+      "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_model_change_and_old_ledger_rows_require_a_fresh_test",
+      "Tests\\Feature\\Translation\\WebsiteTranslationTest::test_rotation_invalidates_old_translation_verification"
+    ],
+    "removed_cases": [],
+    "status_transitions": []
+  },
+  "Node": {
+    "baseline": {
+      "suites": 0,
+      "pass": 1114,
+      "fail": 433,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "tests": 1547,
+      "seconds": 118.774226637
+    },
+    "candidate": {
+      "suites": 0,
+      "pass": 1118,
+      "fail": 432,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "tests": 1550,
+      "seconds": 90.79781631
+    },
+    "new_failing": [],
+    "resolved": [
+      "runtime directories remain in source archives without compiled templates"
+    ],
+    "added_cases": [
+      "admin navigation and actions resolve to one canonical URL (mount: /home)",
+      "admin navigation and actions resolve to one canonical URL (mount: root)",
+      "translation admin controls use the delegated workspace permission enforced by routes"
+    ],
+    "removed_cases": [],
+    "status_transitions": [
+      {
+        "name": "runtime directories remain in source archives without compiled templates",
+        "before": {
+          "failure": 1
+        },
+        "after": {
+          "pass": 1
+        }
+      }
+    ]
+  }
+}

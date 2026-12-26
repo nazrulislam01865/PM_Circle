@@ -8,6 +8,9 @@ use Illuminate\Support\Str;
 /** Logical application paths stay independent of the temporary public mount. */
 final class ApplicationPath
 {
+    // Transport names are deliberately separate from logical admin URLs and permission names.
+    public const ADMIN_PREFIX = 'pmwayadmin';
+
     public static function prefix(): string
     {
         return config('launch.enabled') ? '/home' : '';
@@ -21,12 +24,22 @@ final class ApplicationPath
 
     public static function canonical(string $path): string
     {
-        if (! self::isMounted($path)) {
-            return $path;
+        if (self::isMounted($path)) {
+            $rest = substr($path, 5);
+            $path = str_starts_with($rest, '/') ? $rest : '/'.$rest;
         }
-        $rest = substr($path, 5);
 
-        return str_starts_with($rest, '/') ? $rest : '/'.$rest;
+        // Existing admin links, permissions, active tabs and stored paths use /admin.
+        // Translate only the exact new transport segment, preserving query strings/fragments.
+        $prefix = '/'.self::ADMIN_PREFIX;
+        if ($path === $prefix || preg_match('~^'.$prefix.'(?=/|[?#])~', $path)) {
+            $path = preg_replace('~^'.$prefix.'(?:/dashboard)?/?(?=[?#]|$)~', '/admin', $path);
+            $path = preg_replace('~^'.$prefix.'/newsroom(?=/|[?#]|$)~', '/admin/newsletter', $path);
+
+            return preg_replace('~^'.$prefix.'(?=/|[?#]|$)~', '/admin', $path);
+        }
+
+        return $path;
     }
 
     /** Only call for known internal application destinations, never for arbitrary external URLs. */
@@ -38,6 +51,10 @@ final class ApplicationPath
         $path = preg_replace('~^/pm-trends(?=/|[?#]|$)~', '/insights', self::canonical($path));
         // Saved Insights links (menus, notifications) lead to its replacement; article slugs do not carry over.
         if (! config('insights.enabled')) $path = preg_replace('~^/insights(?:/[^?#]*)?(?=[?#]|$)~', '/newsroom', $path);
+        $prefix = '/'.self::ADMIN_PREFIX;
+        $path = preg_replace('~^/admin/newsletter(?=/|[?#]|$)~', $prefix.'/newsroom', $path);
+        $path = preg_replace('~^/admin/?(?=[?#]|$)~', $prefix.'/dashboard', $path);
+        $path = preg_replace('~^/admin(?=/|[?#]|$)~', $prefix, $path);
         if (self::prefix() === '') {
             return $path;
         }
